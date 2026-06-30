@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 # server.py
+# v1
 import os
 import sys
 import time
@@ -49,10 +50,7 @@ KOR_PRICE_HISTORY = []
 LIVE_CONFIG = {
     'TRIGGER_PERCENT': 2.0,
     'TRAILING_STOP_PERCENT': 1.5,
-    'HARD_STOP_PRICE': 0.97,
-    'LOOP_WAIT_PERIOD': 30
-}
-
+    'HARD_STOP_PRICE': 0.97 }
 # 🔍 로컬 config.json 로더
 def load_config():
     search_paths = [CONFIG_PATH, 'config.json']
@@ -243,7 +241,7 @@ def fetch_and_sync_minutes_to_sheet(ticker):
         tsheet.clear()
 
         tsheet.update(
-            "A1",
+            "A1:H1500",
             [df.columns.tolist()] + df.values.tolist()
         )
 
@@ -265,6 +263,10 @@ def fetch_and_sync_minutes_to_sheet(ticker):
 def daily_data_sync_and_ai_job():
     global LIVE_CONFIG
     global spreadsheet
+    import re
+    import json
+    import pandas as pd
+    from google.api_core.exceptions import GoogleAPIError # 예외 처리를 위해 임포트
 
     log_to_file("🔄 [하이브리드 엔진 업데이트] 시장 분석 및 제미나이 AI 최적화 동기화 실행...")
     try:
@@ -277,8 +279,7 @@ def daily_data_sync_and_ai_job():
             else:
                 log_to_file("❌ [AI 분석 취소] 시트에 유효한 분봉 데이터가 존재하지 않습니다.")
                 return
-
-        # 💡 한투 역순 필드 배칭 문제를 완전히 완벽하게 설명한 최신 프롬프트 엔진 탑재
+        #💡 한투 역순 필드 배칭 문제를 완전히 완벽하게 설명한 최신 프롬프트 엔진 탑재
         prompt = (
             "당신은 대한민국 국장 ETF(레버리지/인버스) 추세 추적에 특화된 알고리즘 최적화 엔진입니다.\n\n"
             "[데이터 구조 안내]\n"
@@ -295,50 +296,85 @@ def daily_data_sync_and_ai_job():
             "[분석 요청 지침]\n"
             "1. 한투 특유의 데이터 순서(종가->시가->고가->저가)를 명확히 인지하고, 최근 5거래일의 흐름을 캔들 차트로 재구성하여 추세를 분석하세요.\n"
             "2. 거래량(cntg_vol)이 터지면서 종가(stck_prpr)가 시가(stck_oprc)보다 높게 끝난 양봉이 많은지, 음봉이 많은지 파악하세요.\n"
-            "3. 이 단기 변동성을 바탕으로 익절선('TRIGGER_PERCENT')과 고점 대비 매도선('TRAILING_STOP_PERCENT'), 강제 손절 가격 비율('HARD_STOP_PRICE'), 그리고 감시 주기 초 단위('LOOP_WAIT_PERIOD') 값을 최적화하여 산출하세요.\n\n"
+            "3. 이 단기 변동성을 바탕으로 익절선('TRIGGER_PERCENT')과 고점 대비 매도선('TRAILING_STOP_PERCENT'), 강제 손절 가격 비율('HARD_STOP_PRICE') 값을 최적화하여 산출하세요.\n\n"
             "⚠️ 출력 포맷은 반드시 다른 설명 없이 순수 JSON 가이드라인만 준수해야 하며, 마크다운 기호(```)나 주석을 절대 포함하지 마십시오.\n"
             f"대상 데이터 스냅샷:\n{df.tail(25).to_json()}"
         )
-
+        # prompt = (
+        #    "당신은 트레이딩 알고리즘입니다. 아래 제공된 TRADE_SHEET 데이터를 분석하여 최적의 파라미터를 TRADING 시트의 B컬럼에 반환하세요. 코드 말고 직접 분석해서 아래 KEYS 값을 리턴 해 주세요."
+        #    "⚠️ 출력 포맷은 반드시 다른 설명 없이 순수 JSON 가이드라인만 준수해야 하며, 마크다운 기호(```)나 주석을 절대 포함하지 마십시오.\n"
+        #    "KEYS: TRIGGER_PERCENT, TRAILING_STOP_PERCENT, HARD_STOP_PRICE"
+        #    "[https://docs.google.com/spreadsheets/d/1ai2TZaUYjJzq2TcxuEygAbUdcgHZxyA4wCCTWxIv-p4/edit?gid=2115505434#gid=2115505434](https://docs.google.com/spreadsheets/d/1ai2TZaUYjJzq2TcxuEygAbUdcgHZxyA4wCCTWxIv-p4/edit?gid=2115505434#gid=2115505434)"
+        # )
+        
+        # 제미나이 모델 호출
         response = ai_client.models.generate_content(
-            model='gemini-2.0-flash',
+            model='gemini-3.5-flash',
             contents=prompt
         )
+        
+        # 🟢 [안전 코드] 응답 객체 자체가 없거나 text 속성이 없는 경우 방어
+        if not response or not hasattr(response, 'text') or not response.text:
+            log_to_file("❌ [제미나이 오류] API 응답이 비어 있거나 안전 필터에 의해 차단되었습니다.")
+            send_telegram_message("⚠️ [Gemini API] 빈 응답 수신. 기존 설정값으로 매매를 계속 진행합니다.")
+            return
+
         ai_text = response.text.strip()
+        if not ai_text:
+            log_to_file("❌ [제미나이 오류] 응답 텍스트가 공백입니다.")
+            send_telegram_message("⚠️ [Gemini API] 공백 응답 수신. 기존 설정값으로 매매를 계속 진행합니다.")
+            return
+
+        # 마크다운 태그 및 불필요한 공백 제거
         cleaned_json = re.sub(r"```json|```", "", ai_text).strip()
+        
+        # JSON 파싱 (실패 시 아래 json.JSONDecodeError 블록으로 이동)
         parsed_ai = json.loads(cleaned_json)
 
         # 라이브 설정 교체
         LIVE_CONFIG["TRIGGER_PERCENT"] = float(parsed_ai.get("TRIGGER_PERCENT", 2.0))
         LIVE_CONFIG["TRAILING_STOP_PERCENT"] = float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5))
         LIVE_CONFIG["HARD_STOP_PRICE"] = float(parsed_ai.get("HARD_STOP_PRICE", 0.97))
-        LIVE_CONFIG["LOOP_WAIT_PERIOD"] = int(parsed_ai.get("LOOP_WAIT_PERIOD", 10))
 
-        # 구글 시트 백업
+        # 구글 시트 백업 (DeprecationWarning 방지를 위해 인자 이름 명시)
         trading_sheet = spreadsheet.worksheet("TRADING")
-        trading_sheet.update(range_name="B2:B5", values=[
-            [LIVE_CONFIG["TRIGGER_PERCENT"]],
-            [LIVE_CONFIG["TRAILING_STOP_PERCENT"]],
-            [LIVE_CONFIG["HARD_STOP_PRICE"]],
-            [LIVE_CONFIG["LOOP_WAIT_PERIOD"]]
-        ])
-        log_to_file(f"✅ [구글시트 동기화 완료] {LIVE_CONFIG}")
+        trading_sheet.update(
+            range_name="B2:B5", 
+            values=[
+                [LIVE_CONFIG["TRIGGER_PERCENT"]],
+                [LIVE_CONFIG["TRAILING_STOP_PERCENT"]],
+                [LIVE_CONFIG["HARD_STOP_PRICE"]]
+            ]
+        )
+        log_to_file(f"✅ [제미나이-구글시트 동기화 완료!!!] {LIVE_CONFIG}")
+
+    except json.JSONDecodeError as e:
+        log_to_file(f"❌ [JSON 파싱 오류] 제미나이 응답이 올바른 JSON 형식이 아닙니다: {e}")
+        # response 변수가 존재하고 text 속성이 있는 경우에만 상위 200자 출력
+        if 'response' in locals() and hasattr(response, 'text'):
+            print(f"실제 받은 응답 내용: {response.text[:200]}")
+        send_telegram_message("⚠️ [Gemini API] JSON 파싱 실패. 기존 설정값으로 매매를 계속 진행합니다.")
+
+    except GoogleAPIError as e:
+        # 구글 API 네트워크 관련 에러들을 처리하기 위한 블록 추가
+        log_to_file(f"❌ [Gemini API 통신 오류] {e}")
+        send_telegram_message(f"⚠️ [Gemini API] 통신 실패(GoogleAPIError). 기존 값 유지: {LIVE_CONFIG}")
 
     except Exception as e:
         # 🟢 [보안 및 안정성 강화] 에러 발생 시 기존 LIVE_CONFIG를 유지하고 텔레그램 알림 누락 방지
         log_to_file(f"❌ [daily_data_sync_and_ai_job 오류] {e}")
-        if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-            # send_telegram_message("⚠️ [Gemini API] 할당량 초과(429)가 발생했습니다. AI 최적화 없이 기존 설정값으로 매매를 계속 진행합니다.")
-            send_telegram_message("⚠️ [Gemini API] 429 TooManyRequests. AI 최적화 없이 기존 설정값으로 매매를 계속 진행합니다.")
-        elif "503" in str(e):
-            send_telegram_message("⚠️ [Gemini API] 503 ServiceUnavailable. AI 최적화 없이 기존 설정값으로 매매를 계속 진행합니다.")
-        elif "404" in str(e):
-            send_telegram_message("⚠️ [Gemini API] 404 NotFound. AI 최적화 없이 기존 설정값으로 매매를 계속 진행합니다.")
-        elif "400" in str(e):
-            send_telegram_message("⚠️ [Gemini API] 400 BadRequest. AI 최적화 없이 기존 설정값으로 매매를 계속 진행합니다.")
+        err_msg = str(e)
+        if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
+            send_telegram_message("⚠️ [Gemini API] 429 TooManyRequests / 할당량 초과. 기존 설정값으로 매매를 계속 진행합니다.")
+        elif "503" in err_msg:
+            send_telegram_message("⚠️ [Gemini API] 503 ServiceUnavailable. This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.기존 설정값으로 매매를 계속 진행합니다.")
+        elif "404" in err_msg:
+            send_telegram_message("⚠️ [Gemini API] 404 NotFound. 기존 설정값으로 매매를 계속 진행합니다.")
+        elif "400" in err_msg:
+            send_telegram_message("⚠️ [Gemini API] 400 BadRequest. 기존 설정값으로 매매를 계속 진행합니다.")
         else:
             send_telegram_message(f"⚠️ [Gemini API] 가중치 갱신 실패. 기존 값 유지: {LIVE_CONFIG}")
-
+            print(f"❌ [API 호출 오류]: {e}")
 
 # 구글 시트 실시간 동기화 함수
 def load_config_from_google_sheet():
@@ -359,18 +395,16 @@ def load_config_from_google_sheet():
             for i in range(len(row) - 1):
                 k = str(row[i]).strip()
                 v = str(row[i+1]).strip()
-                if k in ['TRIGGER_PERCENT', 'TRAILING_STOP_PERCENT', 'HARD_STOP_PRICE', 'LOOP_WAIT_PERIOD']:
+                if k in ['TRIGGER_PERCENT', 'TRAILING_STOP_PERCENT', 'HARD_STOP_PRICE']:
                     sheet_dict[k] = v
 
         if sheet_dict:
             LIVE_CONFIG = {
                 'TRIGGER_PERCENT': float(sheet_dict.get('TRIGGER_PERCENT', 2.0)),
                 'TRAILING_STOP_PERCENT': float(sheet_dict.get('TRAILING_STOP_PERCENT', 1.5)),
-                'HARD_STOP_PRICE': float(sheet_dict.get('HARD_STOP_PRICE', 0.97)),
-                'LOOP_WAIT_PERIOD': int(float(sheet_dict.get('LOOP_WAIT_PERIOD', 30)))
+                'HARD_STOP_PRICE': float(sheet_dict.get('HARD_STOP_PRICE', 0.97))
             }
-            if LIVE_CONFIG['LOOP_WAIT_PERIOD'] < 10:
-                LIVE_CONFIG['LOOP_WAIT_PERIOD'] = 10
+
             log_to_file(f"✅ [구글시트 동기화 완료] {LIVE_CONFIG}")
             return LIVE_CONFIG
         else:
@@ -810,6 +844,11 @@ def telegram_bot_loop():
                         f"• 진입 평단가: {f'{BUY_PRICE:,.0f}원' if BUY_PRICE > 0 else '없음'}\n• 현재 보유수량: {QUANTITY}개\n"
                         f"• 당일 매매 횟수: 매수 {TODAY_BUY_COUNT}회 / 매도 {TODAY_SELL_COUNT}회\n• 당일 손절 횟수: {TODAY_LOSS_COUNT}회\n\n"
                         f"💰 [실시간 계좌 잔액]\n• 원화 잔액: {get_available_cash():,.0f} 원"
+                        "━━━━━━━━━━━━━━━━━━\n"
+                        "💡 [현재 적용 중인 AI 최적화 파라미터]\n"
+                        f"• 익절 기준선 (TRIGGER): {LIVE_CONFIG.get('TRIGGER_PERCENT', '❌ 설정 없음')}%\n"
+                        f"• 추적 손절선 (TRAILING STOP): {LIVE_CONFIG.get('TRAILING_STOP_PERCENT', '❌ 설정 없음')}%\n"
+                        f"• 강제 손절가 비율 (HARD STOP): {LIVE_CONFIG.get('HARD_STOP_PRICE', '❌ 설정 없음')}\n"
                     )
 
                 elif cmd == "/sync":
@@ -864,8 +903,9 @@ while True:
     try:
         now_kst = datetime.now(timezone.utc).astimezone(KST)
         current_min = now_kst.hour * 60 + now_kst.minute
+        # 09:00 ~ 15:30
         is_kor_time = (9 * 60 <= current_min < 15 * 60 + 30)          
-        
+         
         if not READY_FOR_TRADING:
             time.sleep(5)
             continue
@@ -964,4 +1004,8 @@ while True:
     except Exception as e:
         log_to_file(f"통합 코어 루프 예외 발생: {e}")
         
-    time.sleep(LIVE_CONFIG.get('LOOP_WAIT_PERIOD', 30))
+    #LOOP_WAIT_PERIOD (루프 대기 주기)
+    #의미: 엔진이 다음 시세 확인(데이터 수집)을 위해 대기하는 시간(초 단위)입니다.
+    #역할: 서버의 API 호출 빈도를 조절합니다. 너무 짧으면 한국투자증권 API 호출 제한(트래픽 초과)에 걸릴 수 있고, 너무 길면 급변하는 시장 대응이 늦어집니다.
+    #운영 팁: 보통 10~30초 사이로 설정하며, 시장이 활발할 때(장중)와 한산할 때를 구분하여 조정할 수 있습니다.
+    time.sleep(10)
