@@ -1,0 +1,19 @@
+# 설정 및 비밀 키 파일 (절대 업로드 금지)
+config.json
+service_account.json
+
+# 상태 저장 및 로그 파일
+trading_state.json
+*.log
+server.log
+
+# 가상환경 및 캐시 파일
+__pycache__/
+*.pyc
+.env*.json
+trading.db
+*.db
+trading.db
+*.db
+*.db
+trading.db
