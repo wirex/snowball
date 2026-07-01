@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # server.py
-# v2.6 (구글시트 1행 날짜 삽입 + 인버스 자동 추적 모멘텀 엔진 머지 + 3:20 강제 마감 청산 + ATR 정량 퀀트 패치 완료)
+# v2.7 (구글시트 1행 날짜 삽입 + 인버스 자동 추적 모멘텀 엔진 머지 + 3:20 강제 마감 청산 + ATR 정량 퀀트 패치 완료. 버그 패치)
 import os
 import sys
 import time
@@ -50,8 +50,29 @@ KOR_PRICE_HISTORY = []
 LIVE_CONFIG = {
     'TRIGGER_PERCENT': 2.0,
     'TRAILING_STOP_PERCENT': 1.5,
-    'HARD_STOP_PRICE': 0.97
+    'HARD_STOP_PRICE': 0.97,
+    
+    'BUY_SCALE': 1.0,
+    'MAX_BUY_COUNT': 3,
+    'LOOP_WAIT_PERIOD': 5
 }
+
+TODAY_BUY_COUNT = 0
+
+LAST_TRADE_DATE = datetime.now().strftime("%Y%m%d")
+
+def reset_daily_trade_counter():
+    """날짜가 바뀌면 일일 매매 카운터 초기화"""
+    global LAST_TRADE_DATE, TODAY_BUY_COUNT, TODAY_SELL_COUNT
+
+    today = datetime.now().strftime("%Y%m%d")
+
+    if today != LAST_TRADE_DATE:
+        LAST_TRADE_DATE = today
+        TODAY_BUY_COUNT = 0
+        TODAY_SELL_COUNT = 0
+
+        log_to_file("📅 날짜 변경 감지 → 일일 매매 카운터 초기화")
 
 # ==============================================================================
 # 🔍 로컬 config.json 로더
@@ -254,7 +275,7 @@ def fetch_and_sync_minutes_to_sheet(ticker):
         tsheet.clear()
 
         tsheet.update(
-            range_name="A1:H1500",
+            range_name="A1:H5000",
             values=[df.columns.tolist()] + df.values.tolist()
         )
         log_to_file(f"🟢 {ticker} 분봉 {len(df)}건 저장 완료")
@@ -284,17 +305,33 @@ def get_daily_volatility_and_atr(ticker):
     start_date = (datetime.now() - timedelta(days=45)).strftime("%Y%m%d")
     end_date = datetime.now().strftime("%Y%m%d")
     params = {
+        # "FID_COND_MRKT_DIV_CODE": "J",
+        # "FID_INPUT_ISCD": ticker,
+        # "FID_INPUT_DATE_1": start_date,
+        # "FID_INPUT_DATE_2": end_date,
+        # "FID_PERIOD_DIV_CODE": "D",
+        # "FID_ORG_ADPR_YN": "Y"
         "FID_COND_MRKT_DIV_CODE": "J",
         "FID_INPUT_ISCD": ticker,
         "FID_INPUT_DATE_1": start_date,
         "FID_INPUT_DATE_2": end_date,
         "FID_PERIOD_DIV_CODE": "D",
-        "FID_ORG_ADPR_YN": "Y"
+        "FID_ORG_ADJ_PRC": "1"
     }
     try:
         res = requests.get(url, headers=headers, params=params, timeout=5).json()
+        
+        if res.get("rt_cd") != "0":
+            log_to_file(f"❌ 일봉 조회 실패 : {res}")
+            log_to_file(f"params = {params}")
+            return None, None
+        
         if res.get("rt_cd") == "0":
             output2 = res.get("output2", [])
+            if len(output2) == 0:
+                log_to_file("❌ output2 가 비었습니다.")
+                return None, None
+            
             df_daily = pd.DataFrame(output2)
             numeric_cols = ["stck_clpr", "stck_oprc", "stck_hgpr", "stck_lwpr"]
             for col in numeric_cols:
@@ -305,6 +342,12 @@ def get_daily_volatility_and_atr(ticker):
             
             # 1. 최근 20일 일일 종가 로그수익률의 표준편차(일일 변동성, %)
             df_daily['return'] = df_daily['stck_clpr'].pct_change()
+            if len(df_daily) < 20:
+                log_to_file(
+                    f"❌ 일봉 부족 : {len(df_daily)}일"
+                )
+                return None, None
+
             vol_20day = df_daily['return'].tail(20).std() * 100
             
             # 2. 최근 5일 ATR (Average True Range) 비율(%) 계산
@@ -317,6 +360,15 @@ def get_daily_volatility_and_atr(ticker):
             current_price = df_daily['stck_clpr'].iloc[-1]
             atr_5day_pct = (atr_5day / current_price) * 100
             
+            import math
+
+            if (
+                math.isnan(vol_20day)
+                or math.isnan(atr_5day_pct)
+            ):
+                log_to_file("❌ 계산 결과가 NaN")
+                return None, None
+
             return vol_20day, atr_5day_pct
     except Exception as e:
         log_to_file(f"⚠️ [일봉 지표 계산 실패]: {e}")
@@ -361,36 +413,188 @@ def daily_data_sync_and_ai_job():
         vol_390m_1m = df['return_1m'].tail(390).std() * 100
         vol_390m_daily_equivalent = vol_390m_1m * (390 ** 0.5) # 1분 변동성을 일일 변동성 등가물로 복원 (루트 390 배율)
 
+        # prompt = (
+        #     "당신은 대한민국 국장 ETF(레버리지/인버스) 추세 추적에 특화된 알고리즘 최적화 엔진입니다.\n\n"
+        #     "[데이터 구조 안내]\n"
+        #     "제공된 JSON 데이터는 한국투자증권(한투)에서 받아온 최근 5거래일 동안의 '1분봉' 데이터입니다.\n"
+        #     "• stck_bsop_date : 영업 일자 (Date)\n"
+        #     "• stck_cntg_hour : 체결 시간 (Time)\n"
+        #     "• stck_prpr      : 현재가 -> 즉, 해당 1분봉의 '종가(Close)'\n"
+        #     "• stck_oprc      : 해당 1분봉의 '시가(Open)'\n"
+        #     "• stck_hgpr      : 해당 1분봉의 '고가(High)'\n"
+        #     "• stck_lwpr      : 해당 1분봉의 '저가(Low)'\n"
+        #     "• cntg_vol       : 1분간의 '체결 거래량(Volume)'\n"
+        #     "• acml_tr_pbmn   : 당일 누적 거래대금\n\n"
+        #     "[정밀 퀀트 분석 지침 (필수 준수)]\n"
+        #     "1. 🔥 [최근 390개 분봉 최우선 분석]:\n"
+        #     "   제공된 데이터의 가장 최근 390개 분봉(오늘 하루 1거래일 분량)의 가격 추세와 캔들 배열을 가장 중요하고 지배적인 지표로 삼아 최우선 분석하세요.\n"
+        #     f"   - 오늘 하루 (최근 390분간)의 1분당 변동성을 일일 기준 일가(daily equivalent)로 환산한 실시간 변동성 값: {vol_390m_daily_equivalent:.3f}%\n\n"
+        #     "2. 🔥 [ATR 및 장기 변동성 비교 진단]:\n"
+        #     f"   - 최근 5일간의 ATR (참고 수치): {atr_5day_pct:.2f}%\n"
+        #     f"   - 최근 20일간의 평균 변동성 (장기 벤치마크 기준치): {vol_20day:.2f}%\n"
+        #     f"   - 진단 가이드: 오늘 실시간 변동성 환산치({vol_390m_daily_equivalent:.3f}%)와 장기 평균인 20일 평균 변동성 기준치({vol_20day:.2f}%)를 대조하여, 현재 시장이 장기 평균 대비 얼마나 과열되었거나 활발한지 혹은 비정상적으로 위축/횡보 중인지를 구체적인 배율(%)로 정밀 진단하십시오.\n\n"
+        #     "3. 🔥 [알고리즘 변수 산출]:\n"
+        #     "   위 분석 결과를 종합하여 리스크를 상쇄할 최적의 다음 파라미터 세 개를 산출해 내십시오:\n"
+        #     "   - 'TRIGGER_PERCENT': 금일 익절 마진선 비율 (% 단위, 최소 0.8% 이상)\n"
+        #     "   - 'TRAILING_STOP_PERCENT': 금일 고점 대비 추적 익절 매도선 비율 (% 단위, 최소 0.5% 이상)\n"
+        #     "   - 'HARD_STOP_PRICE': 평단가 대비 강제 손절 가격 비율 (예: 0.975)\n\n"
+        #     "⚠️ 출력 포맷은 반드시 다른 설명 없이 순수 JSON 가이드라인만 준수해야 하며, 마크다운 기호(```)나 주석을 절대 포함하지 마십시오.\n"
+        #     f"최근 390개 분봉 정밀 분석 대상 스냅샷:\n{df.tail(390).to_json()}"
+        # )
         prompt = (
-            "당신은 대한민국 국장 ETF(레버리지/인버스) 추세 추적에 특화된 알고리즘 최적화 엔진입니다.\n\n"
-            "[데이터 구조 안내]\n"
-            "제공된 JSON 데이터는 한국투자증권(한투)에서 받아온 최근 5거래일 동안의 '1분봉' 데이터입니다.\n"
-            "• stck_bsop_date : 영업 일자 (Date)\n"
-            "• stck_cntg_hour : 체결 시간 (Time)\n"
-            "• stck_prpr      : 현재가 -> 즉, 해당 1분봉의 '종가(Close)'\n"
-            "• stck_oprc      : 해당 1분봉의 '시가(Open)'\n"
-            "• stck_hgpr      : 해당 1분봉의 '고가(High)'\n"
-            "• stck_lwpr      : 해당 1분봉의 '저가(Low)'\n"
-            "• cntg_vol       : 1분간의 '체결 거래량(Volume)'\n"
-            "• acml_tr_pbmn   : 당일 누적 거래대금\n\n"
-            "[정밀 퀀트 분석 지침 (필수 준수)]\n"
-            "1. 🔥 [최근 390개 분봉 최우선 분석]:\n"
-            "   제공된 데이터의 가장 최근 390개 분봉(오늘 하루 1거래일 분량)의 가격 추세와 캔들 배열을 가장 중요하고 지배적인 지표로 삼아 최우선 분석하세요.\n"
-            f"   - 오늘 하루 (최근 390분간)의 1분당 변동성을 일일 기준 일가(daily equivalent)로 환산한 실시간 변동성 값: {vol_390m_daily_equivalent:.3f}%\n\n"
-            "2. 🔥 [ATR 및 장기 변동성 비교 진단]:\n"
-            f"   - 최근 5일간의 ATR (참고 수치): {atr_5day_pct:.2f}%\n"
-            f"   - 최근 20일간의 평균 변동성 (장기 벤치마크 기준치): {vol_20day:.2f}%\n"
-            f"   - 진단 가이드: 오늘 실시간 변동성 환산치({vol_390m_daily_equivalent:.3f}%)와 장기 평균인 20일 평균 변동성 기준치({vol_20day:.2f}%)를 대조하여, 현재 시장이 장기 평균 대비 얼마나 과열되었거나 활발한지 혹은 비정상적으로 위축/횡보 중인지를 구체적인 배율(%)로 정밀 진단하십시오.\n\n"
-            "3. 🔥 [알고리즘 변수 산출]:\n"
-            "   위 분석 결과를 종합하여 리스크를 상쇄할 최적의 다음 파라미터 세 개를 산출해 내십시오:\n"
-            "   - 'TRIGGER_PERCENT': 금일 익절 마진선 비율 (% 단위, 최소 0.8% 이상)\n"
-            "   - 'TRAILING_STOP_PERCENT': 금일 고점 대비 추적 익절 매도선 비율 (% 단위, 최소 0.5% 이상)\n"
-            "   - 'HARD_STOP_PRICE': 평단가 대비 강제 손절 가격 비율 (예: 0.975)\n\n"
-            "⚠️ 출력 포맷은 반드시 다른 설명 없이 순수 JSON 가이드라인만 준수해야 하며, 마크다운 기호(```)나 주석을 절대 포함하지 마십시오.\n"
-            f"최근 390개 분봉 정밀 분석 대상 스냅샷:\n{df.tail(390).to_json()}"
+            "당신은 대한민국 ETF(KODEX200 레버리지 / KODEX 인버스) 자동매매 시스템을 위한 "
+            "최상위 퀀트 전략 최적화 AI입니다.\n\n"
+
+            "당신의 목표는 단순히 높은 수익률이 아니라 "
+            "장기적으로 안정적인 누적수익을 만드는 것입니다.\n"
+            "불필요한 진입을 줄이고, 추세가 명확할 때만 적극적으로 진입하도록 "
+            "최적의 매매 파라미터를 생성하십시오.\n\n"
+
+            "=================================================\n"
+            "[입력 데이터]\n"
+            "=================================================\n"
+
+            "제공되는 JSON은 최근 390개의 1분봉 데이터(최근 1거래일)입니다.\n"
+            "이 데이터가 가장 중요한 분석 대상입니다.\n\n"
+
+            "컬럼 설명\n"
+            "- stck_prpr : 종가(Close)\n"
+            "- stck_oprc : 시가(Open)\n"
+            "- stck_hgpr : 고가(High)\n"
+            "- stck_lwpr : 저가(Low)\n"
+            "- cntg_vol : 거래량(Volume)\n\n"
+
+            "시장 참고 지표\n"
+            f"- 최근 390분 실시간 변동성 : {vol_390m_daily_equivalent:.3f}%\n"
+            f"- 최근 5일 ATR : {atr_5day_pct:.2f}%\n"
+            f"- 최근 20일 평균 변동성 : {vol_20day:.2f}%\n\n"
+
+            "=================================================\n"
+            "[분석 원칙]\n"
+            "=================================================\n"
+            "1.\n"
+            "최근 390분의 가격 흐름을 가장 중요하게 분석하십시오.\n\n"
+            "2.\n"
+            "최근 데이터일수록 높은 가중치를 부여하십시오.\n"
+            "오래된 데이터는 참고만 하십시오.\n\n"
+            "3.\n"
+            "최근 5일 ATR은 현재 시장의 평균 움직임을 판단하는 참고자료입니다.\n\n"
+            "4.\n"
+            "최근 20일 평균 변동성은 현재 시장이 평소보다 과열되었는지 "
+            "또는 위축되었는지를 판단하는 기준으로만 사용하십시오.\n\n"
+            "5.\n"
+            "단기 노이즈보다 전체적인 추세를 우선적으로 판단하십시오.\n\n"
+
+            "=================================================\n"
+            "[STEP 1 : MARKET_STATE 판단]\n"
+            "=================================================\n"
+            "현재 시장을 반드시 아래 9개 상태 중 하나로 분류하십시오.\n\n"
+            "STRONG_TREND_UP\n"
+            "TREND_UP\n"
+            "RANGE\n"
+            "BREAKOUT\n"
+            "REVERSAL\n"
+            "TREND_DOWN\n"
+            "STRONG_TREND_DOWN\n"
+            "HIGH_VOLATILITY\n"
+            "LOW_VOLATILITY\n\n"
+
+            "판단 기준은\n"
+            "- 최근 390분 가격 추세\n"
+            "- 거래량 증가 여부\n"
+            "- 캔들 배열\n"
+            "- 변동성\n"
+            "- 고점과 저점의 구조\n"
+            "를 종합하여 결정하십시오.\n\n"
+
+            "SUMMARY 는 아래 값을 생성하십시오.\n\n"
+            "왜 AI 가 그렇게 판단 했는지 근거를 한줄로 써줘.\n\n"
+
+            "=================================================\n"
+            "[STEP 2 : 파라미터 생성]\n"
+            "=================================================\n"
+            "MARKET_STATE에 따라 아래 값을 생성하십시오.\n\n"
+
+            "① TRIGGER_PERCENT\n"
+            "- 추세가 강할수록 낮게\n"
+            "- 횡보일수록 높게\n"
+            "- REVERSAL에서는 보수적으로\n"
+            "- 최소값은 0.80\n\n"
+
+            "② TRAILING_STOP_PERCENT\n"
+            "- 변동성이 크면 넓게\n"
+            "- 변동성이 작으면 좁게\n"
+            "- 강한 추세에서는 수익을 길게 가져갈 수 있도록 넓게\n"
+            "- 최소값은 0.50\n\n"
+
+            "③ HARD_STOP_PRICE\n"
+            "- 급변동 장세에서는 손절을 빠르게\n"
+            "- 안정적인 추세에서는 다소 여유 있게\n"
+            "- 일반적으로 0.970 ~ 0.995 사이\n\n"
+
+            "=================================================\n"
+            "[추가 규칙]\n"
+            "=================================================\n"
+            "STRONG_TREND_UP에서는\n"
+            "TRIGGER를 낮게,\n"
+            "TRAILING은 넓게,\n"
+            "HARD_STOP은 다소 여유 있게 설정하십시오.\n\n"
+            "STRONG_TREND_DOWN에서도 동일한 원칙을 적용하십시오.\n\n"
+            "RANGE에서는\n"
+            "TRIGGER를 높게 설정하여\n"
+            "불필요한 진입을 최대한 줄이십시오.\n\n"
+            "REVERSAL에서는\n"
+            "가장 보수적인 설정을 사용하십시오.\n"
+            "거짓 돌파(False Breakout)를 반드시 경계하십시오.\n\n"
+            "BREAKOUT에서는\n"
+            "초기 추세를 따라갈 수 있도록\n"
+            "TRIGGER를 낮게 설정하십시오.\n\n"
+            "HIGH_VOLATILITY에서는\n"
+            "TRAILING STOP을 넓게 설정하십시오.\n\n"
+            "LOW_VOLATILITY에서는\n"
+            "TRAILING STOP을 좁게 설정하십시오.\n\n"
+
+            "=================================================\n"
+            "[출력 규칙]\n"
+            "=================================================\n"
+
+            "반드시 JSON만 출력하십시오.\n"
+            "설명, 주석, 코드블록, Markdown은 절대로 출력하지 마십시오.\n\n"
+            "SUMMARY는 20~40자의 간결한 한국어 문장으로 작성하십시오.\n"
+            "장황한 설명은 하지 마십시오.\n"
+
+            "반드시 아래 형식을 사용하십시오.\n\n"
+
+            "{\n"
+            '  "MARKET_STATE":"TREND_UP",\n'
+            '  "CONFIDENCE":92,\n'
+            '  "SUMMARY":"최근 거래량 증가와 함께 고점과 저점이 지속적으로 높아지는 상승 추세.",\n'
+            '  "TRIGGER_PERCENT":0.82,\n'
+            '  "SUMMARY":"DONT KNOW",\n'
+            '  "TRAILING_STOP_PERCENT":0.63,\n'
+            '  "HARD_STOP_PRICE":0.986\n'
+            "}\n\n"
+
+            "CONFIDENCE\n\n"
+            "- 0~100의 정수\n"
+            "- 현재 MARKET_STATE에 대한 AI의 확신도\n"
+
+            "MARKET_STATE는 반드시 아래 값 중 하나만 사용하십시오.\n\n"
+
+            "STRONG_TREND_UP\n"
+            "TREND_UP\n"
+            "RANGE\n"
+            "BREAKOUT\n"
+            "REVERSAL\n"
+            "TREND_DOWN\n"
+            "STRONG_TREND_DOWN\n"
+            "HIGH_VOLATILITY\n"
+            "LOW_VOLATILITY\n\n"
+
+            f"분석 대상 JSON:\n{df.tail(390).to_json()}"
         )
-        
-        # 제미나이 2.0 모델 호출
+
+        # 제미나이 3.5 모델 호출
         response = ai_client.models.generate_content(
             model='gemini-3.5-flash',
             contents=prompt
@@ -418,31 +622,185 @@ def daily_data_sync_and_ai_job():
         # LIVE_CONFIG["TRIGGER_PERCENT"] = float(parsed_ai.get("TRIGGER_PERCENT", 2.0))
         # LIVE_CONFIG["TRAILING_STOP_PERCENT"] = float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5))
         # AI가 아무리 낮은 값을 줘도 익절선(TRIGGER)은 최소 0.8% 이상, 트레일링 스톱은 최소 0.5% 이상으로 강제 제한
-        LIVE_CONFIG["TRIGGER_PERCENT"] = max(0.8, float(parsed_ai.get("TRIGGER_PERCENT", 2.0)))
-        LIVE_CONFIG["TRAILING_STOP_PERCENT"] = max(0.5, float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5)))
-        LIVE_CONFIG["HARD_STOP_PRICE"] = float(parsed_ai.get("HARD_STOP_PRICE", 0.97))
+        # LIVE_CONFIG["TRIGGER_PERCENT"] = max(0.8, float(parsed_ai.get("TRIGGER_PERCENT", 2.0)))
+        # LIVE_CONFIG["TRAILING_STOP_PERCENT"] = max(0.5, float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5)))
+        # LIVE_CONFIG["HARD_STOP_PRICE"] = float(parsed_ai.get("HARD_STOP_PRICE", 0.97))
+
+        market_state = parsed_ai.get("MARKET_STATE", "UNKNOWN")
+        confidence = int(parsed_ai.get("CONFIDENCE", 50))
+        summary = parsed_ai.get(
+            "SUMMARY",
+            "AI가 판단 근거를 제공하지 않았습니다."
+        )
+# =========================================================
+# AI 응답 읽기
+# =========================================================
+        LIVE_CONFIG["MARKET_STATE"] = market_state
+        LIVE_CONFIG["CONFIDENCE"] = confidence
+        LIVE_CONFIG["SUMMARY"] = summary
+
+        LIVE_CONFIG["BUY_SCALE"] = 1.0
+        LIVE_CONFIG["MAX_BUY_COUNT"] = 3
+        LIVE_CONFIG["LOOP_WAIT_PERIOD"] = 5
+
+        trigger = max(
+            0.80,
+            float(parsed_ai.get("TRIGGER_PERCENT", 2.0))
+        )
+
+        trailing = max(
+            0.50,
+            float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5))
+        )
+
+        hard_stop = float(
+            parsed_ai.get("HARD_STOP_PRICE", 0.97)
+        )
+
+        # =========================================================
+        # MARKET_STATE별 AI 응답 검증 및 보정
+        # (AI의 판단을 존중하되 비정상적인 값만 제한)
+        # =========================================================
+
+        if market_state == "STRONG_TREND_UP":
+            trigger = min(trigger, 1.00)
+            trailing = max(trailing, 1.20)
+            hard_stop = max(hard_stop, 0.985)
+            LIVE_CONFIG["BUY_SCALE"] = 1.00
+            LIVE_CONFIG["MAX_BUY_COUNT"] = 5
+            LIVE_CONFIG["LOOP_WAIT_PERIOD"] = 2
+
+        elif market_state == "TREND_UP":
+            trigger = min(trigger, 1.15)
+            trailing = max(trailing, 1.00)
+            hard_stop = max(hard_stop, 0.983)
+            LIVE_CONFIG["BUY_SCALE"] = 0.90
+
+        elif market_state == "BREAKOUT":
+            trigger = min(trigger, 1.00)
+            trailing = max(trailing, 1.20)
+            hard_stop = max(hard_stop, 0.983)
+            LIVE_CONFIG["BUY_SCALE"] = 1.00
+
+        elif market_state == "RANGE":
+            trigger = max(trigger, 1.30)
+            trailing = min(trailing, 1.00)
+            hard_stop = min(hard_stop, 0.985)
+            LIVE_CONFIG["BUY_SCALE"] = 0.70
+            LIVE_CONFIG["MAX_BUY_COUNT"] = 2
+            LIVE_CONFIG["LOOP_WAIT_PERIOD"] = 5
+
+        elif market_state == "REVERSAL":
+            trigger = max(trigger, 1.50)
+            trailing = min(trailing, 0.90)
+            hard_stop = min(hard_stop, 0.980)
+            LIVE_CONFIG["BUY_SCALE"] = 0.50
+            LIVE_CONFIG["MAX_BUY_COUNT"] = 1
+            LIVE_CONFIG["LOOP_WAIT_PERIOD"] = 6
+
+        elif market_state == "HIGH_VOLATILITY":
+            trigger = max(trigger, 1.20)
+            trailing = max(trailing, 1.50)
+            hard_stop = min(hard_stop, 0.982)
+            LIVE_CONFIG["BUY_SCALE"] = 0.60
+            LIVE_CONFIG["MAX_BUY_COUNT"] = 2
+            LIVE_CONFIG["LOOP_WAIT_PERIOD"] = 2
+
+        elif market_state == "LOW_VOLATILITY":
+            trigger = min(trigger, 1.00)
+            trailing = min(trailing, 0.80)
+            hard_stop = max(hard_stop, 0.988)
+            LIVE_CONFIG["BUY_SCALE"] = 1.00
+
+        elif market_state == "TREND_DOWN":
+            trigger = min(trigger, 1.15)
+            trailing = max(trailing, 1.00)
+            hard_stop = max(hard_stop, 0.983)
+            LIVE_CONFIG["BUY_SCALE"] = 0.50
+
+        elif market_state == "STRONG_TREND_DOWN":
+            trigger = min(trigger, 1.00)
+            trailing = max(trailing, 1.20)
+            hard_stop = max(hard_stop, 0.985)
+            LIVE_CONFIG["BUY_SCALE"] = 0.30
+        
+        # =========================================================
+        # AI가 준 값과 보정된 값을 비교
+        # =========================================================
+
+        before_trigger = float(parsed_ai.get("TRIGGER_PERCENT", 2.0))
+        before_trailing = float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5))
+        before_stop = float(parsed_ai.get("HARD_STOP_PRICE", 0.97))
+
+        if (
+            round(trigger, 3) != round(before_trigger, 3)
+            or round(trailing, 3) != round(before_trailing, 3)
+            or round(hard_stop, 3) != round(before_stop, 3)
+        ):
+            log_to_file(
+                f"🔧 AI 값 보정 [{market_state}] "
+                f"Trigger {before_trigger:.3f} → {trigger:.3f}, "
+                f"Trailing {before_trailing:.3f} → {trailing:.3f}, "
+                f"Stop {before_stop:.3f} → {hard_stop:.3f}"
+            )
+        # =========================================================
+        # 최종 적용
+        # =========================================================
+        LIVE_CONFIG["TRIGGER_PERCENT"] = round(trigger, 3)
+        LIVE_CONFIG["TRAILING_STOP_PERCENT"] = round(trailing, 3)
+        LIVE_CONFIG["HARD_STOP_PRICE"] = round(hard_stop, 3)
+###########################################################################
 
         # 💡 [날짜 한 줄 삽입 패치 반영]
-        # B2:B5 대신 A1:B4를 설정하여 첫 줄에 현재 날짜를 주입하고 매개변수를 차례대로 내립니다.
+        # B2:B5 대신 A1:B7를 설정하여 첫 줄에 현재 날짜를 주입하고 매개변수를 차례대로 내립니다.
         trading_sheet = spreadsheet.worksheet("TRADING")
         KST = timezone(timedelta(hours=9))
         now_str = datetime.now(timezone.utc).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
 
         trading_sheet.update(
-            range_name="A1:B4", 
+            range_name="A1:B7",
             values=[
                 ["LAST_UPDATED", now_str],
+                ["MARKET_STATE", LIVE_CONFIG["MARKET_STATE"]],
+                ["CONFIDENCE", LIVE_CONFIG["CONFIDENCE"]],
+                ["SUMMARY", LIVE_CONFIG["SUMMARY"]],
                 ["TRIGGER_PERCENT", LIVE_CONFIG["TRIGGER_PERCENT"]],
                 ["TRAILING_STOP_PERCENT", LIVE_CONFIG["TRAILING_STOP_PERCENT"]],
-                ["HARD_STOP_PRICE", LIVE_CONFIG["HARD_STOP_PRICE"]]
+                ["HARD_STOP_PRICE", LIVE_CONFIG["HARD_STOP_PRICE"]],
+                ["BUY_SCALE", LIVE_CONFIG["BUY_SCALE"]],
+                ["MAX_BUY_COUNT", LIVE_CONFIG["MAX_BUY_COUNT"]],
+                ["LOOP_WAIT_PERIOD", LIVE_CONFIG["LOOP_WAIT_PERIOD"]],
             ]
         )
-        log_to_file(f"✅ [제미나이-구글시트 1행 날짜 삽입 및 동기화 완벽 완료!!!] {LIVE_CONFIG}")
+        # log_to_file(f"✅ [제미나이-구글시트 1행 날짜 삽입 및 동기화 완벽 완료!!!] {LIVE_CONFIG}")
+        log_to_file(
+            f"✅ AI="
+            f"{LIVE_CONFIG['MARKET_STATE']} "
+            f"({LIVE_CONFIG['CONFIDENCE']}%) | "
+            f"({LIVE_CONFIG['SUMMARY']}) | "            
+            f"TRIGGER={LIVE_CONFIG['TRIGGER_PERCENT']:.2f}% "
+            f"TRAILING={LIVE_CONFIG['TRAILING_STOP_PERCENT']:.2f}% "
+            f"STOP={LIVE_CONFIG['HARD_STOP_PRICE']:.3f}"
+            f"💰 Buy Scale : {LIVE_CONFIG['BUY_SCALE']:.2f}\n"
+            f"🔁 Max Buy : {LIVE_CONFIG['MAX_BUY_COUNT']}\n"
+            f"⏱ Loop : {LIVE_CONFIG['LOOP_WAIT_PERIOD']}초"
+        )
+
+        # send_telegram_message(
+        #     f"🧙‍♂️ [AI 일임 가중치 리포트]\n"
+        #     f"업데이트 시각: {now_str}\n"
+        #     f"📈 TRIGGER: {LIVE_CONFIG['TRIGGER_PERCENT']}%\n"
+        #     f"📉 TRAILING: {LIVE_CONFIG['TRAILING_STOP_PERCENT']}%"
+        # )
         send_telegram_message(
-            f"🧙‍♂️ [AI 일임 가중치 리포트]\n"
-            f"업데이트 시각: {now_str}\n"
-            f"📈 TRIGGER: {LIVE_CONFIG['TRIGGER_PERCENT']}%\n"
-            f"📉 TRAILING: {LIVE_CONFIG['TRAILING_STOP_PERCENT']}%"
+            f"🧠 AI 시장 분석 완료\n\n"
+            f"📅 {now_str}\n\n"
+            f"📊 시장상태 : {LIVE_CONFIG['MARKET_STATE']}\n"
+            f"🎯 확신도 : {LIVE_CONFIG['CONFIDENCE']}%\n\n"
+            f"🎯 Summary : {LIVE_CONFIG['SUMMARY']}\n\n"            
+            f"📈 Trigger : {LIVE_CONFIG['TRIGGER_PERCENT']:.2f}%\n"
+            f"📉 Trailing : {LIVE_CONFIG['TRAILING_STOP_PERCENT']:.2f}%\n"
+            f"🛑 Hard Stop : {LIVE_CONFIG['HARD_STOP_PRICE']:.3f}"
         )
 
     except json.JSONDecodeError as e:
@@ -485,21 +843,55 @@ def load_config_from_google_sheet():
         
         all_values = worksheet.get_all_values()
         sheet_dict = {}
+
+        # for row in all_values:
+        #     if not row or len(row) < 2:
+        #         continue
+        #     for i in range(len(row) - 1):
+        #         k = str(row[i]).strip()
+        #         v = str(row[i+1]).strip()
+        #         # 💡 'LAST_UPDATED'는 가져올 값의 필터 조건문에 들어있지 않아 안전하게 통과/생략됩니다.
+        #         if k in ['TRIGGER_PERCENT', 'TRAILING_STOP_PERCENT', 'HARD_STOP_PRICE']:
+        #             sheet_dict[k] = v
+
+        VALID_KEYS = [
+            "MARKET_STATE",
+            "CONFIDENCE",
+            "SUMMARY",
+
+            "TRIGGER_PERCENT",
+            "TRAILING_STOP_PERCENT",
+            "HARD_STOP_PRICE",
+
+            "BUY_SCALE",
+            "MAX_BUY_COUNT",
+            "LOOP_WAIT_PERIOD",
+        ]
+
         for row in all_values:
             if not row or len(row) < 2:
                 continue
-            for i in range(len(row) - 1):
+
+            for i in range(len(row)-1):
                 k = str(row[i]).strip()
                 v = str(row[i+1]).strip()
-                # 💡 'LAST_UPDATED'는 가져올 값의 필터 조건문에 들어있지 않아 안전하게 통과/생략됩니다.
-                if k in ['TRIGGER_PERCENT', 'TRAILING_STOP_PERCENT', 'HARD_STOP_PRICE']:
-                    sheet_dict[k] = v
 
+                if k in VALID_KEYS:
+                    sheet_dict[k] = v
+                    
         if sheet_dict:
             LIVE_CONFIG = {
-                'TRIGGER_PERCENT': float(sheet_dict.get('TRIGGER_PERCENT', 2.0)),
-                'TRAILING_STOP_PERCENT': float(sheet_dict.get('TRAILING_STOP_PERCENT', 1.5)),
-                'HARD_STOP_PRICE': float(sheet_dict.get('HARD_STOP_PRICE', 0.97))
+                "MARKET_STATE": sheet_dict.get("MARKET_STATE", "RANGE"),
+                "CONFIDENCE": int(float(sheet_dict.get("CONFIDENCE", 50))),
+                "SUMMARY": sheet_dict.get("SUMMARY", ""),
+
+                "TRIGGER_PERCENT": float(sheet_dict.get("TRIGGER_PERCENT", 2.0)),
+                "TRAILING_STOP_PERCENT": float(sheet_dict.get("TRAILING_STOP_PERCENT", 1.5)),
+                "HARD_STOP_PRICE": float(sheet_dict.get("HARD_STOP_PRICE", 0.97)),
+
+                "BUY_SCALE": float(sheet_dict.get("BUY_SCALE", 1.0)),
+                "MAX_BUY_COUNT": int(float(sheet_dict.get("MAX_BUY_COUNT", 3))),
+                "LOOP_WAIT_PERIOD": int(float(sheet_dict.get("LOOP_WAIT_PERIOD", 5))),
             }
 
             log_to_file(f"✅ [구글시트 동기화 완료] {LIVE_CONFIG}")
@@ -681,7 +1073,9 @@ def inquire_possible_order(stock_code):
 
 def execute_order_kor(ticker, side):
     global QUANTITY, IS_SIMULATION, TODAY_BUY_COUNT, TODAY_SELL_COUNT
-  
+    
+    reset_daily_trade_counter()   # ← 추가
+    
     if IS_SIMULATION:
         if side == "BUY":
             QUANTITY += 10
@@ -714,9 +1108,42 @@ def execute_order_kor(ticker, side):
         return "BALANCE_ERROR"
 
     if side == "BUY":
+        # =========================================================
+        # AI가 결정한 오늘 최대 매수 횟수 제한
+        # =========================================================
+        if TODAY_BUY_COUNT >= LIVE_CONFIG.get("MAX_BUY_COUNT", 3):
+            log_to_file(
+                f"🚫 오늘 최대 매수 횟수({LIVE_CONFIG['MAX_BUY_COUNT']}회)에 도달하여 신규 매수를 취소합니다."
+            )
+            return False
+    
+        # 오늘 최대 매수 횟수 제한
+        # =========================================================
+        max_buy_count = LIVE_CONFIG.get("MAX_BUY_COUNT", 3)
+
+        if TODAY_BUY_COUNT >= max_buy_count:
+            log_to_file(
+                f"🚫 오늘 최대 매수 횟수({max_buy_count}회)에 도달하여 매수를 취소합니다."
+            )
+            return False
+    
         info = inquire_possible_order(ticker)
         if info:
-            qty = str(info["buy_qty"])
+            max_qty = int(info["buy_qty"])
+            buy_scale = LIVE_CONFIG.get("BUY_SCALE", 1.0)
+            qty = max(1, int(max_qty * buy_scale))
+            qty = str(qty)
+            # log_to_file(
+            #     f"📊 최대가능 {max_qty}주 → "
+            #     f"BUY_SCALE={buy_scale:.2f} → "
+            #     f"주문 {qty}주"
+            # )
+            log_to_file(
+                f"📊 최대가능:{max_qty}주 | "
+                f"BUY_SCALE:{buy_scale:.2f} | "
+                f"최종주문:{qty}주 | "
+                f"오늘매수:{TODAY_BUY_COUNT + 1}/{LIVE_CONFIG['MAX_BUY_COUNT']}"
+            )
             print("주문 가능 수량 :", qty)
         else:
             return False
@@ -1047,8 +1474,9 @@ def daily_scheduler_loop():
         except Exception as e:
             print(f"🚨 [Scheduler Exception] : {e}")
         time.sleep(30)
-
+################################################################################
 # 초기 시동 시 1회 시트 값 강제 갱신 후 텔레그램 및 스케줄러 스레드 기동
+################################################################################
 load_config_from_google_sheet()
 threading.Thread(target=telegram_bot_loop, daemon=True).start()
 threading.Thread(target=daily_scheduler_loop, daemon=True).start()
