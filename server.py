@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # server.py
-# v1
+# v2
 import os
 import sys
 import time
@@ -332,8 +332,11 @@ def daily_data_sync_and_ai_job():
         parsed_ai = json.loads(cleaned_json)
 
         # 라이브 설정 교체
-        LIVE_CONFIG["TRIGGER_PERCENT"] = float(parsed_ai.get("TRIGGER_PERCENT", 2.0))
-        LIVE_CONFIG["TRAILING_STOP_PERCENT"] = float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5))
+        # LIVE_CONFIG["TRIGGER_PERCENT"] = float(parsed_ai.get("TRIGGER_PERCENT", 2.0))
+        # LIVE_CONFIG["TRAILING_STOP_PERCENT"] = float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5))
+        # AI가 아무리 낮은 값을 줘도 익절선(TRIGGER)은 최소 0.8% 이상, 트레일링 스톱은 최소 0.5% 이상으로 강제 제한
+        LIVE_CONFIG["TRIGGER_PERCENT"] = max(0.8, float(parsed_ai.get("TRIGGER_PERCENT", 2.0)))
+        LIVE_CONFIG["TRAILING_STOP_PERCENT"] = max(0.5, float(parsed_ai.get("TRAILING_STOP_PERCENT", 1.5)))
         LIVE_CONFIG["HARD_STOP_PRICE"] = float(parsed_ai.get("HARD_STOP_PRICE", 0.97))
 
         # 구글 시트 백업 (DeprecationWarning 방지를 위해 인자 이름 명시)
@@ -562,6 +565,7 @@ def execute_order_kor(ticker, side):
 
     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-cash"
     tr_id = "TTTC0802U" if side == "BUY" else "TTTC0801U"
+
     headers = {
         "content-type": "application/json",
         "authorization": f"Bearer {tok}",
@@ -571,8 +575,8 @@ def execute_order_kor(ticker, side):
         "custtype": "P"
     }
     
-    # 잔고 데이터의 보수적 세분화 활용
-    balance_data = get_balance_won()
+    # 🟢 [개선] 현재 매수/매도 하려는 종목코드(ticker)를 인자로 전달하여 정확한 잔고 연산
+    balance_data = get_balance_won(ticker) 
     if not balance_data:
         log_to_file("❌ [주문 오류] 잔고 데이터를 가져올 수 없습니다.")
         return "BALANCE_ERROR"
@@ -580,59 +584,59 @@ def execute_order_kor(ticker, side):
     available_krw = balance_data["cash"]
     orderable_krw = balance_data["orderable"]
     
-    # 실제 주식 주문 가능한 여유 금액을 기준으로 삼음
     target_budget = min(available_krw, orderable_krw)
     current_price_kor = get_current_price_kor(ticker) 
     if not current_price_kor or current_price_kor <= 0: return False
 
     if side == "BUY":
-        #
-        # 한투open api 챗봇
-        info = inquire_possible_order(ticker)   # KODEX 레버리지
+        info = inquire_possible_order(ticker)
         if info:
-            # print(info)
-            # 가장 안전한 주문수량
             qty = str(info["buy_qty"])
             print("주문 가능 수량 :", qty)
-        #
-        #
-
-        # 🛠️ 안전 비율을 80%로 대폭 낮춤으로써 시장가 할증 증거금 규정을 완전히 패스하도록 유도
-        # safe_allocated_krw = target_budget * 0.7
-        # calculated_qty = int(safe_allocated_krw // current_price_kor)
-        # qty = str(calculated_qty)
-        
-        # log_to_file(f"📊 [전체 매수 시도] 전체가용원화={available_krw:,.0f}원(안전예산 70%={safe_allocated_krw:,.0f}원) -> 최대 진입 계산 수량={calculated_qty}주")
-        
-        # if calculated_qty < 1:
-        #     log_to_file(f"❌ [주문 취소] 가용 금액 미달로 주문을 생성할 수 없습니다. (0주)")
-        #     return False
     else:
         qty = str(QUANTITY)
         log_to_file(f"📊 [전량 매도 시도] 보유 수량 {qty}주 청산")
 
     body = {
         "CANO": CONFIG['CANO'], 
-        "ACNT_PRDT_CD": CONFIG['ACNT_PRDT_CD'],
+        "ACNT_PRDT_CD": CONFIG['ACNT_PRDT_CD'],  # ◀️ 'ACNT_PRDT_CD'로 정확하게 수정합니다.
         "PDNO": ticker, 
-        "ORD_QTY": qty,  # victor.# ❌ BUY일 때는 int, SELL일 때는 str이 전달될 수 있음
+        "ORD_QTY": str(qty),  
         "ORD_UNPR": "0", 
         "ORD_DVSN": "01"
     }
+
     try:
         response = requests.post(url, headers=headers, json=body, timeout=5)
         res = response.json()
         if response.status_code == 200 and res.get("rt_cd") == "0":
             log_to_file(f"🟢 [국장 주문 성공] {ticker} {side} {qty}주 처리 완료")
             
+            # if side == "BUY":
+            #     QUANTITY += int(qty)  # 🟢 [핵심 수정] 덮어쓰지 않고 기존 수량에 더해줌 (2주 정상 표기)
+            #     TODAY_BUY_COUNT += 1
             if side == "BUY":
-                QUANTITY = int(qty)
-                # victor 
-                # QUANTITY += int(qty)
+                current_price_kor = get_current_price_kor(ticker) # 현재 체결된 가격 (또는 시장가 가산 가격)
+                
+                # 🟢 [핵심 수정] 분할 매수 시 가중 평균 평단가 계산 로직 도입
+                global BUY_PRICE, PEAK_PRICE
+                if QUANTITY > 0 and BUY_PRICE > 0:
+                    # (기존 총 매입금액 + 이번 총 매입금액) / (기존 수량 + 이번 수량)
+                    total_cost = (BUY_PRICE * QUANTITY) + (current_price_kor * int(qty))
+                    QUANTITY += int(qty)
+                    BUY_PRICE = total_cost / QUANTITY
+                else:
+                    # 처음 매수하는 경우
+                    QUANTITY = int(qty)
+                    BUY_PRICE = current_price_kor
+                
+                PEAK_PRICE = max(PEAK_PRICE, BUY_PRICE) # 최고가 기준 재설정
                 TODAY_BUY_COUNT += 1
             else:
                 QUANTITY = 0
                 TODAY_SELL_COUNT += 1
+                
+            save_state_all()  # 🟢 [추정 반영] 변경된 수량을 실시간 파일 저장소에 즉시 반영
             return True
         else:
             log_to_file(f"❌ [한투 API 거부] 코드: {res.get('rt_cd')}, 사유: {res.get('rt_msg')}, 상세: {res}")
@@ -651,12 +655,50 @@ def send_telegram_message(msg):
     except:
         pass
 
-def get_available_cash():
-    bal = get_balance_won()
+# def get_available_cash():
+#     bal = get_balance_won()
+#     if not bal: return 0.0
+#     return bal["cash"]
+
+# def get_balance_won():
+#     if IS_SIMULATION:
+#         return {"cash": 5000000, "orderable": 5000000, "max_buy": 5000000}
+#     tok = get_access_token()
+#     if not tok: return None
+#     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-psbl-order"
+#     headers = {
+#         "content-type": "application/json",
+#         "authorization": f"Bearer {tok}",
+#         "appKey": CONFIG["APP_KEY"],
+#         "appSecret": CONFIG["APP_SECRET"],
+#         "tr_id": "TTTC8908R",
+#         "custtype": "P"
+#     }
+#     params = {
+#         "CANO": CONFIG["CANO"],
+#         "ACNT_PRDT_CD": CONFIG["ACNT_PRDT_CD"],
+#         "PDNO": "005930",
+#         "ORD_UNPR": "0",
+#         "ORD_DVSN": "01",
+#         "CMA_EVLU_AMT_ICLD_YN": "Y",
+#         "OVRS_ICLD_YN": "Y"
+#     }
+#     try:
+#         res = requests.get(url, headers=headers, params=params, timeout=5).json()
+#         return {
+#             "cash": float(res["output"]["ord_psbl_cash"]),
+#             "orderable": float(res["output"]["nrcvb_buy_amt"]),
+#             "max_buy": float(res["output"]["max_buy_amt"])
+#         }
+#     except:
+#         return None
+def get_available_cash(ticker="005930"):
+    # 기본값으로 삼성전자를 주되, 종목이 지정되면 해당 종목 기준으로 조회합니다.
+    bal = get_balance_won(ticker)
     if not bal: return 0.0
     return bal["cash"]
 
-def get_balance_won():
+def get_balance_won(ticker="005930"):
     if IS_SIMULATION:
         return {"cash": 5000000, "orderable": 5000000, "max_buy": 5000000}
     tok = get_access_token()
@@ -673,7 +715,7 @@ def get_balance_won():
     params = {
         "CANO": CONFIG["CANO"],
         "ACNT_PRDT_CD": CONFIG["ACNT_PRDT_CD"],
-        "PDNO": "005930",
+        "PDNO": ticker,  # 🟢 [개선] 고정된 "005930" 대신 넘겨받은 타겟 종목코드를 동적으로 적용
         "ORD_UNPR": "0",
         "ORD_DVSN": "01",
         "CMA_EVLU_AMT_ICLD_YN": "Y",
@@ -688,7 +730,7 @@ def get_balance_won():
         }
     except:
         return None
-
+    
 def check_target_proximity():
     global POSITION, BUY_PRICE, ALREADY_NOTIFIED_TARGET
     if POSITION == "CASH" or BUY_PRICE <= 0:
@@ -843,7 +885,7 @@ def telegram_bot_loop():
                         f"⚙️ [상태 브리핑]\n• 엔진 상태: {run_txt}\n• 매매 모드: {mode_txt}\n• 현재 포지션: {POSITION}\n"
                         f"• 진입 평단가: {f'{BUY_PRICE:,.0f}원' if BUY_PRICE > 0 else '없음'}\n• 현재 보유수량: {QUANTITY}개\n"
                         f"• 당일 매매 횟수: 매수 {TODAY_BUY_COUNT}회 / 매도 {TODAY_SELL_COUNT}회\n• 당일 손절 횟수: {TODAY_LOSS_COUNT}회\n\n"
-                        f"💰 [실시간 계좌 잔액]\n• 원화 잔액: {get_available_cash():,.0f} 원"
+                        f"💰 [실시간 계좌 잔액]\n• 원화 잔액: {get_available_cash():,.0f} 원\n"
                         "━━━━━━━━━━━━━━━━━━\n"
                         "💡 [현재 적용 중인 AI 최적화 파라미터]\n"
                         f"• 익절 기준선 (TRIGGER): {LIVE_CONFIG.get('TRIGGER_PERCENT', '❌ 설정 없음')}%\n"
