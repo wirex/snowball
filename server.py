@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # server.py
-# 7.1.0 (승률 55% 고지 달성을 위한 4대 필터링 및 방어 시스템 결합 버전)
+# 7.1.1 (승률 55% 고지 달성을 위한 4대 필터링 및 방어 시스템 결합 버전 - chatGPT 제안 수렴.)
 import os
 import sys
 import time
@@ -1367,8 +1367,7 @@ def daily_scheduler_loop():
     # 💡 하루 중 제미나이 AI 시황 갱신을 실행할 정시(Hour) 목록
     # 07:00 (장 시작 전 분석), 11:00 (오전장 반영), 13:00 (오후장 변동성 반영)
     TARGET_HOURS = [7, 11, 13]
-    last_run_hour = -1  
-    # 중복 실행을 방지하기 위해 마지막으로 실행된 '시(Hour)'를 기록
+    last_run_hour = -1  # 중복 실행을 방지하기 위해 마지막으로 실행된 '시(Hour)'를 기록
     
     while True:
         try:
@@ -1380,8 +1379,7 @@ def daily_scheduler_loop():
                 if last_run_hour != now.hour:
                     print(f"⏰ [정기 스케줄러] {now.hour}시 정각 AI 시황 분석 및 동기화 시작...")
                     daily_data_sync_and_ai_job()
-                    last_run_hour = now.hour  
-                    # 현재 '시'를 기록하여 중복 방지
+                    last_run_hour = now.hour  # 현재 '시'를 기록하여 중복 방지
             else:
                 # 정각 분(0분)이 지나면 초기화 (다음 타겟 시간을 위해)
                 if now.minute != 0:
@@ -1443,7 +1441,7 @@ def calculate_ma_and_macd(df, short_ma=20, long_ma=60, macd_fast=12, macd_slow=2
 # 🧭 [핵심 엔진 분리] 듀얼 아키텍처 개별 기동 알고리즘 서브 루틴
 # ==============================================================================
 def run_trend_following_strategy(price_kodex, price_inv, validated_pattern, micro_trend, criteria):
-    """🔥 엔진 1: 추세 추종 알고리즘 (진입 조건 완화 + AI 확신도 동적 필터 탑재)"""
+    """🔥 엔진 1: 추세 추종 알고리즘 (진입 조건 완화 버전)"""
     global POSITION, BUY_PRICE, PEAK_PRICE
     
     # 💡 [전략 4] 제미나이의 확신도(CONFIDENCE) 값 검증 필터 연동
@@ -1459,18 +1457,36 @@ def run_trend_following_strategy(price_kodex, price_inv, validated_pattern, micr
         is_short_signal = (not criteria["ma_is_bull"]) and (not criteria["macd_is_bull"]) and criteria["is_dead_cross"] and criteria["is_crash_panic"]
     
     # 레버리지 롱 진입 조건 분기
-    if is_long_signal:
+    mf = criteria["market_filter"]
+
+    if (
+        is_long_signal
+        and mf["direction"] == "LONG"
+        and mf["score"] >= 70
+    ):
         if execute_order_kor(KOR_LEV, "BUY"):
             POSITION, BUY_PRICE, PEAK_PRICE = "KOR_LEV", price_kodex, price_kodex
             save_state_all()
             send_telegram_message(f"🚀 [추세 엔진 진입] 레버리지 롱 구매 완료! 패턴:[{validated_pattern}] (CONFIDENCE: {ai_confidence}%)")
             
     # 인버스 숏 진입 조건 분기
-    elif is_short_signal:
+    elif (
+        is_short_signal
+        and mf["direction"] == "SHORT"
+        and mf["score"] <= 30
+    ):
         if price_inv and execute_order_kor(KOR_INV, "BUY"):
             POSITION, BUY_PRICE, PEAK_PRICE = "KOR_INV", price_inv, price_inv
             save_state_all()
             send_telegram_message(f"📉 [추세 엔진 진입] 인버스 숏 구매 완료! 패턴:[{validated_pattern}] (CONFIDENCE: {ai_confidence}%)")
+
+    log_to_file(
+        f"[FILTER] "
+        f"{mf['direction']} "
+        f"{mf['score']}점 "
+        f"{','.join(mf['reasons'])}"
+    )
+
 
 def run_range_bound_strategy(price_kodex, price_inv, validated_pattern, criteria):
     """🛑 엔진 2: 박스권 평균회귀 알고리즘"""
@@ -1491,9 +1507,94 @@ def run_range_bound_strategy(price_kodex, price_inv, validated_pattern, criteria
             POSITION, BUY_PRICE, PEAK_PRICE = "KOR_INV", price_inv, price_inv
             save_state_all()
             send_telegram_message(f"🛑 [박스권 역추세 매도] 상단 권역 스토캐스틱 무너짐 포착! 인버스 진입")
+#
+def get_market_filter(criteria, adx_value, market_momentum):
+    """
+    시장 필터
+    score : 0~100
+    direction : LONG / SHORT / NEUTRAL
+    confidence : LOW / MID / HIGH
+    """
+
+    score = 50
+    reasons = []
+
+    # ① 코스피200 선물 (가장 중요)
+    if market_momentum == "BULL":
+        score += 20
+        reasons.append("선물상승")
+    elif market_momentum == "BEAR":
+        score -= 20
+        reasons.append("선물하락")
+
+    # ② ADX
+    if adx_value >= 25:
+        score += 10
+        reasons.append("추세장")
+    else:
+        reasons.append("횡보장")
+
+    # ③ MA
+    if criteria["ma_is_bull"]:
+        score += 10
+        reasons.append("MA정배열")
+    else:
+        score -= 10
+
+    # ④ MACD
+    if criteria["macd_is_bull"]:
+        score += 10
+        reasons.append("MACD골든")
+    else:
+        score -= 10
+
+    # ⑤ 스토캐
+    if criteria["is_golden_cross"]:
+        score += 5
+        reasons.append("스토캐골든")
+
+    if criteria["is_dead_cross"]:
+        score -= 5
+
+    # ⑥ Micro Trend
+    if criteria["is_rocket_pump"]:
+        score += 5
+        reasons.append("상승가속")
+
+    if criteria["is_crash_panic"]:
+        score -= 5
+
+    score = max(0, min(100, score))
+
+    if score >= 70:
+        direction = "LONG"
+        confidence = "HIGH"
+
+    elif score <= 30:
+        direction = "SHORT"
+        confidence = "HIGH"
+
+    elif score >= 55:
+        direction = "LONG"
+        confidence = "MID"
+
+    elif score <= 45:
+        direction = "SHORT"
+        confidence = "MID"
+
+    else:
+        direction = "NEUTRAL"
+        confidence = "LOW"
+
+    return {
+        "score": score,
+        "direction": direction,
+        "confidence": confidence,
+        "reasons": reasons
+    }
 
 # ==============================================================================
-# 🔄 ⚡ 1초 선행 감시 및 초고속 매매 코어 루프
+# 🔄 ⚡ 1초 선행 감시 및 초고속 매매 코어 루프 (듀얼 국면 스위칭 7.0 버전)
 # ==============================================================================
 def trading_core_loop():
     global POSITION, BUY_PRICE, PEAK_PRICE, QUANTITY, TODAY_LOSS_COUNT, IS_RUNNING, PATTERN_STREAK, ENTRY_TIME, TRIGGER_TOUCHED
@@ -1580,6 +1681,15 @@ def trading_core_loop():
                             "is_crash_panic": (market_momentum == "BEAR" or micro_trend == "CRASH_PANIC"),
                             "ma_is_bull": ma_is_bull, "macd_is_bull": macd_is_bull
                         }
+#
+                        market_filter = get_market_filter(
+                            criteria,
+                            LATEST_INDICATORS["adx_value"],
+                            market_momentum
+                        )
+
+                        criteria["market_filter"] = market_filter
+#
 
                         print_throttle_count += 1
                         if print_throttle_count >= 20:  
@@ -1603,7 +1713,7 @@ def trading_core_loop():
                                     run_range_bound_strategy(price_kodex, price_inv, validated_pattern, criteria)
 
                         # ------------------------------------------------------
-                        # 보유 포지션 실시간 반대 방향 추세 스위칭 탈출 감시
+                        # 보유 포지션 실시간 반대 방향 추세 스위칭 탈출 감시 (수정 및 보완)
                         # ------------------------------------------------------
                         # 💡 [주의] 추세추종 모드일 때 "아예 포기"하기보다, 
                         # 잦은 컷&스위칭(Whipsaw)으로 계좌가 녹는 것을 방지하기 위해 
@@ -1687,17 +1797,10 @@ def trading_core_loop():
                         # 하드 로스컷 손절(또는 본전 보호 스톱) 집행
                         if hard_stop_condition:
                             if execute_order_kor(active_ticker, "SELL"):
-                                if TRIGGER_TOUCHED:
-                                    log_to_file(f"🛡️ [본전 보호대 방어 성공] 익절 터치 후 하락하여 평단가 청산 완료. (승률 방어)")
-                                    send_telegram_message("🛡️ [본전 보호 스톱] 수익권 터치 후 평단 본전 방어 청산 완료!")
-                                else:
-                                    log_to_file(f"😭 [하드 로스컷 손절 청산] 가격: {current_price:,.0f}원")
-                                    send_telegram_message("😭 [하드 로스컷] 방어 청산 완료")
-                                    TODAY_LOSS_COUNT += 1
-                                    
+                                log_to_file(f"😭 [하드 로스컷 손절 청산] 가격: {current_price:,.0f}원")
+                                send_telegram_message(f"😭 [하드 로스컷] 방어 청산 완료")
                                 POSITION, BUY_PRICE, PEAK_PRICE, QUANTITY = "CASH", 0, 0, 0
-                                ENTRY_TIME = 0.0
-                                TRIGGER_TOUCHED = False
+                                TODAY_LOSS_COUNT += 1
                                 save_state_all()
                                 continue
             
@@ -1712,9 +1815,11 @@ def trading_core_loop():
 # 메인 제어 엔트리포인트 실행부
 # ==============================================================================
 init_db()
+
 load_config_from_google_sheet()
 
-# 시작 시 최초 1회 무조건 계좌 실제 잔고 동기화 실행
+# 🟢 [핵심 패치] 프로그램 켜지자마자 실제 잔고부터 긁어와서 프로그램 눈을 뜨게 만듦
+# 1. 시작 시 최초 1회 무조건 동기화 실행
 sync_initial_balance_on_start()
 
 # 2. 기존 백그라운드 쓰레드들 기동
