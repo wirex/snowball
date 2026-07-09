@@ -1,25 +1,39 @@
+import os
 import sqlite3
+import pandas as pd
 
-conn = sqlite3.connect('/root/trading/trading.db')
-cursor = conn.cursor()
+# 1. DB 파일명 설정 (기존에 잘 찾아갔던 이름을 적어주세요. 예: trading.db)
+db_name = "trading.db" 
+db_path = os.path.join(os.path.dirname(__file__), db_name)
+if not os.path.exists(db_path):
+    db_path = db_name
 
-# 1. DB 안에 존재하는 모든 테이블 목록 조회
-cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-tables = cursor.fetchall()
+print(f"🔄 연결된 DB 경로: {os.path.abspath(db_path)}\n")
+conn = sqlite3.connect(db_path)
 
-print("=== 📂 현재 DB에 존재하는 테이블 목록 ===")
-if not tables:
-    print("⚠️ 테이블이 아무것도 없습니다! DB 파일이 비어있거나 경로가 다를 수 있습니다.")
-else:
-    for table in tables:
-        print(f"- {table[0]}")
+def check_table(table_name):
+    print(f"=== 📊 '{table_name}' 테이블 구조 및 샘플 ===")
+    try:
+        # 1. 컬럼 정보 가져오기
+        cursor = conn.cursor()
+        cursor.execute(f"PRAGMA table_info({table_name});")
+        columns = [row[1] for row in cursor.fetchall()]
+        print(f"🔹 컬럼 목록: {columns}")
         
-    # 2. 첫 번째 테이블이 있다면 해당 테이블의 컬럼 구조 출력
-    first_table = tables[0][0]
-    print(f"\n=== 📊 '{first_table}' 테이블의 컬럼 구조 ===")
-    cursor.execute(f"PRAGMA table_info({first_table});")
-    columns = cursor.fetchall()
-    for col in columns:
-        print(f"컬럼 ID: {col[0]} | 컬럼명: {col[1]} | 타입: {col[2]}")
+        # 2. 데이터 샘플 5개만 가져오기
+        df = pd.read_sql_query(f"SELECT * FROM {table_name} LIMIT 5", conn)
+        if not df.empty:
+            print("🔹 데이터 샘플:")
+            print(df)
+        else:
+            print("🔹 데이터가 비어 있습니다.")
+    except Exception as e:
+        print(f"❌ 오류 발생: {e}")
+    print("-" * 50 + "\n")
+
+# 조회하고 싶은 테이블들 순회
+tables = ["states", "order_events", "price_history", "news_signals"]
+for table in tables:
+    check_table(table)
 
 conn.close()
