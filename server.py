@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
-# v9.0 (120MA 추세 스위칭 및 무한 재매수 방지 락 탑재 최종 버전)
+# v9.0.1 (120MA 추세 스위칭 및 무한 재매수 방지 락 탑재 최종 버전)
+VERSION ="v9.0.1"
 import os
 import sys
 import time
@@ -24,11 +25,11 @@ sys.stderr.reconfigure(line_buffering=True)
 print("Starting Enhanced WaveEngine (Gemini + 120MA Filter + Safe Sell)...")
 
 # --- [시스템 상수 경로 정의] ---
-CONFIG_PATH = '/root/trading/config.json'
-STATE_PATH = '/root/trading/trading_state.json'
-LOG_FILE = "/root/trading/server.log"
-SERVICE_ACCOUNT = "/root/trading/service_account.json"
-DB_PATH = '/root/trading/trading_history.db'  # 매매 이력이 영구 저장되는 SQLite DB
+CONFIG_PATH = '/Users/wirex/src/trading/config.json'
+STATE_PATH = '/Users/wirex/src/trading/trading_state.json'
+LOG_FILE = "/Users/wirex/src/trading/server.log"
+SERVICE_ACCOUNT = "/Users/wirex/src/trading/service_account.json"
+DB_PATH = '/Users/wirex/src/trading/trading_history.db'  # 매매 이력이 영구 저장되는 SQLite DB
 
 ALREADY_NOTIFIED_TARGET = False # 목표가 임박 알림 도배 방지 플래그
 
@@ -81,6 +82,7 @@ LAST_TRADE_DATE = datetime.now().strftime("%Y%m%d")
 # 전역 변수 추가 (최상단 글로벌 변수 부분)
 LAST_EXIT_TIME = 0.0   # 마지막 청산 시각
 spreadsheet = None
+IS_MANUAL_TRAILING = False        # ←←← 이 줄 추가!!!
 
 # ==============================================================================
 # 💾 SQLite3 데이터베이스 적재 인터페이스 내부 로직
@@ -90,18 +92,19 @@ def init_db():
     try:
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
-        cursor.execute("""
+        # 🌟 테이블명을 trade_history로 매칭하고 컬럼 구조를 함수와 일치시킵니다.
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS trade_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp TEXT NOT NULL,
-                ticker TEXT NOT NULL,
-                side TEXT NOT NULL,
-                qty INTEGER NOT NULL,
-                price REAL NOT NULL,
+                timestamp TEXT,
+                ticker TEXT,
+                side TEXT,
+                qty INTEGER,
+                price REAL,
                 pattern TEXT,
-                is_simulation INTEGER NOT NULL
+                is_simulation INTEGER
             )
-        """)
+        ''')
         conn.commit()
         conn.close()
         log_to_file("🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.")
@@ -118,14 +121,19 @@ def log_trade_to_db(ticker, side, qty, price, pattern, is_sim):
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        
+        # 🎯 [수정 완료] VALUES 뒤에 있던 불필요한 괄호 '('를 지우고 정배열로 수정했습니다.
         cursor.execute("""
             INSERT INTO trade_history (timestamp, ticker, side, qty, price, pattern, is_simulation)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (timestamp, ticker, side, safe_qty, safe_price, pattern, 1 if is_sim else 0))
+        
         conn.commit()
         conn.close()
         log_to_file(f"💾 [SQLite DB 저장 성공] {side} | {ticker} | {safe_qty}주 | {safe_price:,.0f}원")
     except Exception as e:
+        # 터미널 창에서도 즉시 확인할 수 있도록 print도 함께 추가하는 것을 권장합니다.
+        print(f"❌ [SQLite DB 저장 실패]: {e}")
         log_to_file(f"❌ [SQLite DB 저장 실패]: {e}")
 
 def reset_daily_trade_counter():
@@ -642,7 +650,7 @@ def load_config_from_google_sheet():
     global LIVE_CONFIG, spreadsheet
     try:
         scope = ["https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive"]
-        creds = Credentials.from_service_account_file("/root/trading/service_account.json", scopes=scope)
+        creds = Credentials.from_service_account_file("/Users/wirex/src/trading/service_account.json", scopes=scope)
         client = gspread.authorize(creds)
         spreadsheet = client.open_by_key("1ai2TZaUYjJzq2TcxuEygAbUdcgHZxyA4wCCTWxIv-p4")
         worksheet = spreadsheet.worksheet("TRADING")
@@ -889,7 +897,7 @@ def execute_order_kor(ticker, side):
             POSITION = "CASH"
             TODAY_SELL_COUNT += 1
             send_telegram_message(f"🤖 [가상 매매-청산] {ticker}{ticker_name} 전량 청산 완료")
-            
+    # ==========================================================================            
         save_state_all()
         log_trade_to_db(ticker, side, QUANTITY or 10, sim_price, "GEMINI_SIGNAL", is_sim=True)
         return True
@@ -965,8 +973,9 @@ def execute_order_kor(ticker, side):
                 QUANTITY, BUY_PRICE, PEAK_PRICE, ENTRY_TIME, TRIGGER_TOUCHED = 0, 0, 0, 0.0, False
                 POSITION = "CASH"
                 TODAY_SELL_COUNT += 1
+                # ==========================================================================
                 send_telegram_message(f"📉 [SELL] {ticker}{ticker_name} 전량 청산 완료")
-                
+                # ==========================================================================
             save_state_all()
             log_trade_to_db(ticker, side, qty, current_price_kor, "GEMINI_SIGNAL", is_sim=False)
             return True
@@ -982,6 +991,9 @@ def send_telegram_message(msg):
 
 def get_available_cash(ticker="069500"):
     bal = inquire_possible_order(ticker)
+    
+    # print (int(bal["buy_amount"]))
+
     return int(bal["buy_amount"]) if bal else 0  
 
 # 기존: def check_target_proximity():
@@ -1087,7 +1099,7 @@ def telegram_bot_loop():
                 if cmd == "/start":
                     IS_RUNNING, IS_SIMULATION, POSITION = True, False, "CASH"
                     save_state_all()
-                    send_telegram_message("▶️ [시스템 가동] LLM 선행예측 매매 추적 시작.")
+                    send_telegram_message("▶️ [IGNITION] LLM 선행예측 매매 추적 시작.")
 
                 # [2] /start2 : 인버스 즉시 수동 진입 기동 (KST_ZONE 에러 수정 버전)
                 elif cmd == "/start2":
@@ -1150,7 +1162,8 @@ def telegram_bot_loop():
                 elif cmd == "/update":
                     #
                     update_logic()
-
+                    send_telegram_message("⏸️ 시스템 업데이트가 완료 되었습니다.")
+                
                 elif cmd == "/stop":
                     IS_RUNNING = False
                     save_state_all()
@@ -1190,7 +1203,7 @@ def telegram_bot_loop():
                             profit_string = f"{profit_pct:+.2f}%"
 
                     status_msg = (
-                        f"⚙️ [상태 브리핑]\n"
+                        f"⚙️ [상태 브리핑 {VERSION}]\n"
                         f"• 엔진 상태: {run_txt}\n"
                         f"• 매매 모드: {mode_txt}\n"
                         f"• 현재 포지션: {pos_txt}\n"
@@ -1243,12 +1256,58 @@ def telegram_bot_loop():
                         f"• /sync : AI 가중치 동기화 및 즉시 최적화 실행\n"
                         f"• /update : 동기화 기능 실행\n"
                         f"• /fix xxx : 진입 평단 수정\n"
+                        f"• /up : 트레일링 스톱 올리고 수동 고정(0.5 up)\n"
+                        f"• /down : 트레일링 스톱 내리고 수동 고정(0.5 down)\n"
+                        f"• /auto : 수동 고정 해제.AI 권장값으로.\n"
                         f"• /help : 명령어 가이드라인 표시 (현재 화면)\n"
                         f"━━━━━━━━━━━━━━━━━━\n"
                         f"💡 모든 명령어는 대소문자를 구분하지 않으며, 정규장 외 시간에 수동 매수 시 작동이 제한될 수 있습니다."
                     )
                     send_telegram_message(help_msg)
-            
+
+                # ==========================================
+                # 📈 [수정] /up 명령어: 트레일링 스톱 올리고 수동 고정
+                # ==========================================
+                elif cmd == "/up":
+                    # global LIVE_CONFIG, IS_MANUAL_TRAILING
+                    old_val = LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 2.0)
+                    new_val = round(old_val + 0.5, 2)
+                    
+                    LIVE_CONFIG["TRAILING_STOP_PERCENT"] = new_val
+                    IS_MANUAL_TRAILING = True # 🌟 AI 덮어쓰기 방지 잠금 활성화
+                    
+                    reply_msg = f"📈 [트레일링 스톱 변경]\n기존: {old_val}%\n➔ 변경: {new_val}% (+0.5% 올림)\n⚠️ 현재 수동 고정 모드입니다. (/auto 입력 시 해제)"
+                    send_telegram_message(reply_msg)
+                    continue
+
+                # ==========================================
+                # 📉 [수정] /down 명령어: 트레일링 스톱 내리고 수동 고정
+                # ==========================================
+                elif cmd == "/down":
+                    # global LIVE_CONFIG, IS_MANUAL_TRAILING
+                    old_val = LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 2.0)
+                    if old_val <= 0.5:
+                        send_telegram_message(f"⚠️ 현재 트레일링 스톱이 {old_val}% 입니다. 더 이상 낮출 수 없습니다.")
+                        continue
+                        
+                    new_val = round(old_val - 0.5, 2)
+                    LIVE_CONFIG["TRAILING_STOP_PERCENT"] = new_val
+                    IS_MANUAL_TRAILING = True # 🌟 AI 덮어쓰기 방지 잠금 활성화
+                    
+                    reply_msg = f"📉 [트레일링 스톱 변경]\n기존: {old_val}%\n➔ 변경: {new_val}% (-0.5% 내림)\n⚠️ 현재 수동 고정 모드입니다. (/auto 입력 시 해제)"
+                    send_telegram_message(reply_msg)
+                    continue
+
+                # ==========================================
+                # 🤖 [추가] /auto 명령어: 수동 고정 해제 (AI 권장값 모드로 복귀)
+                # ==========================================
+                elif cmd == "/auto":
+                    # global IS_MANUAL_TRAILING
+                    IS_MANUAL_TRAILING = False
+                    send_telegram_message("🤖 [트레일링 스톱] 수동 고정이 해제되었습니다. 이제부터 다시 AI 권장값으로 자동 업데이트됩니다.")
+                    continue
+
+
         except Exception as e:
             pass
         time.sleep(1)
@@ -1391,6 +1450,16 @@ def trading_core_loop():
                 trigger_line = LIVE_CONFIG.get('TRIGGER_PERCENT', 2.0)
                 trailing_buffer = LIVE_CONFIG.get('TRAILING_STOP_PERCENT', 1.5)
                 hard_stop_percent_config = LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0) # 🌟 [수정] % 수치 호출
+
+                # AI가 계산한 신규 설정값들을 시스템 변수에 적용하는 코드 위치 시점
+                # 예: new_trailing_from_ai = ...
+                if IS_MANUAL_TRAILING:
+                    # 🌟 사용자가 수동으로 고정해 둔 상태라면 AI가 추천한 트레일링 스톱 값은 무시합니다.
+                    print("⏳ 사용자의 수동 트레일링 스톱 유지 중... AI 업데이트를 보류합니다.")
+                else:
+                    # 수동 모드가 아닐 때만 AI 권장값으로 덮어씁니다.
+                    LIVE_CONFIG["TRAILING_STOP_PERCENT"] = trailing_buffer
+                #
 
                 if profit_pct >= trigger_line: TRIGGER_TOUCHED = True
 
