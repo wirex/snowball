@@ -1297,3 +1297,1542 @@ Starting Enhanced WaveEngine (Gemini + 120MA Filter + Safe Sell)...
 [2026-07-09 10:44:19] 💾 [SQLite DB 저장 성공] BUY | 069500 | 4주 | 120,380원
 [2026-07-09 10:45:57] 📉 [120MA 돌파 전략] 레버리지 지지선 하향 이탈 → 즉시 매도 (인버스 대기)
 [2026-07-09 10:45:59] 💾 [SQLite DB 저장 성공] SELL | 069500 | 4주 | 0원
+🎯 [정기 스케줄러 트리거] 현재 시각 10:50 -> AI 시황 분석 가동
+[2026-07-09 10:50:16] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 11:00:48] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 11:01:06] ❌ [daily_data_sync_and_ai_job 치명적 오류]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+🎯 [정기 스케줄러 트리거] 현재 시각 11:10 -> AI 시황 분석 가동
+[2026-07-09 11:10:02] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 11:17:01] 🚩 [추세 전환 감지] BULLISH ➔ BEARISH | 5분간 신규 진입 동결 잠금.
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 0초 경과 (5분 대기)
+🎯 [원장 동기화 완] 한투 실제 매입단가: 1034.1954, 수량: 0
+[2026-07-09 11:17:10] 💾 [SQLite DB 저장 성공] BUY | 114800 | 17주 | 0원
+[2026-07-09 11:17:42] 🔄 [잔고 복구 완료] 레버리지 5주 보유 중 / 평단가: 1,034원
+[2026-07-09 11:17:43] 📈 [트레이링 스톱] 최고점 대비 99.13% 하락 익절 청산
+🎯 [원장 동기화 완] 한투 실제 매입단가: 1034.2308, 수량: 0
+[2026-07-09 11:17:46] 💾 [SQLite DB 저장 성공] BUY | 114800 | 4주 | 1,035원
+🎯 [정기 스케줄러 트리거] 현재 시각 11:30 -> AI 시황 분석 가동
+[2026-07-09 11:30:07] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 11:30:46] 🚩 [추세 전환 감지] BEARISH ➔ BULLISH | 5분간 신규 진입 동결 잠금.
+[2026-07-09 11:33:18] 📈 [트레이링 스톱] 최고점 대비 1.24% 하락 익절 청산
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 151초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 161초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 171초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 181초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 191초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 201초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 211초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 221초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 231초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 241초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 251초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 261초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 271초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 281초 경과 (5분 대기)
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 291초 경과 (5분 대기)
+[2026-07-09 11:53:14] 💾 [SQLite DB 저장 성공] SELL | 069500 | 5주 | 115,155원
+🎯 [원장 동기화 완] 한투 실제 매입단가: 115005.0, 수량: 4
+[2026-07-09 11:58:05] 💾 [SQLite DB 저장 성공] BUY | 069500 | 4주 | 115,020원
+🎯 [원장 동기화 완] 한투 실제 매입단가: 115023.0, 수량: 5
+[2026-07-09 11:58:17] 💾 [SQLite DB 저장 성공] BUY | 069500 | 1주 | 115,095원
+🎯 [정기 스케줄러 트리거] 현재 시각 12:00 -> AI 시황 분석 가동
+[2026-07-09 12:00:08] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 12:00:11] ❌ [daily_data_sync_and_ai_job 치명적 오류]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-09 12:33:33] ⏱️ [횡보 타임아웃] 보유 시간 30분 경과로 인한 자동 청산
+🎯 [정기 스케줄러 트리거] 현재 시각 13:00 -> AI 시황 분석 가동
+[2026-07-09 13:00:15] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+🎯 [정기 스케줄러 트리거] 현재 시각 13:40 -> AI 시황 분석 가동
+[2026-07-09 13:40:16] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+🎯 [정기 스케줄러 트리거] 현재 시각 14:00 -> AI 시황 분석 가동
+[2026-07-09 14:00:03] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+🎯 [정기 스케줄러 트리거] 현재 시각 14:20 -> AI 시황 분석 가동
+[2026-07-09 14:20:04] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+🎯 [정기 스케줄러 트리거] 현재 시각 14:36 -> AI 시황 분석 가동
+[2026-07-09 14:36:16] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 14:42:47] 🔄 [잔고 복구 완료] 레버리지 5주 보유 중 / 평단가: 115,023원
+[2026-07-09 14:43:15] 🚩 [추세 전환 감지] BULLISH ➔ BEARISH | 5분간 신규 진입 동결 잠금.
+⏳ [가드 작동] 120MA 흔들림 구간... 전환 후 0초 경과 (5분 대기)
+🎯 [원장 동기화 완] 한투 실제 매입단가: 1062.0, 수량: 64
+[2026-07-09 14:43:20] 💾 [SQLite DB 저장 성공] BUY | 114800 | 64주 | 0원
+[2026-07-09 14:44:27] 📈 [트레이링 스톱] 최고점 대비 99.09% 하락 익절 청산
+🎯 [원장 동기화 완] 한투 실제 매입단가: 1061.2405, 수량: 79
+[2026-07-09 14:44:34] 💾 [SQLite DB 저장 성공] BUY | 114800 | 15주 | 0원
+🎯 [정기 스케줄러 트리거] 현재 시각 14:48 -> AI 시황 분석 가동
+[2026-07-09 14:48:13] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 14:49:59] 📈 [120MA 돌파 전략] 레버리지 저항선 상향 돌파 → 인버스 즉시 매도 (레버리지 대기)
+🎯 [정기 스케줄러 트리거] 현재 시각 15:00 -> AI 시황 분석 가동
+[2026-07-09 15:00:08] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 15:00:12] ❌ [daily_data_sync_and_ai_job 치명적 오류]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+Starting Simple Slope-Based WaveEngine (v10.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 15:11:12] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 15:11:13] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 15:11:13] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 실시간 기울기 필터 연산 완료 | Slope: -0.0394% | 방향: NEUTRAL
+📉 실시간 기울기 필터 연산 완료 | Slope: -0.0582% | 방향: NEUTRAL
+📉 실시간 기울기 필터 연산 완료 | Slope: -0.0004% | 방향: NEUTRAL
+📉 실시간 기울기 필터 연산 완료 | Slope: 0.0820% | 방향: NEUTRAL
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 15:14:48] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 15:14:49] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 15:14:49] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 기울기 분석 완료 | Slope: 0.0837% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.1105% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0588% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0728% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0383% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 15:28:34] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 15:28:36] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 15:28:36] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-09 15:28:36] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+[2026-07-09 15:28:53] ❌ [오류] FINANCE 시트에서 '현재가' 컬럼을 찾을 수 없습니다. 현재 컬럼: ['date', 'NVDA', 'SOXX', 'QQQ', 'SPY', 'VIXY', 'TLT', 'USO', 'USDKRW', 'KOSPI', 'EWY', 'MU', 'SAMSUNG', 'SOX', 'SMH', 'BTC', 'USDJPY', '', '']
+[2026-07-09 15:28:53] ⚠️ [AI 스케줄러] 구글 시트(FINANCE)에 USA 데이터가 없어 작업을 중단합니다.
+📉 기울기 분석 완료 | Slope: 0.0409% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 15:30:16] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 15:30:18] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 15:30:18] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-09 15:30:18] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+[2026-07-09 15:30:32] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 15:30:32] ❌ [daily_data_sync_and_ai_job 치명적 오류]: name 'request_gemini_market_analysis' is not defined
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 15:31:23] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 15:31:24] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 15:31:24] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작
+[2026-07-09 15:31:24] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+[2026-07-09 15:32:01] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 15:32:04] ❌ [daily_data_sync_and_ai_job 치명적 오류]: name 'ai_client' is not defined
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+Traceback (most recent call last):
+  File "/Users/wirex/src/trading/server.py", line 182, in <module>
+    ai_client = genai.Client(api_key=CONFIG.get("GEMINI_API_KEY"))
+                ^^^^^
+NameError: name 'genai' is not defined
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+Traceback (most recent call last):
+  File "/Users/wirex/src/trading/server.py", line 182, in <module>
+    ai_client = genai.Client(api_key=CONFIG.get("GEMINI_API_KEY"))
+                ^^^^^
+NameError: name 'genai' is not defined
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+Traceback (most recent call last):
+  File "/Users/wirex/src/trading/server.py", line 182, in <module>
+    ai_client = genai.Client(api_key=CONFIG.get("GEMINI_API_KEY"))
+                ^^^^^
+NameError: name 'genai' is not defined
+Starting Simple Slope-Based WaveEngine with LossGuard (v11.0.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+Traceback (most recent call last):
+  File "/Users/wirex/src/trading/server.py", line 182, in <module>
+    ai_client = genai.Client(api_key=CONFIG.get("GEMINI_API_KEY"))
+                ^^^^^
+NameError: name 'genai' is not defined
+Starting Simple Slope Engine with Early Market Guard (v12.1.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 15:50:02] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 15:50:05] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 15:50:05] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작[2026-07-09 15:50:05] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope Engine with Early Market Guard (v12.1.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 16:05:14] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 16:05:16] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 16:05:16] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-09 16:05:16] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope Engine with Early Market Guard (v12.1.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 16:16:52] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 16:16:54] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 16:16:54] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작
+[2026-07-09 16:16:54] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope Engine with Early Market Guard (v12.1.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 16:24:41] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 16:24:42] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 16:24:42] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-09 16:24:42] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting Simple Slope Engine with Early Market Guard (v12.1.0)...
+🟢 [성공] 로컬 설정 파일 로드 완료: /Users/wirex/src/trading/config.json
+[2026-07-09 16:30:53] 🟢 [SQLite DB] 매매 이력 데이터베이스 초기화 및 테이블 검증 완료.
+🔑 초기 API 접근 토큰 발급 시도...
+[2026-07-09 16:30:55] 🟢 [토큰 발급 성공] 시스템 준비 완료
+[2026-07-09 16:30:55] 💬 [텔레그램 명령어 리스너] 봇 루프 기동 시작[2026-07-09 16:30:55] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+📉 기울기 분석 완료 | Slope: 0.0573% | 방향: NEUTRAL | 오늘 손실: 0회
+Starting WaveEngine with Active Order Execution (v15.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-09 20:48:05] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-09 20:48:05] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+[2026-07-09 20:52:35] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-09 20:53:07] ❌ [daily_data_sync_and_ai_job 치명적 오류]: name 're' is not defined
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+Starting WaveEngine with Active Order Execution (v15.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-09 20:56:32] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-09 20:56:32] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+[2026-07-09 20:56:47] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+Starting WaveEngine with Active Order Execution (v15.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-09 21:11:57] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-09 21:11:57] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+[2026-07-09 21:14:44] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+Starting WaveEngine with Pure Internal Execution (v17.1.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-09 23:07:05] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-09 23:07:05] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-09 23:07:05] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+📉 연산완료 | KODEX: 0.0573% | Hynix: -0.0686% | 판정: NEUTRAL
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 08:41:23] ❌ [CONFIG 탭 로드 실패]: invalid literal for int() with base 10: '3.00'
+[2026-07-10 08:41:23] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 08:41:23] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 08:43:41] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 08:43:41] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 08:43:41] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 08:49:02] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 08:49:02] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)[2026-07-10 08:49:02] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 08:56:10] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 08:56:10] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 08:56:10] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 09:00:10] ⏱️ [동적 타이머 활성화] 현재 시각 09:00 -> AI 시황 분석 집행
+[2026-07-10 09:00:11] ⚠️ [AI 스케줄러] 구글 시트(TRADE_SHEET)에 KOR 데이터가 없어 작업을 중단합니다.
+[2026-07-10 09:00:11] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 09:01:49] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 09:01:49] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 09:01:49] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 09:01:49] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 09:01:49] ⏱️ [동적 타이머 활성화] 현재 시각 09:01 -> AI 시황 분석 집행
+[2026-07-10 09:01:52] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:01:55] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 09:01:55] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 09:08:55] ⏱️ [동적 타이머 활성화] 현재 시각 09:08 -> AI 시황 분석 집행
+[2026-07-10 09:08:57] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:11:22] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 09:18:22] ⏱️ [동적 타이머 활성화] 현재 시각 09:18 -> AI 시황 분석 집행
+[2026-07-10 09:18:24] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:18:40] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 09:18:40] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 09:25:40] ⏱️ [동적 타이머 활성화] 현재 시각 09:25 -> AI 시황 분석 집행
+[2026-07-10 09:25:46] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:26:39] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 09:33:39] ⏱️ [동적 타이머 활성화] 현재 시각 09:33 -> AI 시황 분석 집행
+[2026-07-10 09:33:47] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:35:20] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 09:36:49] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 09:36:49] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 09:36:49] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 09:36:49] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 09:36:49] ⏱️ [동적 타이머 활성화] 현재 시각 09:36 -> AI 시황 분석 집행
+[2026-07-10 09:36:50] ⚠️ [AI 스케줄러] 구글 시트(TRADE_SHEET)에 KOR 데이터가 없어 작업을 중단합니다.
+[2026-07-10 09:36:50] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 09:43:33] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 09:43:50] ⏱️ [동적 타이머 활성화] 현재 시각 09:43 -> AI 시황 분석 집행
+[2026-07-10 09:43:52] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:43:54] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 09:43:54] ⚡ [장초반 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 09:45:47] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:45:50] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:45:54] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:45:57] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:00] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:03] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:10] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:16] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:19] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:26] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:29] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:35] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:39] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:42] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:45] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:46] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:52] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:46:58] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:01] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:04] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:08] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:11] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:14] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:21] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:24] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:27] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:30] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:40] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:43] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:46] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:50] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:51] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:56] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:47:59] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:02] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:06] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:12] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:15] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:22] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:25] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:28] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:31] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:35] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:38] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:44] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:48] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:48:51] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:10] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:17] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:20] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:23] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:26] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:33] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:45] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:49] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:52] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:49:58] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:00] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:02] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:06] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:09] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 09:50:14] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 09:50:14] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 09:50:14] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 09:50:14] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 09:50:14] ⏱️ [동적 타이머 활성화] 현재 시각 09:50 -> AI 시황 분석 집행
+[2026-07-10 09:50:16] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:50:18] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:18] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 09:50:18] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 09:50:27] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:31] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:34] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:37] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:44] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:50:50] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:00] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:03] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:06] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:16] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:19] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:22] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:29] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:32] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:35] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:38] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:42] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:45] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:48] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:51] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:55] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:51:58] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:52:01] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:52:04] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:52:07] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:52:11] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:52:14] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+[2026-07-10 09:52:17] ❌ [실시간 감시 엔진 내부 오류]: division by zero
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 09:52:22] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 09:52:23] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)[2026-07-10 09:52:23] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 09:52:23] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+
+[2026-07-10 09:52:23] ⏱️ [동적 타이머 활성화] 현재 시각 09:52 -> AI 시황 분석 집행
+[2026-07-10 09:52:26] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 09:52:26] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:53:57] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 09:54:09] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 09:54:09] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 09:54:09] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 09:54:09] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 09:54:09] ⏱️ [동적 타이머 활성화] 현재 시각 09:54 -> AI 시황 분석 집행
+[2026-07-10 09:54:11] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 09:54:22] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 09:54:22] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 09:57:32] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 10:01:22] ⏱️ [동적 타이머 활성화] 현재 시각 10:01 -> AI 시황 분석 집행
+[2026-07-10 10:01:33] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:01:36] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 10:01:36] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 10:04:52] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 10:04:52] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 10:04:52] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 10:04:52] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 10:04:52] ⏱️ [동적 타이머 활성화] 현재 시각 10:04 -> AI 시황 분석 집행
+[2026-07-10 10:04:54] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:04:56] ❌ [AI 동기화 작업 실패]: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+[2026-07-10 10:04:56] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 10:05:31] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 10:05:31] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:31] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 10:05:31] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 10:05:31] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+
+[2026-07-10 10:05:31] ⏱️ [동적 타이머 활성화] 현재 시각 10:05 -> AI 시황 분석 집행
+[2026-07-10 10:05:31] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:31] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:31] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:31] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:32] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:32] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:32] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:33] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:05:34] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:34] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:34] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:37] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:38] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:38] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:41] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:41] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:41] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:44] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:44] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:44] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:47] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:47] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+[2026-07-10 10:05:47] ❌ [토큰 에러] 서버 응답 이상 (Status: 403)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 10:05:54] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 10:05:55] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 10:05:55] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 10:05:55] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 10:05:55] ⏱️ [동적 타이머 활성화] 현재 시각 10:05 -> AI 시황 분석 집행
+[2026-07-10 10:05:57] ⚠️ [AI 스케줄러] 구글 시트(TRADE_SHEET)에 KOR 데이터가 없어 작업을 중단합니다.
+[2026-07-10 10:05:57] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 10:12:57] ⏱️ [동적 타이머 활성화] 현재 시각 10:12 -> AI 시황 분석 집행
+[2026-07-10 10:13:00] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:13:27] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 10:15:58] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 10:15:58] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 10:15:58] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 10:15:58] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 10:15:58] ⏱️ [동적 타이머 활성화] 현재 시각 10:15 -> AI 시황 분석 집행
+[2026-07-10 10:16:00] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:16:16] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 10:20:21] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 10:23:16] ⏱️ [동적 타이머 활성화] 현재 시각 10:23 -> AI 시황 분석 집행
+[2026-07-10 10:23:18] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:23:41] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 10:27:02] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 10:27:02] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 10:27:02] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 10:27:02] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 10:27:02] ⏱️ [동적 타이머 활성화] 현재 시각 10:27 -> AI 시황 분석 집행
+[2026-07-10 10:27:05] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:27:33] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 10:33:45] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 10:34:33] ⏱️ [동적 타이머 활성화] 현재 시각 10:34 -> AI 시황 분석 집행
+[2026-07-10 10:34:36] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:34:57] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 10:41:57] ⏱️ [동적 타이머 활성화] 현재 시각 10:41 -> AI 시황 분석 집행
+[2026-07-10 10:41:59] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:42:16] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 10:43:04] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 10:43:04] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 10:43:04] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+[2026-07-10 10:43:04] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 10:43:04] ⏱️ [동적 타이머 활성화] 현재 시각 10:43 -> AI 시황 분석 집행
+[2026-07-10 10:43:06] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:43:24] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 10:49:30] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 10:50:24] ⏱️ [동적 타이머 활성화] 현재 시각 10:50 -> AI 시황 분석 집행
+[2026-07-10 10:50:28] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:50:48] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 10:54:54] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 10:54:54] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 10:57:48] ⏱️ [동적 타이머 활성화] 현재 시각 10:57 -> AI 시황 분석 집행
+[2026-07-10 10:57:50] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 10:58:06] ⚡ [장초반 핫존] 다음 제미나이 분석 만  7분 대기합니다.
+[2026-07-10 11:01:17] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 11:05:06] ⏱️ [동적 타이머 활성화] 현재 시각 11:05 -> AI 시황 분석 집행
+[2026-07-10 11:05:09] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 11:05:26] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 11:25:26] ⏱️ [동적 타이머 활성화] 현재 시각 11:25 -> AI 시황 분석 집행
+[2026-07-10 11:25:29] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 11:25:47] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 11:26:42] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 11:26:42] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 11:45:47] ⏱️ [동적 타이머 활성화] 현재 시각 11:45 -> AI 시황 분석 집행
+[2026-07-10 11:45:49] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 11:46:11] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 12:06:11] ⏱️ [동적 타이머 활성화] 현재 시각 12:06 -> AI 시황 분석 집행
+[2026-07-10 12:06:13] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 12:06:31] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 12:18:14] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 12:18:15] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 12:18:15] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 12:18:15] ⏱️ [동적 타이머 활성화] 현재 시각 12:18 -> AI 시황 분석 집행
+[2026-07-10 12:18:15] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 12:18:17] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 12:18:31] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 12:22:16] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 12:22:16] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 12:22:16] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)[2026-07-10 12:22:16] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 12:22:16] ⏱️ [동적 타이머 활성화] 현재 시각 12:22 -> AI 시황 분석 집행
+[2026-07-10 12:22:19] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 12:22:41] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 12:42:41] ⏱️ [동적 타이머 활성화] 현재 시각 12:42 -> AI 시황 분석 집행
+[2026-07-10 12:42:43] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 12:42:58] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 13:02:58] ⏱️ [동적 타이머 활성화] 현재 시각 13:02 -> AI 시황 분석 집행
+[2026-07-10 13:03:01] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 13:03:22] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 13:23:22] ⏱️ [동적 타이머 활성화] 현재 시각 13:23 -> AI 시황 분석 집행
+[2026-07-10 13:23:24] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 13:23:40] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 13:28:20] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 13:28:20] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 13:28:20] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 13:28:20] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 13:28:20] ⏱️ [동적 타이머 활성화] 현재 시각 13:28 -> AI 시황 분석 집행
+[2026-07-10 13:28:22] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 13:28:22] ❌ [추세 분석 엔진 내부 오류]: name 'df_inv' is not defined
+[2026-07-10 13:28:40] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 13:30:27] ❌ [추세 분석 엔진 내부 오류]: name 'df_inv' is not defined
+[2026-07-10 13:31:28] ❌ [추세 분석 엔진 내부 오류]: name 'df_inv' is not defined
+[2026-07-10 13:32:29] ❌ [추세 분석 엔진 내부 오류]: name 'df_inv' is not defined
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 13:32:57] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 13:32:58] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 13:32:58] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 13:32:58] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 13:32:58] ⏱️ [동적 타이머 활성화] 현재 시각 13:32 -> AI 시황 분석 집행
+[2026-07-10 13:33:02] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 13:33:19] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 13:37:39] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+[2026-07-10 13:37:39] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 13:37:39] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 13:37:39] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 13:37:39] ⏱️ [동적 타이머 활성화] 현재 시각 13:37 -> AI 시황 분석 집행
+[2026-07-10 13:37:42] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 13:37:42] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 17.170138233s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '17s'}]}}
+[2026-07-10 13:37:42] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 13:57:42] ⏱️ [동적 타이머 활성화] 현재 시각 13:57 -> AI 시황 분석 집행
+[2026-07-10 13:57:45] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 13:57:45] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 14.426135654s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '14s'}]}}
+[2026-07-10 13:57:45] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 14:13:55] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:699: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:H2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 14:13:56] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 14:13:56] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 14:13:56] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 14:13:56] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 14:13:56] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+
+[2026-07-10 14:13:56] ⏱️ [동적 타이머 활성화] 현재 시각 14:13 -> AI 시황 분석 집행
+[2026-07-10 14:13:58] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 14:13:59] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 844.290556ms.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '0s'}]}}
+[2026-07-10 14:13:59] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 14:24:56] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:711: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:H2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 14:24:56] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 14:24:57] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 14:24:57] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 14:24:57] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 14:24:57] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 14:24:57] ⏱️ [동적 타이머 활성화] 현재 시각 14:24 -> AI 시황 분석 집행
+[2026-07-10 14:24:59] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 14:24:59] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 345.636269ms.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '0s'}]}}
+[2026-07-10 14:24:59] 💤 [장중반 평온 구간] 다음 분석까지 20분 대기합니다.
+[2026-07-10 14:38:47] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 14:39:50] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 14:44:59] ⏱️ [동적 타이머 활성화] 현재 시각 14:44 -> AI 시황 분석 집행
+[2026-07-10 14:45:01] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 14:45:18] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 14:52:18] ⏱️ [동적 타이머 활성화] 현재 시각 14:52 -> AI 시황 분석 집행
+[2026-07-10 14:52:20] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 14:52:21] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 38.836868197s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '38s'}]}}
+[2026-07-10 14:52:21] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 14:59:21] ⏱️ [동적 타이머 활성화] 현재 시각 14:59 -> AI 시황 분석 집행
+[2026-07-10 14:59:23] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 14:59:23] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 36.528781952s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '36s'}]}}
+[2026-07-10 14:59:23] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 15:02:06] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 15:03:10] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 15:04:13] ❌ [주문 API 통신 예외]: Expecting value: line 1 column 1 (char 0)
+[2026-07-10 15:06:23] ⏱️ [동적 타이머 활성화] 현재 시각 15:06 -> AI 시황 분석 집행
+[2026-07-10 15:06:25] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 15:06:26] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 33.903301823s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '33s'}]}}
+[2026-07-10 15:06:26] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 15:10:50] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:725: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:H2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 15:10:51] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 15:10:51] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 15:10:52] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 15:10:52] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)[2026-07-10 15:10:52] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 15:10:52] ⏱️ [동적 타이머 활성화] 현재 시각 15:10 -> AI 시황 분석 집행
+[2026-07-10 15:10:54] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 15:10:54] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 5.410257146s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '5s'}]}}
+[2026-07-10 15:10:54] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 15:17:16] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:742: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:H2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 15:17:17] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 15:17:17] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 15:17:18] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 15:17:18] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 15:17:18] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 15:17:18] ⏱️ [동적 타이머 활성화] 현재 시각 15:17 -> AI 시황 분석 집행
+[2026-07-10 15:17:20] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 15:17:21] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 38.621478852s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-2.5-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '38s'}]}}
+[2026-07-10 15:17:21] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+[2026-07-10 15:17:21] HTTP:500
+{"rt_cd":"1","msg1":"초당 거래건수를 초과하였습니다.","msg_cd":"EGW00201","message":"EGW00201"}
+[2026-07-10 15:18:25] 🔥 [한투 실제 주문 완료] BUY | 종목: 114800 | 수량: 17.0주 | 주문번호: 0023900800
+[2026-07-10 15:19:29] HTTP:500
+{"rt_cd":"1","msg1":"초당 거래건수를 초과하였습니다.","msg_cd":"EGW00201","message":"EGW00201"}
+[2026-07-10 15:20:30] ⏱️ [장 마감 타임가드] 3시 20분 도달. 당일 포지션 전량 청산 및 오버나잇 방지 가드 발동.
+[2026-07-10 15:20:31] ❌ [한투 주문 거부] 사유: 주문 가능한 수량을 초과했습니다.
+[2026-07-10 15:24:21] ⏱️ [동적 타이머 활성화] 현재 시각 15:24 -> AI 시황 분석 집행
+[2026-07-10 15:24:23] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+[2026-07-10 15:24:24] ❌ [AI 동기화 작업 실패]: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 35.843657296s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://ai.google.dev/gemini-api/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-2.5-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '35s'}]}}
+[2026-07-10 15:24:24] ⚡ [장마감 핫존] 다음 분석까지 7분 대기합니다.
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 16:45:02] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:986: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:H2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 16:45:03] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 16:45:04] ⚠️ [CONFIG → TRADING 동기화 실패]: APIError: [400]: Requested writing within range [TRADING!A2:H2], but tried writing to column [I]
+[2026-07-10 16:45:04] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 16:45:04] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 16:45:04] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 16:47:23] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:986: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 16:47:23] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 16:47:24] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 16:47:24] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)[2026-07-10 16:47:24] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 16:47:24] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+[2026-07-10 16:54:48] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 16:54:51] 🧠 제미나이 AI 모델에 시황 분석 요청 중...
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:08:24] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:986: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:08:25] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:08:26] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:08:26] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:08:26] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 17:08:27] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 17:08:46] [잔고조회 HTTP 오류] 404 Client Error: Not Found for url: https://openapi.koreainvestment.com:9443/uapi/domestic-stock/v1/trading/inquire-psbl-order-cash?CANO=43048563&ACNT_PRDT_CD=01&AFHR_FLPR_YN=N&OFL_YN=&INQR_DVSN=02&UNPR_DVSN=01&FUND_STTL_ICLD_YN=N&FNCG_AMT_AUTO_RDPT_YN=N&PRCS_DVSN=00&CTX_AREA_FK100=&CTX_AREA_NK100=
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:12:05] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:12:06] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:12:08] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:12:08] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:12:08] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+[2026-07-10 17:12:08] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:14:09] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:14:10] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:14:11] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:14:11] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 17:14:11] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 17:14:11] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:16:21] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:16:22] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:16:23] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:16:23] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:16:23] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+[2026-07-10 17:16:23] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 17:16:26] 🟢 1
+[2026-07-10 17:16:26] 🟢 2
+  File "/Users/wirex/src/trading/server.py", line 1354
+    log_to_file("🟢 3)
+                ^
+SyntaxError: unterminated string literal (detected at line 1354)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:19:17] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:19:18] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:19:18] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:19:19] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 17:19:19] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 17:19:19] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+[2026-07-10 17:19:24] 🟢 1
+[2026-07-10 17:19:24] 🟢 2
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:21:35] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:21:35] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:21:36] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:21:36] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:21:36] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:21:36] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+[2026-07-10 17:21:40] 🟢 1
+[2026-07-10 17:21:40] 🟢 2
+[2026-07-10 17:21:41] 🟢 3
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:23:18] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:23:18] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:23:19] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:23:19] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:23:19] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:23:19] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:30:31] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:30:32] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:30:33] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:30:33] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:30:33] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 17:30:33] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:33:08] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:33:09] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:33:09] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:33:09] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+[2026-07-10 17:33:09] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:33:09] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:35:29] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:35:29] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:35:30] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:35:30] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 17:35:30] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 17:35:30] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:37:18] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:37:19] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:37:20] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:37:20] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:37:20] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:37:20] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:39:10] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:39:11] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:39:12] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:39:12] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 17:39:12] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 17:39:12] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:40:40] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:40:40] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:40:41] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:40:41] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 17:40:41] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)
+
+[2026-07-10 17:40:41] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:43:30] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:43:30] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:43:31] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:43:31] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-10 17:43:31] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:43:31] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+  File "/Users/wirex/src/trading/server.py", line 1348
+    import html # 코드 상단에 import 하세요
+    ^^^^^^
+SyntaxError: invalid syntax
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:46:02] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:46:03] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:46:03] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:46:04] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작[2026-07-10 17:46:04] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:46:04] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-10 17:49:37] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:938: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-10 17:49:37] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:49:38] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-10 17:49:38] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-10 17:49:38] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+
+[2026-07-10 17:49:38] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+  File "/Users/wirex/src/trading/server.py", line 884
+    LIVE_CONFIG["SUMMARY"]                   # ← J 컬럼 (이동)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+SyntaxError: invalid syntax. Perhaps you forgot a comma?
+  File "/Users/wirex/src/trading/server.py", line 654
+    global LAST_TRIGGERED_SIGNAL
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+SyntaxError: name 'LAST_TRIGGERED_SIGNAL' is assigned to before global declaration
+  File "/Users/wirex/src/trading/server.py", line 740
+    global LAST_TRIGGERED_SIGNAL
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+SyntaxError: name 'LAST_TRIGGERED_SIGNAL' is assigned to before global declaration
+  File "/Users/wirex/src/trading/server.py", line 740
+    global LAST_TRIGGERED_SIGNAL
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+SyntaxError: name 'LAST_TRIGGERED_SIGNAL' is assigned to before global declaration
+Starting WaveEngine Max-Control System (v18.0.0)...
+🟢 [Gemini AI] 신형 API 인증 설정 완료.
+[2026-07-11 09:27:43] 🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료
+/Users/wirex/src/trading/server.py:1006: DeprecationWarning: The order of arguments in worksheet.update() has changed. Please pass values first and range_name secondor used named arguments (range_name=, values=)
+  trading_sheet.update('A2:K2', [config_row])   # 2행에 업데이트 (원하는 행으로 조정 가능)
+[2026-07-11 09:27:44] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-11 09:27:44] ✅ [CONFIG → TRADING] 설정값 동기화 완료
+[2026-07-11 09:27:45] 🤖 [데이터 수집 및 실시간 매매 조건 검색 엔진] 가동 시작
+[2026-07-11 09:27:45] 🛡️ [실시간 초고속 익절/손절 감시 엔진] 가동 시작 (3초 주기)[2026-07-11 09:27:45] ⏱️ [AI 스마트 타이머] 가동 시작 (장초반/중반/마감반 동적 주기 제어)
+
+/usr/local/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python: can't open file '/root/trading/server.py': [Errno 2] No such file or directory
+/usr/local/Cellar/python@3.14/3.14.6/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python: can't open file '/root/trading/server.py': [Errno 2] No such file or directory
