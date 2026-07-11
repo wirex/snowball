@@ -152,6 +152,7 @@ if CONFIG.get("GEMINI_API_KEY"):
 else:
     print("⚠️ [Gemini AI] API_KEY가 config.json에 누락되었습니다.")
 
+#
 def get_access_token():
     global ACCESS_TOKEN, TOKEN_EXPIRE_TIME
     if ACCESS_TOKEN and time.time() < TOKEN_EXPIRE_TIME - 600: return ACCESS_TOKEN
@@ -169,59 +170,7 @@ def get_access_token():
         TOKEN_EXPIRE_TIME = time.time() + int(res_json.get("expires_in", 86400))
         return ACCESS_TOKEN
     except Exception as e: print(f"❌ [토큰 에러 예외]: {e}"); return None
-
-# def execute_market_order(ticker, side, qty):
-#     """
-#     시장가 주문 집행 및 구글 시트 TRADE 탭 K 컬럼 실시간 매매 내역 기록 엔진
-#     - side: 'BUY' 또는 'SELL'
-#     - 성공 시 K 컬럼(11번째 열)에 "매수 : (종목명)(수량주)" 형태로 기록
-#     """
-#     if qty <= 0:
-#         return False
-#     log_to_file(f"☎️ [주문 실행 시도] {ticker} | {side} | {qty}주 시장가 주문")
-#     ##############################################################################
-#     tok = get_access_token()
-#     if not tok:
-#         log_to_file("❌ [주문 실패] 액세스 토큰을 획득하지 못해 주문을 취소합니다.")
-#         return False  # 🛡️ 튜플 반환 버그 수정 (0, 0, {} 제거)
-
-#     url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-cash"
-#     tr_id = "TTTC0802U" if side == "BUY" else "TTTC0801U"  # 현수 매수 / 매도 ID 구분
-    
-#     headers = {
-#         "content-type": "application/json",
-#         "authorization": f"Bearer {tok}",
-#         "appkey": CONFIG["APP_KEY"],
-#         "appsecret": CONFIG["APP_SECRET"],
-#         "tr_id": tr_id,
-#         "custtype": "P"
-#     }
-    
-#     data = {
-#         "CANO": CONFIG.get("CANO"),
-#         "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
-#         "PDNO": ticker,
-#         "ORD_DVSN": "01",  # 01: 시장가
-#         "ORD_QTY": str(int(qty)),
-#         "ORD_UNPR": "0"
-#     }
-#     ##############################################################################
-#     try:
-#         res = requests.post(url, headers=headers, json=data)
-#         res_json = res.json()
-        
-#         if res_json.get("rt_cd") == "0":
-#             ord_no = res_json.get("output", {}).get("ODNO", "알수없음")
-#             log_to_file(f"✅ [주문 성공] {side} 완료 | 주문번호: {ord_no} | {ticker} {qty}주")
-#             return True
-#         else:
-#             msg = res_json.get("msg1", "오류 메시지 없음")
-#             log_to_file(f"❌ [주문 실패] {res_json.get('rt_cd')} | {msg}")
-#             return False
-            
-#     except Exception as e:
-#         log_to_file(f"❌ [주문 API 호출 예외 발생]: {e}")
-#         return False
+#
 def execute_market_order(ticker, side, qty):
     """
     시장가 주문 집행 및 구글 시트 TRADING 탭 K 컬럼 실시간 매매 내역 기록 엔진
@@ -457,8 +406,12 @@ def data_fetch_and_sheet_sync_worker():
                                 qty_to_sell = holdings[target_ticker]["qty"]
                                 pname = holdings[target_ticker]["pname"]
                                 if qty_to_sell > 0:
+                                    old_cash = cash
                                     success = execute_market_order(target_ticker, "SELL", qty_to_sell)
                                     if success:
+                                        #
+                                        total_eval, cash, holdings = wait_for_cash(old_cash)
+                                        #
                                         send_telegram_message(f"✅ <b>장마감 강제 청산 완료:</b> {pname} {qty_to_sell}주 매도 완료")
                         
                         MANUAL_CLEAR_LOCK = True  # 당일 추가 진입 금지
@@ -551,9 +504,12 @@ def run_realtime_stop_loss_engine(df_lev, df_inv):
             hard_stop_th = -abs(LIVE_CONFIG['HARD_STOP_PERCENT'])
             if current_return <= hard_stop_th:
                 log_to_file(f"🛑 [HARD STOP 발생] {holding_info['pname']} 손절선 이탈 전량 청산")
+                old_cash = cash
                 success = execute_market_order(ticker, "SELL", qty)
-                
                 if success:
+                    #
+                    total_eval, cash, holdings = wait_for_cash(old_cash)
+                    #
                     # 파일 저장용 state 구조 업데이트
                     state["TODAY_LOSS_COUNT"] = state.get("TODAY_LOSS_COUNT", 0) + 1
                     TODAY_LOSS_COUNT = state["TODAY_LOSS_COUNT"]
@@ -590,10 +546,8 @@ def wait_for_cash(previous_cash, timeout=15):
     -------
     total_eval, cash, holdings
     """
-
     start = time.time()
     last_cash = previous_cash
-
     while time.time() - start < timeout:
         try:
             total_eval, cash, holdings = fetch_account_balance()
@@ -604,22 +558,18 @@ def wait_for_cash(previous_cash, timeout=15):
                     f"{previous_cash:,} → {cash:,}"
                 )
                 return total_eval, cash, holdings
-
             # 로그는 금액이 변할 때만 출력
             if cash != last_cash:
                 log_to_file(
                     f"⏳ 예수금 대기중... {cash:,}"
                 )
                 last_cash = cash
-
         except Exception as e:
             log_to_file(f"wait_for_cash 오류 : {e}")
         time.sleep(0.5)
-
     log_to_file(
         f"⚠️ 예수금 증가 확인 실패 ({timeout}초)"
     )
-
     return fetch_account_balance()
 
 # [핵심 로직]
@@ -636,11 +586,9 @@ def wait_for_cash(previous_cash, timeout=15):
 def calculate_buy_quantity(cash, current_price):
     if current_price <= 0:
         return 0
-
     target_cash = (
         cash * LIVE_CONFIG['MAX_INVEST_RATIO']
     )
-
     return int(
         target_cash // current_price
     )
@@ -652,11 +600,9 @@ def run_slope_trend_analysis(df_lev, df_hynix):
     total_eval, cash, holdings = fetch_account_balance()
     lev_holding = holdings.get(KOR_LEV)
     inv_holding = holdings.get(KOR_INV)
-
     # # 뇌동매매를 막기 위한 변수 추가 : 신호 변경을 막기 위한 전역 변수
     # last_signal_time = datetime.now() - timedelta(minutes=10) # 마지막 신호 변경 시간
     # lock_duration = 2 # 2회(분) 동안은 신호 변경 금지
-
     log_to_file(
         f"[SLOPE] cash={cash:,} "
         f"LEV={lev_holding['qty'] if lev_holding else 0} "
@@ -665,7 +611,6 @@ def run_slope_trend_analysis(df_lev, df_hynix):
     
     try:
         if df_lev is None or df_lev.empty: return
-
         # 1. 🛑 [가드 1순위] 일일 누적 손실 셧다운 체크
         if TRADING_SHUTDOWN_TODAY:
             LIVE_CONFIG.update({
@@ -701,7 +646,6 @@ def run_slope_trend_analysis(df_lev, df_hynix):
 
         state = load_trading_state()
         if "ENTRY_COUNT" not in state: state["ENTRY_COUNT"] = {}
-        
         if state.get("TRADING_SHUTDOWN_TODAY", False):
             TRADING_SHUTDOWN_TODAY = True
             LIVE_CONFIG.update({
@@ -729,10 +673,8 @@ def run_slope_trend_analysis(df_lev, df_hynix):
         #############################################################################################################
         # 📐 OLS 기울기 진단 알고리즘
         #############################################################################################################
-
         slope_lev = calculate_slope(df_lev, column='stck_prpr', window=5)
         slope_hynix = calculate_slope(df_hynix, column='stck_prpr', window=5) if df_hynix is not None else 0.0
-        
         th_buy = LIVE_CONFIG['BUY_SLOPE_THRESHOLD']
         th_sell = LIVE_CONFIG['SELL_SLOPE_THRESHOLD']
 
@@ -765,7 +707,6 @@ def run_slope_trend_analysis(df_lev, df_hynix):
 
         LIVE_CONFIG["REALTIME_SUMMARY"] = summary_txt + f" (KODEX: {slope_lev:.4f}% | 하이닉스: {slope_hynix:.4f}%)"
         #############################################################################################################
-
         # 텔레그램 돌파 시점 알림 핸들러
         last_trend = LIVE_CONFIG.get("TREND_DIRECTION", "neutral").lower()
         if is_bullish and last_trend != "bullish":
@@ -783,13 +724,11 @@ def run_slope_trend_analysis(df_lev, df_hynix):
                 f"📐 KODEX 기울기: <b>{slope_lev:.4f}%</b> (기준: {th_sell}%)\n"
                 f"💡 현재 시장 상태: STRONG_TREND_DOWN"
             )
-
         #############################################################################################################
         # 💰 계좌 초기 조회
         # old_cash = cash
         total_eval, cash, holdings = fetch_account_balance()
         # total_eval, cash, holdings = wait_for_cash(old_cash)
-
         # if total_eval <= 0: total_eval = cash
         if total_eval <= 0:
             log_to_file("총평가금액 조회 실패")
@@ -816,16 +755,15 @@ def run_slope_trend_analysis(df_lev, df_hynix):
                 success_sell = execute_market_order(KOR_INV, 'SELL', holdings[KOR_INV]['qty'])
                 if success_sell:
                     time.sleep(0.5)  # ⏳ 한투 트래픽 거부 방지 및 예수금 정산 대기
-                    # total_eval, cash, holdings = fetch_account_balance()  # 잔고 갱신
+                    # 
                     total_eval, cash, holdings = wait_for_cash(old_cash)
-                    # if total_eval <= 0: total_eval = cash
+                    # 
                     if total_eval <= 0:
                         log_to_file("총평가금액 조회 실패")
                         # return
                         # 실패 해도 그냥 사야한다.잘못되면 한투에서 막겠지..
 
             # 2. 레버리지 매수 (예수금 전액 사용)
-           
             # allowed_entry_cash = total_eval * LIVE_CONFIG['MAX_INVEST_RATIO']
             allowed_entry_cash = cash * LIVE_CONFIG['MAX_INVEST_RATIO']
             target_buy_cash = min(cash, allowed_entry_cash)
@@ -859,8 +797,12 @@ def run_slope_trend_analysis(df_lev, df_hynix):
                 if qty_to_buy > 0:
                     LIVE_CONFIG.update({"DECISION": "인버스 매도/레버리지 매수"})
                     # 실제 매수 오더 내는 곳
+                    old_cash = cash
                     success = execute_market_order(KOR_LEV, 'BUY', qty=qty_to_buy)
                     if success:
+                        #
+                        total_eval, cash, holdings = wait_for_cash(old_cash)
+                        #
                         state["ENTRY_COUNT"][KOR_LEV] = current_entry_cnt + 1
                         save_trading_state(state)
                         send_telegram_message(f"🛒 <b>정량 수식 분할 매수 집행 ({state['ENTRY_COUNT'][KOR_LEV]}/{LIVE_CONFIG['MAX_ENTRY_COUNT']}회)</b>\n종목명: KODEX 레버리지\n수량: {qty_to_buy}주")
@@ -887,9 +829,9 @@ def run_slope_trend_analysis(df_lev, df_hynix):
                 success_sell = execute_market_order(KOR_LEV, 'SELL', holdings[KOR_LEV]['qty'])
                 if success_sell:
                     time.sleep(0.5)  # ⏳ 한투 트래픽 거부 방지 및 예수금 정산 대기
-                    # total_eval, cash, holdings = fetch_account_balance()  # 잔고 최신화
+                    # 
                     total_eval, cash, holdings = wait_for_cash(old_cash)
-                    # if total_eval <= 0: total_eval = cash
+                    # 
                     if total_eval <= 0:
                         log_to_file("총평가금액 조회 실패")
                         # return
@@ -946,8 +888,12 @@ def run_slope_trend_analysis(df_lev, df_hynix):
 
                 if qty_to_buy > 0:
                     # 실제 매수 오더 내는 곳.
+                    old_cash = cash
                     success = execute_market_order(KOR_INV, 'BUY', qty=qty_to_buy)
                     if success:
+                        #
+                        total_eval, cash, holdings = wait_for_cash(old_cash)
+                        #
                         LIVE_CONFIG.update({"DECISION": "레버리지 매도/인버스 매수"})
                         state["ENTRY_COUNT"][KOR_INV] = current_entry_cnt + 1
                         save_trading_state(state)
@@ -1503,8 +1449,12 @@ def telegram_bot_loop():
                                 if qty_to_sell > 0:
                                     log_to_file(f"🚨 [🔥 수동 청산] {pname}({target_ticker}) {qty_to_sell}주 전량 매도 주문 송신")
                                     # 한투 시장가 매도 실행 (side="SELL"은 내부 tr_id "TTTC0801U"로 처리됨)
+                                    old_cash = cash
                                     success = execute_market_order(target_ticker, "SELL", qty_to_sell)
                                     if success:
+                                        #
+                                        total_eval, cash, holdings = wait_for_cash(old_cash)
+                                        #
                                         executed_any = True
                                         requests.post(f"https://api.telegram.org/bot{token}/sendMessage", 
                                                       json={"chat_id": chat_id, "text": f"✅ <b>청산 완료:</b> {pname} {qty_to_sell}주 시장가 매도 완료", "parse_mode": "HTML"})
