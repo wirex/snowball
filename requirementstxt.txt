@@ -1,5 +1,0 @@
-requests
-pandas
-gspread
-google-genai
-google-api-core
