@@ -22,6 +22,9 @@ sys.stdout.reconfigure(line_buffering=True)
 sys.stderr.reconfigure(line_buffering=True)
 
 print(f"\nStarting WaveEngine Max-Control System ({VERSION})...\n")
+################################
+TRADING_MODE = "KOR" # USA 
+################################
 
 SYS_DIR = '/Users/wirex/src/trading'   # 마지막에 / 빼는 게 좋음
 CONFIG_PATH = os.path.join(SYS_DIR, 'config.json')
@@ -34,7 +37,13 @@ DB_PATH = os.path.join(SYS_DIR, 'trading_history.db')
 KOR_MONITOR = "000660"          # 선행 지표: SK하이닉스
 KOR_LEV = "069500"              # 매매 타겟: KODEX 200 레버리지
 KOR_INV = "114800"              # 매매 타겟: KODEX 인버스
+
 ################################
+# USA_MONITOR = "SOXX"
+# USA_LEV = "SOXL"  
+# USA_INV = "SOXS"  
+################################
+
 ACCESS_TOKEN = ""
 TOKEN_EXPIRE_TIME = 0
 
@@ -56,7 +65,6 @@ LAST_ORDER_SIGNAL = None
 GEMINI_ENABLED = False   # 기본값 Off
 spreadsheet = None
 trading_shutdown_flag = True
-
 
 ########################################################
 def load_config():
@@ -341,12 +349,7 @@ def fetch_account_balance(force=False):
     }
     ##############################################################################
     try:
-        # r = requests.get(url, headers=headers, params=params, timeout=10)
-        # r.raise_for_status()
-        # res = r.json()
-#
         r = requests.get(url, headers=headers, params=params, timeout=10)
-
         try:
             res = r.json()
         except Exception:
@@ -376,11 +379,6 @@ def fetch_account_balance(force=False):
                 BALANCE_CACHE["cash"],
                 BALANCE_CACHE["holdings"]
             )
- 
-        # if res.get("rt_cd") != "0":
-        #     log_to_file(f"[잔고조회 실패] {res.get('msg1')}")
-        #     return 0, 0, {}
-
         output1 = res.get("output1", [])
         output2 = res.get("output2", [{}])[0]
 
@@ -539,12 +537,21 @@ def data_fetch_and_sheet_sync_worker():
                         continue
 
                 # --- 기존 수집 및 분석 로직 ---
-                df_hynix = fetch_minutes_only_from_kor(KOR_MONITOR)
-                if df_hynix is not None and not df_hynix.empty:
-                    sync_df_to_google_sheet(df_hynix)
-                time.sleep(1)
-                df_lev = fetch_minutes_only_from_kor(KOR_LEV)
-                df_inv = fetch_minutes_only_from_kor(KOR_INV)
+                if TRADING_MODE == "KOR":
+                    df_kor = fetch_minutes_only_from_kor(KOR_MONITOR)
+                    if df_kor is not None and not df_kor.empty:
+                        sync_df_to_google_sheet(df_kor)
+                    time.sleep(1)
+                    df_lev = fetch_minutes_only_from_kor(KOR_LEV)
+                    df_inv = fetch_minutes_only_from_kor(KOR_INV)
+                else :
+                    df_usa = fetch_minutes_only_from_kor(USA_MONITOR)
+                    if df_usa is not None and not df_usa.empty:
+                        sync_df_to_google_sheet(df_usa)
+                    time.sleep(1)
+                    df_lev = fetch_minutes_only_from_kor(USA_LEV)
+                    df_inv = fetch_minutes_only_from_kor(USA_INV)
+
 
                 # if df_lev is not None and not df_lev.empty:
                 #     log_to_file(
@@ -569,38 +576,38 @@ def data_fetch_and_sheet_sync_worker():
                 #     log_to_file("❌ INV DATA EMPTY")
 
 
-                # if df_hynix is not None and not df_hynix.empty:
+                # if df_kor is not None and not df_kor.empty:
                 #     log_to_file(
                 #         f"""
                 # 📊 HYNIX DATA CHECK
-                # rows={len(df_hynix)}
+                # rows={len(df_kor)}
                 # last3=
-                # {df_hynix.tail(3).to_string()}
+                # {df_kor.tail(3).to_string()}
                 # """
                 #     )
 
-                # debug_dataframe("MONITOR", df_hynix)
+                # debug_dataframe("MONITOR", df_kor)
                 # debug_dataframe("LEV", df_lev)
 
                 ##############################################
                 # run_realtime_stop_loss_engine(df_lev, df_inv)
                 ##############################################
                 # if df_lev is not None and not df_lev.empty:
-                #     run_slope_trend_analysis(df_lev, df_inv, df_hynix)
+                #     run_slope_trend_analysis(df_lev, df_inv, df_kor)
 
                 #
                 if (
                     df_lev is not None 
                     and not df_lev.empty
-                    and df_hynix is not None
-                    and not df_hynix.empty
+                    and df_kor is not None
+                    and not df_kor.empty
                 ):
-                    run_slope_trend_analysis(df_lev, df_inv, df_hynix)
+                    run_slope_trend_analysis(df_lev, df_inv, df_kor)
                 else:
                     log_to_file(
                         f"⚠️ 분석 스킵 "
                         f"LEV:{len(df_lev) if df_lev is not None else 0}, "
-                        f"MONITOR:{len(df_hynix) if df_hynix is not None else 0}"
+                        f"MONITOR:{len(df_kor) if df_kor is not None else 0}"
                     )
                 #   
 
@@ -914,7 +921,7 @@ def get_buy_possible_qty(ticker, current_price, ord_dvsn="01"):
 # ==============================================================================
 # 🧠 [핵심] run_slope_trend_analysis
 # ==============================================================================
-def run_slope_trend_analysis(df_lev, df_inv , df_hynix):
+def run_slope_trend_analysis(df_lev, df_inv , df_kor):
     global spreadsheet, TRADING_SHUTDOWN_TODAY, MANUAL_CLEAR_LOCK
     global LAST_TRIGGERED_SIGNAL
     # 👇 함수 맨 위에 전역 변수 LAST_ORDER_SIGNAL을 호출해 줍니다.
@@ -940,7 +947,7 @@ def run_slope_trend_analysis(df_lev, df_inv , df_hynix):
     
     try:
         # [수정] 데이터가 불완전하면 아예 연산을 취소하고 안전하게 탈출
-        if df_lev.empty or df_hynix.empty:
+        if df_lev.empty or df_kor.empty:
             log_to_file("⚠️ [추세 분석 스킵] 가져온 주가 데이터프레임이 비어있습니다.")
             return
         
@@ -1014,9 +1021,7 @@ def run_slope_trend_analysis(df_lev, df_inv , df_hynix):
         #############################################################################################################
 
         slope_lev = calculate_slope(df_lev, column='stck_prpr', window=5)
-        slope_hynix = calculate_slope(df_hynix, column='stck_prpr', window=5) if df_hynix is not None else 0.0
-        # slope_lev = calculate_slope(df_lev, column='stck_prpr', window=10)
-        # slope_hynix = calculate_slope(df_hynix, column='stck_prpr', window=10) if df_hynix is not None else 0.0
+        slope_hynix = calculate_slope(df_kor, column='stck_prpr', window=5) if df_kor is not None else 0.0
         
         th_buy = LIVE_CONFIG['BUY_SLOPE_THRESHOLD']
         th_sell = LIVE_CONFIG['SELL_SLOPE_THRESHOLD']
@@ -1367,42 +1372,6 @@ def sync_config_to_trading_sheet():
 # ==============================================================================
 # 🔍 독립 'CONFIG' 탭 설정 매개변수 로더
 # ==============================================================================
-# def load_config_from_google_sheet():
-#     global LIVE_CONFIG, spreadsheet
-#     try:
-
-#         #                
-#         scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-#         creds = Credentials.from_service_account_file(SERVICE_ACCOUNT, scopes=scope)
-#         client = gspread.authorize(creds)
-#         with open(CONFIG_PATH, 'r') as f:
-#             cfg = json.load(f)
-#         spreadsheet = cfg.get("SPREADSHEET_ID")
-#         # 🎯 "CONFIG" 시트 타겟팅
-#         worksheet = client.open_by_key(spreadsheet).worksheet("CONFIG")
-#         #
-#         # 💡 로그 행 삽입에 영향을 받지 않는 독립된 'CONFIG' 전용 탭에서 파라미터 로드
-#         # worksheet = spreadsheet.worksheet("CONFIG")
-
-#         all_values = worksheet.get_all_values()
-        
-#         sheet_dict = {str(row[0]).strip(): str(row[1]).strip() for row in all_values if row and len(row) >= 2}
-                    
-#         if sheet_dict:
-#             LIVE_CONFIG['BUY_SLOPE_THRESHOLD'] = float(sheet_dict.get("BUY_SLOPE_THRESHOLD", 0.12))
-#             LIVE_CONFIG['SELL_SLOPE_THRESHOLD'] = float(sheet_dict.get("SELL_SLOPE_THRESHOLD", -0.12))
-#             LIVE_CONFIG['TRAILING_START_PERCENT'] = float(sheet_dict.get("TRAILING_START_PERCENT", 2.0))
-#             LIVE_CONFIG['TRAILING_STOP_PERCENT'] = float(sheet_dict.get("TRAILING_STOP_PERCENT", 1.5))
-#             LIVE_CONFIG['HARD_STOP_PERCENT'] = float(sheet_dict.get("HARD_STOP_PERCENT", 2.0))
-#             LIVE_CONFIG['MAX_INVEST_RATIO'] = float(sheet_dict.get("MAX_INVEST_RATIO", 0.70))
-#             # float으로 먼저 바꾼 뒤 int로 변환하여 '3.00'이 들어와도 3으로 안전하게 처리
-#             LIVE_CONFIG['MAX_ENTRY_COUNT'] = int(float(sheet_dict.get("MAX_ENTRY_COUNT", 3)))
-#             log_to_file("🟢 [CONFIG 탭] 고정 설정값 로드 및 동기화 완료")
-            
-#             # 🔥🔥🔥 여기서 TRADING 시트에도 즉시 반영 🔥🔥🔥
-#             sync_config_to_trading_sheet()
-
-#     except Exception as e: log_to_file(f"❌ [CONFIG 탭 로드 실패]: {e}")
 def load_config_from_google_sheet():
     global LIVE_CONFIG, spreadsheet
 
