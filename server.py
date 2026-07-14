@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
 # 실시간 트레일링스탑 엔진 + 분할 매수 제어 + 재진입 방지 락 완벽 통합. 19.0 이 실험 하는 최종이 되기를..
-VERSION = "v19.1.0"
+VERSION = "v19.3.0"
 import os
 import sys
 import time
@@ -49,7 +49,7 @@ TOKEN_EXPIRE_TIME = 0
 
 # --- [🛡️ 글로벌 제어 변수] ---
 TODAY_LOSS_COUNT = 0          
-MAX_ALLOWED_LOSSES = 3        
+MAX_ALLOWED_LOSSES = 5        
 TRADING_SHUTDOWN_TODAY = False 
 IS_ENGINE_RUNNING = True        # /start, /stop 제어용 글로벌 플래그
 MANUAL_CLEAR_LOCK = False       # 💡 [신규] /sell 청산 혹은 손절 후 당일 자동 재진입 금지 플래그
@@ -108,12 +108,13 @@ LIVE_CONFIG = {
     "AI_SUMMARY": "", # 👈 기존 SUMMARY를 AI_SUMMARY로 분리
     # 설정값 및 기타
     "MAX_INVEST_RATIO": 1,
-    "MAX_ENTRY_COUNT": 10,
+    "MAX_ENTRY_COUNT": 100,
 
 }
 BASELINE_CONFIG = {}
 # LAST_SUMMARY = ""
 LAST_TREND_DIRECTION = "NEUTRAL"
+
 
 # ==============================================================================
 # 💾 SQLite3 및 로컬 내부 로직
@@ -204,6 +205,47 @@ def get_access_token():
         return ACCESS_TOKEN
     except Exception as e: print(f"❌ [토큰 에러 예외]: {e}"); return None
 #
+# ==============================================================================
+# 📥 상태 및 유틸리티 함수
+# ==============================================================================
+def log_to_sheet_decision(trade_log_text):
+    """
+    📊 [구글 시트 TRADING 탭 실시간 매매 일지 기록]
+    TRADING 시트의 2번째 줄에 새로운 빈 행을 삽입하고, 
+    O2 셀(15번째 컬럼)에 전달받은 텍스트를 기록합니다.
+    """
+    global SERVICE_ACCOUNT, CONFIG_PATH
+    try:
+        # 1. 구글 API 인증 및 클라이언트 권한 부여
+        scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
+        creds = Credentials.from_service_account_file(SERVICE_ACCOUNT, scopes=scope)
+        client = gspread.authorize(creds)
+        
+        # 2. SPREADSHEET_ID 및 대상 시트 로드
+        with open(CONFIG_PATH, 'r') as f:
+            cfg = json.load(f)
+        spreadsheet_id = cfg.get("SPREADSHEET_ID")
+        sheet = client.open_by_key(spreadsheet_id).worksheet("TRADING")
+        
+        # 3. 1분 워커와의 충돌 방지용 미세 대기 후 행 삽입 및 기록
+        time.sleep(0.5)  
+        all_rows = sheet.get_all_values()
+        
+        if len(all_rows) > 1:
+            # 2번째 행에 빈 셀 삽입 (기존 기록들은 아래로 밀림)
+            sheet.insert_row([], 2)
+            log_to_file(f"📊 [시트 빈 행 삽입] TRADING 시트 2번째 행 생성 완료")
+            
+            # O2 셀(15번째 열)에 텍스트 업데이트
+            sheet.update_cell(2, 15, trade_log_text)
+            log_to_file(f"📊 [시트 기록 성공] TRADING O2 ➡️ '{trade_log_text}'")
+            return True
+            
+    except Exception as e:
+        log_to_file(f"❌ [구글 시트 업데이트 중 오류]: {e}")
+        
+    return False
+
 def execute_market_order(ticker, side, qty):
     """
     시장가 주문 집행 및 구글 시트 TRADING 탭 K 컬럼 실시간 매매 내역 기록 엔진
@@ -250,48 +292,17 @@ def execute_market_order(ticker, side, qty):
             log_to_file(f"✅ [주문 성공] {side} 완료 | 주문번호: {ord_no} | {ticker} {qty}주")
             
             # =========================================================================
-            # 📊 [구글 시트 TRADING 탭 K 컬럼 실시간 업데이트 로직]
+            # 📊 [시트 기록 함수 호출] 지저분한 시트 로직은 가라! 단 한 줄로 해결
             # =========================================================================
-            try:
-                stock_name = "레버리지" if ticker == KOR_LEV else ("인버스" if ticker == KOR_INV else ticker)
-                side_kor = "매수" if side == "BUY" else "매도"
-                trade_log_text = f"{side_kor} : {stock_name}({int(qty)}주)"
-                #                
-                scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-                creds = Credentials.from_service_account_file(SERVICE_ACCOUNT, scopes=scope)
-                client = gspread.authorize(creds)
-                with open(CONFIG_PATH, 'r') as f:
-                    cfg = json.load(f)
-                spreadsheet_id = cfg.get("SPREADSHEET_ID")
-                # 🎯 "TRADING" 시트 타겟팅
-                sheet = client.open_by_key(spreadsheet_id).worksheet("TRADING")
-                #
-                
-                time.sleep(0.5)  # 1분 워커와의 행 적재 동기화 대기
-                all_rows = sheet.get_all_values()
-                # last_row_index = len(all_rows)
-
-                all_rows = sheet.get_all_values()
-                last_row_index = len(all_rows)
-
-                if last_row_index > 1:
-                    # 2번째 행에 신규 매매 기록 공간 생성
-                    sheet.insert_row([], 2)
-                    #
-                    log_to_file(
-                        f"📊 [시트 한줄 인서트 완료] TRADING 시트 2 row ➡️ '{trade_log_text}'"
-                    )
-                    # O2 컬럼 기록 (15번째 컬럼)
-                    sheet.update_cell(2, 15, trade_log_text)
-                    log_to_file(
-                        f"📊 [시트 기록 완료] TRADING 시트 O2 컬럼 ➡️ '{trade_log_text}'"
-                    )
-
-            except Exception as sheet_err:
-                log_to_file(f"❌ [시트 K컬럼 기록 중 오류 발생]: {sheet_err}")
+            stock_name = "레버리지" if ticker == KOR_LEV else ("인버스" if ticker == KOR_INV else ticker)
+            side_kor = "매수" if side == "BUY" else "매도"
+            trade_log_text = f"{side_kor} : {stock_name}({int(qty)}주)"
+            
+            # 새로 만든 간결한 구글 시트 기록 전용 함수 호출
+            log_to_sheet_decision(trade_log_text)
             # =========================================================================
-                
             return True
+        
         else:
             msg = res_json.get("msg1", "오류 메시지 없음")
             log_to_file(f"❌ [주문 실패] {res_json.get('rt_cd')} | {msg}")
@@ -520,7 +531,13 @@ def data_fetch_and_sheet_sync_worker():
 
             now = datetime.now()
             current_time_str = now.strftime("%H%M")
-            
+
+             # ✅ 국장 시간에만 동작
+            if now.weekday() >= 5 or not ("0900" <= current_time_str < "1530"):
+                log_to_file("🌙 장외 시간 - 대기중")
+                time.sleep(300)      # 5분마다만 확인
+                continue
+
             # 1. 📅 날짜가 바뀌면 장 마감 청산 완료 플래그 초기화
             if current_time_str == "0830":
                 is_market_closing_cleared = False
@@ -528,7 +545,7 @@ def data_fetch_and_sheet_sync_worker():
             if now.weekday() < 5 and ("0900" <= current_time_str <= "1530"):
                 
                 # 🚨 [신규 추가] ⏱️ 오후 3시 20분 ~ 3시 30분 사이 당일 포지션 전량 강제 매도 (오버나잇 방지)
-                if "1520" <= current_time_str <= "1530":
+                if "1520" <= current_time_str < "1530":
                     if not is_market_closing_cleared:
                         log_to_file("⏱️ [장 마감 타임가드] 3시 20분 도달. 당일 포지션 전량 청산 및 오버나잇 방지 가드 발동.")
                         send_telegram_message("⏱️ <b>[장 마감 타임가드]</b> 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.")
@@ -760,6 +777,12 @@ def realtime_stop_loss_fast_loop():
             now = datetime.now()
             current_time_str = now.strftime("%H%M")
             
+            # ✅ 국장 시간에만 동작
+            if now.weekday() >= 5 or not ("0900" <= current_time_str < "1530"):
+                log_to_file("🌙 장외 시간 - 대기중")
+                time.sleep(300)      # 5분마다만 확인
+                continue
+
             if now.weekday() < 5 and ("0900" <= current_time_str <= "1530"):
                 # 현재 시가 데이터 가볍게 호출
                 df_lev = fetch_minutes_only_from_kor(KOR_LEV)
@@ -1007,19 +1030,29 @@ def run_slope_trend_analysis(df_lev, df_inv , df_kor):
                 "MARKET_STATE": "RANGE",
                 "SUMMARY": "🔒 수동/자동 청산 후 당일 매수 잠금 상태 (텔레그램 /auto 입력 시 풀림)"
             })
-            send_telegram_message ("🔒 수동/자동 청산 후 당일 매수 잠금 상태 (텔레그램 /auto 입력 시 풀림)")
-            return
+            # ⏱️ 현재 시간이 장중(09:00 ~ 15:30)인지 판단하는 로직이 있다면 결합
+            now = datetime.now()
+            is_market_time = (now.hour == 9 and now.minute >= 0) or (9 < now.hour < 15) or (now.hour == 15 and now.minute <= 30)
+
+            if MANUAL_CLEAR_LOCK:
+                # 오직 장중에만 텔레그램 경고를 보내고, 장이 끝났으면 로그만 남기거나 조용히 리턴합니다.
+                if is_market_time:
+                    send_telegram_message("🔒 수동/자동 청산 후 당일 매수 잠금 상태 (텔레그램 /auto 입력 시 풀림)")
+                else:
+                    log_to_file("🔒 [장마감 이후] 당일 매수 잠금 상태 유지 중 (알림 패스)")
+                    MANUAL_CLEAR_LOCK = False
+                return
 
         # 3. ⏱️ [가드 3순위] 오전 09:00 ~ 09:05 시초가 변동성 보호 가드
-        current_time_str = datetime.now().strftime("%H%M")
-        if "0900" <= current_time_str < "0905":
-            LIVE_CONFIG.update({
-                "TREND_DIRECTION": "NEUTRAL", 
-                "MARKET_STATE": "EARLY_MARKET_GUARD",
-                "SUMMARY": "⏱️ 장 초반 5분간 매매 동결 가드 작동 중"
-            })
-            send_telegram_message ("⏱️ 장 초반 5분간 매매 동결 가드 작동 중")
-            return
+        # current_time_str = datetime.now().strftime("%H%M")
+        # if "0900" <= current_time_str < "0905":
+        #     LIVE_CONFIG.update({
+        #         "TREND_DIRECTION": "NEUTRAL", 
+        #         "MARKET_STATE": "EARLY_MARKET_GUARD",
+        #         "SUMMARY": "⏱️ 장 초반 5분간 매매 동결 가드 작동 중"
+        #     })
+        #     send_telegram_message ("⏱️ 장 초반 5분간 매매 동결 가드 작동 중")
+        #     return
 
         state = load_trading_state()
         if "ENTRY_COUNT" not in state: state["ENTRY_COUNT"] = {}
@@ -1061,58 +1094,142 @@ def run_slope_trend_analysis(df_lev, df_inv , df_kor):
         summary_txt = "정량적 수식 매매 엔진 감시 중"
 
         #############################################################################################################
-        # 📐 OLS 기울기 진단 알고리즘 (긴호흡 20분 방식 - 테스트 중. 연동 미흡)
+        # 📐 OLS 기울기 진단 알고리즘 (긴호흡 13분 방식 - 테스트 중. 연동 미흡)
         #############################################################################################################
-        
+        # 그림으로 제미나이에게 던지고 리턴된 내용임.. 13, 0.0015, 0.006
         # -----------------------------------------------------------------------------------------------------------
-        # 🌟 [한방 구현] V자 반등(급락 후 복귀) & 역V자 반등(급등 후 폭락) 양방향 분석 엔진
+        # 🌟 [실전 차트 피드백 반영] V자 반등 & 역V자 피크아웃 초정밀 감지 엔진
         # -----------------------------------------------------------------------------------------------------------
-        v_signal = "일반"         # "V자 반등 성공" 또는 "일반"
-        inverted_v_signal = "일반" # "역V자 하락 확정" 또는 "일반"
+        # -----------------------------------------------------------------------------------------------------------
+        # 🌟 [실전 다중 척도 엔진] 크기가 다른 3개의 투명 자(10분, 15분, 25분)를 동시에 대보는 알고리즘
+        # -----------------------------------------------------------------------------------------------------------
+        # -----------------------------------------------------------------------------------------------------------
+        # 🌟 [초정밀 7단계 척도 엔진] 5분부터 120분까지의 투명 자를 동시에 오버레이
+        # -----------------------------------------------------------------------------------------------------------
+        v_signal = "일반"
+        inverted_v_signal = "일반"
         
-        # 데이터가 21개 이상 충분히 축적되었을 때만 안정적으로 분석 작동
-        if len(df_lev) >= 21:
-            prices_lev = df_lev['stck_prpr'].values # 레버리지 가격 배열 추출
+        # 가장 긴 자(120분 자)를 대보기 위해 최소 121개 이상의 데이터가 축적되었을 때 작동
+        if len(df_lev) >= 121:
+            prices_lev = df_lev['stck_prpr'].values
+            p_now = prices_lev[-1]  
             
-            p_now = prices_lev[-1]        # 1. 현재 가격 (최신 분봉)
-            p_prev20 = prices_lev[-21]    # 2. 20회(20분) 전 가격
+            # 🎯 60분, 120분 장기 자를 뒤에 추가하여 7단계로 업그레이드!
+            ruler_windows = [5, 10, 15, 25, 40, 60, 120]
             
-            # 공통 기준: 현재가와 20분 전 가격의 격차가 0.2% 이내로 복귀했는지 확인 (제자리 회귀 조건)
-            is_price_recovered = abs(p_now - p_prev20) / p_prev20 <= 0.002
-            
-            if is_price_recovered:
-                # 최근 21분 동안의 최고/최저 탐색
-                min_in_interval = np.min(prices_lev[-21:]) # 골짜기 바닥
-                max_in_interval = np.max(prices_lev[-21:]) # 봉우리 정상
+            for w in ruler_windows:
+                p_prev = prices_lev[-(w + 1)]  
                 
-                # 📈 [A] V자 반등 (하락 후 원래대로 상승 복귀)
-                # 조건 1: 20분 전 가격 대비 바닥까지 -0.8% 이상 충분히 하락했었음 (공포 투매 확인)
-                has_dipped = (p_prev20 - min_in_interval) / p_prev20 >= 0.008
-                # 조건 2: 직전 3분 전 종가보다 현재가 상승 중 (바닥 다진 후 상승 관성 확보)
-                is_rising_now = prices_lev[-1] > prices_lev[-4]
+                # 제자리 복귀 격차 기준 (장기 호흡은 변동 폭이 크므로 0.2%까지 마진을 살짝 넓혀줍니다)
+                allowed_gap = 0.0020 if w >= 60 else 0.0015
+                is_price_recovered = abs(p_now - p_prev) / p_prev <= allowed_gap
                 
-                if has_dipped and is_rising_now:
-                    v_signal = "V자 반등 성공"
-                    log_to_file("🔥 [신호 포착] KODEX 레버리지 20분 기준 V자 반등이 감지되었습니다.")
-                    send_telegram_message("🔥 <b>[V자 반등 감지]</b> KODEX 레버리지가 급락 후 빠르게 제자리를 찾아가고 있습니다. 매수 대기!")
-                    log_to_sheet("🔥 [신호 포착] KODEX 레버리지 20분 기준 V자 반등이 감지되었습니다.")             
-                # 📉 [B] 역V자 반등 (슈팅 후 원래대로 폭락 복귀)
-                # 조건 1: 20분 전 가격 대비 고점까지 +0.8% 이상 충분한 급등이 있었음 (오버슈팅 확인)
-                has_peaked = (max_in_interval - p_prev20) / p_prev20 >= 0.008
-                # 조건 2: 직전 3분 전 종가보다 현재가 하락 중 (정점 찍고 무너지는 흐름 확인)
-                is_falling_now = prices_lev[-1] < prices_lev[-4]
+                if is_price_recovered:
+                    interval_prices = prices_lev[-(w + 1):]
+                    min_in_interval = np.min(interval_prices)
+                    max_in_interval = np.max(interval_prices)
+                    
+                    # 자의 크기(시간축)에 맞는 다이내믹 세로 척도 매칭
+                    if w == 5: target_ratio = 0.004
+                    elif w == 10: target_ratio = 0.005
+                    elif w == 15: target_ratio = 0.007
+                    elif w == 25: target_ratio = 0.010
+                    elif w == 40: target_ratio = 0.012
+                    elif w == 60: target_ratio = 0.010   # 60분 자: 1.0%
+                    else: target_ratio = 0.012           # 120분 자: 1.2% (새로 올려주신 차트 완벽 저격)
+                    
+                    # 📈 V자 반등 검증
+                    has_dipped = (p_prev - min_in_interval) / p_prev >= target_ratio
+                    is_rising_now = prices_lev[-1] > prices_lev[-3]
+                    
+                    if has_dipped and is_rising_now:
+                        v_signal = f"V자 반등 성공 ({w}분 자 적중)"
+                        log_to_file(f"🔥 [장기 V자 포착] {w}분짜리 거대 자에 매칭 성공! (낙폭: {((p_prev-min_in_interval)/p_prev)*100:.2f}%)")
+                        log_to_sheet(f"🔥 [장기 V자 포착] {w}분짜리 거대 자에 매칭 성공! (낙폭: {((p_prev-min_in_interval)/p_prev)*100:.2f}%)")
+                        send_telegram_message(f"🔥 <b>[대형 V자 반등 감지]</b> KODEX 레버리지가 {w}분 거대 호흡으로 바닥 확인 후 추세 반전! 진입.")
+                        break
+                    
+                    # 📉 역V자 하락 검증
+                    has_peaked = (max_in_interval - p_prev) / p_prev >= target_ratio
+                    is_falling_now = prices_lev[-1] < prices_lev[-3]
+                    
+                    if has_peaked and is_falling_now:
+                        inverted_v_signal = f"역V자 하락 확정 ({w}분 자 적중)"
+                        log_to_file(f"⚠️ [장기 역V자 포착] {w}분짜리 거대 자에 매칭 성공! (상승폭: {((max_in_interval-p_prev)/p_prev)*100:.2f}%)")
+                        log_to_sheet(f"⚠️ [장기 역V자 포착] {w}분짜리 거대 자에 매칭 성공! (상승폭: {((max_in_interval-p_prev)/p_prev)*100:.2f}%)")
+                        send_telegram_message(f"⚠️ <b>[대형 역V자 감지]</b> KODEX 레버리지가 {w}분 호흡으로 고점 찍고 피크아웃! 전량 청산 및 인버스 스위칭.")
+                        break
+                                            
+                # 장중 모니터링을 위한 패턴 매칭 로그
+                if v_signal != "일반" or inverted_v_signal != "일반":
+                    log_to_file(f"🔍 [5대 척도 모니터링 결과] V자: {v_signal} | 역V자: {inverted_v_signal}")
+                    log_to_sheet(f"🔍 [5대 척도 모니터링 결과] V자: {v_signal} | 역V자: {inverted_v_signal}")
+                                    
+            # ===========================================================================================================
+            # 3. 🚨 [최우선 위험 통제 및 인버스 스위칭] 역V자 하락 확정 시 레버리지 청산 후 인버스 즉시 매수
+            # ===========================================================================================================
+            if "역V자 하락 확정" in inverted_v_signal:
+                log_to_file("🚨 [역V자 포지션 스위칭 트리거 발동] 시장 피크아웃 감지 ➡️ 하락장 베팅 전환")
                 
-                if has_peaked and is_falling_now:
-                    inverted_v_signal = "역V자 하락 확정"
-                    log_to_file("⚠️ [신호 포착] KODEX 레버리지 20분 기준 역V자 하락(피크아웃)이 감지되었습니다.")
-                    send_telegram_message("⚠️ <b>[역V자 하락 감지]</b> KODEX 레버리지가 급등 후 오버슈팅 거품이 빠지고 있습니다. 리스크 관리(또는 인버스) 주의!")
-                    log_to_sheet("🔥 KODEX 레버리지 20분 기준 역V자 하락(피크아웃)이 감지되었습니다.")
+                # [STEP 1] 보유 중인 레버리지가 있다면 즉시 전량 매도 청산
+                if KOR_LEV in holdings and holdings[KOR_LEV]['qty'] > 0:
+                    qty_to_sell = holdings[KOR_LEV]['qty']
+                    log_to_file(f"🔄 [스위칭-1] 기존 레버리지 보유 물량 {qty_to_sell}주 즉시 전량 청산")
+                    execute_market_order(KOR_LEV, 'SELL', qty_to_sell)
+                    total_eval, cash, holdings = wait_for_cash(cash) # 예수금 동기화 대기
+                    
+                # [STEP 2] 방어 플래그 및 타임가드가 없을 때만 인버스 즉시 매수 실행
+                if not TRADING_SHUTDOWN_TODAY and not MANUAL_CLEAR_LOCK:
+                    if datetime.now() - LAST_POSITION_SWITCH_TIME >= timedelta(minutes=10):
+                        current_price_inv = df_inv['stck_prpr'].iloc[-1]
+                        qty_to_buy_inv = calculate_buy_quantity(cash, current_price_inv)
+                        
+                        if qty_to_buy_inv > 0:
+                            log_to_file(f"🛒 [스위칭-2] 인버스(하락 베팅) {qty_to_buy_inv}주 즉시 추격 매수 집행")
+                            success = execute_market_order(KOR_INV, 'BUY', qty_to_buy_inv)
+                            if success:
+                                LAST_POSITION_SWITCH_TIME = datetime.now()
+                                LAST_DECISION_SIGNAL = "BEARISH" # 곰마켓(하락) 신호로 기록
+                                return # 스위칭 주문을 완료했으므로 함수 종료
+                
+        # # 당일 재진입 제한 등 방어 플래그 확인 (독립 수행용)
+        # if TRADING_SHUTDOWN_TODAY or MANUAL_CLEAR_LOCK:
+        #     return
 
-            # 디버깅 및 분석 로그 기록
-            log_to_file(f"🔍 [패턴 모니터] p_now: {p_now} | p_prev20: {p_prev20} | V자신호: {v_signal} | 역V자신호: {inverted_v_signal}")
-            log_to_sheet(f"🔍 [패턴 모니터] p_now: {p_now} | p_prev20: {p_prev20} | V자신호: {v_signal} | 역V자신호: {inverted_v_signal}")
+        # # 스위칭 타임가드 확인 (10분 보호 가드)
+        # if datetime.now() - LAST_POSITION_SWITCH_TIME < timedelta(minutes=10):
+        #     return
+
+        # ===========================================================================================================
+        # 🛒 4. [레버리지 매수 진입 통제 영역] - OLS 우상향 또는 V자 반등 성공 시
+        # ===========================================================================================================
+        # 🚨 [방어막 추가] 이미 레버리지(KOR_LEV)를 보유 중(holding)이라면 매수 판단을 원천 패스합니다.
+        # is_already_holding_lev = (KOR_LEV in holdings and holdings[KOR_LEV]['qty'] > 0)        
+        #
+        is_buy_signal_lev = (slope_lev >= LIVE_CONFIG['BUY_SLOPE_THRESHOLD']) or ("V자 반등 성공" in v_signal)
+                
+        if is_buy_signal_lev:
+            # 인버스를 가지고 있다면 먼저 청산
+            if KOR_INV in holdings and holdings[KOR_INV]['qty'] > 0:
+                log_to_file("🔄 [포지션 스위칭] 레버리지 매수 진입을 위해 기존 인버스 포지션 전량 청산")
+                execute_market_order(KOR_INV, 'SELL', holdings[KOR_INV]['qty'])
+                total_eval, cash, holdings = wait_for_cash(cash)
+                
+            # 레버리지 매수 수량 계산 및 주문 실행
+            current_price = df_lev['stck_prpr'].iloc[-1]
+            qty_to_buy = calculate_buy_quantity(cash, current_price)
+            
+            if qty_to_buy > 0:
+                log_to_file(f"🛒 [레버리지 매수 집행] 신호 일치 진입 수량: {qty_to_buy}주")
+                success = execute_market_order(KOR_LEV, 'BUY', qty_to_buy)
+                if success:
+                    LAST_POSITION_SWITCH_TIME = datetime.now()
+                    LAST_DECISION_SIGNAL = "BULLISH"
+
         # -----------------------------------------------------------------------------------------------------------
-    
+        # -----------------------------------------------------------------------------------------------------------
+        # -----------------------------------------------------------------------------------------------------------
+
         ####################################################################
         # 📐 단일 매매 시그널 엔진
         ####################################################################
@@ -1155,7 +1272,8 @@ def run_slope_trend_analysis(df_lev, df_inv , df_kor):
                 "TREND_DIRECTION":"NEUTRAL",
                 "SUMMARY":
                     f"🟡 박스권 "
-                    f"KODEX:{slope_lev:.4f}%"
+                    f"KODEX:{slope_lev:.4f}% "
+                    f"하이닉스:{slope_hynix:.4f}%"
             })
 
             LAST_DECISION_SIGNAL = "NEUTRAL"
@@ -1179,19 +1297,13 @@ def run_slope_trend_analysis(df_lev, df_inv , df_kor):
             
         #############################################################################################################
         # 💰 계좌 초기 조회
-        # old_cash = cash
-        # total_eval, cash, holdings = wait_for_cash(old_cash)
-        # if total_eval <= 0: total_eval = cash
-
         total_eval, cash, holdings = fetch_account_balance()
         if total_eval <= 0:
             log_to_file("총평가금액 조회 실패")
             return
-        
         #############################################################################################################
         # 🛒 주문 집행 프로세스 (상방)
-        # if is_bullish:
-        # if LAST_TRIGGERED_SIGNAL == "BULLISH":
+
         if signal == "BULLISH":
             # 0. 뇌동매매 방지
             # if LAST_ORDER_SIGNAL == "BULLISH":
@@ -1416,7 +1528,7 @@ def sync_config_to_trading_sheet():
         
         # 현재 최신 설정값으로 TRADING 시트에 반영 (예: A1~Q1 영역 업데이트)
         config_row = [
-            "CONFIG_SYNC", 
+            "", 
             LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE"),
             LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL"),
             LIVE_CONFIG.get("CONFIDENCE_SCORE", 0.0),
@@ -1426,9 +1538,9 @@ def sync_config_to_trading_sheet():
                             
             LIVE_CONFIG.get("MARKET_STATE", "RANGE"),
             LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"),
-            LIVE_CONFIG.get("TRAILING_START_PERCENT", 2.0),
-            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 1.5),
-            LIVE_CONFIG.get("HARD_STOP_PERCENT", 2.0),
+            LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.8),
+            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.3),
+            LIVE_CONFIG.get("HARD_STOP_PERCENT", 0),
             LIVE_CONFIG.get("BUY_SLOPE_THRESHOLD", 0.12),
             LIVE_CONFIG.get("SELL_SLOPE_THRESHOLD", -0.12),
         
@@ -1621,14 +1733,11 @@ def sync_df_to_google_sheet(df):
         log_to_file(f"업로드 시작 rows={len(df)}")
 
         ws = spreadsheet.worksheet("TRADE_SHEET")
-
         # ws.clear()
-
         ws.update(
             [df.columns.tolist()] + df.fillna("").values.tolist(),
             "A1"
         )
-
         log_to_file("✅ TRADE_SHEET 업데이트 완료")
 
     except Exception as e:
@@ -1689,6 +1798,8 @@ def fetch_and_prepare_sheet_data_news():
     except Exception as e:
         log_to_file(f"❌ [fetch_and_prepare_sheet_data_news 오류]: {e}")
         return None
+
+
 # ==============================================================================
 # 📥 상태 및 유틸리티 함수
 # ==============================================================================
@@ -1707,9 +1818,9 @@ def log_to_sheet(message):
         # KST = timezone(timedelta(hours=9))
         # now_str = datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
 
-        # A~N은 비워두고 O열에만 기록
+        # A~N은 비워두고 P열에만 기록
         # row = [""] * 14 + [f"{now_str} | {message}", "", ""]
-        row = [""] * 14 + [f"{message}", "", ""]
+        row = [""] * 15 + [f"{message}", "", ""]
         trading_sheet.insert_row(row, 2)
 
     except Exception as e:
@@ -1985,6 +2096,14 @@ def telegram_bot_loop():
     offset = None
     while True:
         try:
+            now = datetime.now()
+            current_time_str = now.strftime("%H%M")
+            # ✅ 국장 시간에만 동작
+            if now.weekday() >= 5 or not ("0900" <= current_time_str < "1530"):
+                log_to_file("🌙 장외 시간 - 대기중")
+                time.sleep(300)      # 5분마다만 확인
+                continue
+
             res = requests.get(url, params={"timeout": 10, "offset": offset}, timeout=12).json()
             for update in res.get("result", []):
                 offset = update["update_id"] + 1
