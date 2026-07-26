@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
 #
-VERSION = "v21.0.4"
+VERSION = "v21.0.5"
 import os
 import sys
 import time
@@ -37,7 +37,7 @@ print(f"\n\n\n\n\n\n\n\n"
       f"Starting WaveEngine Max-Control System ({VERSION})...\n")
 
 # 디버깅/테스트용 (True면 장외·주말에도 강제 실행)
-FORCE_RUN_OUTSIDE_MARKET = True   # ← 테스트할 때만 True, 실전에서는 False
+FORCE_RUN_OUTSIDE_MARKET = False   # ← 테스트할 때만 True, 실전에서는 False
 
 SYS_DIR = '/Users/wirex/src/trading'   # 마지막에 / 빼는 게 좋음
 CONFIG_PATH = os.path.join(SYS_DIR, 'config.json')
@@ -1386,7 +1386,6 @@ from scipy.stats import linregress
 # =============================================================================
 # 1. 📊 시장 상태 감지 및 기술적 지표 계산 함수
 # =============================================================================
-
 def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFrame:
     """
     ATR, ADX, Slope, R2, BB Width 등 6단계 시장 상태 판단에 필요한 지표 계산
@@ -1400,6 +1399,19 @@ def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFr
     
     if not close_col:
         return df
+
+    # ------------------------------------------------------------------
+    # 🔒 [수정] 수치형(Numeric) 변환 및 예외 처리 (문자열/쉼표 제거)
+    # ------------------------------------------------------------------
+    price_cols = list({close_col, high_col, low_col})  # 중복 제거된 컬럼 리스트
+    for col in price_cols:
+        if col in df.columns:
+            # str로 변환 후 콤마 제거, pd.to_numeric으로 float 변환 (변환 실패시 이전 값으로 채움)
+            df[col] = pd.to_numeric(
+                df[col].astype(str).str.replace(',', '').str.strip(), 
+                errors='coerce'
+            ).ffill().bfill().fillna(0.0)
+    # ------------------------------------------------------------------
 
     # 1) ATR (Average True Range)
     high_low = df[high_col] - df[low_col]
@@ -1446,7 +1458,6 @@ def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFr
     df['R2'] = r2_scores
 
     return df
-
 
 def detect_market_state(df: pd.DataFrame) -> str:
     """
