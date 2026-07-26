@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
-# 실시간 트레일링스탑 엔진 + 분할 매수 제어 + 재진입 방지 락 완벽 통합. 19.0 이 실험 하는 최종이 되기를..
-VERSION = "v21.0.2"
+#
+VERSION = "v21.0.4"
 import os
 import sys
 import time
@@ -35,6 +35,9 @@ sys.stderr.reconfigure(line_buffering=True)
 
 print(f"\n\n\n\n\n\n\n\n"
       f"Starting WaveEngine Max-Control System ({VERSION})...\n")
+
+# 디버깅/테스트용 (True면 장외·주말에도 강제 실행)
+FORCE_RUN_OUTSIDE_MARKET = True   # ← 테스트할 때만 True, 실전에서는 False
 
 SYS_DIR = '/Users/wirex/src/trading'   # 마지막에 / 빼는 게 좋음
 CONFIG_PATH = os.path.join(SYS_DIR, 'config.json')
@@ -403,35 +406,178 @@ def get_slope_signal(df_lev, window=12):
 # ==============================================================================
 # 📥 execute_decision
 # called by data_thread()
+# 레버리지 매도 후 , 매수 할때 까지 조건 본 후 다시 진입 
+# 스위칭 매매 완벽 폐지: 매도(청산)와 매수(신규 진입)를 독립적으로 분리 처리
 # ==============================================================================    
+# def execute_decision(ai_signal):
+#     """
+#     ai_signal : "BULLISH" | "BEARISH"
+#     - 스위칭 매매 완벽 폐지: 매도(청산)와 매수(신규 진입)를 독립적으로 분리 처리
+#     """
+#     total_eval, cash, holdings = account_balance()
+
+#     # =========================================================================
+#     # 📈 1. BULLISH (상승장 신호)
+#     # =========================================================
+#     if ai_signal == "BULLISH":
+#         # Case A: 반대 포지션(인버스)을 보유 중이라면 -> 매도만 실행하여 현금화 후 종료
+#         if KOR_INV in holdings:
+#             qty = holdings[KOR_INV]["qty"]
+#             if qty > 0:
+#                 log_to_file(f"🧹 [포지션 청산] BULLISH 신호 감지 -> 보유 중인 인버스 {qty}주 전량 매도 (현금화)")
+#                 log_to_sheet_col(COL16, f"🧹 [포지션 청산] BULLISH 신호 감지 -> 보유 중인 인버스 {qty}주 전량 매도 (현금화)")
+#                 send_telegram_message(f"🧹 [포지션 청산] BULLISH 신호 감지 -> 보유 중인 인버스 {qty}주 전량 매도 (현금화)")
+                
+#                 execute_order(KOR_INV, "SELL", qty)
+#             return  # 🚨 매도 후 즉시 종료 (당 회차 신규 매수 금지 -> 현금 보유 관망)
+
+#         # Case B: 이미 레버리지를 보유 중인 경우 -> 중복 매수 스킵
+#         if KOR_LEV in holdings:
+#             log_to_file("ℹ️ [Gemini] 이미 레버리지 포지션을 보유 중입니다. 추가 매수 스킵.")
+#             return
+
+#         # Case C: 보유 종목이 없는 완전 무포지션 상태 -> 신규 레버리지 매수 검토
+#         df_lev = fetch_minutes_only_from_kor(KOR_LEV)
+#         if df_lev is None or df_lev.empty:
+#             log_to_file("❌ [Gemini 매수 실패] 레버리지 현재가를 가져오지 못함")
+#             return
+        
+#         current_price_lev = float(df_lev['stck_prpr'].iloc[-1])
+
+#         # 🛒 잔여 현금 분할 매수 로직 (최대 3회)
+#         bought_any = False
+#         for attempt in range(1, 4):
+#             qty = get_buy_possible_qty(KOR_LEV, current_price_lev)
+#             if qty <= 0:
+#                 if attempt == 1:
+#                     log_to_file(f"❌ [Gemini 매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주 (예수금 부족 또는 동기화 지연)")
+#                     log_to_sheet_col(COL16, f"❌ [Gemini 매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주")
+#                     send_telegram_message(f"❌ [Gemini 매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주")
+#                 break
+
+#             log_to_file(f"🚀 [Gemini 신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
+#             log_to_sheet_col(COL16, f"🚀 [Gemini 신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
+#             send_telegram_message(f"🚀 [Gemini 신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
+
+#             if execute_order(KOR_LEV, "BUY", qty):
+#                 bought_any = True
+#                 time.sleep(1.0)  # 체결 및 잔고 반영 대기
+#                 df_lev = fetch_minutes_only_from_kor(KOR_LEV)
+#                 if df_lev is not None and not df_lev.empty:
+#                     current_price_lev = float(df_lev['stck_prpr'].iloc[-1])
+
+#         # 매수 성공 시 고점 수익률(PEAK_RETURN) 초기화
+#         if bought_any:
+#             state = load_trading_state()
+#             state["PEAK_RETURN"][KOR_LEV] = 0.0
+#             save_trading_state(state)
+#             log_to_file(f"🧹 [{KOR_LEV}] 신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+
+#         return
+
+#     # =========================================================================
+#     # 📉 2. BEARISH (하락장 신호)
+#     # =========================================================
+#     if ai_signal == "BEARISH":
+#         # Case A: 반대 포지션(레버리지)을 보유 중이라면 -> 매도만 실행하여 현금화 후 종료
+#         if KOR_LEV in holdings:
+#             qty = holdings[KOR_LEV]["qty"]
+#             if qty > 0:
+#                 log_to_file(f"🧹 [포지션 청산] BEARISH 신호 감지 -> 보유 중인 레버리지 {qty}주 전량 매도 (현금화)")
+#                 log_to_sheet_col(COL16, f"🧹 [포지션 청산] BEARISH 신호 감지 -> 보유 중인 레버리지 {qty}주 전량 매도 (현금화)")
+#                 send_telegram_message(f"🧹 [포지션 청산] BEARISH 신호 감지 -> 보유 중인 레버리지 {qty}주 전량 매도 (현금화)")
+                
+#                 execute_order(KOR_LEV, "SELL", qty)
+#             return  # 🚨 매도 후 즉시 종료 (당 회차 신규 매수 금지 -> 현금 보유 관망)
+
+#         # Case B: 이미 인버스를 보유 중인 경우 -> 중복 매수 스킵
+#         if KOR_INV in holdings:
+#             log_to_file("ℹ️ [Gemini] 이미 인버스 포지션을 보유 중입니다. 추가 매수 스킵.")
+#             return
+
+#         # Case C: 보유 종목이 없는 완전 무포지션 상태 -> 신규 인버스 매수 검토
+#         df_lev = fetch_minutes_only_from_kor(KOR_LEV)
+#         df_inv = fetch_minutes_only_from_kor(KOR_INV)
+
+#         if df_inv is None or df_inv.empty:
+#             log_to_file("❌ [Gemini 매수 실패] 인버스 현재가를 가져오지 못함")
+#             return
+
+#         # 🛡️ [과낙폭 안전장치 적용]
+#         if is_oversold_condition(df_lev, rsi_threshold=32.0, drop_threshold=-1.8):
+#             msg = "🛑 [과낙폭 경보] 지수가 단기 폭락/과매도 구간입니다. 추격 인버스 매수를 차단합니다."
+#             log_to_file(msg)
+#             log_to_sheet_col(COL16, msg)
+#             send_telegram_message(msg)
+#             return
+
+#         current_price_inv = float(df_inv['stck_prpr'].iloc[-1])
+
+#         # 🛒 잔여 현금 분할 매수 로직 (최대 3회)
+#         bought_any = False
+#         for attempt in range(1, 4):
+#             qty = get_buy_possible_qty(KOR_INV, current_price_inv)
+#             if qty <= 0:
+#                 if attempt == 1:
+#                     log_to_file(f"❌ [Gemini 매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주 (예수금 부족 또는 동기화 지연)")
+#                     log_to_sheet_col(COL16, f"❌ [Gemini 매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주")
+#                     send_telegram_message(f"❌ [Gemini 매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주")
+#                 break
+
+#             log_to_file(f"🚀 [Gemini 신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
+#             log_to_sheet_col(COL16, f"🚀 [Gemini 신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
+#             send_telegram_message(f"🚀 [Gemini 신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
+
+#             if execute_order(KOR_INV, "BUY", qty):
+#                 bought_any = True
+#                 time.sleep(1.0)  # 체결 및 잔고 반영 대기
+#                 df_inv = fetch_minutes_only_from_kor(KOR_INV)
+#                 if df_inv is not None and not df_inv.empty:
+#                     current_price_inv = float(df_inv['stck_prpr'].iloc[-1])
+
+#         # 매수 성공 시 고점 수익률(PEAK_RETURN) 초기화
+#         if bought_any:
+#             state = load_trading_state()
+#             state["PEAK_RETURN"][KOR_INV] = 0.0
+#             save_trading_state(state)
+#             log_to_file(f"🧹 [{KOR_INV}] 신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+
+#         return
+# ==============================================================================
+# 📥 execute_decision
+# called by data_thread()
+# 레버리지 매도 후 바로, 매수 - 즉시 스위칭(Immediate Switching) 방식
+# ============================================================================== 
 def execute_decision(ai_signal):
     """
     ai_signal : "BULLISH" | "BEARISH"
-    - 스위칭 매매 완벽 폐지: 매도(청산)와 매수(신규 진입)를 독립적으로 분리 처리
+    - 즉시 스위칭 적용: 반대 포지션 전량 청산 후 예수금 동기화를 확인하고 즉시 신규 포지션 매수
     """
     total_eval, cash, holdings = account_balance()
 
     # =========================================================================
-    # 📈 1. BULLISH (상승장 신호)
-    # =========================================================
+    # 📈 1. BULLISH (상승장 신호 -> 레버리지 스위칭/매수)
+    # =========================================================================
     if ai_signal == "BULLISH":
-        # Case A: 반대 포지션(인버스)을 보유 중이라면 -> 매도만 실행하여 현금화 후 종료
+        # Case A: 반대 포지션(인버스) 보유 중 -> 전량 청산 후 레버리지 즉시 매수
         if KOR_INV in holdings:
             qty = holdings[KOR_INV]["qty"]
             if qty > 0:
-                log_to_file(f"🧹 [포지션 청산] BULLISH 신호 감지 -> 보유 중인 인버스 {qty}주 전량 매도 (현금화)")
-                log_to_sheet_col(COL16, f"🧹 [포지션 청산] BULLISH 신호 감지 -> 보유 중인 인버스 {qty}주 전량 매도 (현금화)")
-                send_telegram_message(f"🧹 [포지션 청산] BULLISH 신호 감지 -> 보유 중인 인버스 {qty}주 전량 매도 (현금화)")
+                log_to_file(f"🔄 [포지션 스위칭] BULLISH 신호 감지 -> 인버스 {qty}주 매도 후 레버리지 전환 시작")
+                log_to_sheet_col(COL16, f"🔄 [포지션 스위칭] 인버스 {qty}주 매도 후 레버리지 전환")
+                send_telegram_message(f"🔄 <b>[스위칭]</b> 인버스({KOR_INV}) {qty}주 매도 후 레버리지 전환을 시작합니다.")
                 
-                execute_order(KOR_INV, "SELL", qty)
-            return  # 🚨 매도 후 즉시 종료 (당 회차 신규 매수 금지 -> 현금 보유 관망)
+                old_cash = cash
+                if execute_order(KOR_INV, "SELL", qty):
+                    # ⚠️ 매도금 잔고 반영 및 예수금 정산 대기 (핵심)
+                    total_eval, cash, holdings = wait_for_cash(old_cash)
 
         # Case B: 이미 레버리지를 보유 중인 경우 -> 중복 매수 스킵
         if KOR_LEV in holdings:
             log_to_file("ℹ️ [Gemini] 이미 레버리지 포지션을 보유 중입니다. 추가 매수 스킵.")
             return
 
-        # Case C: 보유 종목이 없는 완전 무포지션 상태 -> 신규 레버리지 매수 검토
+        # Case C: 신규 레버리지 매수 집행
         df_lev = fetch_minutes_only_from_kor(KOR_LEV)
         if df_lev is None or df_lev.empty:
             log_to_file("❌ [Gemini 매수 실패] 레버리지 현재가를 가져오지 못함")
@@ -461,36 +607,39 @@ def execute_decision(ai_signal):
                 if df_lev is not None and not df_lev.empty:
                     current_price_lev = float(df_lev['stck_prpr'].iloc[-1])
 
-        # 매수 성공 시 고점 수익률(PEAK_RETURN) 초기화
+        # 매수 성공 시 고점 수익률(PEAK_RETURN) 및 포지션 상태 초기화
         if bought_any:
             state = load_trading_state()
             state["PEAK_RETURN"][KOR_LEV] = 0.0
             save_trading_state(state)
-            log_to_file(f"🧹 [{KOR_LEV}] 신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+            LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH"
+            log_to_file(f"🧹 [{KOR_LEV}] 스위칭/신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
 
         return
 
     # =========================================================================
-    # 📉 2. BEARISH (하락장 신호)
-    # =========================================================
+    # 📉 2. BEARISH (하락장 신호 -> 인버스 스위칭/매수)
+    # =========================================================================
     if ai_signal == "BEARISH":
-        # Case A: 반대 포지션(레버리지)을 보유 중이라면 -> 매도만 실행하여 현금화 후 종료
+        # Case A: 반대 포지션(레버리지) 보유 중 -> 전량 청산 후 인버스 즉시 매수
         if KOR_LEV in holdings:
             qty = holdings[KOR_LEV]["qty"]
             if qty > 0:
-                log_to_file(f"🧹 [포지션 청산] BEARISH 신호 감지 -> 보유 중인 레버리지 {qty}주 전량 매도 (현금화)")
-                log_to_sheet_col(COL16, f"🧹 [포지션 청산] BEARISH 신호 감지 -> 보유 중인 레버리지 {qty}주 전량 매도 (현금화)")
-                send_telegram_message(f"🧹 [포지션 청산] BEARISH 신호 감지 -> 보유 중인 레버리지 {qty}주 전량 매도 (현금화)")
+                log_to_file(f"🔄 [포지션 스위칭] BEARISH 신호 감지 -> 레버리지 {qty}주 매도 후 인버스 전환 시작")
+                log_to_sheet_col(COL16, f"🔄 [포지션 스위칭] 레버리지 {qty}주 매도 후 인버스 전환")
+                send_telegram_message(f"🔄 <b>[스위칭]</b> 레버리지({KOR_LEV}) {qty}주 매도 후 인버스 전환을 시작합니다.")
                 
-                execute_order(KOR_LEV, "SELL", qty)
-            return  # 🚨 매도 후 즉시 종료 (당 회차 신규 매수 금지 -> 현금 보유 관망)
+                old_cash = cash
+                if execute_order(KOR_LEV, "SELL", qty):
+                    # ⚠️ 매도금 잔고 반영 및 예수금 정산 대기 (핵심)
+                    total_eval, cash, holdings = wait_for_cash(old_cash)
 
         # Case B: 이미 인버스를 보유 중인 경우 -> 중복 매수 스킵
         if KOR_INV in holdings:
             log_to_file("ℹ️ [Gemini] 이미 인버스 포지션을 보유 중입니다. 추가 매수 스킵.")
             return
 
-        # Case C: 보유 종목이 없는 완전 무포지션 상태 -> 신규 인버스 매수 검토
+        # Case C: 신규 인버스 매수 집행
         df_lev = fetch_minutes_only_from_kor(KOR_LEV)
         df_inv = fetch_minutes_only_from_kor(KOR_INV)
 
@@ -530,15 +679,16 @@ def execute_decision(ai_signal):
                 if df_inv is not None and not df_inv.empty:
                     current_price_inv = float(df_inv['stck_prpr'].iloc[-1])
 
-        # 매수 성공 시 고점 수익률(PEAK_RETURN) 초기화
+        # 매수 성공 시 고점 수익률(PEAK_RETURN) 및 포지션 상태 초기화
         if bought_any:
             state = load_trading_state()
             state["PEAK_RETURN"][KOR_INV] = 0.0
             save_trading_state(state)
-            log_to_file(f"🧹 [{KOR_INV}] 신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+            LIVE_CONFIG["CURRENT_POSITION"] = "BEARISH"
+            log_to_file(f"🧹 [{KOR_INV}] 스위칭/신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
 
         return
-        
+
 # ==============================================================================
 
 # import datetime as dt_module
@@ -667,6 +817,10 @@ def execute_order(ticker, side, qty):
     - 성공 시 K 컬럼(11번째 열)에 "매수 : (종목명)(수량주)" 형태로 기록
     """
     global TODAY_TRADE_COUNT
+
+    if FORCE_RUN_OUTSIDE_MARKET:
+        log_to_file(f"⚠️ [테스트모드] 실제 주문 차단: {ticker} {side} {qty}주")
+        return False
 
     if qty <= 0:
         return False
@@ -980,11 +1134,443 @@ from datetime import datetime, time as dtime
 # 🤖 실시간 분봉 동기화 및 메인 워커 루프
 # Thread 1: 1분 주기 주가 데이터 수집 & 정량 분석 워커 스레드
 # ==============================================================================
+# def data_thread():
+#     df_lev = None
+#     df_inv = None
+
+#     log_to_file("🤖 [데이터 수집 & Smart LLM 스위칭 매매 엔진] 가동 시작\n")
+    
+#     # 장 마감 청산 완료 플래그
+#     is_market_closing_cleared = False 
+    
+#     # LLM 호출 제어를 위한 내부 상태 변수
+#     last_llm_call_time = 0  # 마지막 LLM 호출 타임스탬프
+#     last_quant_state = "UNKNOWN"
+
+#     while True:
+#         try:
+#             now = datetime.now()
+#             current_time = now.time()
+#             current_time_str = now.strftime("%H%M")
+#             today_str = now.strftime("%Y%m%d")
+
+#             # -----------------------------------------------------------------
+#             # 1. 📅 날짜/시간 초기화 (08:50)
+#             # -----------------------------------------------------------------
+#             if current_time_str == "0850":
+#                 is_market_closing_cleared = False
+#                 TODAY_TRADE_COUNT = 0
+#                 last_quant_state = "UNKNOWN"
+
+#             # -----------------------------------------------------------------
+#             # 2. ⏱️ 장 초반 가드 (09:00 ~ 09:05 신규 진입 대기)
+#             # -----------------------------------------------------------------
+#             if dtime(9, 0) <= current_time < dtime(9, 5):
+#                 log_to_file("⏱️ [장 초반 가드] 09:05 이전 신규 진입 대기 중...\n")
+#                 time.sleep(60)
+#                 continue
+
+#             # -----------------------------------------------------------------
+#             # 3. 🌙 평일 장중 외 시간 대기 ("0900" <= time < "1530")
+#             # -----------------------------------------------------------------
+#             is_weekday = now.weekday() < 5
+#             is_market_hours = dtime(9, 0) <= current_time < dtime(15, 30)
+
+#             if not FORCE_RUN_OUTSIDE_MARKET and not (is_weekday and is_market_hours):
+#             # if not (is_weekday and is_market_hours):
+#                 log_to_file("🌙 장외 시간 - 대기중(data_thread)\n")
+#                 time.sleep(300)  # 5분 대기
+#                 continue
+
+#             # -----------------------------------------------------------------
+#             # 4. ⚙️ 구글 시트 설정 로드 & 시세 데이터 누적 (레버리지 / 인버스)
+#             # -----------------------------------------------------------------
+#             load_config_from_google_sheet()
+#             log_to_file("⚙️ [data_thread] 1분 주기 수집 및 Quant 감시 중...\n")
+
+#             # 레버리지 수집
+#             df_lev = fetch_minutes_only_from_kor(KOR_LEV)
+#             if df_lev is not None and not df_lev.empty:
+#                 sync_df_to_google_sheet(df_lev)
+#                 log_minute_bar_to_db(KOR_LEV, df_lev)
+
+#             time.sleep(1)
+
+#             # 인버스 수집
+#             df_inv = fetch_minutes_only_from_kor(KOR_INV)
+#             if df_inv is not None and not df_inv.empty:
+#                 log_minute_bar_to_db(KOR_INV, df_inv)
+
+#             # 엔진 작동 중단 체크
+#             if not IS_ENGINE_RUNNING:
+#                 time.sleep(10)
+#                 continue
+
+#             # -----------------------------------------------------------------
+#             # 5. 🚨 장 마감 동시호가 청산 타임가드 (15:20 / 15:28 ~ 15:30)
+#             # -----------------------------------------------------------------
+#             if current_time_str == "1520":
+#                 log_to_file("⏱️ [장 마감 타임가드] 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.\n")
+#                 send_telegram_message("⏱️ <b>[장 마감 타임가드]</b> 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.\n")
+
+#             if "1528" <= current_time_str < "1530" and not is_market_closing_cleared:
+#                 total_eval, cash, holdings = account_balance()
+#                 for target_ticker in [KOR_LEV, KOR_INV]:
+#                     if target_ticker in holdings:
+#                         qty_to_sell = holdings[target_ticker].get("qty", 0)
+#                         pname = holdings[target_ticker].get("pname", target_ticker)
+#                         if qty_to_sell > 0:
+#                             old_cash = cash
+#                             if execute_order(target_ticker, "SELL", qty_to_sell):
+#                                 total_eval, cash, holdings = wait_for_cash(old_cash)
+#                                 send_telegram_message(f"⭕ <b>장마감 강제 청산 완료:</b> {pname} {qty_to_sell}주 매도 완료")
+                
+#                 is_market_closing_cleared = True
+#                 time.sleep(60)
+#                 continue
+
+#             # =================================================================
+#             # 🎛️ 6. [Master Quant 감시 & Smart LLM Trigger 구역]
+#             # =================================================================
+#             if df_lev is None or df_lev.empty:
+#                 time.sleep(60)
+#                 continue
+
+#             # A. 퀀트 엔진을 매분 실행하여 현재 장세 파악 (비용 0원)
+#             quant_result = master_quant_engine(df_lev)
+#             current_quant_state = quant_result.get("AI_MARKET_STATE", "RANGE")
+            
+#             # B. LLM 호출 트리거 조건 체크
+#             is_first_today = (LIVE_CONFIG.get("LAST_CALL_DATE") != today_str)
+#             is_state_changed = (last_quant_state != "UNKNOWN" and current_quant_state != last_quant_state)
+#             is_extreme_zone = bool(quant_result.get("IS_LOWEST_ZONE", False)) or bool(quant_result.get("IS_HIGHEST_ZONE", False))
+#             time_since_last_call = time.time() - last_llm_call_time
+#             is_hourly_refresh = (time_since_last_call >= 3600) # 최소 1시간 경과시 보장 업데이트
+
+#             should_call_llm = (
+#                 GEMINI_ENABLED and 
+#                 GEMINI_AUTO_SYNC_ENABLED and 
+#                 (is_first_today or is_state_changed or is_extreme_zone or is_hourly_refresh)
+#             )
+
+#             # C. 스위칭 조건 충족 시 비동기 백그라운드(Thread)로 LLM 가동! ⚡
+#             if should_call_llm:
+#                 log_msg = f"💡 [LLM Trigger 감지] 이유: (첫분석:{is_first_today} / 상태변화:{is_state_changed} / 극단구간:{is_extreme_zone} / 1시간경과:{is_hourly_refresh}) -> 제미나이 비동기 분석 요청!"
+#                 log_to_file(log_msg)
+                
+#                 # -------------------------------------------------------------
+#                 # 👉 백그라운드 스레드로 실행하여 data_thread 멈춤(블로킹) 방지
+#                 # -------------------------------------------------------------
+#                 threading.Thread(target=data_and_ai_job, daemon=True).start()
+                
+#                 # 중복 호출 방지를 위해 타임스탬프 및 플래그 즉시 업데이트
+#                 last_llm_call_time = time.time()
+#                 LIVE_CONFIG["LAST_CALL_DATE"] = today_str
+#                 LIVE_CONFIG["IS_ANALYSIS_DONE"] = True
+            
+#             # 퀀트 상태 기록 업데이트
+#             last_quant_state = current_quant_state
+
+#             # =================================================================
+#             # 🤖 7. [AI / Quant 신호 최종 매매 집행 구역]
+#             # =================================================================
+#             ai_direction = LIVE_CONFIG.get("AI_TREND_DIRECTION", "HOLD")
+#             ai_status = LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE")
+#             raw_confidence = LIVE_CONFIG.get("CONFIDENCE_SCORE", None)
+#             ai_confidence = float(raw_confidence) if raw_confidence is not None else 0.0
+
+#             # pop()을 사용해 일회성 천장/바닥 플래그 소진 (연속 발동 방지)
+#             is_lowest_zone = bool(LIVE_CONFIG.pop("IS_LOWEST_ZONE", False))
+#             is_highest_zone = bool(LIVE_CONFIG.pop("IS_HIGHEST_ZONE", False))
+
+#             current_position = LIVE_CONFIG.get("CURRENT_POSITION", "NONE") 
+
+#             # 📉 [안전 가드레일] 단기 연속 하락 추세(급락장) 계산
+#             is_falling_trend = False
+#             if len(df_lev) >= 5:
+#                 try:
+#                     close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df_lev.columns), None)
+#                     if close_col:
+#                         recent_closes = df_lev[close_col].tail(5).astype(float)
+#                         ma5 = recent_closes.mean()
+#                         current_close = recent_closes.iloc[-1]
+                        
+#                         if current_close < ma5 and current_close < recent_closes.iloc[-2]:
+#                             is_falling_trend = True
+#                 except Exception as e:
+#                     log_to_file(f"⚠️ [추세 가드 계산 예외] {e}\n")
+
+#             # -------------------------------------------------------------
+#             # 1. 🚨 [최우선] 극단 구간 감지 시 스위칭
+#             # -------------------------------------------------------------
+#             if is_lowest_zone:
+#                 if ai_status == "RANGE":
+#                     if ai_direction == "BULLISH":
+#                         if is_falling_trend:
+#                             msg = "🛑 [진입 차단] 바닥권 감지 및 AI BULLISH 상태이나, 단기 연속 하락 추세 중이므로 레버리지 매수를 차단합니다."
+#                             log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                         elif current_position != "BULLISH":
+#                             msg = "📉 [Gemini Signal] 박스권 바닥 및 AI BULLISH 일치! 레버리지(BULLISH) 스위칭 집행\n"
+#                             log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                             execute_decision("BULLISH")
+#                         else:
+#                             msg = "📉 [Gemini Signal] 바닥권 감지되었으나 이미 레버리지 보유 중 (스킵)\n"
+#                             log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                     else:
+#                         msg = f"📉 [Gemini Signal] 바닥권 감지되었으나 AI 판단({ai_direction})이 BULLISH가 아니므로 스위칭 보류\n"
+#                         log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                 else:
+#                     msg = f"📉 [Gemini Signal] 바닥권 감지되었으나 추세장({ai_status})이므로 역매매 보류\n"
+#                     log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+#             elif is_highest_zone:
+#                 if ai_status == "RANGE":
+#                     if ai_direction == "BEARISH":
+#                         if current_position != "BEARISH":
+#                             msg = "📈 [Gemini Signal] 박스권 천장 및 AI BEARISH 일치! 인버스(BEARISH) 스위칭 집행."
+#                             log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                             execute_decision("BEARISH")
+#                         else:
+#                             msg = "📈 [Gemini Signal] 천장권 감지되었으나 이미 인버스 보유 중 (스킵)\n"
+#                             log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                     else:
+#                         msg = f"📈 [Gemini Signal] 천장권 감지되었으나 AI 판단({ai_direction})이 BEARISH가 아니므로 스위칭 보류\n"
+#                         log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                 else:
+#                     msg = f"📈 [Gemini Signal] 천장권 감지되었으나 추세장({ai_status})이므로 역매매 보류\n"
+#                     log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+#             # -------------------------------------------------------------
+#             # 2. ⚠️ 확신도 75% 미만 시 신규 진입/스위칭 제한
+#             # -------------------------------------------------------------
+#             elif ai_confidence < 75:
+#                 msg = f"⚠️ [Gemini Signal] 확신도 부족 ({ai_confidence}% < 75%). 기존 포지션({current_position}) 유지."
+#                 log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+#             # -------------------------------------------------------------
+#             # 3. 🟢 AI 판단이 HOLD(관망) 또는 NEUTRAL(중립)일 경우
+#             # -------------------------------------------------------------
+#             elif ai_direction in ["HOLD", "NEUTRAL"]:
+#                 msg = f"💤 [Gemini Signal] AI 판단 관망/중립({ai_direction}). 기존 포지션({current_position}) 유지"
+#                 log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+#             # -------------------------------------------------------------
+#             # 4. 🔄 AI 신호에 따른 정상 포지션 스위칭 (확신도 80% 이상 조건)
+#             # -------------------------------------------------------------
+#             else:
+#                 if ai_direction == "BULLISH" and is_falling_trend:
+#                     msg = "🛑 [진입 차단] AI 판단은 BULLISH이나, 차트가 단기 급락 진행 중이므로 추격 매수를 차단합니다."
+#                     log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                 elif ai_direction != current_position:
+#                     msg = f"🔄 [Gemini Signal] AI 판단({ai_direction})에 따른 포지션 스위칭 집행"
+#                     log_to_file(msg); log_to_sheet_col(COL16, msg)
+#                     execute_decision(ai_direction)
+#                 else:
+#                     msg = f"✅ [Gemini Signal] AI 판단({ai_direction})과 현재 포지션 일치. 유지"
+#                     log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+#             # 다음 1분 주기 수집 대기
+#             time.sleep(60)
+
+#         except Exception as e:
+#             log_to_file(f"❌ [data_thread 예외] {e}\n{traceback.format_exc()}\n")
+#             time.sleep(60)
+import time
+import threading
+import traceback
+from datetime import datetime, time as dtime
+import numpy as np
+import pandas as pd
+from scipy.stats import linregress
+
+# =============================================================================
+# 1. 📊 시장 상태 감지 및 기술적 지표 계산 함수
+# =============================================================================
+
+def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFrame:
+    """
+    ATR, ADX, Slope, R2, BB Width 등 6단계 시장 상태 판단에 필요한 지표 계산
+    """
+    df = df.copy()
+    
+    # 필수 컬럼 대응
+    close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df.columns), None)
+    high_col = next((col for col in ['high', 'High', '고가', 'HIGH', 'stck_hgpr'] if col in df.columns), close_col)
+    low_col = next((col for col in ['low', 'Low', '저가', 'LOW', 'stck_lwpr'] if col in df.columns), close_col)
+    
+    if not close_col:
+        return df
+
+    # 1) ATR (Average True Range)
+    high_low = df[high_col] - df[low_col]
+    high_close = (df[high_col] - df[close_col].shift(1)).abs()
+    low_close = (df[low_col] - df[close_col].shift(1)).abs()
+    tr = pd.concat([high_low, high_close, low_close], axis=1).max(axis=1)
+    df['ATR'] = tr.rolling(window=period).mean()
+    df['ATR_Ratio'] = (df['ATR'] / df[close_col]) * 100
+
+    # 2) ADX (Average Directional Index)
+    up_move = df[high_col] - df[high_col].shift(1)
+    down_move = df[low_col].shift(1) - df[low_col]
+    
+    plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0.0)
+    minus_dm = np.where((down_move > up_move) & (down_move > 0), down_move, 0.0)
+    
+    tr_smooth = tr.rolling(window=period).sum().replace(0, np.nan)
+    plus_di = 100 * (pd.Series(plus_dm, index=df.index).rolling(window=period).sum() / tr_smooth)
+    minus_di = 100 * (pd.Series(minus_dm, index=df.index).rolling(window=period).sum() / tr_smooth)
+    
+    di_sum = (plus_di + minus_di).replace(0, np.nan)
+    dx = (abs(plus_di - minus_di) / di_sum) * 100
+    df['ADX'] = dx.rolling(window=period).mean().fillna(0)
+
+    # 3) Bollinger Band Width
+    ma20 = df[close_col].rolling(window=20).mean()
+    std20 = df[close_col].rolling(window=20).std()
+    df['BB_Width'] = ((ma20 + (std20 * 2)) - (ma20 - (std20 * 2))) / ma20 * 100
+
+    # 4) Linear Regression (Slope & R2) - 최근 12개 1분봉 기준
+    window = 12
+    slopes = [0.0] * len(df)
+    r2_scores = [0.0] * len(df)
+    
+    closes = df[close_col].values
+    for i in range(window - 1, len(df)):
+        y = closes[i - window + 1 : i + 1]
+        x = np.arange(window)
+        slope, intercept, r_value, p_value, std_err = linregress(x, y)
+        slopes[i] = (slope / y[-1]) * 100 if y[-1] != 0 else 0.0
+        r2_scores[i] = r_value ** 2
+
+    df['Slope'] = slopes
+    df['R2'] = r2_scores
+
+    return df
+
+
+def detect_market_state(df: pd.DataFrame) -> str:
+    """
+    최신 데이터를 기반으로 시장 상태를 6가지 상태 중 하나로 정확히 판별
+    (HIGH_VOLATILITY, STRONG_UP, STRONG_DOWN, WEAK_UP, WEAK_DOWN, RANGE)
+    """
+    if len(df) < 20:
+        return "RANGE"
+
+    df_ind = calculate_market_indicators(df)
+    latest = df_ind.iloc[-1]
+    
+    adx = latest.get('ADX', 0)
+    atr_ratio = latest.get('ATR_Ratio', 0)
+    slope = latest.get('Slope', 0)
+    r2 = latest.get('R2', 0)
+    
+    # Threshold 가이드라인 (1분봉 스케일 기준)
+    ATR_HIGH_THRESHOLD = 0.8   # 변동성이 가격 대비 0.8% 초과 시 고변동성 위험
+    ADX_STRONG = 25.0          # 강한 추세 임계점
+    ADX_WEAK = 18.0            # 약한 추세 임계점
+    R2_THRESHOLD = 0.50        # 추세 직선 적합도
+    SLOPE_THRESHOLD = 0.04     # 기울기 (%)
+
+    # 1. 고변동성 위기 장세 (신규 매수 제어)
+    if atr_ratio >= ATR_HIGH_THRESHOLD:
+        return "HIGH_VOLATILITY"
+
+    # 2. 강한 상승 추세
+    if adx >= ADX_STRONG and r2 >= R2_THRESHOLD and slope > SLOPE_THRESHOLD:
+        return "STRONG_UP"
+
+    # 3. 강한 하락 추세
+    if adx >= ADX_STRONG and r2 >= R2_THRESHOLD and slope < -SLOPE_THRESHOLD:
+        return "STRONG_DOWN"
+
+    # 4. 완만한 상승
+    if slope > 0 and (ADX_WEAK <= adx < ADX_STRONG or r2 < R2_THRESHOLD):
+        return "WEAK_UP"
+
+    # 5. 완만한 하락
+    if slope < 0 and (ADX_WEAK <= adx < ADX_STRONG or r2 < R2_THRESHOLD):
+        return "WEAK_DOWN"
+
+    # 6. 횡보 장세
+    return "RANGE"
+
+
+# =============================================================================
+# 2. 🎛️ 6단계 시장 상태별 퀀트 분석 엔진
+# =============================================================================
+
+def master_quant_engine(df: pd.DataFrame) -> dict:
+    """
+    통합 퀀트 엔진: 시장 상태를 6단계로 판별 후 전략 분기 수행
+    """
+    if df is None or len(df) < 20:
+        return {
+            "AI_MARKET_STATE": "RANGE",
+            "SIGNAL": "NEUTRAL",
+            "IS_LOWEST_ZONE": False,
+            "IS_HIGHEST_ZONE": False,
+            "REASON": "데이터 수량 부족 (최소 20개 필요)"
+        }
+
+    market_state = detect_market_state(df)
+    
+    close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df.columns), None)
+    latest_close = df[close_col].iloc[-1] if close_col else 0
+
+    # 극단 구간 판별 (볼린저 밴드 기준)
+    ma20 = df[close_col].rolling(20).mean().iloc[-1]
+    std20 = df[close_col].rolling(20).std().iloc[-1]
+    lower_band = ma20 - (std20 * 2)
+    upper_band = ma20 + (std20 * 2)
+
+    is_lowest = latest_close <= lower_band
+    is_highest = latest_close >= upper_band
+
+    # 국면별 전략 및 매매 방향 지정
+    if market_state == "STRONG_UP":
+        signal = "BULLISH"
+        reason = "강한 상승 추세: 레버리지 추세 추종"
+    elif market_state == "WEAK_UP":
+        signal = "BULLISH" if latest_close >= ma20 else "NEUTRAL"
+        reason = "완만한 상승: EMA/MA20 눌림목 매수 타점"
+    elif market_state == "STRONG_DOWN":
+        signal = "BEARISH"
+        reason = "강한 하락 추세: 인버스 스위칭 또는 현금화"
+    elif market_state == "WEAK_DOWN":
+        signal = "NEUTRAL"
+        reason = "완만한 하락: 신규 진입 자제 및 관망"
+    elif market_state == "HIGH_VOLATILITY":
+        signal = "NEUTRAL"
+        reason = "고변동성 위험 감지: 신규 매수 차단 및 리스크 관리"
+    else:  # RANGE
+        if is_lowest:
+            signal = "BULLISH"
+            reason = "박스권 하단 반등 타점 (BULLISH)"
+        elif is_highest:
+            signal = "BEARISH"
+            reason = "박스권 상단 돌파 실패/맞고 하락 타점 (BEARISH)"
+        else:
+            signal = "NEUTRAL"
+            reason = "박스권 중앙 관망"
+
+    return {
+        "AI_MARKET_STATE": market_state,
+        "SIGNAL": signal,
+        "IS_LOWEST_ZONE": is_lowest,
+        "IS_HIGHEST_ZONE": is_highest,
+        "REASON": reason
+    }
+
+
+# =============================================================================
+# 3. 🤖 메인 데이터 수집 & 6단계 스위칭 매매 스레드 (`data_thread`)
+# =============================================================================
+
 def data_thread():
     df_lev = None
     df_inv = None
 
-    log_to_file("🤖 [데이터 수집 & Smart LLM 스위칭 매매 엔진] 가동 시작\n")
+    log_to_file("🤖 [데이터 수집 & 6단계 Smart LLM 스위칭 매매 엔진] 가동 시작\n")
     
     # 장 마감 청산 완료 플래그
     is_market_closing_cleared = False 
@@ -1001,49 +1587,68 @@ def data_thread():
             today_str = now.strftime("%Y%m%d")
 
             # -----------------------------------------------------------------
-            # 1. 📅 날짜/시간 초기화 (08:50)
+            # 1. 📅 날짜/시간 초기화 & 전일 데이터 로드 (08:50)
             # -----------------------------------------------------------------
             if current_time_str == "0850":
                 is_market_closing_cleared = False
                 TODAY_TRADE_COUNT = 0
                 last_quant_state = "UNKNOWN"
+                
+                # 🚀 [방법 1] 장 시작 전 전일 분봉 데이터(최근 30개) 미리 확보
+                log_to_file("📥 [장전 준비] 09:05 즉시 매매를 위해 전일 분봉 데이터(30개) 사전 워밍업 중...\n")
+                try:
+                    df_lev = fetch_minutes_only_from_kor(KOR_LEV)
+                    df_inv = fetch_minutes_only_from_kor(KOR_INV)
+                    if df_lev is not None and not df_lev.empty:
+                        log_to_file(f"✅ [워밍업 완료] 레버리지 사전 데이터 {len(df_lev)}개 로드 완료\n")
+                except Exception as warm_e:
+                    log_to_file(f"⚠️ [사전 데이터 로드 예외] {warm_e}\n")
 
             # -----------------------------------------------------------------
-            # 2. ⏱️ 장 초반 가드 (09:00 ~ 09:05 신규 진입 대기)
-            # -----------------------------------------------------------------
-            if dtime(9, 0) <= current_time < dtime(9, 5):
-                log_to_file("⏱️ [장 초반 가드] 09:05 이전 신규 진입 대기 중...\n")
-                time.sleep(60)
-                continue
-
-            # -----------------------------------------------------------------
-            # 3. 🌙 평일 장중 외 시간 대기 ("0900" <= time < "1530")
+            # 2. 🌙 평일 장중 외 시간 대기 ("0900" <= time < "1530")
             # -----------------------------------------------------------------
             is_weekday = now.weekday() < 5
             is_market_hours = dtime(9, 0) <= current_time < dtime(15, 30)
 
-            if not (is_weekday and is_market_hours):
+            if not FORCE_RUN_OUTSIDE_MARKET and not (is_weekday and is_market_hours):
                 log_to_file("🌙 장외 시간 - 대기중(data_thread)\n")
                 time.sleep(300)  # 5분 대기
                 continue
 
             # -----------------------------------------------------------------
+            # 3. ⏱️ 장 초반 가드 플래그 체크 (09:00 ~ 09:05)
+            # -----------------------------------------------------------------
+            is_early_guard = dtime(9, 0) <= current_time < dtime(9, 5)
+            if is_early_guard:
+                log_to_file("⏱️ [장 초반 가드] 시세 수집 및 차트 분석 중 (신규 주문은 09:05 이후 집행)\n")
+
+            # -----------------------------------------------------------------
             # 4. ⚙️ 구글 시트 설정 로드 & 시세 데이터 누적 (레버리지 / 인버스)
             # -----------------------------------------------------------------
             load_config_from_google_sheet()
-            log_to_file("⚙️ [data_thread] 1분 주기 수집 및 Quant 감시 중...\n")
+            log_to_file("⚙️ [data_thread] 1분 주기 수집 및 6단계 Quant 감시 중...\n")
 
-            # 레버리지 수집
-            df_lev = fetch_minutes_only_from_kor(KOR_LEV)
-            if df_lev is not None and not df_lev.empty:
+            # 레버리지 수집 및 데이터 병합/누적
+            new_lev = fetch_minutes_only_from_kor(KOR_LEV)
+            if new_lev is not None and not new_lev.empty:
+                if df_lev is not None and not df_lev.empty:
+                    df_lev = pd.concat([df_lev, new_lev]).drop_duplicates().reset_index(drop=True)
+                else:
+                    df_lev = new_lev
+                
                 sync_df_to_google_sheet(df_lev)
                 log_minute_bar_to_db(KOR_LEV, df_lev)
 
             time.sleep(1)
 
-            # 인버스 수집
-            df_inv = fetch_minutes_only_from_kor(KOR_INV)
-            if df_inv is not None and not df_inv.empty:
+            # 인버스 수집 및 데이터 병합/누적
+            new_inv = fetch_minutes_only_from_kor(KOR_INV)
+            if new_inv is not None and not new_inv.empty:
+                if df_inv is not None and not df_inv.empty:
+                    df_inv = pd.concat([df_inv, new_inv]).drop_duplicates().reset_index(drop=True)
+                else:
+                    df_inv = new_inv
+                    
                 log_minute_bar_to_db(KOR_INV, df_inv)
 
             # 엔진 작동 중단 체크
@@ -1075,13 +1680,13 @@ def data_thread():
                 continue
 
             # =================================================================
-            # 🎛️ 6. [Master Quant 감시 & Smart LLM Trigger 구역]
+            # 🎛️ 6. [6단계 Master Quant 감시 & Smart LLM Trigger 구역]
             # =================================================================
             if df_lev is None or df_lev.empty:
                 time.sleep(60)
                 continue
 
-            # A. 퀀트 엔진을 매분 실행하여 현재 장세 파악 (비용 0원)
+            # A. 6단계 퀀트 엔진으로 매분 장세 정밀 파악
             quant_result = master_quant_engine(df_lev)
             current_quant_state = quant_result.get("AI_MARKET_STATE", "RANGE")
             
@@ -1090,7 +1695,7 @@ def data_thread():
             is_state_changed = (last_quant_state != "UNKNOWN" and current_quant_state != last_quant_state)
             is_extreme_zone = bool(quant_result.get("IS_LOWEST_ZONE", False)) or bool(quant_result.get("IS_HIGHEST_ZONE", False))
             time_since_last_call = time.time() - last_llm_call_time
-            is_hourly_refresh = (time_since_last_call >= 3600) # 최소 1시간 경과시 보장 업데이트
+            is_hourly_refresh = (time_since_last_call >= 3600)  # 최소 1시간 경과 시 정기 업데이트
 
             should_call_llm = (
                 GEMINI_ENABLED and 
@@ -1098,17 +1703,13 @@ def data_thread():
                 (is_first_today or is_state_changed or is_extreme_zone or is_hourly_refresh)
             )
 
-            # C. 스위칭 조건 충족 시 비동기 백그라운드(Thread)로 LLM 가동! ⚡
+            # C. 상태 변화/트리거 발생 시 백그라운드 스레드로 LLM 가동! ⚡
             if should_call_llm:
-                log_msg = f"💡 [LLM Trigger 감지] 이유: (첫분석:{is_first_today} / 상태변화:{is_state_changed} / 극단구간:{is_extreme_zone} / 1시간경과:{is_hourly_refresh}) -> 제미나이 비동기 분석 요청!"
+                log_msg = f"💡 [LLM Trigger 감지] 이유: (첫분석:{is_first_today} / 상태변화[{last_quant_state}->{current_quant_state}]:{is_state_changed} / 극단구간:{is_extreme_zone} / 1시간경과:{is_hourly_refresh}) -> 제미나이 비동기 분석 요청!"
                 log_to_file(log_msg)
                 
-                # -------------------------------------------------------------
-                # 👉 백그라운드 스레드로 실행하여 data_thread 멈춤(블로킹) 방지
-                # -------------------------------------------------------------
                 threading.Thread(target=data_and_ai_job, daemon=True).start()
                 
-                # 중복 호출 방지를 위해 타임스탬프 및 플래그 즉시 업데이트
                 last_llm_call_time = time.time()
                 LIVE_CONFIG["LAST_CALL_DATE"] = today_str
                 LIVE_CONFIG["IS_ANALYSIS_DONE"] = True
@@ -1117,10 +1718,16 @@ def data_thread():
             last_quant_state = current_quant_state
 
             # =================================================================
-            # 🤖 7. [AI / Quant 신호 최종 매매 집행 구역]
+            # 🤖 7. [6단계 AI/Quant + 가변 지지선 기반 스위칭 집행 구역]
             # =================================================================
+            # ⏱️ 장 초반 5분 동안은 신규 주문 차단
+            if is_early_guard:
+                log_to_file("⏱️ [장 초반 가드] 09:05 이전 신규 주문 집행 보류 중...\n")
+                time.sleep(60)
+                continue
+
             ai_direction = LIVE_CONFIG.get("AI_TREND_DIRECTION", "HOLD")
-            ai_status = LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE")
+            ai_status = LIVE_CONFIG.get("AI_MARKET_STATE", current_quant_state)
             raw_confidence = LIVE_CONFIG.get("CONFIDENCE_SCORE", None)
             ai_confidence = float(raw_confidence) if raw_confidence is not None else 0.0
 
@@ -1130,88 +1737,137 @@ def data_thread():
 
             current_position = LIVE_CONFIG.get("CURRENT_POSITION", "NONE") 
 
-            # 📉 [안전 가드레일] 단기 연속 하락 추세(급락장) 계산
+            # Gemini가 설정해둔 실시간 지지선 / 저항선
+            support_price = float(LIVE_CONFIG.get("SUPPORT_PRICE", 0))
+            resistance_price = float(LIVE_CONFIG.get("RESISTANCE_PRICE", 0))
+
+            # 레버리지 기준 종가 확인
+            close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df_lev.columns), None)
+            current_close = float(df_lev[close_col].iloc[-1]) if close_col else 0.0
+
+            # -------------------------------------------------------------
+            # 🛡️ [가드레일 1] 단기 연속 하락 추세(급락장) 계산
+            # -------------------------------------------------------------
             is_falling_trend = False
-            if len(df_lev) >= 5:
+            if len(df_lev) >= 5 and close_col:
                 try:
-                    close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df_lev.columns), None)
-                    if close_col:
-                        recent_closes = df_lev[close_col].tail(5).astype(float)
-                        ma5 = recent_closes.mean()
-                        current_close = recent_closes.iloc[-1]
-                        
-                        if current_close < ma5 and current_close < recent_closes.iloc[-2]:
-                            is_falling_trend = True
+                    recent_closes = df_lev[close_col].tail(5).astype(float)
+                    ma5 = recent_closes.mean()
+                    if current_close < ma5 and current_close < recent_closes.iloc[-2]:
+                        is_falling_trend = True
                 except Exception as e:
                     log_to_file(f"⚠️ [추세 가드 계산 예외] {e}\n")
 
             # -------------------------------------------------------------
-            # 1. 🚨 [최우선] 극단 구간 감지 시 스위칭
+            # 🚨 [가드레일 2] 가변 지지선/저항선 이탈 감지 (속임수 방지: 2연속 봉)
             # -------------------------------------------------------------
-            if is_lowest_zone:
-                if ai_status == "RANGE":
+            is_support_broken = False
+            if close_col and len(df_lev) >= 2:
+                prev_close = float(df_lev[close_col].iloc[-2])
+
+                # 1) 레버리지 보유 중 지지선 붕괴 체크
+                if current_position == "BULLISH" and support_price > 0:
+                    if current_close < support_price and prev_close < support_price:
+                        is_support_broken = True
+                        msg = f"🚨 [기술적 이탈 감지] 레버리지 종가({current_close:.0f})가 지지선({support_price:.0f})을 2연속 하회!"
+                        log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+                # 2) 인버스 보유 중 저항선 돌파(손실) 체크
+                elif current_position == "BEARISH" and resistance_price > 0:
+                    if current_close > resistance_price and prev_close > resistance_price:
+                        is_support_broken = True
+                        msg = f"🚨 [기술적 이탈 감지] 레버리지 종가({current_close:.0f})가 저항선({resistance_price:.0f})을 2연속 상회!"
+                        log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+            # -------------------------------------------------------------
+            # [제어 0] 🛡️ 고변동성 위험 장세 (HIGH_VOLATILITY) - 신규 매수 차단
+            # -------------------------------------------------------------
+            if current_quant_state == "HIGH_VOLATILITY":
+                msg = "🚨 [HIGH_VOLATILITY 경보] 이상 고변동성 장세 감지! 신규 진입 및 스위칭 차단."
+                log_to_file(msg); log_to_sheet_col(COL16, msg)
+
+            # -------------------------------------------------------------
+            # [제어 1] 📉 핵심 지지선/저항선 이탈 시 대응
+            # -------------------------------------------------------------
+            elif is_support_broken:
+                # 지지선도 깨지고 AI/퀀트도 하락 방향이면 -> 즉시 인버스 스위칭
+                if ai_direction == "BEARISH" or current_quant_state in ["WEAK_DOWN", "STRONG_DOWN"]:
+                    msg = "💥 [기술적+논리적 일치] 지지선 이탈 및 AI 하락 신호! 인버스(BEARISH) 스위칭 집행."
+                    log_to_file(msg); log_to_sheet_col(COL16, msg)
+                    execute_decision("BEARISH")
+                else:
+                    # 지지선은 깨졌으나 AI가 아직 BULLISH인 경우 -> 리스크 관리를 위해 관망(HOLD) 청산
+                    msg = "⚠️ [경고] Gemini는 BULLISH이나 지지선이 붕괴되었습니다. 리스크 관리를 위해 우선 청산(HOLD) 집행."
+                    log_to_file(msg); log_to_sheet_col(COL16, msg)
+                    execute_decision("HOLD")
+
+            # -------------------------------------------------------------
+            # [제어 2] 🚨 박스권 극단 구간 스위칭
+            # -------------------------------------------------------------
+            elif is_lowest_zone:
+                if ai_status in ["RANGE", "WEAK_UP"]:
                     if ai_direction == "BULLISH":
                         if is_falling_trend:
-                            msg = "🛑 [진입 차단] 바닥권 감지 및 AI BULLISH 상태이나, 단기 연속 하락 추세 중이므로 레버리지 매수를 차단합니다."
+                            msg = "🛑 [진입 차단] 바닥권 감지 및 AI BULLISH 상태이나, 단기 급락 중이므로 매수를 차단합니다."
                             log_to_file(msg); log_to_sheet_col(COL16, msg)
                         elif current_position != "BULLISH":
-                            msg = "📉 [Gemini Signal] 박스권 바닥 및 AI BULLISH 일치! 레버리지(BULLISH) 스위칭 집행\n"
+                            msg = "📉 [Smart Signal] 박스권 바닥 및 AI BULLISH 일치! 레버리지(BULLISH) 스위칭 집행"
                             log_to_file(msg); log_to_sheet_col(COL16, msg)
                             execute_decision("BULLISH")
                         else:
-                            msg = "📉 [Gemini Signal] 바닥권 감지되었으나 이미 레버리지 보유 중 (스킵)\n"
+                            msg = "📉 [Smart Signal] 바닥권 감지되었으나 이미 레버리지 보유 중 (스킵)\n"
                             log_to_file(msg); log_to_sheet_col(COL16, msg)
                     else:
-                        msg = f"📉 [Gemini Signal] 바닥권 감지되었으나 AI 판단({ai_direction})이 BULLISH가 아니므로 스위칭 보류\n"
+                        msg = f"📉 [Smart Signal] 바닥권 감지되었으나 AI 판단({ai_direction})이 BULLISH가 아니므로 스위칭 보류\n"
                         log_to_file(msg); log_to_sheet_col(COL16, msg)
                 else:
-                    msg = f"📉 [Gemini Signal] 바닥권 감지되었으나 추세장({ai_status})이므로 역매매 보류\n"
+                    msg = f"📉 [Smart Signal] 바닥권 감지되었으나 추세장({ai_status})이므로 역매매 보류\n"
                     log_to_file(msg); log_to_sheet_col(COL16, msg)
 
             elif is_highest_zone:
-                if ai_status == "RANGE":
+                if ai_status in ["RANGE", "WEAK_DOWN"]:
                     if ai_direction == "BEARISH":
                         if current_position != "BEARISH":
-                            msg = "📈 [Gemini Signal] 박스권 천장 및 AI BEARISH 일치! 인버스(BEARISH) 스위칭 집행."
+                            msg = "📈 [Smart Signal] 박스권 천장 및 AI BEARISH 일치! 인버스(BEARISH) 스위칭 집행."
                             log_to_file(msg); log_to_sheet_col(COL16, msg)
                             execute_decision("BEARISH")
                         else:
-                            msg = "📈 [Gemini Signal] 천장권 감지되었으나 이미 인버스 보유 중 (스킵)\n"
+                            msg = "📈 [Smart Signal] 천장권 감지되었으나 이미 인버스 보유 중 (스킵)\n"
                             log_to_file(msg); log_to_sheet_col(COL16, msg)
                     else:
-                        msg = f"📈 [Gemini Signal] 천장권 감지되었으나 AI 판단({ai_direction})이 BEARISH가 아니므로 스위칭 보류\n"
+                        msg = f"📈 [Smart Signal] 천장권 감지되었으나 AI 판단({ai_direction})이 BEARISH가 아니므로 스위칭 보류\n"
                         log_to_file(msg); log_to_sheet_col(COL16, msg)
                 else:
-                    msg = f"📈 [Gemini Signal] 천장권 감지되었으나 추세장({ai_status})이므로 역매매 보류\n"
+                    msg = f"📈 [Smart Signal] 천장권 감지되었으나 추세장({ai_status})이므로 역매매 보류\n"
                     log_to_file(msg); log_to_sheet_col(COL16, msg)
 
             # -------------------------------------------------------------
-            # 2. ⚠️ 확신도 80% 미만 시 신규 진입/스위칭 제한
+            # [제어 3] ⚠️ 확신도 부족 제한 (75% 미만)
             # -------------------------------------------------------------
-            elif ai_confidence < 80:
-                msg = f"⚠️ [Gemini Signal] 확신도 부족 ({ai_confidence}% < 80%). 기존 포지션({current_position}) 유지."
+            elif ai_confidence < 75:
+                msg = f"⚠️ [Smart Signal] 확신도 부족 ({ai_confidence}% < 75%). 기존 포지션({current_position}) 유지."
                 log_to_file(msg); log_to_sheet_col(COL16, msg)
 
             # -------------------------------------------------------------
-            # 3. 🟢 AI 판단이 HOLD(관망) 또는 NEUTRAL(중립)일 경우
+            # [제어 4] 🟢 관망 / 중립 / 하락 관망
             # -------------------------------------------------------------
-            elif ai_direction in ["HOLD", "NEUTRAL"]:
-                msg = f"💤 [Gemini Signal] AI 판단 관망/중립({ai_direction}). 기존 포지션({current_position}) 유지"
+            elif ai_direction in ["HOLD", "NEUTRAL"] or current_quant_state == "WEAK_DOWN":
+                msg = f"💤 [Smart Signal] 장세({current_quant_state}) 및 AI 판단({ai_direction}). 기존 포지션({current_position}) 유지"
                 log_to_file(msg); log_to_sheet_col(COL16, msg)
 
             # -------------------------------------------------------------
-            # 4. 🔄 AI 신호에 따른 정상 포지션 스위칭 (확신도 80% 이상 조건)
+            # [제어 5] 🔄 일반 추세에 따른 포지션 스위칭
             # -------------------------------------------------------------
             else:
                 if ai_direction == "BULLISH" and is_falling_trend:
-                    msg = "🛑 [진입 차단] AI 판단은 BULLISH이나, 차트가 단기 급락 진행 중이므로 추격 매수를 차단합니다."
+                    msg = "🛑 [진입 차단] AI 판단은 BULLISH이나 단기 급락 중이므로 추격 매수를 차단합니다."
                     log_to_file(msg); log_to_sheet_col(COL16, msg)
                 elif ai_direction != current_position:
-                    msg = f"🔄 [Gemini Signal] AI 판단({ai_direction})에 따른 포지션 스위칭 집행"
+                    msg = f"🔄 [Smart Signal] 시장 상태({current_quant_state}) 및 AI 판단({ai_direction})에 따른 포지션 스위칭 집행"
                     log_to_file(msg); log_to_sheet_col(COL16, msg)
                     execute_decision(ai_direction)
                 else:
-                    msg = f"✅ [Gemini Signal] AI 판단({ai_direction})과 현재 포지션 일치. 유지"
+                    msg = f"✅ [Smart Signal] AI 판단({ai_direction})과 현재 포지션 일치. 유지"
                     log_to_file(msg); log_to_sheet_col(COL16, msg)
 
             # 다음 1분 주기 수집 대기
@@ -1220,6 +1876,7 @@ def data_thread():
         except Exception as e:
             log_to_file(f"❌ [data_thread 예외] {e}\n{traceback.format_exc()}\n")
             time.sleep(60)
+
 
 # ==============================================================================
 # 🎯 [순위 1] 실시간 익절/손절 트레일링 스탑 감시 및 집행 코어 엔진 (TRAIL_STOP AND HARD_STOP))
@@ -1467,9 +2124,9 @@ def stop_loss_thread():
             current_time_str = now.strftime("%H%M")
             
             # 국장 시간에만 동작
-            if now.weekday() >= 5 or not ("0900" <= current_time_str < "1530"):
+            if not FORCE_RUN_OUTSIDE_MARKET and (now.weekday() >= 5 or not ("0900" <= current_time_str < "1530")):
                 log_to_file("🌙 장외 시간 - 대기중(stop_loss_thread)\n")
-                time.sleep(60)      # 1분마다 확인
+                time.sleep(60)
                 continue
 
             # 현재 시가 데이터 가볍게 호출
@@ -2149,13 +2806,13 @@ def request_gemini_market_analysis(df_lev, kor_data_to_text="", usa_data_to_text
 
         "[제공되는 입력 데이터 설명]\n"
         "1. QUANT_SENSOR_REPORT: 퀀트 엔진이 실시간 연산한 핵심 기술적 지표(R², Slope, Hull Suite, RSI, 볼린저 밴드 위치 등) 종합 센서 측정 데이터입니다.\n"
-        "2. TRADE_SHEET: 최근 5분봉(window=12) 시계열 데이터 및 계좌 현황입니다. 가격 등락, 이평선 돌파 여부, 거래량 급증/급감 패턴, 현재가 위치를 시각적 차트 및 손익 관점으로 해석하십시오.\n"
+        "2. TRADE_SHEET: 최근 1분봉 시계열 데이터 및 계좌 현황입니다. 가격 등락, 이평선 돌파 여부, 거래량 급증/급감 패턴, 현재가 위치를 시각적 차트 및 손익 관점으로 해석하십시오.\n"
         "3. FINANCE_SHEET: 전일 마감된 미국 뉴욕 증시 주요 지표(SPY, QQQ, VIXY, TLT, USO, USDKRW, NVDA, SOXX, SMH, MU, DRAM, SAMSUNG, EWY, KOSPI 등)로, 글로벌 수급의 선행 모멘텀 방향성을 판별합니다.\n\n"
 
         "=================================================\n"
         "[분석 대상 데이터 1: QUANT_SENSOR_REPORT (실시간 기술적 지표 리포트)]\n"
         f"{quant_report}\n"
-        "[분석 대상 데이터 2: TRADE_SHEET (국내 5분봉 및 계좌)]\n"
+        "[분석 대상 데이터 2: TRADE_SHEET (국내 1분봉 및 계좌)]\n"
         f"{kor_data_to_text}\n"
         "[분석 대상 데이터 3: FINANCE_SHEET (전일 미국 증시 및 글로벌 지표)]\n"
         f"{usa_data_to_text}\n"
@@ -2168,6 +2825,7 @@ def request_gemini_market_analysis(df_lev, kor_data_to_text="", usa_data_to_text
 
         "① 거시경제 (MACRO): SPY, QQQ, VIXY, TLT, USO, USDKRW를 통해 위험자산 선호도 [Risk On | Neutral | Risk Off] 판단\n"
         "   - [USO: United States Oil Fund] 밤사이 지정학적 속보 발발 시 갭상승/갭하락 유의. 유가 급등은 위험자산에 부정적 신호입니다.\n\n"
+
         "② AI 반도체 섹터 (AI CHIP): NVDA, SOXX, SMH를 통해 AI GPU/빅테크 심리 [Strong Bullish | Bullish | Neutral | Bearish] 판단\n\n"
 
         "③ 메모리 반도체 섹터 (MEMORY CHIP) ★★★★★ [핵심 가이드라인]:\n"
@@ -2190,9 +2848,14 @@ def request_gemini_market_analysis(df_lev, kor_data_to_text="", usa_data_to_text
         "# ------------------------------------------------------------------\n"
         "# 🔥 [핵심 필터 2] 퀀트 센서 연동 및 극단 구간 스위칭 규칙\n"
         "# ------------------------------------------------------------------\n"
-        "- 1) 장세 판별 (R² 기준):\n"
-        "   * R² >= 0.55 (추세장): Slope 기울기와 Hull Suite 신호를 최우선으로 반영하여 추세를 추종하십시오.\n"
-        "   * R² < 0.55 (횡보장): Slope의 단기 튐(속임수)에 속지 마십시오. RSI 및 볼린저 밴드 위치를 바탕으로 밴드 상단 저항/하단 반등을 판단하여 AI_MARKET_STATE를 반드시 'RANGE'로 설정하고 'NEUTRAL'(관망) 위주로 제어하십시오.\n"
+        "- 1) 6단계 장세 판별 및 매매 전략 가이드라인:\n"
+        "   * HIGH_VOLATILITY (고변동성): 가격 대비 ATR 비율이 급등하거나 폭등/폭락 중인 경우. 신규 진입 차단을 위해 AI_TREND_DIRECTION을 'NEUTRAL'로 설정하십시오.\n"
+        "   * STRONG_UP (강한 상승): ADX 25 이상, R² 0.50 이상, Slope 0.04% 초과. 이동평균선 정배열 및 모멘텀을 추종하여 'BULLISH'를 적극 판단하십시오.\n"
+        "   * WEAK_UP (완만한 상승): 기울기는 양수이나 ADX나 R²가 다소 부족한 경우. 단기 눌림목(EMA/MA20 근처) 반등 여부를 확인하여 신중하게 'BULLISH' 또는 'NEUTRAL'를 판단하십시오.\n"
+        "   * RANGE (박스권 횡보): ADX가 낮고 기울기가 0에 가까운 경우. RSI 및 볼린저 밴드 상/하단 위치를 기준으로 역매매 타점을 잡거나 'NEUTRAL' 위주로 제어하십시오.\n"
+        "   * WEAK_DOWN (완만한 하락): 기울기가 음수이며 약한 하락세. 리스크 관리를 위해 'NEUTRAL' 또는 관망을 권장합니다.\n"
+        "   * STRONG_DOWN (강한 하락): ADX 25 이상, R² 0.50 이상, Slope -0.04% 미만. 강력한 하락 추세이므로 'BEARISH'(인버스 매수 또는 전량 현금화)로 판단하십시오.\n"
+
         "- 2) 최고점/과열 구간 (저항선 도달): 현재 주가가 볼린저 밴드 상단(90% 이상) 또는 당일/최근 최고점 근처에 도달하고 Slope만 높을 경우, 휩소일 확률이 높으므로 IS_HIGHEST_ZONE을 true로 설정하고 'BEARISH' 또는 'NEUTRAL' 전환을 적극 검토하십시오.\n"
         "- 3) 최저점/과매도 구간 (지지선 도달): 현재 주가가 볼린저 밴드 하단(10% 이하) 또는 당일/최근 최저점 근처에 도달하고 과매도 반등 가능성이 보인다면, IS_LOWEST_ZONE을 true로 설정하고 'BULLISH' 전환을 적극 검토하십시오.\n"
         "- 4) 지원/저항 비율: 당일 시가 대비 1차 지지선 비율(SUPPORT_PCT)과 저항선 비율(RESISTANCE_PCT)을 산출하여 적용하십시오.\n\n"
@@ -2207,7 +2870,7 @@ def request_gemini_market_analysis(df_lev, kor_data_to_text="", usa_data_to_text
 
         "=================================================\n"
         "[출력 항목 정의 및 제약 범위]\n"
-        "1. AI_MARKET_STATE: STRONG_TREND_UP, TREND_UP, RANGE, BREAKOUT, REVERSAL, TREND_DOWN, STRONG_TREND_DOWN, HIGH_VOLATILITY, LOW_VOLATILITY 중 엄격히 택 1\n"
+        "1. AI_MARKET_STATE: STRONG_UP, WEAK_UP, RANGE, WEAK_DOWN, STRONG_DOWN, HIGH_VOLATILITY 중 엄격히 택 1\n"
         "2. AI_TREND_DIRECTION: 'BULLISH', 'BEARISH', 'NEUTRAL' 중 엄격히 택 1\n"
         "3. CONFIDENCE_SCORE: AI_TREND_DIRECTION 판단에 대한 확신을 0 ~ 100 사이의 정수(퍼센트)로 기재\n"
         "4. MEMORY_CYCLE: RECOVERY, EXPANSION, PEAK, CONTRACTION, UNKNOWN 중 엄격히 택 1 (메모리 구조적 사이클 판단)\n"
@@ -2259,7 +2922,7 @@ def request_gemini_market_analysis(df_lev, kor_data_to_text="", usa_data_to_text
         log_to_file(f"⚠️ [Gemini API 호출/파싱 실패 -> 백업 퀀트 엔진 가동]: {e}")
         # API 오류/타임아웃 시 시스템 멈춤을 방지하는 백업 퀀트 로직 호출
         return analyze_market_with_slope(df_lev)
-
+    
 # ==========================================
 # 1. Hull Suite 연산용 보조 함수
 # ==========================================
@@ -2500,52 +3163,53 @@ def analyze_range_market(df_lev, window=20):
         "AI_SUMMARY": f"횡보장 전용 엔진 분석 결과(%b: {percent_b:.2f}, RSI: {curr_rsi:.1f}) {signal} 신호입니다."
     }
 
-def master_quant_engine(df_lev, window=12, r2_threshold=0.55):
-    """
-    [마스터 스위칭 퀀트 엔진]
-    1. R²(결정계수) 수치를 계산하여 현재 장세가 '추세장'인지 '횡보장'인지 판별합니다.
-    2. R² >= 0.55 (추세장) -> Hull Suite + Slope 융합 엔진 실행
-    3. R² < 0.55 (횡보장)  -> Bollinger Bands + RSI 횡보 엔진 실행
-    """
-    if df_lev is None or len(df_lev) < window:
-        return {
-            "AI_MARKET_STATE": "RANGE",
-            "AI_TREND_DIRECTION": "NEUTRAL",
-            "CONFIDENCE_SCORE": 50,
-            "SUPPORT_PCT": -1.0,
-            "RESISTANCE_PCT": 1.0,
-            "IS_LOWEST_ZONE": False,
-            "IS_HIGHEST_ZONE": False,
-            "AI_SUMMARY": "데이터 부족으로 NEUTRAL 유지"
-        }
+# def master_quant_engine(df_lev, window=12, r2_threshold=0.55):
+#     """
+#     [마스터 스위칭 퀀트 엔진]
+#     1. R²(결정계수) 수치를 계산하여 현재 장세가 '추세장'인지 '횡보장'인지 판별합니다.
+#     2. R² >= 0.55 (추세장) -> Hull Suite + Slope 융합 엔진 실행
+#     3. R² < 0.55 (횡보장)  -> Bollinger Bands + RSI 횡보 엔진 실행
+#     """
+#     if df_lev is None or len(df_lev) < window:
+#         return {
+#             "AI_MARKET_STATE": "RANGE",
+#             "AI_TREND_DIRECTION": "NEUTRAL",
+#             "CONFIDENCE_SCORE": 50,
+#             "SUPPORT_PCT": -1.0,
+#             "RESISTANCE_PCT": 1.0,
+#             "IS_LOWEST_ZONE": False,
+#             "IS_HIGHEST_ZONE": False,
+#             "AI_SUMMARY": "데이터 부족으로 NEUTRAL 유지"
+#         }
 
-    # 가격 컬럼 자동 판별
-    price_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "price"
+#     # 가격 컬럼 자동 판별
+#     price_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "price"
 
-    try:
-        # R²(결정계수) 계산
-        _, r2 = calculate_slope_and_r2(df_lev, column=price_col, window=window)
+#     try:
+#         # R²(결정계수) 계산
+#         _, r2 = calculate_slope_and_r2(df_lev, column=price_col, window=window)
 
-        # R² 수치 기반 장세 스위칭
-        if r2 >= r2_threshold:
-            # 추세장 -> Hull + Slope 엔진 호출
-            result = analyze_market_with_slope(df_lev, window=window, hull_length=55)
-            log_to_file(f"📈 [마스터 스위칭] 추세장 감지 (R²={r2:.3f} >= {r2_threshold}) -> Hull+Slope 엔진 가동")
-            return result
-        else:
-            # 횡보장 -> Bollinger + RSI 엔진 호출
-            result = analyze_range_market(df_lev, window=20)
-            log_to_file(f"🌀 [마스터 스위칭] 횡보장 감지 (R²={r2:.3f} < {r2_threshold}) -> Bollinger+RSI 엔진 가동")
-            return result
+#         # R² 수치 기반 장세 스위칭
+#         if r2 >= r2_threshold:
+#             # 추세장 -> Hull + Slope 엔진 호출
+#             result = analyze_market_with_slope(df_lev, window=window, hull_length=55)
+#             log_to_file(f"📈 [마스터 스위칭] 추세장 감지 (R²={r2:.3f} >= {r2_threshold}) -> Hull+Slope 엔진 가동")
+#             return result
+#         else:
+#             # 횡보장 -> Bollinger + RSI 엔진 호출
+#             result = analyze_range_market(df_lev, window=20)
+#             log_to_file(f"🌀 [마스터 스위칭] 횡보장 감지 (R²={r2:.3f} < {r2_threshold}) -> Bollinger+RSI 엔진 가동")
+#             return result
 
-    except Exception as e:
-        log_to_file(f"⚠️ [마스터 스위칭 엔진 오류]: {e}")
-        return analyze_market_with_slope(df_lev, window=window)
+#     except Exception as e:
+#         log_to_file(f"⚠️ [마스터 스위칭 엔진 오류]: {e}")
+#         return analyze_market_with_slope(df_lev, window=window)
 
 # ==========================================
 # data_and_ai_job
 # called by gemini_thread
 # ==========================================
+
 def data_and_ai_job():
     global BASELINE_CONFIG, spreadsheet, LIVE_CONFIG
     try:
@@ -2814,7 +3478,7 @@ def data_and_ai_job():
         truncated_msg = f"{err_msg[:100]}..." if len(err_msg) > 100 else err_msg
         log_to_file(f"❌ [AI 동기화 작업 에러] 작업 처리 중 에러가 발생했습니다: {e}")
         log_to_sheet_col(COL15, f"❌ [AI 동기화 작업 실패]: '{truncated_msg}'")
-        
+
 # ==============================================================================
 # ⏱️ [신규 수정] 제미나이 장중 최소 1시간 주기 정기 자동 분석 타이머
 # Thread 3
