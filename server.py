@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
 #
-VERSION = "v22.0.2"
+VERSION = "v23.0.1-init Quant version - No Gemini version"
 import os
 import sys
 import time
@@ -25,6 +25,8 @@ from scipy import stats
 # import psutil
 from google.oauth2.service_account import Credentials
 from google import genai
+
+# ✅ 수정된 안전한 import 구문
 
 #--------------------------------------------------------------------
 
@@ -50,24 +52,14 @@ KOR_INV = "114800"              # 매매 타겟: KODEX 인버스
 # FORCE_RUN_OUTSIDE_MARKET = True   # ← 테스트할 때만 True, 실전에서는 False
 FORCE_RUN_OUTSIDE_MARKET = False   # ← 테스트할 때만 True, 실전에서는 False
 
-# Gemini enable - True 로 해야만 실행됨..
-# GEMINI_ENABLED = True  # Gemini 실행 함.
-GEMINI_ENABLED = False   # Gemini 실행 중단.
-#
-# [글로벌 설정 영역]
-# True  : 퀀트 단독 매매 (제미나이는 모니터링 로그만 남김)
-# False : 제미나이(AI) 우선 하이브리드 매매
-USE_ONLY_QUANT = True
-#
 # 당일 매매 진행 단계 관리 (0: 장시작 전, 1: 최초매수완료, 2: 인버스스위칭완료, 3: 레버리지스위칭완료, 4: 장마감청산완료)
 # MAX_DAILY_TRADES = 100   # 하루 최대 매매 실행 횟수 제한 - 1 트랜잭선이 2회가 됨.(2x5)
 MAX_DAILY_TRADES = 50   # 하루 최대 매매 실행 횟수 제한 - 1 트랜잭선이 2회가 됨.(2x5)
-
 #--------------------------------------------------------------------
 
 TODAY_TRADE_COUNT = 0   # 당일 실행된 매매 횟수 카운터
-COL_DECI = 18
-COL_SUMM = 19
+COL_DECI = (18-3)
+COL_SUMM = (19-3)
 
 #--------------------------------------------------------------------
 ACCESS_TOKEN = ""
@@ -92,42 +84,52 @@ def load_config():
 
 CONFIG = load_config()
 #################################################################################
-
-#################################################################################
-# 제미나이 AI 클라이언트 인증 처리
-if CONFIG.get("GEMINI_API_KEY"):
-    ai_client = genai.Client(api_key=CONFIG.get("GEMINI_API_KEY"))
-    print("ℹ️ [Gemini AI] 신형 API 인증 설정 완료.")
-else:
-    print("❌ [Gemini AI] API_KEY가 config.json에 누락되었습니다.")
-#################################################################################
 # --- [🔄 실시간 매매 알고리즘 매개변수 (구글 시트 CONFIG 탭에서 연동)] ---
 LIVE_CONFIG = {
-    "CURRENT_POSITION":"NEUTRAL",
+
     # 🧠 [AI 일간 거시 영역]
-    "AI_MARKET_STATE":"RANGE",  # 실시간 엔진 상태 (STRONG_TREND_UP / STRONG_TREND_DOWN / RANGE)
-    "AI_TREND_DIRECTION":"NEUTRAL", # 실시간 수식 신호 (BULLISH / BEARISH / NEUTRAL)
-    "CONFIDENCE_SCORE": 75.0, 
+    # "AI_MARKET_STATE":"RANGE",  # 실시간 엔진 상태 (STRONG_TREND_UP / STRONG_TREND_DOWN / RANGE)
+    # "AI_TREND_DIRECTION":"NEUTRAL", # 실시간 수식 신호 (BULLISH / BEARISH / NEUTRAL)
+    # "CONFIDENCE_SCORE": 75.0, 
     #
-    "SUPPORT_PCT":0, 
-    "RESISTANCE_PCT":0,
+    "":0,
+    "":0,
+    "":0,
 
     # 3종.. 손실 로스 하는 파라메터들..
-    "TARGET_PROFIT_PERCENT": 1.0,
+    "TARGET_PROFIT_PERCENT": 10.0,
     #
     "TRAILING_START_PERCENT": 0.5,   # 트레일링 스탑 발동 기준 수익률 (%)
     "TRAILING_STOP_PERCENT": 0.1,    # 고점 대비 허용할 하락 폭 (%)
     "HARD_STOP_PERCENT": 0.5,       # 진입가 대비 무조건 청산할 하드 손절 라인 (%)
+        
+    "":0,
+    "":0,
+    "":0,
+
+    "SUPPORT_PCT":0, 
+    "RESISTANCE_PCT":0,
+
     #############################
     "BUY_SLOPE_THRESHOLD": 0.14,
     "SELL_SLOPE_THRESHOLD": -0.08,
     #############################
     "DECISION": "",
     "AI_SUMMARY": "", # 👈 기존 SUMMARY를 AI_SUMMARY로 분리
+    "CURRENT_POSITION":"NEUTRAL",
     #
 }
 
 BASELINE_CONFIG = {}
+
+        
+BALANCE_CACHE = {
+    "timestamp": 0,
+    "total_eval": 0,
+    "cash": 0,
+    "holdings": {}
+}
+
 
 # ==============================================================================
 # 💾 SQLite3 및 로컬 내부 로직
@@ -314,151 +316,6 @@ def get_access_token():
         return ACCESS_TOKEN
     except Exception as e: print(f"❌ [토큰 에러 예외]: {e}"); return None
 
-
-# ==============================================================================
-# 📥 account_balance
-# ==============================================================================
-def account_balance(force=False):
-    """
-    한국투자증권 잔고조회
-    """
-    global BALANCE_CACHE
-
-    now = time.time()
-    # 10초 이내 재조회 방지
-    # if not force and now - BALANCE_CACHE["timestamp"] < 10:
-    if not force and now - BALANCE_CACHE["timestamp"] < 30:
-        return (
-            BALANCE_CACHE["total_eval"],
-            BALANCE_CACHE["cash"],
-            BALANCE_CACHE["holdings"]
-        )
-    #
-    #     
-    tok = get_access_token()
-    if not tok:
-        return 0, 0, {}
-    ##############################################################################
-    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-balance"
-
-    headers = {
-        "content-type": "application/json",
-        "authorization": f"Bearer {tok}",
-        "appKey": CONFIG["APP_KEY"],
-        "appSecret": CONFIG["APP_SECRET"],
-        "tr_id": "TTTC8434R",
-        "custtype": "P"
-    }
-
-    params = {
-        "CANO": CONFIG["CANO"],
-        "ACNT_PRDT_CD": CONFIG.get("ACNT_CD","01"),
-        "AFHR_FLPR_YN": "N",
-        "OFL_YN": "",
-        "INQR_DVSN": "02",
-        "UNPR_DVSN": "01",
-        "FUND_STTL_ICLD_YN": "N",
-        "FNCG_AMT_AUTO_RDPT_YN": "N",
-        "PRCS_DVSN": "00",
-        "CTX_AREA_FK100": "",
-        "CTX_AREA_NK100": ""
-    }
-    ##############################################################################
-    try:
-        r = requests.get(url, headers=headers, params=params, timeout=10)
-        try:
-            res = r.json()
-        except Exception:
-            res = {}
-
-        if r.status_code != 200:
-            log_to_file(
-                f"[HTTP {r.status_code}] "
-                f"msg_cd={res.get('msg_cd')} "
-                f"msg1={res.get('msg1')}"
-            )
-
-            return (
-                BALANCE_CACHE["total_eval"],
-                BALANCE_CACHE["cash"],
-                BALANCE_CACHE["holdings"]
-            )
-
-        if res.get("rt_cd") != "0":
-            log_to_file(
-                f"[잔고조회 실패] "
-                f"{res.get('msg_cd')} "
-                f"{res.get('msg1')}"
-            )
-            return (
-                BALANCE_CACHE["total_eval"],
-                BALANCE_CACHE["cash"],
-                BALANCE_CACHE["holdings"]
-            )
-        output1 = res.get("output1", [])
-        output2 = res.get("output2", [{}])[0]
-
-        total_eval_amt = int(output2.get("tot_evlu_amt") or 0)
-        dnca_tot_amt = int(output2.get("dnca_tot_amt") or 0)
-
-        holdings = {}
-
-        for item in output1:
-            qty = int(item.get("hldg_qty") or 0)
-            if qty <= 0:
-                continue
-
-            ticker = item.get("pdno")
-            if not ticker:
-                continue
-
-            avg_price = float(item.get("pchs_avg_pric") or 0)
-            if avg_price <= 0:
-                avg_price = float(item.get("pchs_avg_pric1") or 0)
-
-            current_price = float(item.get("prpr") or 0)
-            if current_price <= 0:
-                current_price = avg_price
-
-            # holdings 구조 정의
-            holding = {
-                # 표준 키
-                "ticker": ticker,
-                "name": item.get("prdt_name", ""),
-                "qty": qty,
-                "avg_price": avg_price,
-                "current_price": current_price,
-                "eval_amt": int(item.get("evlu_amt") or 0),
-                "profit_amt": int(item.get("evlu_pfls_amt") or 0),
-                "profit_rate": float(item.get("evlu_pfls_rt") or 0),
-                "purchase_amt": int(item.get("pchs_amt") or 0),
-
-                # 기존 코드 호환용 (기존 코드가 pprice, cprice, pname 사용)
-                "pprice": avg_price,
-                "cprice": current_price,
-                "pname": item.get("prdt_name", ""),
-            }
-
-            holdings[ticker] = holding
-
-        BALANCE_CACHE["timestamp"] = time.time()
-        BALANCE_CACHE["total_eval"] = total_eval_amt
-        BALANCE_CACHE["cash"] = dnca_tot_amt
-        BALANCE_CACHE["holdings"] = holdings
-
-        return total_eval_amt, dnca_tot_amt, holdings
-
-    except Exception as e:
-            log_to_file(f"[잔고조회 예외] {e}")
-            # 에러 메시지에 초당 거래건수 초과(EGW00215)가 포함되어 있는지 확인
-            if "EGW00215" in str(e) or "초당 거래건수" in str(e):
-                log_to_file("ℹ️ [API 과부하 방지] 초당 거래건수 초과 감지. 3초간 강제 대기 후 루프를 재개합니다.")
-                time.sleep(3.0) # 🚨 1.0초에서 3.0초로 늘려서 한투 트래픽 차단 주기를 완전히 벗어납니다.
-            else:
-                log_to_file(f"❌ 잔고 조회 실패: {e}")
-                time.sleep(1.5) # 일반 에러 시에도 숨고르기 지정
-                
-            return BALANCE_CACHE["total_eval"], BALANCE_CACHE["cash"], BALANCE_CACHE["holdings"] # 🚨 0, 0, {} 대신 캐시된 기존 데이터를 주어 하단 엔진이 꼬이지 않게 함
         
 # ==============================================================================
 # 📥 execute_decision
@@ -616,62 +473,27 @@ def execute_decision(ai_signal):
         return
 
 # ==============================================================================
-
-# import threading
-# import time
-# import json
-# import gspread
-
-# 💡 [전역 변수] 시트 클라이언트 재사용 및 중복 로그 방지용
-# GLOBAL_GSPREAD_CLIENT = None
-# LAST_LOGGED_STATE = {}  # 열별 마지막 기록 메시지 저장 (중복 호출 차단)
-# SHEET_LOCK = threading.Lock()  # 스레드 동시 접근 방지 락
-
-# def get_gspread_sheet():
-#     """구글 시트 객체를 전역 재사용하여 인증/연결 API 호출을 최소화"""
-#     global GLOBAL_GSPREAD_CLIENT
-    
-#     with SHEET_LOCK:
-#         if GLOBAL_GSPREAD_CLIENT is None:
-#             sa_path = globals().get('SERVICE_ACCOUNT') or globals().get('SERVICE_ACCOUNT_FILE') or globals().get('SERVICE_ACCOUNT_PATH')
-#             if not sa_path:
-#                 return None
-            
-#             scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-#             try:
-#                 from google.oauth2.service_account import Credentials
-#                 creds = Credentials.from_service_account_file(sa_path, scopes=scope)
-#             except ImportError:
-#                 import oauth2client.service_account
-#                 creds = oauth2client.service_account.ServiceAccountCredentials.from_json_keyfile_name(sa_path, scope)
-
-#             GLOBAL_GSPREAD_CLIENT = gspread.authorize(creds)
-            
-#         cfg_path = globals().get('CONFIG_PATH', 'config.json')
-#         with open(cfg_path, 'r', encoding='utf-8') as f:
-#             cfg = json.load(f)
-#         spreadsheet_id = cfg.get("SPREADSHEET_ID")
-        
-#         return GLOBAL_GSPREAD_CLIENT.open_by_key(spreadsheet_id).worksheet("TRADING")
-
 # ----------------------------------------------------
 # 📊 [매매 일지 기록 함수 - 중복 체크 키 개선]
 # ----------------------------------------------------
-
 def log_to_sheet_col(col, trade_log_text):
     """
-    📊 [구글 시트 TRADING 탭 실시간 매매 일지 기록 - 새 행 추가(insert_row) 방식]
-    - 매 호출마다 2행 위치에 새 줄을 삽입하므로 이전 로그가 아래로 깔끔하게 밀려납니다.
+    📊 [구글 시트 TRADING 탭 실시간 매매 일지 기록 - 기존 2행 복사 후 새 행 추가 방식]
+    - 기존 2행의 설정 값(B~N열 등)을 그대로 가져오되, O열 등 이전 로그는 초기화합니다.
+    - A열(시간)과 지정한 열만 새로 업데이트하여 2행에 삽입합니다.
     """
     try:
         now_str = dt_module.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     except Exception:
         now_str = time.strftime("%Y-%m-%d %H:%M:%S")
 
-    # 열 번호 변환 (예: 'R' -> 18, 19 -> 19)
+    # 열 번호 변환 (예: 'R' -> 18, 19 -> 19, 'O' -> 15)
     try:
         if isinstance(col, str) and col.strip().isalpha():
-            c_idx = ord(col.strip().upper()[0]) - ord('A') + 1
+            col_str = col.strip().upper()
+            c_idx = 0
+            for char in col_str:
+                c_idx = c_idx * 26 + (ord(char) - ord('A') + 1)
         else:
             c_idx = int(col)
         c_idx = max(1, c_idx)
@@ -702,17 +524,33 @@ def log_to_sheet_col(col, trade_log_text):
             
             sheet = client.open_by_key(spreadsheet_id).worksheet("TRADING")
 
-            # 🎯 2행 위치에 새 줄 삽입
-            # target_col_idx 크기만큼 빈 문자열 리스트를 만들고 해당 위치에만 값 대입
-            new_row_data = [""] * max(target_col_idx, 1)
-            new_row_data[0] = str(time_stamp)                   # 1열(A열): 시간
-            new_row_data[target_col_idx - 1] = str(log_msg)    # target_col_idx열: 로그 문구
+            # -------------------------------------------------------------
+            # 🎯 기존 2행 데이터를 가져와서 복사
+            # -------------------------------------------------------------
+            try:
+                existing_row_2 = sheet.row_values(2)
+            except Exception:
+                existing_row_2 = []
 
-            # USER_ENTERED 옵션을 주어 구글 시트 포맷에 맞게 새 행 삽입
+            max_len = max(target_col_idx, len(existing_row_2), 1)
+            new_row_data = [""] * max_len
+
+            # 1. 기존 2행 데이터 복사
+            for idx, val in enumerate(existing_row_2):
+                new_row_data[idx] = val
+
+            # 🚨 2. [수정] O열(15번째 열) 및 로그성 메시지 열 초기화
+            # O열 (인덱스 14 = 15번째 열)을 기본적으로 비워둡니다.
+            O_COL_IDX = 15  # O열
+            if len(new_row_data) >= O_COL_IDX:
+                new_row_data[O_COL_IDX - 1] = ""
+
+            # 3. A열(시간)과 이번에 지정한 target 열만 새 로그로 업데이트
+            new_row_data[0] = str(time_stamp)
+            new_row_data[target_col_idx - 1] = str(log_msg)
+
+            # 4. 2행 위치에 새 줄 삽입
             sheet.insert_row(new_row_data, 2, value_input_option='USER_ENTERED')
-            
-            # if 'log_to_file' in globals():
-            #     log_to_file(f"ℹ️ [시트 새 행 추가 성공] [{time_stamp}] {target_col_idx}번 열 기록 완료")
 
         except Exception as err:
             if 'log_to_file' in globals():
@@ -861,7 +699,7 @@ def execute_order(ticker, side, qty):
                 log_to_file(f"✅ [주문 성공] {side} 완료 | 주문번호: {ord_no} | {ticker} {qty}주")
                 
                 stock_name = "레버리지" if ticker == KOR_LEV else ("인버스" if ticker == KOR_INV else ticker)
-                side_kor = "✅ 매수" if side == "BUY" else "✅ 매도"
+                side_kor = "▶️ 매수" if side == "BUY" else "◀️ 매도"
                 trade_log_text = f"{side_kor} : {stock_name}({int(qty)}주)"
                 
                 # 🎯 [핵심 수정 2] 매수 성공 시 해당 티커에 맞춰 CURRENT_POSITION 즉시 변경
@@ -892,38 +730,6 @@ def execute_order(ticker, side, qty):
             log_to_file(f"❌ [주문 API 호출 예외 발생]: {e}")
             TODAY_TRADE_COUNT -= 1  # 예외 발생 시 카운터 복구
             return False
-        
-BALANCE_CACHE = {
-    "timestamp": 0,
-    "total_eval": 0,
-    "cash": 0,
-    "holdings": {}
-}
-
-# ==============================================================================
-# 📈 OLS 최소자승법 기반 5분 분봉 선형 회귀 기울기 계산 함수
-# ==============================================================================
-# ==============================================================================
-# 📈 TRIX 및 이동평균선(MA) 계산 유틸리티 함수
-# ==============================================================================
-def calculate_slope_and_r2(df, column, window):
-    """Return scaled slope and R^2 for the latest window."""
-    if df is None or len(df) < window or column not in df.columns:
-        return 0.0, 0.0
-
-    y = pd.to_numeric(df[column].tail(window), errors="coerce").dropna().values
-    if len(y) < window or np.all(y == y[0]):
-        return 0.0, 0.0
-
-    x = np.arange(len(y))
-    slope, intercept, r_value, p_value, std_err = stats.linregress(x, y)
-    
-    r2 = r_value**2
-    
-    # 💡 백분율(%) 변동성 단위 스케일링 적용 (단위 일치화)
-    current_price = y[-1]
-    scaled_slope = (slope / current_price) * 100 if current_price > 0 else 0.0
-    return scaled_slope, r2
 
 # ==============================================================================
 # 🤖 실시간 분봉 동기화 및 메인 워커 루프
@@ -1125,7 +931,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
 def calculate_support_resistance(df):
     """
-    Gemini 미작동 시 사용되는 차트 기반 동적 지지선/저항선 % 계산 함수
+    차트 기반 동적 지지선/저항선 % 계산 함수
     (최근 20개 분봉 기준 현재가 대비 지지/저항 퍼센트 반환)
     """
     try:
@@ -1183,8 +989,6 @@ def calculate_support_resistance_fallback(df, window=20):
         pass
     return 0.0, 0.0
 
-
-# =============================================================================
 # -----------------------------------------------------------------
 # 1. 시간 및 장세 상태 가드 체크
 # -----------------------------------------------------------------
@@ -1208,16 +1012,15 @@ def check_market_time_guards(now, is_initialized_today, df_lev, df_inv):
 
     # 평일 장외 시간 대기
     if not FORCE_RUN_OUTSIDE_MARKET and not (is_weekday and is_market_hours):
-        log_to_file("🌙 장외 시간 - 대기중(data_thread)\n")
+        log_to_file("🌙 장외 시간 - 대기중(data_thread)")
         return "SLEEP_5M", False, df_lev, df_inv
 
     # 장 초반 가드 (09:00 ~ 09:05)
     is_early_guard = dtime(9, 0) <= current_time < dtime(9, 5)
     if is_early_guard:
-        log_to_file("⏱️ [장 초반 가드] 시세 수집 및 차트 분석 중 (신규 주문은 09:05 이후 집행)\n")
+        log_to_file("⏱️ [장 초반 가드] 시세 수집 및 차트 분석 중 (신규 주문은 09:05 이후 집행)")
 
     return "PROCEED", False, df_lev, df_inv
-
 
 # -----------------------------------------------------------------
 # 2. 장 마감 청산 타임가드
@@ -1225,8 +1028,8 @@ def check_market_time_guards(now, is_initialized_today, df_lev, df_inv):
 def check_market_closing_clear(current_time_str, is_market_closing_cleared):
     """장 마감 전 동시호가 강제 청산"""
     if current_time_str == "1520":
-        log_to_file("⏱️ [장 마감 타임가드] 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.\n")
-        send_telegram_message("⏱️ <b>[장 마감 타임가드]</b> 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.\n")
+        log_to_file("⏱️ [장 마감 타임가드] 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.")
+        send_telegram_message("⏱️ <b>[장 마감 타임가드]</b> 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.")
 
     if "1528" <= current_time_str < "1530" and not is_market_closing_cleared:
         total_eval, cash, holdings = account_balance()
@@ -1244,61 +1047,6 @@ def check_market_closing_clear(current_time_str, is_market_closing_cleared):
 
 
 # -----------------------------------------------------------------
-# 3. LLM 트리거 판별 및 호출
-# -----------------------------------------------------------------
-def check_llm_trigger_conditions(quant_result, today_str, last_llm_call_time, last_quant_state):
-    """Gemini 비동기 트리거 판단"""
-    current_quant_state = quant_result.get("QUANT_MARKET_STATE", "RANGE")
-    
-    LLM_COOL_DOWN_SECONDS = 900  # 15분 쿨다운
-    time_since_last_call = time.time() - last_llm_call_time
-    is_cool_down_passed = (time_since_last_call >= LLM_COOL_DOWN_SECONDS)
-
-    is_first_today = (LIVE_CONFIG.get("LAST_CALL_DATE") != today_str)
-    is_state_changed = (last_quant_state not in ["UNKNOWN", None] and current_quant_state != last_quant_state)
-    is_extreme_zone = bool(quant_result.get("IS_LOWEST_ZONE", False)) or bool(quant_result.get("IS_HIGHEST_ZONE", False))
-    is_hourly_refresh = (time_since_last_call >= 3600)
-
-    trigger_event_occurred = (is_state_changed or is_extreme_zone or is_hourly_refresh)
-    should_call_llm = (GEMINI_ENABLED and (is_first_today or (is_cool_down_passed and trigger_event_occurred)))
-
-    if should_call_llm:
-        # 트리거 사유를 명확히 구별하여 로그 작성
-        reasons = []
-        if is_first_today: reasons.append("당일최초분석")
-        if is_state_changed: reasons.append(f"장세변화({last_quant_state}->{current_quant_state})")
-        if is_extreme_zone: reasons.append("최저/최고극단구간")
-        if is_hourly_refresh: reasons.append("1시간주기갱신")
-        
-        reason_str = ", ".join(reasons) if reasons else "조건충족"
-        log_msg = f"💡 [LLM Trigger 발동] 사유: [{reason_str}] -> 제미나이 분석 쓰레드 생성"
-        
-        log_to_file(log_msg)
-        log_to_sheet_col(COL_SUMM, log_msg)
-
-        # 쓰레드 가동
-        threading.Thread(target=run_llm_analysis, daemon=True).start()
-        
-        LIVE_CONFIG["LAST_CALL_DATE"] = today_str
-        LIVE_CONFIG["IS_ANALYSIS_DONE"] = True
-        
-        # 💡 [핵심 보완] LLM을 실제로 호출했으므로 last_llm_call_time을 현재 시간으로 갱신하여 리턴
-        return time.time(), current_quant_state
-
-    else:
-        # 스킵 사유 디버깅 로그 (쿨다운 미통과 vs 이벤트 미발생)
-        if not GEMINI_ENABLED:
-            log_to_file("⏳ [LLM Trigger 스킵] GEMINI_ENABLED가 False입니다.")
-        elif not is_cool_down_passed and trigger_event_occurred:
-            remaining_time = int(LLM_COOL_DOWN_SECONDS - time_since_last_call)
-            log_to_file(f"⏳ [LLM Trigger 대기] 이벤트는 감지되었으나 쿨다운 대기 중입니다. (남은시간: {remaining_time}초)")
-        # 필요 시 매 통과마다 스킵 로그를 남기고 싶다면 아래 주석을 해제하세요.
-        # else:
-        #     log_to_file(f"⏳ [LLM Trigger 스킵] 조건 미충족 (상태: {current_quant_state} 유지 중)")
-
-    return last_llm_call_time, current_quant_state
-
-# -----------------------------------------------------------------
 # 4. 차트 패턴 & 지지선 기반 매매 스위칭 제어
 # -----------------------------------------------------------------
 def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
@@ -1307,41 +1055,22 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
     # -------------------------------------------------------------
     # 1. AI / Quant 설정값 정제 및 final_direction 최종 결정
     # -------------------------------------------------------------
-    raw_ai_dir = LIVE_CONFIG.get("AI_TREND_DIRECTION", None)
-    is_gemini_active = GEMINI_ENABLED and (raw_ai_dir and raw_ai_dir not in ["UNKNOWN", "N/A", "", None])
-
-    if is_gemini_active and not USE_ONLY_QUANT:
-        final_direction = str(raw_ai_dir).strip().upper()
-        final_market_state = LIVE_CONFIG.get("AI_MARKET_STATE", current_quant_state)
-        support_price = float(LIVE_CONFIG.get("SUPPORT_PRICE", 0))
-        resistance_price = float(LIVE_CONFIG.get("RESISTANCE_PRICE", 0))
-        final_confidence = safe_float(LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0))
-        if 0.0 < final_confidence <= 1.0: 
-            final_confidence *= 100.0
-
+    #
+    q_dir = str(LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL")).strip().upper()
+    
+    if q_dir in ["UP", "BULL", "BUY", "BULLISH"]:
+        final_direction = "BULLISH"
+    elif q_dir in ["DOWN", "BEAR", "SELL", "BEARISH"]:
+        final_direction = "BEARISH"
     else:
-        if is_gemini_active and USE_ONLY_QUANT:
-            ai_state = LIVE_CONFIG.get("AI_MARKET_STATE", "N/A")
-            ai_conf = safe_float(LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0))
-            if 0.0 < ai_conf <= 1.0: 
-                ai_conf *= 100.0
-            log_to_file(f"🧠 [제미나이 관찰 로그] 방향: {raw_ai_dir} | 상태: {ai_state} | 확신도: {ai_conf:.1f}%")
+        final_direction = "NEUTRAL"
 
-        q_dir = str(LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL")).strip().upper()
-        
-        if q_dir in ["UP", "BULL", "BUY", "BULLISH"]:
-            final_direction = "BULLISH"
-        elif q_dir in ["DOWN", "BEAR", "SELL", "BEARISH"]:
-            final_direction = "BEARISH"
-        else:
-            final_direction = "NEUTRAL"
+    final_confidence = 100.0
 
-        final_market_state = current_quant_state
-        final_confidence = 100.0
-
-        calc_sup, calc_res = calculate_support_resistance(df_lev) if 'calculate_support_resistance' in globals() else calculate_support_resistance_fallback(df_lev)
-        support_price, resistance_price = float(calc_sup), float(calc_res)
-        LIVE_CONFIG["SUPPORT_PRICE"], LIVE_CONFIG["RESISTANCE_PRICE"] = support_price, resistance_price
+    calc_sup, calc_res = calculate_support_resistance(df_lev) if 'calculate_support_resistance' in globals() else calculate_support_resistance_fallback(df_lev)
+    support_price, resistance_price = float(calc_sup), float(calc_res)
+    LIVE_CONFIG["SUPPORT_PRICE"], LIVE_CONFIG["RESISTANCE_PRICE"] = support_price, resistance_price
+    #
 
     # 🎯 [핵심 철벽 방어막] 최종 결정된 방향이 NEUTRAL이면 매매 로직 진입 전에 즉시 종료!
     if final_direction in ["NEUTRAL", "NONE", "", None]:
@@ -1467,23 +1196,63 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
             log_to_file(msg)
             log_to_sheet_col(COL_SUMM, msg)
 
+# -----------------------------------------------------------------
+# 4. 차트 & 프리 마켓 노티피케이션 발송
+# -----------------------------------------------------------------
+# 중복 발송 방지용 전역 변수
+last_pre_market_notified_minute = -1
+
+def check_and_send_pre_market_notification():
+    """장 시작 5분 전부터 1분 간격(8:55~8:59)으로 알림을 보냅니다."""
+    global last_pre_market_notified_minute
+    
+    now = datetime.now()
+    
+    # 주말(토:5, 일:6) 제외
+    if now.weekday() >= 5:
+        return
+
+    # 오전 8시 55분 ~ 8시 59분 사이 체크
+    if now.hour == 8 and 55 <= now.minute <= 59:
+        if last_pre_market_notified_minute != now.minute:
+            remaining_min = 60 - now.minute  # 55분 -> 5분 전, 59분 -> 1분 전
+            now_str = now.strftime("%H:%M:%S")
+            
+            msg = f"⏰ [장 시작 알림] 장 개장 {remaining_min}분 전입니다! ({now_str})"
+            
+            # 1. 텔레그램 발송 (사용 중인 텔레그램 전송 함수명으로 확인 필요)
+            try:
+                send_telegram_message(msg)  # 👈 기존 프로젝트의 텔레그램 전송 함수명
+            except Exception as e:
+                log_to_file(f"❌ 텔레그램 알림 실패: {e}")
+
+            # 2. 파일 로그 및 구글 시트 동기화
+            log_to_sheet_col(COL_SUMM,f"📢 {msg}")
+
+            # 해당 '분' 발송 완료 처리 (1분에 1번만 발송)
+            last_pre_market_notified_minute = now.minute
+
+    # 장 시작 후(09:00) 초기화
+    elif now.hour == 9 and now.minute == 0:
+        last_pre_market_notified_minute = -1
+
 # =============================================================================
 # 3. 🤖 메인 데이터 수집 & 6단계 스위칭 매매 스레드 (`data_thread`)
 # =============================================================================
-
 def data_thread():
     df_lev, df_inv = None, None
-    log_to_file("🤖 [데이터 수집 & 6단계 Smart LLM 스위칭 매매 엔진] 가동 시작\n")
+    log_to_file("🤖 [데이터 수집 & 6단계 Smart LLM 스위칭 매매 엔진] 가동 시작")
     
     is_market_closing_cleared = False 
     is_initialized_today = False
-    last_llm_call_time = 0
-    last_quant_state = "UNKNOWN"
 
     while True:
         try:
             now = datetime.now()
             today_str = now.strftime("%Y%m%d")
+
+            # 🔔 [추가] 장 시작 전 알림 체크 (08:55 ~ 08:59)
+            check_and_send_pre_market_notification()
 
             # 1. 시간 및 시간대 가드 체크
             status, is_init, df_lev, df_inv = check_market_time_guards(now, is_initialized_today, df_lev, df_inv)
@@ -1495,13 +1264,13 @@ def data_thread():
 
             # 1-1. 초기화 및 과거 데이터 보충 (최소 60개 이상 확보)
             if df_lev is None or len(df_lev) < 60:
-                log_to_file("🔄 [데이터 보충] 레버리지 과거 분봉 데이터 수집 중...\n")
+                log_to_file("🔄 [데이터 보충] 레버리지 과거 분봉 데이터 수집 중...")
                 init_lev = fetch_minutes_only_from_kor(KOR_LEV)
                 if init_lev is not None and not init_lev.empty:
                     df_lev = init_lev if df_lev is None else pd.concat([init_lev, df_lev]).drop_duplicates(keep='last').reset_index(drop=True)
 
             if df_inv is None or len(df_inv) < 60:
-                log_to_file("🔄 [데이터 보충] 인버스 과거 분봉 데이터 수집 중...\n")
+                log_to_file("🔄 [데이터 보충] 인버스 과거 분봉 데이터 수집 중...")
                 init_inv = fetch_minutes_only_from_kor(KOR_INV)
                 if init_inv is not None and not init_inv.empty:
                     df_inv = init_inv if df_inv is None else pd.concat([init_inv, df_inv]).drop_duplicates(keep='last').reset_index(drop=True)
@@ -1533,7 +1302,7 @@ def data_thread():
             try:
                 update_market_analysis()
             except Exception as ma_err:
-                log_to_file(f"⚠️ [update_market_analysis 실행 에러]: {ma_err}\n")
+                log_to_file(f"⚠️ [update_market_analysis 실행 에러]: {ma_err}")
 
             # 4. Master Quant 계산 및 LLM 백그라운드 호출 판단
             if df_lev is None or df_lev.empty:
@@ -1543,11 +1312,9 @@ def data_thread():
             LIVE_CONFIG["QUANT_MARKET_STATE"] = quant_result.get("QUANT_MARKET_STATE", "RANGE")
             LIVE_CONFIG["QUANT_TREND_DIRECTION"] = quant_result.get("QUANT_TREND_DIRECTION", "NEUTRAL")
 
-            last_llm_call_time, last_quant_state = check_llm_trigger_conditions(
-                quant_result, today_str, last_llm_call_time, last_quant_state
-            )
-
+            #
             # 5. 장 초반 가드 시간 체크 (09:05 이전엔 매매만 보류)
+            # 장 초반 가드 (09:00 ~ 09:05)
             if dtime(9, 0) <= now.time() < dtime(9, 5):
                 time.sleep(60); continue
 
@@ -1577,7 +1344,7 @@ def data_thread():
                     log_to_file("⏳ [계좌 동기화 유예] 주문 후 체결 반영 대기 중...")
 
             except Exception as acc_e:
-                log_to_file(f"⚠️ [계좌 동기화 예외] {acc_e}\n")
+                log_to_file(f"⚠️ [계좌 동기화 예외] {acc_e}")
 
             # 7. 매매 전략 및 패턴 대응 실행
             evaluate_pattern_and_trade_strategy(df_lev, LIVE_CONFIG["QUANT_MARKET_STATE"])
@@ -1585,14 +1352,14 @@ def data_thread():
             time.sleep(60)
 
         except Exception as e:
-            log_to_file(f"❌ [data_thread 예외] {e}\n{traceback.format_exc()}\n")
+            log_to_file(f"❌ [data_thread 예외] {e}\n{traceback.format_exc()}")
             time.sleep(60)
-
-######################################################            
 
 # =====================================================================
 # 🛡️ [통합] 초고속 실시간 익절/손절 & Zone 감시 엔진
 # =====================================================================
+# from datetime import datetime, time
+
 def run_stop_loss_engine(df_lev, df_inv):
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, trading_shutdown_flag
     global LAST_SIGNAL_TIME
@@ -1627,8 +1394,6 @@ def run_stop_loss_engine(df_lev, df_inv):
         # =====================================================================
         # 🎯 [0위: Zone 기반 익절/손절 청산] (HIGHEST_ZONE / LOWEST_ZONE)
         # =====================================================================
-        # LIVE_CONFIG 메모리에서 바로 꺼내와 청산 조건만 감시합니다.
-        # (구글 시트 H~K열 업데이트는 update_market_analysis 쪽에서 전담함)
         is_lowest_zone = LIVE_CONFIG.get("IS_LOWEST_ZONE", False)
         is_highest_zone = LIVE_CONFIG.get("IS_HIGHEST_ZONE", False)
 
@@ -1702,6 +1467,15 @@ def run_stop_loss_engine(df_lev, df_inv):
         # =====================================================================
         # 🛡️ [2위: 손절/보존 감시] (트레일링 스탑 / 퀀트 지지선 스탑 / 하드 스탑)
         # =====================================================================
+        # 🕒 장초반 변동성 대응 시간대 설정 (09:00:00 ~ 09:20:00)
+        from datetime import time as dtime  # 임포트 추가 또는 상단 정의 사용
+
+        current_time = datetime.now().time()
+        is_early_market = dtime(9, 0, 0) <= current_time < dtime(9, 20, 0)
+        
+        # 장초반에 손절선을 더 넓혀줄 추가 여유 버퍼 (%)
+        EARLY_MARKET_BUFFER = 0.50 if is_early_market else 0.0
+
         for ticker in [KOR_LEV, KOR_INV]:
             if ticker not in holdings:
                 continue
@@ -1757,40 +1531,44 @@ def run_stop_loss_engine(df_lev, df_inv):
                     break
 
             # -----------------------------------------------------------------
-            # 📊 [보호 로직 2] 손절 기준선 계산 (퀀트 지지선 vs 고정 하드 스탑)
+            # 📊 [보호 로직 2] 손절 기준선 계산 (동적 장초반 버퍼 반영)
             # -----------------------------------------------------------------
-            # 💡 [테스트용 스위치] True: 퀀트 지지선 사용 / False: 내가 설정한 HARD_STOP_PERCENT(-2%)만 사용
-            USE_QUANT_STOP = True  # <-- 테스트할 때 True 또는 False로 변경만 하시면 됩니다!
+            USE_QUANT_STOP = True  # True: 퀀트 지지선 / False: 고정 하드 스탑
 
-            fixed_hard_stop = -abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0)))
+            fixed_hard_stop_base = -abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0)))
+            
+            # 장초반일 경우 하드 스탑도 EARLY_MARKET_BUFFER 만큼 추가로 넓힘 (-2.0% -> -2.5%)
+            fixed_hard_stop = fixed_hard_stop_base - EARLY_MARKET_BUFFER
             final_stop_th = fixed_hard_stop
-            stop_reason_tag = f"FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
+            
+            time_tag = "[EARLY_NOISE_BUFF] " if is_early_market else ""
+            stop_reason_tag = f"{time_tag}FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
 
             try:
                 quant_support_pct = float(LIVE_CONFIG.get('SUPPORT_PCT', 0.0))
                 
-                # USE_QUANT_STOP이 True이고 지지선 값이 음수일 때만 퀀트 스탑 동작
                 if USE_QUANT_STOP and quant_support_pct < 0:
                     engine_mode = LIVE_CONFIG.get("QUANT_MARKET_STATE", LIVE_CONFIG.get("MARKET_STATE", "RANGE"))
-                    # buffer_pct = 1.00 if engine_mode == "TREND" else (0.20 if engine_mode == "RANGE" else 0.50)
-                    # 💡 버퍼(여유 폭)를 늘려 손절선을 더 완만하고 여유있게 만듭니다.
-                    # RANGE(기본): 0.75% 여유 / DEFENSIVE: 1.00% 여유 / TREND: 1.50% 여유
-                    buffer_pct = 1.50 if engine_mode == "TREND" else (0.75 if engine_mode == "RANGE" else 1.00)
+
+                    EXTRA_BUFFER = 0.25  # 기본 추가 버퍼 (0.25%)
+                    
+                    # 💡 장초반(09:00~09:20)에는 EARLY_MARKET_BUFFER(+0.5%)가 더해집니다.
+                    buffer_pct = (1.00 if engine_mode == "TREND" else (0.20 if engine_mode == "RANGE" else 0.50)) + EXTRA_BUFFER + EARLY_MARKET_BUFFER
 
                     quant_stop_th = quant_support_pct - buffer_pct
 
                     if quant_stop_th > fixed_hard_stop:
                         final_stop_th = quant_stop_th
-                        stop_reason_tag = f"QUANT_SUPPORT({quant_support_pct:.2f}%)-BUF({buffer_pct:.2f}%)"
+                        stop_reason_tag = f"{time_tag}QUANT_SUPPORT({quant_support_pct:.2f}%)-BUF({buffer_pct:.2f}%)"
                     else:
                         final_stop_th = fixed_hard_stop
-                        stop_reason_tag = f"HARD_STOP_CAPPED(Quant calculated {quant_stop_th:.2f}%)"
+                        stop_reason_tag = f"{time_tag}HARD_STOP_CAPPED(Quant calculated {quant_stop_th:.2f}%)"
                 else:
-                    stop_reason_tag = f"FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
+                    stop_reason_tag = f"{time_tag}FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
 
             except Exception as e:
                 final_stop_th = fixed_hard_stop
-                stop_reason_tag = f"FIXED_HARD_STOP_FALLBACK(Error: {e})"
+                stop_reason_tag = f"{time_tag}FIXED_HARD_STOP_FALLBACK(Error: {e})"
 
             LIVE_CONFIG['APPLIED_HARD_STOP'] = final_stop_th
             target_stop_price = int(pprice * (1 + (final_stop_th / 100.0)))
@@ -1799,7 +1577,8 @@ def run_stop_loss_engine(df_lev, df_inv):
             log_msg = (
                 f"⚠️ 손절 감시 [{holding_info['pname']}] | "
                 f"현재가: {current_price:,}원({current_return:.2f}%) \n"
-                f"목표 손절가: {target_stop_price:,}원 ({final_stop_th:.2f}%, 방식: {stop_reason_tag})"
+                f"목표 손절가: {target_stop_price:,}원\n"
+                f"손절 방식: {final_stop_th:.2f}%, 방식: {stop_reason_tag}"
             )
             log_to_file(log_msg)
             log_to_sheet_col(COL_SUMM, log_msg)
@@ -1842,13 +1621,12 @@ def run_stop_loss_engine(df_lev, df_inv):
 # ==============================================================================
 # Thread 2: 초고속 실시간 스탑로스 감시 루프
 # ==============================================================================
-
 # =====================================================================
 # ⚡ [실시간 초고속 감시 스레드] (한투 API 초당 건수 제한 완벽 방어)
 # =====================================================================
 def stop_loss_thread():
     """💡 10초 주기로 실시간 익절/손절/Zone을 감시하는 스레드 (구글 시트 API 429 방지 적용)"""
-    log_to_file("🛡️ [실시간 익절/손절 감시 엔진] 가동 시작 (10초 주기)\n")
+    log_to_file("🛡️ [실시간 익절/손절 감시 엔진] 가동 시작 (10초 주기)")
     
     while True:
         try:
@@ -1871,7 +1649,9 @@ def stop_loss_thread():
             if df_lev is not None and not df_lev.empty:
                 # 💡 TIP: run_stop_loss_engine 내부에서 매번 log_to_sheet_col()을 호출한다면
                 # 시트 기록은 값이 변하거나 '손절 주문 집행' 시에만 하도록 내부 조절이 필요합니다.
+                ##########################################################################
                 run_stop_loss_engine(df_lev, df_inv)
+                ##########################################################################
 
         except Exception as e:
             log_to_file(f"❌ [손절 루프 예외]: {e}")
@@ -1914,7 +1694,7 @@ def wait_for_cash(previous_cash, timeout=15):
                 last_cash = cash
         except Exception as e:
             log_to_file(f"wait_for_cash 오류 : {e}")
-        time.sleep(0.5)
+        time.sleep(1)
 
     log_to_file(
         f"ℹ️ 예수금 증가 확인 실패 ({timeout}초)"
@@ -1984,59 +1764,9 @@ def get_buy_possible_qty(ticker, current_price, ord_dvsn="01"):
         return 0
 
 # ==============================================================================
-# 구글 시트 동기화 로직 관련
+# 🎯 sync_config_to_trading_sheet
+# """SETTING 시트 변경사항을 TRADING 시트 상단(헤더 영역이나 최신 행)에 반영"""
 # ==============================================================================
-# def sync_config_to_trading_sheet():
-#     """SETTING 시트 변경사항을 TRADING 시트 상단(헤더 영역이나 최신 행)에 반영"""
-#     global spreadsheet, LIVE_CONFIG
-#     if spreadsheet is None:
-#         return
-    
-#     try:
-#         trading_sheet = spreadsheet.worksheet("TRADING")
-        
-#         KST = timezone(timedelta(hours=9))
-#         now_str = datetime.now(timezone.utc).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
-        
-#         # 💡 [핵심 추가] 시트에서 읽어온 수동 방향 설정(MARKET_BIAS)이 있다면 AI_TREND_DIRECTION에 강제 반영
-#         manual_bias = LIVE_CONFIG.get("MARKET_BIAS") or LIVE_CONFIG.get("DIRECTION")
-#         if manual_bias:
-#             LIVE_CONFIG["AI_TREND_DIRECTION"] = str(manual_bias).strip().upper()
-
-#         # 현재 최신 설정값으로 TRADING 시트에 반영
-#         config_row = [
-#             now_str, 
-#             LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE"),
-#             LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL"), # 👈 이제 BULLISH가 정상적으로 들어갑니다!
-#             LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0),
-
-#             LIVE_CONFIG.get("PATTERN_DETECTED", "NONE"),
-#             LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
-#             LIVE_CONFIG.get("RISK_LEVEL", "LOW"),
-
-#             #--------------------------------------------------------
-#             LIVE_CONFIG.get("SUPPORT_PCT", 0), 
-#             LIVE_CONFIG.get("RESISTANCE_PCT", 0),
-            
-#             LIVE_CONFIG.get("IS_LOWEST_ZONE", 0),
-#             LIVE_CONFIG.get("IS_HIGHEST_ZONE", 0),
-
-#             LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
-#             LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
-            
-#             LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 1.0),
-            
-#             LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.5),
-#             LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1),
-#             LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.5),
-#         ]
-        
-#         # TRADING 시트의 2행(헤더 바로 아래)에 SETTING 상태 기록
-#         trading_sheet.insert_row(config_row, 2)
-#         log_to_file("✅ [SETTING → TRADING] 설정값 동기화 완료")
-        
-#     except Exception as e:
-#         log_to_file(f"ℹ️ [SETTING → TRADING 동기화 실패]: {e}")
 def sync_config_to_trading_sheet():
     """SETTING 시트 변경사항을 TRADING 시트 상단(헤더 영역이나 최신 행)에 반영"""
     global spreadsheet, LIVE_CONFIG
@@ -2058,15 +1788,17 @@ def sync_config_to_trading_sheet():
         # 현재 최신 설정값으로 TRADING 시트에 반영
         config_row = [
             now_str, 
-            LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE"),
-            LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL"),
+            LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
+            LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
 
-            LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0),
+            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 1.0),
+            LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.5),
+            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1),
+            LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.5),
 
             LIVE_CONFIG.get("PATTERN_DETECTED", "NEUTRAL"),
             LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
             LIVE_CONFIG.get("RISK_LEVEL", "LOW"),
-
             #--------------------------------------------------------
             LIVE_CONFIG.get("SUPPORT_PCT", 0), 
             LIVE_CONFIG.get("RESISTANCE_PCT", 0),
@@ -2074,14 +1806,6 @@ def sync_config_to_trading_sheet():
             LIVE_CONFIG.get("IS_LOWEST_ZONE", 0),
             LIVE_CONFIG.get("IS_HIGHEST_ZONE", 0),
 
-            LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
-            LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
-            
-            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 1.0),
-            
-            LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.5),
-            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1),
-            LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.5),
         ]
         
         # TRADING 시트의 2행(헤더 바로 아래)에 SETTING 상태 기록
@@ -2092,7 +1816,7 @@ def sync_config_to_trading_sheet():
         log_to_file(f"ℹ️ [SETTING → TRADING 동기화 실패]: {e}")
 
 # ==============================================================================
-# 🔍 독립 'SETTING' 탭 설정 매개변수 로더
+# 🔍 'SETTING' 탭 설정 매개변수 로더
 # load_config_from_google_sheet
 # ==============================================================================
 def load_config_from_google_sheet():
@@ -2126,43 +1850,426 @@ def load_config_from_google_sheet():
             sheet_dict = dict(zip(headers, values))
 
         # =============================================================================
-        # 🎯 [최우선순위 제어] 구글 시트 사용자 설정을 최우선 적용, 없을 때만 AI 값 백업 사용
+        # 🎯 [구글 시트 설정값 로드] 값이 없으면 기본값(Default) 적용
         # =============================================================================
 
-        # 💡 [0순위] TARGET_PROFIT_PERCENT 로드
+        # 💡 [0순위] TARGET_PROFIT_PERCENT 로드 (기본값: 1.0)
         if sheet_dict.get("TARGET_PROFIT_PERCENT", "").strip() != "":
             LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = float(sheet_dict["TARGET_PROFIT_PERCENT"].replace("%", "").strip())
         else:
             LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = 1.0
 
-        # 1. TRAILING_START_PERCENT
+        # 1. TRAILING_START_PERCENT (기본값: 1.5)
         if sheet_dict.get("TRAILING_START_PERCENT", "").strip() != "":
-            LIVE_CONFIG['TRAILING_START_PERCENT'] = float(sheet_dict["TRAILING_START_PERCENT"])
-        elif GEMINI_ENABLED and LIVE_CONFIG.get("AI_TRAILING_START_PERCENT") is not None:
-            LIVE_CONFIG['TRAILING_START_PERCENT'] = LIVE_CONFIG['AI_TRAILING_START_PERCENT']
+            LIVE_CONFIG['TRAILING_START_PERCENT'] = float(sheet_dict["TRAILING_START_PERCENT"].replace("%", "").strip())
+        else:
+            LIVE_CONFIG['TRAILING_START_PERCENT'] = 1.5
 
-        # 2. TRAILING_STOP_PERCENT
+        # 2. TRAILING_STOP_PERCENT (기본값: 0.5)
         if sheet_dict.get("TRAILING_STOP_PERCENT", "").strip() != "":
-            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = float(sheet_dict["TRAILING_STOP_PERCENT"])
-        elif GEMINI_ENABLED and LIVE_CONFIG.get("AI_TRAILING_STOP_PERCENT") is not None:
-            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = LIVE_CONFIG['AI_TRAILING_STOP_PERCENT']
+            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = float(sheet_dict["TRAILING_STOP_PERCENT"].replace("%", "").strip())
+        else:
+            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = 0.5
 
-        # 3. HARD_STOP_PERCENT
+        # 3. HARD_STOP_PERCENT (기본값: 2.0)
         if sheet_dict.get("HARD_STOP_PERCENT", "").strip() != "":
-            LIVE_CONFIG['HARD_STOP_PERCENT'] = float(sheet_dict["HARD_STOP_PERCENT"])
-        elif GEMINI_ENABLED and LIVE_CONFIG.get("AI_HARD_STOP_PERCENT") is not None:
-            LIVE_CONFIG['HARD_STOP_PERCENT'] = LIVE_CONFIG['AI_HARD_STOP_PERCENT']
+            LIVE_CONFIG['HARD_STOP_PERCENT'] = float(sheet_dict["HARD_STOP_PERCENT"].replace("%", "").strip())
+        else:
+            LIVE_CONFIG['HARD_STOP_PERCENT'] = 2.0
 
         log_to_file("✅ [SETTING 탭] 사용자 최우선 설정값 로드 및 동기화 완료")
         sync_config_to_trading_sheet()
     except Exception as e:
         log_to_file(f"❌ [SETTING 탭 로드 실패]: {e}")
 
+# ==============================================================================
+# 🔍 
+# load_config_from_google_sheet_with_cooldown
+# ==============================================================================
+# data_thread() 상단이나 전역에 마지막 호출 시간 변수 선언
+LAST_SHEET_LOAD_TIME = 0
+
+def load_config_from_google_sheet_with_cooldown():
+    global LAST_SHEET_LOAD_TIME
+    now_ts = time.time()
+    
+    # 마지막으로 시트를 읽은 지 30초가 안 지났으면 API 호출 스킵!
+    if now_ts - LAST_SHEET_LOAD_TIME < 30:
+        return
+        
+    try:
+        load_config_from_google_sheet()
+        LAST_SHEET_LOAD_TIME = now_ts
+    except Exception as e:
+        log_to_file(f"⚠️ [시트 읽기 예외/429 대기]: {e}")
+
+# ==============================================================================
+# 🔍 'TRADE_SHEET' 시트에서 df 가져옴.
+# sync_df_to_google_sheet
+# ==============================================================================
+import time
+import traceback
+from gspread.exceptions import APIError
+
+def sync_df_to_google_sheet(df):
+    global spreadsheet
+
+    if spreadsheet is None:
+        log_to_file("❌ spreadsheet is None")
+        return
+
+    if df is None or df.empty:
+        log_to_file("❌ df empty")
+        return
+
+    # 🔄 구글 서버 500/429 오류 대비 최대 3회 재시도
+    max_retries = 3
+    for attempt in range(1, max_retries + 1):
+        try:
+            ws = spreadsheet.worksheet("TRADE_SHEET")
+
+            # 최신 gspread 라이브러리 포맷 반영
+            data_to_upload = [df.columns.tolist()] + df.fillna("").values.tolist()
+            ws.update(range_name="A1", values=data_to_upload)
+
+            # 성공 시 루프 탈출
+            # log_to_file("✅ TRADE_SHEET 업데이트 완료")
+            return
+
+        except APIError as e:
+            # 구글 API 서버 내부 오류(500) 또는 요청 과다(429) 처리
+            err_code = getattr(e.response, 'status_code', None)
+            if err_code in [500, 429, 502, 503] or "Internal error" in str(e):
+                wait_time = attempt * 2  # 2초, 4초, 6초 지연 후 재시도
+                log_to_file(f"⚠️ [Google API {err_code} 서버 오류] ({attempt}/{max_retries} 재시도 중... {wait_time}초 대기): {e}")
+                time.sleep(wait_time)
+            else:
+                # 404, 권한 문제 등 다른 API 에러는 즉시 예외 처리
+                log_to_file(f"❌ Google API 치명적 오류 : {e}")
+                log_to_file(traceback.format_exc())
+                break
+
+        except Exception as e:
+            # 기타 일반 예외 예방
+            log_to_file(f"❌ Google 시트 동기화 예외 발생 : {e}")
+            log_to_file(traceback.format_exc())
+            break
+# ==============================================================================
+# 제미나이 지원 함수
+# fetch_and_prepare_sheet_data_kor
+# ==============================================================================
+def fetch_and_prepare_sheet_data_kor():
+    """
+    [기능 분리 1] 구글 시트에서 데이터를 가져와 AI 프롬프트에 필요한 형태로 전처리합니다.
+    구글 시트 접근 제한이 제미나이보다 널널하므로 필요 시 이 함수만 독립적으로 자주 호출할 수 있습니다.
+    """
+    global spreadsheet
+    if spreadsheet is None: load_config_from_google_sheet()
+    sheet_data = spreadsheet.worksheet("TRADE_SHEET").get_all_values()
+    if len(sheet_data) <= 1: return None
+    df = pd.DataFrame(sheet_data[1:], columns=sheet_data[0])
+    df['stck_prpr'] = pd.to_numeric(df['stck_prpr'])
+    return df
+
+# ==============================================================================
+# 📥 상태 및 유틸리티 함수
+# log_to_file
+# ==============================================================================
+def log_to_file(msg):
+    ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    with open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(f"[{ts}] {msg}\n")
+
+    # import threading
+    print(f"[{threading.current_thread().name}] [{ts}] {msg}")
+
+#==============================================================================
+# 📥 상태 및 유틸리티 함수
+# send_telegram_message
+# ==============================================================================
+def send_telegram_message(msg):
+    url = f"https://api.telegram.org/bot{CONFIG['TELEGRAM_TOKEN']}/sendMessage"
+    try: requests.post(url, json={"chat_id": CONFIG['CHAT_ID'], "text": msg,"parse_mode": "HTML"}, timeout=5)
+    except: pass
+
+# ==============================================================================
+# 🧠 제미나이 마켓 분석 전략 엔진
+# safe_get_last
+# ==============================================================================
+def safe_get_last(val, default=0.0):
+    """Series/DataFrame이면 마지막 값을, 이미 단일 숫자(float 등)면 그대로 반환"""
+    if val is None:
+        return default
+    if hasattr(val, 'iloc'):
+        return val.iloc[-1] if len(val) > 0 else default
+    return val  # 이미 float, int, numpy.float64인 경우 그대로 반환
+
+def log_observation():
+    """
+    1분 주기 메인 관찰 로그
+    """
+    # 1) 제미나이/AI 방향 및 상태
+    # ai_direction = LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
+    # ai_state = LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE")
+    # confidence = LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0)
+
+    # 2) 퀀트 방향 및 상태 (LIVE_CONFIG에서 가져오기)
+    quant_direction = LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL")
+    quant_state = LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE")
+
+    # 💡 제미나이 로그와 퀀트 로그를 명확히 나누어 출력
+    # log_to_file(f"🧠 [제미나이 관찰 로그] 방향: {ai_direction} | 상태: {ai_state} | 확신도: {confidence}%")
+    log_to_file(f"📊 [퀀트 엔진 관찰 로그] 방향: {quant_direction} | 장세: {quant_state}")
+
+# ==========================================
+# 1. Hull Suite 연산용 보조 함수
+# ==========================================
+def calculate_wma(series, length):
+    """가중 이동평균(WMA) 계산"""
+    weights = np.arange(1, length + 1)
+    return series.rolling(length).apply(lambda w: np.dot(w, weights) / weights.sum(), raw=True)
+
+def calculate_hma(series, length):
+    """Hull Moving Average (HMA) 계산"""
+    half_length = int(length / 2)
+    sqrt_length = int(np.sqrt(length))
+    wma_half = calculate_wma(series, half_length)
+    wma_full = calculate_wma(series, length)
+    diff = 2 * wma_half - wma_full
+    return calculate_wma(diff, sqrt_length)
+
+###############################################################################################################
+def safe_float(val, default=0.0):
+    """안전한 float 변환 헬퍼 함수"""
+    try:
+        return float(val) if val is not None and str(val).strip() != "" else default
+    except (ValueError, TypeError):
+        return default
+###############################################################################################################
+def update_live_config(state, direction, confidence, support, resistance, is_lowest, is_highest, reason, summary, pattern, completion, risk):
+    global LIVE_CONFIG
+    
+    # 1. LIVE_CONFIG 딕셔너리 갱신 (기존 코드 유지)
+    LIVE_CONFIG['MARKET_STATE'] = state
+    LIVE_CONFIG['TREND_DIRECTION'] = direction
+    LIVE_CONFIG['CONFIDENCE_SCORE'] = confidence
+    LIVE_CONFIG['SUPPORT_PCT'] = support        # <-- 이 값이 H열에 들어갈 지지선
+    LIVE_CONFIG['RESISTANCE_PCT'] = resistance  # <-- 이 값이 I열에 들어갈 저항선
+    LIVE_CONFIG['IS_LOWEST_ZONE'] = is_lowest   # <-- 이 값이 J열에 들어갈 최저점 여부
+    LIVE_CONFIG['IS_HIGHEST_ZONE'] = is_highest # <-- 이 값이 K열에 들어갈 최고점 여부
+    LIVE_CONFIG['REASON'] = reason
+    LIVE_CONFIG['AI_SUMMARY'] = summary
+    LIVE_CONFIG['PATTERN_DETECTED'] = pattern
+    LIVE_CONFIG['PATTERN_COMPLETION'] = completion
+    LIVE_CONFIG['RISK_LEVEL'] = risk
+
+    # 2. 📊 구글 시트
+    # H, I, J, K 열 실시간 업데이트 로직 추가 (x)
+    # K, L, M, N 열 시트로 변경 (o)
+    def _update_sheet_indicators():
+        try:
+            import json, gspread
+            sa_path = globals().get('SERVICE_ACCOUNT') or globals().get('SERVICE_ACCOUNT_FILE') or globals().get('SERVICE_ACCOUNT_PATH')
+            cfg_path = globals().get('CONFIG_PATH', 'config.json')
+            
+            if not sa_path:
+                return
+
+            # 구글 API 인증
+            scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
+            try:
+                from google.oauth2.service_account import Credentials
+                creds = Credentials.from_service_account_file(sa_path, scopes=scope)
+            except ImportError:
+                import oauth2client.service_account
+                creds = oauth2client.service_account.ServiceAccountCredentials.from_json_keyfile_name(sa_path, scope)
+
+            client = gspread.authorize(creds)
+            with open(cfg_path, 'r', encoding='utf-8') as f:
+                cfg = json.load(f)
+            spreadsheet_id = cfg.get("SPREADSHEET_ID")
+            
+            sheet = client.open_by_key(spreadsheet_id).worksheet("TRADING")
+
+            # H(8): SUPPORT_PCT, I(9): RESISTANCE_PCT, J(10): IS_LOWEST_ZONE, K(11): IS_HIGHEST_ZONE
+            # 2행(가장 최근 데이터 줄)에 업데이트
+            sheet.update_cell(2, 8+3, str(support))
+            sheet.update_cell(2, 9+3, str(resistance))
+            sheet.update_cell(2, 10+3, str(is_lowest))
+            sheet.update_cell(2, 11+3, str(is_highest))
+
+        except Exception as sheet_err:
+            log_to_file(f"⚠️ [시황 업데이트 중 시트 H~K열 기록 실패]: {sheet_err}")
+
+    # 스레드를 통해 비동기로 시트 업데이트 (프로그램 지연 방지)
+    import threading
+    t = threading.Thread(target=_update_sheet_indicators, daemon=True)
+    t.start()
+###############################################################################################################
+def calculate_zone_bounds(df, window=20, threshold=0.05):
+    """
+    최근 N개 봉의 고점/저점 범위 내에서 현재가가 최저점/최고점 구간인지 퀀트로 산출
+    - threshold=0.05: 하위 5% 범위 내면 IS_LOWEST_ZONE=True
+    """
+    try:
+        if df is None or df.empty or 'close' not in df.columns:
+            return False, False
+
+        recent_df = df.tail(window)
+        low_val = recent_df['low'].min() if 'low' in recent_df.columns else recent_df['close'].min()
+        high_val = recent_df['high'].max() if 'high' in recent_df.columns else recent_df['close'].max()
+        curr_close = safe_float(df['close'].iloc[-1])
+
+        price_range = high_val - low_val
+        if price_range <= 0:
+            return False, False
+
+        is_lowest = ((curr_close - low_val) / price_range) <= threshold
+        is_highest = ((high_val - curr_close) / price_range) <= threshold
+
+        return is_lowest, is_highest
+    except Exception as e:
+        log_to_file(f"⚠️ [Zone 산출 오류]: {e}")
+        return False, False
+
+def update_market_analysis():
+    """퀀트 지표 계산 전담하여 LIVE_CONFIG를 갱신합니다. (Pure Quant 전용)"""
+    global LIVE_CONFIG
+
+    log_to_file("🔄 [시황분석 루틴 시작] 데이터 수집 및 분석을 준비합니다.")
+
+    # 1. 시황 분석용 데이터 준비
+    df_lev_sheet = fetch_and_prepare_sheet_data_kor()
+    if df_lev_sheet is None or df_lev_sheet.empty:
+        log_to_file("❌ [시황분석 중단] 구글 시트에 KOR 데이터가 없거나 수집에 실패했습니다.")
+        return False
+
+    curr_cnt = len(df_lev_sheet)
+    log_to_file(f"📥 [데이터 수집 완료] 현재 로드된 봉 개수: {curr_cnt}개")
+
+    # ------------------------------------------------------------------
+    # 🛑 데이터 수가 부족하면 퀀트 전체 스킵 및 관망(NEUTRAL) 유지
+    # ------------------------------------------------------------------
+    MIN_DATA_COUNT = 60  # 최소 필요한 봉 개수 (지표 계산용)
+    if curr_cnt < MIN_DATA_COUNT:
+        log_to_file(f"🛡️ [데이터 부족] 현재 수집 봉({curr_cnt}개) < 최소 필요({MIN_DATA_COUNT}개) -> 안전하게 관망(NEUTRAL) 상태를 유지합니다.")
+        
+        update_live_config(
+            state="RANGE",
+            direction="NEUTRAL",
+            confidence=100.0,
+            support=0.0,
+            resistance=0.0,
+            is_lowest=False,
+            is_highest=False,
+            reason=f"장 초반 데이터 수집 중 ({curr_cnt}/{MIN_DATA_COUNT}개)",
+            summary="데이터 부족으로 인한 안전 관망 상태 유지",
+            pattern="NEUTRAL",
+            completion=0,
+            risk="LOW"
+        )
+        return True
+    # ------------------------------------------------------------------
+
+    # 2. Pure Quant 기본 및 Zone/지지저항 계산
+    log_to_file("⚙️ [Quant 엔진] 퀀트 지표 및 지지/저항 구간 연산 중...")
+    master_quant = master_quant_engine(df_lev_sheet)
+    q_state = master_quant.get("QUANT_MARKET_STATE", "RANGE")
+    q_dir = master_quant.get("QUANT_TREND_DIRECTION", "NEUTRAL")
+
+    calc_fn = globals().get('calculate_support_resistance', calculate_support_resistance_fallback)
+    calc_sup, calc_res = calc_fn(df_lev_sheet)
+    q_lowest, q_highest = calculate_zone_bounds(df_lev_sheet, window=20, threshold=0.05)
+
+    log_to_file(f"📊 [Quant 연산 결과] 장세: {q_state} | 방향: {q_dir} | 지지: {calc_sup}% / 저항: {calc_res}%")
+
+    # 3. Pure Quant 지표 최종 동기화
+    update_live_config(
+        state=q_state,
+        direction=q_dir,
+        confidence=100.0,
+        support=calc_sup,
+        resistance=calc_res,
+        is_lowest=q_lowest,
+        is_highest=q_highest,
+        reason="Pure Quant 알고리즘 자동 산출",
+        summary="100% Quant 지표 모드 동작 중",
+        pattern="NEUTRAL",
+        completion=0,
+        risk="LOW"
+    )
+
+    log_to_file("✅ [시황분석 완료] LIVE_CONFIG 동기화 완료")
+    return True
+
+def sync_user_settings():
+    """SETTING 시트에서 손절/익절/트레일링 수치를 읽어 LIVE_CONFIG에 동기화합니다."""
+    global spreadsheet, LIVE_CONFIG, BASELINE_CONFIG
+    if spreadsheet is None:
+        return
+
+    try:
+        worksheet = spreadsheet.worksheet("SETTING")
+        all_values = worksheet.get_all_values()
+        if len(all_values) >= 2:
+            headers = [str(h).strip() for h in all_values[0]]
+            values = [str(v).strip() for v in all_values[1]]
+            sheet_dict = dict(zip(headers, values))
+
+            LIVE_CONFIG['TRAILING_START_PERCENT'] = safe_float(sheet_dict.get("TRAILING_START_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_START_PERCENT", 3.0))
+            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = safe_float(sheet_dict.get("TRAILING_STOP_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_STOP_PERCENT", 0.5))
+            LIVE_CONFIG['HARD_STOP_PERCENT'] = safe_float(sheet_dict.get("HARD_STOP_PERCENT"), BASELINE_CONFIG.get("AI_HARD_STOP_PERCENT", 2.0))
+            LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = safe_float(sheet_dict.get("TARGET_PROFIT_PERCENT"), BASELINE_CONFIG.get("AI_TARGET_PROFIT_PERCENT", 9.0))
+    except Exception as sheet_err:
+        log_to_file(f"⚠️ [SETTING 시트 읽기 실패]: {sheet_err}")
+
+# ==============================================================================
+# 🔍 record_trading_log
+# """현재 LIVE_CONFIG 상태를 구글 시트 TRADING 탭에 한 줄 기록합니다."""
+# ==============================================================================
+def record_trading_log():
+    """현재 LIVE_CONFIG 상태를 구글 시트 TRADING 탭에 한 줄 기록합니다."""
+    global spreadsheet, LIVE_CONFIG
+    if spreadsheet is None:
+        return
+
+    try:
+        trading_sheet = spreadsheet.worksheet("TRADING")
+        KST = timezone(timedelta(hours=9))
+        now_str = datetime.now(timezone.utc).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
+
+        row_data = [
+            now_str,
+            LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
+            LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
+
+            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 9.0),
+
+            LIVE_CONFIG.get("TRAILING_START_PERCENT", 3.0),
+            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.5),
+            LIVE_CONFIG.get("HARD_STOP_PERCENT", 2.0),
+
+            LIVE_CONFIG.get("PATTERN_DETECTED", "NEUTRAL"),
+            LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
+            LIVE_CONFIG.get("RISK_LEVEL", "LOW"),
+
+            LIVE_CONFIG.get("SUPPORT_PCT", 0.0),
+            LIVE_CONFIG.get("RESISTANCE_PCT", 0.0),
+            LIVE_CONFIG.get("IS_LOWEST_ZONE", False),
+            LIVE_CONFIG.get("IS_HIGHEST_ZONE", False),
+
+            LIVE_CONFIG.get("REASON", ""),
+            LIVE_CONFIG.get("AI_SUMMARY", "")
+        ]
+
+        trading_sheet.insert_row(row_data, 2)
+    except Exception as e:
+        log_to_file(f"⚠️ [구글 시트 기록 실패]: {e}")        
 
 # ==============================================================================
 # 🔍 한국투자증권 국내주식 당일 분봉 조회
 # ==============================================================================
-
 def fetch_minutes_only_from_kor(ticker, max_retries=3):
     """
     한국투자증권 당일 분봉 조회 API (ConnectTimeout 및 네트워크 예외 완전 방어)
@@ -2254,1063 +2361,150 @@ def fetch_minutes_only_from_kor(ticker, max_retries=3):
     return pd.DataFrame()
 
 # ==============================================================================
-# 🔍 
-# sync_df_to_google_sheet
+# 📥 account_balance
 # ==============================================================================
-def sync_df_to_google_sheet(df):
-    global spreadsheet
+def account_balance(force=False):
+    """
+    한국투자증권 잔고조회
+    """
+    global BALANCE_CACHE
 
-    if spreadsheet is None:
-        log_to_file("❌ spreadsheet is None")
-        return
+    now = time.time()
+    # 10초 이내 재조회 방지
+    # if not force and now - BALANCE_CACHE["timestamp"] < 10:
+    if not force and now - BALANCE_CACHE["timestamp"] < 30:
+        return (
+            BALANCE_CACHE["total_eval"],
+            BALANCE_CACHE["cash"],
+            BALANCE_CACHE["holdings"]
+        )
+    #
+    #     
+    tok = get_access_token()
+    if not tok:
+        return 0, 0, {}
+    ##############################################################################
+    url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-balance"
 
-    if df is None or df.empty:
-        log_to_file("❌ df empty")
-        return
+    headers = {
+        "content-type": "application/json",
+        "authorization": f"Bearer {tok}",
+        "appKey": CONFIG["APP_KEY"],
+        "appSecret": CONFIG["APP_SECRET"],
+        "tr_id": "TTTC8434R",
+        "custtype": "P"
+    }
 
+    params = {
+        "CANO": CONFIG["CANO"],
+        "ACNT_PRDT_CD": CONFIG.get("ACNT_CD","01"),
+        "AFHR_FLPR_YN": "N",
+        "OFL_YN": "",
+        "INQR_DVSN": "02",
+        "UNPR_DVSN": "01",
+        "FUND_STTL_ICLD_YN": "N",
+        "FNCG_AMT_AUTO_RDPT_YN": "N",
+        "PRCS_DVSN": "00",
+        "CTX_AREA_FK100": "",
+        "CTX_AREA_NK100": ""
+    }
+    ##############################################################################
     try:
-        # log_to_file(f"업로드 시작 rows={len(df)}")
+        r = requests.get(url, headers=headers, params=params, timeout=10)
+        try:
+            res = r.json()
+        except Exception:
+            res = {}
 
-        ws = spreadsheet.worksheet("TRADE_SHEET")
+        if r.status_code != 200:
+            log_to_file(
+                f"[HTTP {r.status_code}] "
+                f"msg_cd={res.get('msg_cd')} "
+                f"msg1={res.get('msg1')}"
+            )
 
-        # 최신 gspread 라이브러리 포맷 및 오류 방지를 위한 구조 변경
-        data_to_upload = [df.columns.tolist()] + df.fillna("").values.tolist()
-        ws.update(range_name="A1", values=data_to_upload)
+            return (
+                BALANCE_CACHE["total_eval"],
+                BALANCE_CACHE["cash"],
+                BALANCE_CACHE["holdings"]
+            )
 
-        # log_to_file("✅ TRADE_SHEET 업데이트 완료")
+        if res.get("rt_cd") != "0":
+            log_to_file(
+                f"[잔고조회 실패] "
+                f"{res.get('msg_cd')} "
+                f"{res.get('msg1')}"
+            )
+            return (
+                BALANCE_CACHE["total_eval"],
+                BALANCE_CACHE["cash"],
+                BALANCE_CACHE["holdings"]
+            )
+        output1 = res.get("output1", [])
+        output2 = res.get("output2", [{}])[0]
 
-    except Exception as e:
-        log_to_file(f"❌ Google 오류 : {e}")
-        log_to_file(traceback.format_exc())
+        total_eval_amt = int(output2.get("tot_evlu_amt") or 0)
+        dnca_tot_amt = int(output2.get("dnca_tot_amt") or 0)
 
+        holdings = {}
 
-# data_thread() 상단이나 전역에 마지막 호출 시간 변수 선언
-LAST_SHEET_LOAD_TIME = 0
-
-def load_config_from_google_sheet_with_cooldown():
-    global LAST_SHEET_LOAD_TIME
-    now_ts = time.time()
-    
-    # 마지막으로 시트를 읽은 지 30초가 안 지났으면 API 호출 스킵!
-    if now_ts - LAST_SHEET_LOAD_TIME < 30:
-        return
-        
-    try:
-        load_config_from_google_sheet()
-        LAST_SHEET_LOAD_TIME = now_ts
-    except Exception as e:
-        log_to_file(f"⚠️ [시트 읽기 예외/429 대기]: {e}")
-
-# ==============================================================================
-# 제미나이 지원 함수
-# fetch_and_prepare_sheet_data_kor
-# ==============================================================================
-def fetch_and_prepare_sheet_data_kor():
-    """
-    [기능 분리 1] 구글 시트에서 데이터를 가져와 AI 프롬프트에 필요한 형태로 전처리합니다.
-    구글 시트 접근 제한이 제미나이보다 널널하므로 필요 시 이 함수만 독립적으로 자주 호출할 수 있습니다.
-    """
-    global spreadsheet
-    if spreadsheet is None: load_config_from_google_sheet()
-    sheet_data = spreadsheet.worksheet("TRADE_SHEET").get_all_values()
-    if len(sheet_data) <= 1: return None
-    df = pd.DataFrame(sheet_data[1:], columns=sheet_data[0])
-    df['stck_prpr'] = pd.to_numeric(df['stck_prpr'])
-    return df
-
-def fetch_and_prepare_sheet_data_usa():
-    """
-    📊 신규 FINANCE 시트 데이터 파싱 함수 (세로 누적형)
-    - Row 0: 종목 한글명
-    - Row 1: 티커명
-    - Row 2: 현재가
-    - Row 3: 전일종가
-    - 종목별 데이터를 행 단위의 DataFrame('종목명', '티커', '현재가', '전일종가')으로 재구조화하여 반환합니다.
-    """
-    global spreadsheet
-    if spreadsheet is None: 
-        load_config_from_google_sheet()
-        
-    try:
-        # 1. FINANCE 시트의 전체 데이터 로드
-        sheet_data = spreadsheet.worksheet("FINANCE").get_all_values() 
-        
-        # 4개 행(종목명, 티커, 현재가, 전일종가)이 필수
-        if len(sheet_data) < 4: 
-            log_to_file("ℹ️ [fetch_and_prepare_sheet_data_usa] 비교 분석을 위한 충분한 FINANCE 데이터 행이 부족합니다.")
-            return None
-            
-        # 2. 행별 데이터 정의 (새로운 시트 구조 반영)
-        headers_name = [col.strip() for col in sheet_data[0]]    # Row 0: 종목 한글명
-        headers_ticker = [col.strip() for col in sheet_data[1]]  # Row 1: 티커명
-        latest_row = sheet_data[2]                               # Row 2: 현재가 데이터
-        previous_row = sheet_data[3]                             # Row 3: 전일종가 데이터
-        
-        # 3. 세로형 구조를 분석용 DataFrame 포맷으로 재구조화
-        processed_records = []
-        
-        # 첫 번째 컬럼(구분, 날짜, 현재가 등 텍스트 라벨)은 제외하고 index 1부터 루프
-        num_cols = min(len(headers_name), len(headers_ticker), len(latest_row), len(previous_row))
-        
-        for i in range(1, num_cols):
-            item_name = headers_name[i]
-            ticker = headers_ticker[i]
-            
-            # 티커나 종목명이 없는 열은 건너뜀
-            if not ticker and not item_name:
+        for item in output1:
+            qty = int(item.get("hldg_qty") or 0)
+            if qty <= 0:
                 continue
-                
-            try:
-                # 콤마, 공백, 화폐 기호(₩, $) 제거 후 실수로 변환
-                current_val = re.sub(r'[₩\$,\s]', '', str(latest_row[i]))
-                current_price = float(current_val) if current_val != '' else None
-                
-                prev_val = re.sub(r'[₩\$,\s]', '', str(previous_row[i]))
-                prev_price = float(prev_val) if prev_val != '' else None
-            except (ValueError, TypeError):
-                # 숫자가 아니거나 형변환 실패 시 skip
+
+            ticker = item.get("pdno")
+            if not ticker:
                 continue
-                
-            if current_price is not None:
-                processed_records.append({
-                    "종목명": item_name if item_name else ticker,
-                    "티커": ticker if ticker else item_name,
-                    "현재가": current_price,
-                    "전일종가": prev_price
-                })
-        
-        # 4. DataFrame 생성 및 검증
-        final_df = pd.DataFrame(processed_records)
-        
-        if final_df.empty:
-            log_to_file("⚠️ [fetch_and_prepare_sheet_data_usa] 파싱된 유효 데이터가 없습니다.")
-            return None
-            
-        return final_df
 
-    except Exception as e:
-        log_to_file(f"❌ [fetch_and_prepare_sheet_data_usa 에러]: {e}")
-        return None
-    
-# ==============================================================================
-# 📥 상태 및 유틸리티 함수
-# log_to_file
-# ==============================================================================
-def log_to_file(msg):
-    ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            avg_price = float(item.get("pchs_avg_pric") or 0)
+            if avg_price <= 0:
+                avg_price = float(item.get("pchs_avg_pric1") or 0)
 
-    with open(LOG_FILE, "a", encoding="utf-8") as f:
-        f.write(f"[{ts}] {msg}\n")
+            current_price = float(item.get("prpr") or 0)
+            if current_price <= 0:
+                current_price = avg_price
 
-    # import threading
-    print(f"[{threading.current_thread().name}] [{ts}] {msg}")
+            # holdings 구조 정의
+            holding = {
+                # 표준 키
+                "ticker": ticker,
+                "name": item.get("prdt_name", ""),
+                "qty": qty,
+                "avg_price": avg_price,
+                "current_price": current_price,
+                "eval_amt": int(item.get("evlu_amt") or 0),
+                "profit_amt": int(item.get("evlu_pfls_amt") or 0),
+                "profit_rate": float(item.get("evlu_pfls_rt") or 0),
+                "purchase_amt": int(item.get("pchs_amt") or 0),
 
-#==============================================================================
-# 📥 상태 및 유틸리티 함수
-# send_telegram_message
-# ==============================================================================
-def send_telegram_message(msg):
-    url = f"https://api.telegram.org/bot{CONFIG['TELEGRAM_TOKEN']}/sendMessage"
-    try: requests.post(url, json={"chat_id": CONFIG['CHAT_ID'], "text": msg,"parse_mode": "HTML"}, timeout=5)
-    except: pass
-
-# ==============================================================================
-# 🧠 제미나이 마켓 분석 전략 엔진
-# build_quant_sensor_report
-# called by llm_request
-# ==============================================================================
-    
-def safe_get_last(val, default=0.0):
-    """Series/DataFrame이면 마지막 값을, 이미 단일 숫자(float 등)면 그대로 반환"""
-    if val is None:
-        return default
-    if hasattr(val, 'iloc'):
-        return val.iloc[-1] if len(val) > 0 else default
-    return val  # 이미 float, int, numpy.float64인 경우 그대로 반환
-    
-def build_quant_sensor_report(df_lev, window=12, hull_length=55):
-    """
-    [1단계: 퀀트 센서 리포트 생성기] - 안전 연산 예외 처리 강화 버전
-    """
-    if df_lev is None or len(df_lev) == 0:
-        return None, "데이터 없음"
-
-    price_col = None
-    for col in ["stck_prpr", "price", "close", "stck_clpr"]:
-        if col in df_lev.columns:
-            price_col = col
-            break
-
-    if not price_col:
-        return None, "가격 컬럼 누락"
-
-    try:
-        # 데이터 타입 변환 및 정리
-        series = pd.to_numeric(df_lev[price_col], errors='coerce').dropna()
-        if len(series) == 0:
-            return None, "유효한 가격 데이터 없음"
-            
-        curr_price = float(series.iloc[-1])
-
-        # 1. Slope & R² 계산 (안전 추출)
-        slope, safe_r2 = 0.0, 0.5
-        try:
-            slope_raw, r2_raw = calculate_slope_and_r2(df_lev, column=price_col, window=window)
-            
-            # 타입 안전하게 값 추출
-            if hasattr(slope_raw, 'iloc'): slope = float(slope_raw.iloc[-1])
-            elif isinstance(slope_raw, (list, np.ndarray)) and len(slope_raw) > 0: slope = float(slope_raw[-1])
-            elif isinstance(slope_raw, (int, float)): slope = float(slope_raw)
-
-            if hasattr(r2_raw, 'iloc'): r2_val = float(r2_raw.iloc[-1])
-            elif isinstance(r2_raw, (list, np.ndarray)) and len(r2_raw) > 0: r2_val = float(r2_raw[-1])
-            elif isinstance(r2_raw, (int, float)): r2_val = float(r2_raw)
-            else: r2_val = 0.5
-
-            safe_r2 = 0.5 if (np.isnan(r2_val) or r2_val is None) else r2_val
-        except Exception as e_quant:
-            log_to_file(f"⚠️ [퀀트 센서] Slope/R2 계산 경고: {e_quant}")
-
-        # 2. Hull Suite 지표 계산
-        hull_status = "UNKNOWN"
-        try:
-            effective_hull_len = min(hull_length, len(series) - 1)
-            if effective_hull_len >= 2:
-                hma_series = calculate_hma(series, effective_hull_len)
-                if hasattr(hma_series, 'dropna'): hma_series = hma_series.dropna()
-                
-                if len(hma_series) >= 2:
-                    curr_hma = float(hma_series.iloc[-1])
-                    prev_hma = float(hma_series.iloc[-2])
-                    is_hull_up = curr_hma > prev_hma
-                    is_price_above = curr_price > curr_hma
-                    hull_status = "BULLISH (상승)" if (is_hull_up and is_price_above) else \
-                                  "BEARISH (하락)" if (not is_hull_up and not is_price_above) else "NEUTRAL (혼조)"
-        except Exception as e_hull:
-            log_to_file(f"⚠️ [퀀트 센서] Hull 계산 경고: {e_hull}")
-
-        # 3. 볼린저 밴드 & RSI
-        rsi_val = 50.0
-        try:
-            if len(series) >= 15:
-                rsi_raw = calculate_rsi(series, period=14)
-                if hasattr(rsi_raw, 'iloc'): rsi_val = float(rsi_raw.iloc[-1])
-                elif isinstance(rsi_raw, (int, float)): rsi_val = float(rsi_raw)
-        except Exception: pass
-
-        # 볼린저 밴드 (20, 2)
-        bb_pos_pct = 50.0
-        try:
-            bb_period = min(20, len(series))
-            ma20 = float(series.rolling(bb_period).mean().iloc[-1])
-            std20 = float(series.rolling(bb_period).std().iloc[-1])
-            
-            if not np.isnan(std20) and std20 > 0:
-                bb_upper = ma20 + (2.0 * std20)
-                bb_lower = ma20 - (2.0 * std20)
-                bb_pos_pct = round(((curr_price - bb_lower) / (bb_upper - bb_lower + 1e-8)) * 100, 1)
-        except Exception: pass
-
-        # 4. 고점/저점 위치 (% 계산)
-        recent_df = df_lev.tail(window)
-        high_price = float(pd.to_numeric(recent_df["stck_hgpr"], errors='coerce').max()) if "stck_hgpr" in recent_df.columns else curr_price
-        low_price = float(pd.to_numeric(recent_df["stck_lwpr"], errors='coerce').min()) if "stck_lwpr" in recent_df.columns else curr_price
-
-        support_pct = round(((low_price - curr_price) / curr_price) * 100, 2)
-        resistance_pct = round(((high_price - curr_price) / curr_price) * 100, 2)
-
-        # 퀀트 요약 리포트 문자열 생성
-        market_type_str = "추세장 (Trend)" if safe_r2 >= 0.55 else "횡보장 (Range)"
-        
-        report_text = f"""
-[실시간 퀀트 센서 종합 측정 데이터]
-- 현재가: {curr_price:,.0f}원
-- 결정계수(R²): {safe_r2:.3f} -> 현재 판단 장세: [{market_type_str}] (기준치: 0.55)
-- 기울기(Slope): {slope:.4f}
-- Hull Suite 신호: {hull_status}
-- RSI(14): {rsi_val:.1f}
-- 볼린저 밴드 내 위치: {bb_pos_pct}%
-- 단기 지원선: {support_pct}% / 저항선: +{resistance_pct}%
-"""
-        meta_data = {
-            "support_pct": support_pct,
-            "resistance_pct": resistance_pct,
-            "r2": safe_r2,
-            "curr_price": curr_price
-        }
-        return meta_data, report_text
-
-    except Exception as e:
-        # ★ 치명적 예외 발생 시 로그에 원인 트레이스백을 출력하여 디버깅
-        log_to_file(f"❌ [퀀트 센서 리포트 치명적 에러]: {e}\n{traceback.format_exc()}")
-        return None, f"퀀트 센서 연산 오류: {e}"
-
-def run_llm_analysis():
-    """텔레그램 /sync 요청이나 조건부 트리거 시 '1회' 제미나이 분석 및 동기화를 수행"""
-    try:
-        log_to_file("🧠 [LLM 분석 실행] AI 차트/시황 분석 및 동기화 시작...")
-        
-        # 1. 시황 분석 (퀀트 + LLM 제미나이 호출)
-        if update_market_analysis():
-            # 2. 사용자 설정 동기화
-            sync_user_settings()
-            # 3. 로그 기록
-            record_trading_log()
-            
-            log_to_file("✅ [LLM 분석 성공] 분석 및 시트 동기화 완료")
-            return True
-        else:
-            log_to_file("⚠️ [LLM 분석 실패] 분석 업데이트 실패")
-            return False
-            
-    except Exception as e:
-        log_to_file(f"❌ [LLM 분석 예외 발생]: {e}")
-        return False
-    
-def log_observation():
-    """
-    1분 주기 메인 관찰 로그
-    """
-    # 1) 제미나이/AI 방향 및 상태
-    ai_direction = LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
-    ai_state = LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE")
-    confidence = LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0)
-
-    # 2) 퀀트 방향 및 상태 (LIVE_CONFIG에서 가져오기)
-    quant_direction = LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL")
-    quant_state = LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE")
-
-    # 💡 제미나이 로그와 퀀트 로그를 명확히 나누어 출력
-    log_to_file(f"🧠 [제미나이 관찰 로그] 방향: {ai_direction} | 상태: {ai_state} | 확신도: {confidence}%")
-    log_to_file(f"📊 [퀀트 엔진 관찰 로그] 방향: {quant_direction} | 장세: {quant_state}")
-
-# ==============================================================================
-# 🧠 제미나이 마켓 분석 전략 엔진
-# llm_request - run_llm_analysis - llm_thread
-# ==============================================================================
-import json
-
-def llm_request(df_lev, kor_data_to_text="", usa_data_to_text=""):
-    """
-    [제미나이 최상위 의사결정 파이프라인]
-    1. 퀀트 센서 측정 리포트(Slope, R², Hull, RSI, BB)를 생성합니다.
-    2. 미국 증시 지표(FINANCE_SHEET) 및 국내 시계열(TRADE_SHEET)과 통합하여 제미나이에 주입합니다.
-    3. 네트워크 장애 또는 API 오류 발생 시 백업 퀀트 로직(analyze_market_with_slope)으로 자동 대체됩니다.
-    """
-    global ai_client  
-
-    log_to_file("📌 [llm_request] 제미나이 분석 파이프라인 진입")
-    log_to_sheet_col(COL_SUMM, "📌 llm_request 진입")
-
-    # 1. ai_client 존재 여부 검사
-    if 'ai_client' not in globals() or ai_client is None:
-        log_msg = "⚠️ [Gemini] ai_client가 초기화되지 않음 -> 백업 퀀트 엔진 가동"
-        log_to_file(log_msg)
-        log_to_sheet_col(COL_SUMM, log_msg)
-        return analyze_market_with_slope(df_lev)
-
-    # 2. DataFrame 입력 데이터 유효성 검사
-    if df_lev is None or not hasattr(df_lev, 'columns') or len(df_lev) == 0:
-        log_msg = "⚠️ [Gemini] 유효하지 않은 DataFrame 데이터 -> 백업 퀀트 엔진 가동"
-        log_to_file(log_msg)
-        log_to_sheet_col(COL_SUMM, log_msg)
-        return analyze_market_with_slope(df_lev)
-
-    # 3. 퀀트 센서 데이터 측정
-    meta_data, quant_report = build_quant_sensor_report(df_lev)
-    
-    if not meta_data:
-        log_msg = "⚠️ [Gemini] 퀀트 센서 측정 실패 -> 백업 퀀트 엔진으로 전환"
-        log_to_file(log_msg)
-        log_to_sheet_col(COL_SUMM, log_msg)
-        return analyze_market_with_slope(df_lev)
-
-    # 4. 제미나이 주입용 프롬프트 작성
-    prompt = (
-        "당신은 대한민국 대표 ETF(KODEX 200 / 레버리지 / 인버스) 자동매매를 위한 차트 패턴 인식 및 종합 추세 판단 AI입니다.\n"
-        "제공된 실시간 데이터와 퀀트 지표를 바탕으로 시각적/구조적 차트 패턴을 정밀하게 감지하고, "
-        "글로벌 시장 모멘텀을 종합하여 최종 매매 방향성(AI_TREND_DIRECTION)을 신속하게 결정하십시오.\n\n"
-
-        "[제공되는 데이터 설명]\n"
-        "1. QUANT_SENSOR_REPORT: 수식 기반 퀀트 엔진이 즉시 계산한 6단계 장세 상태 및 핵심 지표(R², Hull Suite, RSI 등)입니다.\n"
-        "2. TRADE_SHEET: 최근 1분봉 시계열 데이터(OHLCV) 및 현재 계좌 현황입니다.\n"
-        "3. FINANCE_SHEET: 전일 미국 증시 및 글로벌 선행 지표(NVDA, SOXX, MU, DRAM, USDKRW 등) 현황입니다.\n\n"
-
-        "=================================================\n"
-        "[데이터 1: QUANT_SENSOR_REPORT (실시간 계산 지표)]\n"
-        f"{quant_report}\n"
-        "[데이터 2: TRADE_SHEET (국내 1분봉 OHLCV 및 계좌)]\n"
-        f"{kor_data_to_text}\n"
-        "[데이터 3: FINANCE_SHEET (글로벌 증시 선행 지표)]\n"
-        f"{usa_data_to_text}\n"
-        "=================================================\n\n"
-
-        "# ------------------------------------------------------------------\n"
-        "# 📐 [핵심 미션 1] 기술적 차트 패턴 감지 (Pattern Recognition)\n"
-        "# ------------------------------------------------------------------\n"
-        "제공된 1분봉 시계열(OHLCV)을 바탕으로 아래 차트 패턴 형성 여부를 정밀 분석하십시오.\n"
-        "- HEAD_AND_SHOULDERS (헤드앤숄더): 우측 어깨 완성 후 넥라인 하향 이탈 시 strong BEARISH 신호\n"
-        "- INVERSE_HS (역헤드앤숄더): 넥라인 상향 돌파 시 strong BULLISH 신호\n"
-        "- DOUBLE_TOP (이중천장) / DOUBLE_BOTTOM (이중바닥): 주요 저항/지지 재테스트 후 반전 체크\n"
-        "- 감지된 패턴이 없거나 불명확한 경우: PATTERN_DETECTED='NONE', PATTERN_COMPLETION=0 설정\n\n"
-
-        "# ------------------------------------------------------------------\n"
-        "# 🌐 [핵심 미션 2] 글로벌 모멘텀 & 메모리 사이클 가중치 평가\n"
-        "# ------------------------------------------------------------------\n"
-        "1. 거시경제(MACRO: SPY, QQQ, VIXY, USDKRW) 및 유가(USO) 변동성 확인\n"
-        # "2. 메모리 반도체(MU, DRAM, 삼성전자) 방향성을 우선 분석하여 MEMORY_CYCLE을 산출하십시오.\n"
-        # "   (RECOVERY / EXPANSION / PEAK / CONTRACTION / UNKNOWN 중 택 1)\n"
-        # "3. 판단 우선순위: 거시경제(MACRO) > 퀀트 센서 > 메모리 반도체 > AI 반도체(NVDA, SOXX) > 한국 영향도\n\n"
-        "3. 판단 우선순위: 거시경제(MACRO) > 퀀트 센서 > AI 반도체(NVDA, SOXX) > 한국 영향도\n\n"
-        "# ------------------------------------------------------------------\n"
-        "# 🚨 [핵심 미션 3] 최종 추세 판별 및 뇌동매매 방지 규칙\n"
-        "# ------------------------------------------------------------------\n"
-        "- AI_SUMMARY의 뉘앙스와 AI_TREND_DIRECTION은 100% 일치해야 합니다.\n"
-        "- 방향성이 모호하거나 리스크가 높을 때는 뇌동매매 방지를 위해 AI_TREND_DIRECTION을 'NEUTRAL'(관망)로 출력하십시오.\n\n"
-
-        "=================================================\n"
-        "[출력 항목 정의]\n"
-        "1. AI_MARKET_STATE: STRONG_UP, WEAK_UP, RANGE, WEAK_DOWN, STRONG_DOWN, HIGH_VOLATILITY 중 택 1\n"
-        "2. AI_TREND_DIRECTION: 'BULLISH', 'BEARISH', 'NEUTRAL' 중 택 1\n"
-        "3. CONFIDENCE_SCORE: 판단 확신도 (0 ~ 100 정수)\n"
-        # "4. MEMORY_CYCLE: RECOVERY, EXPANSION, PEAK, CONTRACTION, UNKNOWN 중 택 1\n"
-        "5. PATTERN_DETECTED: NONE, HEAD_AND_SHOULDERS, INVERSE_HS, DOUBLE_TOP, DOUBLE_BOTTOM 중 택 1\n"
-        "6. PATTERN_COMPLETION: 감지된 패턴의 완성도 (0 ~ 100 정수 %)\n"
-        "7. RISK_LEVEL: LOW, MEDIUM, HIGH 중 택 1\n"
-        "8. REASON: 차트 패턴 및 추세 판단 근거 (1~2문장 간단명료하게)\n"
-        # "9. AI_SUMMARY: 메모리 사이클, 패턴 감지 여부, 추세 방향을 포함한 친근한 한국어 경어체 2문장 요약\n"
-        "9. AI_SUMMARY: 패턴 감지 여부, 추세 방향을 포함한 친근한 한국어 경어체 2문장 요약\n"
-    )
-
-    try:
-        log_to_file("📡 [Gemini API] 서버 호출 중...")
-
-        # 5. 제미나이 API 호출 (JSON 모드 적용)
-        response = ai_client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt,
-            config={
-                'response_mime_type': 'application/json'  # 👈 Pure JSON 출력을 강제함
+                # 기존 코드 호환용 (기존 코드가 pprice, cprice, pname 사용)
+                "pprice": avg_price,
+                "cprice": current_price,
+                "pname": item.get("prdt_name", ""),
             }
-        )
-        raw_text = response.text.strip()
 
-        # 6. JSON 추출 및 파싱
-        start_idx = raw_text.find('{')
-        end_idx = raw_text.rfind('}')
-        
-        if start_idx != -1 and end_idx != -1:
-            json_str = raw_text[start_idx:end_idx + 1]
-            result_json = json.loads(json_str)
-        else:
-            raise ValueError("Gemini 응답에서 JSON 구조('{...}')를 찾을 수 없습니다.")
+            holdings[ticker] = holding
 
-        direction = result_json.get('AI_TREND_DIRECTION', 'NEUTRAL')
-        summary = result_json.get('AI_SUMMARY', '')
+        BALANCE_CACHE["timestamp"] = time.time()
+        BALANCE_CACHE["total_eval"] = total_eval_amt
+        BALANCE_CACHE["cash"] = dnca_tot_amt
+        BALANCE_CACHE["holdings"] = holdings
 
-        log_to_file(f"🤖 [Gemini 완료] Direction={direction} | Summary={summary}")
-        log_to_sheet_col(COL_SUMM, f"🤖 [Gemini 완료] Direction={direction}")
-
-        return result_json
+        return total_eval_amt, dnca_tot_amt, holdings
 
     except Exception as e:
-        err_msg = f"⚠️ [Gemini API 호출/파싱 실패 -> 백업 퀀트 엔진 가동]: {e}"
-        log_to_file(err_msg)
-        log_to_sheet_col(COL_SUMM, err_msg)
-                
-        # API 오류/타임아웃 발생 시 시스템 멈춤을 방지하고 Pure Quant 결과를 리턴
-        return analyze_market_with_slope(df_lev)
-
-# ==========================================
-# 1. Hull Suite 연산용 보조 함수
-# ==========================================
-def calculate_wma(series, length):
-    """가중 이동평균(WMA) 계산"""
-    weights = np.arange(1, length + 1)
-    return series.rolling(length).apply(lambda w: np.dot(w, weights) / weights.sum(), raw=True)
-
-def calculate_hma(series, length):
-    """Hull Moving Average (HMA) 계산"""
-    half_length = int(length / 2)
-    sqrt_length = int(np.sqrt(length))
-    wma_half = calculate_wma(series, half_length)
-    wma_full = calculate_wma(series, length)
-    diff = 2 * wma_half - wma_full
-    return calculate_wma(diff, sqrt_length)
-
-# ==========================================
-# 2. Hull Suite + Slope 융합 메인 함수
-# ==========================================    
-def analyze_market_with_slope(df_lev, window=12, hull_length=55):
-    """
-    [Gemini API 1:1 대체 완성형 함수 - 안전성 강화 버전]
-    Slope + R² + Hull Suite 지표를 내부에서 종합 연산하여 
-    Gemini 응답 규격과 100% 동일한 Dictionary를 반환합니다.
-    """
-    # 1. 예외 기본 반환 구조
-    default_response = {
-        "QUANT_MARKET_STATE": "RANGE",
-        "QUANT_TREND_DIRECTION": "NEUTRAL",
-        "CONFIDENCE_SCORE": 75.0,
-        # "MEMORY_CYCLE": "UNKNOWN",
-        "SUPPORT_PCT": -1.50,
-        "RESISTANCE_PCT": 1.50,
-        "IS_LOWEST_ZONE": False,
-        "IS_HIGHEST_ZONE": False,
-        "AI_SUMMARY": "🔍데이터 부족 또는 오류로 인해 안전하게 관망(NEUTRAL)을 유지합니다."
-    }
-
-    # Hull Suite 연산을 고려해 최소 데이터 개수 체크
-    required_len = max(window, hull_length) + 5
-    if df_lev is None or len(df_lev) < required_len:
-        log_to_file(f"⚠️ [Quant 엔진] 데이터 수 부족 (최소 {required_len}개 필요) -> NEUTRAL 반환")
-        return default_response
-
-    # 2. 가격 컬럼 자동 판별
-    price_col = None
-    for col in ["stck_prpr", "price", "close", "stck_clpr"]:
-        if col in df_lev.columns:
-            price_col = col
-            break
-
-    if not price_col:
-        log_to_file("❌ [Quant 엔진] 가격 컬럼을 찾을 수 없습니다.")
-        return default_response
-
-    try:
-        series = df_lev[price_col].astype(float)
-        curr_price = safe_get_last(series)
-
-        # --------------------------------------------------
-        # A. Slope 및 R² 계산 (★ safe_get_last 적용)
-        # --------------------------------------------------
-        slope_raw, r2_raw = calculate_slope_and_r2(df_lev, column=price_col, window=window)
-        slope = safe_get_last(slope_raw)
-        r2 = safe_get_last(r2_raw)
-
-        # --------------------------------------------------
-        # B. Hull Suite 지표 계산 (★ safe_get_last 및 iloc 예외 처리)
-        # --------------------------------------------------
-        hma_series = calculate_hma(series, hull_length).dropna()
-        if len(hma_series) < 2:
-            return default_response
-
-        curr_hma = safe_get_last(hma_series)
-        prev_hma = float(hma_series.iloc[-2]) if hasattr(hma_series, 'iloc') else float(hma_series[-2])
-
-        is_hull_up = curr_hma > prev_hma            # Hull 라인 상승 여부
-        is_price_above_hull = curr_price > curr_hma # 현재가가 Hull 라인 위에 있는지 여부
-
-        if is_hull_up and is_price_above_hull:
-            hull_signal = "BULLISH"
-        elif (not is_hull_up) and (not is_price_above_hull):
-            hull_signal = "BEARISH"
-        else:
-            hull_signal = "NEUTRAL"
-
-        # --------------------------------------------------
-        # C. Config 설정값 및 극단 구간(% 비율) 계산
-        # --------------------------------------------------
-        buy_th  = float(LIVE_CONFIG.get("BUY_SLOPE_THRESHOLD", 0.14))
-        sell_th = float(LIVE_CONFIG.get("SELL_SLOPE_THRESHOLD", -0.08))
-        r2_th   = float(LIVE_CONFIG.get("R2_THRESHOLD", 0.55))
-
-        recent_df  = df_lev.tail(window)
-        high_price = float(recent_df["stck_hgpr"].max()) if "stck_hgpr" in recent_df.columns else float(recent_df[price_col].max())
-        low_price  = float(recent_df["stck_lwpr"].min()) if "stck_lwpr" in recent_df.columns else float(recent_df[price_col].min())
-
-        support_pct    = round(((low_price - curr_price) / curr_price) * 100, 2)
-        resistance_pct = round(((high_price - curr_price) / curr_price) * 100, 2)
-
-        is_highest_zone = bool((high_price - curr_price) / curr_price < 0.0015)
-        is_lowest_zone  = bool((curr_price - low_price) / curr_price < 0.0015)
-
-        # --------------------------------------------------
-        # D. 최종 방향성 결합 (Slope + Hull Suite 크로스 검증)
-        # --------------------------------------------------
-        raw_slope_signal = "NEUTRAL"
-        if slope > buy_th and r2 >= r2_th:
-            raw_slope_signal = "BULLISH"
-        elif slope < sell_th and r2 >= r2_th:
-            raw_slope_signal = "BEARISH"
-
-        final_signal = "NEUTRAL"
-        
-        # 매수: Slope와 Hull 모두 BULLISH일 때
-        if raw_slope_signal == "BULLISH" and hull_signal == "BULLISH":
-            if is_highest_zone and slope < (buy_th * 1.5):
-                final_signal = "NEUTRAL"
+            log_to_file(f"[잔고조회 예외] {e}")
+            # 에러 메시지에 초당 거래건수 초과(EGW00215)가 포함되어 있는지 확인
+            if "EGW00215" in str(e) or "초당 거래건수" in str(e):
+                log_to_file("ℹ️ [API 과부하 방지] 초당 거래건수 초과 감지. 3초간 강제 대기 후 루프를 재개합니다.")
+                time.sleep(3.0) # 🚨 1.0초에서 3.0초로 늘려서 한투 트래픽 차단 주기를 완전히 벗어납니다.
             else:
-                final_signal = "BULLISH"
+                log_to_file(f"❌ 잔고 조회 실패: {e}")
+                time.sleep(1.5) # 일반 에러 시에도 숨고르기 지정
                 
-        # 매도: Slope와 Hull 모두 BEARISH일 때
-        elif raw_slope_signal == "BEARISH" and hull_signal == "BEARISH":
-            if is_lowest_zone and slope > (sell_th * 1.5):
-                final_signal = "NEUTRAL"
-            else:
-                final_signal = "BEARISH"
+            return BALANCE_CACHE["total_eval"], BALANCE_CACHE["cash"], BALANCE_CACHE["holdings"] # 🚨 0, 0, {} 대신 캐시된 기존 데이터를 주어 하단 엔진이 꼬이지 않게 함
 
-        # AI_MARKET_STATE 결정
-        if final_signal == "BULLISH":
-            market_state = "STRONG_TREND_UP" if slope > (buy_th * 1.5) else "TREND_UP"
-        elif final_signal == "BEARISH":
-            market_state = "STRONG_TREND_DOWN" if slope < (sell_th * 1.5) else "TREND_DOWN"
-        else:
-            market_state = "RANGE"
-
-        # R² 기반 확신도 계산
-        safe_r2 = 0.5 if np.isnan(r2) else r2
-        confidence_score = int(min(100, max(10, safe_r2 * 100)))
-
-        # 로그 기록
-        log_to_file(
-            f"📐 [Quant 종합 분석] Final: {final_signal} ({market_state}) | "
-            f"Slope: {slope:.4f} ({raw_slope_signal}) | Hull: {hull_signal} | R²: {safe_r2:.3f}"
-        )
-
-        # --------------------------------------------------
-        # E. Gemini 대체 1:1 반환
-        # --------------------------------------------------
-        return {
-            "QUANT_MARKET_STATE": market_state,
-            "QUANT_TREND_DIRECTION": final_signal,
-            "CONFIDENCE_SCORE": confidence_score,
-            # "MEMORY_CYCLE": "UNKNOWN",
-            "SUPPORT_PCT": support_pct,
-            "RESISTANCE_PCT": resistance_pct,
-            "IS_LOWEST_ZONE": is_lowest_zone,
-            "IS_HIGHEST_ZONE": is_highest_zone,
-            "AI_SUMMARY": f"Slope({slope:.4f}) 및 Hull Suite({hull_signal}) 필터 교차 검증 결과 '{final_signal}' 방향성이 확정되었습니다."
-        }
-
-    except Exception as e:
-        log_to_file(f"❌ [Quant 엔진 오류 발생]: {e}")
-        return default_response
-
-#-----------------------------------------------------------------------------------------
-
-def analyze_range_market(df_lev, window=20):
-    """
-    [횡보장 전용 평균회귀 엔진]
-    볼린저 밴드(20, 2) + RSI(14)를 조합하여 박스권 매매 시그널을 추출합니다.
-    """
-    # 1) 함수 상단 default_response 수정
-    default_response = {
-        "QUANT_MARKET_STATE": "RANGE",  # 👈 AI_MARKET_STATE -> QUANT_MARKET_STATE
-        "QUANT_TREND_DIRECTION": "NEUTRAL",
-        "CONFIDENCE_SCORE": 75.0,
-        "SUPPORT_PCT": -1.0,
-        "RESISTANCE_PCT": 1.0,
-        "IS_LOWEST_ZONE": False,
-        "IS_HIGHEST_ZONE": False,
-        "AI_SUMMARY": "횡보장 데이터 부족으로 NEUTRAL 유지"
-    }
-
-    if df_lev is None or len(df_lev) < window:
-        return default_response
-
-    # 가격 컬럼 추출
-    price_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "price"
-    series = df_lev[price_col].astype(float)
-    
-    # 🔴 수정 1: 가격 안전 추출
-    curr_price = safe_get_last(series)
-
-    # 1. 볼린저 밴드 계산 (20봉, 2표준편차)
-    sma = safe_get_last(series.rolling(window=window).mean())
-    std = safe_get_last(series.rolling(window=window).std())
-    
-    upper_band = sma + (2 * std)  # 상단 저항선
-    lower_band = sma - (2 * std)  # 하단 지지선
-    
-    # %b (밴드 내 현재가 위치: 0이면 하단, 1이면 상단)
-    percent_b = (curr_price - lower_band) / (upper_band - lower_band + 1e-9)
-
-    # 2. RSI 계산 (14봉)
-    # 🔴 수정 2: calculate_rsi 반환값이 float/Series 무엇이든 안전하게 처리
-    rsi_raw = calculate_rsi(series, period=14)
-    curr_rsi = safe_get_last(rsi_raw)
-
-    # 3. 지지/저항 비율 계산
-    support_pct    = round(((lower_band - curr_price) / curr_price) * 100, 2)
-    resistance_pct = round(((upper_band - curr_price) / curr_price) * 100, 2)
-
-    is_lowest_zone  = bool(percent_b <= 0.1)  # 하단 밴드 10% 이내 접근 (바닥권)
-    is_highest_zone = bool(percent_b >= 0.9)  # 상단 밴드 90% 이내 접근 (과열권)
-
-    # 4. 횡보장 매매 시그널 판단 (평균 회귀 전략)
-    signal = "NEUTRAL"
-    
-    # [매수 조건] 볼린저 하단 부근(%b < 0.15) AND RSI 과매도(RSI < 35)
-    if percent_b < 0.15 and curr_rsi < 35:
-        signal = "BULLISH" # 바닥 반등 기대 매수
-        
-    # [매도 조건] 볼린저 상단 부근(%b > 0.85) AND RSI 과열(RSI > 65)
-    elif percent_b > 0.85 and curr_rsi > 65:
-        signal = "BEARISH" # 천장 꺾임 기대 매도
-
-    # 🔴 누락되었던 CONFIDENCE_SCORE 계산 로직 추가
-    # RSI가 50(중립)에서 멀어질수록(과매도/과열) 확신도 증가 (0~100 범위 보장)
-    raw_confidence = abs(50.0 - curr_rsi) * 2
-    confidence_score = int(min(100, max(0, raw_confidence)))
-
-    log_to_file(
-        f"🌀 [횡보장 분석] Signal: {signal} | %b: {percent_b:.2f} | RSI: {curr_rsi:.1f} | "
-        f"하단: {lower_band:.0f} / 상단: {upper_band:.0f}"
-    )
-
-    return {
-        "QUANT_MARKET_STATE": "RANGE",  # 👈 AI_MARKET_STATE -> QUANT_MARKET_STATE
-        "QUANT_TREND_DIRECTION": signal,
-        "CONFIDENCE_SCORE": confidence_score,
-        "SUPPORT_PCT": support_pct,
-        "RESISTANCE_PCT": resistance_pct,
-        "IS_LOWEST_ZONE": is_lowest_zone,
-        "IS_HIGHEST_ZONE": is_highest_zone,
-        "AI_SUMMARY": f"횡보장 전용 엔진 분석 결과(%b: {percent_b:.2f}, RSI: {curr_rsi:.1f}) {signal} 신호입니다."
-    }
-
-###############################################################################################################
-
-
-def safe_float(val, default=0.0):
-    """안전한 float 변환 헬퍼 함수"""
-    try:
-        return float(val) if val is not None and str(val).strip() != "" else default
-    except (ValueError, TypeError):
-        return default
-
-def update_live_config(state, direction, confidence, support, resistance, is_lowest, is_highest, reason, summary, pattern, completion, risk):
-    global LIVE_CONFIG
-    
-    # 1. LIVE_CONFIG 딕셔너리 갱신 (기존 코드 유지)
-    LIVE_CONFIG['MARKET_STATE'] = state
-    LIVE_CONFIG['TREND_DIRECTION'] = direction
-    LIVE_CONFIG['CONFIDENCE_SCORE'] = confidence
-    LIVE_CONFIG['SUPPORT_PCT'] = support        # <-- 이 값이 H열에 들어갈 지지선
-    LIVE_CONFIG['RESISTANCE_PCT'] = resistance  # <-- 이 값이 I열에 들어갈 저항선
-    LIVE_CONFIG['IS_LOWEST_ZONE'] = is_lowest   # <-- 이 값이 J열에 들어갈 최저점 여부
-    LIVE_CONFIG['IS_HIGHEST_ZONE'] = is_highest # <-- 이 값이 K열에 들어갈 최고점 여부
-    LIVE_CONFIG['REASON'] = reason
-    LIVE_CONFIG['AI_SUMMARY'] = summary
-    LIVE_CONFIG['PATTERN_DETECTED'] = pattern
-    LIVE_CONFIG['PATTERN_COMPLETION'] = completion
-    LIVE_CONFIG['RISK_LEVEL'] = risk
-
-    # 2. 📊 구글 시트 H, I, J, K 열 실시간 업데이트 로직 추가
-    def _update_sheet_indicators():
-        try:
-            import json, gspread
-            sa_path = globals().get('SERVICE_ACCOUNT') or globals().get('SERVICE_ACCOUNT_FILE') or globals().get('SERVICE_ACCOUNT_PATH')
-            cfg_path = globals().get('CONFIG_PATH', 'config.json')
-            
-            if not sa_path:
-                return
-
-            # 구글 API 인증
-            scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-            try:
-                from google.oauth2.service_account import Credentials
-                creds = Credentials.from_service_account_file(sa_path, scopes=scope)
-            except ImportError:
-                import oauth2client.service_account
-                creds = oauth2client.service_account.ServiceAccountCredentials.from_json_keyfile_name(sa_path, scope)
-
-            client = gspread.authorize(creds)
-            with open(cfg_path, 'r', encoding='utf-8') as f:
-                cfg = json.load(f)
-            spreadsheet_id = cfg.get("SPREADSHEET_ID")
-            
-            sheet = client.open_by_key(spreadsheet_id).worksheet("TRADING")
-
-            # H(8): SUPPORT_PCT, I(9): RESISTANCE_PCT, J(10): IS_LOWEST_ZONE, K(11): IS_HIGHEST_ZONE
-            # 2행(가장 최근 데이터 줄)에 업데이트
-            sheet.update_cell(2, 8, str(support))
-            sheet.update_cell(2, 9, str(resistance))
-            sheet.update_cell(2, 10, str(is_lowest))
-            sheet.update_cell(2, 11, str(is_highest))
-
-        except Exception as sheet_err:
-            log_to_file(f"⚠️ [시황 업데이트 중 시트 H~K열 기록 실패]: {sheet_err}")
-
-    # 스레드를 통해 비동기로 시트 업데이트 (프로그램 지연 방지)
-    import threading
-    t = threading.Thread(target=_update_sheet_indicators, daemon=True)
-    t.start()
-
-def calculate_zone_bounds(df, window=20, threshold=0.05):
-    """
-    최근 N개 봉의 고점/저점 범위 내에서 현재가가 최저점/최고점 구간인지 퀀트로 산출
-    - threshold=0.05: 하위 5% 범위 내면 IS_LOWEST_ZONE=True
-    """
-    try:
-        if df is None or df.empty or 'close' not in df.columns:
-            return False, False
-
-        recent_df = df.tail(window)
-        low_val = recent_df['low'].min() if 'low' in recent_df.columns else recent_df['close'].min()
-        high_val = recent_df['high'].max() if 'high' in recent_df.columns else recent_df['close'].max()
-        curr_close = safe_float(df['close'].iloc[-1])
-
-        price_range = high_val - low_val
-        if price_range <= 0:
-            return False, False
-
-        is_lowest = ((curr_close - low_val) / price_range) <= threshold
-        is_highest = ((high_val - curr_close) / price_range) <= threshold
-
-        return is_lowest, is_highest
-    except Exception as e:
-        log_to_file(f"⚠️ [Zone 산출 오류]: {e}")
-        return False, False
-
-def update_market_analysis():
-    """퀀트 지표 계산 및 LLM 시황 분석만 전담하여 LIVE_CONFIG를 갱신합니다."""
-    global LIVE_CONFIG
-
-    log_to_file("🔄 [시황분석 루틴 시작] 데이터 수집 및 분석을 준비합니다.")
-
-    # 1. 시황 분석용 데이터 준비
-    df_lev_sheet = fetch_and_prepare_sheet_data_kor()
-    if df_lev_sheet is None or df_lev_sheet.empty:
-        log_to_file("❌ [시황분석 중단] 구글 시트에 KOR 데이터가 없거나 수집에 실패했습니다.")
-        return False
-
-    curr_cnt = len(df_lev_sheet)
-    log_to_file(f"📥 [데이터 수집 완료] 현재 로드된 봉 개수: {curr_cnt}개")
-
-    # ------------------------------------------------------------------
-    # 🛑 데이터 수가 부족하면 퀀트/LLM 전체 스킵 및 관망(NEUTRAL) 유지
-    # ------------------------------------------------------------------
-    MIN_DATA_COUNT = 60  # 최소 필요한 봉 개수 (지표 계산용)
-    if curr_cnt < MIN_DATA_COUNT:
-        log_to_file(f"🛡️ [데이터 부족] 현재 수집 봉({curr_cnt}개) < 최소 필요({MIN_DATA_COUNT}개) -> 안전하게 관망(NEUTRAL) 상태를 유지합니다.")
-        
-        update_live_config(
-            state="RANGE",
-            direction="NEUTRAL",
-            confidence=100.0,
-            support=0.0,
-            resistance=0.0,
-            is_lowest=False,
-            is_highest=False,
-            reason=f"장 초반 데이터 수집 중 ({curr_cnt}/{MIN_DATA_COUNT}개)",
-            summary="데이터 부족으로 인한 안전 관망 상태 유지",
-            pattern="NEUTRAL",
-            completion=0,
-            risk="LOW"
-        )
-        return True
-    # ------------------------------------------------------------------
-
-    # 2. Pure Quant 기본 및 Zone/지지저항 계산
-    log_to_file("⚙️ [Quant 엔진] 퀀트 지표 및 지지/저항 구간 연산 중...")
-    master_quant = master_quant_engine(df_lev_sheet)
-    q_state = master_quant.get("QUANT_MARKET_STATE", "RANGE")
-    q_dir = master_quant.get("QUANT_TREND_DIRECTION", "NEUTRAL")
-
-    calc_fn = globals().get('calculate_support_resistance', calculate_support_resistance_fallback)
-    calc_sup, calc_res = calc_fn(df_lev_sheet)
-    q_lowest, q_highest = calculate_zone_bounds(df_lev_sheet, window=20, threshold=0.05)
-
-    log_to_file(f"📊 [Quant 연산 결과] 장세: {q_state} | 방향: {q_dir} | 지지: {calc_sup}% / 저항: {calc_res}%")
-
-    # Pure Quant 지표 직접 반영
-    LIVE_CONFIG["QUANT_MARKET_STATE"] = q_state
-    LIVE_CONFIG["QUANT_TREND_DIRECTION"] = q_dir
-    LIVE_CONFIG["SUPPORT_PCT"] = calc_sup
-    LIVE_CONFIG["RESISTANCE_PCT"] = calc_res
-    LIVE_CONFIG["IS_LOWEST_ZONE"] = q_lowest
-    LIVE_CONFIG["IS_HIGHEST_ZONE"] = q_highest
-
-    # 3. LLM 분석 요청 (ON / OFF)
-    if GEMINI_ENABLED:
-        log_to_file("🧠 [LLM 모드] 제미나이 AI 시황 분석 및 패턴 감지를 요청합니다...")
-        try:
-            # 💡 df_lev_sheet(DataFrame) 전달
-            llm_res = llm_request(df_lev_sheet)
-
-            # 만약 llm_res가 None이거나 dict가 아니면 예외 발생시켜 Quant로 전환
-            if not isinstance(llm_res, dict):
-                raise ValueError(f"llm_request 반환 타입 불일치 (반환값: {type(llm_res)})")
-
-            # --- [패턴 및 리스크 데이터 정제 및 검증] ---
-            ai_state = llm_res.get("AI_MARKET_STATE", q_state)
-            ai_dir = llm_res.get("AI_TREND_DIRECTION", q_dir)
-            ai_conf = safe_float(llm_res.get("CONFIDENCE_SCORE", 75.0))
-            reason = llm_res.get("REASON", "LLM 판단")
-            summary = llm_res.get("AI_SUMMARY", "LLM 분석 완료")
-
-            raw_pattern = str(llm_res.get("PATTERN_DETECTED", "NEUTRAL")).strip().upper()
-            valid_patterns = {"NEUTRAL", "HEAD_AND_SHOULDERS", "INVERSE_HS", "DOUBLE_TOP", "DOUBLE_BOTTOM"}
-            pattern = raw_pattern if raw_pattern in valid_patterns else "NEUTRAL"
-
-            completion = int(safe_float(llm_res.get("PATTERN_COMPLETION", 0)))
-            completion = max(0, min(100, completion))
-
-            raw_risk = str(llm_res.get("RISK_LEVEL", "LOW")).strip().upper()
-            risk = raw_risk if raw_risk in {"LOW", "MEDIUM", "HIGH"} else "LOW"
-
-            log_to_file(f"✅ [LLM 분석 성공] AI 장세: {ai_state} | AI 방향: {ai_dir} | 확신도: {ai_conf}% | 리스크: {risk}")
-            log_to_file(f"   ┗ 📝 [AI 근거]: {reason}")
-
-            if pattern in ["HEAD_AND_SHOULDERS", "DOUBLE_TOP"] and completion >= 80:
-                log_to_file(f"⚠️ [패턴 경보] 하락 패턴({pattern}) 완성도 {completion}% 감지! 리스크 -> HIGH 격상 및 하드스탑 축소")
-                risk = "HIGH"
-                LIVE_CONFIG['HARD_STOP_PERCENT'] = min(LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0), 1.0)
-            
-            elif pattern in ["INVERSE_HS", "DOUBLE_BOTTOM"] and completion >= 80:
-                log_to_file(f"📈 [패턴 신호] 상승 반전 패턴({pattern}) 완성도 {completion}% 감지!")
-                risk = "LOW"
-
-            update_live_config(
-                state=ai_state,
-                direction=ai_dir,
-                confidence=ai_conf,
-                support=calc_sup,
-                resistance=calc_res,
-                is_lowest=q_lowest,
-                is_highest=q_highest,
-                reason=reason,
-                summary=summary,
-                pattern=pattern,
-                completion=completion,
-                risk=risk
-            )
-        except Exception as llm_err:
-            log_to_file(f"⚠️ [LLM 호출 실패 ➡️ Pure Quant 자동 전환]: {llm_err}")
-            
-            # 🎯 LLM 예외 발생 시 포지션 보존
-            current_dir = LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
-
-            target_dir = q_dir if q_dir != "NEUTRAL" else (current_dir if 
-            current_dir in ["BULLISH", "BEARISH"] else "NEUTRAL")
-
-            update_live_config(
-                state=q_state,
-                direction=target_dir,
-                confidence=100.0,
-                support=calc_sup,
-                resistance=calc_res,
-                is_lowest=q_lowest,
-                is_highest=q_highest,
-                reason="LLM 오류로 인한 Pure Quant 자동 적용",
-                summary="Pure Quant 대체 동작",
-                pattern="NEUTRAL",
-                completion=0,
-                risk="LOW"
-            )
-    else:
-        log_to_file("🧪 [Pure Quant 모드] GEMINI_ENABLED=False 상태이므로 퀀트 지표로 동기화합니다.")
-        
-        # 🎯 [수정] 억지로 이전 포지션을 읽어와 BULLISH로 만자리 만드는 로직을 제거합니다.
-        # 퀀트 산출 결과(q_dir)가 NEUTRAL이면 정확하게 NEUTRAL을 유지합니다.
-        final_dir = q_dir
-
-        update_live_config(
-            state=q_state,
-            direction=final_dir, # 퀀트 산출 방향(q_dir) 적용
-            confidence=100.0,
-            support=calc_sup,
-            resistance=calc_res,
-            is_lowest=q_lowest,
-            is_highest=q_highest,
-            reason="Pure Quant 알고리즘 자동 산출",
-            summary="100% Quant 지표 모드 동작 중",
-            pattern="NEUTRAL",
-            completion=0,
-            risk="LOW"
-        )
-
-    log_to_file("✅ [시황분석 완료] LIVE_CONFIG 동기화 완료")
-    return True
-
-def sync_user_settings():
-    """SETTING 시트에서 손절/익절/트레일링 수치를 읽어 LIVE_CONFIG에 동기화합니다."""
-    global spreadsheet, LIVE_CONFIG, BASELINE_CONFIG
-    if spreadsheet is None:
-        return
-
-    try:
-        worksheet = spreadsheet.worksheet("SETTING")
-        all_values = worksheet.get_all_values()
-        if len(all_values) >= 2:
-            headers = [str(h).strip() for h in all_values[0]]
-            values = [str(v).strip() for v in all_values[1]]
-            sheet_dict = dict(zip(headers, values))
-
-            LIVE_CONFIG['TRAILING_START_PERCENT'] = safe_float(sheet_dict.get("TRAILING_START_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_START_PERCENT", 3.0))
-            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = safe_float(sheet_dict.get("TRAILING_STOP_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_STOP_PERCENT", 0.5))
-            LIVE_CONFIG['HARD_STOP_PERCENT'] = safe_float(sheet_dict.get("HARD_STOP_PERCENT"), BASELINE_CONFIG.get("AI_HARD_STOP_PERCENT", 2.0))
-            LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = safe_float(sheet_dict.get("TARGET_PROFIT_PERCENT"), BASELINE_CONFIG.get("AI_TARGET_PROFIT_PERCENT", 9.0))
-    except Exception as sheet_err:
-        log_to_file(f"⚠️ [SETTING 시트 읽기 실패]: {sheet_err}")
-
-def record_trading_log():
-    """현재 LIVE_CONFIG 상태를 구글 시트 TRADING 탭에 한 줄 기록합니다."""
-    global spreadsheet, LIVE_CONFIG
-    if spreadsheet is None:
-        return
-
-    try:
-        trading_sheet = spreadsheet.worksheet("TRADING")
-        KST = timezone(timedelta(hours=9))
-        now_str = datetime.now(timezone.utc).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
-
-        row_data = [
-            now_str,
-            LIVE_CONFIG.get("AI_MARKET_STATE", "RANGE"),
-            LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL"),
-            LIVE_CONFIG.get("CONFIDENCE_SCORE", 75.0),
-
-            LIVE_CONFIG.get("PATTERN_DETECTED", "NEUTRAL"),
-            LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
-            LIVE_CONFIG.get("RISK_LEVEL", "LOW"),
-
-            LIVE_CONFIG.get("SUPPORT_PCT", 0.0),
-            LIVE_CONFIG.get("RESISTANCE_PCT", 0.0),
-            LIVE_CONFIG.get("IS_LOWEST_ZONE", False),
-            LIVE_CONFIG.get("IS_HIGHEST_ZONE", False),
-
-            LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
-            LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
-            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 9.0),
-            LIVE_CONFIG.get("TRAILING_START_PERCENT", 3.0),
-            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.5),
-            LIVE_CONFIG.get("HARD_STOP_PERCENT", 2.0),
-            LIVE_CONFIG.get("REASON", "LLM 판단"),
-            LIVE_CONFIG.get("AI_SUMMARY", "분석 완료")
-        ]
-        trading_sheet.insert_row(row_data, 2)
-    except Exception as e:
-        log_to_file(f"⚠️ [구글 시트 기록 실패]: {e}")        
-
-# ==============================================================================
-# 📥 LLM_THREAD (유지)
-# Thread 3
-# ==============================================================================
-# def llm_thread():
-#     log_to_file("⏱️ [Quant/LLM 스케줄러 스레드] 가동 시작")
-    
-#     while True:
-#         try:
-#             # 엔진이 꺼져있을 때는 10초 대기 후 재확인
-#             if not IS_ENGINE_RUNNING:
-#                 time.sleep(10)
-#                 continue
-
-#             # 1. 시황 분석 (퀀트 + LLM)
-#             if update_market_analysis():
-#                 # 2. 사용자 설정 동기화
-#                 sync_user_settings()
-#                 # 3. 로그 기록
-#                 record_trading_log()
-
-#         except Exception as e:
-#             log_to_file(f"❌ [스케줄러 루프 예외 발생]: {e}")
-
-#         # 10분(600초) 대기
-#         time.sleep(600)
 
 # ==============================================================================
 # 📥 텔레그램 명령어 수신 핸들러 (유지)
@@ -3360,14 +2554,9 @@ def telegram_thread():
                         f"📈 총평가 자산: {total_eval:,}원\n"
                         f"📦 보유 포지션:\n{pos_txt}"
                         f"\n"
-                        # f"🧠 <b> AI 시황 분석</b>\n"
-                        # f" 🌐 AI 상태: {LIVE_CONFIG['AI_MARKET_STATE']}\n"
-                        # f" 📈 AI 방향: {LIVE_CONFIG['AI_TREND_DIRECTION']}\n"
-                        # f" 📝 <b>AI 시황:</b>\n {LIVE_CONFIG.get('AI_SUMMARY', '분석 대기 중...')}\n"
-                        # f"\n"
                         f"📐 <b> QUANT 엔진</b>\n"
-                        f" 🌐 AI 상태: {LIVE_CONFIG['QUANT_MARKET_STATE']}\n"
-                        f" 📈 AI 방향: {LIVE_CONFIG['QUANT_TREND_DIRECTION']}\n"
+                        f" 🌐 시장 상태: {LIVE_CONFIG['QUANT_MARKET_STATE']}\n"
+                        f" 📈 시장 방향: {LIVE_CONFIG['QUANT_TREND_DIRECTION']}\n"
                         f"\n"
                         f" 📝 <b>엔진 수식 요약:</b>\n {LIVE_CONFIG.get('SUMMARY', '분석 대기 중...')}\n"   # ← 안전하게 수정
                     )
@@ -3382,11 +2571,6 @@ def telegram_thread():
                     IS_ENGINE_RUNNING = False
                     log_to_file("ℹ️ [명령어 수신] 사용자에 의해 시스템 전체 강제 동결")
                     send_telegram_message("🔴<b>WaveEngine 가동을 동결했습니다.</b> (데이터 수집 및 주문 전면 차단)")
-
-                # elif text == "/sync":
-                #     sync_config_to_trading_sheet()   # ← 추가
-                #     send_telegram_message("🧠 <b>AI 시장 분석 동기화 중(수동)...</b>")
-                #     threading.Thread(target=run_llm_analysis, daemon=True).start()
                     
                 elif text == "/sell":
                     send_telegram_message("⚡ <b>보유 포지션 긴급 전량 청산(매도) 프로세스를 개시합니다...</b>")
@@ -3421,9 +2605,9 @@ def telegram_thread():
                         # 💡 [순위 3] 사용자가 원해서 전량 매도했으므로 재진입 방지 강제 락 작동
                         # MANUAL_CLEAR_LOCK = True
                         LIVE_CONFIG.update({
-                            'AI_MARKET_STATE': 'RANGE',          
-                            'AI_TREND_DIRECTION': 'NEUTRAL',
-                            'CONFIDENCE_SCORE': 75.0,
+                            # 'AI_MARKET_STATE': 'RANGE',          
+                            # 'AI_TREND_DIRECTION': 'NEUTRAL',
+                            # 'CONFIDENCE_SCORE': 75.0,
                             'QUANT_MARKET_STATE': 'RANGE',          
                             'QUANT_TREND_DIRECTION': 'NEUTRAL',
 
@@ -3433,15 +2617,6 @@ def telegram_thread():
                     except Exception as e:
                         log_to_file(f"❌ [/sell 수동 청산 처리 중 예외 발생]: {e}")
                         send_telegram_message( f"❌ <b>시스템 오류:</b> 청산 처리 중 예외가 발생했습니다.\n{e}")
-
-                # elif text == "/gemini":
-                #     global GEMINI_ENABLED
-                #     if not GEMINI_ENABLED:
-                #         GEMINI_ENABLED = True
-                #         send_telegram_message (f"ℹ️ Gemini AI 분석 엔진 ON")           
-                #     else:
-                #         GEMINI_ENABLED = False
-                #         send_telegram_message (f"🔴 Gemini AI 분석 엔진 OFF")           
 
                 # ==============================================================================
                 # 🛒 [통합 수혈 매수]: /buy levrage 또는 /buy inverse 통합 처리
@@ -3542,47 +2717,30 @@ def sync_account_position():
         # 실패 시 기본값 안전하게 NEUTRAL 유지
         LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
 
+
 # ==============================================================================
 # 🚀 메인 엔트리 포인트 및 멀티 스레드 분기 기동
 # ==============================================================================
-def main():
-    init_db()
-    load_config_from_google_sheet()
-    get_access_token() 
-
-
-# 📌 [추가] 메인 매매/수집 루프가 시작되기 전 계좌 잔고 동기화!
-    try:
-        sync_account_position()
-        log_to_file("🔄 [초기화] 계좌 잔고 동기화 완료")
-    except Exception as e:
-        log_to_file(f"⚠️ [초기화 실패] 계좌 동기화 중 오류: {e}")
-
-    # 1. 주가 데이터 수집 & 정량 분석 워커 스레드(1분 주기 )
-    # 데이터 모으고 정량 분석 하는 쓰레드.
-    threading.Thread(target=data_thread, daemon=True).start()
-    
-    # 2. 초고속 실시간 손절/익절 감시 워커 ⚡ (10초 주기)
-    threading.Thread(target=stop_loss_thread, daemon=True).start()
-
-    # 3. AI 장중 제미나이 정기 동적 스케줄링 타이머 스레드 (약 10분 주기)
-    # 💡 GEMINI_ENABLED와 GEMINI_AUTO_SYNC_ENABLED가 모두 True일 때만 스레드 시작
-    # 의사 결정 하는 쓰레드.
-    # if GEMINI_ENABLED :
-    #     threading.Thread(target=llm_thread, daemon=True).start()
-    #     print("🤖 [Gemini] 10분 정기 동적 스케줄링 스레드가 시작되었습니다.")
-    # else:
-    #     print("⏸️ [Gemini] 정기 스케줄링이 비활성화되었습니다. (수동 /sync 가능)")
-    
-    # 4. 텔레그램 메신저 명령어 리스너 스레드
-    threading.Thread(target=telegram_thread, daemon=True).start()
-    
-    while True: 
-        time.sleep(1)
 
 if __name__ == "__main__":
     try:
-        main() # 딱 한 번만 깔끔하게 실행됨!
+        init_db()
+        load_config_from_google_sheet()
+        get_access_token() 
+
+        # 1. 주가 데이터 수집 & 정량 분석 워커 스레드(1분 주기 )
+        # 데이터 모으고 정량 분석 하는 쓰레드.
+        threading.Thread(target=data_thread, daemon=True).start()
+        
+        # 2. 초고속 실시간 손절/익절 감시 워커 ⚡ (10초 주기)
+        threading.Thread(target=stop_loss_thread, daemon=True).start()
+
+        # 4. 텔레그램 메신저 명령어 리스너 스레드
+        threading.Thread(target=telegram_thread, daemon=True).start()
+        
+        while True: 
+            time.sleep(1)
+
 
     except Exception as e:
         print(f"❌ [치명적 오류] 서버 시작 실패: {e}")
