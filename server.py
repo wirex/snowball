@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
 #
-VERSION = "v23.0.1-init Quant version - No Gemini version"
+VERSION = "v23.0.2-init Quant version - No Gemini version"
 import os
 import sys
 import time
@@ -371,7 +371,8 @@ def execute_decision(ai_signal):
         current_price_lev = float(df_lev['stck_prpr'].iloc[-1])
 
         bought_any = False
-        for attempt in range(1, 4):
+        # 최대한 5번 나눠서 주문 하는 기능.
+        for attempt in range(1, 6):
             qty = get_buy_possible_qty(KOR_LEV, current_price_lev)
             if qty <= 0:
                 if attempt == 1:
@@ -443,7 +444,8 @@ def execute_decision(ai_signal):
         current_price_inv = float(df_inv['stck_prpr'].iloc[-1])
 
         bought_any = False
-        for attempt in range(1, 4):
+        # 최대한 5번 나눠서 주문 하는 기능
+        for attempt in range(1, 6):
             qty = get_buy_possible_qty(KOR_INV, current_price_inv)
             if qty <= 0:
                 if attempt == 1:
@@ -1413,6 +1415,11 @@ def run_stop_loss_engine(df_lev, df_inv):
                 LAST_SIGNAL_TIME = datetime.now()
                 log_trade_event_to_db(KOR_LEV, "SELL", qty, current_price, "HIGHEST_ZONE_CLEAR")
                 state["PEAK_RETURN"].pop(KOR_LEV, None)
+
+                # 💡 [여기 추가] 익절 성공 시 손절 카운트 리셋
+                TODAY_LOSS_COUNT = 0
+                state["TODAY_LOSS_COUNT"] = 0
+
                 state_changed = True
                 save_trading_state(state)
                 total_eval, cash, holdings = wait_for_cash(old_cash)
@@ -1434,6 +1441,11 @@ def run_stop_loss_engine(df_lev, df_inv):
                 LAST_SIGNAL_TIME = datetime.now()
                 log_trade_event_to_db(KOR_INV, "SELL", qty, current_price, "LOWEST_ZONE_CLEAR")
                 state["PEAK_RETURN"].pop(KOR_INV, None)
+
+                # 💡 [여기 추가] 익절 성공 시 손절 카운트 리셋
+                TODAY_LOSS_COUNT = 0
+                state["TODAY_LOSS_COUNT"] = 0
+
                 state_changed = True
                 save_trading_state(state)
                 total_eval, cash, holdings = wait_for_cash(old_cash)
@@ -1460,6 +1472,11 @@ def run_stop_loss_engine(df_lev, df_inv):
                                 LAST_SIGNAL_TIME = datetime.now()
                                 log_trade_event_to_db(ticker, "SELL", holdings[ticker]['qty'], current_price, "TARGET_PROFIT_CLEAR")
                                 state["PEAK_RETURN"].pop(ticker, None)
+
+                                # 💡 [여기 추가] 익절 성공 시 손절 카운트 리셋
+                                TODAY_LOSS_COUNT = 0
+                                state["TODAY_LOSS_COUNT"] = 0
+
                                 save_trading_state(state)
                                 total_eval, cash, holdings = wait_for_cash(cash)
                                 return
@@ -1533,11 +1550,14 @@ def run_stop_loss_engine(df_lev, df_inv):
             # -----------------------------------------------------------------
             # 📊 [보호 로직 2] 손절 기준선 계산 (동적 장초반 버퍼 반영)
             # -----------------------------------------------------------------
+            # -----------------------------------------------------------------
+            # 📊 [보호 로직 2] 손절 기준선 계산 (손절 횟수별 동적 버퍼 반영)
+            # -----------------------------------------------------------------
             USE_QUANT_STOP = True  # True: 퀀트 지지선 / False: 고정 하드 스탑
 
             fixed_hard_stop_base = -abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0)))
             
-            # 장초반일 경우 하드 스탑도 EARLY_MARKET_BUFFER 만큼 추가로 넓힘 (-2.0% -> -2.5%)
+            # 장초반일 경우 하드 스탑도 EARLY_MARKET_BUFFER 만큼 추가로 넓힘
             fixed_hard_stop = fixed_hard_stop_base - EARLY_MARKET_BUFFER
             final_stop_th = fixed_hard_stop
             
@@ -1552,14 +1572,18 @@ def run_stop_loss_engine(df_lev, df_inv):
 
                     EXTRA_BUFFER = 0.25  # 기본 추가 버퍼 (0.25%)
                     
-                    # 💡 장초반(09:00~09:20)에는 EARLY_MARKET_BUFFER(+0.5%)가 더해집니다.
-                    buffer_pct = (1.00 if engine_mode == "TREND" else (0.20 if engine_mode == "RANGE" else 0.50)) + EXTRA_BUFFER + EARLY_MARKET_BUFFER
+                    # 💡 [핵심 추가] 손절 1회당 +0.25%씩 손절폭을 더 넓힘 (0회: 0.0%, 1회: 0.25%, 2회: 0.50%)
+                    loss_count_buffer = TODAY_LOSS_COUNT * 0.25
+                    
+                    # 장세 기본 버퍼 + EXTRA + 장초반 버퍼 + 손절 횟수 가산 버퍼
+                    buffer_pct = (1.00 if engine_mode == "TREND" else (0.20 if engine_mode == "RANGE" else 0.50)) \
+                                 + EXTRA_BUFFER + EARLY_MARKET_BUFFER + loss_count_buffer
 
                     quant_stop_th = quant_support_pct - buffer_pct
 
                     if quant_stop_th > fixed_hard_stop:
                         final_stop_th = quant_stop_th
-                        stop_reason_tag = f"{time_tag}QUANT_SUPPORT({quant_support_pct:.2f}%)-BUF({buffer_pct:.2f}%)"
+                        stop_reason_tag = f"{time_tag}QUANT_SUPPORT({quant_support_pct:.2f}%)-BUF({buffer_pct:.2f}% [손절{TODAY_LOSS_COUNT}회:+{loss_count_buffer:.2f}%])"
                     else:
                         final_stop_th = fixed_hard_stop
                         stop_reason_tag = f"{time_tag}HARD_STOP_CAPPED(Quant calculated {quant_stop_th:.2f}%)"
@@ -1569,7 +1593,7 @@ def run_stop_loss_engine(df_lev, df_inv):
             except Exception as e:
                 final_stop_th = fixed_hard_stop
                 stop_reason_tag = f"{time_tag}FIXED_HARD_STOP_FALLBACK(Error: {e})"
-
+            #
             LIVE_CONFIG['APPLIED_HARD_STOP'] = final_stop_th
             target_stop_price = int(pprice * (1 + (final_stop_th / 100.0)))
 
@@ -1592,19 +1616,31 @@ def run_stop_loss_engine(df_lev, df_inv):
                 if execute_order(ticker, "SELL", qty):
                     state_changed = True
                     state["PEAK_RETURN"].pop(ticker, None)
-                    total_eval, cash, holdings = wait_for_cash(old_cash)
+                    
+                    # 🚨 [손절 카운트 증가]
+                    TODAY_LOSS_COUNT += 1
+                    state["TODAY_LOSS_COUNT"] = TODAY_LOSS_COUNT
+                    
+                    # 🛑 [3회 손절 시 당일 셧다운]
+                    if TODAY_LOSS_COUNT >= 3:
+                        shutdown_msg = f"당일 누적 손절 {TODAY_LOSS_COUNT}회 달성 (강제 리스크 회피)"
+                        TRADING_SHUTDOWN_TODAY = shutdown_msg
+                        trading_shutdown_flag = True
+                        state["TRADING_SHUTDOWN_TODAY"] = shutdown_msg
+                        log_to_file(f"🛑 [위험 관리] {shutdown_msg} -> 금일 신규 매매를 전면 중단합니다.")
 
+                    total_eval, cash, holdings = wait_for_cash(old_cash)
                     log_trade_event_to_db(ticker, "SELL", qty, current_price, f"STOP_LOSS({stop_reason_tag}, 기준:{final_stop_th:.2f}%, 현재:{current_return:.2f}%)")
+
+                    # 텔레그램 알림
                     send_telegram_message(
                         f"🔴 <b>손절 청산 발동 ({stop_reason_tag})</b>\n"
                         f"종목 : {holding_info['pname']}\n"
                         f"적용 손절선 : {final_stop_th:.4f}%\n"
-                        f"현재 수익률 : {current_return:.2f}%"
-                    )
-                    log_to_sheet_col(COL_SUMM,
-                        f"🔴 스탑 로스 | {holding_info['pname']} | "
-                        f"손절선: {final_stop_th:.4f}% ({stop_reason_tag}) | "
-                        f"현재: {current_return:.2f}%"
+                        f"현재 수익률 : {current_return:.2f}%\n"
+                        f"⚠️ <b>당일 누적 손절 : {TODAY_LOSS_COUNT}/3 회</b>" +
+                        (f"\n다음 진입 시 손절 버퍼 +0.25% 추가 적용" if TODAY_LOSS_COUNT < 3 else "") +
+                        (f"\n🚨 <b>3회 손절로 인해 오늘 매매를 중단합니다!</b>" if TODAY_LOSS_COUNT >= 3 else "")
                     )
                     break
 
