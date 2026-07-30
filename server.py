@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
 #
-VERSION = "v23.0.2-init Quant version - No Gemini version"
+VERSION = "v23.0.4-init Quant version - No Gemini version"
 import os
 import sys
 import time
@@ -87,12 +87,6 @@ CONFIG = load_config()
 # --- [🔄 실시간 매매 알고리즘 매개변수 (구글 시트 CONFIG 탭에서 연동)] ---
 LIVE_CONFIG = {
 
-    # 🧠 [AI 일간 거시 영역]
-    # "AI_MARKET_STATE":"RANGE",  # 실시간 엔진 상태 (STRONG_TREND_UP / STRONG_TREND_DOWN / RANGE)
-    # "AI_TREND_DIRECTION":"NEUTRAL", # 실시간 수식 신호 (BULLISH / BEARISH / NEUTRAL)
-    # "CONFIDENCE_SCORE": 75.0, 
-    #
-    "":0,
     "":0,
     "":0,
 
@@ -115,13 +109,12 @@ LIVE_CONFIG = {
     "SELL_SLOPE_THRESHOLD": -0.08,
     #############################
     "DECISION": "",
-    "AI_SUMMARY": "", # 👈 기존 SUMMARY를 AI_SUMMARY로 분리
+    "SUMMARY": "", 
     "CURRENT_POSITION":"NEUTRAL",
     #
 }
 
 BASELINE_CONFIG = {}
-
         
 BALANCE_CACHE = {
     "timestamp": 0,
@@ -130,6 +123,20 @@ BALANCE_CACHE = {
     "holdings": {}
 }
 
+def log_to_all(column, log_msgs):
+    # 입력값이 리스트나 튜플인 경우 하나로 합치고, 단일 문자열이면 그대로 사용
+    if isinstance(log_msgs, (list, tuple)):
+        combined_msg = "\n".join(str(m) for m in log_msgs if m)
+    else:
+        combined_msg = str(log_msgs)
+
+    if not combined_msg:
+        return
+
+    # 통합 메시지 1회 발송
+    send_telegram_message(combined_msg)
+    log_to_file(combined_msg)
+    log_to_sheet_col(column, combined_msg)
 
 # ==============================================================================
 # 💾 SQLite3 및 로컬 내부 로직
@@ -341,7 +348,8 @@ def execute_decision(ai_signal):
     if ai_signal == "BULLISH":
         df_lev = fetch_minutes_only_from_kor(KOR_LEV)
         if df_lev is None or df_lev.empty:
-            log_to_file("❌ [매수 실패] 레버리지 현재가를 가져오지 못함")
+            log_msg = ("❌ [매수 실패] 레버리지 현재가를 가져오지 못함")
+            log_to_all (COL_SUMM, log_msg)
             return
 
         # Case A: 반대 포지션(인버스) 보유 중 -> 사전 검증 후 스위칭
@@ -350,21 +358,23 @@ def execute_decision(ai_signal):
             
             # (필요시 상승장 사전 검증 로직이 있다면 여기에 배치)
             
-            log_to_file(f"🔄 [포지션 스위칭] BULLISH 신호 감지 -> 인버스 {qty}주 매도 후 레버리지 전환 시작")
-            log_to_sheet_col(COL_SUMM, f"🔄 [포지션 스위칭] 인버스 {qty}주 매도 후 레버리지 전환")
-            send_telegram_message(f"🔄 <b>[스위칭]</b> 인버스({KOR_INV}) {qty}주 매도 후 레버리지 전환을 시작합니다.")
-            
+            log_msg = (f"🔄 [포지션 스위칭] BULLISH 신호 감지 -> 인버스 {qty}주 매도 후 레버리지 전환 시작")
+            log_to_all (COL_SUMM, log_msg)
+
             old_cash = cash
             if execute_order(KOR_INV, "SELL", qty):
                 total_eval, cash, holdings = wait_for_cash(old_cash)
             else:
-                log_to_file("❌ [스위칭 실패] 인버스 매도 주문 실패로 레버리지 신규 매수를 중단합니다.")
-                send_telegram_message("❌ [스위칭 실패] 인버스 매도 주문 실패로 스위칭을 중단합니다.")
+
+                log_msg = ("❌ [스위칭 실패] 인버스 매도 주문 실패로 레버리지 신규 매수를 중단합니다.")
+                log_to_all (COL_SUMM, log_msg)
+
                 return
 
         # Case B: 이미 레버리지를 보유 중인 경우 -> 중복 매수 스킵
         if KOR_LEV in holdings:
             log_to_file("ℹ️ 이미 레버리지 포지션을 보유 중입니다. 추가 매수 스킵.")
+            
             return
 
         # Case C: 신규 레버리지 매수 집행
@@ -376,14 +386,12 @@ def execute_decision(ai_signal):
             qty = get_buy_possible_qty(KOR_LEV, current_price_lev)
             if qty <= 0:
                 if attempt == 1:
-                    log_to_file(f"❌ [매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주 (예수금 부족 또는 동기화 지연)")
-                    log_to_sheet_col(COL_SUMM, f"❌ [매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주")
-                    send_telegram_message(f"❌ [매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주")
+                    log_msg = (f"❌ [매수 실패] 레버리지({KOR_LEV}) 매수 가능 수량 0주")
+                    log_to_all (COL_SUMM, log_msg)
                 break
 
-            log_to_file(f"🚀 [신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
-            log_to_sheet_col(COL_SUMM, f"🚀 [신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
-            send_telegram_message(f"🚀 [신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
+            log_msg = (f"🚀 [신규 매수 {attempt}차] 레버리지({KOR_LEV}) {qty}주 매수 실행")
+            log_to_all (COL_SUMM, log_msg)
 
             if execute_order(KOR_LEV, "BUY", qty):
                 bought_any = True
@@ -397,7 +405,9 @@ def execute_decision(ai_signal):
             state["PEAK_RETURN"][KOR_LEV] = 0.0
             save_trading_state(state)
             LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH"
-            log_to_file(f"🧹 [{KOR_LEV}] 스위칭/신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+
+            log_msg = (f"🧹 [{KOR_LEV}] 스위칭/신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+            log_to_all (COL_SUMM, log_msg)
 
         return
 
@@ -409,35 +419,40 @@ def execute_decision(ai_signal):
         df_inv = fetch_minutes_only_from_kor(KOR_INV)
 
         if df_inv is None or df_inv.empty:
-            log_to_file("❌ [매수 실패] 인버스 현재가를 가져오지 못함")
+            log_msg = ("❌ [매수 실패] 인버스 현재가를 가져오지 못함")
+            log_to_all (COL_SUMM, log_msg)
             return
 
         # 🎯 [사전 검증 1] 과낙폭 안전장치 미리 체크! (매도하기 전에 먼저 거름)
-        if is_oversold_condition(df_lev, rsi_threshold=32.0, drop_threshold=-1.8):
-            msg = "🚨 [과낙폭 경보] 지수가 단기 폭락/과매도 구간입니다. 스위칭 및 추격 인버스 매수를 모두 보류합니다."
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
-            send_telegram_message(msg)
+        # if is_oversold_condition(df_lev, rsi_threshold=32.0, drop_threshold=-1.8):
+        # RSI 25.0 이하 또는 단기 -2.5% 이상 폭락 시에만 발동하도록 변경 >> 낮춤.
+        if is_oversold_condition(df_lev, rsi_threshold=25.0, drop_threshold=-2.5):
+
+            log_msg = "🚨 [과낙폭 경보] 지수가 단기 폭락/과매도 구간입니다. 스위칭 및 추격 인버스 매수를 모두 보류합니다."
+            log_to_all (COL_SUMM, log_msg)
+
             return  # 💡 레버리지를 매도하지 않고 기존 보유 상태로 유지 후 즉시 종료
 
         # Case A: 반대 포지션(레버리지) 보유 중 -> 사전 검증 통과 시 전량 청산 후 스위칭
         if KOR_LEV in holdings and holdings[KOR_LEV]["qty"] > 0:
             qty = holdings[KOR_LEV]["qty"]
-            log_to_file(f"🔄 [포지션 스위칭] BEARISH 신호 감지 -> 레버리지 {qty}주 매도 후 인버스 전환 시작")
-            log_to_sheet_col(COL_SUMM, f"🔄 [포지션 스위칭] 레버리지 {qty}주 매도 후 인버스 전환")
-            send_telegram_message(f"🔄 <b>[스위칭]</b> 레버리지({KOR_LEV}) {qty}주 매도 후 인버스 전환을 시작합니다.")
-            
+            log_msg = (f"🔄 [포지션 스위칭] BEARISH 신호 감지 -> 레버리지 {qty}주 매도 후 인버스 전환 시작")
+            log_to_all (COL_SUMM, log_msg)
+
             old_cash = cash
             if execute_order(KOR_LEV, "SELL", qty):
                 total_eval, cash, holdings = wait_for_cash(old_cash)
             else:
-                log_to_file("❌ [스위칭 실패] 레버리지 매도 주문 실패로 인버스 신규 매수를 중단합니다.")
-                send_telegram_message("❌ [스위칭 실패] 레버리지 매도 주문 실패로 스위칭을 중단합니다.")
+                log_msg = ("❌ [스위칭 실패] 레버리지 매도 주문 실패로 인버스 신규 매수를 중단합니다.")
+                log_to_all (COL_SUMM, log_msg)
+
                 return
 
         # Case B: 이미 인버스를 보유 중인 경우 -> 중복 매수 스킵
         if KOR_INV in holdings:
-            log_to_file("ℹ️ 이미 인버스 포지션을 보유 중입니다. 추가 매수 스킵.")
+            log_msg = ("ℹ️ 이미 인버스 포지션을 보유 중입니다. 추가 매수 스킵.")
+            log_to_all (COL_SUMM, log_msg)
+
             return
 
         # Case C: 신규 인버스 매수 집행
@@ -449,14 +464,13 @@ def execute_decision(ai_signal):
             qty = get_buy_possible_qty(KOR_INV, current_price_inv)
             if qty <= 0:
                 if attempt == 1:
-                    log_to_file(f"❌ [매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주 (예수금 부족 또는 동기화 지연)")
-                    log_to_sheet_col(COL_SUMM, f"❌ [매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주")
-                    send_telegram_message(f"❌ [매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주")
+                    log_msg =(f"❌ [매수 실패] 인버스({KOR_INV}) 매수 가능 수량 0주 (예수금 부족 또는 동기화 지연)")
+                    log_to_all (COL_SUMM, log_msg)
+
                 break
 
-            log_to_file(f"🚀 [신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
-            log_to_sheet_col(COL_SUMM, f"🚀 [신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
-            send_telegram_message(f"🚀 [신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
+            log_msg = (f"🚀 [신규 매수 {attempt}차] 인버스({KOR_INV}) {qty}주 매수 실행")
+            log_to_all (COL_SUMM, log_msg)
 
             if execute_order(KOR_INV, "BUY", qty):
                 bought_any = True
@@ -470,7 +484,9 @@ def execute_decision(ai_signal):
             state["PEAK_RETURN"][KOR_INV] = 0.0
             save_trading_state(state)
             LIVE_CONFIG["CURRENT_POSITION"] = "BEARISH"
-            log_to_file(f"🧹 [{KOR_INV}] 스위칭/신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+
+            log_msg = (f"🧹 [{KOR_INV}] 스위칭/신규 매수 완료 - PEAK_RETURN 0.0% 초기화")
+            log_to_all (COL_SUMM, log_msg)
 
         return
 
@@ -541,6 +557,7 @@ def log_to_sheet_col(col, trade_log_text):
             for idx, val in enumerate(existing_row_2):
                 new_row_data[idx] = val
 
+
             # 🚨 2. [수정] O열(15번째 열) 및 로그성 메시지 열 초기화
             # O열 (인덱스 14 = 15번째 열)을 기본적으로 비워둡니다.
             O_COL_IDX = 15  # O열
@@ -549,6 +566,8 @@ def log_to_sheet_col(col, trade_log_text):
 
             # 3. A열(시간)과 이번에 지정한 target 열만 새 로그로 업데이트
             new_row_data[0] = str(time_stamp)
+            new_row_data[1] = LIVE_CONFIG["QUANT_MARKET_STATE"] 
+            new_row_data[2] = LIVE_CONFIG["QUANT_TREND_DIRECTION"]            
             new_row_data[target_col_idx - 1] = str(log_msg)
 
             # 4. 2행 위치에 새 줄 삽입
@@ -574,35 +593,36 @@ def calculate_rsi(series, period=14):
     return rsi.iloc[-1]
 
 # ==============================================================================
-def is_oversold_condition(df, rsi_threshold=32.0, drop_threshold=-1.8):
+def is_oversold_condition(df, rsi_threshold=25.0, drop_threshold=-2.5):
     """
     지나친 단기 과낙폭(Oversold) 구간인지 판별하는 안전장치 함수
-    - rsi_threshold: 5분봉 RSI가 32 이하이면 과매도
-    - drop_threshold: 당일 고점 대비 -1.8% 이상 폭락했으면 과매도
+    - rsi_threshold: RSI가 25.0 이하이면서 (AND)
+    - drop_threshold: 최근 10개 봉(분) 최고가 대비 -2.5% 이상 '단기 급락'했을 때만 발동
     """
     if df is None or len(df) < 15:
         return False
 
     try:
-        # 1. 5분봉 종가 기준 RSI 계산
+        # 1. 종가 기준 RSI 계산
         close_prices = df['stck_prpr'].astype(float)
         current_rsi = calculate_rsi(close_prices, period=14)
 
-        # 2. 당일 고점 대비 현재가 낙폭 계산 (%)
-        high_price = float(df['stck_hgpr'].max())
+        # 2. 🎯 [수정] 당일 전체 고점이 아닌 '최근 10개 봉' 기준 고점 대비 단기 낙폭 계산 (%)
+        recent_high_price = float(df['stck_hgpr'].iloc[-10:].max())
         current_price = float(close_prices.iloc[-1])
-        drop_rate = ((current_price - high_price) / high_price) * 100
+        drop_rate = ((current_price - recent_high_price) / recent_high_price) * 100
 
-        # 조건 충족 여부 체크
-        if current_rsi <= rsi_threshold or drop_rate <= drop_threshold:
-            log_to_file(f"⚠️ [과낙폭 감지] 5분봉 RSI: {current_rsi:.1f} (기준: {rsi_threshold}), 고점대비: {drop_rate:.2f}% (기준: {drop_threshold}%)")
+        # 3. 🎯 [수정] or -> and 조건으로 변경 (RSI 과매도 + 단기 폭락이 동시에 터져야 발동)
+        if current_rsi <= rsi_threshold and drop_rate <= drop_threshold:
+            log_msg = (f"⚠️ [과낙폭 감지] RSI: {current_rsi:.1f} (기준: {rsi_threshold}), 최근단기낙폭: {drop_rate:.2f}% (기준: {drop_threshold}%)")
+            log_to_all (COL_SUMM, log_msg)
+
             return True
 
     except Exception as e:
         log_to_file(f"⚠️ [과매도 판별 오류]: {e}")
         
     return False
-
 # ==============================================================================
 # 📥 execute_order
 # called by execute_decision - data_thread
@@ -622,7 +642,54 @@ def execute_order(ticker, side, qty):
     """
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
 
+    # ============================================================
+    # 주문 시뮬레이션
+    # 실제 API는 호출하지 않고 모든 주문이 성공한 것처럼 처리
+    # ============================================================
+    if FORCE_RUN_OUTSIDE_MARKET:
+        log_to_file(
+            f"🧪 [SIMULATION] {side} {ticker} {qty}주 (가상주문)"
+        )
+        # 주문 시간 기록
+        LAST_ORDER_TIMESTAMP = time.time()
+        LIVE_CONFIG["LAST_ORDER_TIME"] = LAST_ORDER_TIMESTAMP
+        # 당일 매매 횟수 증가
+        TODAY_TRADE_COUNT += 1
+
+        # 포지션 변경
+        if side == "BUY":
+            if ticker == KOR_LEV:
+                LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH"
+            elif ticker == KOR_INV:
+                LIVE_CONFIG["CURRENT_POSITION"] = "BEARISH"
+        else:
+            LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+
+        # 실제 주문과 동일한 로그 출력
+        stock_name = (
+            "레버리지"
+            if ticker == KOR_LEV
+            else "인버스"
+            if ticker == KOR_INV
+            else ticker
+        )
+        side_kor = "▶️ 매수" if side == "BUY" else "◀️ 매도"
+        log_to_all(
+            COL_DECI,
+            f"{side_kor} : {stock_name}({int(qty)}주) [SIM]"
+        )
+        log_to_all(
+            COL_SUMM,
+            f"🧪 [SIMULATION] 주문 성공 ({side}) "
+            f"| {TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES} "
+            f"| 현재 포지션 : {LIVE_CONFIG['CURRENT_POSITION']}"
+        )
+        return True
+    
+    #################################################################################################################
+    # 진짜 돌아가는 모드
     # 💡 [보호막 1] 스레드 주문 락 (동시에 2개 이상의 스레드가 주문 진입 불가)
+    #################################################################################################################
     with ORDER_LOCK:
         now_ts = time.time()
 
@@ -650,14 +717,15 @@ def execute_order(ticker, side, qty):
 
         # 💡 [보호막 3] 당일 최대 매매 횟수 검사
         if TODAY_TRADE_COUNT >= MAX_DAILY_TRADES:
-            log_to_file(f"⛔ [매매 중단] 당일 최대 매매 횟수({TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES}회) 초과로 주문 거부")
-            log_to_sheet_col(COL_SUMM, f"⛔ [매매 중단] 당일 최대 매매 횟수({TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES}회) 초과로 주문 거부")
+            log_msg = (f"⛔ [매매 중단] 당일 최대 매매 횟수({TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES}회) 초과로 주문 거부")
+            log_to_all (COL_SUMM, log_msg)
+
             return False
 
         # 💡 [핵심] 선제적 카운터 증가 (API 호출 전 먼저 잠가서 다른 스레드 침입 차단)
         TODAY_TRADE_COUNT += 1
-        log_to_file(f"🌟 [매매 진행] 당일 매매 횟수 적용: ({TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES}회)")
-        log_to_sheet_col(COL_SUMM, f"ℹ️ [주문 실행] {ticker} | {side} | {qty}주 시장가 주문")
+        log_msg =(f"🌟 [매매 진행] 당일 매매 횟수 적용: ({TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES}회)")
+        log_to_all (COL_SUMM, log_msg)
 
         tok = get_access_token()
         if not tok:
@@ -713,23 +781,27 @@ def execute_order(ticker, side, qty):
                 elif side == "SELL":
                     # 청산/매도 시 우선 NEUTRAL 처리
                     LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-                
-                log_to_sheet_col(COL_DECI, trade_log_text)
-                log_to_file(f"✅ 주문 성공 ({side}) | 당일 매매 횟수: {TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES} | 현재 포지션 설정: {LIVE_CONFIG['CURRENT_POSITION']}")
+                # 매수/매도 메시지 출력
+                log_to_all (COL_DECI, trade_log_text)
+
+                log_msg = (f"✅ 주문 성공 ({side}) | 당일 매매 횟수: {TODAY_TRADE_COUNT}/{MAX_DAILY_TRADES} | 현재 포지션 설정: {LIVE_CONFIG['CURRENT_POSITION']}")
+                log_to_all (COL_SUMM, log_msg)
 
                 return True
             
             else:
                 msg = res_json.get("msg1", "오류 메시지 없음")
-                log_to_file(f"❌ [주문 실패] {res_json.get('rt_cd')} | {msg}")
-                log_to_sheet_col(COL_SUMM, f"❌ [주문 실패] {res_json.get('rt_cd')} | {msg}")
-                
+                log_msg = (f"❌ [주문 실패] {res_json.get('rt_cd')} | {msg}")
+                log_to_all (COL_SUMM, log_msg)
+
                 # 증권사 거부/실패 시 카운터 복구
                 TODAY_TRADE_COUNT -= 1
                 return False
                 
         except Exception as e:
-            log_to_file(f"❌ [주문 API 호출 예외 발생]: {e}")
+            log_msg =(f"❌ [주문 API 호출 예외 발생]: {e}")
+            log_to_all (COL_SUMM, log_msg)
+
             TODAY_TRADE_COUNT -= 1  # 예외 발생 시 카운터 복구
             return False
 
@@ -1030,8 +1102,8 @@ def check_market_time_guards(now, is_initialized_today, df_lev, df_inv):
 def check_market_closing_clear(current_time_str, is_market_closing_cleared):
     """장 마감 전 동시호가 강제 청산"""
     if current_time_str == "1520":
-        log_to_file("⏱️ [장 마감 타임가드] 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.")
-        send_telegram_message("⏱️ <b>[장 마감 타임가드]</b> 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.")
+        log_msg = ("⏱️ [장 마감 타임가드] 동시호가 진입 전 당일 포지션 전량 청산을 시작합니다.")
+        log_to_all (COL_SUMM, log_msg)
 
     if "1528" <= current_time_str < "1530" and not is_market_closing_cleared:
         total_eval, cash, holdings = account_balance()
@@ -1043,7 +1115,9 @@ def check_market_closing_clear(current_time_str, is_market_closing_cleared):
                     old_cash = cash
                     if execute_order(target_ticker, "SELL", qty_to_sell):
                         total_eval, cash, holdings = wait_for_cash(old_cash)
-                        send_telegram_message(f"⭕ <b>장마감 강제 청산 완료:</b> {pname} {qty_to_sell}주 매도 완료")
+                        log_msg=(f"⭕ <b>장마감 강제 청산 완료:</b> {pname} {qty_to_sell}주 매도 완료")
+                        log_to_all (COL_SUMM, log_msg)
+
         return True
     return is_market_closing_cleared
 
@@ -1077,16 +1151,16 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
     # 🎯 [핵심 철벽 방어막] 최종 결정된 방향이 NEUTRAL이면 매매 로직 진입 전에 즉시 종료!
     if final_direction in ["NEUTRAL", "NONE", "", None]:
         LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-        msg = "ℹ️ [관망 유지] 현재 신호가 NEUTRAL이므로 매매를 스킵합니다."
-        log_to_file(msg)
-        log_to_sheet_col(COL_SUMM, msg)
+        log_msg= "ℹ️ [관망 유지] 현재 신호가 NEUTRAL이므로 매매를 SKIP 합니다."
+        log_to_all (COL_SUMM, log_msg)
+
         return
 
     # -------------------------------------------------------------
     # 2. 공통 포지션 / 패턴 / 가격 변수 세팅
     # -------------------------------------------------------------
-    current_position = str(LIVE_CONFIG.get("CURRENT_POSITION", "NEUTRAL")).strip().upper() 
-    detected_pattern = str(LIVE_CONFIG.get("PATTERN_DETECTED", "NEUTRAL")).strip().upper()
+    current_position = str(LIVE_CONFIG.get("CURRENT_POSITION", "NONE")).strip().upper() 
+    detected_pattern = str(LIVE_CONFIG.get("PATTERN_DETECTED", "NONE")).strip().upper()
     pattern_completion = int(safe_float(LIVE_CONFIG.get("PATTERN_COMPLETION", 0)))
 
     close_col = next((col for col in ['close', 'Close', '종가', 'stck_prpr'] if col in df_lev.columns), None)
@@ -1116,32 +1190,32 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
     # [제어 1] 이상 고변동성 장세
     if current_quant_state == "HIGH_VOLATILITY":
         if LIVE_CONFIG.get("LAST_LOG_STATE") != "HIGH_VOLATILITY":
-            msg = "🚨 [HIGH_VOLATILITY 경보] 이상 고변동성 장세! 진입 차단."
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = "🚨 [HIGH_VOLATILITY 경보] 이상 고변동성 장세! 진입 차단."
+            log_to_all (COL_SUMM, log_msg)
+
             LIVE_CONFIG["LAST_LOG_STATE"] = "HIGH_VOLATILITY"
 
     # [제어 2] 차트 패턴 경보 (헤드앤숄더 / 더블탑)
     elif detected_pattern in ["HEAD_AND_SHOULDERS", "DOUBLE_TOP"] and pattern_completion >= 80:
         if current_position == "BULLISH":
-            msg = f"🚨 [차트 패턴 경보] {detected_pattern} ({pattern_completion}% 완성) -> 레버리지 매도 및 인버스(BEARISH) 스위칭!"
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"🚨 [차트 패턴 경보] {detected_pattern} ({pattern_completion}% 완성) -> 레버리지 매도 및 인버스(BEARISH) 스위칭!"
+            log_to_all (COL_SUMM, log_msg)
+
             LIVE_CONFIG["CURRENT_POSITION"] = "BEARISH"
             execute_decision("BEARISH")
         else:
             if LIVE_CONFIG.get("LAST_LOG_STATE") != f"PATTERN_{detected_pattern}":
-                msg = f"🚨 [차트 패턴 경보] {detected_pattern} 감지 -> 현재({current_position}). 신규 매수 차단."
-                log_to_file(msg)
-                log_to_sheet_col(COL_SUMM, msg)
+                log_msg = f"🚨 [차트 패턴 경보] {detected_pattern} 감지 -> 현재({current_position}). 신규 매수 차단."
+                log_to_all (COL_SUMM, log_msg)
+
                 LIVE_CONFIG["LAST_LOG_STATE"] = f"PATTERN_{detected_pattern}"
 
     # [제어 3] 차트 패턴 신호 (역헤드앤숄더 / 더블바텀)
     elif detected_pattern in ["INVERSE_HS", "DOUBLE_BOTTOM"] and pattern_completion >= 80:
         if not is_falling_trend and current_position != "BULLISH":
-            msg = f"📈 [차트 패턴 신호] {detected_pattern} ({pattern_completion}% 완성) -> 레버리지(BULLISH) 스위칭 집행!"
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"📈 [차트 패턴 신호] {detected_pattern} ({pattern_completion}% 완성) -> 레버리지(BULLISH) 스위칭 집행!"
+            log_to_all (COL_SUMM, log_msg)
+
             LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH"
             execute_decision("BULLISH")
 
@@ -1149,9 +1223,9 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
     elif is_support_broken:
         action = "BEARISH" if (final_direction == "BEARISH" or current_quant_state in ["WEAK_DOWN", "STRONG_DOWN"]) else "NEUTRAL"
         if action in ["BULLISH", "BEARISH"] and current_position != action:
-            msg = f"💥 [라인 붕괴] 포지션 스위칭({action}) 집행."
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"💥 [라인 붕괴] 포지션 스위칭({action}) 집행."
+            log_to_all (COL_SUMM, log_msg)
+
             LIVE_CONFIG["CURRENT_POSITION"] = action
             execute_decision(action)
         else:
@@ -1160,9 +1234,9 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
     # [제어 5] 확신도 부족
     elif final_confidence < 75:
         if LIVE_CONFIG.get("LAST_LOG_STATE") != "LOW_CONFIDENCE":
-            msg = f"⚠️ [확신도 부족] {final_confidence:.1f}% < 75%. 포지션({current_position}) 유지."
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"⚠️ [확신도 부족] {final_confidence:.1f}% < 75%. 포지션({current_position}) 유지."
+            log_to_all (COL_SUMM, log_msg)
+
             LIVE_CONFIG["LAST_LOG_STATE"] = "LOW_CONFIDENCE"
 
     # [제어 6] 일반 스위칭 판단 (BULLISH / BEARISH 전용)
@@ -1171,32 +1245,30 @@ def evaluate_pattern_and_trade_strategy(df_lev, current_quant_state):
 
         # 1) 무포지션/관망 상태에서 최초 신규 진입인 경우
         if curr_pos in ["NONE", "CASH", "NEUTRAL", ""] and final_direction in ["BULLISH", "BEARISH"]:
-            msg = f"🔵 [신규진입] 포지션({final_direction}) 설정"
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"🔵 [신규진입] 포지션({final_direction}) 설정"
+            log_to_all (COL_SUMM, log_msg)
+
             LIVE_CONFIG["CURRENT_POSITION"] = final_direction
             execute_decision(final_direction)
 
         # 2) 실질적인 스위칭 신호 (BULLISH <-> BEARISH 교차 전환만 집행)
         elif (curr_pos == "BULLISH" and final_direction == "BEARISH") or \
              (curr_pos == "BEARISH" and final_direction == "BULLISH"):
-            msg = f"🟠 [스위칭] 포지션({curr_pos} -> {final_direction}) 전환"
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"🟠 [스위칭] 포지션({curr_pos} -> {final_direction}) 전환"
+            log_to_all (COL_SUMM, log_msg)
+            
             LIVE_CONFIG["CURRENT_POSITION"] = final_direction
             execute_decision(final_direction)
 
         # 3) 이미 동일한 포지션을 유지 중인 경우
         elif final_direction == curr_pos:
-            msg = f"🟢 [포지션 유지] 디렉션 동일 ({final_direction})"
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"🟢 [포지션 유지] 디렉션 동일 ({final_direction})"
+            log_to_all (COL_SUMM, log_msg)
 
         # 4) 예외 방어 조건
         else:
-            msg = f"⚪ [상태 유지] 현재:{curr_pos} | 목표:{final_direction}"
-            log_to_file(msg)
-            log_to_sheet_col(COL_SUMM, msg)
+            log_msg = f"⚪ [상태 유지] 현재:{curr_pos} | 목표:{final_direction}"
+            log_to_all (COL_SUMM, log_msg)
 
 # -----------------------------------------------------------------
 # 4. 차트 & 프리 마켓 노티피케이션 발송
@@ -1224,12 +1296,13 @@ def check_and_send_pre_market_notification():
             
             # 1. 텔레그램 발송 (사용 중인 텔레그램 전송 함수명으로 확인 필요)
             try:
-                send_telegram_message(msg)  # 👈 기존 프로젝트의 텔레그램 전송 함수명
+                log_to_all (COL_SUMM, msg)
             except Exception as e:
                 log_to_file(f"❌ 텔레그램 알림 실패: {e}")
 
             # 2. 파일 로그 및 구글 시트 동기화
-            log_to_sheet_col(COL_SUMM,f"📢 {msg}")
+            log_msg = (f"📢 {msg}")
+            log_to_all (COL_SUMM, log_msg)
 
             # 해당 '분' 발송 완료 처리 (1분에 1번만 발송)
             last_pre_market_notified_minute = now.minute
@@ -1304,7 +1377,8 @@ def data_thread():
             try:
                 update_market_analysis()
             except Exception as ma_err:
-                log_to_file(f"⚠️ [update_market_analysis 실행 에러]: {ma_err}")
+                log_msg = (f"⚠️ [update_market_analysis 실행 에러]: {ma_err}")
+                log_to_all (COL_SUMM, log_msg)
 
             # 4. Master Quant 계산 및 LLM 백그라운드 호출 판단
             if df_lev is None or df_lev.empty:
@@ -1407,11 +1481,11 @@ def run_stop_loss_engine(df_lev, df_inv):
             df_target = df_lev
             current_price = float(df_target['stck_prpr'].iloc[-1]) if (df_target is not None and not df_target.empty) else holding_info["cprice"]
             
-            log_to_file(f"🎯 [Zone 익절] 최고점 영역(IS_HIGHEST_ZONE) 도달 -> {pname} 안전 청산")
             old_cash = cash
             if execute_order(KOR_LEV, "SELL", qty):
-                send_telegram_message(f"🎯 <b>[최고점 Zone 도달]</b> {pname} 천장 영역 진입 -> 안전 익절 청산 (NEUTRAL)")
-                log_to_sheet_col(COL_SUMM, f"🎯 [Zone 익절] {pname} 최고점 영역 도달 청산")
+                log_msg = (f"🎯 <b>[최고점 Zone 도달]</b> {pname} 천장 영역 진입 -> 안전 익절 청산 (NEUTRAL)")
+                log_to_all (COL_SUMM, log_msg)
+
                 LAST_SIGNAL_TIME = datetime.now()
                 log_trade_event_to_db(KOR_LEV, "SELL", qty, current_price, "HIGHEST_ZONE_CLEAR")
                 state["PEAK_RETURN"].pop(KOR_LEV, None)
@@ -1436,8 +1510,10 @@ def run_stop_loss_engine(df_lev, df_inv):
             log_to_file(f"🎯 [Zone 익절] 최저점 영역(IS_LOWEST_ZONE) 도달 -> {pname} 안전 청산")
             old_cash = cash
             if execute_order(KOR_INV, "SELL", qty):
-                send_telegram_message(f"🎯 <b>[최저점 Zone 도달]</b> {pname} 바닥 영역 진입 -> 안전 익절 청산 (NEUTRAL)")
-                log_to_sheet_col(COL_SUMM, f"🎯 [Zone 익절] {pname} 최저점 영역 도달 청산")
+
+                log_msg = (f"🎯 <b>[최저점 Zone 도달]</b> {pname} 바닥 영역 진입 -> 안전 익절 청산 (NEUTRAL)")
+                log_to_all (COL_SUMM, log_msg)
+
                 LAST_SIGNAL_TIME = datetime.now()
                 log_trade_event_to_db(KOR_INV, "SELL", qty, current_price, "LOWEST_ZONE_CLEAR")
                 state["PEAK_RETURN"].pop(KOR_INV, None)
@@ -1467,8 +1543,10 @@ def run_stop_loss_engine(df_lev, df_inv):
                         if ret >= TARGET_PROFIT_PCT:
                             pname = holdings[ticker].get('pname', ticker)
                             if execute_order(ticker, 'SELL', holdings[ticker]['qty']):
-                                send_telegram_message(f"🎯 <b>[목표 익절]</b> {pname} 목표 수익 도달 ({ret * 100:.2f}%) -> 즉시 청산")
-                                log_to_sheet_col(COL_SUMM, f"🎯 [익절] {pname} {ret * 100:.2f}% 수익 청산")
+
+                                log_msg = (f"🎯 <b>[목표 익절]</b> {pname} 목표 수익 도달 ({ret * 100:.2f}%) -> 즉시 청산")
+                                log_to_all (COL_SUMM, log_msg)
+
                                 LAST_SIGNAL_TIME = datetime.now()
                                 log_trade_event_to_db(ticker, "SELL", holdings[ticker]['qty'], current_price, "TARGET_PROFIT_CLEAR")
                                 state["PEAK_RETURN"].pop(ticker, None)
@@ -1511,8 +1589,9 @@ def run_stop_loss_engine(df_lev, df_inv):
             if ticker not in state["PEAK_RETURN"]:
                 state["PEAK_RETURN"][ticker] = max(0.0, current_return)
                 state_changed = True
-                log_to_file(f"ℹ️[PEAK NEW] {holding_info['pname']}({ticker}) 최초 등록: {current_return:.2f}%")
-                log_to_sheet_col(COL_SUMM, f"ℹ️[PEAK NEW] {holding_info['pname']}({ticker}) 최초 등록: {current_return:.2f}%")
+
+                log_msg = (f"ℹ️[PEAK NEW] {holding_info['pname']}({ticker}) 최초 등록: {current_return:.2f}%")
+                log_to_all (COL_SUMM, log_msg)
 
             peak_return = max(0.0, state["PEAK_RETURN"].get(ticker, 0.0))
 
@@ -1520,8 +1599,9 @@ def run_stop_loss_engine(df_lev, df_inv):
                 state["PEAK_RETURN"][ticker] = current_return
                 peak_return = current_return
                 state_changed = True
-                log_to_file(f"ℹ️[PEAK UPDATE] {holding_info['pname']}({ticker}) 최고수익률 경신: {peak_return:.2f}%")
-                log_to_sheet_col(COL_SUMM, f"ℹ️[PEAK UPDATE] {holding_info['pname']}({ticker}) 최고수익률 경신: {peak_return:.2f}%")
+
+                log_msg = (f"ℹ️[PEAK UPDATE] {holding_info['pname']}({ticker}) 최고수익률 경신: {peak_return:.2f}%")
+                log_to_all (COL_SUMM, log_msg)
 
             # -----------------------------------------------------------------
             # 🚨 [보호 로직 1] 트레일링 스탑
@@ -1538,13 +1618,14 @@ def run_stop_loss_engine(df_lev, df_inv):
                     state_changed = True
                     log_trade_event_to_db(ticker, "SELL", qty, current_price, f"TRAILING_STOP(Peak:{peak_return:.2f}%, Cur:{current_return:.2f}%)")
 
-                    send_telegram_message(
+                    log_msg = (
                         f"🟢 <b>트레일링 스탑</b>\n"
                         f"종목 : {holding_info['pname']}\n"
                         f"최고수익률 : {peak_return:.2f}%\n"
                         f"현재수익률 : {current_return:.2f}%"
                     )
-                    log_to_sheet_col(COL_SUMM, f"🟢 트레일링 스탑 | 종목 : {holding_info['pname']} | 최고:{peak_return:.2f}% | 현재:{current_return:.2f}%")
+                    log_to_all (COL_SUMM, log_msg)
+
                     break
 
             # -----------------------------------------------------------------
@@ -1604,8 +1685,7 @@ def run_stop_loss_engine(df_lev, df_inv):
                 f"목표 손절가: {target_stop_price:,}원\n"
                 f"손절 방식: {final_stop_th:.2f}%, 방식: {stop_reason_tag}"
             )
-            log_to_file(log_msg)
-            log_to_sheet_col(COL_SUMM, log_msg)
+            log_to_all (COL_SUMM, log_msg)
 
             # -----------------------------------------------------------------
             # 💥 [손절 집행]
@@ -1627,13 +1707,15 @@ def run_stop_loss_engine(df_lev, df_inv):
                         TRADING_SHUTDOWN_TODAY = shutdown_msg
                         trading_shutdown_flag = True
                         state["TRADING_SHUTDOWN_TODAY"] = shutdown_msg
-                        log_to_file(f"🛑 [위험 관리] {shutdown_msg} -> 금일 신규 매매를 전면 중단합니다.")
+
+                        log_msg = (f"🛑 [위험 관리] {shutdown_msg} -> 금일 신규 매매를 전면 중단합니다.")
+                        log_to_all (COL_SUMM, log_msg)
 
                     total_eval, cash, holdings = wait_for_cash(old_cash)
                     log_trade_event_to_db(ticker, "SELL", qty, current_price, f"STOP_LOSS({stop_reason_tag}, 기준:{final_stop_th:.2f}%, 현재:{current_return:.2f}%)")
 
-                    # 텔레그램 알림
-                    send_telegram_message(
+                    # 시트/로그 기록
+                    log_msg = (
                         f"🔴 <b>손절 청산 발동 ({stop_reason_tag})</b>\n"
                         f"종목 : {holding_info['pname']}\n"
                         f"적용 손절선 : {final_stop_th:.4f}%\n"
@@ -1642,11 +1724,15 @@ def run_stop_loss_engine(df_lev, df_inv):
                         (f"\n다음 진입 시 손절 버퍼 +0.25% 추가 적용" if TODAY_LOSS_COUNT < 3 else "") +
                         (f"\n🚨 <b>3회 손절로 인해 오늘 매매를 중단합니다!</b>" if TODAY_LOSS_COUNT >= 3 else "")
                     )
+                    log_to_all (COL_SUMM, log_msg)
+
                     break
 
         if state_changed:
             save_trading_state(state)
-            log_to_file(f"[SAVE] PEAK={state['PEAK_RETURN']}")
+
+            log_msg = (f"[SAVE] PEAK={state['PEAK_RETURN']}")
+            log_to_all (COL_SUMM, log_msg)
 
     except Exception as e:
         log_to_file(f"❌ [실시간 감시 엔진 내부 오류]: {e}")
@@ -1842,6 +1928,12 @@ def sync_config_to_trading_sheet():
             LIVE_CONFIG.get("IS_LOWEST_ZONE", 0),
             LIVE_CONFIG.get("IS_HIGHEST_ZONE", 0),
 
+            LIVE_CONFIG.get("DECISION", ""),
+            LIVE_CONFIG.get("SUMMARY", ""),
+
+            LIVE_CONFIG.get("SIGNAL", ""),
+            LIVE_CONFIG.get("REASON", ""),
+
         ]
         
         # TRADING 시트의 2행(헤더 바로 아래)에 SETTING 상태 기록
@@ -1849,7 +1941,7 @@ def sync_config_to_trading_sheet():
         log_to_file("✅ [SETTING → TRADING] 설정값 동기화 완료")
         
     except Exception as e:
-        log_to_file(f"ℹ️ [SETTING → TRADING 동기화 실패]: {e}")
+        log_to_file(f"❌ [SETTING → TRADING 동기화 실패]: {e}")
 
 # ==============================================================================
 # 🔍 'SETTING' 탭 설정 매개변수 로더
@@ -1913,7 +2005,10 @@ def load_config_from_google_sheet():
         else:
             LIVE_CONFIG['HARD_STOP_PERCENT'] = 2.0
 
+        LIVE_CONFIG['SUMMARY'] = "SETTING --> TRADING 싱크 완료."
+
         log_to_file("✅ [SETTING 탭] 사용자 최우선 설정값 로드 및 동기화 완료")
+        #
         sync_config_to_trading_sheet()
     except Exception as e:
         log_to_file(f"❌ [SETTING 탭 로드 실패]: {e}")
@@ -1991,7 +2086,7 @@ def sync_df_to_google_sheet(df):
             log_to_file(traceback.format_exc())
             break
 # ==============================================================================
-# 제미나이 지원 함수
+# 지원 함수
 # fetch_and_prepare_sheet_data_kor
 # ==============================================================================
 def fetch_and_prepare_sheet_data_kor():
@@ -2033,13 +2128,13 @@ def send_telegram_message(msg):
 # 🧠 제미나이 마켓 분석 전략 엔진
 # safe_get_last
 # ==============================================================================
-def safe_get_last(val, default=0.0):
-    """Series/DataFrame이면 마지막 값을, 이미 단일 숫자(float 등)면 그대로 반환"""
-    if val is None:
-        return default
-    if hasattr(val, 'iloc'):
-        return val.iloc[-1] if len(val) > 0 else default
-    return val  # 이미 float, int, numpy.float64인 경우 그대로 반환
+# def safe_get_last(val, default=0.0):
+#     """Series/DataFrame이면 마지막 값을, 이미 단일 숫자(float 등)면 그대로 반환"""
+#     if val is None:
+#         return default
+#     if hasattr(val, 'iloc'):
+#         return val.iloc[-1] if len(val) > 0 else default
+#     return val  # 이미 float, int, numpy.float64인 경우 그대로 반환
 
 def log_observation():
     """
@@ -2061,19 +2156,19 @@ def log_observation():
 # ==========================================
 # 1. Hull Suite 연산용 보조 함수
 # ==========================================
-def calculate_wma(series, length):
-    """가중 이동평균(WMA) 계산"""
-    weights = np.arange(1, length + 1)
-    return series.rolling(length).apply(lambda w: np.dot(w, weights) / weights.sum(), raw=True)
+# def calculate_wma(series, length):
+#     """가중 이동평균(WMA) 계산"""
+#     weights = np.arange(1, length + 1)
+#     return series.rolling(length).apply(lambda w: np.dot(w, weights) / weights.sum(), raw=True)
 
-def calculate_hma(series, length):
-    """Hull Moving Average (HMA) 계산"""
-    half_length = int(length / 2)
-    sqrt_length = int(np.sqrt(length))
-    wma_half = calculate_wma(series, half_length)
-    wma_full = calculate_wma(series, length)
-    diff = 2 * wma_half - wma_full
-    return calculate_wma(diff, sqrt_length)
+# def calculate_hma(series, length):
+#     """Hull Moving Average (HMA) 계산"""
+#     half_length = int(length / 2)
+#     sqrt_length = int(np.sqrt(length))
+#     wma_half = calculate_wma(series, half_length)
+#     wma_full = calculate_wma(series, length)
+#     diff = 2 * wma_half - wma_full
+#     return calculate_wma(diff, sqrt_length)
 
 ###############################################################################################################
 def safe_float(val, default=0.0):
@@ -2083,29 +2178,28 @@ def safe_float(val, default=0.0):
     except (ValueError, TypeError):
         return default
 ###############################################################################################################
-def update_live_config(state, direction, confidence, support, resistance, is_lowest, is_highest, reason, summary, pattern, completion, risk):
+def update_live_config(state, direction, support, resistance, is_lowest, is_highest, reason, summary, pattern, completion, risk):
     global LIVE_CONFIG
     
-    # 1. LIVE_CONFIG 딕셔너리 갱신 (기존 코드 유지)
-    LIVE_CONFIG['MARKET_STATE'] = state
-    LIVE_CONFIG['TREND_DIRECTION'] = direction
-    LIVE_CONFIG['CONFIDENCE_SCORE'] = confidence
-    LIVE_CONFIG['SUPPORT_PCT'] = support        # <-- 이 값이 H열에 들어갈 지지선
-    LIVE_CONFIG['RESISTANCE_PCT'] = resistance  # <-- 이 값이 I열에 들어갈 저항선
-    LIVE_CONFIG['IS_LOWEST_ZONE'] = is_lowest   # <-- 이 값이 J열에 들어갈 최저점 여부
-    LIVE_CONFIG['IS_HIGHEST_ZONE'] = is_highest # <-- 이 값이 K열에 들어갈 최고점 여부
+    # 1. LIVE_CONFIG 딕셔너리 갱신
+    LIVE_CONFIG['QUANT_MARKET_STATE'] = state
+    LIVE_CONFIG['QUANT_TREND_DIRECTION'] = direction
+    LIVE_CONFIG['SUPPORT_PCT'] = support
+    LIVE_CONFIG['RESISTANCE_PCT'] = resistance
+    LIVE_CONFIG['IS_LOWEST_ZONE'] = is_lowest
+    LIVE_CONFIG['IS_HIGHEST_ZONE'] = is_highest
     LIVE_CONFIG['REASON'] = reason
-    LIVE_CONFIG['AI_SUMMARY'] = summary
+    LIVE_CONFIG['SUMMARY'] = summary
     LIVE_CONFIG['PATTERN_DETECTED'] = pattern
     LIVE_CONFIG['PATTERN_COMPLETION'] = completion
     LIVE_CONFIG['RISK_LEVEL'] = risk
 
-    # 2. 📊 구글 시트
-    # H, I, J, K 열 실시간 업데이트 로직 추가 (x)
-    # K, L, M, N 열 시트로 변경 (o)
+    # 2. 📊 구글 시트 비동기 업데이트 함수
     def _update_sheet_indicators():
         try:
             import json, gspread
+            import datetime as dt_module
+            
             sa_path = globals().get('SERVICE_ACCOUNT') or globals().get('SERVICE_ACCOUNT_FILE') or globals().get('SERVICE_ACCOUNT_PATH')
             cfg_path = globals().get('CONFIG_PATH', 'config.json')
             
@@ -2128,20 +2222,51 @@ def update_live_config(state, direction, confidence, support, resistance, is_low
             
             sheet = client.open_by_key(spreadsheet_id).worksheet("TRADING")
 
-            # H(8): SUPPORT_PCT, I(9): RESISTANCE_PCT, J(10): IS_LOWEST_ZONE, K(11): IS_HIGHEST_ZONE
-            # 2행(가장 최근 데이터 줄)에 업데이트
-            sheet.update_cell(2, 8+3, str(support))
-            sheet.update_cell(2, 9+3, str(resistance))
-            sheet.update_cell(2, 10+3, str(is_lowest))
-            sheet.update_cell(2, 11+3, str(is_highest))
+            # -------------------------------------------------------------
+            # 🎯 config_row 변수 구성 (시트 2행에 삽입할 열 순서대로 지정)
+            # A열부터 N열까지의 데이터 구조 예시
+            # -------------------------------------------------------------
+            now_str = dt_module.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            
+            # K, L, M, N열 (인덱스 11, 12, 13, 14 위치)에 지표 삽입
+            config_row = [
+                now_str,        # A열: 시간
+                state,          # B열: MARKET_STATE
+                direction,      # C열: TREND_DIRECTION
+                # confidence,     # D열: CONFIDENCE_SCORE
+                
+                "",             # d열: (빈칸 또는 기타)
+                "",             # e열: (빈칸 또는 기타)
+                "",             # f열: (빈칸 또는 기타)
+                "",             # g열: (빈칸 또는 기타)
+
+                pattern,        # E열: PATTERN_DETECTED
+                completion,     # F열: PATTERN_COMPLETION
+                risk,           # G열: RISK_LEVEL
+
+                str(support),   # K열: SUPPORT_PCT (8+3)
+                str(resistance),# L열: RESISTANCE_PCT (9+3)
+                str(is_lowest), # M열: IS_LOWEST_ZONE (10+3)
+                str(is_highest), # N열: IS_HIGHEST_ZONE (11+3)
+
+                "",         # H열: REASON
+                summary,        # I열: SUMMARY
+                "",             # J열: (빈칸 또는 기타)\
+                reason,         # H열: REASON
+            ]
+
+            # 📌 2행 위치에 새 줄 삽입
+            sheet.insert_row(config_row, 2, value_input_option='USER_ENTERED')
 
         except Exception as sheet_err:
-            log_to_file(f"⚠️ [시황 업데이트 중 시트 H~K열 기록 실패]: {sheet_err}")
+            if 'log_to_file' in globals():
+                log_to_file(f"⚠️ [시황 업데이트 중 시트 기록 실패]: {sheet_err}")
 
     # 스레드를 통해 비동기로 시트 업데이트 (프로그램 지연 방지)
     import threading
     t = threading.Thread(target=_update_sheet_indicators, daemon=True)
     t.start()
+
 ###############################################################################################################
 def calculate_zone_bounds(df, window=20, threshold=0.05):
     """
@@ -2224,7 +2349,6 @@ def update_market_analysis():
     update_live_config(
         state=q_state,
         direction=q_dir,
-        confidence=100.0,
         support=calc_sup,
         resistance=calc_res,
         is_lowest=q_lowest,
@@ -2239,69 +2363,73 @@ def update_market_analysis():
     log_to_file("✅ [시황분석 완료] LIVE_CONFIG 동기화 완료")
     return True
 
-def sync_user_settings():
-    """SETTING 시트에서 손절/익절/트레일링 수치를 읽어 LIVE_CONFIG에 동기화합니다."""
-    global spreadsheet, LIVE_CONFIG, BASELINE_CONFIG
-    if spreadsheet is None:
-        return
+# def sync_user_settings():
+#     """SETTING 시트에서 손절/익절/트레일링 수치를 읽어 LIVE_CONFIG에 동기화합니다."""
+#     global spreadsheet, LIVE_CONFIG, BASELINE_CONFIG
+#     if spreadsheet is None:
+#         return
 
-    try:
-        worksheet = spreadsheet.worksheet("SETTING")
-        all_values = worksheet.get_all_values()
-        if len(all_values) >= 2:
-            headers = [str(h).strip() for h in all_values[0]]
-            values = [str(v).strip() for v in all_values[1]]
-            sheet_dict = dict(zip(headers, values))
+#     try:
+#         worksheet = spreadsheet.worksheet("SETTING")
+#         all_values = worksheet.get_all_values()
+#         if len(all_values) >= 2:
+#             headers = [str(h).strip() for h in all_values[0]]
+#             values = [str(v).strip() for v in all_values[1]]
+#             sheet_dict = dict(zip(headers, values))
 
-            LIVE_CONFIG['TRAILING_START_PERCENT'] = safe_float(sheet_dict.get("TRAILING_START_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_START_PERCENT", 3.0))
-            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = safe_float(sheet_dict.get("TRAILING_STOP_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_STOP_PERCENT", 0.5))
-            LIVE_CONFIG['HARD_STOP_PERCENT'] = safe_float(sheet_dict.get("HARD_STOP_PERCENT"), BASELINE_CONFIG.get("AI_HARD_STOP_PERCENT", 2.0))
-            LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = safe_float(sheet_dict.get("TARGET_PROFIT_PERCENT"), BASELINE_CONFIG.get("AI_TARGET_PROFIT_PERCENT", 9.0))
-    except Exception as sheet_err:
-        log_to_file(f"⚠️ [SETTING 시트 읽기 실패]: {sheet_err}")
+#             LIVE_CONFIG['TRAILING_START_PERCENT'] = safe_float(sheet_dict.get("TRAILING_START_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_START_PERCENT", 3.0))
+#             LIVE_CONFIG['TRAILING_STOP_PERCENT'] = safe_float(sheet_dict.get("TRAILING_STOP_PERCENT"), BASELINE_CONFIG.get("AI_TRAILING_STOP_PERCENT", 0.5))
+#             LIVE_CONFIG['HARD_STOP_PERCENT'] = safe_float(sheet_dict.get("HARD_STOP_PERCENT"), BASELINE_CONFIG.get("AI_HARD_STOP_PERCENT", 2.0))
+#             LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = safe_float(sheet_dict.get("TARGET_PROFIT_PERCENT"), BASELINE_CONFIG.get("AI_TARGET_PROFIT_PERCENT", 9.0))
+#     except Exception as sheet_err:
+#         log_to_file(f"⚠️ [SETTING 시트 읽기 실패]: {sheet_err}")
 
 # ==============================================================================
 # 🔍 record_trading_log
 # """현재 LIVE_CONFIG 상태를 구글 시트 TRADING 탭에 한 줄 기록합니다."""
 # ==============================================================================
-def record_trading_log():
-    """현재 LIVE_CONFIG 상태를 구글 시트 TRADING 탭에 한 줄 기록합니다."""
-    global spreadsheet, LIVE_CONFIG
-    if spreadsheet is None:
-        return
+# def record_trading_log():
+#     """현재 LIVE_CONFIG 상태를 구글 시트 TRADING 탭에 한 줄 기록합니다."""
+#     global spreadsheet, LIVE_CONFIG
+#     if spreadsheet is None:
+#         return
 
-    try:
-        trading_sheet = spreadsheet.worksheet("TRADING")
-        KST = timezone(timedelta(hours=9))
-        now_str = datetime.now(timezone.utc).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
+#     try:
+#         trading_sheet = spreadsheet.worksheet("TRADING")
+#         KST = timezone(timedelta(hours=9))
+#         now_str = datetime.now(timezone.utc).astimezone(KST).strftime("%Y-%m-%d %H:%M:%S")
 
-        row_data = [
-            now_str,
-            LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
-            LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
+#         row_data = [
+#             now_str,
+#             LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
+#             LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
 
-            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 9.0),
+#             LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 9.0),
 
-            LIVE_CONFIG.get("TRAILING_START_PERCENT", 3.0),
-            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.5),
-            LIVE_CONFIG.get("HARD_STOP_PERCENT", 2.0),
+#             LIVE_CONFIG.get("TRAILING_START_PERCENT", 3.0),
+#             LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.5),
+#             LIVE_CONFIG.get("HARD_STOP_PERCENT", 2.0),
 
-            LIVE_CONFIG.get("PATTERN_DETECTED", "NEUTRAL"),
-            LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
-            LIVE_CONFIG.get("RISK_LEVEL", "LOW"),
+#             LIVE_CONFIG.get("PATTERN_DETECTED", "NEUTRAL"),
+#             LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
+#             LIVE_CONFIG.get("RISK_LEVEL", "LOW"),
 
-            LIVE_CONFIG.get("SUPPORT_PCT", 0.0),
-            LIVE_CONFIG.get("RESISTANCE_PCT", 0.0),
-            LIVE_CONFIG.get("IS_LOWEST_ZONE", False),
-            LIVE_CONFIG.get("IS_HIGHEST_ZONE", False),
+#             LIVE_CONFIG.get("SUPPORT_PCT", 0.0),
+#             LIVE_CONFIG.get("RESISTANCE_PCT", 0.0),
+#             LIVE_CONFIG.get("IS_LOWEST_ZONE", False),
+#             LIVE_CONFIG.get("IS_HIGHEST_ZONE", False),
 
-            LIVE_CONFIG.get("REASON", ""),
-            LIVE_CONFIG.get("AI_SUMMARY", "")
-        ]
+#             LIVE_CONFIG.get("DECISION", ""),
+#             LIVE_CONFIG.get("SUMMARY", ""),
 
-        trading_sheet.insert_row(row_data, 2)
-    except Exception as e:
-        log_to_file(f"⚠️ [구글 시트 기록 실패]: {e}")        
+#             LIVE_CONFIG.get("SIGNAL", ""),
+#             LIVE_CONFIG.get("REASON", ""),
+
+#         ]
+
+#         trading_sheet.insert_row(row_data, 2)
+#     except Exception as e:
+#         log_to_file(f"⚠️ [구글 시트 기록 실패]: {e}")        
 
 # ==============================================================================
 # 🔍 한국투자증권 국내주식 당일 분봉 조회
@@ -2608,7 +2736,7 @@ def telegram_thread():
                     log_to_file("ℹ️ [명령어 수신] 사용자에 의해 시스템 전체 강제 동결")
                     send_telegram_message("🔴<b>WaveEngine 가동을 동결했습니다.</b> (데이터 수집 및 주문 전면 차단)")
                     
-                elif text == "/sell":
+                elif text == "/sell" or text == "/s":
                     send_telegram_message("⚡ <b>보유 포지션 긴급 전량 청산(매도) 프로세스를 개시합니다...</b>")
                     try:
                         # 1. 현재 실시간 계좌 잔고 및 보유 종목 조회
@@ -2641,12 +2769,8 @@ def telegram_thread():
                         # 💡 [순위 3] 사용자가 원해서 전량 매도했으므로 재진입 방지 강제 락 작동
                         # MANUAL_CLEAR_LOCK = True
                         LIVE_CONFIG.update({
-                            # 'AI_MARKET_STATE': 'RANGE',          
-                            # 'AI_TREND_DIRECTION': 'NEUTRAL',
-                            # 'CONFIDENCE_SCORE': 75.0,
                             'QUANT_MARKET_STATE': 'RANGE',          
                             'QUANT_TREND_DIRECTION': 'NEUTRAL',
-
                             'SUMMARY': '⚡ 사용자에 의한 수동 전량 청산 완료 후 대기 상태'
                         })
 
@@ -2672,10 +2796,10 @@ def telegram_thread():
                     target_type = parts[1].lower().strip()
                     
                     # 3. 입력값 매핑 및 오타 처리 버퍼링
-                    if target_type in ["levrage", "lev", "leverage"]:
+                    if target_type in ["levrage", "lev", "leverage","l"]:
                         target_ticker = KOR_LEV
                         stock_name = "KODEX 레버리지"
-                    elif target_type in ["inverse", "inv"]:
+                    elif target_type in ["inverse", "inv","i"]:
                         target_ticker = KOR_INV
                         stock_name = "KODEX 인버스"
                     else:
@@ -2687,15 +2811,22 @@ def telegram_thread():
                     total_eval, cash, holdings = account_balance(force=True)
                     #
                     qty_to_buy = get_buy_possible_qty(target_ticker, current_price=0)
-                    log_to_file(f"📌 매수가능수량 확인 종목={target_ticker} | 수량={qty_to_buy}")
-                    log_to_sheet_col(COL_SUMM,f"📌 매수가능수량 확인 종목={target_ticker} | 수량={qty_to_buy}")
 
+                    log_msg = (f"📌 매수가능수량 확인 종목={target_ticker} | 수량={qty_to_buy}")
+                    send_telegram_message(log_msg)
+                    log_to_file(log_msg)
+                    log_to_sheet_col(COL_SUMM, log_msg)
+                    
                     if qty_to_buy <= 0:
-                        send_telegram_message(f"❌ <b>매수 실패:</b> {stock_name}의 매수 가능 수량이 0주입니다. (새로 입금된 예수금 없음)")
+
+                        log_msg = (f"❌ <b>매수 실패:</b> {stock_name}의 매수 가능 수량이 0주입니다. (새로 입금된 예수금 없음)")
+                        send_telegram_message(log_msg)
+
                         continue
 
-                    send_telegram_message(f"🛒 <b>[수동 수혈 매수 개시]:</b> {stock_name} {qty_to_buy}주 시장가 주문을 즉시 집행합니다.")
-                    
+                    log_msg = (f"🛒 <b>[수동 수혈 매수 개시]:</b> {stock_name} {qty_to_buy}주 시장가 주문을 즉시 집행합니다.")
+                    send_telegram_message(log_msg)
+
                     # 5. 주문 실행 및 평단가 추적 피크 리턴 리셋
                     success = execute_order(target_ticker, "BUY", qty=qty_to_buy)
                     if success:
@@ -2708,50 +2839,53 @@ def telegram_thread():
                             state["ENTRY_COUNT"][target_ticker] = max(0, state["ENTRY_COUNT"][target_ticker] - 1)
                         # 로컬에 감시용 상태 변수 실시간 저장    
                         save_trading_state(state)
-                        send_telegram_message(f"ℹ️ <b>수동 진입 완료:</b> {stock_name} {qty_to_buy}주 추가 물량 확보 성공.")
-                        log_to_sheet_col(COL_SUMM,f"ℹ️ 수동 진입 완료: {stock_name} {qty_to_buy}주 추가 물량 확보 성공.")
+
+                        log_msg = (f"ℹ️ 수동 진입 완료: {stock_name} {qty_to_buy}주 추가 물량 확보 성공.")
+                        send_telegram_message(log_msg)
+                        log_to_file(log_msg)
+                        log_to_sheet_col(COL_SUMM, log_msg)
                     else:
                         send_telegram_message(f"❌ <b>오류:</b> {stock_name} 주문 집행 중 증권사 모듈 에러가 발생했습니다.")
 
         except: time.sleep(5)
         time.sleep(0.5)
 
-def sync_account_position():
-    """재시작 시 실제 계좌 잔고를 조회하여 LIVE_CONFIG의 포지션 상태를 복원"""
-    try:
-        # 강제로 최신 계좌 잔고 조회 (force=True)
-        total_eval, cash, holdings = account_balance(force=True)
+# def sync_account_position():
+#     """재시작 시 실제 계좌 잔고를 조회하여 LIVE_CONFIG의 포지션 상태를 복원"""
+#     try:
+#         # 강제로 최신 계좌 잔고 조회 (force=True)
+#         total_eval, cash, holdings = account_balance(force=True)
         
-        has_leverage = False
-        has_inverse = False
+#         has_leverage = False
+#         has_inverse = False
 
-        # 보유 종목(holdings) 순회 확인
-        # (holdings 내부 키 이름이 'pdno' 또는 'code', 수량이 'hldg_qty' 또는 'qty' 등일 수 있으니 확인 필요)
-        for item in holdings:
-            code = item.get('pdno') or item.get('code') or item.get('symbol', '')
-            qty = int(safe_float(item.get('hldg_qty') or item.get('qty', 0)))
+#         # 보유 종목(holdings) 순회 확인
+#         # (holdings 내부 키 이름이 'pdno' 또는 'code', 수량이 'hldg_qty' 또는 'qty' 등일 수 있으니 확인 필요)
+#         for item in holdings:
+#             code = item.get('pdno') or item.get('code') or item.get('symbol', '')
+#             qty = int(safe_float(item.get('hldg_qty') or item.get('qty', 0)))
             
-            if qty > 0:
-                # 069500: KODEX 200 (또는 레버리지 종목코드)
-                if code in ["069500", "122630"]:  
-                    has_leverage = True
-                # 인버스 종목코드 (필요시 추가)
-                elif code in ["114800", "252670"]: 
-                    has_inverse = True
+#             if qty > 0:
+#                 # 069500: KODEX 200 (또는 레버리지 종목코드)
+#                 if code in ["069500", "122630"]:  
+#                     has_leverage = True
+#                 # 인버스 종목코드 (필요시 추가)
+#                 elif code in ["114800", "252670"]: 
+#                     has_inverse = True
 
-        if has_leverage:
-            LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH"
-        elif has_inverse:
-            LIVE_CONFIG["CURRENT_POSITION"] = "BEARISH"
-        else:
-            LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+#         if has_leverage:
+#             LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH"
+#         elif has_inverse:
+#             LIVE_CONFIG["CURRENT_POSITION"] = "BEARISH"
+#         else:
+#             LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
 
-        log_to_file(f"🔄 [계좌 동기화 완료] 현재 포지션: {LIVE_CONFIG['CURRENT_POSITION']} (레버리지:{has_leverage}, 인버스:{has_inverse})")
+#         log_to_file(f"🔄 [계좌 동기화 완료] 현재 포지션: {LIVE_CONFIG['CURRENT_POSITION']} (레버리지:{has_leverage}, 인버스:{has_inverse})")
         
-    except Exception as e:
-        log_to_file(f"⚠️ [계좌 동기화 실패] {e}")
-        # 실패 시 기본값 안전하게 NEUTRAL 유지
-        LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+#     except Exception as e:
+#         log_to_file(f"⚠️ [계좌 동기화 실패] {e}")
+#         # 실패 시 기본값 안전하게 NEUTRAL 유지
+#         LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
 
 
 # ==============================================================================
