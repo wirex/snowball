@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py
 #
-VERSION = "v23.1.0-init Quant version - working version"
+VERSION = "v23.1.2-init Quant version - working version"
 import os
 import sys
 import time
@@ -46,13 +46,10 @@ SERVICE_ACCOUNT = os.path.join(SYS_DIR, 'service_account.json')
 DB_PATH = os.path.join(SYS_DIR, 'trading_history.db')
 #--------------------------------------------------------------------
 # 디버깅/테스트용 (True면 장외·주말에도 강제 실행)
-FORCE_RUN_OUTSIDE_MARKET = True   # ← 테스트할 때만 True, 실전에서는 False
-# FORCE_RUN_OUTSIDE_MARKET = False   # ← 테스트할 때만 True, 실전에서는 False
+FORCE_RUN_OUTSIDE_MARKET = False   # ← 테스트할 때만 True, 실전에서는 False
+# FORCE_RUN_OUTSIDE_MARKET = True   # ← 테스트할 때만 True, 실전에서는 False
 
 TODAY_TRADE_COUNT = 0   # 당일 실행된 매매 횟수 카운터
-# 동적 TARGET_PROFIT_PERCENT . True 인 경우, 삼성전자 - KODEX 한 만큼이 타겟 프로핏이 됨.
-DYNAMIC_TARGET_PROFIT_PERCENT = False
-
 #--------------------------------------------------------------------
 KOR_LEV = "069500"              # 매매 타겟: KODEX 200 
 KOR_INV = "114800"              # 매매 타겟: KODEX 인버스
@@ -96,9 +93,9 @@ LIVE_CONFIG = {
     # 3종.. 손실 로스 하는 파라메터들..
     "TARGET_PROFIT_PERCENT": 10.0,
     #
-    "TRAILING_START_PERCENT": 0.5,   # 트레일링 스탑 발동 기준 수익률 (%)
-    "TRAILING_STOP_PERCENT": 0.1,    # 고점 대비 허용할 하락 폭 (%)
-    "HARD_STOP_PERCENT": 0.5,       # 진입가 대비 무조건 청산할 하드 손절 라인 (%)
+    "TRAILING_START_PERCENT": 1.0,   # 트레일링 스탑 발동 기준 수익률 (%)
+    "TRAILING_STOP_PERCENT": 0.5,    # 고점 대비 허용할 하락 폭 (%)
+    "HARD_STOP_PERCENT": 1.0,       # 진입가 대비 무조건 청산할 하드 손절 라인 (%)
         
     # "":0,
     # "":0,
@@ -201,6 +198,8 @@ def init_db():
 
 def log_minute_bar_to_db(ticker, df):
     """최신 분봉 1건을 중복 없이 DB에 저장"""
+    return  # 👈 이 줄을 추가하면 아래 DB 저장 로직을 실행하지 않고 바로 종료됩니다.
+
     if df is None or df.empty: return
     try:
         latest = df.iloc[-1]
@@ -612,7 +611,12 @@ def log_to_sheet_col(col, trade_log_text):
             # 💡 대괄호 대신 .get()을 사용하여 키가 없더라도 에러 없이 기본값을 사용하도록 방어합니다.
             new_row_data[1] = LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE") 
             new_row_data[2] = LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL")          
-            
+
+            new_row_data[3] = LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 10.0)          
+            new_row_data[4] = LIVE_CONFIG.get("TRAILING_START_PERCENT", 1.0)          
+            new_row_data[5] = LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.5)          
+            new_row_data[6] = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0)    
+
             # 지정한 타겟 열에만 로그 메시지 입력
             new_row_data[target_col_idx - 1] = str(log_msg)
 
@@ -877,7 +881,7 @@ def execute_order(ticker, side, qty):
 # =============================================================================
 def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFrame:
     """
-    ATR, ADX, Slope, R2, BB Width 등 6단계 장세 판단에 필요한 지표 계산
+    ATR, ADX, Slope, R2, BB Width, MA20, MA60, Vol_Ratio 지표 계산
     """
     df = df.copy()
     
@@ -885,17 +889,20 @@ def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFr
     close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df.columns), None)
     high_col = next((col for col in ['high', 'High', '고가', 'HIGH', 'stck_hgpr'] if col in df.columns), close_col)
     low_col = next((col for col in ['low', 'Low', '저가', 'LOW', 'stck_lwpr'] if col in df.columns), close_col)
+    volume_col = next((col for col in ['cntg_vol','volume', 'Volume', '거래량', 'VOLUME', 'acml_vol'] if col in df.columns), None)
     
     if not close_col:
         return df
 
     # ------------------------------------------------------------------
-    # 🔒 [수정] 수치형(Numeric) 변환 및 예외 처리 (문자열/쉼표 제거)
+    # 🔒 수치형(Numeric) 변환 및 예외 처리 (문자열/쉼표 제거)
     # ------------------------------------------------------------------
-    price_cols = list({close_col, high_col, low_col})  # 중복 제거된 컬럼 리스트
+    price_cols = list({close_col, high_col, low_col})
+    if volume_col:
+        price_cols.append(volume_col)
+
     for col in price_cols:
         if col in df.columns:
-            # str로 변환 후 콤마 제거, pd.to_numeric으로 float 변환 (변환 실패시 이전 값으로 채움)
             df[col] = pd.to_numeric(
                 df[col].astype(str).str.replace(',', '').str.strip(), 
                 errors='coerce'
@@ -925,13 +932,39 @@ def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFr
     dx = (abs(plus_di - minus_di) / di_sum) * 100
     df['ADX'] = dx.rolling(window=period).mean().fillna(0)
 
-    # 3) Bollinger Band Width
-    ma20 = df[close_col].rolling(window=20).mean()
-    std20 = df[close_col].rolling(window=20).std()
-    df['BB_Width'] = ((ma20 + (std20 * 2)) - (ma20 - (std20 * 2))) / ma20 * 100
+    # 3) 이동평균선(MA20, MA60) 및 Bollinger Band Width
+    # df['MA20'] = df[close_col].rolling(window=20).mean()
+    # df['MA60'] = df[close_col].rolling(window=60).mean()
+    # 수정: 반응 속도를 올리기 위해 단기(5), 장기(20) 또는 (3, 10) 등으로 축소
+    df['MA20'] = df[close_col].rolling(window=5).mean()    # 20 -> 5 (또는 3)
+    df['MA60'] = df[close_col].rolling(window=20).mean()   # 60 -> 20 (또는 10)
+    
+    # std20 = df[close_col].rolling(window=20).std()
+    # df['BB_Width'] = ((df['MA20'] + (std20 * 2)) - (df['MA20'] - (std20 * 2))) / df['MA20'] * 100
+    # 볼린저밴드 및 거래량 기준선도 변경된 단기 이평(5)에 맞춤
+    std5 = df[close_col].rolling(window=5).std()
+    df['BB_Width'] = ((df['MA20'] + (std5 * 2)) - (df['MA20'] - (std5 * 2))) / df['MA20'] * 100
 
-    # 4) Linear Regression (Slope & R2) - 최근 12개 1분봉 기준
-    window = 12
+    # 4) 💡 [추가] 거래량 비율 (20분 평균 거래량 대비 현재 거래량 %)
+    # if volume_col:
+    #     vol_ma20 = df[volume_col].rolling(window=20).mean().replace(0, np.nan)
+    #     df['Vol_Ratio'] = (df[volume_col] / vol_ma20) * 100
+    # else:
+    #     df['Vol_Ratio'] = 100.0  # 거래량 컬럼이 없을 때 통과용 기본값
+    # 4) 거래량 비율 기준선도 20 -> 5로 단축
+    if volume_col:
+        vol_ma5 = df[volume_col].rolling(window=5).mean().replace(0, np.nan)
+        df['Vol_Ratio'] = (df[volume_col] / vol_ma5) * 100
+    else:
+        df['Vol_Ratio'] = 100.0
+
+    # 5) Linear Regression (Slope & R2) - 최근 12개 1분봉 기준
+    # window = 12
+    # 5) 추세 기울기(Slope) 계산 캔들 개수 단축
+    # 기존: 12개 봉 (12분)
+    # 수정: 5~6개 봉으로 단축하면 기울기 변화 감지가 훨씬 빨라집니다.
+    window = 6  # 12 -> 6 으로 변경
+
     slopes = [0.0] * len(df)
     r2_scores = [0.0] * len(df)
     
@@ -950,52 +983,120 @@ def calculate_market_indicators(df: pd.DataFrame, period: int = 14) -> pd.DataFr
 
 # =============================================================================
 
-def detect_market_state(df: pd.DataFrame) -> str:
+def detect_market_state(df: pd.DataFrame) -> dict:
     """
-    최신 데이터를 기반으로 장세를 6가지 상태 중 하나로 정확히 판별
-    (HIGH_VOLATILITY, STRONG_UP, STRONG_DOWN, WEAK_UP, WEAK_DOWN, RANGE)
+    [고도화] 이평선 정/역배열 + 최근 3봉 평균 필터링 + 거래량 분출 조건 결합
     """
-    if len(df) < 20:
-        return "RANGE"
+    default_config = {
+        "state": "RANGE",
+        "trail_start": 1.0,
+        "trail_stop": 0.5,
+        "hard_stop": -1.0
+    }
+
+    # 최소 60개 분봉 데이터 확보 필요 (60분 이동평균선 계산용)
+    if len(df) < 60:
+        return default_config
 
     df_ind = calculate_market_indicators(df)
+    
+    # 최근 3개 캔들의 평균 지표 사용 (노이즈 방지)
+    recent_3 = df_ind.tail(3)
+    
+    adx = recent_3['ADX'].mean()
+    atr_ratio = recent_3['ATR_Ratio'].mean()
+    slope = recent_3['Slope'].mean()
+    r2 = recent_3['R2'].mean()
+    vol_ratio = recent_3.get('Vol_Ratio', pd.Series([100.0])).mean()  # 💡 거래량 비율 (3봉 평균)
+    
+    # 마지막 캔들 기준 가격 및 이동평균선
     latest = df_ind.iloc[-1]
-    
-    adx = latest.get('ADX', 0)
-    atr_ratio = latest.get('ATR_Ratio', 0)
-    slope = latest.get('Slope', 0)
-    r2 = latest.get('R2', 0)
-    
-    # Threshold 가이드라인 (1분봉 스케일 기준)
-    ATR_HIGH_THRESHOLD = 0.8   # 변동성이 가격 대비 0.8% 초과 시 고변동성 위험
-    ADX_STRONG = 25.0          # 강한 추세 임계점
-    ADX_WEAK = 18.0            # 약한 추세 임계점
-    R2_THRESHOLD = 0.50        # 추세 직선 적합도
-    SLOPE_THRESHOLD = 0.04     # 기울기 (%)
+    close = latest.get('stck_prpr', latest.get('close', 0))
+    ma20 = latest.get('MA20', close)
+    ma60 = latest.get('MA60', close)
 
-    # 1. 고변동성 위기 장세 (신규 매수 제어)
+    # 이평선 정배열/역배열 여부 (추세 검증용)
+    is_bullish_ma = (close > ma20) and (ma20 >= ma60)
+    is_bearish_ma = (close < ma20) and (ma20 <= ma60)
+
+    # 임계값 설정
+    ATR_HIGH_THRESHOLD = 1.2
+    ADX_STRONG = 22.0
+    ADX_WEAK = 15.0
+    R2_THRESHOLD = 0.45
+    SLOPE_THRESHOLD = 0.04
+    VOL_THRESHOLD = 120.0  # 💡 평소(20분 평균) 거래량 대비 120% 이상일 때만 강한 추세 인정
+
+    # 1. 고변동성 위기 장세
     if atr_ratio >= ATR_HIGH_THRESHOLD:
-        return "HIGH_VOLATILITY"
+        return {
+            "state": "HIGH_VOLATILITY",
+            # "trail_start": 1.5,
+            # "trail_stop": 1.0,
+            # "hard_stop": -2.0
+             "trail_start": 0.7,
+             "trail_stop": 0.3,
+             "hard_stop": -0.7
+         }
 
-    # 2. 강한 상승 추세
-    if adx >= ADX_STRONG and r2 >= R2_THRESHOLD and slope > SLOPE_THRESHOLD:
-        return "STRONG_UP"
+    # 2. 강한 상승 추세 (지표 + 정배열 + 거래량 분출 조건 필수)
+    if adx >= ADX_STRONG and r2 >= R2_THRESHOLD and slope > SLOPE_THRESHOLD and is_bullish_ma and vol_ratio >= VOL_THRESHOLD:
+        return {
+            "state": "STRONG_UP",
+            # "trail_start": 1.5,  # 🔥 공격적 추세 추적
+            # "trail_stop": 0.6,
+            # "hard_stop": -1.4
+            "trail_start": 0.7,
+            "trail_stop": 0.3,
+            "hard_stop": -0.7
+        }
 
-    # 3. 강한 하락 추세
-    if adx >= ADX_STRONG and r2 >= R2_THRESHOLD and slope < -SLOPE_THRESHOLD:
-        return "STRONG_DOWN"
+    # 3. 강한 하락 추세 (지표 + 역배열 + 투매 거래량 분출 조건 필수)
+    if adx >= ADX_STRONG and r2 >= R2_THRESHOLD and slope < -SLOPE_THRESHOLD and is_bearish_ma and vol_ratio >= VOL_THRESHOLD:
+        return {
+            "state": "STRONG_DOWN",
+            # "trail_start": 1.4,  # 🛡️ 빠른 익절 확정
+            # "trail_stop": 0.6,
+            # "hard_stop": -1.3
+            "trail_start": 0.7,
+            "trail_stop": 0.3,
+            "hard_stop": -0.7
+        }
 
     # 4. 완만한 상승
-    if slope > 0 and (ADX_WEAK <= adx < ADX_STRONG or r2 < R2_THRESHOLD):
-        return "WEAK_UP"
+    if slope > 0 and (ADX_WEAK <= adx < ADX_STRONG or r2 < R2_THRESHOLD or close > ma20):
+        return {
+            "state": "WEAK_UP",
+            # "trail_start": 0.8,
+            # "trail_stop": 0.3,
+            # "hard_stop": -1.0
+            "trail_start": 0.6,
+            "trail_stop": 0.3,
+            "hard_stop": -0.6
+        }
 
     # 5. 완만한 하락
-    if slope < 0 and (ADX_WEAK <= adx < ADX_STRONG or r2 < R2_THRESHOLD):
-        return "WEAK_DOWN"
+    if slope < 0 and (ADX_WEAK <= adx < ADX_STRONG or r2 < R2_THRESHOLD or close < ma20):
+        return {
+            "state": "WEAK_DOWN",
+            # "trail_start": 0.8,
+            # "trail_stop": 0.3,
+            # "hard_stop": -1.0
+            "trail_start": 0.6,
+            "trail_stop": 0.3,
+            "hard_stop": -0.6
+        }
 
     # 6. 횡보 장세
-    return "RANGE"
-
+    return {
+        "state": "RANGE",
+        # "trail_start": 0.9,
+        # "trail_stop": 0.4,
+        # "hard_stop": -1.0
+        "trail_start": 0.6,
+        "trail_stop": 0.3,
+        "hard_stop": -0.6
+    }
 
 # =============================================================================
 # 2. 🎛️ 6단계 장세별 퀀트 분석 엔진
@@ -1016,6 +1117,11 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     market_state = detect_market_state(df)
 
+    LIVE_CONFIG["QUANT_MARKET_STATE"] = market_state["state"]
+    LIVE_CONFIG["TRAILING_START_PERCENT"] = market_state["trail_start"]
+    LIVE_CONFIG["TRAILING_STOP_PERCENT"] = market_state["trail_stop"]
+    LIVE_CONFIG["HARD_STOP_PERCENT"] = abs(market_state["hard_stop"])  # 👈 하드스탑 반영
+
     close_col = next((col for col in ['close', 'Close', '종가', 'CLOSE', 'current', 'stck_prpr'] if col in df.columns), None)
     latest_close = df[close_col].iloc[-1] if close_col else 0
 
@@ -1029,19 +1135,19 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     is_highest = latest_close >= upper_band
 
     # 국면별 전략 및 매매 방향 지정
-    if market_state == "STRONG_UP":
+    if market_state["state"] == "STRONG_UP":
         signal = "BULLISH"
         reason = "강한 상승 추세: 레버리지 추세 추종"
-    elif market_state == "WEAK_UP":
+    elif market_state["state"] == "WEAK_UP":
         signal = "BULLISH" if latest_close >= ma20 else "NEUTRAL"
         reason = "완만한 상승: EMA/MA20 눌림목 매수 타점"
-    elif market_state == "STRONG_DOWN":
+    elif market_state["state"] == "STRONG_DOWN":
         signal = "BEARISH"
         reason = "강한 하락 추세: 인버스 스위칭 또는 현금화"
-    elif market_state == "WEAK_DOWN":
+    elif market_state["state"] == "WEAK_DOWN":
         signal = "NEUTRAL"
         reason = "완만한 하락: 신규 진입 자제 및 관망"
-    elif market_state == "HIGH_VOLATILITY":
+    elif market_state["state"] == "HIGH_VOLATILITY":
         signal = "NEUTRAL"
         reason = "고변동성 위험 감지: 신규 매수 차단 및 리스크 관리"
     else:  # RANGE
@@ -1056,11 +1162,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             reason = "박스권 중앙 관망"
 
     #
-    log_to_all (COL_SUMM,f"master_quant_engine\n>> QUANT_MARKET_STATE ={market_state}\n>> QUANT_TREND_DIRECTION={signal}")
+    log_to_all (COL_SUMM,f"master_quant_engine\n>> QUANT_MARKET_STATE ={market_state["state"]}\n>> QUANT_TREND_DIRECTION={signal}\nTRAILING_START_PERCENT={market_state["trail_start"]}\nTRAILING_STOP_PERCENT={market_state["trail_stop"]}\nHARD_STOP_PERCENT={market_state["hard_stop"]}")
     #
+    
+    LIVE_CONFIG["TRAILING_START_PERCENT"] = market_state["trail_start"]
+    LIVE_CONFIG["TRAILING_STOP_PERCENT"] = market_state["trail_stop"]
+    LIVE_CONFIG["HARD_STOP_PERCENT"] = abs(market_state["hard_stop"])  # 👈 하드스탑 반영
 
     return {
-        "QUANT_MARKET_STATE": market_state,        # 퀀트 자체 장세
+        "QUANT_MARKET_STATE": market_state["state"],        # 퀀트 자체 장세
         "QUANT_TREND_DIRECTION": signal,          # 퀀트 자체 방향성
         # "SIGNAL": signal,                         # 기존 레거시 호환용 (필요시)
         "IS_LOWEST_ZONE": is_lowest,
@@ -1156,10 +1266,10 @@ def check_market_time_guards(now, is_initialized_today, df_lev, df_inv):
         log_to_file("🌙 장외 시간 - 대기중(data_thread)")
         return "SLEEP_5M", False, df_lev, df_inv
 
-    # 장 초반 가드 (09:00 ~ 09:05)
+    # 장 초반 가드 (09:00 ~ 09:10)
     is_early_guard = dtime(9, 0) <= current_time < dtime(9, 5)
     if is_early_guard:
-        log_to_file("⏱️ [장 초반 가드] 시세 수집 및 차트 분석 중 (신규 주문은 09:05 이후 집행)")
+        log_to_file("⏱️ [장 초반 가드] 시세 수집 및 차트 분석 중 (신규 주문은 09:10 이후 집행)")
 
     return "PROCEED", False, df_lev, df_inv
 
@@ -1212,6 +1322,207 @@ def check_market_closing_clear(current_time_str, is_market_closing_cleared):
 # -----------------------------------------------------------------
 # 4. 차트 패턴 & 지지선 기반 매매 스위칭 제어
 # -----------------------------------------------------------------
+# def evaluate_strategy(df_lev, current_quant_state):
+#     """
+#     최종 매매 스위칭 및 리스크 제어 (Pure Quant 전용 - 퀀트 지표 실시간 연동 버전)
+#     """
+
+#     # 1. 퀀트 방향성 결정
+#     q_dir = str(LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL")).strip().upper()
+    
+#     if q_dir in ["UP", "BULL", "BUY", "BULLISH"]:
+#         final_direction = "BULLISH"
+#     elif q_dir in ["DOWN", "BEAR", "SELL", "BEARISH"]:
+#         final_direction = "BEARISH"
+#     else:
+#         final_direction = "NEUTRAL"
+
+#     # 지지 / 저항선 계산
+#     calc_sup, calc_res = calculate_support_resistance(df_lev) if 'calculate_support_resistance' in globals() else calculate_support_resistance_fallback(df_lev)
+#     support_price, resistance_price = float(calc_sup), float(calc_res)
+#     LIVE_CONFIG["SUPPORT_PRICE"], LIVE_CONFIG["RESISTANCE_PRICE"] = support_price, resistance_price
+
+#     # 2. 상태 변수 세팅
+#     current_position = str(LIVE_CONFIG.get("CURRENT_POSITION", "NONE")).strip().upper()
+#     close_col = next((col for col in ['close', 'Close', '종가', 'stck_prpr'] if col in df_lev.columns), None)
+#     current_close = float(df_lev[close_col].iloc[-1]) if close_col else 0.0
+
+#     # ====================================================================
+#     # 📊 [퀀트 지표 실시간 계산 및 LIVE_CONFIG 업데이트]
+#     # ====================================================================
+    
+#     # ① RISK_LEVEL 계산 (장세 및 변동성 기반 위험도 평가)
+#     state_upper = str(current_quant_state).strip().upper()
+#     if "HIGH_VOLATILITY" in state_upper:
+#         risk_level = "HIGH"
+#     elif "STRONG" in state_upper:
+#         risk_level = "MEDIUM"
+#     else:
+#         risk_level = "LOW"
+#     LIVE_CONFIG["RISK_LEVEL"] = risk_level
+
+#     # ② PATTERN_DETECTED & PATTERN_COMPLETION 계산 (지지/저항선 기반 국면 분석)
+#     pattern_detected = "NEUTRAL_ZONE"
+#     pattern_completion = 0.0
+
+#     if support_price > 0 and resistance_price > 0 and current_close > 0:
+#         total_range = resistance_price - support_price
+        
+#         if total_range > 0:
+#             price_position_pct = ((current_close - support_price) / total_range) * 100
+#             price_position_pct = max(0.0, min(100.0, price_position_pct))
+
+#             if current_close >= (resistance_price * 0.995):
+#                 pattern_detected = "RESISTANCE_TEST"
+#                 pattern_completion = 100.0
+#             elif current_close <= (support_price * 1.005):
+#                 pattern_detected = "SUPPORT_TEST"
+#                 pattern_completion = 100.0
+#             elif final_direction == "BULLISH":
+#                 pattern_detected = "BULLISH_CHANNEL_PROGRESS"
+#                 pattern_completion = round(price_position_pct, 1)
+#             elif final_direction == "BEARISH":
+#                 pattern_detected = "BEARISH_CHANNEL_PROGRESS"
+#                 pattern_completion = round(100.0 - price_position_pct, 1)
+#             else:
+#                 pattern_detected = "RANGE_CONSOLIDATION"
+#                 pattern_completion = round(price_position_pct, 1)
+
+#     LIVE_CONFIG["PATTERN_DETECTED"] = pattern_detected
+#     LIVE_CONFIG["PATTERN_COMPLETION"] = pattern_completion
+#     # ====================================================================
+
+#     # 🎯 [신규 추가] 최고점(HIGHEST) / 최저점(LOWEST) Zone 도달 여부 판별
+#     if support_price > 0 and resistance_price > 0 and current_close > 0:
+#         is_highest = current_close >= (resistance_price * 0.995)
+#         is_lowest = current_close <= (support_price * 1.005)
+        
+#         LIVE_CONFIG["IS_HIGHEST_ZONE"] = is_highest
+#         LIVE_CONFIG["IS_LOWEST_ZONE"] = is_lowest
+#     else:
+#         LIVE_CONFIG["IS_HIGHEST_ZONE"] = False
+#         LIVE_CONFIG["IS_LOWEST_ZONE"] = False
+
+#     # 3. 라인 붕괴 여부 계산
+#     is_support_broken = False
+#     if close_col and len(df_lev) >= 2:
+#         prev_close = float(df_lev[close_col].iloc[-2])
+#         if current_position == "BULLISH" and support_price > 0 and current_close < support_price and prev_close < support_price:
+#             is_support_broken = True
+#         elif current_position == "BEARISH" and resistance_price > 0 and current_close > resistance_price and prev_close > resistance_price:
+#             is_support_broken = True
+
+#     # 4. 매매 제어 분기
+#     # [제어 1] 고변동성 장세 진입 차단
+#     if current_quant_state == "HIGH_VOLATILITY":
+#         if LIVE_CONFIG.get("LAST_LOG_STATE") != "HIGH_VOLATILITY":
+#             log_to_all(COL_SUMM, f"🚨 [HIGH_VOLATILITY 경보] 이상 고변동성 장세! 진입 차단. (Risk: {risk_level})")
+#             LIVE_CONFIG["LAST_LOG_STATE"] = "HIGH_VOLATILITY"
+
+#     # [제어 2] 지지/저항 라인 붕괴 시 스위칭
+#     elif is_support_broken:
+#         action = "BEARISH" if (final_direction == "BEARISH" or current_quant_state in ["WEAK_DOWN", "STRONG_DOWN"]) else "NEUTRAL"
+#         if action in ["BULLISH", "BEARISH"] and current_position != action:
+#             log_to_all(COL_SUMM, f"💥 [라인 붕괴] 포지션 스위칭({action}) 집행. (Risk: {risk_level})")
+#             LIVE_CONFIG["CURRENT_POSITION"] = action
+#             execute_decision(action)
+#         else:
+#             LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+
+#     # [제어 3] 일반 스위칭 판단 (BULLISH <-> BEARISH) - 서서히 움직일 때는 2회, 급변 시 1회
+#     else:
+#         state_score_map = {
+#             "STRONG_UP": 3,
+#             "WEAK_UP": 2,
+#             "RANGE": 1,
+#             "WEAK_DOWN": 0,
+#             "STRONG_DOWN": -1,
+#             "HIGH_VOLATILITY": -99
+#         }
+        
+#         prev_quant_state = LIVE_CONFIG.get("PREV_QUANT_STATE", current_quant_state)
+        
+#         prev_score = state_score_map.get(str(prev_quant_state).upper(), 1)
+#         curr_score = state_score_map.get(state_upper, 1)
+#         is_sudden_jump = abs(curr_score - prev_score) >= 2
+        
+#         LIVE_CONFIG["PREV_QUANT_STATE"] = current_quant_state
+
+#         # 💡 서서히 움직일 때의 확인 횟수를 최대 2회로 단축 (고변동성 장세만 안전을 위해 2회 유지하되, 나머지는 2회 또는 1회로 간소화)
+#         if "HIGH_VOLATILITY" in state_upper:
+#             REQUIRED_STREAK = 2  # 기존 3회에서 2회로 단축
+#         elif "STRONG" in state_upper:
+#             REQUIRED_STREAK = 2  # 기존 3회에서 2회로 단축
+#         else:
+#             REQUIRED_STREAK = 2  # 일반/약한 장세도 모두 2회로 통일
+
+#         if current_position in ["NONE", "CASH", "NEUTRAL", ""] and final_direction in ["BULLISH", "BEARISH"]:
+#             log_to_all(COL_SUMM, f"🔵 [신규진입] 포지션({final_direction}) 설정 [Pattern: {pattern_detected}, Risk: {risk_level}]")
+#             LIVE_CONFIG["CURRENT_POSITION"] = final_direction
+#             execute_decision(final_direction)
+
+#         elif (current_position == "BULLISH" and final_direction == "BEARISH") or \
+#              (current_position == "BEARISH" and final_direction == "BULLISH"):
+             
+#             # 2단계 이상 급변 시에는 횟수 확인 없이 즉시(1회) 스위칭
+#             if is_sudden_jump:
+#                 log_to_sheet_col(COL_DECI, "⚡ [급변 스위칭 확정]")
+#                 log_to_all(COL_SUMM, f"⚡ [장세 급변 스위칭] {prev_quant_state} -> {current_quant_state} (2단계 이상 급변 감지) 대기 없이 즉시 스위칭 ({current_position} -> {final_direction})")
+#                 LIVE_CONFIG["CURRENT_POSITION"] = final_direction
+#                 LIVE_CONFIG["PENDING_STREAK"] = 0
+#                 execute_decision(final_direction)
+#             else:
+#                 # 서서히 움직일 때는 2회 연속 확인 후 스위칭
+#                 pending_dir = LIVE_CONFIG.get("PENDING_DIRECTION")
+#                 streak_count = LIVE_CONFIG.get("PENDING_STREAK", 0)
+                
+#                 if pending_dir == final_direction:
+#                     streak_count += 1
+#                 else:
+#                     LIVE_CONFIG["PENDING_DIRECTION"] = final_direction
+#                     streak_count = 1
+                    
+#                 LIVE_CONFIG["PENDING_STREAK"] = streak_count
+                
+#                 if streak_count >= REQUIRED_STREAK:
+#                     log_to_sheet_col(COL_DECI, "🔵 [패턴][스위칭 확정]")
+#                     log_to_all(COL_SUMM, f"🔵 [패턴][스위칭 확정] 장세[{current_quant_state}] 조건 충족 - {streak_count}회 연속 유지 ({current_position} -> {final_direction}) 전환 [Pattern Comp: {pattern_completion}%]")
+#                     LIVE_CONFIG["CURRENT_POSITION"] = final_direction
+#                     LIVE_CONFIG["PENDING_STREAK"] = 0
+#                     #################################
+#                     execute_decision(final_direction)
+#                 else:
+#                     log_to_all(COL_SUMM, f"⏳ [패턴][스위칭 대기] 장세[{current_quant_state}] 적용 중 (필요: {REQUIRED_STREAK}회) - 현재 연속성 확인 중 ({streak_count}/{REQUIRED_STREAK})")
+
+#         elif final_direction == current_position:
+#             LIVE_CONFIG["PENDING_STREAK"] = 0
+#             log_to_all(COL_SUMM, f"🟢 [패턴][포지션 유지] 디렉션 동일 ({final_direction})\n[Pattern: {pattern_detected} ({pattern_completion}%)]")
+
+#         else:
+#             LIVE_CONFIG["PENDING_STREAK"] = 0
+#             log_to_all(COL_SUMM, f"⚪ [패턴][상태 유지] 현재:{current_position} | 목표:{final_direction}")
+
+# evaluate_strategy 호출 전 df_lev 전처리 코드 추가
+def preprocess_df(df):
+    df = df.copy()
+    # 1. 한투 API 컬럼명을 표준 컬럼명으로 변경
+    rename_map = {
+        'stck_prpr': 'close',
+        'stck_oprc': 'open',
+        'stck_hgpr': 'high',
+        'stck_lwpr': 'low',
+        'cntg_vol': 'volume'
+    }
+    df.rename(columns=rename_map, inplace=True)
+    
+    # 2. 문자열(str) 형태의 수치 데이터를 float 타입으로 일괄 변환
+    num_cols = ['close', 'open', 'high', 'low', 'volume']
+    for col in num_cols:
+        if col in df.columns:
+            df[col] = df[col].astype(float)
+            
+    return df
+
 def evaluate_strategy(df_lev, current_quant_state):
     """
     최종 매매 스위칭 및 리스크 제어 (Pure Quant 전용 - 퀀트 지표 실시간 연동 버전)
@@ -1282,7 +1593,7 @@ def evaluate_strategy(df_lev, current_quant_state):
     LIVE_CONFIG["PATTERN_COMPLETION"] = pattern_completion
     # ====================================================================
 
-    # 🎯 [신규 추가] 최고점(HIGHEST) / 최저점(LOWEST) Zone 도달 여부 판별
+    # 🎯 최고점(HIGHEST) / 최저점(LOWEST) Zone 도달 여부 판별
     if support_price > 0 and resistance_price > 0 and current_close > 0:
         is_highest = current_close >= (resistance_price * 0.995)
         is_lowest = current_close <= (support_price * 1.005)
@@ -1319,75 +1630,52 @@ def evaluate_strategy(df_lev, current_quant_state):
         else:
             LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
 
-    # [제어 3] 일반 스위칭 판단 (BULLISH <-> BEARISH) - 서서히 움직일 때는 2회, 급변 시 1회
+    # [제어 3] 일반 매매 및 스위칭 판단 (즉시 1회 실행)
     else:
-        state_score_map = {
-            "STRONG_UP": 3,
-            "WEAK_UP": 2,
-            "RANGE": 1,
-            "WEAK_DOWN": 0,
-            "STRONG_DOWN": -1,
-            "HIGH_VOLATILITY": -99
-        }
-        
-        prev_quant_state = LIVE_CONFIG.get("PREV_QUANT_STATE", current_quant_state)
-        
-        prev_score = state_score_map.get(str(prev_quant_state).upper(), 1)
-        curr_score = state_score_map.get(state_upper, 1)
-        is_sudden_jump = abs(curr_score - prev_score) >= 2
-        
         LIVE_CONFIG["PREV_QUANT_STATE"] = current_quant_state
 
-        # 💡 서서히 움직일 때의 확인 횟수를 최대 2회로 단축 (고변동성 장세만 안전을 위해 2회 유지하되, 나머지는 2회 또는 1회로 간소화)
-        if "HIGH_VOLATILITY" in state_upper:
-            REQUIRED_STREAK = 2  # 기존 3회에서 2회로 단축
-        elif "STRONG" in state_upper:
-            REQUIRED_STREAK = 2  # 기존 3회에서 2회로 단축
-        else:
-            REQUIRED_STREAK = 2  # 일반/약한 장세도 모두 2회로 통일
-
+        # ① 신규 진입 (포지션이 없는 상태)
         if current_position in ["NONE", "CASH", "NEUTRAL", ""] and final_direction in ["BULLISH", "BEARISH"]:
             log_to_all(COL_SUMM, f"🔵 [신규진입] 포지션({final_direction}) 설정 [Pattern: {pattern_detected}, Risk: {risk_level}]")
             LIVE_CONFIG["CURRENT_POSITION"] = final_direction
+            LIVE_CONFIG["PENDING_STREAK"] = 0
             execute_decision(final_direction)
 
+        # ② 포지션 스위칭 (BULLISH <-> BEARISH 즉시 전환)
+        # elif (current_position == "BULLISH" and final_direction == "BEARISH") or \
+        #      (current_position == "BEARISH" and final_direction == "BULLISH"):
+            
+        #     log_to_sheet_col(COL_DECI, "⚡ [즉시 스위칭 확정]")
+        #     log_to_all(COL_SUMM, f"⚡ [포지션 즉시 스위칭] 신호 전환 감지 ({current_position} -> {final_direction}) 즉시 실행 [Pattern Comp: {pattern_completion}%]")
+            
+        #     LIVE_CONFIG["CURRENT_POSITION"] = final_direction
+        #     LIVE_CONFIG["PENDING_STREAK"] = 0
+        #     execute_decision(final_direction)
+
+        # ② 포지션 스위칭 (BULLISH <-> BEARISH 즉시 전환 및 NEUTRAL 청산)
         elif (current_position == "BULLISH" and final_direction == "BEARISH") or \
              (current_position == "BEARISH" and final_direction == "BULLISH"):
-             
-            # 2단계 이상 급변 시에는 횟수 확인 없이 즉시(1회) 스위칭
-            if is_sudden_jump:
-                log_to_sheet_col(COL_DECI, "⚡ [급변 스위칭 확정]")
-                log_to_all(COL_SUMM, f"⚡ [장세 급변 스위칭] {prev_quant_state} -> {current_quant_state} (2단계 이상 급변 감지) 대기 없이 즉시 스위칭 ({current_position} -> {final_direction})")
-                LIVE_CONFIG["CURRENT_POSITION"] = final_direction
-                LIVE_CONFIG["PENDING_STREAK"] = 0
-                execute_decision(final_direction)
-            else:
-                # 서서히 움직일 때는 2회 연속 확인 후 스위칭
-                pending_dir = LIVE_CONFIG.get("PENDING_DIRECTION")
-                streak_count = LIVE_CONFIG.get("PENDING_STREAK", 0)
-                
-                if pending_dir == final_direction:
-                    streak_count += 1
-                else:
-                    LIVE_CONFIG["PENDING_DIRECTION"] = final_direction
-                    streak_count = 1
-                    
-                LIVE_CONFIG["PENDING_STREAK"] = streak_count
-                
-                if streak_count >= REQUIRED_STREAK:
-                    log_to_sheet_col(COL_DECI, "🔵 [패턴][스위칭 확정]")
-                    log_to_all(COL_SUMM, f"🔵 [패턴][스위칭 확정] 장세[{current_quant_state}] 조건 충족 - {streak_count}회 연속 유지 ({current_position} -> {final_direction}) 전환 [Pattern Comp: {pattern_completion}%]")
-                    LIVE_CONFIG["CURRENT_POSITION"] = final_direction
-                    LIVE_CONFIG["PENDING_STREAK"] = 0
-                    #################################
-                    execute_decision(final_direction)
-                else:
-                    log_to_all(COL_SUMM, f"⏳ [패턴][스위칭 대기] 장세[{current_quant_state}] 적용 중 (필요: {REQUIRED_STREAK}회) - 현재 연속성 확인 중 ({streak_count}/{REQUIRED_STREAK})")
+            
+            log_to_sheet_col(COL_DECI, "⚡ [즉시 스위칭 확정]")
+            log_to_all(COL_SUMM, f"⚡ [포지션 즉시 스위칭] 신호 전환 감지 ({current_position} -> {final_direction}) 즉시 실행 [Pattern Comp: {pattern_completion}%]")
+            
+            LIVE_CONFIG["CURRENT_POSITION"] = final_direction
+            LIVE_CONFIG["PENDING_STREAK"] = 0
+            execute_decision(final_direction)
 
+        # 🆕 [추가] 목표 방향이 NEUTRAL로 바뀐 경우 기존 포지션 청산
+        elif final_direction == "NEUTRAL" and current_position in ["BULLISH", "BEARISH"]:
+            log_to_all(COL_SUMM, f"🧹 [포지션 청산] 방향성 중립(NEUTRAL) 전환에 따른 포지션 정리 ({current_position} -> NEUTRAL)")
+            LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+            LIVE_CONFIG["PENDING_STREAK"] = 0
+            execute_decision("NEUTRAL")  # 또는 청산 전용 함수/주문 호출
+
+        # ③ 포지션 유지
         elif final_direction == current_position:
             LIVE_CONFIG["PENDING_STREAK"] = 0
             log_to_all(COL_SUMM, f"🟢 [패턴][포지션 유지] 디렉션 동일 ({final_direction})\n[Pattern: {pattern_detected} ({pattern_completion}%)]")
 
+        # ④ 기타 상태 유지
         else:
             LIVE_CONFIG["PENDING_STREAK"] = 0
             log_to_all(COL_SUMM, f"⚪ [패턴][상태 유지] 현재:{current_position} | 목표:{final_direction}")
@@ -1469,7 +1757,7 @@ def check_and_reset_daily_state():
 # =============================================================================
 def data_thread():
     df_lev, df_inv = None, None
-    log_to_file("🤖 [데이터 수집 & 6단계 Smart LLM 스위칭 매매 엔진] 가동 시작")
+    log_to_file("🤖 [데이터 수집 & 스위칭 매매 엔진] 가동 시작")
     
     is_market_closing_cleared = False 
     is_initialized_today = False
@@ -1548,11 +1836,11 @@ def data_thread():
 
             #
             # 5. 장 초반 가드 시간 체크 (09:05 이전엔 매매만 보류)
-            # 장 초반 가드 (09:00 ~ 09:05) aka 0900 ~ 0905
+            # 장 초반 가드 (09:00 ~ 09:10) aka 0900 ~ 0905
             if dtime(9, 0) <= now.time() < dtime(9, 5):
                 time.sleep(60); continue
 
-            # 6. 계좌 포지션 실시간 동기화 (수정 완료)
+            # 6. 계좌 포지션 실시간 동기화 (수정 완료) 
             try:
                 now_time = time.time()
                 last_order_time = LIVE_CONFIG.get("LAST_ORDER_TIME", 0)
@@ -1582,6 +1870,7 @@ def data_thread():
 
             # 7. 매매 전략 및 패턴 대응 실행
             ########################################################################
+            df_lev = preprocess_df(df_lev)
             evaluate_strategy(df_lev, LIVE_CONFIG["QUANT_MARKET_STATE"])
             ########################################################################
 
@@ -1595,8 +1884,322 @@ def data_thread():
 # 🛡️ [통합] 초고속 실시간 익절/손절 & Zone 감시 엔진
 # 모든 파는 동작은 이 함수로 한다.(SELL)
 # =====================================================================
+
+# def run_stop_loss_engine(df_lev, df_inv):
+#     # 💡 [전역 변수] 당일 누적 손익 및 상태 변수
+#     global TODAY_LOSS_COUNT, TODAY_TOTAL_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, trading_shutdown_flag
+#     global LAST_SIGNAL_TIME, TODAY_NET_RETURN
+    
+#     try:
+#         # 🚨 [방어 코드 1] 잔고 조회 실패 시 안전 패스
+#         try:
+#             total_eval, cash, holdings = account_balance()
+#         except Exception as balance_err:
+#             log_to_file(f"❌ [한투 서버 통신 장애] 잔고 조회 실패 (3초 후 재시도): {balance_err}")
+#             return
+
+#         # 🚨 [방어 코드 2] 당일 매매 종료 조건 통지
+#         if TRADING_SHUTDOWN_TODAY and trading_shutdown_flag:
+#             send_telegram_message(f"🔔 당일 매매 종료 통지: {TRADING_SHUTDOWN_TODAY}")
+#             trading_shutdown_flag = False
+#             return
+
+#         if not holdings:
+#             return
+
+#         state = load_trading_state()
+#         state_changed = False
+
+#         # 💡 [상태 불러오기] 연속 손실, 총 누적 손실 및 당일 누적 수익률 상태 복원
+#         TODAY_LOSS_COUNT = state.get("TODAY_LOSS_COUNT", 0)
+#         TODAY_TOTAL_LOSS_COUNT = state.get("TODAY_TOTAL_LOSS_COUNT", 0)
+#         TRADING_SHUTDOWN_TODAY = state.get("TRADING_SHUTDOWN_TODAY", False)
+#         TODAY_NET_RETURN = state.get("TODAY_NET_RETURN", 0.0)
+
+#         if "PEAK_RETURN" not in state:
+#             state["PEAK_RETURN"] = {}
+#             state_changed = True
+
+#         # =====================================================================
+#         # 🎯 [0위: Zone 기반 익절/손절 청산] (HIGHEST_ZONE / LOWEST_ZONE)
+#         # =====================================================================
+#         is_lowest_zone = LIVE_CONFIG.get("IS_LOWEST_ZONE", False)
+#         is_highest_zone = LIVE_CONFIG.get("IS_HIGHEST_ZONE", False)
+
+#         # 레버리지 보유 중 최고점 영역(HIGHEST_ZONE) 도달 시 익절 청산
+#         if KOR_LEV in holdings and holdings[KOR_LEV]['qty'] > 0 and is_highest_zone:
+#             holding_info = holdings[KOR_LEV]
+#             pname = holding_info.get('pname', KOR_LEV)
+#             qty = holding_info['qty']
+#             df_target = df_lev
+#             current_price = float(df_target['stck_prpr'].iloc[-1]) if (df_target is not None and not df_target.empty) else holding_info["cprice"]
+            
+#             avg_price = float(holding_info.get('avg_price', 0))
+#             current_return = ((current_price - avg_price) / avg_price) * 100.0 if avg_price > 0 else 0.0
+            
+#             old_cash = cash
+#             if execute_order(KOR_LEV, "SELL", qty):
+#                 TODAY_NET_RETURN += current_return
+#                 state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
+
+#                 log_msg = f"🎯 [최고점 Zone 도달] {pname} 천장 영역 진입 -> 안전 익절 청산 (NEUTRAL)"
+#                 log_to_all(COL_SUMM, log_msg)
+
+#                 LAST_SIGNAL_TIME = datetime.now()
+#                 log_trade_event_to_db(KOR_LEV, "SELL", qty, current_price, "HIGHEST_ZONE_CLEAR")
+#                 state["PEAK_RETURN"].pop(KOR_LEV, None)
+
+#                 TODAY_LOSS_COUNT = 0
+#                 state["TODAY_LOSS_COUNT"] = 0
+
+#                 state_changed = True
+#                 save_trading_state(state)
+#                 total_eval, cash, holdings = wait_for_cash(old_cash)
+#                 return
+
+#         # 인버스 보유 중 최저점 영역(LOWEST_ZONE) 도달 시 익절 청산
+#         if KOR_INV in holdings and holdings[KOR_INV]['qty'] > 0 and is_lowest_zone:
+#             holding_info = holdings[KOR_INV]
+#             pname = holding_info.get('pname', KOR_INV)
+#             qty = holding_info['qty']
+#             df_target = df_inv
+#             current_price = float(df_target['stck_prpr'].iloc[-1]) if (df_target is not None and not df_target.empty) else holding_info["cprice"]
+
+#             avg_price = float(holding_info.get('avg_price', 0))
+#             current_return = ((current_price - avg_price) / avg_price) * 100.0 if avg_price > 0 else 0.0
+
+#             log_to_file(f"🎯 [Zone 익절] 최저점 영역(IS_LOWEST_ZONE) 도달 -> {pname} 안전 청산")
+#             old_cash = cash
+#             if execute_order(KOR_INV, "SELL", qty):
+#                 TODAY_NET_RETURN += current_return
+#                 state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
+
+#                 log_msg = f"🎯 [최저점 Zone 도달] {pname} 바닥 영역 진입 -> 안전 익절 청산 (NEUTRAL)"
+#                 log_to_all(COL_SUMM, log_msg)
+
+#                 LAST_SIGNAL_TIME = datetime.now()
+#                 log_trade_event_to_db(KOR_INV, "SELL", qty, current_price, "LOWEST_ZONE_CLEAR")
+#                 state["PEAK_RETURN"].pop(KOR_INV, None)
+
+#                 TODAY_LOSS_COUNT = 0
+#                 state["TODAY_LOSS_COUNT"] = 0
+
+#                 state_changed = True
+#                 save_trading_state(state)
+#                 total_eval, cash, holdings = wait_for_cash(old_cash)
+#                 return
+
+#         # =====================================================================
+#         # 🎯 [1위: 목표 익절] (TARGET_PROFIT_PERCENT) 체크 및 집행
+#         # =====================================================================
+#         default_profit_pct = float(LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 1.0))
+#         TARGET_PROFIT_PCT = default_profit_pct / 100.0
+
+#         for ticker, df_target in [(KOR_LEV, df_lev), (KOR_INV, df_inv)]:
+#             if ticker in holdings and holdings[ticker]['qty'] > 0:
+#                 if df_target is not None and not df_target.empty:
+#                     current_price = float(str(df_target['stck_prpr'].iloc[-1]).replace(",", ""))
+#                     avg_price = float(holdings[ticker].get('avg_price', 0))
+
+#                     if avg_price > 0:
+#                         ret = (current_price - avg_price) / avg_price
+#                         if ret >= TARGET_PROFIT_PCT:
+#                             pname = holdings[ticker].get('pname', ticker)
+#                             if execute_order(ticker, 'SELL', holdings[ticker]['qty']):
+#                                 current_return = ret * 100.0
+#                                 TODAY_NET_RETURN += current_return
+#                                 state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
+
+#                                 log_msg = f"🎯[목표 익절] {pname} 목표 수익 도달 ({ret * 100:.2f}%) -> 즉시 청산"
+#                                 log_to_all(COL_SUMM, log_msg)
+
+#                                 LAST_SIGNAL_TIME = datetime.now()
+#                                 log_trade_event_to_db(ticker, "SELL", holdings[ticker]['qty'], current_price, "TARGET_PROFIT_CLEAR")
+#                                 state["PEAK_RETURN"].pop(ticker, None)
+
+#                                 TODAY_LOSS_COUNT = 0
+#                                 state["TODAY_LOSS_COUNT"] = 0
+
+#                                 save_trading_state(state)
+#                                 total_eval, cash, holdings = wait_for_cash(cash)
+#                                 return
+
+#         # =====================================================================
+#         # 🛡️ [2위: 손절/보존 감시] (트레일링 스탑 / 하드 스탑)
+#         # =====================================================================
+#         from datetime import time as dtime
+
+#         current_time = datetime.now().time()
+#         is_early_market = dtime(9, 0, 0) <= current_time < dtime(9, 20, 0)
+#         EARLY_MARKET_BUFFER = 0.50 if is_early_market else 0.0
+
+#         for ticker in [KOR_LEV, KOR_INV]:
+#             if ticker not in holdings:
+#                 continue
+
+#             holding_info = holdings[ticker]
+#             qty = holding_info["qty"]
+#             pprice = holding_info["avg_price"]
+#             if pprice <= 0:
+#                 continue
+
+#             df_target = df_lev if ticker == KOR_LEV else df_inv
+#             current_price = float(df_target['stck_prpr'].iloc[-1]) if (df_target is not None and not df_target.empty) else holding_info["cprice"]
+#             current_return = ((current_price - pprice) / pprice) * 100.0
+
+#             if ticker not in state["PEAK_RETURN"]:
+#                 state["PEAK_RETURN"][ticker] = max(0.0, current_return)
+#                 state_changed = True
+#                 log_msg = f"ℹ️[PEAK NEW] {holding_info['pname']}({ticker}) 최초 등록: {current_return:.2f}%"
+#                 log_to_all(COL_SUMM, log_msg)
+
+#             peak_return = max(0.0, state["PEAK_RETURN"].get(ticker, 0.0))
+
+#             if current_return > peak_return:
+#                 state["PEAK_RETURN"][ticker] = current_return
+#                 peak_return = current_return
+#                 state_changed = True
+#                 log_msg = f"ℹ️[PEAK UPDATE] 최고수익률 경신: {peak_return:.2f}%"
+#                 log_to_all(COL_SUMM, log_msg)
+
+#             # -----------------------------------------------------------------
+#             # 🚨 [보호 로직 1] 트레일링 스탑 (동적 추세 스킵 조건 포함)
+#             # -----------------------------------------------------------------
+#             trail = float(LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1))
+#             trail_start = float(LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.5))
+
+#             if peak_return >= trail_start and current_return > 0 and current_return <= (peak_return - trail):
+                
+#                 # -------------------------------------------------------------
+#                 # 🚀 [추세 판단 스킵 로직] 기존 추세가 완벽히 유지되면 매도 보류
+#                 # -------------------------------------------------------------
+#                 engine_mode = LIVE_CONFIG.get("QUANT_MARKET_STATE", LIVE_CONFIG.get("MARKET_STATE", "RANGE"))
+                
+#                 is_strong_trend = False
+#                 if ticker == KOR_LEV and engine_mode in ["TREND", "STRONG_UP", "BULLISH"]:
+#                     is_strong_trend = True
+#                 elif ticker == KOR_INV and engine_mode in ["STRONG_DOWN", "BEARISH"]:
+#                     is_strong_trend = True
+
+#                 # 안전 캡: 최고점 대비 하락 폭이 설정된 허용치의 2배 이상 꺾이면 추세와 상관없이 강제 익절
+#                 is_drop_too_deep = current_return <= (peak_return - (trail * 2.0))
+
+#                 if is_strong_trend and not is_drop_too_deep:
+#                     log_msg = (
+#                         f"🛡️ [트레일링 스킵] {holding_info['pname']} 조건 달성(최고:{peak_return:.2f}%, 현재:{current_return:.2f}%)되었으나 "
+#                         f"추세({engine_mode}) 유지 중으로 홀딩합니다."
+#                     )
+#                     log_to_all(COL_SUMM, log_msg)
+#                     continue  # 매도 안 하고 다음 보유종목/루프로 스킵
+#                 # -------------------------------------------------------------
+
+#                 log_to_all(COL_DECI,f"🟢 트레일링 스탑 매도 완료{holding_info['pname']} 최고:{peak_return:.2f}% 현재:{current_return:.2f}% 허용={trail:.2f}%")
+#                 old_cash = cash
+#                 if execute_order(ticker, "SELL", qty):
+#                     TODAY_NET_RETURN += current_return
+#                     state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
+
+#                     total_eval, cash, holdings = wait_for_cash(old_cash)
+#                     state["PEAK_RETURN"].pop(ticker, None)
+#                     state_changed = True
+#                     log_trade_event_to_db(ticker, "SELL", qty, current_price, f"TRAILING_STOP(Peak:{peak_return:.2f}%, Cur:{current_return:.2f}%)")
+
+#                     log_msg = (
+#                         f"🟢 트레일링 스탑\n"
+#                         f"종목 : {holding_info['pname']}\n"
+#                         f"최고수익률 : {peak_return:.2f}%\n"
+#                         f"현재수익률 : {current_return:.2f}%"
+#                     )
+#                     log_to_all(COL_SUMM, log_msg)
+#                     break
+
+#             # -----------------------------------------------------------------
+#             # 📊 [보호 로직 2] 하드 스탑 (Fixed Hard Stop)
+#             # -----------------------------------------------------------------
+#             fixed_hard_stop_base = -abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0)))
+#             fixed_hard_stop = fixed_hard_stop_base - EARLY_MARKET_BUFFER
+#             final_stop_th = fixed_hard_stop
+
+#             time_tag = "[EARLY_NOISE_BUFF] " if is_early_market else ""
+#             stop_reason_tag = f"{time_tag}FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
+
+#             LIVE_CONFIG['APPLIED_HARD_STOP'] = final_stop_th
+#             target_stop_price = int(pprice * (1 + (final_stop_th / 100.0)))
+
+#             log_msg = (
+#                 f"⚠️ 손절 감시 [{holding_info['pname']}] | "
+#                 f"현재가: {current_price:,}원({current_return:.2f}%) \n"
+#                 f"목표 손절가: {target_stop_price:,}원\n"
+#                 f"손절 비율: {final_stop_th:.2f}%\n"
+#                 f"방식: {stop_reason_tag}"
+#             )
+#             log_to_all(COL_SUMM, log_msg)
+
+#             # -----------------------------------------------------------------
+#             # 💥 [손절 집행 및 셧다운 판단]
+#             # -----------------------------------------------------------------
+#             if current_return <= final_stop_th:
+#                 log_to_file(f"🔴 스탑 로스 발동({stop_reason_tag}) {holding_info['pname']} 전량 손절 (현재수익률: {current_return:.4f}% <= 기준: {final_stop_th:.4f}%)")
+#                 old_cash = cash
+#                 if execute_order(ticker, "SELL", qty):
+#                     TODAY_NET_RETURN += current_return
+#                     state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
+                    
+#                     state_changed = True
+#                     state["PEAK_RETURN"].pop(ticker, None)
+                    
+#                     TODAY_LOSS_COUNT += 1
+#                     TODAY_TOTAL_LOSS_COUNT += 1
+#                     state["TODAY_LOSS_COUNT"] = TODAY_LOSS_COUNT
+#                     state["TODAY_TOTAL_LOSS_COUNT"] = TODAY_TOTAL_LOSS_COUNT
+                    
+#                     # 🛑 [당일 셧다운 조건 체크]
+#                     is_shutdown = False
+#                     shutdown_msg = ""
+
+#                     max_cons_loss = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3))
+#                     max_total_loss = int(LIVE_CONFIG.get("MAX_TOTAL_LOSS", 5))
+#                     max_net_return = float(LIVE_CONFIG.get("MAX_NET_RETURN_PCT", -5.0))
+
+#                     if TODAY_LOSS_COUNT >= max_cons_loss:
+#                         shutdown_msg = f"당일 연속 손절 {TODAY_LOSS_COUNT}/{max_cons_loss}회 달성 (연속 손실 회피)"
+#                         is_shutdown = True
+#                     elif TODAY_TOTAL_LOSS_COUNT >= max_total_loss:
+#                         shutdown_msg = f"당일 누적 총 손절 {TODAY_TOTAL_LOSS_COUNT}/{max_total_loss}회 달성 (일일 최대 손실한도 초과)"
+#                         is_shutdown = True
+#                     elif TODAY_NET_RETURN <= max_net_return:
+#                         shutdown_msg = f"당일 누적 손익 {TODAY_NET_RETURN:.2f}% 도달 (일일 목표 손실한도 {max_net_return:.2f}% 초과)"
+#                         is_shutdown = True
+
+#                     if is_shutdown:
+#                         TRADING_SHUTDOWN_TODAY = shutdown_msg
+#                         trading_shutdown_flag = True
+#                         state["TRADING_SHUTDOWN_TODAY"] = shutdown_msg
+#                         log_to_all(COL_SUMM, f"🛑 [위험 관리] {shutdown_msg} -> 금일 신규 매매를 전면 중단합니다.")
+
+#                     total_eval, cash, holdings = wait_for_cash(old_cash)
+#                     log_trade_event_to_db(ticker, "SELL", qty, current_price, f"STOP_LOSS({stop_reason_tag}, 기준:{final_stop_th:.2f}%, 현재:{current_return:.2f}%)")
+
+#                     log_msg = (
+#                         f"🔴 손절 청산 발동 ({stop_reason_tag})\n"
+#                         f"종목 : {holding_info['pname']}\n"
+#                         f"적용 손절선 : {final_stop_th:.4f}%\n"
+#                         f"현재 수익률 : {current_return:.2f}%\n"
+#                         f"⚠️ 당일 연속 손절 : {TODAY_LOSS_COUNT}/{max_cons_loss} 회\n"
+#                         f"🚨 당일 누적 손절 : {TODAY_TOTAL_LOSS_COUNT}/{max_total_loss} 회\n"
+#                         f"📉 당일 누적 손익 : {TODAY_NET_RETURN:.2f}%\n" +
+#                         (f"🛑 매매 제한 조건 달성으로 오늘 장을 중단합니다!" if is_shutdown else "")
+#                     )
+#                     log_to_all(COL_SUMM, log_msg)
+#                     break
+
+#         if state_changed:
+#             save_trading_state(state)
+
+#     except Exception as e:
+#         log_to_file(f"❌ [실시간 감시 엔진 내부 오류]: {e}")
 def run_stop_loss_engine(df_lev, df_inv):
-    # 💡 [전역 변수 추가] 당일 전체 누적 손익(%) 변수 추가 (TODAY_NET_RETURN)
+    # 💡 [전역 변수] 당일 누적 손익 및 상태 변수
     global TODAY_LOSS_COUNT, TODAY_TOTAL_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, trading_shutdown_flag
     global LAST_SIGNAL_TIME, TODAY_NET_RETURN
     
@@ -1624,7 +2227,7 @@ def run_stop_loss_engine(df_lev, df_inv):
         TODAY_LOSS_COUNT = state.get("TODAY_LOSS_COUNT", 0)
         TODAY_TOTAL_LOSS_COUNT = state.get("TODAY_TOTAL_LOSS_COUNT", 0)
         TRADING_SHUTDOWN_TODAY = state.get("TRADING_SHUTDOWN_TODAY", False)
-        TODAY_NET_RETURN = state.get("TODAY_NET_RETURN", 0.0) # 💡 신규 상태
+        TODAY_NET_RETURN = state.get("TODAY_NET_RETURN", 0.0)
 
         if "PEAK_RETURN" not in state:
             state["PEAK_RETURN"] = {}
@@ -1644,24 +2247,21 @@ def run_stop_loss_engine(df_lev, df_inv):
             df_target = df_lev
             current_price = float(df_target['stck_prpr'].iloc[-1]) if (df_target is not None and not df_target.empty) else holding_info["cprice"]
             
-            # 💡 [수익률 계산 추가] Zone 청산 시 누적 손익에 더하기 위함
             avg_price = float(holding_info.get('avg_price', 0))
             current_return = ((current_price - avg_price) / avg_price) * 100.0 if avg_price > 0 else 0.0
             
             old_cash = cash
             if execute_order(KOR_LEV, "SELL", qty):
-                # 💡 청산 성공 시 당일 누적 수익률 합산
                 TODAY_NET_RETURN += current_return
                 state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
 
-                log_msg = (f"🎯 [최고점 Zone 도달] {pname} 천장 영역 진입 -> 안전 익절 청산 (NEUTRAL)")
+                log_msg = f"🎯 [최고점 Zone 도달] {pname} 천장 영역 진입 -> 안전 익절 청산 (NEUTRAL)"
                 log_to_all(COL_SUMM, log_msg)
 
                 LAST_SIGNAL_TIME = datetime.now()
                 log_trade_event_to_db(KOR_LEV, "SELL", qty, current_price, "HIGHEST_ZONE_CLEAR")
                 state["PEAK_RETURN"].pop(KOR_LEV, None)
 
-                # 💡 익절 성공 시 '연속' 손절 카운트만 리셋 (총 누적 손실은 리셋 안 함)
                 TODAY_LOSS_COUNT = 0
                 state["TODAY_LOSS_COUNT"] = 0
 
@@ -1678,18 +2278,16 @@ def run_stop_loss_engine(df_lev, df_inv):
             df_target = df_inv
             current_price = float(df_target['stck_prpr'].iloc[-1]) if (df_target is not None and not df_target.empty) else holding_info["cprice"]
 
-            # 💡 [수익률 계산 추가]
             avg_price = float(holding_info.get('avg_price', 0))
             current_return = ((current_price - avg_price) / avg_price) * 100.0 if avg_price > 0 else 0.0
 
             log_to_file(f"🎯 [Zone 익절] 최저점 영역(IS_LOWEST_ZONE) 도달 -> {pname} 안전 청산")
             old_cash = cash
             if execute_order(KOR_INV, "SELL", qty):
-                # 💡 청산 성공 시 당일 누적 수익률 합산
                 TODAY_NET_RETURN += current_return
                 state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
 
-                log_msg = (f"🎯 [최저점 Zone 도달] {pname} 바닥 영역 진입 -> 안전 익절 청산 (NEUTRAL)")
+                log_msg = f"🎯 [최저점 Zone 도달] {pname} 바닥 영역 진입 -> 안전 익절 청산 (NEUTRAL)"
                 log_to_all(COL_SUMM, log_msg)
 
                 LAST_SIGNAL_TIME = datetime.now()
@@ -1708,22 +2306,8 @@ def run_stop_loss_engine(df_lev, df_inv):
         # 🎯 [1위: 목표 익절] (TARGET_PROFIT_PERCENT) 체크 및 집행
         # =====================================================================
         default_profit_pct = float(LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 1.0))
+        TARGET_PROFIT_PCT = default_profit_pct / 100.0
 
-        if DYNAMIC_TARGET_PROFIT_PERCENT == False:
-            TARGET_PROFIT_PCT = default_profit_pct / 100.0
-        else:
-            rates = get_market_change_rates()
-            samsung = rates.get('삼성전자', 0.0)
-            kodex200 = rates.get('KODEX200', 0.0)
-            
-            log_to_all(COL_SUMM, f"삼성전자 상승률={samsung}, KODEX200 상승률={kodex200}")
-            diff = samsung - kodex200
-            target_val = round(diff, 1) if diff > 0 else default_profit_pct
-            TARGET_PROFIT_PCT = target_val / 100.0
-
-            log_to_all(COL_SUMM, f"🎯 [동적 익절 적용] 최종 목표 익절률: {target_val}% (설정값: {TARGET_PROFIT_PCT})")
-
-        # =====================================================================
         for ticker, df_target in [(KOR_LEV, df_lev), (KOR_INV, df_inv)]:
             if ticker in holdings and holdings[ticker]['qty'] > 0:
                 if df_target is not None and not df_target.empty:
@@ -1735,13 +2319,11 @@ def run_stop_loss_engine(df_lev, df_inv):
                         if ret >= TARGET_PROFIT_PCT:
                             pname = holdings[ticker].get('pname', ticker)
                             if execute_order(ticker, 'SELL', holdings[ticker]['qty']):
-                                
-                                # 💡 목표 익절 청산 성공 시 당일 누적 수익률 합산
                                 current_return = ret * 100.0
                                 TODAY_NET_RETURN += current_return
                                 state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
 
-                                log_msg = (f"🎯[목표 익절] {pname} 목표 수익 도달 ({ret * 100:.2f}%) -> 즉시 청산")
+                                log_msg = f"🎯[목표 익절] {pname} 목표 수익 도달 ({ret * 100:.2f}%) -> 즉시 청산"
                                 log_to_all(COL_SUMM, log_msg)
 
                                 LAST_SIGNAL_TIME = datetime.now()
@@ -1756,7 +2338,7 @@ def run_stop_loss_engine(df_lev, df_inv):
                                 return
 
         # =====================================================================
-        # 🛡️ [2위: 손절/보존 감시] (트레일링 스탑 / 퀀트 지지선 스탑 / 하드 스탑)
+        # 🛡️ [2위: 손절/보존 감시] (트레일링 스탑 / 하드 스탑)
         # =====================================================================
         from datetime import time as dtime
 
@@ -1781,7 +2363,7 @@ def run_stop_loss_engine(df_lev, df_inv):
             if ticker not in state["PEAK_RETURN"]:
                 state["PEAK_RETURN"][ticker] = max(0.0, current_return)
                 state_changed = True
-                log_msg = (f"ℹ️[PEAK NEW] {holding_info['pname']}({ticker}) 최초 등록: {current_return:.2f}%")
+                log_msg = f"ℹ️[PEAK NEW] {holding_info['pname']}({ticker}) 최초 등록: {current_return:.2f}%"
                 log_to_all(COL_SUMM, log_msg)
 
             peak_return = max(0.0, state["PEAK_RETURN"].get(ticker, 0.0))
@@ -1790,22 +2372,43 @@ def run_stop_loss_engine(df_lev, df_inv):
                 state["PEAK_RETURN"][ticker] = current_return
                 peak_return = current_return
                 state_changed = True
-                # log_msg = (f"ℹ️[PEAK UPDATE] {holding_info['pname']}({ticker}) 최고수익률 경신: {peak_return:.2f}%")
-                log_msg = (f"ℹ️[PEAK UPDATE] 최고수익률 경신: {peak_return:.2f}%")
+                log_msg = f"ℹ️[PEAK UPDATE] 최고수익률 경신: {peak_return:.2f}%"
                 log_to_all(COL_SUMM, log_msg)
 
             # -----------------------------------------------------------------
-            # 🚨 [보호 로직 1] 트레일링 스탑
+            # 🚨 [보호 로직 1] 트레일링 스탑 (동적 추세 스킵 조건 포함)
             # -----------------------------------------------------------------
             trail = float(LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1))
             trail_start = float(LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.5))
 
             if peak_return >= trail_start and current_return > 0 and current_return <= (peak_return - trail):
-                log_to_file(f"🟢 트레일링 스탑 {holding_info['pname']} 최고:{peak_return:.2f}% 현재:{current_return:.2f}% 허용={trail:.2f}%")
+                
+                # -------------------------------------------------------------
+                # 🚀 [추세 판단 스킵 로직] 기존 추세가 완벽히 유지되면 매도 보류
+                # -------------------------------------------------------------
+                engine_mode = LIVE_CONFIG.get("QUANT_MARKET_STATE", LIVE_CONFIG.get("MARKET_STATE", "RANGE"))
+                
+                is_strong_trend = False
+                if ticker == KOR_LEV and engine_mode in ["TREND", "STRONG_UP", "BULLISH"]:
+                    is_strong_trend = True
+                elif ticker == KOR_INV and engine_mode in ["STRONG_DOWN", "BEARISH"]:
+                    is_strong_trend = True
+
+                # 안전 캡: 최고점 대비 하락 폭이 설정된 허용치의 2배 이상 꺾이면 추세와 상관없이 강제 익절
+                is_drop_too_deep = current_return <= (peak_return - (trail * 2.0))
+
+                if is_strong_trend and not is_drop_too_deep:
+                    log_msg = (
+                        f"🛡️ [트레일링 스킵] {holding_info['pname']} 조건 달성(최고:{peak_return:.2f}%, 현재:{current_return:.2f}%)되었으나 "
+                        f"추세({engine_mode}) 유지 중으로 홀딩합니다."
+                    )
+                    log_to_all(COL_SUMM, log_msg)
+                    continue  # 매도 안 하고 다음 보유종목/루프로 스킵
+                # -------------------------------------------------------------
+
+                log_to_all(COL_DECI,f"🟢 트레일링 스탑 매도 완료{holding_info['pname']} 최고:{peak_return:.2f}% 현재:{current_return:.2f}% 허용={trail:.2f}%")
                 old_cash = cash
                 if execute_order(ticker, "SELL", qty):
-                    
-                    # 💡 청산 성공 시 당일 누적 수익률 합산
                     TODAY_NET_RETURN += current_return
                     state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
 
@@ -1824,38 +2427,14 @@ def run_stop_loss_engine(df_lev, df_inv):
                     break
 
             # -----------------------------------------------------------------
-            # 📊 [보호 로직 2] 손절 기준선 계산
+            # 📊 [보호 로직 2] 하드 스탑 (Fixed Hard Stop)
             # -----------------------------------------------------------------
-            USE_QUANT_STOP = True
             fixed_hard_stop_base = -abs(float(LIVE_CONFIG.get('HARD_STOP_PERCENT', 2.0)))
             fixed_hard_stop = fixed_hard_stop_base - EARLY_MARKET_BUFFER
             final_stop_th = fixed_hard_stop
-            
+
             time_tag = "[EARLY_NOISE_BUFF] " if is_early_market else ""
             stop_reason_tag = f"{time_tag}FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
-
-            try:
-                quant_support_pct = float(LIVE_CONFIG.get('SUPPORT_PCT', 0.0))
-                if USE_QUANT_STOP and quant_support_pct < 0:
-                    engine_mode = LIVE_CONFIG.get("QUANT_MARKET_STATE", LIVE_CONFIG.get("MARKET_STATE", "RANGE"))
-                    EXTRA_BUFFER = 0.25
-                    loss_count_buffer = TODAY_LOSS_COUNT * 0.25
-                    buffer_pct = (1.00 if engine_mode == "TREND" else (0.20 if engine_mode == "RANGE" else 0.50)) \
-                                 + EXTRA_BUFFER + EARLY_MARKET_BUFFER + loss_count_buffer
-                    quant_stop_th = quant_support_pct - buffer_pct
-
-                    if quant_stop_th > fixed_hard_stop:
-                        final_stop_th = quant_stop_th
-                        stop_reason_tag = f"{time_tag}QUANT_SUPPORT({quant_support_pct:.2f}%)-BUF({buffer_pct:.2f}%)\n기타: 손절{TODAY_LOSS_COUNT}회:+{loss_count_buffer:.2f}%"
-                    else:
-                        final_stop_th = fixed_hard_stop
-                        stop_reason_tag = f"{time_tag}HARD_STOP_CAPPED(Quant calculated {quant_stop_th:.2f}%)"
-                else:
-                    stop_reason_tag = f"{time_tag}FIXED_HARD_STOP({fixed_hard_stop:.2f}%)"
-
-            except Exception as e:
-                final_stop_th = fixed_hard_stop
-                stop_reason_tag = f"{time_tag}FIXED_HARD_STOP_FALLBACK(Error: {e})"
 
             LIVE_CONFIG['APPLIED_HARD_STOP'] = final_stop_th
             target_stop_price = int(pprice * (1 + (final_stop_th / 100.0)))
@@ -1870,14 +2449,12 @@ def run_stop_loss_engine(df_lev, df_inv):
             log_to_all(COL_SUMM, log_msg)
 
             # -----------------------------------------------------------------
-            # 💥 [손절 집행 및 셧다운 판단]
+            # 💥 [손절 집행 및 셧다운 / 즉시 스위칭 판단]
             # -----------------------------------------------------------------
             if current_return <= final_stop_th:
                 log_to_file(f"🔴 스탑 로스 발동({stop_reason_tag}) {holding_info['pname']} 전량 손절 (현재수익률: {current_return:.4f}% <= 기준: {final_stop_th:.4f}%)")
                 old_cash = cash
                 if execute_order(ticker, "SELL", qty):
-                    
-                    # 💡 손절 시 당일 누적 수익률 차감 (음수이므로 더해짐)
                     TODAY_NET_RETURN += current_return
                     state["TODAY_NET_RETURN"] = TODAY_NET_RETURN
                     
@@ -1889,16 +2466,13 @@ def run_stop_loss_engine(df_lev, df_inv):
                     state["TODAY_LOSS_COUNT"] = TODAY_LOSS_COUNT
                     state["TODAY_TOTAL_LOSS_COUNT"] = TODAY_TOTAL_LOSS_COUNT
                     
-                    # 🛑 [당일 셧다운 조건 체크: 연속 3회 OR 총 5회 OR 누적 손익 -5% 이하]
+                    # 🛑 [당일 셧다운 조건 체크]
                     is_shutdown = False
                     shutdown_msg = ""
 
-                    # 1. 딕셔너리에서 값을 가져올 때 안전하게 정수(int)로 변환
                     max_cons_loss = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3))
                     max_total_loss = int(LIVE_CONFIG.get("MAX_TOTAL_LOSS", 5))
-                    max_net_return = int(LIVE_CONFIG.get("MAX_NET_RETURN_PCT", -5))
-
-                    print ("MAX_NET_RETURN_PCT={max_net_return}")
+                    max_net_return = float(LIVE_CONFIG.get("MAX_NET_RETURN_PCT", -5.0))
 
                     if TODAY_LOSS_COUNT >= max_cons_loss:
                         shutdown_msg = f"당일 연속 손절 {TODAY_LOSS_COUNT}/{max_cons_loss}회 달성 (연속 손실 회피)"
@@ -1906,8 +2480,8 @@ def run_stop_loss_engine(df_lev, df_inv):
                     elif TODAY_TOTAL_LOSS_COUNT >= max_total_loss:
                         shutdown_msg = f"당일 누적 총 손절 {TODAY_TOTAL_LOSS_COUNT}/{max_total_loss}회 달성 (일일 최대 손실한도 초과)"
                         is_shutdown = True
-                    elif TODAY_NET_RETURN <= max_net_return: # 💡 [추가된 핵심 차단 조건] 합계 -4.5% 손실 도달 시 
-                        shutdown_msg = f"당일 누적 손익 {TODAY_NET_RETURN:.2f}% 도달 (일일 목표 손실한도 -4.5% 초과)"
+                    elif TODAY_NET_RETURN <= max_net_return:
+                        shutdown_msg = f"당일 누적 손익 {TODAY_NET_RETURN:.2f}% 도달 (일일 목표 손실한도 {max_net_return:.2f}% 초과)"
                         is_shutdown = True
 
                     if is_shutdown:
@@ -1915,11 +2489,17 @@ def run_stop_loss_engine(df_lev, df_inv):
                         trading_shutdown_flag = True
                         state["TRADING_SHUTDOWN_TODAY"] = shutdown_msg
                         log_to_all(COL_SUMM, f"🛑 [위험 관리] {shutdown_msg} -> 금일 신규 매매를 전면 중단합니다.")
+                    else:
+                        # 🔄 [핵심 수정: 반대 방향 즉시 강제 스위칭]
+                        opposite_signal = "BEARISH" if ticker == KOR_LEV else "BULLISH"
+                        LIVE_CONFIG["QUANT_MARKET_STATE"] = opposite_signal
+                        LIVE_CONFIG["PREV_QUANT_STATE"] = opposite_signal
+                        LAST_SIGNAL_TIME = datetime.now()
+                        log_to_all(COL_SUMM, f"🔄 [손절 후 강제 스위칭] {holding_info['pname']} 손절 후 반대 방향({opposite_signal}) 신호 설정 완료.")
 
                     total_eval, cash, holdings = wait_for_cash(old_cash)
                     log_trade_event_to_db(ticker, "SELL", qty, current_price, f"STOP_LOSS({stop_reason_tag}, 기준:{final_stop_th:.2f}%, 현재:{current_return:.2f}%)")
 
-                    # 텔레그램 / 로그 통지 텍스트 업데이트 (누적 손익 항목 추가)
                     log_msg = (
                         f"🔴 손절 청산 발동 ({stop_reason_tag})\n"
                         f"종목 : {holding_info['pname']}\n"
@@ -1927,9 +2507,8 @@ def run_stop_loss_engine(df_lev, df_inv):
                         f"현재 수익률 : {current_return:.2f}%\n"
                         f"⚠️ 당일 연속 손절 : {TODAY_LOSS_COUNT}/{max_cons_loss} 회\n"
                         f"🚨 당일 누적 손절 : {TODAY_TOTAL_LOSS_COUNT}/{max_total_loss} 회\n"
-                        f"📉 당일 누적 손익 : {TODAY_NET_RETURN:.2f}%" + # 💡 통지창에 누적 손익 표시
-                        (f"\n💡 다음 진입 시 손절 버퍼 +0.25% 추가 적용" if (TODAY_LOSS_COUNT < max_cons_loss and not is_shutdown) else "") +
-                        (f"\n🛑 매매 제한 조건 달성으로 오늘 장을 중단합니다!" if is_shutdown else "")
+                        f"📉 당일 누적 손익 : {TODAY_NET_RETURN:.2f}%\n" +
+                        (f"🛑 매매 제한 조건 달성으로 오늘 장을 중단합니다!" if is_shutdown else f"🔄 반대 방향({LIVE_CONFIG.get('QUANT_MARKET_STATE')})으로 매수 준비 완료")
                     )
                     log_to_all(COL_SUMM, log_msg)
                     break
@@ -1939,7 +2518,6 @@ def run_stop_loss_engine(df_lev, df_inv):
 
     except Exception as e:
         log_to_file(f"❌ [실시간 감시 엔진 내부 오류]: {e}")
-
 
 # ==============================================================================
 # 🎯 [순위 1] 실시간 익절/손절 트레일링 스탑 감시 및 집행 코어 엔진 (TRAIL_STOP AND HARD_STOP))
@@ -2135,10 +2713,11 @@ def sync_config_to_trading_sheet():
             LIVE_CONFIG.get("QUANT_MARKET_STATE", "RANGE"),
             LIVE_CONFIG.get("QUANT_TREND_DIRECTION", "NEUTRAL"),
 
-            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 1.0),
-            LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.5),
-            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1),
-            LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.5),
+            LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 10.0),
+
+            LIVE_CONFIG.get("TRAILING_START_PERCENT", 1.0),
+            LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.5),
+            LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0),
 
             LIVE_CONFIG.get("PATTERN_DETECTED", "NONE"),
             LIVE_CONFIG.get("PATTERN_COMPLETION", 0),
@@ -2212,22 +2791,22 @@ def load_setting_from_google_sheet():
             LIVE_CONFIG['TARGET_PROFIT_PERCENT'] = 1.0
 
         # 1. TRAILING_START_PERCENT (기본값: 1.5)
-        if sheet_dict.get("TRAILING_START_PERCENT", "").strip() != "":
-            LIVE_CONFIG['TRAILING_START_PERCENT'] = float(sheet_dict["TRAILING_START_PERCENT"].replace("%", "").strip())
-        else:
-            LIVE_CONFIG['TRAILING_START_PERCENT'] = 1.5
+        # if sheet_dict.get("TRAILING_START_PERCENT", "").strip() != "":
+        #     LIVE_CONFIG['TRAILING_START_PERCENT'] = float(sheet_dict["TRAILING_START_PERCENT"].replace("%", "").strip())
+        # else:
+        #     LIVE_CONFIG['TRAILING_START_PERCENT'] = 1.5
 
-        # 2. TRAILING_STOP_PERCENT (기본값: 0.5)
-        if sheet_dict.get("TRAILING_STOP_PERCENT", "").strip() != "":
-            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = float(sheet_dict["TRAILING_STOP_PERCENT"].replace("%", "").strip())
-        else:
-            LIVE_CONFIG['TRAILING_STOP_PERCENT'] = 0.5
+        # # 2. TRAILING_STOP_PERCENT (기본값: 0.5)
+        # if sheet_dict.get("TRAILING_STOP_PERCENT", "").strip() != "":
+        #     LIVE_CONFIG['TRAILING_STOP_PERCENT'] = float(sheet_dict["TRAILING_STOP_PERCENT"].replace("%", "").strip())
+        # else:
+        #     LIVE_CONFIG['TRAILING_STOP_PERCENT'] = 0.5
 
-        # 3. HARD_STOP_PERCENT (기본값: 2.0)
-        if sheet_dict.get("HARD_STOP_PERCENT", "").strip() != "":
-            LIVE_CONFIG['HARD_STOP_PERCENT'] = float(sheet_dict["HARD_STOP_PERCENT"].replace("%", "").strip())
-        else:
-            LIVE_CONFIG['HARD_STOP_PERCENT'] = 2.0
+        # # 3. HARD_STOP_PERCENT (기본값: 2.0)
+        # if sheet_dict.get("HARD_STOP_PERCENT", "").strip() != "":
+        #     LIVE_CONFIG['HARD_STOP_PERCENT'] = float(sheet_dict["HARD_STOP_PERCENT"].replace("%", "").strip())
+        # else:
+        #     LIVE_CONFIG['HARD_STOP_PERCENT'] = 2.0
 
         # 4. MAX_DAILY_TRADES (기본값: 100.0)
         if sheet_dict.get("MAX_DAILY_TRADES", "").strip() != "":
@@ -2528,74 +3107,6 @@ def calculate_zone_bounds(df, window=20, threshold=0.05):
         log_to_file(f"⚠️ [Zone 산출 오류]: {e}")
         return False, False
 
-# def update_market_analysis():
-#     """퀀트 지표 계산 전담하여 LIVE_CONFIG를 갱신합니다. (Pure Quant 전용)"""
-#     global LIVE_CONFIG
-
-#     log_to_file("🔄 [시황분석 루틴 시작] 데이터 수집 및 분석을 준비합니다.")
-
-#     # 1. 시황 분석용 데이터 준비
-#     df_lev_sheet = fetch_and_prepare_sheet_data_kor()
-#     if df_lev_sheet is None or df_lev_sheet.empty:
-#         log_to_file("❌ [시황분석 중단] 구글 시트에 KOR 데이터가 없거나 수집에 실패했습니다.")
-#         return False
-
-#     curr_cnt = len(df_lev_sheet)
-#     log_to_file(f"📥 [데이터 수집 완료] 현재 로드된 봉 개수: {curr_cnt}개")
-
-#     # ------------------------------------------------------------------
-#     # 🛑 데이터 수가 부족하면 퀀트 전체 스킵 및 관망(NEUTRAL) 유지
-#     # ------------------------------------------------------------------
-#     MIN_DATA_COUNT = 60  # 최소 필요한 봉 개수 (지표 계산용)
-#     if curr_cnt < MIN_DATA_COUNT:
-#         log_to_file(f"🛡️ [데이터 부족] 현재 수집 봉({curr_cnt}개) < 최소 필요({MIN_DATA_COUNT}개) -> 안전하게 관망(NEUTRAL) 상태를 유지합니다.")
-        
-#         update_live_config(
-#             state="RANGE",
-#             direction="NEUTRAL",
-#             confidence=100.0,
-#             support=0.0,
-#             resistance=0.0,
-#             is_lowest=False,
-#             is_highest=False,
-#             reason=f"장 초반 데이터 수집 중 ({curr_cnt}/{MIN_DATA_COUNT}개)",
-#             summary="데이터 부족으로 인한 안전 관망 상태 유지",
-#             pattern="NEUTRAL",
-#             completion=0,
-#             risk="LOW"
-#         )
-#         return True
-#     # ------------------------------------------------------------------
-
-#     # 2. Pure Quant 기본 및 Zone/지지저항 계산
-#     log_to_file("⚙️ [Quant 엔진] 퀀트 지표 및 지지/저항 구간 연산 중...")
-#     master_quant = master_quant_engine(df_lev_sheet)
-#     q_state = master_quant.get("QUANT_MARKET_STATE", "RANGE")
-#     q_dir = master_quant.get("QUANT_TREND_DIRECTION", "NEUTRAL")
-
-#     calc_fn = globals().get('calculate_support_resistance', calculate_support_resistance_fallback)
-#     calc_sup, calc_res = calc_fn(df_lev_sheet)
-#     q_lowest, q_highest = calculate_zone_bounds(df_lev_sheet, window=20, threshold=0.05)
-
-#     log_to_file(f"📊 [Quant 연산 결과] 장세: {q_state} | 방향: {q_dir} | 지지: {calc_sup}% / 저항: {calc_res}%")
-
-#     # 3. Pure Quant 지표 최종 동기화
-#     update_live_config(
-#         state=q_state,
-#         direction=q_dir,
-#         support=calc_sup,
-#         resistance=calc_res,
-#         is_lowest=q_lowest,
-#         is_highest=q_highest,
-#         # reason="Pure Quant 알고리즘 자동 산출",
-#         summary="100% Quant 지표 모드 동작 중",
-#         pattern="NEUTRAL",
-#         completion=0,
-#         risk="LOW"
-#     )
-
-#     log_to_file("✅ [시황분석 완료] LIVE_CONFIG 동기화 완료")
-#     return True
 def update_market_analysis():
     """퀀트 지표 계산 전담하여 LIVE_CONFIG를 갱신합니다. (Pure Quant 전용)"""
     global LIVE_CONFIG
