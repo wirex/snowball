@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py - KOR / USA Unified Trading System with Full Telegram Bot, Emoji Logs & Google Sheets (SETTING/TRADING)
 #
-VERSION = "v25.0.3 - KOR/USA Unified Quant Engine + samsung logic added"
+VERSION = "v25.1.0 - KOR/USA Unified Quant Engine"
 
 import os
 import sys
@@ -321,25 +321,25 @@ def sync_sheet_settings():
                 updated_keys.append(f"RapidDrop={val}%")
 
         # 3. TAKE_PROFIT_PERCENT (목표가 익절 %)
-        if "TAKE_PROFIT_PERCENT" in row:
-            val = abs(parse_num(row["TAKE_PROFIT_PERCENT"], 0.4))
-            if LIVE_CONFIG.get("TAKE_PROFIT_PERCENT") != val:
-                LIVE_CONFIG["TAKE_PROFIT_PERCENT"] = val
-                updated_keys.append(f"TakeProfit={val}%")
+        # if "TAKE_PROFIT_PERCENT" in row:
+        #     val = abs(parse_num(row["TAKE_PROFIT_PERCENT"], 0.4))
+        #     if LIVE_CONFIG.get("TAKE_PROFIT_PERCENT") != val:
+        #         LIVE_CONFIG["TAKE_PROFIT_PERCENT"] = val
+        #         updated_keys.append(f"TakeProfit={val}%")
 
         # 4. TRAILING_START_PERCENT & TRAILING_STOP_PERCENT (트레일링스탑)\
-        if "TRAILING_START_PERCENT" in row:
-            val = abs(parse_num(row["TRAILING_START_PERCENT"], 0.25))
-            if LIVE_CONFIG.get("TRAILING_START_PERCENT") != val:
-                LIVE_CONFIG["TRAILING_START_PERCENT"] = val
-                updated_keys.append(f"TrailingStart={val}%")
-
-        if "TRAILING_STOP_PERCENT" in row :
-            col_name = "TRAILING_STOP_PERCENT" in row
-            val = abs(parse_num(row[col_name], 0.1))
-            if LIVE_CONFIG.get("TRAILING_STOP_PERCENT") != val:
-                LIVE_CONFIG["TRAILING_STOP_PERCENT"] = val
-                updated_keys.append(f"TrailingDrop={val}%")
+        # if "TRAILING_START_PERCENT" in row:
+        #     val = abs(parse_num(row["TRAILING_START_PERCENT"], 0.25))
+        #     if LIVE_CONFIG.get("TRAILING_START_PERCENT") != val:
+        #         LIVE_CONFIG["TRAILING_START_PERCENT"] = val
+        #         updated_keys.append(f"TrailingStart={val}%")
+# 
+        # if "TRAILING_STOP_PERCENT" in row :
+        #     col_name = "TRAILING_STOP_PERCENT" in row
+        #     val = abs(parse_num(row[col_name], 0.1))
+        #     if LIVE_CONFIG.get("TRAILING_STOP_PERCENT") != val:
+        #         LIVE_CONFIG["TRAILING_STOP_PERCENT"] = val
+        #         updated_keys.append(f"TrailingDrop={val}%")
 
         # 5. MIN_TREND_PERCENT & MIN_TREND_PERCENT_USA (최소 변동폭 필터)
         if "MIN_TREND_PERCENT" in row:
@@ -457,10 +457,26 @@ def sync_sheet_settings():
         if "OBSERVATION_MODE" in row:
             val = parse_bool(row["OBSERVATION_MODE"], default=False)
             OBSERVATION_MODE = val
+            
+            # 대소문자 이슈 방지를 위해 두 키 모두 업데이트
             if LIVE_CONFIG.get("OBSERVATION_MODE") != val:
                 LIVE_CONFIG["OBSERVATION_MODE"] = val
-                updated_keys.append(f"ObservationMode={val}")
+                LIVE_CONFIG["ObservationMode"] = val  # 호환성 유지
+                updated_keys.append(f"OBSERVATION_MODE={val}")
 
+        # 12. MARKET_TYPE (장세 타입: "AUTO", "SIDEWAYS", "TREND")
+        if "MARKET_TYPE" in row:
+            # 공백 제거 및 대문자 변환
+            val = str(row["MARKET_TYPE"]).strip().upper()
+            
+            # AUTO, TREND, SIDEWAYS 이외의 값이 들어오면 기본값 AUTO 적용
+            if val not in ["AUTO", "TREND", "SIDEWAYS"]:
+                val = "AUTO"
+
+            MARKET_TYPE = val
+            if LIVE_CONFIG.get("MARKET_TYPE") != val:
+                LIVE_CONFIG["MARKET_TYPE"] = val
+                updated_keys.append(f"MarketType={val}")
 
         LAST_SHEET_LOAD_TIME = now
 
@@ -507,9 +523,9 @@ def log_to_sheet_col(col, trade_log_text):
             new_row_data[1] = LIVE_CONFIG.get("MARKET_STATE", "SIMPLE")
             new_row_data[2] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
 
-            new_row_data[3] = LIVE_CONFIG.get("TAKE_PROFIT_PERCENT", 0.5)
-            new_row_data[4] = LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.1)
-            new_row_data[5] = LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1)
+            new_row_data[3] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "SIDEWAYS")
+            # new_row_data[4] = LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.1)
+            # new_row_data[5] = LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.1)
             new_row_data[6] = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0)
 
             new_row_data[7] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
@@ -683,6 +699,7 @@ def fetch_usa_ask_price(ticker):
     # -------------------------------------------------------------
     if ticker in ("SOXL", "SOXS"):
         excd = "AMS"
+
     else:
         excd = "NAS"
 
@@ -854,8 +871,7 @@ def account_balance(mode=None, force=False):
             res = response.json()
 
             if res.get("rt_cd") != "0":
-                log_to_all(
-                    COL_SUMM,
+                log_to_file(
                     f"⚠️ [USA] 잔고조회 실패: {res.get('msg_cd')} / {res.get('msg1')}")
                 return _get_cached_tuple()
 
@@ -989,8 +1005,7 @@ def account_balance(mode=None, force=False):
             res = response.json()
 
             if res.get("rt_cd") != "0":
-                log_to_all(
-                    COL_SUMM,
+                log_to_file(
                     f"⚠️ [KOR] 잔고조회 실패: {res.get('msg_cd')} / {res.get('msg1')}")
                 return _get_cached_tuple()
 
@@ -1499,14 +1514,12 @@ def get_buy_possible_qty(
 
 # ==============================================================================
 
-import time
-from datetime import datetime, time as dtime
-
 def execute_order(ticker, side, qty, order_price=None, is_manual=False):
     """국내/미국 매수/매도 통합 주문 실행 (주문 락으로 스레드 경쟁 방지 + 유량 초과 자동 재시도 적용)"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_UNTIL
     global BALANCE_REFRESH_REQUESTED
+    global BUY_DISABLED  # global 선언에 추가
 
     # 1. 수량 검증
     try:
@@ -1518,8 +1531,8 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
         return False
 
-    # 2. 손절 진행 중 또는 쿨다운 중에는 신규 매수 차단
-    if side == "BUY":
+    # 2. 손절 진행 중 또는 쿨다운 중에는 신규 매수 차단 (수동 주문일 경우 우회)
+    if side == "BUY" and not is_manual:
         if STOP_LOSS_IN_PROGRESS:
             log_to_file(f"🛑 [EXECUTE] 손절 진행 중 — 매수 차단: {ticker}")
             return False
@@ -1534,11 +1547,15 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
 
     # 3. 매수 사전 조건 검사
     if side == "BUY":
+        # 💡 [추가] /stop2 명령어로 매수 중지된 경우 자동 매수 차단 (수동 매수는 허용)
+        if BUY_DISABLED and not is_manual:
+            log_to_file(f"🛑 [EXECUTE] /stop2 매수 차단 상태 — 자동 매수 취소: {ticker}")
+            return False
+    
         if TRADING_SHUTDOWN_TODAY:
             log_to_file(f"🛑 [EXECUTE] 당일 셧다운 상태로 매수 불가: {ticker}")
             return False
 
-        # is_manual=True (수동 주문)이거나 FORCE_RUN_OUTSIDE_MARKET일 때는 15:20 가드 통과
         if (
             not is_usa
             and datetime.now().time() >= dtime(15, 20)
@@ -1561,53 +1578,51 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
 
     try:
         # 락 획득 후 매수 조건 재검사
-        if side == "BUY":
+        if side == "BUY" and not is_manual:
             if STOP_LOSS_IN_PROGRESS or time.time() < STOP_LOSS_COOLDOWN_UNTIL:
                 log_to_file(f"🛑 [EXECUTE] 락 획득 후 재검사 — 매수 차단: {ticker}")
                 return False
 
-        # ==========================================================================
+        # 종목 타입 판별
+        if ticker in (KOR_LEV, USA_LEV):
+            asset_type = "레버리지"
+        elif ticker in (KOR_INV, USA_INV):
+            asset_type = "인버스"
+        else:
+            asset_type = "일반"
+
         # 1) FORCE_RUN_OUTSIDE_MARKET 테스트 (장외 가상 매매)
-        # ==========================================================================
         if FORCE_RUN_OUTSIDE_MARKET:
             TODAY_TRADE_COUNT += 1
             LAST_ORDER_TIMESTAMP = time.time()
             LIVE_CONFIG["LAST_ORDER_TIME"] = LAST_ORDER_TIMESTAMP
-            LIVE_CONFIG["CURRENT_POSITION"] = (
-                "BULLISH" if (side == "BUY" and ticker in (KOR_LEV, USA_LEV))
-                else "BEARISH" if (side == "BUY" and ticker in (KOR_INV, USA_INV))
-                else "NEUTRAL"
-            )
+            
+            # 포지션 상태 갱신 수정
+            if side == "BUY":
+                LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH" if asset_type == "레버리지" else ("BEARISH" if asset_type == "인버스" else "LONG")
+            else:
+                LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+
             BALANCE_REFRESH_REQUESTED = True
             side_kor = "🟢▶️ [TEST] 가상 매수" if side == "BUY" else "🔴◀️ [TEST] 가상 매도"
-            log_to_all(COL_DECI, f"{side_kor} 성공 (장외 테스트): {ticker} ({qty}주)")
+            log_to_all(COL_DECI, f"{side_kor} 성공 (장외 테스트): {ticker} [{asset_type}] ({qty}주)")
             return True
 
-        # ==========================================================================
         # 2) 관망 모드 (OBSERVATION_MODE)
-        # ==========================================================================
         if OBSERVATION_MODE:
-            log_to_file(f"👁️ [관망 모드] 신호 발생했으나 실주문 차단됨 ({ticker} / {side})")
+            log_to_file(f"👁️ [관망 모드] 신호 발생했으나 실주문 차단됨 ({ticker} [{asset_type}] / {side})")
             send_telegram_message(
                 f"👁️ <b>[관망 모드 신호 감지]</b>\n"
-                f"• 종목: <b>{ticker}</b>\n"
+                f"• 종목: <b>{ticker} ({asset_type})</b>\n"
                 f"• 구분: <b>{side}</b>\n"
                 f"<i>※ 실제 주문은 실행되지 않았습니다.</i>"
             )
-            return True  # 실제 주문만 건너뜀
+            return False  # 실제 주문이 안 나갔으므로 False 반환
 
-        # ==========================================================================
-        # 3) 실시간 주문 준비
-        # ==========================================================================
-        TODAY_TRADE_COUNT += 1
-
+        # 3) 실시간 주문 파라미터 준비
         if not is_usa:
-            # ------------------------------------------------------------------
-            # 국내주식 (시장가 주문 : ORD_DVSN="01", ORD_UNPR="0")
-            # ------------------------------------------------------------------
             url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-cash"
             tr_id = "TTTC0802U" if side == "BUY" else "TTTC0801U"
-
             data = {
                 "CANO": CONFIG.get("CANO"),
                 "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
@@ -1616,31 +1631,23 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
                 "ORD_QTY": str(qty),
                 "ORD_UNPR": "0",
             }
-
         else:
-            # ------------------------------------------------------------------
-            # 미국주식 (지정가 또는 지정 호가 주문)
-            # ------------------------------------------------------------------
             url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order"
             tr_id = "TTTT1002U" if side == "BUY" else "TTTT1006U"
             exchange = "AMEX" if ticker in ("SOXL", "SOXS") else "NASD"
 
-            # 가격 결정 로직 개선
             price = 0.0
             if order_price is not None and float(order_price) > 0:
                 price = float(order_price)
             elif side == "BUY":
                 price = fetch_usa_ask_price(ticker)
                 if price > 0:
-                    log_to_file(f"🎯 [EXECUTE] 미국 BUY {ticker} → Ask 1호가 ${price:.2f} 지정가 주문")
+                    log_to_file(f"🎯 [EXECUTE] 미국 BUY {ticker} [{asset_type}] → Ask 1호가 ${price:.2f} 지정가 주문")
             else:
-                # 미국주식 매도 시 시세 조회
                 price = fetch_current_price(ticker, mode="USA")
 
-            # 시세 조회 실패 시 처리
             if price <= 0:
-                log_to_all(COL_SUMM, f"❌ [EXECUTE] 시세/호가 조회 실패로 미국주식 주문 취소: {ticker}")
-                TODAY_TRADE_COUNT = max(0, TODAY_TRADE_COUNT - 1)
+                log_to_all(COL_SUMM, f"❌ [EXECUTE] 시세/호가 조회 실패로 미국주식 주문 취소: {ticker} [{asset_type}]")
                 return False
 
             data = {
@@ -1651,12 +1658,10 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
                 "ORD_QTY": str(qty),
                 "OVRS_ORD_UNPR": f"{price:.2f}",
                 "ORD_SVR_DVSN_CD": "0",
-                "ORD_DVSN": "00",  # 지정가 (필요 시 시장가 설정에 맞춰 변경)
+                "ORD_DVSN": "00",
             }
 
-        # ==========================================================================
         # 4) API 호출 및 재시도 (최대 3회)
-        # ==========================================================================
         headers = build_headers(tr_id)
         max_retries = 3
 
@@ -1671,50 +1676,50 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
                 ).json()
 
                 if res.get("rt_cd") == "0":
+                    TODAY_TRADE_COUNT += 1  # 체결 성공 시에만 거래 횟수 증가
                     LAST_ORDER_TIMESTAMP = time.time()
                     LIVE_CONFIG["LAST_ORDER_TIME"] = LAST_ORDER_TIMESTAMP
-                    LIVE_CONFIG["CURRENT_POSITION"] = (
-                        "BULLISH" if (side == "BUY" and ticker in (KOR_LEV, USA_LEV))
-                        else "BEARISH" if (side == "BUY" and ticker in (KOR_INV, USA_INV))
-                        else "NEUTRAL"
-                    )
-                    BALANCE_REFRESH_REQUESTED = True
+                    
+                    # 포지션 상태 정확히 반영
+                    if side == "BUY":
+                        LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH" if asset_type == "레버리지" else ("BEARISH" if asset_type == "인버스" else "LONG")
+                    else:
+                        LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
 
+                    BALANCE_REFRESH_REQUESTED = True
                     side_kor = "🟢▶️ 매수" if side == "BUY" else "🔴◀️ 매도"
-                    log_to_all(COL_DECI, f"{side_kor} 성공: {ticker} ({qty}주)")
+                    log_to_all(COL_DECI, f"{side_kor} 성공: {ticker} [{asset_type}] ({qty}주)")
                     return True
 
                 else:
                     msg = res.get("msg1", "")
                     log_to_all(
                         COL_SUMM,
-                        f"❌ [ORDER_FAIL] 주문 전송 실패 ({ticker}) ({attempt}/{max_retries}차): {msg}"
+                        f"❌ [ORDER_FAIL] 주문 전송 실패 ({ticker} [{asset_type}]) ({attempt}/{max_retries}차): {msg}"
                     )
 
-                    # 초당 유량 제한 에러인 경우 0.5초 대기 후 재시도
                     if any(k in msg for k in ("초당", "유량", "건수")) and attempt < max_retries:
                         time.sleep(0.5)
                         continue
                     else:
-                        break  # 잔고 부족, 장 마감 등 일반 에러는 즉시 중단
+                        break
 
             except Exception as e:
-                log_to_file(f"❌ [ORDER_EXCEPT] 주문 실행 예외 ({ticker}) ({attempt}/{max_retries}차): {e}")
+                log_to_file(f"❌ [ORDER_EXCEPT] 주문 실행 예외 ({ticker} [{asset_type}]) ({attempt}/{max_retries}차): {e}")
                 if attempt < max_retries:
                     time.sleep(0.5)
                     continue
                 else:
                     break
 
-        # 모든 재시도 실패 시 일일 거래 횟수 복구
-        TODAY_TRADE_COUNT = max(0, TODAY_TRADE_COUNT - 1)
         return False
 
     finally:
         ORDER_LOCK.release()
 
+# ==============================================================================
 
-def execute_split_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False):
+def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False):
     """
     잔여 예수금 최대 5회 분할 매수 (전략/텔레그램 공용)
     국장/미장 환경 구분 및 예수금 체결 반영 지연을 고려한 안정적인 매수 루프
@@ -1737,6 +1742,9 @@ def execute_split_buy(target_symbol, mode=None, reserve_cash=None, is_manual=Fal
 
     target_symbol = str(target_symbol).strip().upper()
     bought_any = False
+    
+    # 💡 [핵심 보완] 이번 루프에서 이미 주문 성공한 수량을 추적하여 API 지연 완화
+    accumulated_bought_qty = 0 
 
     for attempt in range(1, 6):
         # 현재가 조회
@@ -1748,7 +1756,7 @@ def execute_split_buy(target_symbol, mode=None, reserve_cash=None, is_manual=Fal
         if price <= 0:
             log_to_all(
                 COL_SUMM,
-                f"❌ [SPLIT_BUY] {target_symbol} 현재가 조회 실패 ({attempt}차) → 매수 중단"
+                f"❌ [BUY] {target_symbol} 현재가 조회 실패 ({attempt}차) → 매수 중단"
             )
             break
 
@@ -1762,33 +1770,51 @@ def execute_split_buy(target_symbol, mode=None, reserve_cash=None, is_manual=Fal
                 retries=3,
                 gap=0.4,
             )
-            buy_qty = int(raw_qty) if mode == "KOR" else float(raw_qty or 0)
+            
+            # 💡 [핵심 수정] 미장/국장 모두 주문 API 규격에 맞춰 정수(int) 처리
+            calculated_qty = int(raw_qty or 0)
+            
+            # API 잔고 반영 지연 대응: 전체 가능 수량에서 '이번 루프에서 이미 주문한 수량' 차감
+            buy_qty = calculated_qty - accumulated_bought_qty
+
         except Exception as e:
-            log_to_file(f"❌ [SPLIT_BUY] 수량 계산 중 오류 발생: {e}")
+            log_to_file(f"❌ [BUY] 수량 계산 중 오류 발생: {e}")
             break
 
         if buy_qty <= 0:
             if attempt == 1:
-                log_to_file(f"⚠️ [SPLIT_BUY] {target_symbol} 매수 가능 수량이 0주 → 매수하지 않습니다.")
+                log_to_all(
+                    COL_DECI,
+                    f"⚠️ [BUY] {target_symbol} 매수 가능 수량이 0주 → 매수 불가"
+                )
             else:
-                log_to_file(f"ℹ️ [SPLIT_BUY] {target_symbol} 잔여 예수금 소진 ({attempt-1}차까지 매수 완료)")
+                log_to_all(
+                    COL_DECI,
+                    f"ℹ️ [BUY] {target_symbol} 잔여 예수금 소진 완료 ({attempt-1}차까지 매수 성공)"
+                )
             break
 
-        log_to_file(f"📈 [SPLIT_BUY {attempt}/5차] {target_symbol} {buy_qty}주 매수 실행 ({mode})")
+        log_to_all(
+            COL_DECI,
+            f"📈 [BUY {attempt}/5차] {target_symbol} {buy_qty}주 매수 실행 ({mode})"
+        )
 
         # 미장일 경우 order_price에 현재가 지정
         order_price = price if mode == "USA" else None
 
-        # 주문 집행 시 is_manual 플래그 전달하여 장 마감 가드 회피
+        # 주문 집행
         if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual):
             bought_any = True
-            BALANCE_REFRESH_REQUESTED = True  # 다음 잔고/예수금 강제 갱신 유도
+            accumulated_bought_qty += buy_qty  # 성공 수량 누적
+            BALANCE_REFRESH_REQUESTED = True   # 다음 잔고/예수금 강제 갱신 유도
             time.sleep(1.5)  # 예수금 차감 반영을 위한 체결 대기 시간
         else:
-            log_to_all(
-                COL_SUMM,
-                f"❌ [SPLIT_BUY {attempt}차] {target_symbol} 매수 주문 실패"
-            )
+            # 관망 모드이거나 주문 실패 시 반복문 중단
+            if not OBSERVATION_MODE:
+                log_to_all(
+                    COL_SUMM,
+                    f"❌ [BUY {attempt}차] {target_symbol} 매수 주문 실패 → 추가 분할 매수 중단"
+                )
             break
 
     return bought_any
@@ -1845,28 +1871,65 @@ def check_trendline_and_break(df: pd.DataFrame, price_col: str) -> str:
 
 # =============================================================================
 # 🧠 [메인 엔진] 마스터 퀀트 엔진 (1분 변동률 + 추세선 패턴 필터)
-# =============================================================================
+# =============================================================================f
+
+def detect_market_type(df: pd.DataFrame, price_col: str) -> str:
+    """[장세 자동 감지 헬퍼 함수]
+    최근 데이터의 변동폭과 이평선 간격을 계산하여 SIDEWAYS(보합) / TREND(추세) 판별
+    """
+    closes = pd.to_numeric(df[price_col], errors="coerce").dropna()
+    if len(closes) < 10:
+        return "SIDEWAYS"  # 데이터 부족 시 안전하게 보합장 적용
+
+    c_now = float(closes.iloc[-1])
+
+    # 1. 최근 10봉(최대 10분) 간 최고가-최저가 변동폭 비율(%)
+    recent_10 = closes.tail(10)
+    price_range_pct = ((recent_10.max() - recent_10.min()) / c_now) * 100.0
+
+    # 2. MA5와 MA20 이동평균선 이격도(%)
+    ma5 = closes.tail(5).mean()
+    ma20 = closes.tail(20).mean() if len(closes) >= 20 else ma5
+    ma_gap_pct = abs((ma5 - ma20) / ma20) * 100.0
+
+    # 변동폭이 0.3% 미만이거나 이평선이 바짝 붙어있으면 보합장(SIDEWAYS)으로 진단
+    if price_range_pct < 0.30 or ma_gap_pct < 0.10:
+        return "SIDEWAYS"
+    else:
+        return "TREND"
+
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
+    """[통합형 퀀트 모멘텀 엔진]
+
+    - LIVE_CONFIG["MARKET_TYPE"] 설정값 지원:
+        - "AUTO"     : 장세 자동 감지 (변동폭 & 이평선 분석)
+        - "TREND"    : 추세장 수동 지정 (빠른 대응, 기본 2회 유예)
+        - "SIDEWAYS" : 보합장 수동 지정 (휩쏘 방지, 높은 문턱값 + 3~4회 강화 유예)
     """
-    1분 변동폭 감지 + 추세선/지점 필터 결합 엔진
-    """
-    # 구글 시트 파라미터 동기화
+    # 1. 시트 설정 동기화
     sync_sheet_settings()
+
+    # -------------------------------------------------------------
+    # [장세 모드 수동 강제 지정 시 아래 주석을 해제하여 사용 가능]
+    # -------------------------------------------------------------
+    # LIVE_CONFIG["MARKET_TYPE"] = "SIDEWAYS"
+    # LIVE_CONFIG["MARKET_TYPE"] = "TREND"
+    # LIVE_CONFIG["MARKET_TYPE"] = "AUTO"
 
     if df is None or len(df) < 2:
         return {
             "MARKET_STATE": "SIMPLE",
             "TREND_DIRECTION": "NEUTRAL",
-            "REASON": "⚠️ 데이터 부족 (최소 2봉 필요)"
+            "REASON": "⚠️ 데이터 부족 (최소 2봉 필요)",
         }
 
-    # 종가 컬럼 탐색
     price_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
     if not price_col:
         return {
             "MARKET_STATE": "SIMPLE",
             "TREND_DIRECTION": "NEUTRAL",
-            "REASON": "⚠️ 종가 컬럼 없음"
+            "REASON": "⚠️ 종가 컬럼 없음",
         }
 
     closes = pd.to_numeric(df[price_col], errors="coerce").dropna()
@@ -1874,63 +1937,204 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         return {
             "MARKET_STATE": "SIMPLE",
             "TREND_DIRECTION": "NEUTRAL",
-            "REASON": "⚠️ 종가 데이터 부족"
+            "REASON": "⚠️ 종가 데이터 부족",
         }
 
-    market_mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
+    # -------------------------------------------------------------
+    # 장세 타입(MARKET_TYPE) 확정 (AUTO 판단 또는 수동 지정값)
+    # -------------------------------------------------------------
+    raw_market_type = (
+        str(LIVE_CONFIG.get("MARKET_TYPE", "AUTO")).strip().upper()
+    )
 
-    # 슬리피지 및 수수료를 넘어서는 최소 진입 변동폭 (%) - 기본 0.10% / USA 0.20%
-    if market_mode == "USA":
-        min_pct = float(LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", LIVE_CONFIG.get("MIN_TREND_PERCENT", 0.20)))
+    if raw_market_type == "AUTO":
+        market_type = detect_market_type(df, price_col)
+    elif raw_market_type in ["TREND", "SIDEWAYS"]:
+        market_type = raw_market_type
     else:
-        min_pct = float(LIVE_CONFIG.get("MIN_TREND_PERCENT", 0.10))
+        market_type = "SIDEWAYS"  # 잘못된 키워드 들어올 시 기본값
 
-    c_now = float(closes.iloc[-1])   # 현재가
-    c_prev = float(closes.iloc[-2])  # 1분 전 종가
+    # 텔레그램 연동 및 로깅을 위해 확정된 장세 타입 저장
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = market_type
 
-    # 1분간 변동률 (%)
-    change_pct = ((c_now - c_prev) / c_prev) * 100.0
-    # [확인용 로그] 현재봉과 직전봉의 가격을 직접 출력
-    log_to_file(f"🔍 [QUANT_CHECK] 현재가(c_now): {c_now} / 직전가(c_prev): {c_prev} / 변동률: {change_pct:.2f}%")
+    market_mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
+    now = datetime.now()
 
-    # Step 2: 추세선 지지 및 지지선 이탈 여부 계산
+    # 장 초반 리셋 (KOR 09:00~09:05)
+    is_market_opening = (
+        market_mode == "KOR" and now.hour == 9 and now.minute < 5
+    )
+    prev_signal = (
+        "NEUTRAL"
+        if is_market_opening
+        else LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+    )
+
+    # -------------------------------------------------------------
+    # 장세별 변수 설정 (TREND vs SIDEWAYS)
+    # -------------------------------------------------------------
+    if market_type == "SIDEWAYS":
+        # 보합장: 문턱값을 높이고 확인 횟수를 늘림
+        base_min_pct = (
+            float(
+                LIVE_CONFIG.get(
+                    "MIN_TREND_PERCENT_USA",
+                    LIVE_CONFIG.get("MIN_TREND_PERCENT", 0.30),
+                )
+            )
+            if market_mode == "USA"
+            else float(LIVE_CONFIG.get("MIN_TREND_PERCENT", 0.18))
+        )
+        base_required_count = int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 3))
+    else:
+        # 추세장: 빠른 반응속도 위주
+        base_min_pct = (
+            float(
+                LIVE_CONFIG.get(
+                    "MIN_TREND_PERCENT_USA",
+                    LIVE_CONFIG.get("MIN_TREND_PERCENT", 0.20),
+                )
+            )
+            if market_mode == "USA"
+            else float(LIVE_CONFIG.get("MIN_TREND_PERCENT", 0.10))
+        )
+        base_required_count = int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2))
+
+    min_pct = base_min_pct
+    switch_pct = float(LIVE_CONFIG.get("SWITCH_UP_PERCENT", min_pct * 2.0))
+
+    c_now = float(closes.iloc[-1])
+    c_prev = float(closes.iloc[-2])
+    change_1m = ((c_now - c_prev) / c_prev) * 100.0
+
+    lookback_5 = min(len(closes), 5)
+    c_5m_ago = float(closes.iloc[-lookback_5])
+    change_5m = ((c_now - c_5m_ago) / c_5m_ago) * 100.0
+
+    ma5 = closes.tail(5).mean() if len(closes) >= 5 else c_now
+
     trend_state = check_trendline_and_break(df, price_col)
 
-    # -------------------------------------------------------------
-    # 🎯 하이브리드 판단 (1분 변동률 + 추세선 필터)
-    # -------------------------------------------------------------
-    
-    # 1. 상승 돌파 (BULLISH): 1분 변동률 조건 만족 + (추세선 지지선 유지 중일 때만)
-    if change_pct >= min_pct:
-        if trend_state in ("ABOVE_TREND", "UNKNOWN"):
-            signal = "BULLISH"
-            reason = f"🚀 [{market_mode}] +{change_pct:.2f}% 상승 + 추세선 지지 (즉시 매수)"
-        else:
-            signal = "NEUTRAL"
-            reason = f"⚠️ [{market_mode}] +{change_pct:.2f}% 상승했으나 지지선 불안정/저항 구간 (관망)"
+    log_to_file(
+        f"🔍 [QUANT_CHECK | Mode:{raw_market_type}->{market_type}] 이전신호: {prev_signal} | 현재가: {c_now} | "
+        f"1분: {change_1m:+.2f}% | 5분: {change_5m:+.2f}% | 추세: {trend_state}"
+    )
 
-    # 2. 하락 스위칭 (BEARISH): 1분 급락 발생 OR 지지선 하향 이탈 시
-    elif change_pct <= -min_pct or trend_state == "BREAK_BELOW":
-        signal = "BEARISH"
-        if trend_state == "BREAK_BELOW" and change_pct > -min_pct:
-            reason = f"📉 [{market_mode}] 추세 지지선 하향 이탈 감지 (스위칭/매도)"
-        else:
-            reason = f"💧 [{market_mode}] {change_pct:.2f}% 하락 (슬리피지 이상 하락 -> 즉시 스위칭/매도)"
+    # -------------------------------------------------------------
+    # 1) raw_signal 판단 로직
+    # -------------------------------------------------------------
+    raw_signal = prev_signal
+    raw_reason = ""
 
-    # 3. 중립 (NEUTRAL): 변동폭 미미함
+    # BEARISH 유지 / 탈출
+    if prev_signal == "BEARISH":
+        if change_1m >= switch_pct or (
+            change_5m >= min_pct and c_now >= ma5
+        ):
+            raw_signal = "BULLISH"
+            raw_reason = f"🚀 [{market_mode}/{market_type}] 상승 반전 (1분: +{change_1m:.2f}%, 5분: +{change_5m:.2f}%)"
+        elif change_1m > 0 and change_5m > 0:
+            raw_signal = "NEUTRAL"
+            raw_reason = f"➡️ [{market_mode}/{market_type}] 하락 둔화·오름 진입 (1분: +{change_1m:.2f}%, 5분: +{change_5m:.2f}%)"
+        else:
+            raw_signal = "BEARISH"
+            raw_reason = f"🛡️ [{market_mode}/{market_type}] 하락 유지 (1분: {change_1m:.2f}%)"
+
+    # BULLISH 유지 / 이탈
+    elif prev_signal == "BULLISH":
+        break_confirmed = trend_state == "BREAK_BELOW" and (
+            change_1m < 0 or change_5m < 0
+        )
+        hard_drop = change_1m <= -switch_pct
+        soft_down = change_5m <= -min_pct and c_now < ma5
+
+        if break_confirmed or hard_drop or soft_down:
+            raw_signal = "BEARISH"
+            raw_reason = f"💧 [{market_mode}/{market_type}] 하락 반전 조건 감지 (1분: {change_1m:.2f}%, 5분: {change_5m:.2f}%, break={break_confirmed})"
+        elif change_1m < 0 and change_5m < 0:
+            raw_signal = "NEUTRAL"
+            raw_reason = f"➡️ [{market_mode}/{market_type}] 상승 둔화 (1분: {change_1m:.2f}%, 5분: {change_5m:.2f}%)"
+        else:
+            raw_signal = "BULLISH"
+            raw_reason = f"🚀 [{market_mode}/{market_type}] 상승 유지 (1분: +{change_1m:.2f}%)"
+
+    # NEUTRAL → 신규 진입
     else:
-        signal = "NEUTRAL"
-        reason = f"➡️ [{market_mode}] 변동폭 소소함 ({change_pct:.2f}% / 관망)"
+        if change_1m >= min_pct or change_5m >= (min_pct * 1.2):
+            raw_signal = "BULLISH"
+            raw_reason = (
+                f"🚀 [{market_mode}/{market_type}] 상승 진입 (1분: +{change_1m:.2f}%)"
+            )
+        elif change_1m <= -min_pct or change_5m <= -(min_pct * 1.2):
+            raw_signal = "BEARISH"
+            raw_reason = (
+                f"💧 [{market_mode}/{market_type}] 하락 진입 (1분: {change_1m:.2f}%)"
+            )
+        else:
+            raw_signal = "NEUTRAL"
+            raw_reason = (
+                f"➡️ [{market_mode}/{market_type}] 관망 (1분: {change_1m:.2f}%)"
+            )
 
-    LIVE_CONFIG["MARKET_STATE"] = f"SIMPLE_{market_mode}"
-    LIVE_CONFIG["TREND_DIRECTION"] = signal
+    # -------------------------------------------------------------
+    # 2) 스마트 유예확정 검증 로직
+    # -------------------------------------------------------------
+    pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
+    pending_count = LIVE_CONFIG.get("PENDING_COUNT", 0)
+    last_confirmed_signal = LIVE_CONFIG.get("LAST_CONFIRMED_SIGNAL", None)
+
+    # A. 신호 변화 없음 -> 대기 초기화
+    if raw_signal == prev_signal:
+        LIVE_CONFIG["PENDING_SIGNAL"] = None
+        LIVE_CONFIG["PENDING_COUNT"] = 0
+        final_signal = prev_signal
+        final_reason = raw_reason
+
+    # B. 신호 변경 감지 (1차 감지)
+    elif raw_signal != pending_signal:
+        LIVE_CONFIG["PENDING_SIGNAL"] = raw_signal
+        LIVE_CONFIG["PENDING_COUNT"] = 1
+
+        # 이전 신호 복귀 시 (+1회 추가 검증)
+        if (
+            last_confirmed_signal is not None
+            and raw_signal == last_confirmed_signal
+        ):
+            required_count = base_required_count + 1
+            notice_msg = f"🔄 이전 신호({last_confirmed_signal}) 복귀 시도 -> {required_count}회 강화 검증 적용"
+        else:
+            required_count = base_required_count
+            notice_msg = f"{market_type} 모드 신호 반전 감지"
+
+        LIVE_CONFIG["CURRENT_REQUIRED_COUNT"] = required_count
+
+        final_signal = prev_signal
+        final_reason = f"⏳ [{market_mode}] {prev_signal} → {raw_signal} (1/{required_count}회) - 확정 대기 중 [{notice_msg}] | {raw_reason}"
+
+    # C. 연속 검증 단계 진행 중
+    else:
+        pending_count += 1
+        LIVE_CONFIG["PENDING_COUNT"] = pending_count
+        required_count = LIVE_CONFIG.get(
+            "CURRENT_REQUIRED_COUNT", base_required_count
+        )
+
+        if pending_count >= required_count:
+            LIVE_CONFIG["PENDING_SIGNAL"] = None
+            LIVE_CONFIG["PENDING_COUNT"] = 0
+            LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = prev_signal
+
+            final_signal = raw_signal
+            final_reason = f"{raw_reason} → {required_count}회 연속 확인 완료로 {raw_signal} 최종 확정"
+        else:
+            final_signal = prev_signal
+            final_reason = f"⏳ [{market_mode}] {prev_signal} → {raw_signal} 감지 ({pending_count}/{required_count}회) - 확정 대기 중"
 
     return {
-        "MARKET_STATE": f"SIMPLE_{market_mode}",
-        "TREND_DIRECTION": signal,
-        "REASON": reason
+        "MARKET_STATE": f"SIMPLE_{market_mode}_{market_type}",
+        "TREND_DIRECTION": final_signal,
+        "REASON": final_reason,
     }
-
 
 # ==============================================================================
 # 6. 판단
@@ -1971,12 +2175,29 @@ def close_all_positions_at_market_close():
     """
     [장마감 강제 청산] 보유 중인 모든 레버리지/인버스 포지션을 전량 매도
     체결 및 잔고 반영 시차를 고려하여 최대 5회 재시도합니다.
+    (OBSERVATION_MODE 가동 시 가상 청산 처리)
     """
     global BALANCE_REFRESH_REQUESTED
+
+    # 🛑 [/stop 명령 감지 안전장치] 엔진이 정지 상태이면 청산 프로세스 진입 금지
+    with STATE_LOCK:
+        if not IS_ENGINE_RUNNING:
+            log_to_file("🛑 [MARKET_CLOSE_CANCEL] 엔진이 중지 상태(/stop)이므로 장마감 강제 청산을 취소합니다.")
+            return False
 
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    # 💡 [핵심 추가] 관망 모드(OBSERVATION_MODE)일 경우 실제 주문/잔고 확인 없이 가상 청산 완료 처리
+    if LIVE_CONFIG.get("OBSERVATION_MODE", False):
+        log_to_all(
+            COL_SUMM, 
+            f"👁️ [OBSERVATION_MODE] 관망 모드 가동 중 — 장마감 강제 청산({mode})을 가상 완료 처리합니다."
+        )
+        LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+        LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+        return True
 
     target_lev = str(USA_LEV if mode == "USA" else KOR_LEV).strip().upper()
     target_inv = str(USA_INV if mode == "USA" else KOR_INV).strip().upper()
@@ -2020,7 +2241,6 @@ def close_all_positions_at_market_close():
                 float(lev_info.get("current_price", 0) or 0) 
                 if mode == "USA" else None
             )
-            # execute_order 내부가 시장가 지원 시 order_price=None으로 전달해도 무방
             execute_order(target_lev, "SELL", lev_qty, order_price=order_price)
 
         # 4. 인버스 전량 매도
@@ -2044,31 +2264,12 @@ def close_all_positions_at_market_close():
 # ==============================================================================
 
 # ==============================================================================
-def execute_decision(signal):
+
+def execute_decision(signal: str) -> bool:
     """
-    퀀트 신호에 따른 안전한 스위칭 매매 실행 (5회 분할 매수 적용).
-
-    규칙:
-        - NEUTRAL : 보유 유지 (청산하지 않음)
-        - BULLISH : 인버스 보유 시 매도 후 레버리지 5회 분할 매수 / 이미 레버리지면 유지
-        - BEARISH : 레버리지 보유 시 매도 후 인버스 5회 분할 매수 / 이미 인버스면 유지
-
-    스위칭 지연:
-        - 고정 sleep(1.5) 제거
-        - 시장별 최소 대기 후 잔고 폴링으로 매도 반영 확인
-        - 매수가능수량 0이면 짧게 재시도 및 최대 5회 잔여 예수금 소진 매수
+    퀀트 신호에 따른 안전한 스위칭 매매 실행 (5회 분할 매수 적용)
     """
-
-    global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_UNTIL
-
-    # 손절 중이거나 쿨다운이면 신규 스위칭/진입 스킵
-    if signal in ("BULLISH", "BEARISH"):
-        if STOP_LOSS_IN_PROGRESS:
-            log_to_file("🛑 [DECISION] 손절 진행 중 — 진입 신호 무시")
-            return
-        if time.time() < STOP_LOSS_COOLDOWN_UNTIL:
-            log_to_file("🛑 [DECISION] 손절 쿨다운 중 — 진입 신호 무시")
-            return
+    global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_UNTIL, STOP_LOSS_COOLDOWN_DICT
 
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
@@ -2076,119 +2277,98 @@ def execute_decision(signal):
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
+    target_ticker = target_lev if signal == "BULLISH" else target_inv
 
-    # 시장별 매도 후 최소 대기 (초)
+    # 1. 손절 진행 중 및 쿨다운 검사 (단일 변수 + 딕셔너리 동시 검사로 안전화)
+    if signal in ("BULLISH", "BEARISH"):
+        if STOP_LOSS_IN_PROGRESS:
+            log_to_file("🛑 [DECISION] 손절 진행 중 — 진입 신호 무시")
+            return False
+
+        now_time = time.time()
+        # 단일 쿨다운 변수 검사
+        if now_time < STOP_LOSS_COOLDOWN_UNTIL:
+            log_to_file("🛑 [DECISION] 손절 쿨다운 진행 중 — 진입 신호 무시")
+            return False
+
+        # 종목별 딕셔너리 쿨다운 검사
+        if 'STOP_LOSS_COOLDOWN_DICT' in globals():
+            ticker_cooldown = STOP_LOSS_COOLDOWN_DICT.get(target_ticker, 0)
+            if now_time < ticker_cooldown:
+                log_to_file(f"🛑 [DECISION] {target_ticker} 종목 쿨다운 진행 중 ({int(ticker_cooldown - now_time)}초 남음) — 진입 스킵")
+                return False
+
     base_wait = 0.5 if mode == "KOR" else 1.0
 
-    # 예비금 (시장별)
-    reserve = (
-        LIVE_CONFIG.get("RESERVE_CASH_USD", 0)
-        if mode == "USA"
-        else LIVE_CONFIG.get("RESERVE_CASH", 0)
-    )
-
-    # ----------------------------------------------------------
-    # 잔고는 '보유수량 확인' 용도로만 사용
-    # ----------------------------------------------------------
+    # 2. 잔고 확인
     _, _, holdings = account_balance(mode=mode, force=True)
 
     raw_lev_qty = float(holdings.get(target_lev, {}).get("qty", 0) or 0)
     raw_inv_qty = float(holdings.get(target_inv, {}).get("qty", 0) or 0)
 
-    # 국장은 정수(주), 미장은 소수점 표기 지원
     lev_qty = int(raw_lev_qty) if mode == "KOR" else raw_lev_qty
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
 
- 
-    # ----------------------------------------------------------
-    # NEUTRAL : 관망 — 보유 유지 (전량 청산 하지 않음)
-    # ----------------------------------------------------------
+    # 3. NEUTRAL : 관망
     if signal == "NEUTRAL":
         if lev_qty > 0 or inv_qty > 0:
-            log_to_file(
-                f"➡️ [DECISION] 관망(NEUTRAL) 신호 — 기존 포지션 유지 "
-                f"(LEV: {lev_qty}주, INV: {inv_qty}주)"
-            )
+            log_to_file(f"➡️ [DECISION] 관망(NEUTRAL) 신호 — 기존 포지션 유지 (LEV: {lev_qty}주, INV: {inv_qty}주)")
         else:
             log_to_file("➡️ [DECISION] 관망(NEUTRAL) 신호 — 포지션 없음 (관망 유지)")
-        return
+        LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+        return True
 
-    # ----------------------------------------------------------
-    # BULLISH : 상승 — 인버스 → 레버리지 스위칭 / 신규 매수
-    # ----------------------------------------------------------
+    # 4. BULLISH : 상승 (인버스 -> 레버리지 스위칭)
     if signal == "BULLISH":
-
-        # 이미 레버리지 보유 중이면 유지 (로그 명확화)
         if lev_qty > 0:
-            log_to_file(
-                f"ℹ️ [DECISION] 상승(BULLISH) 신호 수신 — 이미 {target_lev} {lev_qty}주 보유 중 "
-                f"(포지션 유지, 추가 매수 스킵)"
-            )
-            return
+            log_to_file(f"ℹ️ [DECISION] 상승(BULLISH) 신호 — 이미 {target_lev} {lev_qty}주 보유 중 (유지)")
+            LIVE_CONFIG["TREND_DIRECTION"] = "BULLISH"
+            return True
 
-        # 반대 포지션(인버스) 청산
         if inv_qty > 0:
             sell_qty = int(inv_qty) if mode == "KOR" else inv_qty
-            log_to_file(
-                f"🔄 [DECISION] 스위칭 매도: {target_inv} ({sell_qty}주)"
-            )
+            log_to_file(f"🔄 [DECISION] 스위칭 매도: {target_inv} ({sell_qty}주)")
             sell_ok = execute_order(target_inv, "SELL", sell_qty)
             if not sell_ok:
-                log_to_all(
-                    COL_DECI,
-                    f"❌ [DECISION] {target_inv} 매도 실패 → 레버리지 매수를 중단합니다."
-                )
-                return
+                log_to_all(COL_DECI, f"❌ [DECISION] {target_inv} 매도 실패 → 레버리지 매수 중단")
+                return False
 
-            # 최소 대기 + 잔고 반영 폴링
             time.sleep(base_wait)
             if not wait_until_sold(target_inv, mode, timeout=5.0, interval=0.4):
-                log_to_file(
-                    f"⚠️ [DECISION] {target_inv} 매도 잔고 미반영 → 레버리지 매수를 중단합니다."
-                )
-                return
+                log_to_file(f"⚠️ [DECISION] {target_inv} 매도 잔고 미반영 → 레버리지 매수 중단")
+                return False
 
         # 레버리지 5회 분할 매수 실행
-        execute_split_buy(target_lev)
-        return
+        execute_buy(target_lev)
+        LIVE_CONFIG["TREND_DIRECTION"] = "BULLISH"
+        return True
 
-    # ----------------------------------------------------------
-    # BEARISH : 하락 — 레버리지 → 인버스 스위칭 / 신규 매수
-    # ----------------------------------------------------------
+    # 5. BEARISH : 하락 (레버리지 -> 인버스 스위칭)
     if signal == "BEARISH":
-
-        # 이미 인버스 보유 중이면 유지 (로그 명확화)
         if inv_qty > 0:
-            log_to_file(
-                f"ℹ️ [DECISION] 하락(BEARISH) 신호 수신 — 이미 다행히도 {target_inv} {inv_qty}주 보유 중"
-                f"(포지션 유지, 추가 매수 스킵)"
-            )
-            return
+            log_to_file(f"ℹ️ [DECISION] 하락(BEARISH) 신호 — 이미 {target_inv} {inv_qty}주 보유 중 (유지)")
+            LIVE_CONFIG["TREND_DIRECTION"] = "BEARISH"
+            return True
 
-        # 반대 포지션(레버리지) 청산
         if lev_qty > 0:
             sell_qty = int(lev_qty) if mode == "KOR" else lev_qty
-            log_to_file(
-                f"🔄 [DECISION] 스위칭 매도: {target_lev} ({sell_qty}주)"
-            )
+            log_to_file(f"🔄 [DECISION] 스위칭 매도: {target_lev} ({sell_qty}주)")
             sell_ok = execute_order(target_lev, "SELL", sell_qty)
             if not sell_ok:
-                log_to_all(
-                    COL_DECI,
-                    f"❌ [DECISION] {target_lev} 매도 실패 → 인버스 매수를 중단합니다."
-                )
-                return
+                log_to_all(COL_DECI, f"❌ [DECISION] {target_lev} 매도 실패 → 인버스 매수 중단")
+                return False
 
             time.sleep(base_wait)
             if not wait_until_sold(target_lev, mode, timeout=5.0, interval=0.4):
-                log_to_file(
-                    f"⚠️ [DECISION] {target_lev} 매도 잔고 미반영 → 인버스 매수를 중단합니다."
-                )
-                return
+                log_to_file(f"⚠️ [DECISION] {target_lev} 매도 잔고 미반영 → 인버스 매수 중단")
+                return False
 
         # 인버스 5회 분할 매수 실행
-        execute_split_buy(target_inv)
-        return
+        execute_buy(target_inv)
+        LIVE_CONFIG["TREND_DIRECTION"] = "BEARISH"
+        return True
+
+    return False
 
 # ==============================================================================
 
@@ -2199,11 +2379,11 @@ USA_NOTIFY_DONE = False
 def check_pre_market_time():
     """장 시작 전 알림 전송 체크 함수 (평일 전용)"""
     global KOR_NOTIFY_DONE, USA_NOTIFY_DONE
-    
+
     # 한국 시각(KST) 기준 체크
     now_kst = datetime.now(zoneinfo.ZoneInfo("Asia/Seoul"))
     kst_time = now_kst.strftime("%H%M")
-    
+
     # 자정에 발송 플래그 리셋
     if kst_time == "0000":
         KOR_NOTIFY_DONE = False
@@ -2212,56 +2392,101 @@ def check_pre_market_time():
     # 1. 국장 개장 10분 전 알림 (평일 08:50 ~ 08:59)
     if now_kst.weekday() < 5:  # 0(월)~4(금)일 때만 작동
         if "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
-            log_to_all(COL_SUMM, "🔔 <b>[장 시작 알림]</b> 10분 후 한국 증시(KOR)가 개장합니다. 시스템이 자동 매매를 준비합니다.")
+            log_to_all(
+                COL_SUMM,
+                "🔔 [장 시작 알림] 10분 후 한국 증시(KOR)가 개장합니다."
+                " 시스템이 자동 매매를 준비합니다.",
+            )
             KOR_NOTIFY_DONE = True
 
-    # 2. 미장 개장 15분 전 알림 (뉴욕 현지 평일 시각 09:15 ~ 09:29)
+    # 2. 미장 개장 알림 (뉴욕 현지 평일 시각 기준)
     now_ny = datetime.now(zoneinfo.ZoneInfo("America/New_York"))
     ny_time = now_ny.strftime("%H%M")
-    
+
     if now_ny.weekday() < 5:  # 뉴욕 현지 평일 기준
-        # [수정 전]
+        # 정규장 개장 15분 전 (09:15 ~ 09:29)
         if "0915" <= ny_time < "0930" and not USA_NOTIFY_DONE:
-            log_to_all(COL_SUMM, f"🔔 <b>[장 시작 알림]</b> 15분 후 미국 정규장(USA)이 개장합니다. (현지시각 {now_ny.strftime('%H:%M')})")
+            log_to_all(
+                COL_SUMM,
+                f"🔔 [장 시작 알림] 15분 후 미국 정규장(USA)이 개장합니다."
+                f" (현지시각 {now_ny.strftime('%H:%M')})",
+            )
             USA_NOTIFY_DONE = True
-        # [수정 후] 뉴욕 현지 03:45 ~ 04:00 사이에 프리마켓 개장 알림
-        # # if "0345" <= ny_time < "0400" and not USA_NOTIFY_DONE:
-        #     log_to_all(COL_SUMM, f"🔔 <b>[장 시작 알림]</b> 15분 후 미국 프리마켓(USA)이 개장합니다. (현지시각 {now_ny.strftime('%H:%M')})")
-        #     USA_NOTIFY_DONE = True
-# ==============================================================================
-# 6-2. 
-# ==============================================================================
-from datetime import datetime
-import zoneinfo  # Python 3.9+ 표준 라이브러리
+
 
 def check_market_time():
-    """
-    장마감 임박 시 보유 포지션 강제 청산 체크 (서머타임 자동 감지)
-    """
-    # 현재 적용 중인 모드 확인
-    mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
+    """장 시간 검사 및 장마감 임박 시 강제 청산 (장 마감 후 매매 차단 보장)"""
+    mode = (
+        CURRENT_MODE
+        if CURRENT_MODE in ("KOR", "USA")
+        else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
+    )
 
-    # 1. 국내장: 한국 시간(KST) 기준 체크 (15:15 ~ 15:30)
     now_kst = datetime.now(zoneinfo.ZoneInfo("Asia/Seoul"))
     kst_str = now_kst.strftime("%H%M")
 
-    if mode == "KOR" and "1520" < kst_str <= "1530":
-        log_to_all(COL_SUMM, "⏰ [장마감 청산] 국내장 마감 임박 (15:20) -> 보유 포지션 전량 청산")
-        # NEUTRAL 신호 대신 실제 잔고 강제 청산 함수 실행
-        close_all_positions_at_market_close()
-        return False
-
-    # 2. 미국장: 뉴욕 현지 시간(ET) 기준 체크 (서머타임 자동 반영)
     now_ny = datetime.now(zoneinfo.ZoneInfo("America/New_York"))
     ny_str = now_ny.strftime("%H%M")
 
-    # 뉴욕 현지 시각 15:45 ~ 16:00 사이 (미국장 마감 15분 전)
-    if mode == "USA" and "1545" <= ny_str <= "1600":
-        log_to_all(COL_SUMM, f"⏰ [장마감 청산] 미국장 마감 임박 (뉴욕 현지 {now_ny.strftime('%H:%M')}) -> 보유 포지션 전량 청산")
-        # NEUTRAL 신호 대신 실제 잔고 강제 청산 함수 실행
-        close_all_positions_at_market_close()
-        return False
+    # -------------------------------------------------------------
+    # 1. 국내장 (KOR) 시간 검사
+    # -------------------------------------------------------------
+    if mode == "KOR":
+        # A. 장마감 후 (15:30 이후) 또는 개장 전 (09:00 이전) -> 매매 즉시 차단
+        if kst_str > "1530" or kst_str < "0900":
+            if now_kst.second < 10:
+                log_to_file(
+                    f"🛑 [KOR 장마감] 현재 시각({now_kst.strftime('%H:%M')}) -"
+                    " 정규장 외 시간입니다. (매매 스킵)"
+                )
+            return False
 
+        # B. 장마감 임박 구간 (15:20 ~ 15:30) -> 청산 진행
+        elif "1520" < kst_str <= "1530":
+            if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
+                log_to_all(
+                    COL_SUMM,
+                    "⏰ [장마감 청산] 국내장 마감 임박 (15:20) -> 보유 포지션"
+                    " 전량 청산 개시",
+                )
+                success = close_all_positions_at_market_close()
+                if success:
+                    LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+            return False
+
+    # -------------------------------------------------------------
+    # 2. 미국장 (USA) 시간 검사 (뉴욕 현지 시각 기준)
+    # -------------------------------------------------------------
+    elif mode == "USA":
+        # A. 장마감 후 (뉴욕 16:00 이후) 또는 개장 전 (뉴욕 09:30 이전) -> 매매 즉시 차단
+        # if ny_str > "1600" or ny_str < "0930":
+        if ny_str > "1600" or ny_str < "0400": # 프리마켓 까지 포함.
+            if now_ny.second < 10:
+                log_to_file(
+                    f"🛑 [USA 장마감] 뉴욕 현지 시각({now_ny.strftime('%H:%M')})"
+                    " - 정규장 외 시간입니다. (매매 스킵)"
+                )
+            return False
+
+
+        # B. 장마감 임박 구간 (뉴욕 15:45 ~ 16:00) -> 청산 진행
+        elif "1545" <= ny_str <= "1600":
+            if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
+                log_to_all(
+                    COL_SUMM,
+                    f"⏰ [장마감 청산] 미국장 마감 임박 (뉴욕"
+                    f" {now_ny.strftime('%H:%M')}) -> 보유 포지션 전량 청산"
+                    " 개시",
+                )
+                success = close_all_positions_at_market_close()
+                if success:
+                    LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+            return False
+
+    # -------------------------------------------------------------
+    # 3. 정규 장중 시간대 (09:00 ~ 15:20 KST / 09:30 ~ 15:45 ET)
+    # -------------------------------------------------------------
+    LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
     return True
 
 # ==============================================================================
@@ -2315,7 +2540,8 @@ def update_hybrid_market_mode():
         target_mode = "KOR"
 
     # [미장] 뉴욕 기준 월~금 09:15 ~ 16:00 (서머타임 자동 적용)
-    elif ny_wd < 5 and "0915" <= ny_t < "1600":
+    # elif ny_wd < 5 and "0915" <= ny_t < "1600":
+    elif ny_wd < 5 and "0415" <= ny_t < "1600":
         target_mode = "USA"
     else:
         target_mode = "WAIT"
@@ -2341,253 +2567,190 @@ def update_hybrid_market_mode():
             log_to_file("☕ [MODE] 장외 휴식 시간(WAIT 모드)으로 진입했습니다.")
 
 # ==============================================================================
-# 삼성전자 유예 타이머 및 상태 관리용 전역 변수
-hold_timers = {}
-
-def check_samsung_trend() -> str:
-    """
-    삼성전자(005930) 분봉 데이터를 조회하여 현재 추세를 판정합니다.
-    Returns: 'BULLISH', 'BEARISH', 'NEUTRAL'
-    """
-    try:
-        df_sam = fetch_market_dataframe("005930", mode="KOR")
-        if df_sam is None or df_sam.empty or len(df_sam) < 2:
-            return "NEUTRAL"
-        
-        closes = pd.to_numeric(df_sam["stck_prpr"], errors="coerce").dropna()
-        if len(closes) < 2:
-            return "NEUTRAL"
-            
-        c_now = float(closes.iloc[-1])
-        c_prev = float(closes.iloc[-2])
-        samsung_pct = ((c_now - c_prev) / c_prev) * 100.0
-        
-        if samsung_pct >= 0.10:
-            return "BULLISH"
-        elif samsung_pct <= -0.10:
-            return "BEARISH"
-        else:
-            return "NEUTRAL"
-    except Exception as e:
-        log_to_file(f"⚠️ 삼성전자 추세 확인 예외: {e}")
-        return "NEUTRAL"
-# ==============================================================================
 # 6. 실시간 백그라운드 멀티스레드 루프
 # ==============================================================================
 
 def data_thread():
     log_to_file("🤖 [DATA_THREAD] 통합 데이터 분석 및 퀀트 매매 스레드 가동 시작\n")
-    
+
     while True:
         try:
             sync_sheet_settings()
             update_hybrid_market_mode()
 
-            mode = CURRENT_MODE
-            force_run = LIVE_CONFIG.get("FORCE_RUN_OUTSIDE_MARKET", False)
+            # 모드: 글로벌과 시트 설정 동기
+            mode = LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE)
+            if mode not in ("KOR", "USA", "WAIT"):
+                mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA", "WAIT") else "WAIT"
 
-            is_open, reason = is_trading_day(mode=mode)
+            force_run = bool(LIVE_CONFIG.get("FORCE_RUN_OUTSIDE_MARKET", False))
 
-            if not is_open and not force_run:
-                log_to_file(f"🛑 [{mode} 장 휴장] {reason} — 1분 후 재확인합니다.")
-                time.sleep(60)
-                continue
-
-            if mode == "WAIT" and not force_run:
-                time.sleep(60)
-                continue
-
-            check_pre_market_time()
-
-            if not force_run:
-                if not check_market_time():
-                    time.sleep(60)
-                    continue
-
-                now = datetime.now()
-                if mode == "KOR" and now.hour < 9:
-                    time.sleep(10)
-                    continue
-
+            # -------------------------------------------------------------
+            # 1. 엔진 동작 / 당일 셧다운
+            # -------------------------------------------------------------
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
             if not is_running or is_shutdown:
-                time.sleep(60)
+                time.sleep(10)
                 continue
 
+            # -------------------------------------------------------------
+            # 2. 휴장일 / WAIT
+            # -------------------------------------------------------------
+            if mode in ("KOR", "USA"):
+                is_open, reason = is_trading_day(mode=mode)
+                if not is_open and not force_run:
+                    log_to_file(f"🛑 [{mode} 장 휴장] {reason} — 60초 후 재확인")
+                    time.sleep(60)
+                    continue
+
+            if mode == "WAIT" and not force_run:
+                time.sleep(10)
+                continue
+
+            # -------------------------------------------------------------
+            # 3. 장전 / 장마감
+            # -------------------------------------------------------------
+            try:
+                check_pre_market_time()
+            except NameError:
+                pass
+
+            if not force_run:
+                if not check_market_time():
+                    time.sleep(10)
+                    continue
+
+                now = datetime.now()
+                if mode == "KOR" and now.hour < 9:
+                    time.sleep(5)
+                    continue
+
+            # -------------------------------------------------------------
+            # 4. 시세 + 퀀트
+            # -------------------------------------------------------------
             df_lev = fetch_market_dataframe(CURRENT_LEV, mode=mode)
-            if df_lev is None or df_lev.empty or len(df_lev) < 3:
-                time.sleep(60)
+            if df_lev is None or df_lev.empty or len(df_lev) < 2:
+                time.sleep(5)
                 continue
 
+            prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
             quant_result = master_quant_engine(df_lev)
-            log_to_all(COL_SUMM, f"🔍 [QUANT]\n{quant_result}")
+            new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
+            reason = quant_result.get("REASON", "사유 없음")
 
-            execute_decision(quant_result.get("TREND_DIRECTION", "NEUTRAL"))
-            
-            time.sleep(60)
+            # 파일 로그는 매 사이클, 텔레그램/시트는 변경 시에만
+            log_to_file(
+                f"🔍 [QUANT] {new_signal} (prev={prev_signal}) | "
+                f"bars={len(df_lev)} | mode={mode} | {reason}"
+            )
+
+            # -------------------------------------------------------------
+            # 5. 신호 변경 시에만 스위칭
+            # -------------------------------------------------------------
+            if new_signal != prev_signal:
+                log_to_all(
+                    COL_SUMM,
+                    f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
+                    f"📊 bars={len(df_lev)} | {reason}",
+                )
+                LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+                execute_decision(new_signal)
+            else:
+                # 신호 동일 + 방향 신호인데 양쪽 미보유면 1회 진입 보완 (선택)
+                if new_signal in ("BULLISH", "BEARISH"):
+                    try:
+                        _, _, holdings = account_balance(mode=mode, force=False)
+                        lev = USA_LEV if mode == "USA" else KOR_LEV
+                        inv = USA_INV if mode == "USA" else KOR_INV
+                        lev_q = float(holdings.get(lev, {}).get("qty", 0) or 0)
+                        inv_q = float(holdings.get(inv, {}).get("qty", 0) or 0)
+                        if lev_q <= 0 and inv_q <= 0:
+                            log_to_all(
+                                COL_DECI,
+                                f"ℹ️ [SIGNAL_HOLD] {new_signal} 유지·무포지션 → 진입 보완 실행"
+                            )
+                            LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+                            execute_decision(new_signal)
+                        else:
+                            log_to_all(
+                                COL_DECI,
+                                f"➡️ [SIGNAL_HOLD] {new_signal} — 매매 스킵")
+                    except Exception as hold_e:
+                        log_to_file(f"⚠️ [SIGNAL_HOLD] 잔고 확인 실패: {hold_e}")
+                else:
+                    log_to_all(
+                        COL_DECI,
+                        f"➡️ [SIGNAL_HOLD] {new_signal} — 매매 스킵")
+
+            time.sleep(10)
 
         except Exception as e:
-            log_to_file(f"❌ [DATA_THREAD] 메인 루프 예외 발생: {e}\n{traceback.format_exc()}")
-            time.sleep(60)
+            log_to_file(
+                f"❌ [DATA_THREAD] 메인 루프 예외: {e}\n{traceback.format_exc()}"
+            )
+            time.sleep(10)
 
 # =====================================================================
 # 🎯 [NEW] 익절 & 동적 트레일링 스탑 감시 스레드
 # =====================================================================
 
-# import datetime
+# =====================================================================
 
-def trailing_stop_thread():  # 'ef' 구문 오류 수정
-    global TODAY_LOSS_COUNT, BALANCE_REFRESH_REQUESTED
-    
-    log_to_file("🎯 [TRAILING_STOP] 동적 트레일링 스탑 익절 감시 시작 (10초 주기)")
-    peak_returns = {}
-    
-    while True:
-        try:
-            with STATE_LOCK:
-                is_running = IS_ENGINE_RUNNING
-                stop_in_progress = STOP_LOSS_IN_PROGRESS
-
-            if not is_running or stop_in_progress:
-                time.sleep(5)
-                continue
-                
-            mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-            bal_mode = mode if mode in ("KOR", "USA") else CURRENT_MODE
-            
-            if bal_mode not in ("KOR", "USA"):
-                time.sleep(10)
-                continue
-
-            now = datetime.now()
-            if bal_mode == "USA" and now.hour == 22 and (0 <= now.minute < 30):
-                time.sleep(10)
-                continue
-                
-            _, _, holdings = account_balance(mode=bal_mode, force=False)
-            if not holdings:
-                peak_returns.clear()
-                time.sleep(10)
-                continue
-                
-            target_tickers = [str(t).strip().upper() for t in [CURRENT_LEV, CURRENT_INV] if t]
-            norm_holdings = {str(k).strip().upper(): v for k, v in holdings.items()}
-            
-            for ticker in target_tickers:
-                if ticker not in norm_holdings:
-                    peak_returns.pop(ticker, None)
-                    continue
-
-                if 'MANUAL_PROTECTED_TICKERS' in globals() and ticker in MANUAL_PROTECTED_TICKERS:
-                    continue
-                    
-                info = norm_holdings[ticker]
-                qty = float(info.get("qty", 0))
-                pprice = float(info.get("avg_price", 0))
-                cprice = float(info.get("current_price", 0))
-                
-                if qty <= 0 or pprice <= 0:
-                    continue
-                    
-                if cprice <= 0:
-                    try:
-                        cprice = float(fetch_current_price(ticker, mode=bal_mode))
-                    except Exception:
-                        continue
-
-                # 비정상 시세 방어 (0원 수신 또는 이상 튀기)
-                if cprice <= 0 or cprice < (pprice * 0.1) or cprice > (pprice * 3.0):
-                    log_to_file(f"⚠️ [TRAILING_STOP] {ticker} 비정상 시세 감지 (현재가: {cprice}, 평단가: {pprice}) → 감시 스킵")
-                    continue
-                        
-                current_ret = ((cprice - pprice) / pprice) * 100.0
-                prev_peak = peak_returns.get(ticker, current_ret)
-                max_ret = max(prev_peak, current_ret)
-                peak_returns[ticker] = max_ret
-                
-                target_profit = float(LIVE_CONFIG.get("TARGET_PROFIT_PERCENT", 0.5))
-                trail_start = float(LIVE_CONFIG.get("TRAILING_START_PERCENT", 0.10))
-                base_trail_stop = float(LIVE_CONFIG.get("TRAILING_STOP_PERCENT", 0.05))
-                
-                # 1. Target Profit 달성 시 익절
-                if current_ret >= target_profit:
-                    log_to_all(COL_SUMM, f"🎉 [TAKE_PROFIT] {ticker} 목표 수익률({current_ret:.2f}% >= {target_profit}%) 달성! 전량 익절")
-                    sell_qty = int(qty) if bal_mode == "KOR" else qty
-                    if execute_order(ticker, "SELL", sell_qty):
-                        with STATE_LOCK:
-                            TODAY_LOSS_COUNT = 0
-                            BALANCE_REFRESH_REQUESTED = True
-                        peak_returns.pop(ticker, None)
-                    continue
-
-                # 2. 동적 트레일링 스탑
-                if max_ret >= trail_start:
-                    if max_ret >= 1.5:
-                        dynamic_stop_pct = 0.20
-                    elif max_ret >= 0.8:
-                        dynamic_stop_pct = 0.10
-                    else:
-                        dynamic_stop_pct = base_trail_stop
-
-                    drop_from_peak = max_ret - current_ret
-                    
-                    if drop_from_peak >= dynamic_stop_pct:
-                        log_to_all(
-                            COL_SUMM, 
-                            f"💰 [TRAILING_STOP] {ticker} 고점({max_ret:.2f}%) 대비 "
-                            f"-{drop_from_peak:.2f}% 밀림 (기준: -{dynamic_stop_pct}%) → 익절 매도! (최종 수익률: {current_ret:.2f}%)"
-                        )
-                        sell_qty = int(qty) if bal_mode == "KOR" else qty
-                        if execute_order(ticker, "SELL", sell_qty):
-                            with STATE_LOCK:
-                                TODAY_LOSS_COUNT = 0
-                                BALANCE_REFRESH_REQUESTED = True
-                            peak_returns.pop(ticker, None)
-
-        except Exception as e:
-            log_to_file(f"❌ [TRAILING_STOP] 익절 루프 예외: {e}")
-            
-        time.sleep(10)
-
-# ==============================================================================
-def check_market_trend_reversal(ticker, mode="KOR"):
-    """대장주/지수의 단기 양봉 반등 여부 체크"""
+def check_market_trend_reversal(ticker: str, mode: str = "KOR") -> bool:
+    """
+    대장주/지수의 추세를 확인하여 소프트스탑 매도 유예 여부 판정
+    - Return True : 대장주 반등 중 → 손절 유예 (Hold)
+    - Return False: 대장주 밀리는 중 → 즉시 손절 매도 (Sell)
+    """
     try:
-        # 국장은 삼성전자(005930), 미장은 QQQ 기준
+        # 국장은 삼성전자(005930), 미장은 SOXL 기준
         ref_ticker = "005930" if mode == "KOR" else "SOXL"
         df = fetch_market_dataframe(ref_ticker, mode=mode)
         
         if df is not None and not df.empty and len(df) >= 2:
-            # 최근 1분봉이 양봉(종가 > 시가)이면 반등 시도로 판단
-            return float(df['close'].iloc[-1]) > float(df['open'].iloc[-1])
+            c_now = float(df['close'].iloc[-1])
+            o_now = float(df['open'].iloc[-1])
+            
+            is_bullish = c_now > o_now  # 양봉 (상승 중)
+            is_bearish = c_now < o_now  # 음봉 (밀리는 중)
+
+            # 1. 레버리지 보유 시
+            if ticker in (KOR_LEV, USA_LEV):
+                # 삼성전자/지수가 밀리고 있으면(음봉) False 반환 → 즉시 매도 실행
+                # 삼성전자가 상승 중(양봉)일 때만 True 반환 → 손절 유예
+                return is_bullish
+
+            # 2. 인버스 보유 시
+            elif ticker in (KOR_INV, USA_INV):
+                # 삼성전자/지수가 오른다면(양봉) False 반환 → 즉시 매도 실행
+                # 삼성전자가 밀리고(음봉) 있을 때만 True 반환 → 손절 유예
+                return is_bearish
+
     except Exception as e:
         log_to_file(f"⚠️ [TREND_CHECK] 추세 확인 실패: {e}")
         
-    return False
-# ==============================================================================
-# stop_loss_thread():
-# 
-# 스캘핑 알고리즘에 추천하는 2가지 보완책
-# 2단계 쿨다운 시스템 (3연속 일시 정지 + 5연속 완전 마감)
-# 3연속 손실 시: 30분 동안 매매를 일시 정지(Cool-down)하여 횡보 구간을 피함.
-# 5연속 손실 시: 그날 장을 완전 마감(Shutdown)하고 당일 매매 종료.
-# 횟수 + '당일 총 손실률(Daily Max Loss)' 연동
-# 스캘핑은 개별 손절 폭이 짧기 때문에(-0.3% 내외), 횟수만 세기보다 "오늘 누적 손실이 -1.5%에 도달하면 마감"과 같이 계좌 손실율 조건을 함께 거는 것이 훨씬 안전합니다.
+    return False  # 예외 발생 시 안전하게 유예 없이 즉시 매도
+
+# =====================================================================
 
 def stop_loss_thread():
-    global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS
-    
-    log_to_file("🛡️ [STOP_LOSS] 손절 및 리스크 관리 감시 스레드 가동 시작 (5초 주기)")
-    
-    # 삼성전자/지수 연동 유예 타이머 (스레드 로컬 범위 관리)
-    hold_timers = {}
+    """
+    [통합 리스크 관리 스레드] 
+    손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드
+    (※ 익절은 매매 엔진의 포지션 스위칭 신호 발생 시 전량 청산/교체로 처리)
+    """
+    global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_COOLDOWN_DICT
+
+    log_to_file("🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (5초 주기)")
+
+    hold_timers = {}    # 소프트스탑 유예 타이머
 
     while True:
         try:
-            # 1. 엔진 상태 확인 (Thread-Safe)
+            # 1. 엔진 상태 및 셧다운 여부 체크
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
                 is_shutdown = TRADING_SHUTDOWN_TODAY
@@ -2596,33 +2759,65 @@ def stop_loss_thread():
                 time.sleep(5)
                 continue
 
-            mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-            bal_mode = mode if mode in ("KOR", "USA") else CURRENT_MODE
+            # 🚨 관망 모드(ObservationMode)일 경우 스탑로스 감시 및 잔고 조회 전체 바이패스
+            is_obs_mode = LIVE_CONFIG.get("OBSERVATION_MODE", False) or LIVE_CONFIG.get("ObservationMode", False)
+            if is_obs_mode:
+                time.sleep(5)
+                continue
+
+            # =========================================================
+            # 🔄 [모드 판별] AUTO, KOR, USA 처리 로직
+            # =========================================================
+            mode = LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE)
+            now = datetime.now()
+
+            if mode == "AUTO":
+                # KOR: 한국 장전/정규장/장후 영역 (08:00 ~ 16:30)
+                if 8 <= now.hour < 16 or (now.hour == 16 and now.minute <= 30):
+                    bal_mode = "KOR"
+                # USA: 미국 프리마켓 ~ 정규장 ~ 애프터마켓 (17:00 ~ 다음날 06:00)
+                elif now.hour >= 17 or now.hour < 6:
+                    bal_mode = "USA"
+                else:
+                    # 장외 교대 시간대(06:00~08:00, 16:30~17:00)는 바이패스
+                    time.sleep(10)
+                    continue
+            else:
+                bal_mode = mode if mode in ("KOR", "USA") else CURRENT_MODE
 
             if bal_mode not in ("KOR", "USA"):
                 time.sleep(10)
                 continue
 
-            # 미 장 시작 직후(22:00~22:30) 동시성 노이즈 방지
-            now = datetime.now()
-            if bal_mode == "USA" and now.hour == 22 and (0 <= now.minute < 30):
-                time.sleep(10)
-                continue
+            # =========================================================
+            # ⏰ [시간대 가드] KOR / USA 별 개장 및 노이즈 방지
+            # =========================================================
+            if bal_mode == "USA":
+                # 장 외 시간(06:00~17:00) 대기
+                if not (now.hour >= 17 or now.hour < 6):
+                    time.sleep(10)
+                    continue
+                # 미 장 개장 직후(22:00~22:30) 노이즈 방지
+                if now.hour == 22 and (0 <= now.minute < 30):
+                    time.sleep(10)
+                    continue
 
-            # 2. 보유 잔고 조회
+            # 2. 잔고 조회 (1회만 호출하여 API 낭비 방지)
             _, _, holdings = account_balance(mode=bal_mode, force=False)
             if not holdings:
                 hold_timers.clear()
-                time.sleep(10)
+                time.sleep(5)
                 continue
 
             target_tickers = [str(t).strip().upper() for t in [CURRENT_LEV, CURRENT_INV] if t]
             norm_holdings = {str(k).strip().upper(): v for k, v in holdings.items()}
 
-            hard_stop_pct = float(LIVE_CONFIG.get("HARD_STOP_LOSS_PERCENT", -2.0))  # 즉시 하드스탑 (-2.0%)
-            soft_stop_pct = float(LIVE_CONFIG.get("SOFT_STOP_LOSS_PERCENT", -1.0))  # 추세 유예 소프트스탑 (-1.0%)
+            # 손절 및 쿨다운 설정값 로드
+            hard_stop_pct = float(LIVE_CONFIG.get("HARD_STOP_LOSS_PERCENT", -2.0))
+            soft_stop_pct = float(LIVE_CONFIG.get("SOFT_STOP_LOSS_PERCENT", -1.0))
             max_daily_loss = int(LIVE_CONFIG.get("MAX_DAILY_LOSS_COUNT", 3))
-            hold_time_limit = float(LIVE_CONFIG.get("HOLD_TIME_LIMIT_SEC", 180.0))  # 최대 유예 시간(3분)
+            hold_time_limit = float(LIVE_CONFIG.get("HOLD_TIME_LIMIT_SEC", 180.0))
+            cooldown_sec = float(LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 150.0))
 
             for ticker in target_tickers:
                 if ticker not in norm_holdings:
@@ -2646,70 +2841,90 @@ def stop_loss_thread():
                     except Exception:
                         continue
 
-                # 데이터 오류(0원 수신) 감지 시 스킵 (단, 단순 급락은 하드스탑 타도록 방어)
-                if cprice <= 0:
-                    log_to_file(f"⚠️ [STOP_LOSS] {ticker} 가격 수신 실패(0원) → 감시 스킵")
+                # 비정상 시세 방어
+                if cprice <= 0 or cprice < (pprice * 0.1) or cprice > (pprice * 3.0):
+                    log_to_file(f"⚠️ [MONITOR] {ticker} 비정상 시세 감지 ({cprice}) → 스킵")
                     continue
 
+                # 현재 수익률 계산
                 current_ret = ((cprice - pprice) / pprice) * 100.0
 
-                # -------------------------------------------------------------
-                # CASE A: 하드 스탑 (Hard Stop) - 조건 불문 즉시 전량 매도
-                # -------------------------------------------------------------
+                # =========================================================
+                # 🚨 손절 조건 검사 (Hard Stop / Soft Stop)
+                # =========================================================
+                
+                # 1-A. 하드 스탑 (조건 불문 즉시 매도)
                 if current_ret <= hard_stop_pct:
-                    log_to_all(
-                        COL_SUMM,
-                        f"🚨 [HARD_STOP] {ticker} 하드스탑 도달 ({current_ret:.2f}% <= {hard_stop_pct}%) → 즉시 긴급 매도!"
-                    )
-                    
+                    log_to_all(COL_SUMM, f"🚨 [HARD_STOP] {ticker} 하드스탑 도달 ({current_ret:.2f}% <= {hard_stop_pct}%) → 즉시 긴급 매도!")
                     _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss)
+                    
+                    # 쿨다운 등록
+                    with STATE_LOCK:
+                        if 'STOP_LOSS_COOLDOWN_DICT' not in globals():
+                            STOP_LOSS_COOLDOWN_DICT = {}
+                        STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
+                    log_to_all(COL_SUMM, f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지 설정")
+
                     hold_timers.pop(ticker, None)
                     continue
 
-                # -------------------------------------------------------------
-                # CASE B: 소프트 스탑 (Soft Stop) - 추세 연동 유예 메커니즘
-                # -------------------------------------------------------------
+                # 1-B. 소프트 스탑 (추세 유예)
                 if current_ret <= soft_stop_pct:
-                    # 시장/대장주(삼성전자 등) 추세 반등 가능성 체크
                     trend_reversal_likely = check_market_trend_reversal(ticker, mode=bal_mode)
 
                     if trend_reversal_likely:
                         if ticker not in hold_timers:
                             hold_timers[ticker] = time.time()
-                            log_to_all(
-                                COL_SUMM,
-                                f"⏳ [SOFT_STOP_HOLD] {ticker} 소프트스탑 범위({current_ret:.2f}%) 진입했으나 "
-                                f"시장 반등 신호 감지 → 매도 유예 (최대 {int(hold_time_limit)}초)"
-                            )
+                            log_to_all(COL_SUMM, f"⏳ [SOFT_STOP_HOLD] {ticker} 소프트스탑 범위({current_ret:.2f}%) 진입 → 매도 유예")
 
                         elapsed = time.time() - hold_timers[ticker]
                         if elapsed >= hold_time_limit:
-                            log_to_all(
-                                COL_SUMM,
-                                f"⏰ [SOFT_STOP_TIMEOUT] {ticker} 유예 시간({int(elapsed)}초) 초과 → 소프트스탑 매도 실행"
-                            )
+                            log_to_all(COL_SUMM, f"⏰ [SOFT_STOP_TIMEOUT] {ticker} 유예시간 초과 → 소프트스탑 매도")
                             _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss)
+                            
+                            # 쿨다운 등록
+                            with STATE_LOCK:
+                                if 'STOP_LOSS_COOLDOWN_DICT' not in globals():
+                                    STOP_LOSS_COOLDOWN_DICT = {}
+                                STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
+                            log_to_all(COL_SUMM, f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지 설정")
+
                             hold_timers.pop(ticker, None)
                     else:
-                        log_to_all(
-                            COL_SUMM,
-                            f"📉 [SOFT_STOP] {ticker} 소프트스탑 도달({current_ret:.2f}%) 및 추세 악화 → 매도 실행"
-                        )
+                        log_to_all(COL_SUMM, f"📉 [SOFT_STOP] {ticker} 소프트스탑 도달({current_ret:.2f}%) 및 추세 악화 → 매도")
                         _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss)
+                        
+                        # 쿨다운 등록
+                        with STATE_LOCK:
+                            if 'STOP_LOSS_COOLDOWN_DICT' not in globals():
+                                STOP_LOSS_COOLDOWN_DICT = {}
+                            STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
+                        log_to_all(COL_SUMM, f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지 설정")
+
                         hold_timers.pop(ticker, None)
+                    continue
                 else:
-                    # 정상 범주 복귀 시 타이머 리셋
                     hold_timers.pop(ticker, None)
 
         except Exception as e:
-            log_to_file(f"❌ [STOP_LOSS] 스레드 루프 예외 발생: {e}\n{traceback.format_exc()}")
+            log_to_file(f"❌ [MONITOR] 리스크 감시 스레드 예외 발생: {e}\n{traceback.format_exc()}")
 
         time.sleep(5)
 
+# ==============================================================================
 
 def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss):
     """손절 주문 실행 및 전역 상태(원자적 변경) 헬퍼 함수"""
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_IN_PROGRESS
+
+    # ------------------------------------------------------------- 
+    # 💡 [핵심 차단] 관망 모드일 경우 손절 처리(카운트/셧다운) 전면 차단
+    # -------------------------------------------------------------
+    is_obs_mode = LIVE_CONFIG.get("OBSERVATION_MODE", False) or LIVE_CONFIG.get("ObservationMode", False)
+    if is_obs_mode:
+        log_to_all(COL_SUMM, f"👁️ [관망 모드] {ticker} 하드/소프트스탑 조건 도달했으나 실주문 및 손절 카운트 차단됨")
+        return False
+    # -------------------------------------------------------------
 
     # 1. 다른 스레드(익절/데이터)에 손절 진행 중임을 알림
     with STATE_LOCK:
@@ -2717,7 +2932,9 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss):
 
     try:
         sell_qty = int(qty) if bal_mode == "KOR" else qty
-        success = execute_order(ticker, "SELL", sell_qty)
+        
+        # 💡 [핵심 수정] is_manual=True 를 전달해야 execute_order 내부의 STOP_LOSS_IN_PROGRESS 매도 차단을 우회합니다!
+        success = execute_order(ticker, "SELL", sell_qty, is_manual=True)
 
         if success:
             with STATE_LOCK:
@@ -2734,6 +2951,11 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss):
                         f"🚫 [SHUTDOWN] 오늘 손절 횟수({TODAY_LOSS_COUNT}회)가 허용치({max_daily_loss}회)에 도달하여 "
                         f"금일 신규 매매를 전면 중단합니다."
                     )
+            return True
+        else:
+            log_to_all(COL_SUMM, f"❌ [STOP_LOSS_FAIL] {ticker} 손절 주문 실패")
+            return False
+
     finally:
         # 2. 성공 여부와 관계없이 플래그 안전 해제
         with STATE_LOCK:
@@ -2755,12 +2977,15 @@ def get_telegram_updates(offset=None):
     return []
 # ==============================================================================
 
+# 전역 변수 선언부에 BUY_DISABLED가 없다면 코드 최상단에 BUY_DISABLED = False 추가 필요
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, OBSERVATION_MODE, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
-    global CURRENT_MODE, CURRENT_LEV, CURRENT_INV  # 💡 전역 변수 갱신을 위해 추가
-    global MANUAL_PROTECTED_TICKERS  # 💡 global 선언 추가
-    global STOP_LOSS_COOLDOWN_UNTIL  # 💡 손절 쿨다운 변수 global 선언
-    global TODAY_TRADE_COUNT, hold_timers  # 💡 [추가] 리셋/조회를 위한 global 선언
+    global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
+    global MANUAL_PROTECTED_TICKERS
+    global STOP_LOSS_COOLDOWN_UNTIL
+    global TODAY_TRADE_COUNT, hold_timers
+    global BUY_DISABLED  # 💡 [추가] 매수 차단 전역 변수
 
     parts = text.strip().split()
     if not parts:
@@ -2769,9 +2994,7 @@ def handle_telegram_command(text, chat_id):
 
     log_to_file(f"📥 [TELEGRAM] 명령 수신: {text}")
 
-    # ==========================================================================
-    # 🔄 [자동 싱크] 텔레그램 메시지가 들어올 때마다 구글 시트 동기화 실행
-    # ==========================================================================
+    # 구글 시트 자동 동기화
     try:
         sync_sheet_settings()
         log_to_file("🔄 [TELEGRAM] 메시지 수신에 따른 구글 시트 자동 동기화 완료")
@@ -2783,7 +3006,6 @@ def handle_telegram_command(text, chat_id):
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-    # 동적으로 Target Ticker 설정
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
 
@@ -2795,8 +3017,9 @@ def handle_telegram_command(text, chat_id):
             "• <b>/reset</b> 또는 <b>/리셋</b> : 당일 셧다운/손절횟수/보호종목 등 상태 변수 초기화\n"
             "• <b>/sync</b> 또는 <b>/싱크</b> : 구글 시트 설정값 즉시 동기화\n"
             "• <b>/mode kor</b> / <b>/mode usa</b> / <b>/mode auto</b> : 매매 시장 모드 변경\n"
-            "• <b>/stop</b> : 자동 매매 즉시 중지\n"
-            "• <b>/start</b> : 매매 엔진 재개 및 셧다운 해제\n"
+            "• <b>/stop</b> : 자동 매매 전체 즉시 중지 (매수/매도 모두 정지)\n"
+            "• <b>/stop2</b> : <b>신규 매수만 중지</b> (기존 포지션 매도는 정상 실행)\n"
+            "• <b>/start</b> : 매매 엔진 재개, 매수 금지 해제 및 셧다운 해제\n"
             "• <b>/buy lev</b> / <b>/buy inv</b> : 대표 종목 최대(MAX) 매수\n"
             "• <b>/buy [종목] [수량/max]</b> : 지정 종목 수동 매수\n"
             "• <b>/sell</b> : 현재 모드 보유 종목 <b>전량 매도 (모두 팔기)</b>\n"
@@ -2806,32 +3029,31 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message(msg)
 
     # --------------------------------------------------------------------------
-    # 🔄 [추가] 시스템 변수 및 상태 초기화 (/reset, /리셋)
+    # 🔄 시스템 변수 및 상태 초기화 (/reset, /리셋)
     # --------------------------------------------------------------------------
     elif cmd in ["/reset", "/리셋"]:
         TRADING_SHUTDOWN_TODAY = False
+        BUY_DISABLED = False  # 💡 매수 차단 해제
         TODAY_LOSS_COUNT = 0
         TODAY_TRADE_COUNT = 0
         STOP_LOSS_COOLDOWN_UNTIL = 0
 
-        # 수동 보호 종목 리스트 초기화
         if 'MANUAL_PROTECTED_TICKERS' in globals() and isinstance(MANUAL_PROTECTED_TICKERS, set):
             MANUAL_PROTECTED_TICKERS.clear()
 
-        # 손절 유예(Hold Timer) 초기화
         if 'hold_timers' in globals() and isinstance(hold_timers, dict):
             hold_timers.clear()
 
-        # 잔고 및 캐시 강제 최신화
         try:
             account_balance(mode="ALL", force=True)
         except Exception:
             pass
 
-        log_to_file("🔄 [RESET] 텔레그램 명령으로 당일 매매/손절 상태 및 시스템 변수 초기화 완료")
+        log_to_file("🔄 [RESET] 텔레그램 명령으로 당일 매매/손절/매수금지 상태 및 시스템 변수 초기화 완료")
         send_telegram_message(
             "🔄 <b>시스템 상태 및 내부 변수가 초기화되었습니다.</b>\n\n"
             "• 당일 셧다운: 🟢 정상 (해제)\n"
+            "• 매수 상태: 🟢 정상 (매수 허용)\n"
             "• 당일 손절 횟수: <b>0 회</b>\n"
             "• 당일 매매 횟수: <b>0 회</b>\n"
             "• 손절 유예/쿨다운: <b>초기화 완료</b>\n"
@@ -2856,14 +3078,16 @@ def handle_telegram_command(text, chat_id):
             elif res:
                 sync_msg = f"✅ <b>구글 시트 동기화 완료!</b>\n{res}"
             else:
-                sync_msg = "✅ 구글 시트 설정값동기화가 완료되었습니다."
+                sync_msg = "✅ 구글 시트 설정값 동기화가 완료되었습니다."
             
             send_telegram_message(sync_msg)
         except Exception as e:
             send_telegram_message(f"❌ <b>구글 시트 동기화 실패:</b>\n<code>{e}</code>")
 
+    # --------------------------------------------------------------------------
+    # 📊 시스템 상태 보고 (/status, /상태)
+    # --------------------------------------------------------------------------
     elif cmd in ["/status", "/상태"]:
-        # 💡 전역 변수 CURRENT_MODE를 직접 참조
         current_mode = CURRENT_MODE
 
         k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = (
@@ -2882,16 +3106,27 @@ def handle_telegram_command(text, chat_id):
         k_h = _fmt_holdings(k_hold, "₩")
         u_h = _fmt_holdings(u_hold, "$")
 
+        # 매수 동작 상태 문자열 생성
+        if not IS_ENGINE_RUNNING:
+            buy_status_str = "🔴 전체 정지 (/stop)"
+        elif BUY_DISABLED:
+            buy_status_str = "🟠 매수 금지 중 (/stop2)"
+        else:
+            buy_status_str = "🟢 정상 작동"
+
         msg = (
             f"<b>📊 WaveEngine 시스템 상태 보고</b>\n\n"
-            f"• 매매 모드: <b>{current_mode}</b>\n"  # 💡 mode 대신 current_mode 사용
-            f"• 관망 모드: "
-            f"{'🟢 On' if OBSERVATION_MODE else '🔴 Off'}\n"
+            f"• 매매 모드: <b>{current_mode}</b>\n"
             f"• 엔진 상태: "
             f"{'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
+            f"• 매수 상태: <b>{buy_status_str}</b>\n"  # 💡 [추가] 매수 동작 상태 표시
+            f"• 장세 타입: "
+            f"{'🔄 SIDEWAYS' if LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE') == 'SIDEWAYS' else '🚀 TREND'}\n"
             f"• 당일 셧다운: "
             f"{'🔴 발동됨 (매매불가)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n\n"
             f"<b>🇰🇷 국내 (KOR)</b>\n"
+            f"• 관망 모드: "
+            f"{'🟢 On' if OBSERVATION_MODE else '🔴 Off'}\n"
             f"• 총 평가금: <b>₩{k_tot:,.0f}</b>\n"
             f"• 예수금: <b>₩{k_cash:,.0f}</b>\n"
             f"• 보유:\n{k_h}\n\n"
@@ -2903,7 +3138,6 @@ def handle_telegram_command(text, chat_id):
             f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회"
         )
 
-        # ⏳ 손절 유예(Hold Timer) 감시 중인 종목 현황 표시 추가
         if 'hold_timers' in globals() and hold_timers:
             msg += "\n\n<b>⏳ 손절 유예 감시 중</b>\n"
             now_ts = time.time()
@@ -2918,7 +3152,6 @@ def handle_telegram_command(text, chat_id):
         if len(parts) > 1:
             target_mode = parts[1].upper()
             
-            # KOR, USA, WAIT 수동 고정 모드
             if target_mode in ["KOR", "USA", "WAIT"]:
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = target_mode
                 LIVE_CONFIG["CURRENT_MODE"] = target_mode
@@ -2935,7 +3168,6 @@ def handle_telegram_command(text, chat_id):
                     f"• Target INV: <b>{CURRENT_INV}</b>"
                 )
 
-            # AUTO 모드 복구
             elif target_mode == "AUTO":
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
                 update_hybrid_market_mode()
@@ -2957,23 +3189,34 @@ def handle_telegram_command(text, chat_id):
                 f"• 원본 설정 모드: <b>{raw_m}</b>"
             )
 
+    # --------------------------------------------------------------------------
+    # ⛔ 엔진 및 매수 제어 명령어 (/stop, /stop2, /start)
+    # --------------------------------------------------------------------------
     elif cmd in ["/stop", "/중지"]:
         IS_ENGINE_RUNNING = False
-        log_to_file("⛔ [ENGINE] 텔레그램 명령으로 자동 매매 엔진 일시 정지")
-        send_telegram_message("⛔ <b>자동 매매 엔진이 일시 정지되었습니다.</b>")
+        log_to_file("⛔ [ENGINE] 텔레그램 명령으로 자동 매매 엔진 일시 정지 (매수/매도 전체 중지)")
+        send_telegram_message("⛔ <b>자동 매매 엔진이 일시 정지되었습니다. (매수/매도 전체 중지)</b>")
+
+    elif cmd in ["/stop2", "/매수중지"]:
+        BUY_DISABLED = True
+        log_to_file("🟠 [ENGINE] 텔레그램 명령으로 신규 자동 매수만 중지 (매도는 정상 작동)")
+        send_telegram_message(
+            "🟠 <b>신규 자동 매수가 중지되었습니다.</b>\n"
+            "<i>※ 기존 보유 종목의 자동 익절/손절/스케줄 매도는 계획대로 계속 작동합니다.</i>"
+        )
 
     elif cmd in ["/start", "/시작"]:
         IS_ENGINE_RUNNING = True
+        BUY_DISABLED = False  # 💡 매수 차단 해제
         TRADING_SHUTDOWN_TODAY = False
         TODAY_LOSS_COUNT = 0
-        log_to_file("▶️ [ENGINE] 텔레그램 명령으로 매매 엔진 재개 및 당일 셧다운 해제")
-        send_telegram_message("▶️ <b>자동 매매 엔진 재개 및 당일 셧다운 상태가 해제되었습니다.</b>")
+        log_to_file("▶️ [ENGINE] 텔레그램 명령으로 매매 엔진 재개, 매수 금지 해제 및 당일 셧다운 해제")
+        send_telegram_message("▶️ <b>자동 매매 엔진 재개, 신규 매수 허용 및 당일 셧다운 상태가 해제되었습니다.</b>")
 
     # --------------------------------------------------------------------------
     # 🛒 수동 매수 처리 (/buy, /buy lev, /buy inv, /buy SOXL max 등)
     # --------------------------------------------------------------------------
     elif cmd == "/buy":
-        # 💡 [핵심 추가] 수동 매수 명령 진입 즉시 손절 스레드 60초간 일시 유예/쿨다운 부여
         STOP_LOSS_COOLDOWN_UNTIL = time.time() + 60
         log_to_file("🛡️ [TELEGRAM] 수동 매수 명령 수신 — 손절 스레드 60초간 유예/일시정지 설정")
 
@@ -2999,7 +3242,7 @@ def handle_telegram_command(text, chat_id):
         if qty_arg in ("max", "최대"):
             send_telegram_message(f"🛒 <b>[{ticker}]</b> {mode} 모드 잔여 예수금 전량(MAX) 매수 실행 중...")
             
-            res = execute_split_buy(ticker, is_manual=True)
+            res = execute_buy(ticker, is_manual=True)
             
             if res:
                 MANUAL_PROTECTED_TICKERS.add(ticker)
@@ -3029,7 +3272,7 @@ def handle_telegram_command(text, chat_id):
                 send_telegram_message(f"❌ <b>[{ticker}]</b> 매수 수량은 0보다 커야 합니다.")
 
     # --------------------------------------------------------------------------
-    # 💰 수동 매도 처리 (/sell 입력 시 보유 종목 전량 청산)
+    # 💰 수동 매도 처리 (/sell)
     # --------------------------------------------------------------------------
     elif cmd == "/sell":
         _, _, holdings = account_balance(mode=mode, force=True)
@@ -3123,15 +3366,13 @@ def telegram_command_thread():
 if __name__ == "__main__":
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
-    t_trail = threading.Thread(target=trailing_stop_thread, name="TraingStopThread",daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
 
     t_data.start()
     t_stop.start()
-    t_trail.start()
     t_tele.start()
 
-    log_to_file("🚀 [SYSTEM] WaveEngine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.\n")
+    log_to_file("🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.\n")
 
     while True:
         time.sleep(1)
