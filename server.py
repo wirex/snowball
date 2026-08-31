@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 # server.py - KOR / USA Unified Trading System with Full Telegram Bot, Emoji Logs & Google Sheets (SETTING/TRADING)
 #
-VERSION = "v27.0.0 - V11 — Adaptive 5 Pattern Learning Engine"
+VERSION = "v27.0.2 - V11 — Adaptive 5 Pattern Learning Engine - 제미나이 다시 제거.."
 
 # 휴장일에도 Gemini 분석 테스트 가능
 # True  = 장이 닫혀 있어도 Gemini 분석 실행
 # False = 정상적인 장 운영시간에서만 실행
-GEMINI_TEST_MODE = True
-# GEMINI_TEST_MODE = False
+# GEMINI_TEST_MODE = True
+GEMINI_TEST_MODE = False
 
 import os
 import sys
@@ -387,9 +387,9 @@ def _get_trading_log_row(
     B = KOR_TREND_DIRECTION
     C = CURRENT_RESOLVED_MARKET_TYPE
     D = SIGNAL_CONFIRM_COUNT
-    E = SWITCH_UP_PERCENT
-    F = RAPID_RISE_PERCENT
-    G = RAPID_DROP_PERCENT
+    E = n/a
+    F = n/a
+    G = n/a
     H = HARD_STOP_PERCENT
     I = MIN_TREND_PERCENT
     J = MIN_TREND_PERCENT_USA
@@ -451,28 +451,28 @@ def _get_trading_log_row(
     # E
     # --------------------------------------------------------------
 
-    row_data[4] = LIVE_CONFIG.get(
-        "SWITCH_UP_PERCENT",
-        0.3
-    )
+    # row_data[4] = LIVE_CONFIG.get(
+    #     "SWITCH_UP_PERCENT",
+    #     0.3
+    # )
 
     # --------------------------------------------------------------
     # F
     # --------------------------------------------------------------
 
-    row_data[5] = LIVE_CONFIG.get(
-        "RAPID_RISE_PERCENT",
-        0.3
-    )
+    # row_data[5] = LIVE_CONFIG.get(
+    #     "RAPID_RISE_PERCENT",
+    #     0.3
+    # )
 
     # --------------------------------------------------------------
     # G
     # --------------------------------------------------------------
 
-    row_data[6] = LIVE_CONFIG.get(
-        "RAPID_DROP_PERCENT",
-        0.3
-    )
+    # row_data[6] = LIVE_CONFIG.get(
+    #     "RAPID_DROP_PERCENT",
+    #     0.3
+    # )
 
     # --------------------------------------------------------------
     # H
@@ -1175,42 +1175,42 @@ def sync_sheet_settings():
 
         # 5-2. SWITCH_UP_PERCENT
         # 급격한 방향 전환 기준
-        if "SWITCH_UP_PERCENT" in row:
-            val = abs(
-                parse_num(
-                    row["SWITCH_UP_PERCENT"],
-                    0.30
-                )
-            )
+        # if "SWITCH_UP_PERCENT" in row:
+        #     val = abs(
+        #         parse_num(
+        #             row["SWITCH_UP_PERCENT"],
+        #             0.30
+        #         )
+        #     )
 
-            if LIVE_CONFIG.get("SWITCH_UP_PERCENT") != val:
-                LIVE_CONFIG["SWITCH_UP_PERCENT"] = val
-                updated_keys.append(
-                    f"SwitchUp={val}%"
-                )
+        #     if LIVE_CONFIG.get("SWITCH_UP_PERCENT") != val:
+        #         LIVE_CONFIG["SWITCH_UP_PERCENT"] = val
+        #         updated_keys.append(
+        #             f"SwitchUp={val}%"
+        #         )
 
         # 5-3. RAPID_RISE_PERCENT
         # 단기 급등 감지
-        if "RAPID_RISE_PERCENT" in row:
-            val = abs(
-                parse_num(
-                    row["RAPID_RISE_PERCENT"],
-                    0.30
-                )
-            )
+        # if "RAPID_RISE_PERCENT" in row:
+        #     val = abs(
+        #         parse_num(
+        #             row["RAPID_RISE_PERCENT"],
+        #             0.30
+        #         )
+        #     )
 
-            if LIVE_CONFIG.get("RAPID_RISE_PERCENT") != val:
-                LIVE_CONFIG["RAPID_RISE_PERCENT"] = val
-                updated_keys.append(
-                    f"RapidRise={val}%"
-                )
+        #     if LIVE_CONFIG.get("RAPID_RISE_PERCENT") != val:
+        #         LIVE_CONFIG["RAPID_RISE_PERCENT"] = val
+        #         updated_keys.append(
+        #             f"RapidRise={val}%"
+        #         )
 
         # 2. RAPID_DROP_PERCENT (단기 급락 감지)
-        if "RAPID_DROP_PERCENT" in row:
-            val = abs(parse_num(row["RAPID_DROP_PERCENT"], 0.15))
-            if LIVE_CONFIG.get("RAPID_DROP_PERCENT") != val:
-                LIVE_CONFIG["RAPID_DROP_PERCENT"] = val
-                updated_keys.append(f"RapidDrop={val}%")
+        # if "RAPID_DROP_PERCENT" in row:
+        #     val = abs(parse_num(row["RAPID_DROP_PERCENT"], 0.15))
+        #     if LIVE_CONFIG.get("RAPID_DROP_PERCENT") != val:
+        #         LIVE_CONFIG["RAPID_DROP_PERCENT"] = val
+        #         updated_keys.append(f"RapidDrop={val}%")
 
         # 7-3. GEMINI_TEST_MODE ()
         # if "GEMINI_TEST_MODE" in row:
@@ -8826,13 +8826,13 @@ def handle_telegram_command(text, chat_id):
         elif BUY_DISABLED:
 
             buy_status_str = (
-                "🟠 자동 신규매수 금지 (/stop2)"
+                "🟠 금지 (/stop2)"
             )
 
         elif OBSERVATION_MODE:
 
             buy_status_str = (
-                "🟡 자동 신규매수 관망 (/ob on)"
+                "🟡 관망 (/ob on)"
             )
 
         else:
@@ -9972,7 +9972,7 @@ def handle_telegram_command(text, chat_id):
 
 # ==============================================================================
 def telegram_command_thread():
-    log_to_file("📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작\n")
+    log_to_file("📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작")
     offset = None
     while True:
         try:
@@ -12239,93 +12239,99 @@ def master_quant_engine(
 
 # ==============================================================================  
 
-
 def kor_quant_engine(df: pd.DataFrame) -> dict:
     """
     =========================================================
-    [KOR KODEX 200 ↔ KODEX 인버스 전용 퀀트 엔진]
+    [FINAL KOR QUANT ENGINE]
+    KODEX 200 ↔ KODEX 인버스 전용
     =========================================================
 
     BULLISH = KODEX 200
     BEARISH = KODEX 인버스
-    NEUTRAL = 신규 진입 대기
+    NEUTRAL = 관망
 
-    =========================================================
-    핵심 구조
-    =========================================================
+    판단 요소
+        1. 1분 변화율
+        2. 5분 변화율
+        3. MA5
+        4. Bollinger 중심선
+        5. Trendline BREAK
 
-    1. KOR / USA 상태 완전 분리
-    2. KOR에서는 KOR_* 상태만 사용
-    3. 1분 모멘텀
-    4. 5분 모멘텀
-    5. MA5
-    6. Bollinger 중심선
-    7. 추세선 BREAK
-    8. 4개 핵심 조건 중 3개 이상이면 반전 후보
-    9. BREAK + 3조건 이상이면 즉시 전환
-    10. 4/4 강한 반전이면 즉시 전환
-    11. 일반 반전은 확인 횟수 적용
-    12. NEUTRAL에서는 신규 방향만 판단
-    13. 실제 스위칭은 최종 확정시에만 actual_switch=True
-    14. 후보/PENDING에서는 actual_switch=False
-    15. Gemini 호출은 여기서 하지 않음
-    16. 텔레그램도 여기서 직접 보내지 않음
-        → 상위 data_thread()에서 actual_switch=True일 때 1회 전송
+    핵심
+        - 일반 방향 판단
+        - 보유 반대 방향은 더 강하게 확인
+        - BREAK 발생 시 빠른 반전 허용
+        - Gemini 없음
+        - Pending 없음
+        - 장중 쉬는 구간 없음
     """
+
+    prefix = "KOR"
 
     # =========================================================
     # 내부 기본 반환
     # =========================================================
 
     def _empty_result(reason):
+
+        LIVE_CONFIG["KOR_ACTUAL_SWITCH"] = False
+        LIVE_CONFIG["KOR_SWITCH_FROM"] = None
+        LIVE_CONFIG["KOR_SWITCH_TO"] = None
+        LIVE_CONFIG["KOR_QUANT_DIRECTION"] = "NEUTRAL"
+        LIVE_CONFIG["KOR_QUANT_REASON"] = reason
+
         return {
             "MARKET_STATE": "SIMPLE_KOR",
+
+            "KOR_HOLDING_DIRECTION":
+                LIVE_CONFIG.get(
+                    "KOR_HOLDING_DIRECTION",
+                    "NEUTRAL"
+                ),
+
             "KOR_TREND_DIRECTION": "NEUTRAL",
+            "KOR_FINAL_DIRECTION": "NEUTRAL",
+            "KOR_QUANT_DIRECTION": "NEUTRAL",
+
             "BULL_SCORE": 0,
             "BEAR_SCORE": 0,
+
             "KOR_BULL_SCORE": 0,
             "KOR_BEAR_SCORE": 0,
+
             "KOR_BULL_CONFIRM": False,
             "KOR_BEAR_CONFIRM": False,
+
             "KOR_DIRECTION_CONFLICT": False,
+
             "KOR_PENDING_SIGNAL": None,
             "KOR_PENDING_COUNT": 0,
-            "KOR_CURRENT_REQUIRED_COUNT": 0,
+            "KOR_CURRENT_REQUIRED_COUNT": 1,
+
             "KOR_ACTUAL_SWITCH": False,
+
             "KOR_SWITCH_FROM": None,
             "KOR_SWITCH_TO": None,
-            "KOR_QUANT_DIRECTION": "NEUTRAL",
+
             "KOR_QUANT_REASON": reason,
-            "REASON": reason,
+            "REASON": reason
         }
 
     # =========================================================
-    # 1. 기본 데이터 검사
+    # 1. 데이터 검사
     # =========================================================
 
     if df is None or not isinstance(df, pd.DataFrame):
 
-        result = _empty_result(
-            "⚠️ 국장 시장 데이터 없음"
+        return _empty_result(
+            "⚠️ [KOR QUANT] 시장 데이터 없음"
         )
 
-        LIVE_CONFIG["KOR_ACTUAL_SWITCH"] = False
-        LIVE_CONFIG["KOR_SWITCH_FROM"] = None
-        LIVE_CONFIG["KOR_SWITCH_TO"] = None
+    if len(df) < 6:
 
-        return result
-
-    if len(df) < 2:
-
-        result = _empty_result(
-            "⚠️ 국장 데이터 부족"
+        return _empty_result(
+            f"⚠️ [KOR QUANT] 데이터 부족 | bars={len(df)}"
         )
-
-        LIVE_CONFIG["KOR_ACTUAL_SWITCH"] = False
-        LIVE_CONFIG["KOR_SWITCH_FROM"] = None
-        LIVE_CONFIG["KOR_SWITCH_TO"] = None
-
-        return result
 
     # =========================================================
     # 2. 가격 컬럼
@@ -12346,15 +12352,9 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
 
     if price_col is None:
 
-        result = _empty_result(
-            "⚠️ 국장 종가 컬럼 없음"
+        return _empty_result(
+            "⚠️ [KOR QUANT] 종가 컬럼 없음"
         )
-
-        LIVE_CONFIG["KOR_ACTUAL_SWITCH"] = False
-        LIVE_CONFIG["KOR_SWITCH_FROM"] = None
-        LIVE_CONFIG["KOR_SWITCH_TO"] = None
-
-        return result
 
     # =========================================================
     # 3. 데이터 정리
@@ -12375,108 +12375,75 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
 
     closes = work_df[price_col]
 
-    if len(closes) < 2:
+    if len(closes) < 6:
 
-        result = _empty_result(
-            "⚠️ 국장 유효 종가 부족"
+        return _empty_result(
+            f"⚠️ [KOR QUANT] 유효 데이터 부족 | bars={len(closes)}"
         )
 
-        LIVE_CONFIG["KOR_ACTUAL_SWITCH"] = False
-        LIVE_CONFIG["KOR_SWITCH_FROM"] = None
-        LIVE_CONFIG["KOR_SWITCH_TO"] = None
-
-        return result
-
     # =========================================================
-    # 4. 시장 모드
+    # 4. 실제 보유 방향
     # =========================================================
 
-    market_mode = "KOR"
-
-    # =========================================================
-    # 5. 시장 타입
-    # =========================================================
-
-    raw_market_type = str(
+    holding_direction = str(
         LIVE_CONFIG.get(
-            "MARKET_TYPE",
-            "AUTO"
-        )
-    ).strip().upper()
-
-    if raw_market_type == "AUTO":
-
-        try:
-
-            market_type = detect_market_type(
-                work_df,
-                price_col
-            )
-
-        except Exception as e:
-
-            market_type = "SIDEWAYS"
-
-            log_to_file(
-                f"⚠️ [KOR QUANT] 시장 타입 감지 실패 "
-                f"→ SIDEWAYS: {e}"
-            )
-
-    elif raw_market_type in (
-        "TREND",
-        "SIDEWAYS"
-    ):
-
-        market_type = raw_market_type
-
-    else:
-
-        market_type = "SIDEWAYS"
-
-    market_type = str(
-        market_type
-    ).strip().upper()
-
-    if market_type not in (
-        "TREND",
-        "SIDEWAYS"
-    ):
-
-        market_type = "SIDEWAYS"
-
-    LIVE_CONFIG[
-        "KOR_CURRENT_RESOLVED_MARKET_TYPE"
-    ] = market_type
-
-    # =========================================================
-    # 6. 이전 KOR 방향
-    # =========================================================
-
-    prev_signal = str(
-        LIVE_CONFIG.get(
-            "KOR_TREND_DIRECTION",
+            "KOR_HOLDING_DIRECTION",
             "NEUTRAL"
         )
     ).strip().upper()
 
-    if prev_signal not in (
+    if holding_direction not in (
         "BULLISH",
         "BEARISH",
         "NEUTRAL"
     ):
 
-        prev_signal = "NEUTRAL"
+        holding_direction = "NEUTRAL"
+
+    LIVE_CONFIG["KOR_HOLDING_DIRECTION"] = holding_direction
 
     # =========================================================
-    # 7. 최소 변동폭
+    # 5. 현재 가격
+    # =========================================================
+
+    c_now = float(closes.iloc[-1])
+
+    # =========================================================
+    # 6. 변화율
+    # =========================================================
+
+    def _pct_change(n):
+
+        if len(closes) <= n:
+            return 0.0
+
+        old = float(
+            closes.iloc[-(n + 1)]
+        )
+
+        if old == 0:
+            return 0.0
+
+        return (
+            (c_now - old) / old
+        ) * 100.0
+
+    change_1m = _pct_change(1)
+    change_5m = _pct_change(5)
+
+    # =========================================================
+    # 7. 1분 / 5분 임계값 분리
     # =========================================================
 
     try:
 
-        min_pct = float(
+        min_1m_pct = float(
             LIVE_CONFIG.get(
-                "MIN_TREND_PERCENT",
-                0.15
+                "KOR_MIN_1M_PERCENT",
+                LIVE_CONFIG.get(
+                    "MIN_TREND_PERCENT",
+                    0.10
+                )
             )
         )
 
@@ -12485,86 +12452,49 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
         TypeError
     ):
 
-        min_pct = 0.15
+        min_1m_pct = 0.10
 
-    min_pct = max(
+    try:
+
+        min_5m_pct = float(
+            LIVE_CONFIG.get(
+                "KOR_MIN_5M_PERCENT",
+                LIVE_CONFIG.get(
+                    "MIN_TREND_PERCENT",
+                    0.10
+                )
+            )
+        )
+
+    except (
+        ValueError,
+        TypeError
+    ):
+
+        min_5m_pct = 0.10
+
+    min_1m_pct = max(
         0.01,
-        abs(min_pct)
+        abs(min_1m_pct)
+    )
+
+    min_5m_pct = max(
+        0.01,
+        abs(min_5m_pct)
     )
 
     # =========================================================
-    # 8. 현재 가격
+    # 8. MA5
     # =========================================================
 
-    c_now = float(
-        closes.iloc[-1]
+    ma5 = float(
+        closes.iloc[-5:].mean()
     )
 
-    c_prev = float(
-        closes.iloc[-2]
-    )
-
-    # =========================================================
-    # 9. 1분 변화율
-    # =========================================================
-
-    if c_prev != 0:
-
-        change_1m = (
-            (c_now - c_prev)
-            / c_prev
-        ) * 100.0
-
-    else:
-
-        change_1m = 0.0
-
-    # =========================================================
-    # 10. 5분 변화율
-    # =========================================================
-
-    if len(closes) >= 6:
-
-        c_5m_ago = float(
-            closes.iloc[-6]
-        )
-
-        if c_5m_ago != 0:
-
-            change_5m = (
-                (c_now - c_5m_ago)
-                / c_5m_ago
-            ) * 100.0
-
-        else:
-
-            change_5m = 0.0
-
-        five_min_available = True
-
-    else:
-
-        change_5m = 0.0
-        five_min_available = False
-
-    # =========================================================
-    # 11. MA5
-    # =========================================================
-
-    if len(closes) >= 5:
-
-        ma5 = float(
-            closes.iloc[-5:].mean()
-        )
-
-    else:
-
-        ma5 = c_now
-
-    if len(closes) >= 6:
+    if len(closes) >= 10:
 
         ma5_prev = float(
-            closes.iloc[-6:-1].mean()
+            closes.iloc[-10:-5].mean()
         )
 
     else:
@@ -12579,27 +12509,26 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
         ma5 < ma5_prev
     )
 
-    price_above_ma5 = (
+    bullish_ma = (
         c_now > ma5
+        and ma5_rising
     )
 
-    price_below_ma5 = (
+    bearish_ma = (
         c_now < ma5
+        and ma5_falling
     )
 
     # =========================================================
-    # 12. Bollinger Band
+    # 9. Bollinger 중심선
     # =========================================================
 
     try:
 
-        bb_period = max(
-            2,
-            int(
-                LIVE_CONFIG.get(
-                    "BB_PERIOD",
-                    20
-                )
+        bb_period = int(
+            LIVE_CONFIG.get(
+                "BB_PERIOD",
+                20
             )
         )
 
@@ -12610,109 +12539,56 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
 
         bb_period = 20
 
-    try:
-
-        bb_std_mult = float(
-            LIVE_CONFIG.get(
-                "BB_STD",
-                2.0
-            )
-        )
-
-    except (
-        ValueError,
-        TypeError
-    ):
-
-        bb_std_mult = 2.0
-
-    bb_available = (
-        len(closes) >= bb_period
+    bb_period = max(
+        5,
+        bb_period
     )
 
-    bb_mid = c_now
-    bb_mid_prev = c_now
+    if len(closes) >= bb_period + 1:
 
-    bb_mid_rising = False
-    bb_mid_falling = False
-
-    price_above_bb = False
-    price_below_bb = False
-
-    bb_upper = c_now
-    bb_lower = c_now
-
-    if bb_available:
-
-        bb_mid_series = closes.rolling(
+        bb_series = closes.rolling(
             bb_period
         ).mean()
 
-        bb_std_series = closes.rolling(
-            bb_period
-        ).std(
-            ddof=0
+        bb_mid = float(
+            bb_series.iloc[-1]
         )
 
-        mid_now = (
-            bb_mid_series.iloc[-1]
+        bb_mid_prev = float(
+            bb_series.iloc[-2]
         )
 
-        mid_prev = (
-            bb_mid_series.iloc[-2]
+        bb_mid_rising = (
+            bb_mid > bb_mid_prev
         )
 
-        std_now = (
-            bb_std_series.iloc[-1]
+        bb_mid_falling = (
+            bb_mid < bb_mid_prev
         )
 
-        if (
-            pd.notna(mid_now)
-            and pd.notna(std_now)
-        ):
+        bullish_bb = (
+            c_now > bb_mid
+            and bb_mid_rising
+        )
 
-            bb_mid = float(
-                mid_now
-            )
+        bearish_bb = (
+            c_now < bb_mid
+            and bb_mid_falling
+        )
 
-            bb_mid_prev = (
-                float(mid_prev)
-                if pd.notna(mid_prev)
-                else bb_mid
-            )
+    else:
 
-            std_value = float(
-                std_now
-            )
+        bb_mid = c_now
+        bb_mid_prev = c_now
 
-            bb_mid_rising = (
-                bb_mid > bb_mid_prev
-            )
+        bb_mid_rising = False
+        bb_mid_falling = False
 
-            bb_mid_falling = (
-                bb_mid < bb_mid_prev
-            )
-
-            price_above_bb = (
-                c_now > bb_mid
-            )
-
-            price_below_bb = (
-                c_now < bb_mid
-            )
-
-            bb_upper = (
-                bb_mid
-                + bb_std_mult * std_value
-            )
-
-            bb_lower = (
-                bb_mid
-                - bb_std_mult * std_value
-            )
+        bullish_bb = False
+        bearish_bb = False
 
     # =========================================================
-    # 13. 추세선 BREAK
+    # 10. Trendline BREAK
     # =========================================================
 
     try:
@@ -12727,7 +12603,7 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
         trend_state = "NONE"
 
         log_to_file(
-            f"⚠️ [KOR QUANT] 추세선 분석 실패: {e}"
+            f"⚠️ [KOR QUANT] BREAK 분석 실패: {e}"
         )
 
     trend_state = str(
@@ -12743,51 +12619,27 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
     )
 
     # =========================================================
-    # 14. 4개 핵심 조건
+    # 11. 1분 / 5분 방향
     # =========================================================
 
     bullish_1m = (
-        change_1m >= min_pct
+        change_1m >= min_1m_pct
     )
 
     bearish_1m = (
-        change_1m <= -min_pct
+        change_1m <= -min_1m_pct
     )
 
     bullish_5m = (
-        five_min_available
-        and change_5m >= min_pct
+        change_5m >= min_5m_pct
     )
 
     bearish_5m = (
-        five_min_available
-        and change_5m <= -min_pct
-    )
-
-    bullish_ma = (
-        price_above_ma5
-        and ma5_rising
-    )
-
-    bearish_ma = (
-        price_below_ma5
-        and ma5_falling
-    )
-
-    bullish_bb = (
-        bb_available
-        and price_above_bb
-        and bb_mid_rising
-    )
-
-    bearish_bb = (
-        bb_available
-        and price_below_bb
-        and bb_mid_falling
+        change_5m <= -min_5m_pct
     )
 
     # =========================================================
-    # 15. 점수
+    # 12. 기본 점수
     # =========================================================
 
     bull_score = (
@@ -12805,823 +12657,378 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
     )
 
     # =========================================================
-    # 16. 확인
+    # 13. BREAK 포함 강화 점수
+    # =========================================================
+
+    bull_total = (
+        bull_score
+        + int(break_up)
+    )
+
+    bear_total = (
+        bear_score
+        + int(break_down)
+    )
+
+    # =========================================================
+    # 14. 방향 충돌
+    # =========================================================
+
+    direction_conflict = (
+        bull_score >= 2
+        and bear_score >= 2
+    )
+
+    # =========================================================
+    # 15. 일반 방향 확인
     # =========================================================
 
     bull_confirm = (
-        bull_score >= 3
-    )
-
-    bear_confirm = (
-        bear_score >= 3
-    )
-
-    direction_conflict = (
-        bull_confirm
-        and bear_confirm
-    )
-
-    # =========================================================
-    # 17. 반전 강도
-    # =========================================================
-
-    bearish_reversal_strength = bear_score
-
-    if break_down:
-
-        bearish_reversal_strength += 1
-
-    bearish_reversal_strength = min(
-        5,
-        bearish_reversal_strength
-    )
-
-    bullish_reversal_strength = bull_score
-
-    if break_up:
-
-        bullish_reversal_strength += 1
-
-    bullish_reversal_strength = min(
-        5,
-        bullish_reversal_strength
-    )
-
-    # =========================================================
-    # 18. 확인 횟수
-    # =========================================================
-
-    try:
-
-        base_required_count = int(
-            LIVE_CONFIG.get(
-                "KOR_SIGNAL_CONFIRM_COUNT",
-                LIVE_CONFIG.get(
-                    "SIGNAL_CONFIRM_COUNT",
-                    2
-                )
-            )
-        )
-
-    except (
-        ValueError,
-        TypeError
-    ):
-
-        base_required_count = 2
-
-    base_required_count = max(
-        2,
-        base_required_count
-    )
-
-    if market_type == "SIDEWAYS":
-
-        required_count_default = max(
-            3,
-            base_required_count
-        )
-
-    else:
-
-        required_count_default = (
-            base_required_count
-        )
-
-    # =========================================================
-    # 19. 강한 / 빠른 반전
-    # =========================================================
-
-    strong_bear_reversal = (
-        bear_score >= 4
+        bull_score >= 2
+        and bull_score > bear_score
         and not direction_conflict
     )
 
+    bear_confirm = (
+        bear_score >= 2
+        and bear_score > bull_score
+        and not direction_conflict
+    )
+
+    # =========================================================
+    # 16. 강한 상승 / 하락
+    # =========================================================
+
     strong_bull_reversal = (
-        bull_score >= 4
+        bull_score >= 3
+        and bull_score > bear_score
+        and not direction_conflict
+    )
+
+    strong_bear_reversal = (
+        bear_score >= 3
+        and bear_score > bull_score
+        and not direction_conflict
+    )
+
+    # =========================================================
+    # 17. 빠른 반전
+    #
+    # BREAK + 2개 이상의 방향 조건
+    # =========================================================
+
+    fast_bull_reversal = (
+        break_up
+        and bull_score >= 2
+        and bull_score > bear_score
         and not direction_conflict
     )
 
     fast_bear_reversal = (
-        bear_score >= 3
-        and break_down
-        and not direction_conflict
-    )
-
-    fast_bull_reversal = (
-        bull_score >= 3
-        and break_up
+        break_down
+        and bear_score >= 2
+        and bear_score > bull_score
         and not direction_conflict
     )
 
     # =========================================================
-    # 20. KOR PENDING 상태 읽기
-    # =========================================================
-
-    kor_pending_signal = str(
-        LIVE_CONFIG.get(
-            "KOR_PENDING_SIGNAL",
-            ""
-        )
-    ).strip().upper()
-
-    if kor_pending_signal not in (
-        "BULLISH",
-        "BEARISH"
-    ):
-
-        kor_pending_signal = None
-
-    try:
-
-        kor_pending_count = int(
-            LIVE_CONFIG.get(
-                "KOR_PENDING_COUNT",
-                0
-            )
-        )
-
-    except (
-        ValueError,
-        TypeError
-    ):
-
-        kor_pending_count = 0
-
-    kor_pending_count = max(
-        0,
-        kor_pending_count
-    )
-
-    # =========================================================
-    # 21. 원시 방향
-    # =========================================================
-
-    raw_signal = prev_signal
-    raw_reason = ""
-
-    # =========================================================
-    # 22. 현재 BULLISH
-    # =========================================================
-
-    if prev_signal == "BULLISH":
-
-        if strong_bear_reversal:
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "🔥 [KOR 강한 하락반전] "
-                "BULLISH → BEARISH "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-        elif fast_bear_reversal:
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "⚡ [KOR BREAK 하락전환] "
-                "BULLISH → BEARISH "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4 "
-                "| BREAK_DOWN=True"
-            )
-
-        elif (
-            bear_confirm
-            and not direction_conflict
-        ):
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "🔻 [KOR 하락반전 후보] "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-        else:
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🚀 [KOR KODEX 유지] "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-    # =========================================================
-    # 23. 현재 BEARISH
-    # =========================================================
-
-    elif prev_signal == "BEARISH":
-
-        if strong_bull_reversal:
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🔥 [KOR 강한 상승반전] "
-                "BEARISH → BULLISH "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-        elif fast_bull_reversal:
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "⚡ [KOR BREAK 상승전환] "
-                "BEARISH → BULLISH "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4 "
-                "| BREAK_UP=True"
-            )
-
-        elif (
-            bull_confirm
-            and not direction_conflict
-        ):
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🔺 [KOR 상승반전 후보] "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-        else:
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "🛡️ [KOR 인버스 유지] "
-                f"| BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-    # =========================================================
-    # 24. 현재 NEUTRAL
-    # =========================================================
-
-    else:
-
-        if direction_conflict:
-
-            raw_signal = "NEUTRAL"
-
-            raw_reason = (
-                "⚪ [KOR 신규진입 관망] "
-                f"BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4 "
-                "| 방향 충돌"
-            )
-
-        elif bull_confirm:
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🚀 [KOR KODEX 신규진입 후보] "
-                f"| BULL={bull_score}/4"
-            )
-
-        elif bear_confirm:
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "🔻 [KOR 인버스 신규진입 후보] "
-                f"| BEAR={bear_score}/4"
-            )
-
-        else:
-
-            raw_signal = "NEUTRAL"
-
-            raw_reason = (
-                "➡️ [KOR 신규진입 관망] "
-                f"BULL={bull_score}/4 "
-                f"| BEAR={bear_score}/4"
-            )
-
-    # =========================================================
-    # 25. 최종 신호
-    # =========================================================
-
-    final_signal = prev_signal
-    final_reason = raw_reason
-
-    # =========================================================
-    # 실제 스위칭 플래그 초기화
+    # 18. 보유 방향 반대 스위칭 조건
     #
-    # ★ 매우 중요
-    # 매 루프마다 False로 시작
-    # 실제 확정된 순간에만 True
+    # ★ 가장 중요한 부분
+    #
+    # 현재 보유 방향과 반대일 경우
+    # 일반 방향 판단보다 엄격하게 적용
     # =========================================================
 
-    actual_switch = False
-    switch_from = None
-    switch_to = None
+    switch_to_bearish = False
+    switch_to_bullish = False
 
-    # =========================================================
-    # NEUTRAL
-    # =========================================================
+    # ---------------------------------------------------------
+    # 현재 BULLISH 보유
+    # → BEARISH 스위칭
+    # ---------------------------------------------------------
 
-    if raw_signal == "NEUTRAL":
+    if holding_direction == "BULLISH":
 
-        kor_pending_signal = None
-        kor_pending_count = 0
+        switch_to_bearish = (
 
-        final_signal = prev_signal
-        final_reason = raw_reason
-
-        LIVE_CONFIG[
-            "KOR_CURRENT_REQUIRED_COUNT"
-        ] = 0
-
-        if prev_signal != "NEUTRAL":
-
-            final_reason += (
-                " → 기존 방향 유지"
+            (
+                bear_score >= 3
+                and bear_score > bull_score
             )
 
+            or
+
+            (
+                break_down
+                and bear_score >= 2
+                and bear_score > bull_score
+            )
+
+        ) and not direction_conflict
+
+    # ---------------------------------------------------------
+    # 현재 BEARISH 보유
+    # → BULLISH 스위칭
+    # ---------------------------------------------------------
+
+    elif holding_direction == "BEARISH":
+
+        switch_to_bullish = (
+
+            (
+                bull_score >= 3
+                and bull_score > bear_score
+            )
+
+            or
+
+            (
+                break_up
+                and bull_score >= 2
+                and bull_score > bear_score
+            )
+
+        ) and not direction_conflict
+
+    # ---------------------------------------------------------
+    # 현재 NEUTRAL
+    # → 신규 방향은 일반 확인 사용
+    # ---------------------------------------------------------
+
+    elif holding_direction == "NEUTRAL":
+
+        switch_to_bullish = (
+            bull_confirm
+            or strong_bull_reversal
+            or fast_bull_reversal
+        )
+
+        switch_to_bearish = (
+            bear_confirm
+            or strong_bear_reversal
+            or fast_bear_reversal
+        )
+
     # =========================================================
-    # 동일 방향
+    # 19. QUANT 방향
     # =========================================================
 
-    elif raw_signal == prev_signal:
+    quant_direction = "NEUTRAL"
 
-        kor_pending_signal = None
-        kor_pending_count = 0
+    reason = ""
 
-        final_signal = prev_signal
-        final_reason = raw_reason
+    # ---------------------------------------------------------
+    # 충돌
+    # ---------------------------------------------------------
 
-        LIVE_CONFIG[
-            "KOR_CURRENT_REQUIRED_COUNT"
-        ] = 0
+    if direction_conflict:
 
-    # =========================================================
-    # 방향 변경 후보
-    # =========================================================
+        quant_direction = "NEUTRAL"
 
-    else:
+        reason = (
+            "⚪ [KOR QUANT 충돌] "
+            f"BULL={bull_score}/4 "
+            f"| BEAR={bear_score}/4 "
+            f"| BREAK_UP={break_up} "
+            f"| BREAK_DOWN={break_down} "
+            "| 스위칭 보류"
+        )
 
-        # =====================================================
-        # BULLISH → BEARISH
-        # =====================================================
+    # ---------------------------------------------------------
+    # 현재 BULLISH
+    # ---------------------------------------------------------
 
-        if raw_signal == "BEARISH":
+    elif holding_direction == "BULLISH":
 
-            # -------------------------------------------------
-            # 4/4 강한 반전
-            # -------------------------------------------------
+        if switch_to_bearish:
 
-            if strong_bear_reversal:
+            quant_direction = "BEARISH"
 
-                kor_pending_signal = None
-                kor_pending_count = 0
-
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = 1
-
-                final_signal = "BEARISH"
-
-                final_reason = (
-                    "⚡ [KOR 4/4 즉시전환] "
-                    "BULLISH → BEARISH "
-                    f"| BULL={bull_score}/4 "
-                    f"| BEAR={bear_score}/4"
-                )
-
-            # -------------------------------------------------
-            # BREAK 하락
-            # -------------------------------------------------
-
-            elif fast_bear_reversal:
-
-                required_count = 1
-
-                if (
-                    kor_pending_signal
-                    == "BEARISH"
-                ):
-
-                    kor_pending_count += 1
-
-                else:
-
-                    kor_pending_signal = (
-                        "BEARISH"
-                    )
-
-                    kor_pending_count = 1
-
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = required_count
-
-                if (
-                    kor_pending_count
-                    >= required_count
-                ):
-
-                    kor_pending_signal = None
-                    kor_pending_count = 0
-
-                    final_signal = "BEARISH"
-
-                    final_reason = (
-                        "⚡ [KOR BREAK 하락전환] "
-                        "BULLISH → BEARISH "
-                        f"| BULL={bull_score}/4 "
-                        f"| BEAR={bear_score}/4 "
-                        "| BREAK_DOWN=True"
-                    )
-
-                else:
-
-                    final_signal = "BULLISH"
-
-                    final_reason = (
-                        "⏳ [KOR 하락반전 확인중] "
-                        f"{kor_pending_count}/"
-                        f"{required_count}"
-                    )
-
-            # -------------------------------------------------
-            # 일반 반전
-            # -------------------------------------------------
-
-            elif bear_score >= 3:
-
-                required_count = (
-                    required_count_default
-                )
-
-                if (
-                    kor_pending_signal
-                    == "BEARISH"
-                ):
-
-                    kor_pending_count += 1
-
-                else:
-
-                    kor_pending_signal = (
-                        "BEARISH"
-                    )
-
-                    kor_pending_count = 1
-
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = required_count
-
-                current_confirm_count = (
-                    kor_pending_count
-                )
-
-                if (
-                    current_confirm_count
-                    >= required_count
-                ):
-
-                    # ★ 확정 전 현재 카운트를 보존
-                    confirm_count_display = (
-                        current_confirm_count
-                    )
-
-                    kor_pending_signal = None
-                    kor_pending_count = 0
-
-                    final_signal = "BEARISH"
-
-                    final_reason = (
-                        "⚡ [KOR 하락반전 확정] "
-                        "BULLISH → BEARISH "
-                        f"| BULL={bull_score}/4 "
-                        f"| BEAR={bear_score}/4 "
-                        f"| CONFIRM="
-                        f"{confirm_count_display}/"
-                        f"{required_count}"
-                    )
-
-                else:
-
-                    final_signal = "BULLISH"
-
-                    final_reason = (
-                        "⏳ [KOR 하락반전 확인중] "
-                        f"{current_confirm_count}/"
-                        f"{required_count}"
-                    )
-
-            # -------------------------------------------------
-            # 약한 반전
-            # -------------------------------------------------
-
-            else:
-
-                kor_pending_signal = None
-                kor_pending_count = 0
-
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = 0
-
-                final_signal = "BULLISH"
-
-                final_reason = (
-                    "⏸️ [KOR 하락반전 약함] "
-                    "BULLISH 유지"
-                )
-
-        # =====================================================
-        # BEARISH → BULLISH
-        # =====================================================
+            reason = (
+                "🔻 [KOR SWITCH] "
+                "BULLISH → BEARISH "
+                f"| BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}% "
+                f"| BREAK_DOWN={break_down}"
+            )
 
         else:
 
-            # -------------------------------------------------
-            # 4/4 강한 반전
-            # -------------------------------------------------
+            quant_direction = "BULLISH"
 
-            if strong_bull_reversal:
+            reason = (
+                "🟢 [KOR HOLD BULLISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}% "
+                f"| BREAK_DOWN={break_down}"
+            )
 
-                kor_pending_signal = None
-                kor_pending_count = 0
+    # ---------------------------------------------------------
+    # 현재 BEARISH
+    # ---------------------------------------------------------
 
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = 1
+    elif holding_direction == "BEARISH":
 
-                final_signal = "BULLISH"
+        if switch_to_bullish:
 
-                final_reason = (
-                    "⚡ [KOR 4/4 즉시전환] "
-                    "BEARISH → BULLISH "
-                    f"| BULL={bull_score}/4 "
-                    f"| BEAR={bear_score}/4"
-                )
+            quant_direction = "BULLISH"
 
-            # -------------------------------------------------
-            # BREAK 상승
-            # -------------------------------------------------
+            reason = (
+                "🚀 [KOR SWITCH] "
+                "BEARISH → BULLISH "
+                f"| BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}% "
+                f"| BREAK_UP={break_up}"
+            )
 
-            elif fast_bull_reversal:
+        else:
 
-                required_count = 1
+            quant_direction = "BEARISH"
 
-                if (
-                    kor_pending_signal
-                    == "BULLISH"
-                ):
+            reason = (
+                "🔴 [KOR HOLD BEARISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}% "
+                f"| BREAK_UP={break_up}"
+            )
 
-                    kor_pending_count += 1
+    # ---------------------------------------------------------
+    # NEUTRAL
+    # ---------------------------------------------------------
 
-                else:
+    else:
 
-                    kor_pending_signal = (
-                        "BULLISH"
-                    )
+        if (
+            switch_to_bullish
+            and not switch_to_bearish
+        ):
 
-                    kor_pending_count = 1
+            quant_direction = "BULLISH"
 
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = required_count
+            reason = (
+                "🚀 [KOR NEW BULLISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4"
+            )
 
-                if (
-                    kor_pending_count
-                    >= required_count
-                ):
+        elif (
+            switch_to_bearish
+            and not switch_to_bullish
+        ):
 
-                    kor_pending_signal = None
-                    kor_pending_count = 0
+            quant_direction = "BEARISH"
 
-                    final_signal = "BULLISH"
+            reason = (
+                "🔻 [KOR NEW BEARISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4"
+            )
 
-                    final_reason = (
-                        "⚡ [KOR BREAK 상승전환] "
-                        "BEARISH → BULLISH "
-                        f"| BULL={bull_score}/4 "
-                        f"| BEAR={bear_score}/4 "
-                        "| BREAK_UP=True"
-                    )
+        else:
 
-                else:
+            quant_direction = "NEUTRAL"
 
-                    final_signal = "BEARISH"
-
-                    final_reason = (
-                        "⏳ [KOR 상승반전 확인중] "
-                        f"{kor_pending_count}/"
-                        f"{required_count}"
-                    )
-
-            # -------------------------------------------------
-            # 일반 반전
-            # -------------------------------------------------
-
-            elif bull_score >= 3:
-
-                required_count = (
-                    required_count_default
-                )
-
-                if (
-                    kor_pending_signal
-                    == "BULLISH"
-                ):
-
-                    kor_pending_count += 1
-
-                else:
-
-                    kor_pending_signal = (
-                        "BULLISH"
-                    )
-
-                    kor_pending_count = 1
-
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = required_count
-
-                current_confirm_count = (
-                    kor_pending_count
-                )
-
-                if (
-                    current_confirm_count
-                    >= required_count
-                ):
-
-                    confirm_count_display = (
-                        current_confirm_count
-                    )
-
-                    kor_pending_signal = None
-                    kor_pending_count = 0
-
-                    final_signal = "BULLISH"
-
-                    final_reason = (
-                        "⚡ [KOR 상승반전 확정] "
-                        "BEARISH → BULLISH "
-                        f"| BULL={bull_score}/4 "
-                        f"| BEAR={bear_score}/4 "
-                        f"| CONFIRM="
-                        f"{confirm_count_display}/"
-                        f"{required_count}"
-                    )
-
-                else:
-
-                    final_signal = "BEARISH"
-
-                    final_reason = (
-                        "⏳ [KOR 상승반전 확인중] "
-                        f"{current_confirm_count}/"
-                        f"{required_count}"
-                    )
-
-            # -------------------------------------------------
-            # 약한 반전
-            # -------------------------------------------------
-
-            else:
-
-                kor_pending_signal = None
-                kor_pending_count = 0
-
-                LIVE_CONFIG[
-                    "KOR_CURRENT_REQUIRED_COUNT"
-                ] = 0
-
-                final_signal = "BEARISH"
-
-                final_reason = (
-                    "⏸️ [KOR 상승반전 약함] "
-                    "BEARISH 유지"
-                )
+            reason = (
+                "➡️ [KOR QUANT 관망] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4"
+            )
 
     # =========================================================
-    # 26. ★ 최종 실제 스위칭 판정
+    # 20. 실제 스위칭
     # =========================================================
 
     actual_switch = (
-        prev_signal in (
+        holding_direction in (
             "BULLISH",
             "BEARISH"
         )
-        and final_signal in (
+        and quant_direction in (
             "BULLISH",
             "BEARISH"
         )
-        and prev_signal != final_signal
+        and holding_direction != quant_direction
+    )
+
+    switch_from = (
+        holding_direction
+        if actual_switch
+        else None
+    )
+
+    switch_to = (
+        quant_direction
+        if actual_switch
+        else None
     )
 
     # =========================================================
-    # 27. 스위칭 방향
+    # 21. 반전 강도
     # =========================================================
 
-    if actual_switch:
+    bullish_reversal_strength = min(
+        5,
+        bull_total
+    )
 
-        switch_from = prev_signal
-        switch_to = final_signal
-
-    else:
-
-        switch_from = None
-        switch_to = None
+    bearish_reversal_strength = min(
+        5,
+        bear_total
+    )
 
     # =========================================================
-    # 28. 상태 저장
+    # 22. 상태 저장
     # =========================================================
 
-    LIVE_CONFIG[
-        "KOR_TREND_DIRECTION"
-    ] = final_signal
+    LIVE_CONFIG["KOR_QUANT_DIRECTION"] = quant_direction
+    LIVE_CONFIG["KOR_TREND_DIRECTION"] = quant_direction
+    LIVE_CONFIG["KOR_FINAL_DIRECTION"] = quant_direction
 
-    LIVE_CONFIG[
-        "KOR_BULL_SCORE"
-    ] = bull_score
+    LIVE_CONFIG["KOR_BULL_SCORE"] = bull_score
+    LIVE_CONFIG["KOR_BEAR_SCORE"] = bear_score
 
-    LIVE_CONFIG[
-        "KOR_BEAR_SCORE"
-    ] = bear_score
+    LIVE_CONFIG["KOR_BULL_TOTAL"] = bull_total
+    LIVE_CONFIG["KOR_BEAR_TOTAL"] = bear_total
 
-    LIVE_CONFIG[
-        "KOR_BULL_CONFIRM"
-    ] = bull_confirm
+    LIVE_CONFIG["KOR_BULL_CONFIRM"] = bull_confirm
+    LIVE_CONFIG["KOR_BEAR_CONFIRM"] = bear_confirm
 
-    LIVE_CONFIG[
-        "KOR_BEAR_CONFIRM"
-    ] = bear_confirm
+    LIVE_CONFIG["KOR_DIRECTION_CONFLICT"] = direction_conflict
 
-    LIVE_CONFIG[
-        "KOR_DIRECTION_CONFLICT"
-    ] = direction_conflict
+    LIVE_CONFIG["KOR_PENDING_SIGNAL"] = None
+    LIVE_CONFIG["KOR_PENDING_COUNT"] = 0
+    LIVE_CONFIG["KOR_CURRENT_REQUIRED_COUNT"] = 1
 
-    LIVE_CONFIG[
-        "KOR_PENDING_SIGNAL"
-    ] = kor_pending_signal
+    LIVE_CONFIG["KOR_ACTUAL_SWITCH"] = actual_switch
+    LIVE_CONFIG["KOR_SWITCH_FROM"] = switch_from
+    LIVE_CONFIG["KOR_SWITCH_TO"] = switch_to
 
-    LIVE_CONFIG[
-        "KOR_PENDING_COUNT"
-    ] = kor_pending_count
+    LIVE_CONFIG["KOR_1M_CHANGE"] = change_1m
+    LIVE_CONFIG["KOR_5M_CHANGE"] = change_5m
 
-    LIVE_CONFIG[
-        "KOR_1M_CHANGE"
-    ] = change_1m
+    LIVE_CONFIG["KOR_1M_THRESHOLD"] = min_1m_pct
+    LIVE_CONFIG["KOR_5M_THRESHOLD"] = min_5m_pct
 
-    LIVE_CONFIG[
-        "KOR_5M_CHANGE"
-    ] = change_5m
+    LIVE_CONFIG["KOR_MA5"] = ma5
+    LIVE_CONFIG["KOR_MA5_RISING"] = ma5_rising
+    LIVE_CONFIG["KOR_MA5_FALLING"] = ma5_falling
 
-    LIVE_CONFIG[
-        "KOR_MA5"
-    ] = ma5
+    LIVE_CONFIG["KOR_BB_MID"] = bb_mid
+    LIVE_CONFIG["KOR_BB_MID_RISING"] = bb_mid_rising
+    LIVE_CONFIG["KOR_BB_MID_FALLING"] = bb_mid_falling
 
-    LIVE_CONFIG[
-        "KOR_MA5_RISING"
-    ] = ma5_rising
-
-    LIVE_CONFIG[
-        "KOR_MA5_FALLING"
-    ] = ma5_falling
-
-    LIVE_CONFIG[
-        "KOR_BB_MID"
-    ] = bb_mid
-
-    LIVE_CONFIG[
-        "KOR_BB_MID_RISING"
-    ] = bb_mid_rising
-
-    LIVE_CONFIG[
-        "KOR_BB_MID_FALLING"
-    ] = bb_mid_falling
-
-    LIVE_CONFIG[
-        "KOR_TREND_STATE"
-    ] = trend_state
-
-    LIVE_CONFIG[
-        "KOR_BREAK_UP"
-    ] = break_up
-
-    LIVE_CONFIG[
-        "KOR_BREAK_DOWN"
-    ] = break_down
+    LIVE_CONFIG["KOR_TREND_STATE"] = trend_state
+    LIVE_CONFIG["KOR_BREAK_UP"] = break_up
+    LIVE_CONFIG["KOR_BREAK_DOWN"] = break_down
 
     LIVE_CONFIG[
         "KOR_BULL_REVERSAL_STRENGTH"
@@ -13647,249 +13054,198 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
         "KOR_FAST_BEAR_REVERSAL"
     ] = fast_bear_reversal
 
-    LIVE_CONFIG[
-        "KOR_FINAL_DIRECTION"
-    ] = final_signal
+    LIVE_CONFIG["KOR_SWITCH_TO_BULLISH"] = switch_to_bullish
+    LIVE_CONFIG["KOR_SWITCH_TO_BEARISH"] = switch_to_bearish
+
+    LIVE_CONFIG["KOR_QUANT_REASON"] = reason
 
     # =========================================================
-    # 29. ★ 실제 스위칭 정보
-    # =========================================================
-
-    LIVE_CONFIG[
-        "KOR_ACTUAL_SWITCH"
-    ] = actual_switch
-
-    LIVE_CONFIG[
-        "KOR_SWITCH_FROM"
-    ] = switch_from
-
-    LIVE_CONFIG[
-        "KOR_SWITCH_TO"
-    ] = switch_to
-
-    # =========================================================
-    # 30. Quant 방향
-    # =========================================================
-
-    LIVE_CONFIG[
-        "KOR_QUANT_DIRECTION"
-    ] = final_signal
-
-    LIVE_CONFIG[
-        "KOR_QUANT_REASON"
-    ] = final_reason
-
-    # =========================================================
-    # 31. ★ 상세 로그
+    # 23. 로그
     # =========================================================
 
     if actual_switch:
 
         log_to_file(
-            f"⚡ [KOR ACTUAL SWITCH] "
-            f"{switch_from} → {switch_to} "
+            f"🚨 [KOR DIRECT QUANT SWITCH] "
+            f"{holding_direction} → {quant_direction} "
             f"| BULL={bull_score}/4 "
             f"| BEAR={bear_score}/4 "
+            f"| 1M={change_1m:+.3f}% "
+            f"| 5M={change_5m:+.3f}% "
             f"| BREAK_UP={break_up} "
             f"| BREAK_DOWN={break_down} "
-            f"| REASON={final_reason}"
+            f"| GEMINI=OFF"
         )
 
     else:
 
         log_to_file(
-            f"🎯 [KOR QUANT FINAL] "
-            f"{prev_signal} → {final_signal} "
-            f"| MARKET={market_type} "
+            f"🎯 [KOR QUANT] "
+            f"HOLDING={holding_direction} "
+            f"| QUANT={quant_direction} "
             f"| BULL={bull_score}/4 "
             f"| BEAR={bear_score}/4 "
-            f"| PENDING={kor_pending_signal} "
-            f"| COUNT={kor_pending_count} "
-            f"| {final_reason}"
+            f"| BREAK_UP={break_up} "
+            f"| BREAK_DOWN={break_down} "
+            f"| {reason}"
         )
 
     # =========================================================
-    # 32. ★ 최종 반환
+    # 24. 반환
     # =========================================================
 
     return {
 
-        "MARKET_STATE": (
-            f"SIMPLE_KOR_{market_type}"
-        ),
+        "MARKET_STATE": "SIMPLE_KOR",
 
-        "KOR_TREND_DIRECTION": final_signal,
+        "KOR_HOLDING_DIRECTION":
+            holding_direction,
 
-        # -----------------------------------------------------
-        # 핵심 점수
-        # -----------------------------------------------------
+        "KOR_TREND_DIRECTION":
+            quant_direction,
 
-        "BULL_SCORE": bull_score,
-        "BEAR_SCORE": bear_score,
+        "KOR_FINAL_DIRECTION":
+            quant_direction,
 
-        "KOR_BULL_SCORE": bull_score,
-        "KOR_BEAR_SCORE": bear_score,
+        "KOR_QUANT_DIRECTION":
+            quant_direction,
 
-        # -----------------------------------------------------
-        # 확인 상태
-        # -----------------------------------------------------
+        "BULL_SCORE":
+            bull_score,
 
-        "KOR_BULL_CONFIRM": bull_confirm,
-        "KOR_BEAR_CONFIRM": bear_confirm,
+        "BEAR_SCORE":
+            bear_score,
 
-        "KOR_DIRECTION_CONFLICT": (
-            direction_conflict
-        ),
+        "KOR_BULL_SCORE":
+            bull_score,
 
-        # -----------------------------------------------------
-        # Pending
-        # -----------------------------------------------------
+        "KOR_BEAR_SCORE":
+            bear_score,
 
-        "KOR_PENDING_SIGNAL": (
-            kor_pending_signal
-        ),
+        "KOR_BULL_TOTAL":
+            bull_total,
 
-        "KOR_PENDING_COUNT": (
-            kor_pending_count
-        ),
+        "KOR_BEAR_TOTAL":
+            bear_total,
 
-        "KOR_CURRENT_REQUIRED_COUNT": (
-            LIVE_CONFIG.get(
-                "KOR_CURRENT_REQUIRED_COUNT",
-                0
-            )
-        ),
+        "KOR_BULL_CONFIRM":
+            bull_confirm,
 
-        # -----------------------------------------------------
-        # 변화율
-        # -----------------------------------------------------
+        "KOR_BEAR_CONFIRM":
+            bear_confirm,
 
-        "KOR_1M_CHANGE": change_1m,
-        "KOR_5M_CHANGE": change_5m,
+        "KOR_DIRECTION_CONFLICT":
+            direction_conflict,
 
-        # -----------------------------------------------------
-        # MA
-        # -----------------------------------------------------
+        "KOR_PENDING_SIGNAL":
+            None,
 
-        "KOR_MA5": ma5,
-        "KOR_MA5_RISING": ma5_rising,
-        "KOR_MA5_FALLING": ma5_falling,
+        "KOR_PENDING_COUNT":
+            0,
 
-        # -----------------------------------------------------
-        # Bollinger
-        # -----------------------------------------------------
+        "KOR_CURRENT_REQUIRED_COUNT":
+            1,
 
-        "KOR_BB_MID": bb_mid,
-        "KOR_BB_MID_RISING": bb_mid_rising,
-        "KOR_BB_MID_FALLING": bb_mid_falling,
+        "KOR_1M_CHANGE":
+            change_1m,
 
-        # -----------------------------------------------------
-        # Break
-        # -----------------------------------------------------
+        "KOR_5M_CHANGE":
+            change_5m,
 
-        "KOR_TREND_STATE": trend_state,
-        "KOR_BREAK_UP": break_up,
-        "KOR_BREAK_DOWN": break_down,
+        "KOR_1M_THRESHOLD":
+            min_1m_pct,
 
-        # -----------------------------------------------------
-        # 반전 강도
-        # -----------------------------------------------------
+        "KOR_5M_THRESHOLD":
+            min_5m_pct,
 
-        "KOR_BULL_REVERSAL_STRENGTH": (
-            bullish_reversal_strength
-        ),
+        "KOR_MA5":
+            ma5,
 
-        "KOR_BEAR_REVERSAL_STRENGTH": (
-            bearish_reversal_strength
-        ),
+        "KOR_MA5_RISING":
+            ma5_rising,
 
-        "KOR_STRONG_BULL_REVERSAL": (
-            strong_bull_reversal
-        ),
+        "KOR_MA5_FALLING":
+            ma5_falling,
 
-        "KOR_STRONG_BEAR_REVERSAL": (
-            strong_bear_reversal
-        ),
+        "KOR_BB_MID":
+            bb_mid,
 
-        "KOR_FAST_BULL_REVERSAL": (
-            fast_bull_reversal
-        ),
+        "KOR_BB_MID_RISING":
+            bb_mid_rising,
 
-        "KOR_FAST_BEAR_REVERSAL": (
-            fast_bear_reversal
-        ),
+        "KOR_BB_MID_FALLING":
+            bb_mid_falling,
 
-        # -----------------------------------------------------
-        # ★ 실제 스위칭
-        # -----------------------------------------------------
+        "KOR_TREND_STATE":
+            trend_state,
 
-        "KOR_ACTUAL_SWITCH": actual_switch,
+        "KOR_BREAK_UP":
+            break_up,
 
-        "KOR_SWITCH_FROM": switch_from,
+        "KOR_BREAK_DOWN":
+            break_down,
 
-        "KOR_SWITCH_TO": switch_to,
+        "KOR_BULL_REVERSAL_STRENGTH":
+            bullish_reversal_strength,
 
-        # -----------------------------------------------------
-        # Quant
-        # -----------------------------------------------------
+        "KOR_BEAR_REVERSAL_STRENGTH":
+            bearish_reversal_strength,
 
-        "KOR_QUANT_DIRECTION": final_signal,
+        "KOR_STRONG_BULL_REVERSAL":
+            strong_bull_reversal,
 
-        "KOR_QUANT_REASON": final_reason,
+        "KOR_STRONG_BEAR_REVERSAL":
+            strong_bear_reversal,
 
-        # -----------------------------------------------------
-        # 최종
-        # -----------------------------------------------------
+        "KOR_FAST_BULL_REVERSAL":
+            fast_bull_reversal,
 
-        "REASON": final_reason
+        "KOR_FAST_BEAR_REVERSAL":
+            fast_bear_reversal,
+
+        "KOR_SWITCH_TO_BULLISH":
+            switch_to_bullish,
+
+        "KOR_SWITCH_TO_BEARISH":
+            switch_to_bearish,
+
+        "KOR_ACTUAL_SWITCH":
+            actual_switch,
+
+        "KOR_SWITCH_FROM":
+            switch_from,
+
+        "KOR_SWITCH_TO":
+            switch_to,
+
+        "KOR_QUANT_REASON":
+            reason,
+
+        "REASON":
+            reason
     }
 
-# ==============================================================================
-
-# ==============================================================================
-# ==============================================================================
-# 🧠 KOR / USA 분리형 Gemini AI 분석
-# ==============================================================================
+# ==============================================================================  
 
 def usa_quant_engine(df: pd.DataFrame) -> dict:
     """
     =========================================================
-    [USA SOXL ↔ SOXS 전용 퀀트 엔진 - KOR 구조 통일 FINAL]
+    [FINAL USA QUANT ENGINE]
+    USA LEVERAGE ↔ INVERSE 전용
     =========================================================
 
-    BULLISH = SOXL
-    BEARISH = SOXS
-    NEUTRAL = 신규 진입 대기
+    BULLISH = USA_LEV
+    BEARISH = USA_INV
+    NEUTRAL = 관망
 
-    =========================================================
-    핵심 구조
-    =========================================================
+    KOR QUANT ENGINE과 동일한 구조.
 
-    1. USA 상태만 사용
-    2. KOR 상태 절대 참조하지 않음
-    3. VWAP / EMA / 1M / 3M / 5M / RSI / MACD /
-       BB / ACC / CANDLE 종합 점수
-    4. BULL / BEAR GAP 사용
-    5. 조기 반전 후보
-    6. 일반 반전
-    7. 강한 반전 즉시 전환
-    8. 방향 충돌 시 전환 금지
-    9. PENDING 확인 횟수 적용
-    10. final_signal이 실제로 변경된 순간만
-        USA_ACTUAL_SWITCH=True
-    11. USA_SWITCH_FROM / USA_SWITCH_TO 저장
-    12. 후보/PENDING에서는 ACTUAL_SWITCH=False
-    13. Telegram은 이 함수에서 직접 보내지 않음
-    14. 상위 data_thread()에서
-        USA_ACTUAL_SWITCH=True 감지
-        → Telegram
-        → 매도
-        → 매수
-    15. 기존 코드 호환을 위해
-        USA_SWITCH_EVENT도 동일한 값으로 저장
+    Gemini 없음.
+    Pending 없음.
+    장중 쉬는 구간 없음.
     """
 
-    import numpy as np
+    prefix = "USA"
 
     # =========================================================
     # 내부 기본 반환
@@ -13898,61 +13254,66 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
     def _empty_result(reason):
 
         LIVE_CONFIG["USA_ACTUAL_SWITCH"] = False
-        LIVE_CONFIG["USA_SWITCH_EVENT"] = False
         LIVE_CONFIG["USA_SWITCH_FROM"] = None
         LIVE_CONFIG["USA_SWITCH_TO"] = None
+        LIVE_CONFIG["USA_QUANT_DIRECTION"] = "NEUTRAL"
+        LIVE_CONFIG["USA_QUANT_REASON"] = reason
 
         return {
-            "MARKET_STATE": "USA_SCALPER",
+            "MARKET_STATE": "SIMPLE_USA",
+
+            "USA_HOLDING_DIRECTION":
+                LIVE_CONFIG.get(
+                    "USA_HOLDING_DIRECTION",
+                    "NEUTRAL"
+                ),
+
             "USA_TREND_DIRECTION": "NEUTRAL",
+            "USA_FINAL_DIRECTION": "NEUTRAL",
+            "USA_QUANT_DIRECTION": "NEUTRAL",
 
             "BULL_SCORE": 0,
             "BEAR_SCORE": 0,
-            "SCORE_GAP": 0,
 
             "USA_BULL_SCORE": 0,
             "USA_BEAR_SCORE": 0,
 
             "USA_BULL_CONFIRM": False,
             "USA_BEAR_CONFIRM": False,
+
             "USA_DIRECTION_CONFLICT": False,
 
             "USA_PENDING_SIGNAL": None,
             "USA_PENDING_COUNT": 0,
-            "USA_REQUIRED_COUNT": 0,
+            "USA_CURRENT_REQUIRED_COUNT": 1,
 
             "USA_ACTUAL_SWITCH": False,
-            "USA_SWITCH_EVENT": False,
 
             "USA_SWITCH_FROM": None,
             "USA_SWITCH_TO": None,
 
-            "USA_QUANT_DIRECTION": "NEUTRAL",
             "USA_QUANT_REASON": reason,
-
             "REASON": reason
         }
 
     # =========================================================
-    # 1. 데이터 검사
+    # 데이터
     # =========================================================
 
     if df is None or not isinstance(df, pd.DataFrame):
 
         return _empty_result(
-            "⚠️ [USA] 시장 데이터 없음"
+            "⚠️ [USA QUANT] 시장 데이터 없음"
         )
 
-    if len(df) < 30:
+    if len(df) < 6:
 
         return _empty_result(
-            f"⚠️ [USA] 데이터 부족 | bars={len(df)}"
+            f"⚠️ [USA QUANT] 데이터 부족 | bars={len(df)}"
         )
 
-    work_df = df.copy()
-
     # =========================================================
-    # 2. 가격 컬럼
+    # 가격 컬럼
     # =========================================================
 
     price_col = next(
@@ -13963,7 +13324,7 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
                 "Close",
                 "종가"
             ]
-            if c in work_df.columns
+            if c in df.columns
         ),
         None
     )
@@ -13971,8 +13332,14 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
     if price_col is None:
 
         return _empty_result(
-            "⚠️ [USA] 종가 컬럼 없음"
+            "⚠️ [USA QUANT] 종가 컬럼 없음"
         )
+
+    # =========================================================
+    # 데이터 정리
+    # =========================================================
+
+    work_df = df.copy()
 
     work_df[price_col] = pd.to_numeric(
         work_df[price_col],
@@ -13987,109 +13354,35 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
 
     closes = work_df[price_col]
 
-    if len(closes) < 30:
+    if len(closes) < 6:
 
         return _empty_result(
-            f"⚠️ [USA] 유효 데이터 부족 | bars={len(closes)}"
+            f"⚠️ [USA QUANT] 유효 데이터 부족 | bars={len(closes)}"
         )
 
     # =========================================================
-    # 3. 고가 / 저가 / 거래량
+    # 실제 보유 방향
     # =========================================================
 
-    high_col = next(
-        (
-            c for c in [
-                "high",
-                "stck_hgpr",
-                "High"
-            ]
-            if c in work_df.columns
-        ),
-        None
-    )
-
-    low_col = next(
-        (
-            c for c in [
-                "low",
-                "stck_lwpr",
-                "Low"
-            ]
-            if c in work_df.columns
-        ),
-        None
-    )
-
-    volume_col = next(
-        (
-            c for c in [
-                "volume",
-                "acml_vol",
-                "Volume"
-            ]
-            if c in work_df.columns
-        ),
-        None
-    )
-
-    if high_col:
-
-        highs = pd.to_numeric(
-            work_df[high_col],
-            errors="coerce"
-        ).fillna(closes)
-
-    else:
-
-        highs = closes.copy()
-
-    if low_col:
-
-        lows = pd.to_numeric(
-            work_df[low_col],
-            errors="coerce"
-        ).fillna(closes)
-
-    else:
-
-        lows = closes.copy()
-
-    if volume_col:
-
-        volumes = pd.to_numeric(
-            work_df[volume_col],
-            errors="coerce"
-        ).fillna(0.0)
-
-    else:
-
-        volumes = pd.Series(
-            1.0,
-            index=work_df.index
-        )
-
-    # =========================================================
-    # 4. 이전 USA 방향
-    # =========================================================
-
-    prev_signal = str(
+    holding_direction = str(
         LIVE_CONFIG.get(
-            "USA_TREND_DIRECTION",
+            "USA_HOLDING_DIRECTION",
             "NEUTRAL"
         )
     ).strip().upper()
 
-    if prev_signal not in (
+    if holding_direction not in (
         "BULLISH",
         "BEARISH",
         "NEUTRAL"
     ):
 
-        prev_signal = "NEUTRAL"
+        holding_direction = "NEUTRAL"
+
+    LIVE_CONFIG["USA_HOLDING_DIRECTION"] = holding_direction
 
     # =========================================================
-    # 5. 현재 가격
+    # 현재 가격
     # =========================================================
 
     c_now = float(
@@ -14097,1197 +13390,656 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
     )
 
     # =========================================================
-    # 6. 모멘텀
+    # 변화율
     # =========================================================
 
-    def pct_change_from(n):
+    def _pct_change(n):
 
         if len(closes) <= n:
             return 0.0
 
-        old_price = float(
+        old = float(
             closes.iloc[-(n + 1)]
         )
 
-        if old_price == 0:
+        if old == 0:
             return 0.0
 
         return (
-            (c_now - old_price)
-            / old_price
+            (c_now - old) / old
         ) * 100.0
 
-    change_1m = pct_change_from(1)
-    change_3m = pct_change_from(3)
-    change_5m = pct_change_from(5)
+    change_1m = _pct_change(1)
+    change_5m = _pct_change(5)
 
     # =========================================================
-    # 7. EMA
+    # 임계값
     # =========================================================
 
-    ema5_series = closes.ewm(
-        span=5,
-        adjust=False
-    ).mean()
-
-    ema20_series = closes.ewm(
-        span=20,
-        adjust=False
-    ).mean()
-
-    ema5 = float(
-        ema5_series.iloc[-1]
-    )
-
-    ema20 = float(
-        ema20_series.iloc[-1]
-    )
-
-    ema5_prev = float(
-        ema5_series.iloc[-2]
-    )
-
-    ema20_prev = float(
-        ema20_series.iloc[-2]
-    )
-
-    ema5_rising = (
-        ema5 > ema5_prev
-    )
-
-    ema5_falling = (
-        ema5 < ema5_prev
-    )
-
-    ema20_rising = (
-        ema20 > ema20_prev
-    )
-
-    ema20_falling = (
-        ema20 < ema20_prev
-    )
-
-    bullish_ema = (
-        ema5 > ema20
-        and ema5_rising
-    )
-
-    bearish_ema = (
-        ema5 < ema20
-        and ema5_falling
-    )
-
-    # =========================================================
-    # 8. VWAP
-    # =========================================================
-
-    typical_price = (
-        highs + lows + closes
-    ) / 3.0
-
-    cumulative_volume = (
-        volumes.cumsum()
-    )
-
-    cumulative_pv = (
-        typical_price * volumes
-    ).cumsum()
-
-    vwap_series = (
-        cumulative_pv
-        / cumulative_volume.replace(
-            0,
-            np.nan
-        )
-    )
-
-    vwap_series = (
-        vwap_series
-        .ffill()
-        .bfill()
-    )
-
-    vwap = float(
-        vwap_series.iloc[-1]
-    )
-
-    bullish_vwap = (
-        c_now > vwap
-    )
-
-    bearish_vwap = (
-        c_now < vwap
-    )
-
-    # =========================================================
-    # 9. RSI
-    # =========================================================
-
-    delta = closes.diff()
-
-    gain = delta.clip(
-        lower=0
-    )
-
-    loss = -delta.clip(
-        upper=0
-    )
-
-    avg_gain = gain.rolling(
-        14,
-        min_periods=14
-    ).mean()
-
-    avg_loss = loss.rolling(
-        14,
-        min_periods=14
-    ).mean()
-
-    rs = (
-        avg_gain
-        / avg_loss.replace(
-            0,
-            np.nan
-        )
-    )
-
-    rsi_series = (
-        100
-        - (
-            100
-            / (1 + rs)
-        )
-    )
-
-    rsi = float(
-        rsi_series.iloc[-1]
-    )
-
-    if not np.isfinite(rsi):
-
-        rsi = 50.0
-
-    # =========================================================
-    # 10. MACD
-    # =========================================================
-
-    ema12 = closes.ewm(
-        span=12,
-        adjust=False
-    ).mean()
-
-    ema26 = closes.ewm(
-        span=26,
-        adjust=False
-    ).mean()
-
-    macd_series = (
-        ema12 - ema26
-    )
-
-    signal_series = (
-        macd_series
-        .ewm(
-            span=9,
-            adjust=False
-        )
-        .mean()
-    )
-
-    macd = float(
-        macd_series.iloc[-1]
-    )
-
-    macd_signal = float(
-        signal_series.iloc[-1]
-    )
-
-    macd_hist = (
-        macd - macd_signal
-    )
-
-    bullish_macd = (
-        macd > macd_signal
-        and macd_hist > 0
-    )
-
-    bearish_macd = (
-        macd < macd_signal
-        and macd_hist < 0
-    )
-
-    # =========================================================
-    # 11. Bollinger 중심선
-    # =========================================================
-
-    bb_mid_series = closes.rolling(
-        20,
-        min_periods=20
-    ).mean()
-
-    bb_mid = float(
-        bb_mid_series.iloc[-1]
-    )
-
-    bb_mid_prev = float(
-        bb_mid_series.iloc[-2]
-    )
-
-    bb_rising = (
-        bb_mid > bb_mid_prev
-    )
-
-    bb_falling = (
-        bb_mid < bb_mid_prev
-    )
-
-    bullish_bb = (
-        c_now > bb_mid
-        and bb_rising
-    )
-
-    bearish_bb = (
-        c_now < bb_mid
-        and bb_falling
-    )
-
-    # =========================================================
-    # 12. 모멘텀 가속도
-    # =========================================================
-
-    previous_1m = pct_change_from(2)
-
-    acceleration = (
-        change_1m
-        - previous_1m
-    )
-
-    bullish_acceleration = (
-        acceleration > 0
-    )
-
-    bearish_acceleration = (
-        acceleration < 0
-    )
-
-    # =========================================================
-    # 13. 캔들 방향
-    # =========================================================
-
-    candle_bull = (
-        float(closes.iloc[-1])
-        >
-        float(closes.iloc[-2])
-    )
-
-    candle_bear = (
-        float(closes.iloc[-1])
-        <
-        float(closes.iloc[-2])
-    )
-
-    # =========================================================
-    # 14. 점수
-    # =========================================================
-
-    bull_score = 0
-    bear_score = 0
-
-    bull_reason = []
-    bear_reason = []
-
-    # ---------------------------------------------------------
-    # VWAP
-    # ---------------------------------------------------------
-
-    if bullish_vwap:
-
-        bull_score += 2
-        bull_reason.append("VWAP↑")
-
-    elif bearish_vwap:
-
-        bear_score += 2
-        bear_reason.append("VWAP↓")
-
-    # ---------------------------------------------------------
-    # EMA
-    # ---------------------------------------------------------
-
-    if bullish_ema:
-
-        bull_score += 2
-        bull_reason.append("EMA↑")
-
-    elif bearish_ema:
-
-        bear_score += 2
-        bear_reason.append("EMA↓")
-
-    # ---------------------------------------------------------
-    # 1M
-    # ---------------------------------------------------------
-
-    if change_1m > 0:
-
-        bull_score += 1
-        bull_reason.append("1M↑")
-
-    elif change_1m < 0:
-
-        bear_score += 1
-        bear_reason.append("1M↓")
-
-    # ---------------------------------------------------------
-    # 3M
-    # ---------------------------------------------------------
-
-    if change_3m > 0:
-
-        bull_score += 1
-        bull_reason.append("3M↑")
-
-    elif change_3m < 0:
-
-        bear_score += 1
-        bear_reason.append("3M↓")
-
-    # ---------------------------------------------------------
-    # 5M
-    # ---------------------------------------------------------
-
-    if change_5m > 0:
-
-        bull_score += 1
-        bull_reason.append("5M↑")
-
-    elif change_5m < 0:
-
-        bear_score += 1
-        bear_reason.append("5M↓")
-
-    # ---------------------------------------------------------
-    # RSI
-    # ---------------------------------------------------------
-
-    if 52 <= rsi <= 72:
-
-        bull_score += 1
-        bull_reason.append(
-            f"RSI↑({rsi:.1f})"
+    try:
+
+        min_1m_pct = float(
+            LIVE_CONFIG.get(
+                "USA_MIN_1M_PERCENT",
+                LIVE_CONFIG.get(
+                    "MIN_TREND_PERCENT",
+                    0.10
+                )
+            )
         )
 
-    elif 28 <= rsi <= 48:
+    except (
+        ValueError,
+        TypeError
+    ):
 
-        bear_score += 1
-        bear_reason.append(
-            f"RSI↓({rsi:.1f})"
+        min_1m_pct = 0.10
+
+    try:
+
+        min_5m_pct = float(
+            LIVE_CONFIG.get(
+                "USA_MIN_5M_PERCENT",
+                LIVE_CONFIG.get(
+                    "MIN_TREND_PERCENT",
+                    0.10
+                )
+            )
         )
 
-    # ---------------------------------------------------------
-    # MACD
-    # ---------------------------------------------------------
+    except (
+        ValueError,
+        TypeError
+    ):
 
-    if bullish_macd:
+        min_5m_pct = 0.10
 
-        bull_score += 1
-        bull_reason.append("MACD↑")
+    min_1m_pct = max(
+        0.01,
+        abs(min_1m_pct)
+    )
 
-    elif bearish_macd:
-
-        bear_score += 1
-        bear_reason.append("MACD↓")
-
-    # ---------------------------------------------------------
-    # BB
-    # ---------------------------------------------------------
-
-    if bullish_bb:
-
-        bull_score += 1
-        bull_reason.append("BB↑")
-
-    elif bearish_bb:
-
-        bear_score += 1
-        bear_reason.append("BB↓")
-
-    # ---------------------------------------------------------
-    # ACC
-    # ---------------------------------------------------------
-
-    if bullish_acceleration:
-
-        bull_score += 1
-        bull_reason.append("ACC↑")
-
-    elif bearish_acceleration:
-
-        bear_score += 1
-        bear_reason.append("ACC↓")
-
-    # ---------------------------------------------------------
-    # Candle
-    # ---------------------------------------------------------
-
-    if candle_bull:
-
-        bull_score += 1
-        bull_reason.append("CANDLE↑")
-
-    elif candle_bear:
-
-        bear_score += 1
-        bear_reason.append("CANDLE↓")
-
-    # =========================================================
-    # 15. GAP
-    # =========================================================
-
-    score_gap = (
-        bull_score - bear_score
+    min_5m_pct = max(
+        0.01,
+        abs(min_5m_pct)
     )
 
     # =========================================================
-    # 16. 확인 기준
+    # MA5
+    # =========================================================
+
+    ma5 = float(
+        closes.iloc[-5:].mean()
+    )
+
+    if len(closes) >= 10:
+
+        ma5_prev = float(
+            closes.iloc[-10:-5].mean()
+        )
+
+    else:
+
+        ma5_prev = ma5
+
+    ma5_rising = (
+        ma5 > ma5_prev
+    )
+
+    ma5_falling = (
+        ma5 < ma5_prev
+    )
+
+    bullish_ma = (
+        c_now > ma5
+        and ma5_rising
+    )
+
+    bearish_ma = (
+        c_now < ma5
+        and ma5_falling
+    )
+
+    # =========================================================
+    # Bollinger 중심선
+    # =========================================================
+
+    try:
+
+        bb_period = int(
+            LIVE_CONFIG.get(
+                "BB_PERIOD",
+                20
+            )
+        )
+
+    except (
+        ValueError,
+        TypeError
+    ):
+
+        bb_period = 20
+
+    bb_period = max(
+        5,
+        bb_period
+    )
+
+    if len(closes) >= bb_period + 1:
+
+        bb_series = closes.rolling(
+            bb_period
+        ).mean()
+
+        bb_mid = float(
+            bb_series.iloc[-1]
+        )
+
+        bb_mid_prev = float(
+            bb_series.iloc[-2]
+        )
+
+        bb_mid_rising = (
+            bb_mid > bb_mid_prev
+        )
+
+        bb_mid_falling = (
+            bb_mid < bb_mid_prev
+        )
+
+        bullish_bb = (
+            c_now > bb_mid
+            and bb_mid_rising
+        )
+
+        bearish_bb = (
+            c_now < bb_mid
+            and bb_mid_falling
+        )
+
+    else:
+
+        bb_mid = c_now
+        bb_mid_prev = c_now
+
+        bb_mid_rising = False
+        bb_mid_falling = False
+
+        bullish_bb = False
+        bearish_bb = False
+
+    # =========================================================
+    # Trendline BREAK
+    # =========================================================
+
+    try:
+
+        trend_state = check_trendline_and_break(
+            work_df,
+            price_col
+        )
+
+    except Exception as e:
+
+        trend_state = "NONE"
+
+        log_to_file(
+            f"⚠️ [USA QUANT] BREAK 분석 실패: {e}"
+        )
+
+    trend_state = str(
+        trend_state or "NONE"
+    ).strip().upper()
+
+    break_up = (
+        trend_state == "BREAK_ABOVE"
+    )
+
+    break_down = (
+        trend_state == "BREAK_BELOW"
+    )
+
+    # =========================================================
+    # 1M / 5M
+    # =========================================================
+
+    bullish_1m = (
+        change_1m >= min_1m_pct
+    )
+
+    bearish_1m = (
+        change_1m <= -min_1m_pct
+    )
+
+    bullish_5m = (
+        change_5m >= min_5m_pct
+    )
+
+    bearish_5m = (
+        change_5m <= -min_5m_pct
+    )
+
+    # =========================================================
+    # 점수
+    # =========================================================
+
+    bull_score = (
+        int(bullish_1m)
+        + int(bullish_5m)
+        + int(bullish_ma)
+        + int(bullish_bb)
+    )
+
+    bear_score = (
+        int(bearish_1m)
+        + int(bearish_5m)
+        + int(bearish_ma)
+        + int(bearish_bb)
+    )
+
+    bull_total = (
+        bull_score
+        + int(break_up)
+    )
+
+    bear_total = (
+        bear_score
+        + int(break_down)
+    )
+
+    # =========================================================
+    # 충돌
+    # =========================================================
+
+    direction_conflict = (
+        bull_score >= 2
+        and bear_score >= 2
+    )
+
+    # =========================================================
+    # 일반 확인
     # =========================================================
 
     bull_confirm = (
-        bull_score >= 8
+        bull_score >= 2
+        and bull_score > bear_score
+        and not direction_conflict
     )
 
     bear_confirm = (
-        bear_score >= 8
-    )
-
-    direction_conflict = (
-        bull_confirm
-        and bear_confirm
-    )
-
-    # =========================================================
-    # 17. 조기 반전 후보
-    # =========================================================
-
-    early_bear_reversal = (
-        bear_score >= 6
-        and bear_score >= bull_score + 3
-        and not direction_conflict
-    )
-
-    early_bull_reversal = (
-        bull_score >= 6
-        and bull_score >= bear_score + 3
+        bear_score >= 2
+        and bear_score > bull_score
         and not direction_conflict
     )
 
     # =========================================================
-    # 18. 일반 반전
+    # 강한 반전
     # =========================================================
-
-    normal_bear_reversal = (
-        bear_score >= 8
-        and bear_score >= bull_score + 3
-        and not direction_conflict
-    )
-
-    normal_bull_reversal = (
-        bull_score >= 8
-        and bull_score >= bear_score + 3
-        and not direction_conflict
-    )
-
-    # =========================================================
-    # 19. 강한 반전
-    # =========================================================
-
-    strong_bear_reversal = (
-        bear_score >= 10
-        and bear_score >= bull_score + 4
-        and not direction_conflict
-    )
 
     strong_bull_reversal = (
-        bull_score >= 10
-        and bull_score >= bear_score + 4
+        bull_score >= 3
+        and bull_score > bear_score
+        and not direction_conflict
+    )
+
+    strong_bear_reversal = (
+        bear_score >= 3
+        and bear_score > bull_score
         and not direction_conflict
     )
 
     # =========================================================
-    # 20. Pending 상태
+    # 빠른 반전
     # =========================================================
 
-    pending_signal = str(
-        LIVE_CONFIG.get(
-            "USA_PENDING_SIGNAL",
-            ""
-        )
-    ).strip().upper()
+    fast_bull_reversal = (
+        break_up
+        and bull_score >= 2
+        and bull_score > bear_score
+        and not direction_conflict
+    )
 
-    if pending_signal not in (
-        "BULLISH",
-        "BEARISH"
-    ):
-
-        pending_signal = None
-
-    try:
-
-        pending_count = int(
-            LIVE_CONFIG.get(
-                "USA_PENDING_COUNT",
-                0
-            )
-            or 0
-        )
-
-    except (
-        ValueError,
-        TypeError
-    ):
-
-        pending_count = 0
-
-    pending_count = max(
-        0,
-        pending_count
+    fast_bear_reversal = (
+        break_down
+        and bear_score >= 2
+        and bear_score > bull_score
+        and not direction_conflict
     )
 
     # =========================================================
-    # 21. 확인 횟수
+    # 보유 방향 반대 스위칭
     # =========================================================
 
-    try:
+    switch_to_bullish = False
+    switch_to_bearish = False
 
-        required_count = int(
-            LIVE_CONFIG.get(
-                "USA_SIGNAL_CONFIRM_COUNT",
-                2
+    if holding_direction == "BULLISH":
+
+        switch_to_bearish = (
+
+            (
+                bear_score >= 3
+                and bear_score > bull_score
             )
-            or 2
+
+            or
+
+            (
+                break_down
+                and bear_score >= 2
+                and bear_score > bull_score
+            )
+
+        ) and not direction_conflict
+
+    elif holding_direction == "BEARISH":
+
+        switch_to_bullish = (
+
+            (
+                bull_score >= 3
+                and bull_score > bear_score
+            )
+
+            or
+
+            (
+                break_up
+                and bull_score >= 2
+                and bull_score > bear_score
+            )
+
+        ) and not direction_conflict
+
+    elif holding_direction == "NEUTRAL":
+
+        switch_to_bullish = (
+            bull_confirm
+            or strong_bull_reversal
+            or fast_bull_reversal
         )
 
-    except (
-        ValueError,
-        TypeError
-    ):
-
-        required_count = 2
-
-    required_count = max(
-        1,
-        required_count
-    )
+        switch_to_bearish = (
+            bear_confirm
+            or strong_bear_reversal
+            or fast_bear_reversal
+        )
 
     # =========================================================
-    # 22. 원시 방향
+    # QUANT 방향
     # =========================================================
 
-    raw_signal = prev_signal
-    raw_reason = ""
+    quant_direction = "NEUTRAL"
+    reason = ""
 
-    # =========================================================
-    # 23. 현재 BULLISH
-    # =========================================================
+    if direction_conflict:
 
-    if prev_signal == "BULLISH":
+        quant_direction = "NEUTRAL"
 
-        if strong_bear_reversal:
+        reason = (
+            "⚪ [USA QUANT 충돌] "
+            f"BULL={bull_score}/4 "
+            f"| BEAR={bear_score}/4 "
+            f"| BREAK_UP={break_up} "
+            f"| BREAK_DOWN={break_down} "
+            "| 스위칭 보류"
+        )
 
-            raw_signal = "BEARISH"
+    elif holding_direction == "BULLISH":
 
-            raw_reason = (
-                "🔥 [USA 강한 하락반전] "
-                "SOXL → SOXS "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d} "
-                f"| {' / '.join(bear_reason)}"
-            )
+        if switch_to_bearish:
 
-        elif normal_bear_reversal:
+            quant_direction = "BEARISH"
 
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "🔻 [USA 하락반전] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d} "
-                f"| {' / '.join(bear_reason)}"
-            )
-
-        elif early_bear_reversal:
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "⚠️ [USA 조기 하락반전 후보] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d} "
-                f"| {' / '.join(bear_reason)}"
+            reason = (
+                "🔻 [USA SWITCH] "
+                "BULLISH → BEARISH "
+                f"| BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}% "
+                f"| BREAK_DOWN={break_down}"
             )
 
         else:
 
-            raw_signal = "BULLISH"
+            quant_direction = "BULLISH"
 
-            raw_reason = (
-                "🚀 [USA SOXL 유지] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d}"
+            reason = (
+                "🟢 [USA HOLD BULLISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}%"
             )
 
-    # =========================================================
-    # 24. 현재 BEARISH
-    # =========================================================
+    elif holding_direction == "BEARISH":
 
-    elif prev_signal == "BEARISH":
+        if switch_to_bullish:
 
-        if strong_bull_reversal:
+            quant_direction = "BULLISH"
 
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🔥 [USA 강한 상승반전] "
-                "SOXS → SOXL "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d} "
-                f"| {' / '.join(bull_reason)}"
-            )
-
-        elif normal_bull_reversal:
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🔺 [USA 상승반전] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d} "
-                f"| {' / '.join(bull_reason)}"
-            )
-
-        elif early_bull_reversal:
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "⚠️ [USA 조기 상승반전 후보] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d} "
-                f"| {' / '.join(bull_reason)}"
+            reason = (
+                "🚀 [USA SWITCH] "
+                "BEARISH → BULLISH "
+                f"| BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}% "
+                f"| BREAK_UP={break_up}"
             )
 
         else:
 
-            raw_signal = "BEARISH"
+            quant_direction = "BEARISH"
 
-            raw_reason = (
-                "🛡️ [USA SOXS 유지] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d}"
+            reason = (
+                "🔴 [USA HOLD BEARISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4 "
+                f"| 1M={change_1m:+.3f}% "
+                f"| 5M={change_5m:+.3f}%"
             )
-
-    # =========================================================
-    # 25. 현재 NEUTRAL
-    # =========================================================
 
     else:
-
-        if direction_conflict:
-
-            raw_signal = "NEUTRAL"
-
-            raw_reason = (
-                "⚪ [USA 신규진입 관망] "
-                "방향 충돌 "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score}"
-            )
-
-        elif (
-            strong_bull_reversal
-            or normal_bull_reversal
-        ):
-
-            raw_signal = "BULLISH"
-
-            raw_reason = (
-                "🚀 [USA SOXL 신규진입] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d}"
-            )
-
-        elif (
-            strong_bear_reversal
-            or normal_bear_reversal
-        ):
-
-            raw_signal = "BEARISH"
-
-            raw_reason = (
-                "🔻 [USA SOXS 신규진입] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d}"
-            )
-
-        else:
-
-            raw_signal = "NEUTRAL"
-
-            raw_reason = (
-                "➡️ [USA 신규진입 관망] "
-                f"| BULL={bull_score} "
-                f"| BEAR={bear_score} "
-                f"| GAP={score_gap:+d}"
-            )
-
-    # =========================================================
-    # 26. 최종 신호
-    # =========================================================
-
-    final_signal = prev_signal
-    final_reason = raw_reason
-
-    # =========================================================
-    # ★ 실제 스위칭 플래그
-    #
-    # KOR와 동일한 구조
-    # =========================================================
-
-    actual_switch = False
-    switch_from = None
-    switch_to = None
-
-    confirmed_pending_count = 0
-
-    # =========================================================
-    # 27. NEUTRAL
-    # =========================================================
-
-    if raw_signal == "NEUTRAL":
-
-        final_signal = prev_signal
-        pending_signal = None
-        pending_count = 0
-
-        final_reason = raw_reason
-
-        if prev_signal != "NEUTRAL":
-
-            final_reason += (
-                " → 기존 방향 유지"
-            )
-
-    # =========================================================
-    # 28. 동일 방향
-    # =========================================================
-
-    elif raw_signal == prev_signal:
-
-        final_signal = prev_signal
-
-        pending_signal = None
-        pending_count = 0
-
-        final_reason = raw_reason
-
-    # =========================================================
-    # 29. 방향 변경 후보
-    # =========================================================
-
-    else:
-
-        # =====================================================
-        # 강한 반전 → 즉시 전환
-        # =====================================================
 
         if (
-            strong_bull_reversal
-            or strong_bear_reversal
+            switch_to_bullish
+            and not switch_to_bearish
         ):
 
-            final_signal = raw_signal
+            quant_direction = "BULLISH"
 
-            final_reason = (
-                raw_reason
-                + " | 🔥 강한반전 즉시전환"
+            reason = (
+                "🚀 [USA NEW BULLISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4"
             )
 
-            pending_signal = None
-            pending_count = 0
+        elif (
+            switch_to_bearish
+            and not switch_to_bullish
+        ):
 
-        # =====================================================
-        # 일반 / 조기 반전 → Pending
-        # =====================================================
+            quant_direction = "BEARISH"
+
+            reason = (
+                "🔻 [USA NEW BEARISH] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4"
+            )
 
         else:
 
-            if pending_signal == raw_signal:
+            quant_direction = "NEUTRAL"
 
-                pending_count += 1
-
-            else:
-
-                pending_signal = raw_signal
-                pending_count = 1
-
-            confirmed_pending_count = (
-                pending_count
+            reason = (
+                "➡️ [USA QUANT 관망] "
+                f"BULL={bull_score}/4 "
+                f"| BEAR={bear_score}/4"
             )
 
-            # -------------------------------------------------
-            # 확인 완료
-            # -------------------------------------------------
-
-            if pending_count >= required_count:
-
-                final_signal = raw_signal
-
-                final_reason = (
-                    raw_reason
-                    + " | ✅ 반전확정 "
-                    f"{confirmed_pending_count}/"
-                    f"{required_count}"
-                )
-
-                pending_signal = None
-                pending_count = 0
-
-            # -------------------------------------------------
-            # 확인 중
-            # -------------------------------------------------
-
-            else:
-
-                final_signal = prev_signal
-
-                final_reason = (
-                    "⏳ [USA 반전 확인중] "
-                    f"{prev_signal} 유지 "
-                    f"| {pending_count}/"
-                    f"{required_count} "
-                    f"| 후보={raw_signal} "
-                    f"| BULL={bull_score} "
-                    f"| BEAR={bear_score} "
-                    f"| GAP={score_gap:+d}"
-                )
-
     # =========================================================
-    # 30. ★★★★★ 실제 스위칭 판정 ★★★★★
-    #
-    # KOR의 actual_switch와 완전히 동일한 개념
-    #
-    # 후보       → False
-    # Pending    → False
-    # 확정 전환  → True
+    # 실제 스위칭
     # =========================================================
 
     actual_switch = (
-        prev_signal in (
+        holding_direction in (
             "BULLISH",
             "BEARISH"
         )
-        and final_signal in (
+        and quant_direction in (
             "BULLISH",
             "BEARISH"
         )
-        and prev_signal != final_signal
+        and holding_direction != quant_direction
+    )
+
+    switch_from = (
+        holding_direction
+        if actual_switch
+        else None
+    )
+
+    switch_to = (
+        quant_direction
+        if actual_switch
+        else None
     )
 
     # =========================================================
-    # 31. 스위칭 방향
+    # 상태 저장
     # =========================================================
 
-    if actual_switch:
+    LIVE_CONFIG["USA_QUANT_DIRECTION"] = quant_direction
+    LIVE_CONFIG["USA_TREND_DIRECTION"] = quant_direction
+    LIVE_CONFIG["USA_FINAL_DIRECTION"] = quant_direction
 
-        switch_from = prev_signal
-        switch_to = final_signal
+    LIVE_CONFIG["USA_BULL_SCORE"] = bull_score
+    LIVE_CONFIG["USA_BEAR_SCORE"] = bear_score
 
-        final_reason += (
-            " | ⚡ USA ACTUAL SWITCH"
-        )
+    LIVE_CONFIG["USA_BULL_TOTAL"] = bull_total
+    LIVE_CONFIG["USA_BEAR_TOTAL"] = bear_total
 
-    else:
-
-        switch_from = None
-        switch_to = None
-
-    # =========================================================
-    # 32. 상태 저장
-    # =========================================================
-
-    LIVE_CONFIG[
-        "USA_TREND_DIRECTION"
-    ] = final_signal
-
-    LIVE_CONFIG[
-        "USA_PENDING_SIGNAL"
-    ] = pending_signal
-
-    LIVE_CONFIG[
-        "USA_PENDING_COUNT"
-    ] = pending_count
-
-    LIVE_CONFIG[
-        "USA_BULL_SCORE"
-    ] = bull_score
-
-    LIVE_CONFIG[
-        "USA_BEAR_SCORE"
-    ] = bear_score
-
-    LIVE_CONFIG[
-        "USA_SCORE_GAP"
-    ] = score_gap
-
-    LIVE_CONFIG[
-        "USA_BULL_CONFIRM"
-    ] = bull_confirm
-
-    LIVE_CONFIG[
-        "USA_BEAR_CONFIRM"
-    ] = bear_confirm
+    LIVE_CONFIG["USA_BULL_CONFIRM"] = bull_confirm
+    LIVE_CONFIG["USA_BEAR_CONFIRM"] = bear_confirm
 
     LIVE_CONFIG[
         "USA_DIRECTION_CONFLICT"
     ] = direction_conflict
 
-    # =========================================================
-    # ★ KOR와 동일한 실제 스위칭 정보
-    # =========================================================
+    LIVE_CONFIG["USA_PENDING_SIGNAL"] = None
+    LIVE_CONFIG["USA_PENDING_COUNT"] = 0
+    LIVE_CONFIG["USA_CURRENT_REQUIRED_COUNT"] = 1
 
-    LIVE_CONFIG[
-        "USA_ACTUAL_SWITCH"
-    ] = actual_switch
+    LIVE_CONFIG["USA_ACTUAL_SWITCH"] = actual_switch
+    LIVE_CONFIG["USA_SWITCH_FROM"] = switch_from
+    LIVE_CONFIG["USA_SWITCH_TO"] = switch_to
 
-    LIVE_CONFIG[
-        "USA_SWITCH_FROM"
-    ] = switch_from
+    LIVE_CONFIG["USA_1M_CHANGE"] = change_1m
+    LIVE_CONFIG["USA_5M_CHANGE"] = change_5m
 
-    LIVE_CONFIG[
-        "USA_SWITCH_TO"
-    ] = switch_to
+    LIVE_CONFIG["USA_1M_THRESHOLD"] = min_1m_pct
+    LIVE_CONFIG["USA_5M_THRESHOLD"] = min_5m_pct
 
-    # =========================================================
-    # ★ 기존 USA_SWITCH_EVENT도 유지
-    #
-    # 기존 data_thread가 이 값을 사용하더라도
-    # 동일하게 동작하도록 호환
-    # =========================================================
+    LIVE_CONFIG["USA_MA5"] = ma5
+    LIVE_CONFIG["USA_MA5_RISING"] = ma5_rising
+    LIVE_CONFIG["USA_MA5_FALLING"] = ma5_falling
 
-    LIVE_CONFIG[
-        "USA_SWITCH_EVENT"
-    ] = actual_switch
+    LIVE_CONFIG["USA_BB_MID"] = bb_mid
+    LIVE_CONFIG["USA_BB_MID_RISING"] = bb_mid_rising
+    LIVE_CONFIG["USA_BB_MID_FALLING"] = bb_mid_falling
 
-    # =========================================================
-    # 33. 기술지표 저장
-    # =========================================================
-
-    LIVE_CONFIG[
-        "USA_1M_CHANGE"
-    ] = change_1m
-
-    LIVE_CONFIG[
-        "USA_3M_CHANGE"
-    ] = change_3m
-
-    LIVE_CONFIG[
-        "USA_5M_CHANGE"
-    ] = change_5m
-
-    LIVE_CONFIG[
-        "USA_VWAP"
-    ] = vwap
-
-    LIVE_CONFIG[
-        "USA_EMA5"
-    ] = ema5
-
-    LIVE_CONFIG[
-        "USA_EMA20"
-    ] = ema20
-
-    LIVE_CONFIG[
-        "USA_EMA5_RISING"
-    ] = ema5_rising
-
-    LIVE_CONFIG[
-        "USA_EMA5_FALLING"
-    ] = ema5_falling
-
-    LIVE_CONFIG[
-        "USA_EMA20_RISING"
-    ] = ema20_rising
-
-    LIVE_CONFIG[
-        "USA_EMA20_FALLING"
-    ] = ema20_falling
-
-    LIVE_CONFIG[
-        "USA_RSI"
-    ] = rsi
-
-    LIVE_CONFIG[
-        "USA_MACD"
-    ] = macd
-
-    LIVE_CONFIG[
-        "USA_MACD_SIGNAL"
-    ] = macd_signal
-
-    LIVE_CONFIG[
-        "USA_MACD_HIST"
-    ] = macd_hist
-
-    LIVE_CONFIG[
-        "USA_BB_MID"
-    ] = bb_mid
-
-    LIVE_CONFIG[
-        "USA_BB_RISING"
-    ] = bb_rising
-
-    LIVE_CONFIG[
-        "USA_BB_FALLING"
-    ] = bb_falling
-
-    LIVE_CONFIG[
-        "USA_ACCELERATION"
-    ] = acceleration
-
-    LIVE_CONFIG[
-        "USA_CANDLE_BULL"
-    ] = candle_bull
-
-    LIVE_CONFIG[
-        "USA_CANDLE_BEAR"
-    ] = candle_bear
-
-    # =========================================================
-    # 34. 반전 상태 저장
-    # =========================================================
+    LIVE_CONFIG["USA_TREND_STATE"] = trend_state
+    LIVE_CONFIG["USA_BREAK_UP"] = break_up
+    LIVE_CONFIG["USA_BREAK_DOWN"] = break_down
 
     LIVE_CONFIG[
         "USA_BULL_REVERSAL_STRENGTH"
-    ] = bull_score
+    ] = min(5, bull_total)
 
     LIVE_CONFIG[
         "USA_BEAR_REVERSAL_STRENGTH"
-    ] = bear_score
+    ] = min(5, bear_total)
 
     LIVE_CONFIG[
-        "USA_STRONG_BULL"
+        "USA_STRONG_BULL_REVERSAL"
     ] = strong_bull_reversal
 
     LIVE_CONFIG[
-        "USA_STRONG_BEAR"
+        "USA_STRONG_BEAR_REVERSAL"
     ] = strong_bear_reversal
 
     LIVE_CONFIG[
-        "USA_NORMAL_BULL"
-    ] = normal_bull_reversal
+        "USA_FAST_BULL_REVERSAL"
+    ] = fast_bull_reversal
 
     LIVE_CONFIG[
-        "USA_NORMAL_BEAR"
-    ] = normal_bear_reversal
+        "USA_FAST_BEAR_REVERSAL"
+    ] = fast_bear_reversal
 
     LIVE_CONFIG[
-        "USA_EARLY_BULL"
-    ] = early_bull_reversal
+        "USA_SWITCH_TO_BULLISH"
+    ] = switch_to_bullish
 
     LIVE_CONFIG[
-        "USA_EARLY_BEAR"
-    ] = early_bear_reversal
-
-    LIVE_CONFIG[
-        "USA_REQUIRED_COUNT"
-    ] = required_count
-
-    # =========================================================
-    # 35. Quant 상태
-    # =========================================================
-
-    LIVE_CONFIG[
-        "USA_QUANT_DIRECTION"
-    ] = final_signal
+        "USA_SWITCH_TO_BEARISH"
+    ] = switch_to_bearish
 
     LIVE_CONFIG[
         "USA_QUANT_REASON"
-    ] = final_reason
+    ] = reason
 
     # =========================================================
-    # 36. 상세 로그
+    # 로그
     # =========================================================
 
     if actual_switch:
 
         log_to_file(
-            f"⚡ [USA ACTUAL SWITCH] "
-            f"{switch_from} → {switch_to} "
-            f"| BULL={bull_score} "
-            f"| BEAR={bear_score} "
-            f"| GAP={score_gap:+d} "
+            f"🚨 [USA DIRECT QUANT SWITCH] "
+            f"{holding_direction} → {quant_direction} "
+            f"| BULL={bull_score}/4 "
+            f"| BEAR={bear_score}/4 "
             f"| 1M={change_1m:+.3f}% "
-            f"| 3M={change_3m:+.3f}% "
             f"| 5M={change_5m:+.3f}% "
-            f"| PENDING_CONFIRM="
-            f"{confirmed_pending_count}/"
-            f"{required_count} "
-            f"| REASON={final_reason}"
+            f"| BREAK_UP={break_up} "
+            f"| BREAK_DOWN={break_down} "
+            f"| GEMINI=OFF"
         )
 
     else:
 
         log_to_file(
-            f"🎯 [USA QUANT FINAL] "
-            f"{prev_signal} → {final_signal} "
-            f"| ACTUAL_SWITCH=False "
-            f"| BULL={bull_score} "
-            f"| BEAR={bear_score} "
-            f"| GAP={score_gap:+d} "
-            f"| 1M={change_1m:+.3f}% "
-            f"| 3M={change_3m:+.3f}% "
-            f"| 5M={change_5m:+.3f}% "
-            f"| EMA="
-            f"{'↑' if bullish_ema else '↓' if bearish_ema else '-'} "
-            f"| VWAP="
-            f"{'↑' if bullish_vwap else '↓' if bearish_vwap else '-'} "
-            f"| RSI={rsi:.1f} "
-            f"| MACD="
-            f"{'↑' if bullish_macd else '↓' if bearish_macd else '-'} "
-            f"| BB="
-            f"{'↑' if bullish_bb else '↓' if bearish_bb else '-'} "
-            f"| ACC={acceleration:+.3f} "
-            f"| PENDING={pending_signal} "
-            f"| COUNT={pending_count} "
-            f"| REQUIRED={required_count} "
-            f"| {final_reason}"
+            f"🎯 [USA QUANT] "
+            f"HOLDING={holding_direction} "
+            f"| QUANT={quant_direction} "
+            f"| BULL={bull_score}/4 "
+            f"| BEAR={bear_score}/4 "
+            f"| BREAK_UP={break_up} "
+            f"| BREAK_DOWN={break_down} "
+            f"| {reason}"
         )
 
     # =========================================================
-    # 37. 최종 반환
+    # 반환
     # =========================================================
 
     return {
 
-        "MARKET_STATE":
-            "USA_SCALPER",
+        "MARKET_STATE": "SIMPLE_USA",
+
+        "USA_HOLDING_DIRECTION":
+            holding_direction,
 
         "USA_TREND_DIRECTION":
-            final_signal,
+            quant_direction,
 
-        # -----------------------------------------------------
-        # 점수
-        # -----------------------------------------------------
+        "USA_FINAL_DIRECTION":
+            quant_direction,
+
+        "USA_QUANT_DIRECTION":
+            quant_direction,
 
         "BULL_SCORE":
             bull_score,
@@ -15295,18 +14047,17 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
         "BEAR_SCORE":
             bear_score,
 
-        "SCORE_GAP":
-            score_gap,
-
         "USA_BULL_SCORE":
             bull_score,
 
         "USA_BEAR_SCORE":
             bear_score,
 
-        # -----------------------------------------------------
-        # 확인
-        # -----------------------------------------------------
+        "USA_BULL_TOTAL":
+            bull_total,
+
+        "USA_BEAR_TOTAL":
+            bear_total,
 
         "USA_BULL_CONFIRM":
             bull_confirm,
@@ -15317,22 +14068,77 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
         "USA_DIRECTION_CONFLICT":
             direction_conflict,
 
-        # -----------------------------------------------------
-        # Pending
-        # -----------------------------------------------------
-
         "USA_PENDING_SIGNAL":
-            pending_signal,
+            None,
 
         "USA_PENDING_COUNT":
-            pending_count,
+            0,
 
-        "USA_REQUIRED_COUNT":
-            required_count,
+        "USA_CURRENT_REQUIRED_COUNT":
+            1,
 
-        # -----------------------------------------------------
-        # ★ 실제 스위칭
-        # -----------------------------------------------------
+        "USA_1M_CHANGE":
+            change_1m,
+
+        "USA_5M_CHANGE":
+            change_5m,
+
+        "USA_1M_THRESHOLD":
+            min_1m_pct,
+
+        "USA_5M_THRESHOLD":
+            min_5m_pct,
+
+        "USA_MA5":
+            ma5,
+
+        "USA_MA5_RISING":
+            ma5_rising,
+
+        "USA_MA5_FALLING":
+            ma5_falling,
+
+        "USA_BB_MID":
+            bb_mid,
+
+        "USA_BB_MID_RISING":
+            bb_mid_rising,
+
+        "USA_BB_MID_FALLING":
+            bb_mid_falling,
+
+        "USA_TREND_STATE":
+            trend_state,
+
+        "USA_BREAK_UP":
+            break_up,
+
+        "USA_BREAK_DOWN":
+            break_down,
+
+        "USA_BULL_REVERSAL_STRENGTH":
+            min(5, bull_total),
+
+        "USA_BEAR_REVERSAL_STRENGTH":
+            min(5, bear_total),
+
+        "USA_STRONG_BULL_REVERSAL":
+            strong_bull_reversal,
+
+        "USA_STRONG_BEAR_REVERSAL":
+            strong_bear_reversal,
+
+        "USA_FAST_BULL_REVERSAL":
+            fast_bull_reversal,
+
+        "USA_FAST_BEAR_REVERSAL":
+            fast_bear_reversal,
+
+        "USA_SWITCH_TO_BULLISH":
+            switch_to_bullish,
+
+        "USA_SWITCH_TO_BEARISH":
+            switch_to_bearish,
 
         "USA_ACTUAL_SWITCH":
             actual_switch,
@@ -15343,103 +14149,949 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
         "USA_SWITCH_TO":
             switch_to,
 
-        # -----------------------------------------------------
-        # ★ 기존 호환
-        # -----------------------------------------------------
-
-        "USA_SWITCH_EVENT":
-            actual_switch,
-
-        # -----------------------------------------------------
-        # 모멘텀
-        # -----------------------------------------------------
-
-        "USA_1M_CHANGE":
-            change_1m,
-
-        "USA_3M_CHANGE":
-            change_3m,
-
-        "USA_5M_CHANGE":
-            change_5m,
-
-        # -----------------------------------------------------
-        # 기술지표
-        # -----------------------------------------------------
-
-        "USA_VWAP":
-            vwap,
-
-        "USA_EMA5":
-            ema5,
-
-        "USA_EMA20":
-            ema20,
-
-        "USA_RSI":
-            rsi,
-
-        "USA_MACD":
-            macd,
-
-        "USA_MACD_SIGNAL":
-            macd_signal,
-
-        "USA_MACD_HIST":
-            macd_hist,
-
-        "USA_BB_MID":
-            bb_mid,
-
-        "USA_ACCELERATION":
-            acceleration,
-
-        # -----------------------------------------------------
-        # Candle
-        # -----------------------------------------------------
-
-        "USA_CANDLE_BULL":
-            candle_bull,
-
-        "USA_CANDLE_BEAR":
-            candle_bear,
-
-        # -----------------------------------------------------
-        # 반전
-        # -----------------------------------------------------
-
-        "USA_STRONG_BULL":
-            strong_bull_reversal,
-
-        "USA_STRONG_BEAR":
-            strong_bear_reversal,
-
-        "USA_NORMAL_BULL":
-            normal_bull_reversal,
-
-        "USA_NORMAL_BEAR":
-            normal_bear_reversal,
-
-        "USA_EARLY_BULL":
-            early_bull_reversal,
-
-        "USA_EARLY_BEAR":
-            early_bear_reversal,
-
-        # -----------------------------------------------------
-        # Quant
-        # -----------------------------------------------------
-
-        "USA_QUANT_DIRECTION":
-            final_signal,
-
         "USA_QUANT_REASON":
-            final_reason,
+            reason,
 
         "REASON":
-            final_reason
+            reason
     }
 
+# ==============================================================================
+
+
+def data_thread():
+    """
+    =========================================================
+    [FINAL DATA THREAD - GEMINI FREE]
+    =========================================================
+
+    KOR / USA 완전 분리
+
+    QUANT ENGINE
+        ↓
+    QUANT_DIRECTION
+        ↓
+    실제 보유 방향과 비교
+        ↓
+    ACTUAL_SWITCH
+        ↓
+    execute_decision()
+        ↓
+    실제 주문 성공 확인
+        ↓
+    성공한 경우에만 HOLDING_DIRECTION 변경
+
+    Gemini 완전 제거
+    """
+
+    global CURRENT_MODE
+    global CURRENT_LEV
+    global CURRENT_INV
+
+    log_to_file(
+        "🚀 [DATA_THREAD] "
+        "KOR / USA QUANT DIRECT ENGINE 시작 "
+        "| GEMINI=OFF"
+    )
+
+    last_sheet_sync_time = 0
+
+    startup_position_synced = {
+        "KOR": False,
+        "USA": False
+    }
+
+    opening_guard_logged = {
+        "KOR": False,
+        "USA": False
+    }
+
+    last_mode = None
+
+    # =========================================================
+    # 메인 루프
+    # =========================================================
+
+    while True:
+
+        try:
+
+            now_ts = time.time()
+
+            # =================================================
+            # 1. Google Sheet
+            # =================================================
+
+            if (
+                now_ts - last_sheet_sync_time
+                >= 10
+            ):
+
+                try:
+
+                    sync_sheet_settings()
+                    update_hybrid_market_mode()
+
+                    last_sheet_sync_time = now_ts
+
+                except Exception as sheet_e:
+
+                    log_to_file(
+                        "⚠️ [DATA_THREAD] "
+                        "Google Sheet 동기화 실패 "
+                        f"→ 계속 진행: {sheet_e}"
+                    )
+
+            # =================================================
+            # 2. 현재 모드
+            # =================================================
+
+            mode = LIVE_CONFIG.get(
+                "CURRENT_MODE",
+                CURRENT_MODE
+            )
+
+            mode = str(
+                mode
+            ).upper().strip()
+
+            if mode not in (
+                "KOR",
+                "USA",
+                "WAIT"
+            ):
+
+                mode = "WAIT"
+
+            # =================================================
+            # 3. WAIT
+            # =================================================
+
+            if mode == "WAIT":
+
+                time.sleep(30)
+                continue
+
+            CURRENT_MODE = mode
+
+            # =================================================
+            # 4. 모드 변경
+            # =================================================
+
+            if (
+                last_mode is not None
+                and last_mode != mode
+            ):
+
+                log_to_file(
+                    f"🔄 [MODE_CHANGE] "
+                    f"{last_mode} → {mode}"
+                )
+
+                startup_position_synced[
+                    mode
+                ] = False
+
+            last_mode = mode
+
+            # =================================================
+            # 5. 엔진 상태
+            # =================================================
+
+            with STATE_LOCK:
+
+                is_running = (
+                    IS_ENGINE_RUNNING
+                )
+
+                is_shutdown = (
+                    TRADING_SHUTDOWN_TODAY
+                )
+
+            if (
+                not is_running
+                or is_shutdown
+            ):
+
+                time.sleep(10)
+                continue
+
+            # =================================================
+            # 6. 휴장일
+            # =================================================
+
+            try:
+
+                is_open, reason = (
+                    is_trading_day(
+                        mode=mode
+                    )
+                )
+
+                if not is_open:
+
+                    log_to_file(
+                        f"🛑 [{mode}] "
+                        f"장 휴장 "
+                        f"| {reason}"
+                    )
+
+                    time.sleep(60)
+                    continue
+
+            except Exception as market_e:
+
+                log_to_file(
+                    f"⚠️ [{mode}] "
+                    f"장시간 확인 실패 "
+                    f"→ 계속 진행: {market_e}"
+                )
+
+            # =================================================
+            # 7. 장시간
+            # =================================================
+
+            try:
+
+                check_pre_market_time()
+
+            except Exception:
+
+                pass
+
+            try:
+
+                market_time_open = (
+                    check_market_time()
+                )
+
+                if not market_time_open:
+
+                    time.sleep(10)
+                    continue
+
+            except Exception as market_time_e:
+
+                log_to_file(
+                    f"⚠️ [MARKET_TIME] "
+                    f"확인 실패: {market_time_e}"
+                )
+
+            # =================================================
+            # 8. 장초반 가드
+            # =================================================
+
+            try:
+
+                opening_guard = (
+                    is_market_opening_guard(
+                        mode
+                    )
+                )
+
+            except Exception as opening_e:
+
+                log_to_file(
+                    f"⚠️ [{mode}] "
+                    f"OPENING_GUARD 오류: "
+                    f"{opening_e}"
+                )
+
+                opening_guard = False
+
+            if not opening_guard:
+
+                opening_guard_logged[
+                    mode
+                ] = False
+
+            # =================================================
+            # 9. 종목 결정
+            # =================================================
+
+            if mode == "KOR":
+
+                analysis_ticker = KOR_LEV
+
+                target_lev = KOR_LEV
+                target_inv = KOR_INV
+
+                prefix = "KOR"
+
+            else:
+
+                analysis_ticker = USA_LEV
+
+                target_lev = USA_LEV
+                target_inv = USA_INV
+
+                prefix = "USA"
+
+            CURRENT_LEV = target_lev
+            CURRENT_INV = target_inv
+
+            # =================================================
+            # 10. 실제 계좌 동기화
+            # =================================================
+
+            if not startup_position_synced[mode]:
+
+                try:
+
+                    log_to_file(
+                        f"🔄 [STARTUP_SYNC] "
+                        f"{mode} 실제 계좌 확인"
+                    )
+
+                    _, _, holdings = (
+                        account_balance(
+                            mode=mode,
+                            force=True
+                        )
+                    )
+
+                    if not isinstance(
+                        holdings,
+                        dict
+                    ):
+
+                        holdings = {}
+
+                    normalized_holdings = {
+                        str(k).strip().upper(): v
+                        for k, v in holdings.items()
+                    }
+
+                    lev_info = (
+                        normalized_holdings.get(
+                            str(target_lev)
+                            .strip()
+                            .upper(),
+                            {}
+                        )
+                    )
+
+                    inv_info = (
+                        normalized_holdings.get(
+                            str(target_inv)
+                            .strip()
+                            .upper(),
+                            {}
+                        )
+                    )
+
+                    try:
+
+                        lev_qty = float(
+                            lev_info.get(
+                                "qty",
+                                0
+                            )
+                            or 0
+                        )
+
+                    except Exception:
+
+                        lev_qty = 0.0
+
+                    try:
+
+                        inv_qty = float(
+                            inv_info.get(
+                                "qty",
+                                0
+                            )
+                            or 0
+                        )
+
+                    except Exception:
+
+                        inv_qty = 0.0
+
+                    if (
+                        lev_qty > 0
+                        and inv_qty <= 0
+                    ):
+
+                        holding_direction = "BULLISH"
+
+                    elif (
+                        inv_qty > 0
+                        and lev_qty <= 0
+                    ):
+
+                        holding_direction = "BEARISH"
+
+                    elif (
+                        lev_qty <= 0
+                        and inv_qty <= 0
+                    ):
+
+                        holding_direction = "NEUTRAL"
+
+                    else:
+
+                        holding_direction = "NEUTRAL"
+
+                        log_to_file(
+                            f"⚠️ [STARTUP_SYNC] "
+                            f"{mode} LEV/INV 동시 보유 "
+                            f"→ 자동 스위칭 금지"
+                        )
+
+                    with STATE_LOCK:
+
+                        LIVE_CONFIG[
+                            f"{prefix}_HOLDING_DIRECTION"
+                        ] = holding_direction
+
+                        LIVE_CONFIG[
+                            f"{prefix}_TREND_DIRECTION"
+                        ] = holding_direction
+
+                        LIVE_CONFIG[
+                            f"{prefix}_CURRENT_POSITION"
+                        ] = holding_direction
+
+                        LIVE_CONFIG[
+                            f"{prefix}_LAST_CONFIRMED_SIGNAL"
+                        ] = holding_direction
+
+                        LIVE_CONFIG[
+                            f"{prefix}_PENDING_SIGNAL"
+                        ] = None
+
+                        LIVE_CONFIG[
+                            f"{prefix}_PENDING_COUNT"
+                        ] = 0
+
+                        LIVE_CONFIG[
+                            f"{prefix}_ACTUAL_SWITCH"
+                        ] = False
+
+                    startup_position_synced[
+                        mode
+                    ] = True
+
+                    log_to_file(
+                        f"✅ [STARTUP_SYNC] "
+                        f"{mode} 완료 "
+                        f"| LEV={lev_qty} "
+                        f"| INV={inv_qty} "
+                        f"| HOLDING="
+                        f"{holding_direction}"
+                    )
+
+                except Exception as startup_e:
+
+                    log_to_file(
+                        f"⚠️ [STARTUP_SYNC] "
+                        f"{mode} 실패 "
+                        f"→ 매매 보류: "
+                        f"{startup_e}"
+                    )
+
+                    time.sleep(5)
+                    continue
+
+            # =================================================
+            # 11. 시장 데이터
+            # =================================================
+
+            try:
+
+                df_market = (
+                    fetch_market_dataframe(
+                        analysis_ticker,
+                        mode=mode
+                    )
+                )
+
+            except Exception as data_e:
+
+                log_to_file(
+                    f"❌ [{mode}] "
+                    f"시장 데이터 조회 실패 "
+                    f"| {data_e}"
+                )
+
+                time.sleep(5)
+                continue
+
+            if (
+                df_market is None
+                or df_market.empty
+                or len(df_market) < 6
+            ):
+
+                log_to_file(
+                    f"⚠️ [{mode}] "
+                    f"시장 데이터 부족 "
+                    f"| BARS="
+                    f"{0 if df_market is None else len(df_market)}"
+                )
+
+                time.sleep(5)
+                continue
+
+            # =================================================
+            # 12. QUANT ENGINE
+            # =================================================
+
+            try:
+
+                if mode == "KOR":
+
+                    quant_result = (
+                        kor_quant_engine(
+                            df_market
+                        )
+                    )
+
+                else:
+
+                    quant_result = (
+                        usa_quant_engine(
+                            df_market
+                        )
+                    )
+
+            except Exception as quant_e:
+
+                log_to_file(
+                    f"❌ [{mode}] "
+                    f"QUANT ENGINE 오류 "
+                    f"→ 기존 방향 유지 "
+                    f"| {quant_e}\n"
+                    f"{traceback.format_exc()}"
+                )
+
+                time.sleep(5)
+                continue
+
+            if not isinstance(
+                quant_result,
+                dict
+            ):
+
+                log_to_file(
+                    f"⚠️ [{mode}] "
+                    f"QUANT 결과가 dict가 아님"
+                )
+
+                time.sleep(5)
+                continue
+
+            # =================================================
+            # 13. QUANT 결과
+            # =================================================
+
+            quant_direction = str(
+                quant_result.get(
+                    f"{prefix}_QUANT_DIRECTION",
+                    "NEUTRAL"
+                )
+            ).upper().strip()
+
+            if quant_direction not in (
+                "BULLISH",
+                "BEARISH",
+                "NEUTRAL"
+            ):
+
+                quant_direction = "NEUTRAL"
+
+            try:
+
+                bull_score = float(
+                    quant_result.get(
+                        f"{prefix}_BULL_SCORE",
+                        quant_result.get(
+                            "BULL_SCORE",
+                            0
+                        )
+                    )
+                    or 0
+                )
+
+            except Exception:
+
+                bull_score = 0.0
+
+            try:
+
+                bear_score = float(
+                    quant_result.get(
+                        f"{prefix}_BEAR_SCORE",
+                        quant_result.get(
+                            "BEAR_SCORE",
+                            0
+                        )
+                    )
+                    or 0
+                )
+
+            except Exception:
+
+                bear_score = 0.0
+
+            reason = str(
+                quant_result.get(
+                    f"{prefix}_QUANT_REASON",
+                    quant_result.get(
+                        "REASON",
+                        "사유 없음"
+                    )
+                )
+            )
+
+            # =================================================
+            # 14. 실제 보유 방향
+            # =================================================
+
+            holding_direction = str(
+                LIVE_CONFIG.get(
+                    f"{prefix}_HOLDING_DIRECTION",
+                    "NEUTRAL"
+                )
+            ).upper().strip()
+
+            if holding_direction not in (
+                "BULLISH",
+                "BEARISH",
+                "NEUTRAL"
+            ):
+
+                holding_direction = "NEUTRAL"
+
+            # =================================================
+            # 15. 직접 스위칭
+            # =================================================
+
+            actual_switch = bool(
+                quant_result.get(
+                    f"{prefix}_ACTUAL_SWITCH",
+                    False
+                )
+            )
+
+            switch_from = quant_result.get(
+                f"{prefix}_SWITCH_FROM"
+            )
+
+            switch_to = quant_result.get(
+                f"{prefix}_SWITCH_TO"
+            )
+
+            # =================================================
+            # 16. 안전 검증
+            # =================================================
+
+            if actual_switch:
+
+                if holding_direction not in (
+                    "BULLISH",
+                    "BEARISH"
+                ):
+
+                    log_to_file(
+                        f"⚠️ [{mode}] "
+                        f"실제 보유 방향 없음 "
+                        f"→ 스위칭 취소"
+                    )
+
+                    actual_switch = False
+
+                elif switch_from != holding_direction:
+
+                    log_to_file(
+                        f"⚠️ [{mode}] "
+                        f"SWITCH_FROM 불일치 "
+                        f"| HOLDING={holding_direction} "
+                        f"| FROM={switch_from} "
+                        f"→ 스위칭 취소"
+                    )
+
+                    actual_switch = False
+
+                elif switch_to != quant_direction:
+
+                    log_to_file(
+                        f"⚠️ [{mode}] "
+                        f"SWITCH_TO 불일치 "
+                        f"| QUANT={quant_direction} "
+                        f"| TO={switch_to} "
+                        f"→ 스위칭 취소"
+                    )
+
+                    actual_switch = False
+
+            # =================================================
+            # 17. 상태 로그
+            # =================================================
+
+            log_to_file(
+                f"🔍 [{mode} QUANT ANALYSIS] "
+                f"HOLDING={holding_direction} "
+                f"| QUANT={quant_direction} "
+                f"| SWITCH={actual_switch} "
+                f"| FROM={switch_from} "
+                f"| TO={switch_to} "
+                f"| BULL={bull_score:.0f} "
+                f"| BEAR={bear_score:.0f} "
+                f"| GEMINI=OFF "
+                f"| {reason}"
+            )
+
+            # =================================================
+            # 18. 장초반 보호
+            # =================================================
+
+            if opening_guard:
+
+                log_to_all(
+                    COL_SUMM,
+                    f"☕ [OPENING_GUARD] "
+                    f"{mode} "
+                    f"| HOLDING={holding_direction} "
+                    f"| QUANT={quant_direction} "
+                    f"| SWITCH={actual_switch} "
+                    f"| 주문 차단"
+                )
+
+                if not opening_guard_logged.get(
+                    mode,
+                    False
+                ):
+
+                    log_to_all(
+                        COL_DECI,
+                        f"☕ [OPENING_GUARD] "
+                        f"{mode} "
+                        f"| QUANT 분석 계속 "
+                        f"| 실제 주문 차단"
+                    )
+
+                    opening_guard_logged[
+                        mode
+                    ] = True
+
+                time.sleep(10)
+                continue
+
+            # =================================================
+            # 19. 직접 스위칭 실행
+            # =================================================
+
+            if actual_switch:
+
+                log_to_all(
+                    COL_SUMM,
+                    f"🚨 [{mode} DIRECT QUANT SWITCH] "
+                    f"{holding_direction} → "
+                    f"{quant_direction} "
+                    f"| BULL={bull_score:.0f} "
+                    f"| BEAR={bear_score:.0f} "
+                    f"| GEMINI=OFF "
+                    f"| {reason}"
+                )
+
+                send_telegram_message(
+                    f"🚨 [{mode} DIRECT QUANT SWITCH]\n"
+                    f"{holding_direction} → "
+                    f"{quant_direction}\n"
+                    f"QUANT={quant_direction}\n"
+                    f"BULL={bull_score:.0f}\n"
+                    f"BEAR={bear_score:.0f}\n"
+                    f"GEMINI=OFF\n"
+                    f"{reason}"
+                )
+
+                # =================================================
+                # 실제 주문
+                # =================================================
+
+                try:
+
+                    decision_result = (
+                        execute_decision(
+                            quant_direction
+                        )
+                    )
+
+                    # =================================================
+                    # 주문 결과 판정
+                    # =================================================
+                    #
+                    # False / None 명시 실패만 실패 처리.
+                    # 기존 execute_decision()이 반환값 없이
+                    # 정상 실행하는 구조도 호환.
+                    #
+                    # 가능하면 execute_decision()은
+                    # 성공=True / 실패=False 반환 권장.
+                    # =================================================
+
+                    order_success = (
+                        decision_result is not False
+                    )
+
+                    if not order_success:
+
+                        log_to_all(
+                            COL_DECI,
+                            f"❌ [{mode}] "
+                            f"DIRECT QUANT 주문 실패 "
+                            f"| execute_decision=False "
+                            f"| HOLDING={holding_direction} "
+                            f"| TARGET={quant_direction}"
+                        )
+
+                    else:
+
+                        log_to_file(
+                            f"✅ [{mode}] "
+                            f"DIRECT QUANT 주문 성공 "
+                            f"| {holding_direction} → "
+                            f"{quant_direction}"
+                        )
+
+                        # =========================================
+                        # ★ 주문 성공 후에만 상태 변경
+                        # =========================================
+
+                        with STATE_LOCK:
+
+                            LIVE_CONFIG[
+                                f"{prefix}_HOLDING_DIRECTION"
+                            ] = quant_direction
+
+                            LIVE_CONFIG[
+                                f"{prefix}_TREND_DIRECTION"
+                            ] = quant_direction
+
+                            LIVE_CONFIG[
+                                f"{prefix}_FINAL_DIRECTION"
+                            ] = quant_direction
+
+                            LIVE_CONFIG[
+                                f"{prefix}_CURRENT_POSITION"
+                            ] = quant_direction
+
+                            LIVE_CONFIG[
+                                f"{prefix}_LAST_CONFIRMED_SIGNAL"
+                            ] = quant_direction
+
+                            LIVE_CONFIG[
+                                f"{prefix}_ACTUAL_SWITCH"
+                            ] = False
+
+                            LIVE_CONFIG[
+                                f"{prefix}_SWITCH_FROM"
+                            ] = None
+
+                            LIVE_CONFIG[
+                                f"{prefix}_SWITCH_TO"
+                            ] = None
+
+                            LIVE_CONFIG[
+                                f"{prefix}_PENDING_SIGNAL"
+                            ] = None
+
+                            LIVE_CONFIG[
+                                f"{prefix}_PENDING_COUNT"
+                            ] = 0
+
+                        log_to_all(
+                            COL_DECI,
+                            f"✅ [{mode}] "
+                            f"실제 보유 방향 갱신 "
+                            f"| {holding_direction} → "
+                            f"{quant_direction}"
+                        )
+
+                except Exception as decision_e:
+
+                    log_to_all(
+                        COL_DECI,
+                        f"❌ [{mode}] "
+                        f"DIRECT QUANT 주문 예외 "
+                        f"| {decision_e}\n"
+                        f"{traceback.format_exc()}"
+                    )
+
+                    # =================================================
+                    # ★ 중요
+                    #
+                    # 주문 실패/예외 발생 시
+                    # HOLDING_DIRECTION을 절대 변경하지 않는다.
+                    # =================================================
+
+                    log_to_file(
+                        f"🛡️ [{mode}] "
+                        f"주문 실패 → "
+                        f"HOLDING_DIRECTION 유지 "
+                        f"| {holding_direction}"
+                    )
+
+            # =================================================
+            # 20. 스위칭 없음
+            # =================================================
+
+            else:
+
+                if quant_direction in (
+                    "BULLISH",
+                    "BEARISH"
+                ):
+
+                    log_to_all(
+                        COL_SUMM,
+                        f"➡️ [SIGNAL_HOLD] "
+                        f"{mode} "
+                        f"| HOLDING={holding_direction} "
+                        f"| QUANT={quant_direction} "
+                        f"| BULL={bull_score:.0f} "
+                        f"| BEAR={bear_score:.0f} "
+                        f"| SWITCH=False "
+                        f"| GEMINI=OFF"
+                    )
+
+                else:
+
+                    log_to_all(
+                        COL_SUMM,
+                        f"➡️ [SIGNAL_HOLD] "
+                        f"{mode} "
+                        f"| HOLDING={holding_direction} "
+                        f"| QUANT=NEUTRAL "
+                        f"| 매매 스킵 "
+                        f"| GEMINI=OFF"
+                    )
+
+            # =================================================
+            # 21. 10초
+            # =================================================
+
+            time.sleep(10)
+
+        # =========================================================
+        # 전체 예외 보호
+        # =========================================================
+
+        except Exception as e:
+
+            log_to_file(
+                f"❌ [DATA_THREAD] "
+                f"메인 루프 예외: "
+                f"{e}\n"
+                f"{traceback.format_exc()}"
+            )
+
+            time.sleep(10)
+
+# ==============================================================================
+# 🧠 KOR / USA 분리형 Gemini AI 분석
+# ==============================================================================
 # ==============================================================================
 # 🧠 AI 결과 저장
 # ==============================================================================
@@ -16438,9 +16090,7 @@ def _repair_gemini_json(text):
     return None
 
 
-
 # ==============================================================================
-
 
 def request_gemini_mode_analysis(
     df,
@@ -17527,7 +17177,6 @@ AI_CONFIRM=false
 # 🧠 AI 실행
 # ==============================================================================
 
-
 def run_mode_ai_analysis(
     df,
     mode,
@@ -17998,1557 +17647,6 @@ def run_mode_ai_analysis(
         )
 
         return False
-
-
-# ==============================================================================    
-
-
-
-def data_thread():
-    """
-    =========================================================
-    [FINAL DATA THREAD]
-    KOR / USA 완전 분리
-    Quant 1차 판단 → 스위칭 후보 발생 시 Gemini 최종 승인
-    =========================================================
-
-    핵심 구조
-    ---------------------------------------------------------
-    1. Quant가 항상 1차 방향 판단
-    2. 현재 방향과 Quant 방향이 같으면 그대로 유지
-    3. Quant가 현재 방향과 반대 방향을 만들면 "스위칭 후보"
-    4. 스위칭 후보가 발생한 순간 Gemini에게 즉시 확인
-    5. Gemini가 같은 방향 + CONF >= 0.70 이면 AI_CONFIRM
-    6. AI_CONFIRM일 때만 최종 스위칭
-    7. AI_CONFIRM이 아니면 기존 방향 유지
-    8. AI는 10분마다 호출하지 않음
-    9. Quant 스위칭 후보가 발생할 때만 Gemini 호출
-    10. 실제 스위칭과 Telegram도 최종 승인 시에만 실행
-    11. GEMINI_TEST_MODE=True이면 WAIT/장외에서도 Gemini 테스트 가능
-    12. KOR / USA 상태 완전 분리
-    13. kor_quant_engine / usa_quant_engine은 수정하지 않음
-    =========================================================
-    """
-
-    global CURRENT_MODE
-    global CURRENT_LEV
-    global CURRENT_INV
-
-    log_to_file(
-        "🤖 [DATA_THREAD] "
-        "KOR / USA 완전분리 "
-        "Quant → Gemini 최종승인 "
-        "엔진 시작"
-    )
-
-    # =========================================================
-    # 초기 상태
-    # =========================================================
-
-    last_sheet_sync_time = 0
-
-    startup_position_synced = {
-        "KOR": False,
-        "USA": False
-    }
-
-    opening_guard_logged = {
-        "KOR": False,
-        "USA": False
-    }
-
-    # =========================================================
-    # Gemini 호출 기록
-    # =========================================================
-
-    last_ai_call_time = {
-        "KOR": 0,
-        "USA": 0
-    }
-
-    # 같은 스위칭 후보 중복 호출 방지
-    last_ai_candidate = {
-        "KOR": None,
-        "USA": None
-    }
-
-    # AI 결과 최대 유효시간
-    AI_RESULT_MAX_AGE_SECONDS = 180
-
-    # =========================================================
-    # 테스트 시장
-    # =========================================================
-
-    TEST_MARKET = str(
-        LIVE_CONFIG.get(
-            "GEMINI_TEST_MODE_MARKET",
-            "KOR"
-        )
-    ).upper().strip()
-
-    if TEST_MARKET not in (
-        "KOR",
-        "USA"
-    ):
-        TEST_MARKET = "KOR"
-
-    # =========================================================
-    # 마지막 정상 모드
-    # =========================================================
-
-    last_mode = None
-
-    # =========================================================
-    # 메인 루프
-    # =========================================================
-
-    while True:
-
-        try:
-
-            now_ts = time.time()
-
-            # =====================================================
-            # 1. Google Sheet 동기화
-            # =====================================================
-
-            if (
-                now_ts - last_sheet_sync_time
-                >= 10
-            ):
-
-                try:
-
-                    sync_sheet_settings()
-
-                    update_hybrid_market_mode()
-
-                    last_sheet_sync_time = now_ts
-
-                except Exception as sheet_e:
-
-                    log_to_file(
-                        "⚠️ [DATA_THREAD] "
-                        "Google Sheet 동기화 실패 "
-                        f"→ 매매 계속: {sheet_e}"
-                    )
-
-            # =====================================================
-            # ★ 2. GEMINI_TEST_MODE 확인
-            #
-            # 중요:
-            # Sheet에서 변경한 값을 우선 사용
-            # =====================================================
-
-            raw_test_mode = LIVE_CONFIG.get(
-                "GEMINI_TEST_MODE",
-                globals().get(
-                    "GEMINI_TEST_MODE",
-                    False
-                )
-            )
-
-            if isinstance(
-                raw_test_mode,
-                str
-            ):
-
-                gemini_test_mode = (
-                    raw_test_mode
-                    .strip()
-                    .upper()
-                    in (
-                        "TRUE",
-                        "1",
-                        "YES",
-                        "ON",
-                        "Y"
-                    )
-                )
-
-            else:
-
-                gemini_test_mode = bool(
-                    raw_test_mode
-                )
-
-            # =====================================================
-            # 3. 현재 모드
-            # =====================================================
-
-            mode = LIVE_CONFIG.get(
-                "CURRENT_MODE",
-                CURRENT_MODE
-            )
-
-            mode = str(
-                mode
-            ).upper().strip()
-
-            if mode not in (
-                "KOR",
-                "USA",
-                "WAIT"
-            ):
-
-                mode = "WAIT"
-
-            # =====================================================
-            # ★ 4. GEMINI TEST MODE
-            #
-            # WAIT 상태에서도 Gemini 테스트 가능
-            # =====================================================
-
-            if (
-                mode == "WAIT"
-                and gemini_test_mode
-            ):
-
-                mode = str(
-                    LIVE_CONFIG.get(
-                        "GEMINI_TEST_MODE_MARKET",
-                        TEST_MARKET
-                    )
-                ).upper().strip()
-
-                if mode not in (
-                    "KOR",
-                    "USA"
-                ):
-
-                    mode = TEST_MARKET
-
-                log_to_file(
-                    f"🧪 [GEMINI_TEST_MODE] "
-                    f"WAIT 무시 "
-                    f"→ TEST_MARKET={mode} "
-                    f"| Gemini 테스트 계속"
-                )
-
-            # =====================================================
-            # 5. WAIT
-            # =====================================================
-
-            if mode == "WAIT":
-
-                time.sleep(60)
-
-                continue
-
-            CURRENT_MODE = mode
-
-            # =====================================================
-            # 6. 모드 전환
-            # =====================================================
-
-            if (
-                last_mode is not None
-                and last_mode != mode
-            ):
-
-                log_to_file(
-                    f"🔄 [MODE_CHANGE] "
-                    f"{last_mode} → {mode}"
-                )
-
-                startup_position_synced[
-                    mode
-                ] = False
-
-                last_ai_candidate[
-                    mode
-                ] = None
-
-            last_mode = mode
-
-            # =====================================================
-            # 7. 엔진 상태
-            # =====================================================
-
-            with STATE_LOCK:
-
-                is_running = (
-                    IS_ENGINE_RUNNING
-                )
-
-                is_shutdown = (
-                    TRADING_SHUTDOWN_TODAY
-                )
-
-            if (
-                not is_running
-                or is_shutdown
-            ):
-
-                time.sleep(10)
-
-                continue
-
-            # =====================================================
-            # 8. 테스트 상태 로그
-            # =====================================================
-
-            log_to_file(
-                f"🧪 [GEMINI_TEST_CHECK] "
-                f"ENABLED={GEMINI_ENABLED} "
-                f"TEST_MODE={gemini_test_mode} "
-                f"RAW={raw_test_mode} "
-                f"OBSERVATION="
-                f"{LIVE_CONFIG.get('OBSERVATION_MODE', True)}"
-            )
-
-            # =====================================================
-            # 9. 휴장일 확인
-            # =====================================================
-
-            try:
-
-                is_open, reason = (
-                    is_trading_day(
-                        mode=mode
-                    )
-                )
-
-                if (
-                    not is_open
-                    and gemini_test_mode
-                ):
-
-                    log_to_file(
-                        f"🧪 [{mode}] 장 휴장 "
-                        f"| {reason} "
-                        f"| GEMINI_TEST_MODE=True "
-                        f"→ 테스트 계속"
-                    )
-
-                elif not is_open:
-
-                    log_to_file(
-                        f"🛑 [{mode}] 장 휴장 "
-                        f"| {reason}"
-                    )
-
-                    time.sleep(60)
-
-                    continue
-
-            except Exception as market_e:
-
-                log_to_file(
-                    f"⚠️ [{mode}] "
-                    f"장시간 확인 실패 "
-                    f"→ 계속 진행: {market_e}"
-                )
-
-            # =====================================================
-            # 10. 장전 / 장중 확인
-            # =====================================================
-
-            try:
-
-                check_pre_market_time()
-
-            except Exception:
-
-                pass
-
-            try:
-
-                market_time_open = (
-                    check_market_time()
-                )
-
-                if not market_time_open:
-
-                    if gemini_test_mode:
-
-                        log_to_file(
-                            f"🧪 [{mode}] "
-                            f"현재 장외시간 "
-                            f"→ GEMINI_TEST_MODE=True "
-                            f"시장 분석 계속"
-                        )
-
-                    else:
-
-                        time.sleep(10)
-
-                        continue
-
-            except Exception as market_time_e:
-
-                log_to_file(
-                    f"⚠️ [MARKET_TIME] "
-                    f"확인 실패: {market_time_e}"
-                )
-
-            # =====================================================
-            # 11. 장초반 가드
-            # =====================================================
-
-            try:
-
-                opening_guard = (
-                    is_market_opening_guard(
-                        mode
-                    )
-                )
-
-            except Exception as opening_e:
-
-                log_to_file(
-                    f"⚠️ [{mode}] "
-                    f"OPENING_GUARD 확인 실패: "
-                    f"{opening_e}"
-                )
-
-                opening_guard = False
-
-            if not opening_guard:
-
-                opening_guard_logged[
-                    mode
-                ] = False
-
-            # =====================================================
-            # 12. 종목 결정
-            # =====================================================
-
-            if mode == "KOR":
-
-                analysis_ticker = KOR_LEV
-
-                target_lev = KOR_LEV
-                target_inv = KOR_INV
-
-            else:
-
-                analysis_ticker = USA_LEV
-
-                target_lev = USA_LEV
-                target_inv = USA_INV
-
-            CURRENT_LEV = target_lev
-            CURRENT_INV = target_inv
-
-            # =====================================================
-            # 13. 실제 계좌 시작 상태 동기화
-            # =====================================================
-
-            if not startup_position_synced[mode]:
-
-                try:
-
-                    log_to_file(
-                        f"🔄 [STARTUP_SYNC] "
-                        f"{mode} 실제 계좌 확인"
-                    )
-
-                    _, _, holdings = (
-                        account_balance(
-                            mode=mode,
-                            force=True
-                        )
-                    )
-
-                    if not isinstance(
-                        holdings,
-                        dict
-                    ):
-
-                        holdings = {}
-
-                    normalized_holdings = {
-                        str(k).strip().upper(): v
-                        for k, v in holdings.items()
-                    }
-
-                    lev_info = (
-                        normalized_holdings.get(
-                            str(target_lev)
-                            .strip()
-                            .upper(),
-                            {}
-                        )
-                    )
-
-                    inv_info = (
-                        normalized_holdings.get(
-                            str(target_inv)
-                            .strip()
-                            .upper(),
-                            {}
-                        )
-                    )
-
-                    try:
-
-                        lev_qty = float(
-                            lev_info.get(
-                                "qty",
-                                0
-                            )
-                            or 0
-                        )
-
-                    except Exception:
-
-                        lev_qty = 0.0
-
-                    try:
-
-                        inv_qty = float(
-                            inv_info.get(
-                                "qty",
-                                0
-                            )
-                            or 0
-                        )
-
-                    except Exception:
-
-                        inv_qty = 0.0
-
-                    if (
-                        lev_qty > 0
-                        and inv_qty <= 0
-                    ):
-
-                        startup_direction = (
-                            "BULLISH"
-                        )
-
-                    elif (
-                        inv_qty > 0
-                        and lev_qty <= 0
-                    ):
-
-                        startup_direction = (
-                            "BEARISH"
-                        )
-
-                    elif (
-                        lev_qty <= 0
-                        and inv_qty <= 0
-                    ):
-
-                        startup_direction = (
-                            "NEUTRAL"
-                        )
-
-                    else:
-
-                        startup_direction = (
-                            "NEUTRAL"
-                        )
-
-                        log_to_file(
-                            f"⚠️ [STARTUP_SYNC] "
-                            f"{mode} LEV/INV 동시 보유 "
-                            f"→ 자동 스위칭 금지"
-                        )
-
-                    # =================================================
-                    # 상태 초기화
-                    # =================================================
-
-                    with STATE_LOCK:
-
-                        prefix = (
-                            "KOR"
-                            if mode == "KOR"
-                            else "USA"
-                        )
-
-                        LIVE_CONFIG[
-                            f"{prefix}_TREND_DIRECTION"
-                        ] = startup_direction
-
-                        LIVE_CONFIG[
-                            f"{prefix}_CURRENT_POSITION"
-                        ] = startup_direction
-
-                        LIVE_CONFIG[
-                            f"{prefix}_LAST_CONFIRMED_SIGNAL"
-                        ] = startup_direction
-
-                        LIVE_CONFIG[
-                            f"{prefix}_PENDING_SIGNAL"
-                        ] = None
-
-                        LIVE_CONFIG[
-                            f"{prefix}_PENDING_COUNT"
-                        ] = 0
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_TREND_DIRECTION"
-                        ] = "NEUTRAL"
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_CONFIDENCE"
-                        ] = 0.0
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_MARKET_STATE"
-                        ] = "UNKNOWN"
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_CONFIRM"
-                        ] = False
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_STATUS"
-                        ] = "NO_AI"
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_TIMESTAMP"
-                        ] = 0
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_AGE_SECONDS"
-                        ] = 999999
-
-                        LIVE_CONFIG[
-                            f"{prefix}_AI_STALE"
-                        ] = True
-
-                    startup_position_synced[
-                        mode
-                    ] = True
-
-                    log_to_file(
-                        f"✅ [STARTUP_SYNC] "
-                        f"{mode} 완료 "
-                        f"| LEV={lev_qty} "
-                        f"| INV={inv_qty} "
-                        f"| DIRECTION="
-                        f"{startup_direction}"
-                    )
-
-                except Exception as startup_e:
-
-                    log_to_file(
-                        f"⚠️ [STARTUP_SYNC] "
-                        f"{mode} 실패 "
-                        f"→ 매매 보류: "
-                        f"{startup_e}"
-                    )
-
-                    time.sleep(5)
-
-                    continue
-
-            # =====================================================
-            # 14. 시장 데이터
-            # =====================================================
-
-            log_to_file(
-                f"📡 [MARKET_DATA] "
-                f"MODE={mode} "
-                f"| TICKER={analysis_ticker}"
-            )
-
-            try:
-
-                df_market = (
-                    fetch_market_dataframe(
-                        analysis_ticker,
-                        mode=mode
-                    )
-                )
-
-            except Exception as data_e:
-
-                log_to_file(
-                    f"❌ [{mode}] "
-                    f"시장 데이터 조회 실패 "
-                    f"| {data_e}"
-                )
-
-                time.sleep(5)
-
-                continue
-
-            if (
-                df_market is None
-                or df_market.empty
-                or len(df_market) < 3
-            ):
-
-                log_to_file(
-                    f"⚠️ [{mode}] "
-                    f"시장 데이터 부족 "
-                    f"| BARS="
-                    f"{0 if df_market is None else len(df_market)}"
-                )
-
-                time.sleep(5)
-
-                continue
-
-            # =====================================================
-            # 15. 이전 확정 방향
-            # =====================================================
-
-            prefix = (
-                "KOR"
-                if mode == "KOR"
-                else "USA"
-            )
-
-            prev_signal = str(
-                LIVE_CONFIG.get(
-                    f"{prefix}_TREND_DIRECTION",
-                    "NEUTRAL"
-                )
-            ).upper().strip()
-
-            if prev_signal not in (
-                "BULLISH",
-                "BEARISH",
-                "NEUTRAL"
-            ):
-
-                prev_signal = "NEUTRAL"
-
-            # =====================================================
-            # 16. Quant 엔진
-            #
-            # ★ 수정하지 않음
-            # =====================================================
-
-            try:
-
-                if mode == "KOR":
-
-                    quant_result = (
-                        kor_quant_engine(
-                            df_market
-                        )
-                    )
-
-                else:
-
-                    quant_result = (
-                        usa_quant_engine(
-                            df_market
-                        )
-                    )
-
-            except Exception as quant_e:
-
-                log_to_file(
-                    f"❌ [{mode}] "
-                    f"Quant 엔진 오류 "
-                    f"→ 기존 방향 유지 "
-                    f"| {quant_e}\n"
-                    f"{traceback.format_exc()}"
-                )
-
-                quant_result = {}
-
-            if not isinstance(
-                quant_result,
-                dict
-            ):
-
-                quant_result = {}
-
-            # =====================================================
-            # 17. Quant 방향
-            # =====================================================
-
-            new_signal = str(
-                quant_result.get(
-                    f"{prefix}_TREND_DIRECTION",
-                    quant_result.get(
-                        "TREND_DIRECTION",
-                        prev_signal
-                    )
-                )
-            ).upper().strip()
-
-            if new_signal not in (
-                "BULLISH",
-                "BEARISH",
-                "NEUTRAL"
-            ):
-
-                new_signal = prev_signal
-
-            reason = str(
-                quant_result.get(
-                    "REASON",
-                    "사유 없음"
-                )
-            )
-
-            # =====================================================
-            # 18. Quant 점수
-            # =====================================================
-
-            try:
-
-                bull_score = float(
-                    quant_result.get(
-                        "BULL_SCORE",
-                        0
-                    )
-                    or 0
-                )
-
-            except Exception:
-
-                bull_score = 0.0
-
-            try:
-
-                bear_score = float(
-                    quant_result.get(
-                        "BEAR_SCORE",
-                        0
-                    )
-                    or 0
-                )
-
-            except Exception:
-
-                bear_score = 0.0
-
-            # =====================================================
-            # 19. Quant 강도
-            # =====================================================
-
-            quant_strong_bear = (
-                bear_score >= 8
-                and bear_score >= bull_score + 3
-            )
-
-            quant_strong_bull = (
-                bull_score >= 8
-                and bull_score >= bear_score + 3
-            )
-
-            # =====================================================
-            # 20. Quant 상태 저장
-            # =====================================================
-
-            with STATE_LOCK:
-
-                LIVE_CONFIG[
-                    f"{prefix}_QUANT_DIRECTION"
-                ] = new_signal
-
-                LIVE_CONFIG[
-                    f"{prefix}_QUANT_REASON"
-                ] = reason
-
-                LIVE_CONFIG[
-                    f"{prefix}_BULL_SCORE"
-                ] = bull_score
-
-                LIVE_CONFIG[
-                    f"{prefix}_BEAR_SCORE"
-                ] = bear_score
-
-            # =====================================================
-            # ★ 21. 스위칭 후보
-            # =====================================================
-
-            switch_candidate = (
-
-                (
-                    prev_signal == "BULLISH"
-                    and new_signal == "BEARISH"
-                )
-
-                or
-
-                (
-                    prev_signal == "BEARISH"
-                    and new_signal == "BULLISH"
-                )
-
-            )
-
-            # =====================================================
-            # NEUTRAL → 방향 진입도 Gemini 승인 필요
-            # =====================================================
-
-            if (
-                prev_signal == "NEUTRAL"
-                and new_signal in (
-                    "BULLISH",
-                    "BEARISH"
-                )
-            ):
-
-                switch_candidate = True
-
-            # =====================================================
-            # ★ 22. AI 기존 결과 읽기
-            # =====================================================
-
-            ai_direction = str(
-                LIVE_CONFIG.get(
-                    f"{prefix}_AI_TREND_DIRECTION",
-                    "NEUTRAL"
-                )
-            ).upper().strip()
-
-            if ai_direction not in (
-                "BULLISH",
-                "BEARISH",
-                "NEUTRAL"
-            ):
-
-                ai_direction = "NEUTRAL"
-
-            try:
-
-                ai_confidence = float(
-                    LIVE_CONFIG.get(
-                        f"{prefix}_AI_CONFIDENCE",
-                        0.0
-                    )
-                    or 0
-                )
-
-            except Exception:
-
-                ai_confidence = 0.0
-
-            ai_confidence = max(
-                0.0,
-                min(
-                    1.0,
-                    ai_confidence
-                )
-            )
-
-            ai_market_state = str(
-                LIVE_CONFIG.get(
-                    f"{prefix}_AI_MARKET_STATE",
-                    "UNKNOWN"
-                )
-            )
-
-            # =====================================================
-            # ★ 23. Gemini 호출
-            #
-            # Quant 스위칭 후보 발생 순간에만 호출
-            #
-            # ★★★ 중요 ★★★
-            #
-            # 반드시 switch_event / from / to / reason을
-            # Gemini 함수에 전달한다.
-            # =====================================================
-
-            ai_called_this_cycle = False
-
-            if (
-                switch_candidate
-                and GEMINI_ENABLED
-            ):
-
-                candidate_key = (
-                    f"{prev_signal}->{new_signal}"
-                )
-
-                duplicate_candidate = (
-                    last_ai_candidate.get(mode)
-                    == candidate_key
-                )
-
-                if not duplicate_candidate:
-
-                    log_to_file(
-                        f"🚨 [{mode} SWITCH_CANDIDATE] "
-                        f"{prev_signal} → {new_signal} "
-                        f"| BULL={bull_score:.0f} "
-                        f"| BEAR={bear_score:.0f} "
-                        f"→ Gemini 최종 승인 요청"
-                    )
-
-                    # 후보 기록
-                    last_ai_candidate[
-                        mode
-                    ] = candidate_key
-
-                    last_ai_call_time[
-                        mode
-                    ] = now_ts
-
-                    try:
-
-                        # =================================================
-                        # ★ 핵심 수정
-                        #
-                        # Gemini에게 실제 스위칭 정보를 전달
-                        # =================================================
-
-                        ai_success = (
-                            run_mode_ai_analysis(
-                                df=df_market,
-                                mode=mode,
-                                quant_result=quant_result,
-                                switch_event=True,
-                                switch_from=prev_signal,
-                                switch_to=new_signal,
-                                switch_reason=reason
-                            )
-                        )
-
-                        ai_called_this_cycle = True
-
-                        if ai_success:
-
-                            with STATE_LOCK:
-
-                                LIVE_CONFIG[
-                                    f"{prefix}_AI_TIMESTAMP"
-                                ] = time.time()
-
-                                LIVE_CONFIG[
-                                    f"{prefix}_AI_STALE"
-                                ] = False
-
-                            log_to_file(
-                                f"🧠 [{mode} AI] "
-                                f"스위칭 후보 Gemini 검증 완료 "
-                                f"| {prev_signal} → {new_signal}"
-                            )
-
-                        else:
-
-                            log_to_file(
-                                f"⚠️ [{mode} AI] "
-                                f"Gemini 응답 실패 "
-                                f"→ 스위칭 승인 안 함"
-                            )
-
-                    except TypeError:
-
-                        # -------------------------------------------------
-                        # 구버전 run_mode_ai_analysis 호환
-                        #
-                        # 단, 이 경우 switch 정보를 전달하지 못하므로
-                        # 최종 스위칭 승인에는 사용하지 않는다.
-                        # -------------------------------------------------
-
-                        log_to_file(
-                            f"❌ [{mode} AI] "
-                            f"run_mode_ai_analysis가 "
-                            f"switch_event 인자를 지원하지 않음 "
-                            f"→ 스위칭 승인 안 함"
-                        )
-
-                    except Exception as ai_e:
-
-                        log_to_file(
-                            f"❌ [{mode} AI] "
-                            f"호출 오류 "
-                            f"→ 스위칭 승인 안 함 "
-                            f"| {ai_e}\n"
-                            f"{traceback.format_exc()}"
-                        )
-
-            # =====================================================
-            # ★ 24. AI 결과 다시 읽기
-            # =====================================================
-
-            ai_direction = str(
-                LIVE_CONFIG.get(
-                    f"{prefix}_AI_TREND_DIRECTION",
-                    "NEUTRAL"
-                )
-            ).upper().strip()
-
-            if ai_direction not in (
-                "BULLISH",
-                "BEARISH",
-                "NEUTRAL"
-            ):
-
-                ai_direction = "NEUTRAL"
-
-            try:
-
-                ai_confidence = float(
-                    LIVE_CONFIG.get(
-                        f"{prefix}_AI_CONFIDENCE",
-                        0.0
-                    )
-                    or 0
-                )
-
-            except Exception:
-
-                ai_confidence = 0.0
-
-            ai_confidence = max(
-                0.0,
-                min(
-                    1.0,
-                    ai_confidence
-                )
-            )
-
-            ai_market_state = str(
-                LIVE_CONFIG.get(
-                    f"{prefix}_AI_MARKET_STATE",
-                    "UNKNOWN"
-                )
-            )
-
-            # =====================================================
-            # 25. AI 결과 나이
-            # =====================================================
-
-            try:
-
-                ai_timestamp = float(
-                    LIVE_CONFIG.get(
-                        f"{prefix}_AI_TIMESTAMP",
-                        0
-                    )
-                    or 0
-                )
-
-            except Exception:
-
-                ai_timestamp = 0
-
-            if ai_timestamp > 0:
-
-                ai_age_seconds = max(
-                    0,
-                    time.time() - ai_timestamp
-                )
-
-            else:
-
-                ai_age_seconds = 999999
-
-            ai_stale = (
-                ai_age_seconds
-                > AI_RESULT_MAX_AGE_SECONDS
-            )
-
-            with STATE_LOCK:
-
-                LIVE_CONFIG[
-                    f"{prefix}_AI_AGE_SECONDS"
-                ] = ai_age_seconds
-
-                LIVE_CONFIG[
-                    f"{prefix}_AI_STALE"
-                ] = ai_stale
-
-            # =====================================================
-            # ★ 26. AI_CONFIRM
-            #
-            # 실제 최종 스위칭 승인 조건
-            #
-            # 1. switch_candidate
-            # 2. AI 결과 존재
-            # 3. AI 결과가 최신
-            # 4. AI 방향 = Quant 방향
-            # 5. BULLISH / BEARISH
-            # 6. confidence >= 0.70
-            # =====================================================
-
-            ai_confirm = (
-
-                switch_candidate
-
-                and ai_called_this_cycle
-
-                and not ai_stale
-
-                and ai_direction == new_signal
-
-                and ai_direction in (
-                    "BULLISH",
-                    "BEARISH"
-                )
-
-                and ai_confidence >= 0.70
-
-            )
-
-            # =====================================================
-            # 27. AI 상태
-            # =====================================================
-
-            if not GEMINI_ENABLED:
-
-                ai_status = "NO_AI"
-
-            elif not switch_candidate:
-
-                ai_status = "AI_NOT_REQUIRED"
-
-            elif not ai_called_this_cycle:
-
-                ai_status = "AI_NOT_CALLED"
-
-            elif ai_stale:
-
-                ai_status = "AI_STALE"
-
-            elif ai_direction == "NEUTRAL":
-
-                ai_status = "AI_NEUTRAL"
-
-            elif (
-                ai_direction == new_signal
-                and ai_confidence >= 0.70
-            ):
-
-                ai_status = "AI_CONFIRM"
-
-            elif (
-                ai_direction != new_signal
-                and ai_confidence >= 0.70
-            ):
-
-                ai_status = "AI_CONFLICT"
-
-            else:
-
-                ai_status = "AI_WEAK"
-
-            # =====================================================
-            # 28. AI_CONFIRM 상태 저장
-            # =====================================================
-
-            with STATE_LOCK:
-
-                LIVE_CONFIG[
-                    f"{prefix}_AI_CONFIRM"
-                ] = ai_confirm
-
-                LIVE_CONFIG[
-                    f"{prefix}_AI_STATUS"
-                ] = ai_status
-
-                LIVE_CONFIG[
-                    f"{prefix}_AI_CONFLICT"
-                ] = (
-                    ai_status
-                    == "AI_CONFLICT"
-                )
-
-                LIVE_CONFIG[
-                    f"{prefix}_AI_STRONG_CONFLICT"
-                ] = (
-                    ai_status
-                    == "AI_CONFLICT"
-                )
-
-            # =====================================================
-            # ★ 29. 최종 방향
-            # =====================================================
-
-            final_signal = prev_signal
-
-            # -----------------------------------------------------
-            # Quant가 기존 방향과 같은 경우
-            # -----------------------------------------------------
-
-            if not switch_candidate:
-
-                if new_signal == prev_signal:
-
-                    final_signal = prev_signal
-
-                elif new_signal == "NEUTRAL":
-
-                    final_signal = prev_signal
-
-            # -----------------------------------------------------
-            # ★ Quant 스위칭 후보 + Gemini 최종 승인
-            # -----------------------------------------------------
-
-            elif ai_confirm:
-
-                final_signal = new_signal
-
-                log_to_file(
-                    f"✅ [{mode} AI_FINAL_APPROVAL] "
-                    f"{prev_signal} → {final_signal} "
-                    f"| QUANT={new_signal} "
-                    f"| AI={ai_direction} "
-                    f"| CONF={ai_confidence:.2f} "
-                    f"| AGE={ai_age_seconds:.0f}s "
-                    f"| Gemini 최종 승인"
-                )
-
-            # -----------------------------------------------------
-            # Quant 반대지만 Gemini 승인 실패
-            # -----------------------------------------------------
-
-            else:
-
-                final_signal = prev_signal
-
-                log_to_file(
-                    f"🛑 [{mode} SWITCH_REJECTED] "
-                    f"{prev_signal} 유지 "
-                    f"| QUANT={new_signal} "
-                    f"| AI={ai_direction} "
-                    f"| CONF={ai_confidence:.2f} "
-                    f"| STATUS={ai_status} "
-                    f"| Gemini 최종 승인 없음"
-                )
-
-            # =====================================================
-            # ★ 30. 종합 분석 로그
-            # =====================================================
-
-            log_to_file(
-                f"🔍 [{mode} ANALYSIS] "
-                f"CURRENT={prev_signal} "
-                f"| QUANT={new_signal} "
-                f"| FINAL={final_signal} "
-                f"| CANDIDATE={switch_candidate} "
-                f"| AI_CALLED={ai_called_this_cycle} "
-                f"| BULL={bull_score:.0f} "
-                f"| BEAR={bear_score:.0f} "
-                f"| AI={ai_direction} "
-                f"| AI_CONF={ai_confidence:.2f} "
-                f"| AI_CONFIRM={ai_confirm} "
-                f"| AI_STATUS={ai_status} "
-                f"| AI_AGE={ai_age_seconds:.0f}s "
-                f"| STATE={ai_market_state} "
-                f"| BARS={len(df_market)} "
-                f"| TEST={gemini_test_mode} "
-                f"| {reason}"
-            )
-
-            # =====================================================
-            # 31. 장초반 보호
-            # =====================================================
-
-            if opening_guard:
-
-                log_to_all(
-                    COL_SUMM,
-                    f"☕ [OPENING_GUARD] "
-                    f"{mode} "
-                    f"| QUANT={new_signal} "
-                    f"| FINAL={final_signal} "
-                    f"| AI={ai_direction} "
-                    f"| CONF={ai_confidence:.2f} "
-                    f"| 주문 차단"
-                )
-
-                if not opening_guard_logged.get(
-                    mode,
-                    False
-                ):
-
-                    log_to_all(
-                        COL_DECI,
-                        f"☕ [OPENING_GUARD] "
-                        f"{mode} 장초반 보호 "
-                        f"| 분석 계속 "
-                        f"| 실제 주문 차단"
-                    )
-
-                    opening_guard_logged[
-                        mode
-                    ] = True
-
-                time.sleep(10)
-
-                continue
-
-            # =====================================================
-            # ★ 32. 최종 스위칭
-            #
-            # 여기서만 실제 매매 + Telegram
-            #
-            # 반드시:
-            #
-            # final_signal != prev_signal
-            # AND
-            # ai_confirm == True
-            # =====================================================
-
-            if (
-                final_signal != prev_signal
-                and ai_confirm
-            ):
-
-                log_to_all(
-                    COL_SUMM,
-                    f"🚨 [{mode} FINAL_SWITCH] "
-                    f"{prev_signal} → "
-                    f"{final_signal} "
-                    f"| QUANT={new_signal} "
-                    f"| BULL={bull_score:.0f} "
-                    f"| BEAR={bear_score:.0f} "
-                    f"| AI={ai_direction} "
-                    f"| CONF={ai_confidence:.2f} "
-                    f"| AI_CONFIRM=True "
-                    f"| Gemini 최종 승인 "
-                    f"| {reason}"
-                )
-
-                # =================================================
-                # Telegram
-                # =================================================
-
-                send_telegram_message(
-                    f"🚨 [{mode} FINAL SWITCH]\n"
-                    f"{prev_signal} → {final_signal}\n"
-                    f"QUANT={new_signal}\n"
-                    f"BULL={bull_score:.0f}\n"
-                    f"BEAR={bear_score:.0f}\n"
-                    f"AI={ai_direction}\n"
-                    f"AI CONF={ai_confidence:.2f}\n"
-                    f"AI_CONFIRM=True\n"
-                    f"AI STATUS={ai_status}\n"
-                    f"Gemini 최종 승인\n"
-                    f"{reason}"
-                )
-
-                # =================================================
-                # 실제 주문
-                # =================================================
-
-                try:
-
-                    execute_decision(
-                        final_signal
-                    )
-
-                    log_to_file(
-                        f"✅ [{mode} FINAL_SWITCH] "
-                        f"실제 주문 실행 완료 "
-                        f"| {prev_signal} → "
-                        f"{final_signal}"
-                    )
-
-                except Exception as decision_e:
-
-                    log_to_all(
-                        COL_DECI,
-                        f"⚠️ [{mode}] "
-                        f"execute_decision 실패: "
-                        f"{decision_e}"
-                    )
-
-                # =================================================
-                # 확정 상태 저장
-                # =================================================
-
-                with STATE_LOCK:
-
-                    LIVE_CONFIG[
-                        f"{prefix}_TREND_DIRECTION"
-                    ] = final_signal
-
-                    LIVE_CONFIG[
-                        f"{prefix}_LAST_CONFIRMED_SIGNAL"
-                    ] = final_signal
-
-                    LIVE_CONFIG[
-                        f"{prefix}_CURRENT_POSITION"
-                    ] = final_signal
-
-                    LIVE_CONFIG[
-                        f"{prefix}_PENDING_SIGNAL"
-                    ] = None
-
-                    LIVE_CONFIG[
-                        f"{prefix}_PENDING_COUNT"
-                    ] = 0
-
-                # =================================================
-                # 다음 스위칭 후보 허용
-                # =================================================
-
-                last_ai_candidate[
-                    mode
-                ] = None
-
-            # =====================================================
-            # ★ 33. 스위칭 거부
-            # =====================================================
-
-            elif (
-                switch_candidate
-                and not ai_confirm
-            ):
-
-                log_to_all(
-                    COL_SUMM,
-                    f"🛑 [SWITCH_HOLD] "
-                    f"{mode} "
-                    f"| 기존={prev_signal} 유지 "
-                    f"| Quant={new_signal} "
-                    f"| AI={ai_direction} "
-                    f"| CONF={ai_confidence:.2f} "
-                    f"| AI_CONFIRM=False "
-                    f"| 매매하지 않음"
-                )
-
-            # =====================================================
-            # 34. 신호 유지
-            # =====================================================
-
-            else:
-
-                if final_signal in (
-                    "BULLISH",
-                    "BEARISH"
-                ):
-
-                    log_to_all(
-                        COL_SUMM,
-                        f"➡️ [SIGNAL_HOLD] "
-                        f"{mode} "
-                        f"{final_signal} 유지 "
-                        f"| QUANT={new_signal} "
-                        f"| BULL={bull_score:.0f} "
-                        f"| BEAR={bear_score:.0f} "
-                        f"| AI={ai_direction} "
-                        f"| CONF={ai_confidence:.2f} "
-                        f"| AI_CONFIRM={ai_confirm}"
-                    )
-
-                else:
-
-                    log_to_all(
-                        COL_SUMM,
-                        f"➡️ [SIGNAL_HOLD] "
-                        f"{mode} NEUTRAL "
-                        f"→ 매매 스킵"
-                    )
-
-            # =====================================================
-            # 35. 10초 대기
-            # =====================================================
-
-            time.sleep(10)
-
-        # =========================================================
-        # 전체 예외 보호
-        # =========================================================
-
-        except Exception as e:
-
-            log_to_file(
-                f"❌ [DATA_THREAD] "
-                f"메인 루프 예외: "
-                f"{e}\n"
-                f"{traceback.format_exc()}"
-            )
-
-            time.sleep(10)
 
 
 # ==============================================================================
