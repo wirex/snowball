@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py - KOR / USA Unified Trading System with Full Telegram Bot, Emoji Logs & Google Sheets (SETTING/TRADING)
 #
-VERSION = "v27.0.11 - V11 — 간단 버전."
+VERSION = "v27.0.12 - V11 — 간단 버전."
 
 # 휴장일에도 Gemini 분석 테스트 가능
 # True  = 장이 닫혀 있어도 Gemini 분석 실행
