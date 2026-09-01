@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # server.py - KOR / USA Unified Trading System with Full Telegram Bot, Emoji Logs & Google Sheets (SETTING/TRADING)
 #
-VERSION = "v27.0.4 - V11 — 간단 버전."
+VERSION = "v27.0.11 - V11 — 간단 버전."
 
 # 휴장일에도 Gemini 분석 테스트 가능
 # True  = 장이 닫혀 있어도 Gemini 분석 실행
@@ -115,6 +115,16 @@ LIVE_CONFIG = {
     "SUMMARY": "",
     "CURRENT_POSITION": "NEUTRAL",
     "CURRENT_MODE": "KOR"
+}
+
+# ============================================================
+# Google Sheet 표시용 마지막 유효 TREND_DIRECTION
+# 현재 계산값이 NEUTRAL일 때 임의의 방향을 만들지 않고,
+# 해당 모드에서 마지막으로 실제 계산된 BULLISH/BEARISH를 유지한다.
+# ============================================================
+LAST_VALID_SHEET_TREND = {
+    "KOR": None,
+    "USA": None,
 }
 
 BALANCE_CACHE = {
@@ -446,52 +456,89 @@ def _get_trading_log_row(
         current_mode = "KOR"
 
     # ==========================================================
-    # 모드별 TREND_DIRECTION
+    # ★ Google Sheet 실제 적용 상태
+    #
+    # B = TREND_DIRECTION
+    #     현재 모드의 실제 엔진 TREND_DIRECTION을 사용한다.
+    #     단, 현재 엔진값이 NEUTRAL이면 마지막으로 실제 계산된
+    #     BULLISH/BEARISH를 유지한다. 임의의 방향을 생성하지 않는다.
+    #
+    # C = MARKET_TYPE
+    #     설정값 AUTO를 쓰지 않는다.
+    #     현재 모드에서 실제 계산된 TREND/SIDEWAYS만 기록한다.
     # ==========================================================
 
     if current_mode == "USA":
-
-        trend_direction = LIVE_CONFIG.get(
-            "USA_TREND_DIRECTION",
+        mode_trend = str(
             LIVE_CONFIG.get(
-                "USA_QUANT_DIRECTION",
-                "NEUTRAL"
-            )
-        )
+                "USA_TREND_DIRECTION",
+                ""
+            ) or ""
+        ).upper().strip()
+
+        actual_market_type = str(
+            LIVE_CONFIG.get(
+                "USA_MARKET_TYPE",
+                LIVE_CONFIG.get(
+                    "CURRENT_RESOLVED_MARKET_TYPE",
+                    ""
+                )
+            ) or ""
+        ).upper().strip()
 
     else:
-
-        trend_direction = LIVE_CONFIG.get(
-            "KOR_TREND_DIRECTION",
+        mode_trend = str(
             LIVE_CONFIG.get(
-                "KOR_QUANT_DIRECTION",
-                "NEUTRAL"
-            )
+                "KOR_TREND_DIRECTION",
+                ""
+            ) or ""
+        ).upper().strip()
+
+        actual_market_type = str(
+            LIVE_CONFIG.get(
+                "KOR_MARKET_TYPE",
+                LIVE_CONFIG.get(
+                    "CURRENT_RESOLVED_MARKET_TYPE",
+                    ""
+                )
+            ) or ""
+        ).upper().strip()
+
+    # ----------------------------------------------------------
+    # B: 실제 TREND_DIRECTION
+    # ----------------------------------------------------------
+    if mode_trend in ("BULLISH", "BEARISH"):
+        LAST_VALID_SHEET_TREND[current_mode] = mode_trend
+
+    trend_direction = LAST_VALID_SHEET_TREND.get(current_mode)
+
+    # 프로그램 최초 구동 등으로 아직 유효한 방향이 없다면
+    # 현재 보유 방향을 사용한다. 이것도 NEUTRAL이면 마지막으로
+    # 사용할 값이 없으므로 BULLISH/BEARISH를 임의 생성하지 않는다.
+    if trend_direction not in ("BULLISH", "BEARISH"):
+        holding_key = (
+            "USA_HOLDING_DIRECTION"
+            if current_mode == "USA"
+            else "KOR_HOLDING_DIRECTION"
         )
+        holding = str(
+            LIVE_CONFIG.get(holding_key, "")
+            or ""
+        ).upper().strip()
 
-    trend_direction = str(
-        trend_direction or "NEUTRAL"
-    ).upper().strip()
+        if holding in ("BULLISH", "BEARISH"):
+            trend_direction = holding
+            LAST_VALID_SHEET_TREND[current_mode] = holding
 
-    if trend_direction not in (
-        "BULLISH",
-        "BEARISH",
-        "NEUTRAL"
-    ):
+    # ----------------------------------------------------------
+    # C: 실제 적용 MARKET_TYPE
+    # ----------------------------------------------------------
+    if actual_market_type not in ("TREND", "SIDEWAYS"):
+        # AUTO 설정값이나 잘못된 값은 표시하지 않는다.
+        # 실제 판정값을 아직 못 얻은 순간에는 SIDEWAYS를 사용한다.
+        actual_market_type = "SIDEWAYS"
 
-        trend_direction = "NEUTRAL"
-
-    # ==========================================================
-    # Market Type
-    # ==========================================================
-
-    market_type = str(
-        LIVE_CONFIG.get(
-            "CURRENT_RESOLVED_MARKET_TYPE",
-            "SIDEWAYS"
-        )
-        or "SIDEWAYS"
-    )
+    market_type = actual_market_type
 
     # ==========================================================
     # 행 길이
@@ -513,13 +560,13 @@ def _get_trading_log_row(
     )
 
     # ==========================================================
-    # B - 현재 모드 TREND_DIRECTION
+    # B - 실제 TREND_DIRECTION
     # ==========================================================
 
-    row_data[1] = trend_direction
+    row_data[1] = trend_direction or ""
 
     # ==========================================================
-    # C - MARKET TYPE
+    # C - 실제 MARKET_TYPE
     # ==========================================================
 
     row_data[2] = market_type
@@ -15812,6 +15859,11 @@ def kor_quant_engine(df: pd.DataFrame) -> dict:
         "KOR_TREND_DIRECTION"
     ] = trend_direction
 
+    # ★ Google Sheet B열에서 사용하는 공통 TREND_DIRECTION도 최신화
+    LIVE_CONFIG[
+        "TREND_DIRECTION"
+    ] = trend_direction
+
     # ---------------------------------------------------------
     # 매매 판단 방향
     # ---------------------------------------------------------
@@ -16895,6 +16947,12 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
     # =========================================================
     # 21. 상태 저장
     # =========================================================
+
+    # ★ 실제 적용 MARKET_TYPE을 별도 보관
+    # Google Sheet C열은 AUTO 설정값이 아니라 이 값을 사용한다.
+    if market_type in ("TREND", "SIDEWAYS"):
+        LIVE_CONFIG["USA_MARKET_TYPE"] = market_type
+        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = market_type
 
     with STATE_LOCK:
 
@@ -18967,14 +19025,22 @@ def data_thread():
 
                 opening_guard = False
 
-            opening_confirmed = (
-                _update_opening_confirmation(
-                    prefix,
-                    quant_direction
-                )
-            )
+            # ★ OPENING_CONFIRM은 실제 장초반 가드 시간에만 수행한다.
+            # 장중에는 OPENING_CONFIRM이 주문을 차단하면 안 된다.
+            if opening_guard:
 
-            if not opening_guard:
+                opening_confirmed = (
+                    _update_opening_confirmation(
+                        prefix,
+                        quant_direction
+                    )
+                )
+
+            else:
+
+                # 장초반 시간이 지나면 OPENING_CONFIRM은 더 이상
+                # 주문 승인 조건으로 사용하지 않는다.
+                opening_confirmed = True
 
                 opening_guard_logged[
                     mode
