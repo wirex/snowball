@@ -1,114 +1,6 @@
 {
   "SOXL": [
     {
-      "minute_key": "202609010745",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "074500",
-      "stck_prpr": 112.77
-    },
-    {
-      "minute_key": "202609010746",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "074600",
-      "stck_prpr": 112.7
-    },
-    {
-      "minute_key": "202609010747",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "074700",
-      "stck_prpr": 112.72
-    },
-    {
-      "minute_key": "202609010748",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "074800",
-      "stck_prpr": 112.6254
-    },
-    {
-      "minute_key": "202609010749",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "074900",
-      "stck_prpr": 112.61
-    },
-    {
-      "minute_key": "202609010750",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075000",
-      "stck_prpr": 112.5201
-    },
-    {
-      "minute_key": "202609010751",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075100",
-      "stck_prpr": 112.6
-    },
-    {
-      "minute_key": "202609010752",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075200",
-      "stck_prpr": 112.55
-    },
-    {
-      "minute_key": "202609010753",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075300",
-      "stck_prpr": 112.6
-    },
-    {
-      "minute_key": "202609010754",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075400",
-      "stck_prpr": 112.6499
-    },
-    {
-      "minute_key": "202609010755",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075500",
-      "stck_prpr": 112.62
-    },
-    {
-      "minute_key": "202609010756",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075600",
-      "stck_prpr": 112.62
-    },
-    {
-      "minute_key": "202609010757",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075700",
-      "stck_prpr": 112.68
-    },
-    {
-      "minute_key": "202609010758",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075800",
-      "stck_prpr": 112.6981
-    },
-    {
-      "minute_key": "202609010759",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "075900",
-      "stck_prpr": 112.65
-    },
-    {
-      "minute_key": "202609010800",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "080000",
-      "stck_prpr": 112.6147
-    },
-    {
-      "minute_key": "202609010801",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "080100",
-      "stck_prpr": 112.56
-    },
-    {
-      "minute_key": "202609010802",
-      "stck_bsop_date": "20260901",
-      "stck_cntg_hour": "080200",
-      "stck_prpr": 112.5009
-    },
-    {
       "minute_key": "202609010803",
       "stck_bsop_date": "20260901",
       "stck_cntg_hour": "080300",
@@ -545,6 +437,24 @@
       "cntg_vol": 0,
       "session": "EXTENDED",
       "source": "CURRENT_PRICE"
+    },
+    {
+      "minute_key": "202609011728",
+      "stck_bsop_date": "20260901",
+      "stck_cntg_hour": "172800",
+      "stck_prpr": 109.54
+    },
+    {
+      "minute_key": "202609011729",
+      "stck_bsop_date": "20260901",
+      "stck_cntg_hour": "172900",
+      "stck_prpr": 109.4648
+    },
+    {
+      "minute_key": "202609011730",
+      "stck_bsop_date": "20260901",
+      "stck_cntg_hour": "173000",
+      "stck_prpr": 109.5632
     }
   ]
 }
