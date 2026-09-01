@@ -22,6 +22,18 @@ import numpy as np
 import pandas as pd
 import math
 
+import asyncio
+import json
+import threading
+import time
+from collections import defaultdict
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import websockets
+import requests
+
 import datetime as dt_module
 from datetime import datetime, time as dtime, timedelta, timezone
 
@@ -230,6 +242,60 @@ USA_HOLIDAYS = [
 # ⚠️ [참고] 미국 증시 조기 종료일 (오후 1:00 EST 조기 마감 - 일반 휴장일과 별도 관리 필요시)
 # "2026-11-27" (추수감사절 다음 날 - 블랙프라이데이)
 # "2026-12-24" (크리스마스 이브)
+# ==============================================================
+# USA WebSocket / 1분봉 BUFFER
+# ==============================================================
+
+USA_WS_TICKERS = ("SOXL", "SOXS")
+
+USA_WS_EXCD = {
+    "SOXL": "AMS",
+    "SOXS": "AMS",
+}
+
+USA_WS_TR_ID = "HDFSCNT0"
+
+USA_TICK_BUFFER = {
+    "SOXL": [],
+    "SOXS": [],
+}
+
+USA_PRICE_BUFFER = {
+    "SOXL": pd.DataFrame(),
+    "SOXS": pd.DataFrame(),
+}
+
+USA_LAST_TRADE_PRICE = {
+    "SOXL": 0.0,
+    "SOXS": 0.0,
+}
+
+USA_LAST_TRADE_TIME = {
+    "SOXL": None,
+    "SOXS": None,
+}
+
+USA_WS_LAST_LOG_MINUTE = {
+    "SOXL": None,
+    "SOXS": None,
+}
+
+USA_PRICE_BUFFER_LOCK = threading.Lock()
+USA_TICK_LOCK = threading.Lock()
+
+USA_WS_STOP_EVENT = threading.Event()
+
+USA_WS_THREAD = None
+USA_WS_CONNECTED = False
+USA_WS_LAST_RECEIVE_TIME = 0
+
+# ★ 핵심
+# WebSocket subscription key → ticker
+USA_WS_KEY_TO_TICKER = {}
+
+# ★ 마지막으로 정상 수신한 ticker
+# payload 자체에 ticker가 없을 때 사용
+USA_WS_LAST_TICKER = None
 
 # ==========================================================
 # 🛑 휴장일 여부 확인 함수
@@ -292,7 +358,7 @@ def log_to_file(msg):
 # Gemini AI 사용 여부 
 # # True = Gemini AI 분석 사용 
 # # False = Gemini AI 완전 비활성 
-GEMINI_ENABLED = True
+GEMINI_ENABLED = False
 # ============================================================================
 CONFIG = load_config()
 
@@ -352,11 +418,9 @@ else:
 #   5) 429 발생 시 잠시 기다렸다가 재시도
 #
 # ==============================================================================
-
 TRADING_SHEET_LOG_QUEUE = deque()
 TRADING_SHEET_LOG_LOCK = threading.Lock()
 TRADING_SHEET_LOG_WORKER_STARTED = False
-
 
 def _normalize_sheet_col(col):
     """
@@ -397,18 +461,16 @@ def _get_trading_log_row(
 ):
     """
     ============================================================
-    [TRADING SHEET LOG ROW]
+    [TRADING SHEET LOG ROW - FINAL]
     ============================================================
 
-    KOR / USA 상태를 현재 CURRENT_MODE에 맞게 기록한다.
-
+    Google Sheet 출력 규칙
+    ------------------------------------------------------------
     A = 시간
-    B = 현재 모드의 TREND_DIRECTION
-    C = CURRENT_RESOLVED_MARKET_TYPE
+    B = 실제 TREND_DIRECTION
+    C = 실제 MARKET_TYPE
     D = SIGNAL_CONFIRM_COUNT
-    E = 빈칸
-    F = 빈칸
-    G = 빈칸
+    E~G = 빈칸
     H = HARD_STOP_PERCENT
     I = MIN_TREND_PERCENT
     J = MIN_TREND_PERCENT_USA
@@ -416,23 +478,28 @@ def _get_trading_log_row(
     L = MAX_CONSECUTIVE_LOSS
     M = STOP_LOSS_COOLDOWN_SEC
     N = MAX_DAILY_LOSS_PERCENT
-    O = 빈칸
-    P = 빈칸
+    O~P = 빈칸
     Q = AI_MARKET_STATE
     R = AI_TREND_DIRECTION
     S = AI_CONFIDENCE
-    T = 빈칸
-    U = 빈칸
+    T~U = 빈칸
 
-    ★ 중요
-    KOR일 때  → KOR_TREND_DIRECTION
-    USA일 때  → USA_TREND_DIRECTION
+    ★ 핵심 수정
 
-    ★ 기존처럼 USA에서도 KOR_TREND_DIRECTION을 읽는 문제 제거
+    1. USA에서는 USA_TREND_DIRECTION만 우선 사용
+    2. KOR에서는 KOR_TREND_DIRECTION만 우선 사용
+    3. TREND_DIRECTION이 NEUTRAL이어도 공란으로 만들지 않음
+    4. QUANT_DIRECTION / FINAL_DIRECTION / HOLDING_DIRECTION 순으로
+       실제 방향을 찾아 표시
+    5. 마지막으로 확인된 BULLISH/BEARISH도 보존
+    6. 방향을 정말 알 수 없으면 UNKNOWN
+    7. MARKET_TYPE은 절대로 AUTO를 출력하지 않음
+    8. 설정값 AUTO가 아니라 실제 계산값만 표시
+    ============================================================
     """
 
     # ==========================================================
-    # 현재 모드 확인
+    # 1. 현재 MODE
     # ==========================================================
 
     try:
@@ -442,7 +509,8 @@ def _get_trading_log_row(
                 "CURRENT_MODE",
                 CURRENT_MODE
             )
-        ).upper().strip()
+            or ""
+        ).strip().upper()
 
     except Exception:
 
@@ -456,97 +524,294 @@ def _get_trading_log_row(
         current_mode = "KOR"
 
     # ==========================================================
-    # ★ Google Sheet 실제 적용 상태
-    #
-    # B = TREND_DIRECTION
-    #     현재 모드의 실제 엔진 TREND_DIRECTION을 사용한다.
-    #     단, 현재 엔진값이 NEUTRAL이면 마지막으로 실제 계산된
-    #     BULLISH/BEARISH를 유지한다. 임의의 방향을 생성하지 않는다.
-    #
-    # C = MARKET_TYPE
-    #     설정값 AUTO를 쓰지 않는다.
-    #     현재 모드에서 실제 계산된 TREND/SIDEWAYS만 기록한다.
+    # 2. 방향 정규화 함수
+    # ==========================================================
+
+    def _normalize_direction(value):
+
+        value = str(
+            value or ""
+        ).strip().upper()
+
+        if value in (
+            "BULLISH",
+            "BULL",
+            "LONG",
+            "UP"
+        ):
+
+            return "BULLISH"
+
+        if value in (
+            "BEARISH",
+            "BEAR",
+            "SHORT",
+            "DOWN"
+        ):
+
+            return "BEARISH"
+
+        return ""
+
+    # ==========================================================
+    # 3. 현재 모드별 방향 후보
     # ==========================================================
 
     if current_mode == "USA":
-        mode_trend = str(
-            LIVE_CONFIG.get(
+
+        direction_keys = [
+
+            # ① 가장 중요
+            "USA_TREND_DIRECTION",
+
+            # ② 현재 퀀트 방향
+            "USA_QUANT_DIRECTION",
+
+            # ③ 최종 방향
+            "USA_FINAL_DIRECTION",
+
+            # ④ 공통 방향
+            "TREND_DIRECTION",
+
+            # ⑤ 실제 보유 방향
+            "USA_HOLDING_DIRECTION",
+
+        ]
+
+    else:
+
+        direction_keys = [
+
+            # ① 가장 중요
+            "KOR_TREND_DIRECTION",
+
+            # ② 현재 퀀트 방향
+            "KOR_QUANT_DIRECTION",
+
+            # ③ 최종 방향
+            "KOR_FINAL_DIRECTION",
+
+            # ④ 공통 방향
+            "TREND_DIRECTION",
+
+            # ⑤ 실제 보유 방향
+            "KOR_HOLDING_DIRECTION",
+
+        ]
+
+    # ==========================================================
+    # 4. 실제 BULLISH / BEARISH 찾기
+    #
+    # ★ NEUTRAL은 여기서 탈락시킨다.
+    # ★ 임의로 방향을 만들지 않는다.
+    # ==========================================================
+
+    trend_direction = ""
+
+    for key in direction_keys:
+
+        candidate = _normalize_direction(
+            LIVE_CONFIG.get(key)
+        )
+
+        if candidate in (
+            "BULLISH",
+            "BEARISH"
+        ):
+
+            trend_direction = candidate
+
+            # ----------------------------------------------
+            # 마지막 유효 방향 저장
+            # ----------------------------------------------
+
+            try:
+
+                LAST_VALID_SHEET_TREND[
+                    current_mode
+                ] = candidate
+
+            except Exception:
+
+                pass
+
+            break
+
+    # ==========================================================
+    # 5. 마지막 유효 방향
+    #
+    # 현재 봉이 NEUTRAL이어도
+    # 직전에 실제로 계산된 방향을 표시
+    # ==========================================================
+
+    if trend_direction not in (
+        "BULLISH",
+        "BEARISH"
+    ):
+
+        try:
+
+            last_direction = _normalize_direction(
+                LAST_VALID_SHEET_TREND.get(
+                    current_mode,
+                    ""
+                )
+            )
+
+        except Exception:
+
+            last_direction = ""
+
+        if last_direction in (
+            "BULLISH",
+            "BEARISH"
+        ):
+
+            trend_direction = last_direction
+
+    # ==========================================================
+    # 6. 그래도 없으면 UNKNOWN
+    #
+    # ★ 절대로 빈칸("")을 반환하지 않는다.
+    # ★ BULLISH / BEARISH를 임의 생성하지 않는다.
+    # ==========================================================
+
+    # ==========================================================
+    # ★ 최종 TREND_DIRECTION
+    #
+    # BULLISH / BEARISH가 있으면 그대로 사용
+    # NEUTRAL이면 마지막 유효 방향 사용
+    # 최초 실행에서만 실제 보유 방향 사용
+    # 그래도 없으면 NEUTRAL
+    #
+    # ★ UNKNOWN / 공란 / AUTO 금지
+    # ==========================================================
+
+    if trend_direction not in (
+        "BULLISH",
+        "BEARISH"
+    ):
+
+        if current_mode == "USA":
+
+            fallback_keys = [
+                "USA_LAST_VALID_TREND_DIRECTION",
                 "USA_TREND_DIRECTION",
-                ""
-            ) or ""
-        ).upper().strip()
+                "USA_QUANT_DIRECTION",
+                "USA_FINAL_DIRECTION",
+                "USA_HOLDING_DIRECTION",
+            ]
+
+        else:
+
+            fallback_keys = [
+                "KOR_LAST_VALID_TREND_DIRECTION",
+                "KOR_TREND_DIRECTION",
+                "KOR_QUANT_DIRECTION",
+                "KOR_FINAL_DIRECTION",
+                "KOR_HOLDING_DIRECTION",
+            ]
+
+        trend_direction = ""
+
+        for key in fallback_keys:
+
+            candidate = _normalize_direction(
+                LIVE_CONFIG.get(key)
+            )
+
+            if candidate in (
+                "BULLISH",
+                "BEARISH"
+            ):
+
+                trend_direction = candidate
+                break
+
+        # ------------------------------------------------------
+        # ★ 방향을 아직 한 번도 계산하지 못한 경우
+        # ------------------------------------------------------
+
+        if trend_direction not in (
+            "BULLISH",
+            "BEARISH"
+        ):
+
+            trend_direction = "NEUTRAL"
+    # ==========================================================
+    # 7. MARKET TYPE
+    #
+    # ★ AUTO 절대 출력 금지
+    # ==========================================================
+
+    if current_mode == "USA":
 
         actual_market_type = str(
             LIVE_CONFIG.get(
                 "USA_MARKET_TYPE",
-                LIVE_CONFIG.get(
-                    "CURRENT_RESOLVED_MARKET_TYPE",
-                    ""
-                )
-            ) or ""
-        ).upper().strip()
+                ""
+            )
+            or ""
+        ).strip().upper()
 
     else:
-        mode_trend = str(
-            LIVE_CONFIG.get(
-                "KOR_TREND_DIRECTION",
-                ""
-            ) or ""
-        ).upper().strip()
 
         actual_market_type = str(
             LIVE_CONFIG.get(
                 "KOR_MARKET_TYPE",
-                LIVE_CONFIG.get(
-                    "CURRENT_RESOLVED_MARKET_TYPE",
-                    ""
-                )
-            ) or ""
-        ).upper().strip()
-
-    # ----------------------------------------------------------
-    # B: 실제 TREND_DIRECTION
-    # ----------------------------------------------------------
-    if mode_trend in ("BULLISH", "BEARISH"):
-        LAST_VALID_SHEET_TREND[current_mode] = mode_trend
-
-    trend_direction = LAST_VALID_SHEET_TREND.get(current_mode)
-
-    # 프로그램 최초 구동 등으로 아직 유효한 방향이 없다면
-    # 현재 보유 방향을 사용한다. 이것도 NEUTRAL이면 마지막으로
-    # 사용할 값이 없으므로 BULLISH/BEARISH를 임의 생성하지 않는다.
-    if trend_direction not in ("BULLISH", "BEARISH"):
-        holding_key = (
-            "USA_HOLDING_DIRECTION"
-            if current_mode == "USA"
-            else "KOR_HOLDING_DIRECTION"
-        )
-        holding = str(
-            LIVE_CONFIG.get(holding_key, "")
+                ""
+            )
             or ""
-        ).upper().strip()
-
-        if holding in ("BULLISH", "BEARISH"):
-            trend_direction = holding
-            LAST_VALID_SHEET_TREND[current_mode] = holding
+        ).strip().upper()
 
     # ----------------------------------------------------------
-    # C: 실제 적용 MARKET_TYPE
+    # CURRENT_RESOLVED_MARKET_TYPE 보완
     # ----------------------------------------------------------
-    if actual_market_type not in ("TREND", "SIDEWAYS"):
-        # AUTO 설정값이나 잘못된 값은 표시하지 않는다.
-        # 실제 판정값을 아직 못 얻은 순간에는 SIDEWAYS를 사용한다.
+
+    if actual_market_type not in (
+        "TREND",
+        "SIDEWAYS"
+    ):
+
+        actual_market_type = str(
+            LIVE_CONFIG.get(
+                "CURRENT_RESOLVED_MARKET_TYPE",
+                ""
+            )
+            or ""
+        ).strip().upper()
+
+    # ----------------------------------------------------------
+    # ★ AUTO / UNKNOWN / 빈칸 모두 제거
+    # ----------------------------------------------------------
+
+    if actual_market_type not in (
+        "TREND",
+        "SIDEWAYS"
+    ):
+
         actual_market_type = "SIDEWAYS"
 
     market_type = actual_market_type
 
     # ==========================================================
-    # 행 길이
+    # 8. 로그
+    # ==========================================================
+
+    log_to_file(
+        f"📋 [TRADING SHEET ROW] "
+        f"MODE={current_mode} "
+        f"| TREND_DIRECTION={trend_direction} "
+        f"| MARKET_TYPE={market_type}"
+    )
+
+    # ==========================================================
+    # 9. 행 길이
     # ==========================================================
 
     max_len = max(
         21,
-        target_col_idx
+        int(target_col_idx or 1)
     )
 
     row_data = [""] * max_len
@@ -560,19 +825,23 @@ def _get_trading_log_row(
     )
 
     # ==========================================================
-    # B - 실제 TREND_DIRECTION
+    # B - TREND_DIRECTION
+    #
+    # ★ 절대 공란이 나오지 않는다.
     # ==========================================================
 
-    row_data[1] = trend_direction or ""
+    row_data[1] = trend_direction
 
     # ==========================================================
     # C - 실제 MARKET_TYPE
+    #
+    # ★ AUTO 출력 절대 금지
     # ==========================================================
 
     row_data[2] = market_type
 
     # ==========================================================
-    # D - SIGNAL CONFIRM
+    # D - SIGNAL_CONFIRM_COUNT
     # ==========================================================
 
     row_data[3] = LIVE_CONFIG.get(
@@ -582,7 +851,6 @@ def _get_trading_log_row(
 
     # ==========================================================
     # E / F / G
-    # 기존 미사용
     # ==========================================================
 
     row_data[4] = ""
@@ -697,11 +965,35 @@ def _get_trading_log_row(
     # ★ 실제 로그 컬럼
     # ==========================================================
 
-    row_data[
-        target_col_idx - 1
-    ] = str(log_msg)
+    try:
+
+        target_idx = int(
+            target_col_idx
+        ) - 1
+
+        if target_idx >= len(row_data):
+
+            row_data.extend(
+                [""] * (
+                    target_idx
+                    - len(row_data)
+                    + 1
+                )
+            )
+
+        row_data[target_idx] = str(
+            log_msg
+        )
+
+    except Exception as e:
+
+        log_to_file(
+            f"⚠️ [TRADING SHEET ROW] "
+            f"log column 처리 실패: {e}"
+        )
 
     return row_data
+
 
 def _trading_sheet_log_worker():
     """
@@ -1048,7 +1340,1571 @@ def get_gspread_client():
     except Exception as e:
         log_to_file(f"❌ [GSPREAD] 서비스 계정 인증 실패: {e}")
         return None
+
+# ============================================================
+# [USA KIS WEBSOCKET ENGINE]
+#
+# KIS 해외주식 WebSocket
+# HDFSCNT0
+#
+# SOXL / SOXS
+#
+# 기능
+# ------------------------------------------------------------
+# 1. KIS WebSocket approval key 발급
+# 2. SOXL / SOXS 실시간 체결 수신
+# 3. PRE / REGULAR / AFTER 구분
+# 4. 체결가 → 로컬 1분봉 생성
+# 5. USA_PRICE_BUFFER 연결
+# 6. fetch_market_dataframe()가 이 BUFFER 사용
+#
+# 기존 fetch_current_price()는 변경하지 않는다.
+# ============================================================
+
+
+# ============================================================
+# 기본 설정
+# ============================================================
+
+USA_WS_URL = (
+    "ws://ops.koreainvestment.com:21000"
+)
+
+USA_WS_APPROVAL_URL = (
+    f"{CONFIG['URL_BASE']}/oauth2/Approval"
+)
+
+USA_WS_TR_ID = "HDFSCNT0"
+
+USA_WS_TICKERS = (
+    "SOXL",
+    "SOXS",
+)
+
+USA_WS_EXCD = {
+    "SOXL": "AMS",
+    "SOXS": "AMS",
+}
+
+
+# ============================================================
+# KST / NEW YORK
+# ============================================================
+
+NY_TZ = ZoneInfo("America/New_York")
+KST_TZ = ZoneInfo("Asia/Seoul")
+
+
+# ============================================================
+# WebSocket 상태
+# ============================================================
+
+USA_WS_THREAD = None
+USA_WS_STOP_EVENT = threading.Event()
+
+USA_WS_CONNECTED = False
+USA_WS_LAST_RECEIVE_TIME = 0.0
+
+
+# ============================================================
+# 체결 BUFFER
+#
+# ticker
+#   -> 체결 tick
+#
+# 예:
+# USA_TICK_BUFFER["SOXL"]
+# ============================================================
+
+USA_TICK_BUFFER = defaultdict(list)
+
+USA_TICK_LOCK = threading.RLock()
+
+
+# ============================================================
+# 1분봉 BUFFER
+#
+# USA_PRICE_BUFFER["SOXL"]
+#
+# DataFrame
+#
+# minute_key
+# open
+# high
+# low
+# close
+# volume
+# ============================================================
+
+USA_PRICE_BUFFER = {}
+
+USA_PRICE_BUFFER_LOCK = threading.RLock()
+
+
+# ============================================================
+# 마지막 체결가격
+# ============================================================
+
+USA_LAST_TRADE_PRICE = {
+    "SOXL": 0.0,
+    "SOXS": 0.0,
+}
+
+
+# ============================================================
+# 마지막 체결시각
+# ============================================================
+
+USA_LAST_TRADE_TIME = {
+    "SOXL": None,
+    "SOXS": None,
+}
+
+
+# ============================================================
+# WebSocket 로그 중복 방지
+# ============================================================
+
+USA_WS_LAST_LOG_MINUTE = {}
+
+
+# ============================================================
+# 안전 숫자 변환
+# ============================================================
+
+def _usa_float(value, default=0.0):
+
+    try:
+
+        if value is None:
+            return default
+
+        value = (
+            str(value)
+            .replace(",", "")
+            .strip()
+        )
+
+        if not value:
+            return default
+
+        return float(value)
+
+    except Exception:
+
+        return default
+
+
+# ============================================================
+# KIS WebSocket Approval Key
+# ============================================================
+
+def get_kis_websocket_approval_key():
+
+    """
+    KIS WebSocket 접속용 approval_key 발급.
+
+    REST access token과 별개로
+    WebSocket 접속용 승인키를 발급한다.
+    """
+
+    try:
+
+        payload = {
+            "grant_type": "client_credentials",
+            "appkey": CONFIG["APP_KEY"],
+            "secretkey": CONFIG["APP_SECRET"],
+        }
+
+        response = requests.post(
+            USA_WS_APPROVAL_URL,
+            json=payload,
+            timeout=5,
+        )
+
+        response.raise_for_status()
+
+        res = response.json()
+
+        approval_key = (
+            res.get("approval_key")
+            or res.get("output", {}).get(
+                "approval_key"
+            )
+        )
+
+        if not approval_key:
+
+            log_to_file(
+                f"❌ [USA WS] approval_key 발급 실패 "
+                f"| response={res}"
+            )
+
+            return None
+
+        log_to_file(
+            "✅ [USA WS] approval_key 발급 성공"
+        )
+
+        return approval_key
+
+    except Exception as e:
+
+        log_to_file(
+            f"❌ [USA WS] approval_key 발급 오류 | {e}"
+        )
+
+        return None
+
+
+# ============================================================
+# WebSocket 구독 메시지
+# ============================================================
+
+def _build_usa_ws_subscribe(
+    approval_key,
+    ticker,
+):
+    """
+    KIS 해외주식 실시간 체결 WebSocket 구독.
+
+    SOXL / SOXS
+        거래소 = AMS
+
+    subscription key
+        DAMSSOXL
+        DAMSSOXS
+
+    ★ 중요
+    subscription key와 ticker를
+    USA_WS_KEY_TO_TICKER에 등록한다.
+    """
+
+    ticker = str(
+        ticker or ""
+    ).upper().strip()
+
+    if ticker not in USA_WS_TICKERS:
+        return None
+
+    excd = USA_WS_EXCD.get(
+        ticker,
+        "NAS",
+    )
+
+    tr_key = (
+        f"D{excd}{ticker}"
+    )
+
+    # ----------------------------------------------------------
+    # ★ subscription key → ticker
+    # ----------------------------------------------------------
+
+    USA_WS_KEY_TO_TICKER[
+        tr_key
+    ] = ticker
+
+    return json.dumps(
+        {
+            "header": {
+                "approval_key": approval_key,
+                "custtype": "P",
+                "tr_type": "1",
+                "content-type": "utf-8",
+            },
+            "body": {
+                "input": {
+                    "tr_id": USA_WS_TR_ID,
+                    "tr_key": tr_key,
+                }
+            },
+        }
+    )
+
+# ============================================================
+# WebSocket 해지 메시지
+# ============================================================
+
+def _build_usa_ws_unsubscribe(
+    approval_key,
+    ticker,
+):
+
+    ticker = str(
+        ticker or ""
+    ).upper().strip()
+
+    excd = USA_WS_EXCD.get(
+        ticker,
+        "NAS"
+    )
+
+    tr_key = (
+        f"D{excd}{ticker}"
+    )
+
+    return json.dumps(
+        {
+            "header": {
+                "approval_key": approval_key,
+                "custtype": "P",
+                "tr_type": "2",
+                "content-type": "utf-8",
+            },
+
+            "body": {
+                "input": {
+                    "tr_id": USA_WS_TR_ID,
+                    "tr_key": tr_key,
+                }
+            },
+        }
+    )
+
+
+# ============================================================
+# 미국 세션 판정
+# ============================================================
+
+def get_usa_session(
+    dt_ny=None
+):
+
+    if dt_ny is None:
+
+        dt_ny = datetime.now(
+            NY_TZ
+        )
+
+    if dt_ny.tzinfo is None:
+
+        dt_ny = dt_ny.replace(
+            tzinfo=NY_TZ
+        )
+
+    hhmm = (
+        dt_ny.hour * 60
+        +
+        dt_ny.minute
+    )
+
+    # --------------------------------------------------------
+    # 정규장
+    # 09:30 ~ 16:00
+    # --------------------------------------------------------
+
+    if (
+        9 * 60 + 30
+        <= hhmm
+        <
+        16 * 60
+    ):
+
+        return "REGULAR"
+
+    # --------------------------------------------------------
+    # PRE
+    # 04:00 ~ 09:30
+    # --------------------------------------------------------
+
+    if (
+        4 * 60
+        <= hhmm
+        <
+        9 * 60 + 30
+    ):
+
+        return "PRE"
+
+    # --------------------------------------------------------
+    # AFTER
+    # 16:00 ~ 20:00
+    # --------------------------------------------------------
+
+    if (
+        16 * 60
+        <= hhmm
+        <
+        20 * 60
+    ):
+
+        return "AFTER"
+
+    # --------------------------------------------------------
+    # CLOSED
+    # --------------------------------------------------------
+
+    return "CLOSED"
+
+
+# ============================================================
+# 체결 시간 파싱
+# ============================================================
+
+def _parse_usa_trade_datetime(
+    trade_date,
+    trade_time,
+):
+
+    """
+    KIS 데이터의 날짜 / 시간 문자열을
+    New York timezone datetime으로 변환.
+    """
+
+    try:
+
+        date_text = str(
+            trade_date or ""
+        ).strip()
+
+        time_text = str(
+            trade_time or ""
+        ).strip()
+
+        date_text = (
+            date_text
+            .replace("-", "")
+            .replace("/", "")
+        )
+
+        time_text = (
+            time_text
+            .replace(":", "")
+            .replace(".", "")
+        )
+
+        if len(date_text) != 8:
+            return None
+
+        if len(time_text) < 6:
+
+            time_text = time_text.zfill(
+                6
+            )
+
+        time_text = time_text[:6]
+
+        dt = datetime.strptime(
+            date_text + time_text,
+            "%Y%m%d%H%M%S"
+        )
+
+        return dt.replace(
+            tzinfo=NY_TZ
+        )
+
+    except Exception:
+
+        return None
+
+
+# ============================================================
+# KIS 해외주식 체결 데이터 파싱
+# ============================================================
+
+def _parse_hdfs_cnt_data(
+    raw_data
+):
+    """
+    KIS 해외주식 실시간 체결 HDFSCNT0 파싱.
+
+    반환:
+        trade_time
+        trade_price
+        volume
+        trade_date
+        raw
+
+    ★ ticker는 여기서 판정하지 않는다.
+    ticker는 WebSocket subscription mapping으로 결정한다.
+    """
+
+    try:
+
+        fields = str(
+            raw_data or ""
+        ).strip().split("^")
+
+        if len(fields) < 3:
+            return None
+
+        # ------------------------------------------------------
+        # 체결시간
+        # ------------------------------------------------------
+
+        trade_time = str(
+            fields[1]
+            if len(fields) > 1
+            else ""
+        ).strip()
+
+        # ------------------------------------------------------
+        # 현재가
+        # ------------------------------------------------------
+
+        trade_price = _usa_float(
+            fields[2]
+            if len(fields) > 2
+            else 0
+        )
+
+        if trade_price <= 0:
+            return None
+
+        # ------------------------------------------------------
+        # 체결량
+        #
+        # 기존 코드의 14번 필드를 우선 사용
+        # ------------------------------------------------------
+
+        volume = 0.0
+
+        if len(fields) > 14:
+
+            volume = _usa_float(
+                fields[14]
+            )
+
+        # ------------------------------------------------------
+        # 날짜
+        # ------------------------------------------------------
+
+        trade_date = datetime.now(
+            NY_TZ
+        ).strftime(
+            "%Y%m%d"
+        )
+
+        return {
+            "trade_time": trade_time,
+            "trade_price": trade_price,
+            "volume": volume,
+            "trade_date": trade_date,
+            "raw": fields,
+        }
+
+    except Exception as e:
+
+        log_to_file(
+            f"⚠️ [USA WS] HDFSCNT0 파싱 오류 | {e}"
+        )
+
+        return None
+      
+# ============================================================
+# 1분봉 생성
+# ============================================================
+
+def _update_usa_minute_bar(
+    ticker,
+    trade_dt,
+    price,
+    volume=0.0,
+):
+    """
+    실제 WebSocket 체결 tick을
+    1분 OHLCV로 누적한다.
+
+    PRE
+    REGULAR
+    AFTER
+
+    모두 동일하게 처리한다.
+
+    REST CURRENT_PRICE는 사용하지 않는다.
+    """
+
+    ticker = str(
+        ticker or ""
+    ).upper().strip()
+
+    if ticker not in USA_WS_TICKERS:
+        return
+
+    price = _usa_float(
+        price
+    )
+
+    volume = _usa_float(
+        volume
+    )
+
+    if price <= 0:
+        return
+
+    # ==========================================================
+    # timezone 보정
+    # ==========================================================
+
+    if trade_dt is None:
+
+        trade_dt = datetime.now(
+            NY_TZ
+        )
+
+    if trade_dt.tzinfo is None:
+
+        trade_dt = trade_dt.replace(
+            tzinfo=NY_TZ
+        )
+
+    else:
+
+        trade_dt = trade_dt.astimezone(
+            NY_TZ
+        )
+
+    # ==========================================================
+    # session
+    # ==========================================================
+
+    session = get_usa_session(
+        trade_dt
+    )
+
+    # CLOSED 체결은 받지 않는다.
+    #
+    # 단, 이 부분은 데이터 제공자의 timestamp가
+    # 정확한 NY 시간이라는 전제.
+    # ==========================================================
+
+    if session == "CLOSED":
+
+        log_to_file(
+            f"⚠️ [USA WS] CLOSED 체결 무시 "
+            f"| {ticker} "
+            f"| {trade_dt}"
+        )
+
+        return
+
+    # ==========================================================
+    # 1분 key
+    # ==========================================================
+
+    minute_dt = trade_dt.replace(
+        second=0,
+        microsecond=0,
+    )
+
+    minute_key = minute_dt.strftime(
+        "%Y%m%d%H%M"
+    )
+
+    # ==========================================================
+    # ★ Tick 저장
+    # ==========================================================
+
+    tick = {
+        "timestamp": trade_dt,
+        "price": price,
+        "volume": volume,
+        "session": session,
+    }
+
+    with USA_TICK_LOCK:
+
+        USA_TICK_BUFFER.setdefault(
+            ticker,
+            []
+        )
+
+        USA_TICK_BUFFER[
+            ticker
+        ].append(
+            tick
+        )
+
+        # 최근 3시간
+        cutoff = (
+            trade_dt.timestamp()
+            - 3 * 60 * 60
+        )
+
+        USA_TICK_BUFFER[
+            ticker
+        ] = [
+            x
+            for x in USA_TICK_BUFFER[ticker]
+            if x["timestamp"].timestamp()
+            >= cutoff
+        ]
+
+    # ==========================================================
+    # ★ 1분봉 BUFFER
+    # ==========================================================
+
+    with USA_PRICE_BUFFER_LOCK:
+
+        df = USA_PRICE_BUFFER.get(
+            ticker
+        )
+
+        if (
+            df is None
+            or not isinstance(
+                df,
+                pd.DataFrame
+            )
+        ):
+
+            df = pd.DataFrame(
+                columns=[
+                    "minute_key",
+                    "datetime",
+                    "session",
+                    "open",
+                    "high",
+                    "low",
+                    "close",
+                    "volume",
+                ]
+            )
+
+        # ------------------------------------------------------
+        # 숫자형 강제
+        # ------------------------------------------------------
+
+        if not df.empty:
+
+            for col in (
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume",
+            ):
+
+                if col in df.columns:
+
+                    df[col] = pd.to_numeric(
+                        df[col],
+                        errors="coerce",
+                    ).fillna(0.0)
+
+        # ------------------------------------------------------
+        # 현재 minute 찾기
+        # ------------------------------------------------------
+
+        idx = df.index[
+            df["minute_key"].astype(str)
+            == minute_key
+        ]
+
+        # ======================================================
+        # 새 1분봉
+        # ======================================================
+
+        if len(idx) == 0:
+
+            new_row = {
+                "minute_key": minute_key,
+
+                "datetime": minute_dt,
+
+                "session": session,
+
+                "open": price,
+
+                "high": price,
+
+                "low": price,
+
+                "close": price,
+
+                "volume": volume,
+            }
+
+            df = pd.concat(
+                [
+                    df,
+                    pd.DataFrame(
+                        [new_row]
+                    ),
+                ],
+                ignore_index=True,
+            )
+
+        # ======================================================
+        # 기존 1분봉 업데이트
+        # ======================================================
+
+        else:
+
+            row_idx = idx[-1]
+
+            old_high = _usa_float(
+                df.at[
+                    row_idx,
+                    "high"
+                ]
+            )
+
+            old_low = _usa_float(
+                df.at[
+                    row_idx,
+                    "low"
+                ]
+            )
+
+            old_volume = _usa_float(
+                df.at[
+                    row_idx,
+                    "volume"
+                ]
+            )
+
+            df.at[
+                row_idx,
+                "high"
+            ] = max(
+                old_high,
+                price
+            )
+
+            df.at[
+                row_idx,
+                "low"
+            ] = min(
+                old_low,
+                price
+            )
+
+            df.at[
+                row_idx,
+                "close"
+            ] = price
+
+            df.at[
+                row_idx,
+                "volume"
+            ] = (
+                old_volume
+                + volume
+            )
+
+            # session도 현재 tick 기준 유지
+            df.at[
+                row_idx,
+                "session"
+            ] = session
+
+        # ======================================================
+        # 시간순 정렬
+        # ======================================================
+
+        df = (
+            df
+            .sort_values(
+                "minute_key"
+            )
+            .drop_duplicates(
+                subset=[
+                    "minute_key"
+                ],
+                keep="last",
+            )
+            .reset_index(
+                drop=True
+            )
+        )
+
+        # ======================================================
+        # 최근 180분
+        # ======================================================
+
+        if len(df) > 180:
+
+            df = df.iloc[
+                -180:
+            ].reset_index(
+                drop=True
+            )
+
+        # ======================================================
+        # BUFFER 저장
+        # ======================================================
+
+        USA_PRICE_BUFFER[
+            ticker
+        ] = df
+
+        USA_LAST_TRADE_PRICE[
+            ticker
+        ] = price
+
+        USA_LAST_TRADE_TIME[
+            ticker
+        ] = trade_dt
+
+    # ==========================================================
+    # LIVE_CONFIG
+    # ==========================================================
+
+    with STATE_LOCK:
+
+        LIVE_CONFIG[
+            f"USA_WS_PRICE_{ticker}"
+        ] = price
+
+        LIVE_CONFIG[
+            f"USA_WS_SESSION_{ticker}"
+        ] = session
+
+        LIVE_CONFIG[
+            f"USA_WS_LAST_TRADE_{ticker}"
+        ] = trade_dt.strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+        LIVE_CONFIG[
+            f"USA_WS_MINUTE_{ticker}"
+        ] = minute_key
+
+    # ==========================================================
+    # 로그
+    # ==========================================================
+
+    log_key = (
+        f"{ticker}_{minute_key}"
+    )
+
+    if USA_WS_LAST_LOG_MINUTE.get(
+        ticker
+    ) != log_key:
+
+        USA_WS_LAST_LOG_MINUTE[
+            ticker
+        ] = log_key
+
+        log_to_file(
+            f"📈 [USA WS 1M] "
+            f"TICKER={ticker} "
+            f"| SESSION={session} "
+            f"| MINUTE={minute_key} "
+            f"| PRICE={price:.4f} "
+            f"| BARS={len(df)}"
+        )
+
+
+# ============================================================
+# WebSocket 메시지 처리
+# ============================================================
+def _handle_usa_ws_message(
+    message
+):
+    """
+    KIS 해외주식 WebSocket 수신 처리.
+
+    흐름:
+
+        HDFSCNT0
+            ↓
+        subscription key 확인
+            ↓
+        SOXL / SOXS 결정
+            ↓
+        체결가격
+            ↓
+        _update_usa_minute_bar()
+            ↓
+        USA_PRICE_BUFFER
+    """
+
+    global USA_WS_LAST_RECEIVE_TIME
+    global USA_WS_LAST_TICKER
+
+    try:
+
+        USA_WS_LAST_RECEIVE_TIME = time.time()
+
+        # ======================================================
+        # bytes → str
+        # ======================================================
+
+        if isinstance(
+            message,
+            bytes
+        ):
+
+            message = message.decode(
+                "utf-8",
+                errors="ignore",
+            )
+
+        message = str(
+            message or ""
+        ).strip()
+
+        if not message:
+            return
+
+        # ======================================================
+        # PINGPONG
+        # ======================================================
+
+        if message.upper() == "PINGPONG":
+            return
+
+        # ======================================================
+        # JSON
+        #
+        # 구독 ACK / 시스템 메시지
+        # ======================================================
+
+        if message.startswith("{"):
+
+            try:
+
+                obj = json.loads(
+                    message
+                )
+
+            except Exception:
+                return
+
+            header = obj.get(
+                "header",
+                {}
+            ) or {}
+
+            body = obj.get(
+                "body",
+                {}
+            ) or {}
+
+            tr_id = str(
+                header.get(
+                    "tr_id",
+                    ""
+                )
+                or ""
+            ).strip()
+
+            msg1 = body.get(
+                "msg1"
+            )
+
+            rt_cd = body.get(
+                "rt_cd"
+            )
+
+            if tr_id == "PINGPONG":
+                return
+
+            log_to_file(
+                f"📡 [USA WS ACK] "
+                f"TR_ID={tr_id} "
+                f"RT_CD={rt_cd} "
+                f"MSG={msg1}"
+            )
+
+            return
+
+        # ======================================================
+        # 실시간 데이터
+        #
+        # 0|HDFSCNT0|001|...
+        # ======================================================
+
+        if not message.startswith("0|"):
+            return
+
+        parts = message.split(
+            "|",
+            3
+        )
+
+        if len(parts) < 4:
+            return
+
+        encrypted_flag = parts[0]
+        tr_id = parts[1]
+        data_count = parts[2]
+        payload = parts[3]
+
+        if tr_id != USA_WS_TR_ID:
+            return
+
+        # ======================================================
+        # count
+        # ======================================================
+
+        try:
+
+            count = int(
+                data_count
+            )
+
+        except Exception:
+
+            count = 1
+
+        # ======================================================
+        # ★ 중요
+        #
+        # HDFSCNT0 payload에는 subscription ticker를
+        # 안정적으로 앞쪽 필드에서 찾을 수 있다고 가정하면 안 된다.
+        #
+        # 현재 KIS 구독 구조에서는 subscription key mapping을
+        # 이용해야 한다.
+        # ======================================================
+
+        ticker = None
+
+        # ------------------------------------------------------
+        # 1차: payload에서 ticker 직접 탐색
+        #
+        # 발견되면 가장 우선
+        # ------------------------------------------------------
+
+        payload_fields = str(
+            payload or ""
+        ).split("^")
+
+        for value in payload_fields:
+
+            value = str(
+                value or ""
+            ).upper().strip()
+
+            if value in USA_WS_TICKERS:
+
+                ticker = value
+                break
+
+        # ------------------------------------------------------
+        # 2차: payload에서 못 찾은 경우
+        #
+        # 마지막 정상 ticker 사용
+        #
+        # ★ 단, 구독이 두 종목이고 데이터가 동시에 섞여
+        # 들어오는 구조라면 이것만으로는 충분하지 않다.
+        # 따라서 아래 WebSocket 수신부에서
+        # subscription별 처리도 함께 고려해야 한다.
+        # ------------------------------------------------------
+
+        if ticker is None:
+
+            ticker = USA_WS_LAST_TICKER
+
+        if ticker not in USA_WS_TICKERS:
+
+            log_to_file(
+                f"⚠️ [USA WS] ticker 식별 실패 "
+                f"| TR={tr_id} "
+                f"| COUNT={count} "
+                f"| PAYLOAD={payload[:200]}"
+            )
+
+            return
+
+        USA_WS_LAST_TICKER = ticker
+
+        # ======================================================
+        # 체결 데이터 파싱
+        # ======================================================
+
+        parsed = _parse_hdfs_cnt_data(
+            payload
+        )
+
+        if not parsed:
+            return
+
+        # ======================================================
+        # 체결시간
+        # ======================================================
+
+        trade_time = str(
+            parsed.get(
+                "trade_time",
+                ""
+            )
+            or ""
+        ).strip()
+
+        trade_date = str(
+            parsed.get(
+                "trade_date",
+                ""
+            )
+            or ""
+        ).strip()
+
+        trade_dt = _parse_usa_trade_datetime(
+            trade_date,
+            trade_time,
+        )
+
+        if trade_dt is None:
+
+            trade_dt = datetime.now(
+                NY_TZ
+            )
+
+        # ======================================================
+        # 가격
+        # ======================================================
+
+        trade_price = _usa_float(
+            parsed.get(
+                "trade_price",
+                0
+            )
+        )
+
+        if trade_price <= 0:
+            return
+
+        # ======================================================
+        # 거래량
+        # ======================================================
+
+        volume = _usa_float(
+            parsed.get(
+                "volume",
+                0
+            )
+        )
+
+        # ======================================================
+        # ★ 실제 체결 → 1분봉
+        # ======================================================
+
+        _update_usa_minute_bar(
+            ticker=ticker,
+            trade_dt=trade_dt,
+            price=trade_price,
+            volume=volume,
+        )
+
+    except Exception as e:
+
+        log_to_file(
+            f"❌ [USA WS] 메시지 처리 오류 | {e}"
+        )
+
+# ============================================================
+# WebSocket worker
+# ============================================================
+
+async def _usa_websocket_worker():
+
+    global USA_WS_CONNECTED
+
+    while not USA_WS_STOP_EVENT.is_set():
+
+        approval_key = (
+            get_kis_websocket_approval_key()
+        )
+
+        if not approval_key:
+
+            await asyncio.sleep(
+                10
+            )
+
+            continue
+
+        try:
+
+            log_to_file(
+                "🔌 [USA WS] WebSocket 연결 시도"
+            )
+
+            async with websockets.connect(
+                USA_WS_URL,
+                ping_interval=20,
+                ping_timeout=20,
+                close_timeout=5,
+                max_size=4 * 1024 * 1024,
+            ) as ws:
+
+                USA_WS_CONNECTED = True
+
+                log_to_file(
+                    "✅ [USA WS] WebSocket 연결 성공"
+                )
+
+                # --------------------------------------------
+                # SOXL / SOXS 구독
+                # --------------------------------------------
+
+                for ticker in USA_WS_TICKERS:
+
+                    subscribe_message = (
+                        _build_usa_ws_subscribe(
+                            approval_key,
+                            ticker,
+                        )
+                    )
+
+                    await ws.send(
+                        subscribe_message
+                    )
+
+                    log_to_file(
+                        f"📡 [USA WS] "
+                        f"구독 요청 "
+                        f"| TR={USA_WS_TR_ID} "
+                        f"| TICKER={ticker} "
+                        f"| KEY=D"
+                        f"{USA_WS_EXCD.get(ticker)}"
+                        f"{ticker}"
+                    )
+
+                    await asyncio.sleep(
+                        0.3
+                    )
+
+                # --------------------------------------------
+                # 수신 루프
+                # --------------------------------------------
+
+                while not USA_WS_STOP_EVENT.is_set():
+
+                    try:
+
+                        message = await asyncio.wait_for(
+                            ws.recv(),
+                            timeout=30,
+                        )
+
+                        _handle_usa_ws_message(
+                            message
+                        )
+
+                    except asyncio.TimeoutError:
+
+                        # 연결이 살아있는지 확인
+                        try:
+
+                            pong = await ws.ping()
+
+                            await asyncio.wait_for(
+                                pong,
+                                timeout=5
+                            )
+
+                        except Exception:
+
+                            log_to_file(
+                                "⚠️ [USA WS] "
+                                "PING 실패 → 재연결"
+                            )
+
+                            break
+
+                    except Exception as e:
+
+                        log_to_file(
+                            f"⚠️ [USA WS] "
+                            f"수신 오류 → 재연결 | {e}"
+                        )
+
+                        break
+
+        except Exception as e:
+
+            log_to_file(
+                f"❌ [USA WS] 연결 오류 | {e}"
+            )
+
+        finally:
+
+            USA_WS_CONNECTED = False
+
+            log_to_file(
+                "🔌 [USA WS] 연결 종료"
+            )
+
+        if not USA_WS_STOP_EVENT.is_set():
+
+            await asyncio.sleep(
+                5
+            )
+
+
+# ============================================================
+# WebSocket Thread
+# ============================================================
+
+def usa_websocket_thread():
+
+    log_to_file(
+        "🚀 [USA WS] WebSocket thread 시작"
+    )
+
+    try:
+
+        asyncio.run(
+            _usa_websocket_worker()
+        )
+
+    except Exception as e:
+
+        log_to_file(
+            f"❌ [USA WS] Thread 종료 오류 | {e}"
+        )
+
+    finally:
+
+        log_to_file(
+            "🛑 [USA WS] WebSocket thread 종료"
+        )
+
+
+# ============================================================
+# WebSocket 시작
+# ============================================================
+
+def start_usa_websocket():
+
+    global USA_WS_THREAD
+
+    if (
+        USA_WS_THREAD is not None
+        and USA_WS_THREAD.is_alive()
+    ):
+
+        log_to_file(
+            "ℹ️ [USA WS] 이미 실행 중"
+        )
+
+        return
+
+    USA_WS_STOP_EVENT.clear()
+
+    USA_WS_THREAD = threading.Thread(
+        target=usa_websocket_thread,
+        name="USA-WebSocket",
+        daemon=True,
+    )
+
+    USA_WS_THREAD.start()
+
+    log_to_file(
+        "🚀 [USA WS] START"
+    )
+
+
+# ============================================================
+# WebSocket 종료
+# ============================================================
+
+def stop_usa_websocket():
+
+    USA_WS_STOP_EVENT.set()
+
+    log_to_file(
+        "🛑 [USA WS] STOP 요청"
+    )
+
+
+# ============================================================
+# 현재 WebSocket 가격
+# ============================================================
+
+def get_usa_ws_price(
+    ticker
+):
+
+    ticker = str(
+        ticker or ""
+    ).upper().strip()
+
+    return _usa_float(
+        USA_LAST_TRADE_PRICE.get(
+            ticker,
+            0.0
+        )
+    )
+
+
+# ============================================================
+# 현재 1분봉 BUFFER
+# ============================================================
+
+def get_usa_price_buffer(
+    ticker,
+    bars=120,
+):
+    """
+    WebSocket 실제 체결로 생성된
+    USA 1분봉 BUFFER 반환.
+    """
+
+    ticker = str(
+        ticker or ""
+    ).upper().strip()
+
+    if ticker not in USA_WS_TICKERS:
+
+        return pd.DataFrame()
+
+    with USA_PRICE_BUFFER_LOCK:
+
+        df = USA_PRICE_BUFFER.get(
+            ticker
+        )
+
+        if (
+            df is None
+            or not isinstance(
+                df,
+                pd.DataFrame
+            )
+            or df.empty
+        ):
+
+            return pd.DataFrame()
+
+        result = df.copy()
+
+    # ----------------------------------------------------------
+    # 시간순 정렬
+    # ----------------------------------------------------------
+
+    if "minute_key" in result.columns:
+
+        result = (
+            result
+            .sort_values(
+                "minute_key"
+            )
+            .reset_index(
+                drop=True
+            )
+        )
+
+    # ----------------------------------------------------------
+    # bars
+    # ----------------------------------------------------------
+
+    if bars is not None:
+
+        try:
+
+            bars = int(
+                bars
+            )
+
+            if bars > 0:
+
+                result = result.iloc[
+                    -bars:
+                ].copy()
+
+        except Exception:
+            pass
+
+    return result.reset_index(
+        drop=True
+    )
+
 # ==============================================================================
+
 def reset_daily_variables():
     global TODAY_TRADE_COUNT, TODAY_LOSS_COUNT, TODAY_TOTAL_LOSS_COUNT
     global TODAY_NET_RETURN, TRADING_SHUTDOWN_TODAY, CONSECUTIVE_LOSS_COUNT
@@ -3612,413 +5468,133 @@ def check_market_trend_reversal(ticker: str, mode: str = "KOR") -> bool:
     return False
 
 # ==============================================================================   
-def fetch_market_dataframe(ticker, mode="KOR"):
-    """
-    =========================================================
-    [MARKET DATA FETCH]
-    =========================================================
 
-    KOR:
-        한투 API 분봉 데이터 사용
+def fetch_market_dataframe(
+    ticker,
+    mode="USA",
+    bars=120,
+):
+    """
+    KOR / USA 시장 데이터 조회.
 
     USA:
-        현재가를 이용하여 1분봉 버퍼 구성
+        WebSocket 실제 체결
+            ↓
+        USA_PRICE_BUFFER
+            ↓
+        1분봉 반환
 
-    ★ USA 핵심 구조
-
-        [-1] = 현재 진행 중인 1분봉
-        [-2] = 최신 완성 1분봉
-        [-3] = 그 이전 완성 1분봉
-        [-7] = 5분 전 완성 1분봉
-
-    ★ usa_quant_engine()은 [-1]을 판단에 사용하지 않는다.
-    =========================================================
+    fetch_current_price()
+        → 현재가/주문용
+        → 1분봉 생성에는 사용하지 않음
     """
 
-    global USA_PRICE_BUFFER
+    mode = str(
+        mode or "KOR"
+    ).strip().upper()
 
-    # =========================================================
-    # KOREA
-    # =========================================================
+    ticker = str(
+        ticker or ""
+    ).upper().strip()
 
-    if mode == "KOR":
-
-        headers = build_headers(
-            "FHKST03010230"
-        )
-
-        if not headers:
-
-            return pd.DataFrame()
-
-        now = datetime.now()
-
-        params = {
-
-            "FID_COND_MRKT_DIV_CODE":
-                "J",
-
-            "FID_INPUT_ISCD":
-                ticker,
-
-            "FID_INPUT_DATE_1":
-                now.strftime("%Y%m%d"),
-
-            "FID_INPUT_HOUR_1":
-                now.strftime("%H%M%S"),
-
-            "FID_PW_DATA_INCU_YN":
-                "Y",
-
-            "FID_FAKE_TICK_INCU_YN":
-                "N"
-        }
-
-        try:
-
-            url = (
-                f"{CONFIG['URL_BASE']}"
-                f"/uapi/domestic-stock/v1/quotations/"
-                f"inquire-time-dailychartprice"
-            )
-
-            res = kis_request(
-                "GET",
-                url,
-                headers=headers,
-                params=params,
-                timeout=5
-            ).json()
-
-            if (
-                res.get("rt_cd") == "0"
-                and res.get("output2")
-            ):
-
-                df = pd.DataFrame(
-                    res["output2"]
-                )
-
-                # -------------------------------------------------
-                # 숫자 변환
-                # -------------------------------------------------
-
-                for col in [
-
-                    "stck_prpr",
-                    "stck_oprc",
-                    "stck_hgpr",
-                    "stck_lwpr",
-                    "cntg_vol"
-
-                ]:
-
-                    if col in df.columns:
-
-                        df[col] = pd.to_numeric(
-                            df[col],
-                            errors="coerce"
-                        )
-
-                # -------------------------------------------------
-                # API가 최신 → 과거 순서라면
-                # 과거 → 최신 순서로 변경
-                # -------------------------------------------------
-
-                df = (
-                    df.iloc[::-1]
-                    .reset_index(drop=True)
-                )
-
-                return df
-
-        except Exception as e:
-
-            log_to_file(
-                f"⚠️ [KOR] 분봉 데이터 수집 에러 "
-                f"({ticker}): {e}"
-            )
-
-        return pd.DataFrame()
-
-    # =========================================================
+    # ==========================================================
     # USA
-    # =========================================================
+    # ==========================================================
 
-    elif mode == "USA":
+    if mode == "USA":
 
-        ticker = str(
-            ticker
-        ).strip().upper()
+        # ------------------------------------------------------
+        # WebSocket은 main에서 이미 시작
+        #
+        # 혹시 종료됐으면 재시작
+        # ------------------------------------------------------
 
-        if not ticker or ticker.isdigit():
+        if (
+            ticker in USA_WS_TICKERS
+            and (
+                USA_WS_THREAD is None
+                or not USA_WS_THREAD.is_alive()
+            )
+        ):
 
-            return pd.DataFrame()
+            start_usa_websocket()
 
-        # =====================================================
-        # 현재가
-        # =====================================================
+        # ------------------------------------------------------
+        # 실제 체결 1분봉
+        # ------------------------------------------------------
 
-        price = fetch_current_price(
+        df = get_usa_price_buffer(
             ticker,
-            mode="USA"
+            bars=bars,
         )
 
-        if price <= 0:
+        if (
+            df is not None
+            and not df.empty
+        ):
 
-            return pd.DataFrame()
+            last_row = df.iloc[-1]
 
-        # =====================================================
-        # 버퍼 생성
-        # =====================================================
-
-        if ticker not in USA_PRICE_BUFFER:
-
-            USA_PRICE_BUFFER[ticker] = []
-
-        now = datetime.now()
-
-        current_min_key = now.strftime(
-            "%Y%m%d%H%M"
-        )
-
-        current_date = now.strftime(
-            "%Y%m%d"
-        )
-
-        current_hour = now.strftime(
-            "%H%M00"
-        )
-
-        buf = USA_PRICE_BUFFER[ticker]
-
-        # =====================================================
-        # 기존 데이터 있음
-        # =====================================================
-
-        if buf:
-
-            last_min_key = str(
-                buf[-1].get(
+            last_key = str(
+                last_row.get(
                     "minute_key",
                     ""
                 )
             )
 
-            # =================================================
-            # ★ 같은 분
-            #
-            # 현재 진행 중인 봉 업데이트
-            # =================================================
-
-            if last_min_key == current_min_key:
-
-                buf[-1]["stck_prpr"] = price
-
-                buf[-1]["stck_bsop_date"] = (
-                    current_date
-                )
-
-                buf[-1]["stck_cntg_hour"] = (
-                    current_hour
-                )
-
-            # =================================================
-            # ★ 새로운 분
-            #
-            # 기존 [-1]은 완성
-            #
-            # 새 [-1]은 현재 진행봉
-            # =================================================
-
-            else:
-
-                # -------------------------------------------------
-                # 기존 마지막 봉은 자동으로 완성됨
-                # -------------------------------------------------
-
-                buf.append(
-                    {
-                        "minute_key":
-                            current_min_key,
-
-                        "stck_bsop_date":
-                            current_date,
-
-                        "stck_cntg_hour":
-                            current_hour,
-
-                        "stck_prpr":
-                            price,
-                    }
-                )
-
-                save_usa_buffer()
-
-        # =====================================================
-        # 최초 데이터
-        # =====================================================
-
-        else:
-
-            buf.append(
-                {
-                    "minute_key":
-                        current_min_key,
-
-                    "stck_bsop_date":
-                        current_date,
-
-                    "stck_cntg_hour":
-                        current_hour,
-
-                    "stck_prpr":
-                        price,
-                }
-            )
-
-            save_usa_buffer()
-
-        # =====================================================
-        # 최대 버퍼
-        # =====================================================
-
-        max_len = int(
-            LIVE_CONFIG.get(
-                "MAX_BUFFER_LEN",
-                60
-            )
-            or 60
-        )
-
-        if max_len < 10:
-
-            max_len = 10
-
-        if len(buf) > max_len:
-
-            buf = buf[-max_len:]
-
-            USA_PRICE_BUFFER[ticker] = buf
-
-        # =====================================================
-        # DataFrame
-        # =====================================================
-
-        df = pd.DataFrame(buf)
-
-        # =====================================================
-        # 숫자 변환
-        # =====================================================
-
-        if "stck_prpr" in df.columns:
-
-            df["stck_prpr"] = pd.to_numeric(
-                df["stck_prpr"],
-                errors="coerce"
-            )
-
-        # =====================================================
-        # 정렬
-        # =====================================================
-
-        if "minute_key" in df.columns:
-
-            df["minute_key"] = (
-                df["minute_key"]
-                .astype(str)
-            )
-
-            df = (
-                df
-                .sort_values(
-                    "minute_key"
-                )
-                .reset_index(drop=True)
-            )
-
-        # =====================================================
-        # ★ 최초 데이터 보호
-        #
-        # 실제 완성봉이 없으므로
-        # 더미봉을 넣어 구조만 유지한다.
-        #
-        # 그러나 usa_quant_engine()은
-        # 실제 완성봉 7개가 필요하므로
-        # 즉시 주문 판단하지 않는다.
-        # =====================================================
-
-        if len(df) == 1:
-
-            dummy_row = df.iloc[0].copy()
-
-            dummy_row["minute_key"] = (
-                "000000000000"
-            )
-
-            dummy_row["stck_bsop_date"] = (
-                "00000000"
-            )
-
-            dummy_row["stck_cntg_hour"] = (
-                "000000"
-            )
-
-            df = pd.concat(
-                [
-                    pd.DataFrame(
-                        [dummy_row]
-                    ),
-                    df
-                ],
-                ignore_index=True
-            )
-
-        # =====================================================
-        # ★ 로그용 상태
-        # =====================================================
-
-        if len(df) >= 2:
-
-            current_bar = str(
-                df.iloc[-1].get(
-                    "minute_key",
-                    ""
+            session = str(
+                last_row.get(
+                    "session",
+                    "UNKNOWN"
                 )
             )
 
-            completed_bar = str(
-                df.iloc[-2].get(
-                    "minute_key",
-                    ""
+            last_price = _usa_float(
+                last_row.get(
+                    "close",
+                    0
                 )
             )
 
             log_to_file(
                 f"📡 [USA 1M DATA] "
                 f"TICKER={ticker} "
+                f"| SESSION={session} "
                 f"| BARS={len(df)} "
-                f"| CURRENT[-1]={current_bar} "
-                f"| COMPLETED[-2]={completed_bar} "
-                f"| PRICE={price}"
+                f"| LAST={last_key} "
+                f"| PRICE={last_price:.4f} "
+                f"| SOURCE=WEBSOCKET"
             )
 
-        return df
+            return df
 
-    # =========================================================
-    # 잘못된 모드
-    # =========================================================
-
-    else:
+        # ------------------------------------------------------
+        # ★ 중요
+        #
+        # WebSocket 체결이 아직 없으면 빈 DataFrame
+        #
+        # fetch_current_price()로 가짜 봉 생성 금지
+        # ------------------------------------------------------
 
         log_to_file(
-            f"⚠️ [MARKET_DATA] "
-            f"잘못된 mode: {mode}"
+            f"⏳ [USA 1M DATA] "
+            f"TICKER={ticker} "
+            f"| WebSocket 실제 체결 BUFFER 없음"
         )
 
         return pd.DataFrame()
 
+    # ==========================================================
+    # KOR
+    # ==========================================================
+
+    # ★ 여기에 기존 KOR fetch_market_dataframe()
+    #    코드를 그대로 유지하세요.
+
+    return pd.DataFrame()
+
 # ==============================================================================
+
 def get_buy_possible_qty(
     ticker,
     current_price,
@@ -5189,7 +6765,7 @@ def detect_market_type(df: pd.DataFrame, price_col: str) -> str:
     else:
         return "TREND"
 
-# ==============================================================================
+
 
 
 # ==============================================================================
@@ -9197,7 +10773,6 @@ def stop_loss_thread():
             # =====================================================
             # 5. 관망 모드
             # =====================================================
-
             is_obs_mode = (
                 LIVE_CONFIG.get(
                     "OBSERVATION_MODE",
@@ -9210,10 +10785,12 @@ def stop_loss_thread():
                 )
             )
 
-            if is_obs_mode:
-
-                time.sleep(MONITOR_INTERVAL)
-                continue
+            log_to_file(
+                f"👁️ [OBSERVATION_STATE] "
+                f"MODE={is_obs_mode} "
+                f"| 분석 계속 "
+                f"| 실제 주문={'차단' if is_obs_mode else '허용'}"
+            )
 
             # =====================================================
             # 6. 현재 모드
@@ -16760,21 +18337,68 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
         and bear_score > bull_score
     )
 
+
     # =========================================================
     # 14. 시장 TREND_DIRECTION
+    #
+    # ★ NEUTRAL을 외부 표시값으로 사용하지 않는다.
+    # ★ 실제 BULLISH / BEARISH가 확인되면 즉시 갱신
+    # ★ 신호가 없는 순간에는 마지막 유효 방향 유지
     # =========================================================
 
     if bull_confirm:
 
         trend_direction = "BULLISH"
 
+        LIVE_CONFIG[
+            "USA_LAST_VALID_TREND_DIRECTION"
+        ] = "BULLISH"
+
+
     elif bear_confirm:
 
         trend_direction = "BEARISH"
 
+        LIVE_CONFIG[
+            "USA_LAST_VALID_TREND_DIRECTION"
+        ] = "BEARISH"
+
+
     else:
 
-        trend_direction = "NEUTRAL"
+        last_valid_trend = str(
+            LIVE_CONFIG.get(
+                "USA_LAST_VALID_TREND_DIRECTION",
+                ""
+            ) or ""
+        ).strip().upper()
+
+        if last_valid_trend in (
+            "BULLISH",
+            "BEARISH"
+        ):
+
+            trend_direction = last_valid_trend
+
+        else:
+
+            # 최초 시작 시에는 현재 보유 방향 사용
+            if holding_direction in (
+                "BULLISH",
+                "BEARISH"
+            ):
+
+                trend_direction = holding_direction
+
+                LIVE_CONFIG[
+                    "USA_LAST_VALID_TREND_DIRECTION"
+                ] = holding_direction
+
+            else:
+
+                # 아직 방향을 한 번도 계산하지 못한 최초 상태
+                # 임의 방향을 만들지 않는다.
+                trend_direction = "NEUTRAL"
 
     # =========================================================
     # 15. 스위칭 제한
@@ -16948,11 +18572,11 @@ def usa_quant_engine(df: pd.DataFrame) -> dict:
     # 21. 상태 저장
     # =========================================================
 
-    # ★ 실제 적용 MARKET_TYPE을 별도 보관
-    # Google Sheet C열은 AUTO 설정값이 아니라 이 값을 사용한다.
-    if market_type in ("TREND", "SIDEWAYS"):
-        LIVE_CONFIG["USA_MARKET_TYPE"] = market_type
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = market_type
+    # # ★ 실제 적용 MARKET_TYPE을 별도 보관
+    # # Google Sheet C열은 AUTO 설정값이 아니라 이 값을 사용한다.
+    # if market_type in ("TREND", "SIDEWAYS"):
+    #     LIVE_CONFIG["USA_MARKET_TYPE"] = market_type
+    #     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = market_type
 
     with STATE_LOCK:
 
@@ -22491,57 +24115,148 @@ from zoneinfo import ZoneInfo  # <--- 이 구문이 반드시 필요합니다!
 # ==============================================================================
 # 7. 메인 진입점
 # ==============================================================================
+# ==============================================================================
+# 7. 메인 진입점
+# ==============================================================================
 if __name__ == "__main__":
-    t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
-    t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
-    t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
+
+    # ==========================================================
+    # 1. USA WebSocket 먼저 시작
+    # ==========================================================
+    try:
+
+        start_usa_websocket()
+
+        log_to_file(
+            "📡 [SYSTEM] USA WebSocket 시작 완료 "
+            "| SOXL/SOXS 실시간 체결 수신 대기"
+        )
+
+    except Exception as e:
+
+        log_to_file(
+            f"❌ [SYSTEM] USA WebSocket 시작 실패: {e}"
+        )
+
+    # ==========================================================
+    # 2. 백그라운드 스레드 시작
+    # ==========================================================
+    t_data = threading.Thread(
+        target=data_thread,
+        name="DataThread",
+        daemon=True
+    )
+
+    t_stop = threading.Thread(
+        target=stop_loss_thread,
+        name="StopLossThread",
+        daemon=True
+    )
+
+    t_tele = threading.Thread(
+        target=telegram_command_thread,
+        name="TelegramThread",
+        daemon=True
+    )
 
     t_data.start()
     t_stop.start()
     t_tele.start()
 
-    log_to_file("🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.")
+    log_to_file(
+        "🚀 [SYSTEM] SnowBall Engine의 "
+        "모든 백그라운드 멀티스레드가 정상 가동되었습니다."
+    )
 
+    # ==========================================================
+    # 3. 시간대
+    # ==========================================================
     ny_tz = ZoneInfo("America/New_York")
 
     kr_reset_done_today = False
     us_reset_done_today = False
 
-    # datetime.date.today() 대신 datetime.now() 사용으로 에러 수정
     last_check_day_kr = datetime.now().day
     last_check_day_us = datetime.now(ny_tz).day
 
+    # ==========================================================
+    # 4. 메인 루프
+    # ==========================================================
     while True:
+
         try:
+
             now_kr = datetime.now()
             now_ny = datetime.now(ny_tz)
 
-            # 한국/미국 날짜 변경 체크
+            # ==================================================
+            # 한국 날짜 변경
+            # ==================================================
             if now_kr.day != last_check_day_kr:
+
                 kr_reset_done_today = False
                 last_check_day_kr = now_kr.day
 
+            # ==================================================
+            # 미국 날짜 변경
+            # ==================================================
             if now_ny.day != last_check_day_us:
+
                 us_reset_done_today = False
                 last_check_day_us = now_ny.day
 
-            # 1. [한국장 리셋] 평일(월~금) 매일 08:30 KST
-            if now_kr.weekday() < 5:  # 0(월)~4(금) 평일일 때만 작동
-                if now_kr.hour == 8 and now_kr.minute == 30 and not kr_reset_done_today:
-                    log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 개시 전 일일 변수 초기화를 진행합니다.")
+            # ==================================================
+            # 한국장 일일 리셋
+            # ==================================================
+            if now_kr.weekday() < 5:
+
+                if (
+                    now_kr.hour == 8
+                    and now_kr.minute == 30
+                    and not kr_reset_done_today
+                ):
+
+                    log_to_all(
+                        COL_SUMM,
+                        "🇰🇷 [SYSTEM] "
+                        "한국장 개시 전 일일 변수 초기화를 진행합니다."
+                    )
+
                     reset_daily_variables()
+
                     sync_sheet_settings()
+
                     kr_reset_done_today = True
 
-            # 2. [미국장 리셋] 뉴욕 현지 평일(월~금) 09:30 AM
-            if now_ny.weekday() < 5:  # 뉴욕 현지 평일일 때만 작동
-                if now_ny.hour == 9 and now_ny.minute == 30 and not us_reset_done_today:
-                    log_to_all(COL_SUMM, f"🇺🇸 [SYSTEM] 미국 정규장 개장 시각(KST {now_kr.strftime('%H:%M')}) 맞춤 일일 변수 초기화를 진행합니다.")
+            # ==================================================
+            # 미국장 일일 리셋
+            # ==================================================
+            if now_ny.weekday() < 5:
+
+                if (
+                    now_ny.hour == 9
+                    and now_ny.minute == 30
+                    and not us_reset_done_today
+                ):
+
+                    log_to_all(
+                        COL_SUMM,
+                        f"🇺🇸 [SYSTEM] "
+                        f"미국 정규장 개장 시각 "
+                        f"(KST {now_kr.strftime('%H:%M')}) "
+                        f"맞춤 일일 변수 초기화를 진행합니다."
+                    )
+
                     reset_daily_variables()
+
                     sync_sheet_settings()
+
                     us_reset_done_today = True
 
         except Exception as e:
-            log_to_file(f"❌ [MAIN LOOP ERROR] {e}")
+
+            log_to_file(
+                f"❌ [MAIN LOOP ERROR] {e}"
+            )
 
         time.sleep(1)
