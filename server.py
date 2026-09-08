@@ -3,10 +3,10 @@
 server.py - KOR / USA Unified Trading System
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
-VERSION: 9.3.26
+VERSION: 9.5.5
 """
 
-VERSION = "9.3.26"
+VERSION = "9.8.12-chatGPT"
 
 # ==============================================================================
 # 1. Imports
@@ -141,8 +141,18 @@ LIVE_CONFIG = {
     "SUPER_TREND_ATR_LOOKBACK": 20,
     "SIGNAL_CONFIRM_COUNT": 2,         # Supertrend: 서로 다른 1분봉 확인
     "SUPER_TREND_MIN_FLIP_USA": 0.25,  # USA 1봉 절대값 미만이면 전환 무시
-    "SUPER_TREND_MIN_FLIP_KOR": 0.15,  # 국장 1봉 절대값 미만이면 전환 무시
+    "SUPER_TREND_MIN_FLIP_KOR": 0.20,  # 국장 정규 1봉 필터
+    "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.25,  # 국장 시초 09:00~09:20
+    "SIGNAL_CONFIRM_KOR_OPEN": 3,      # 국장 시초 확인 봉수
     "SUPER_TREND_COOLDOWN_SEC": 900,   # 확정 후 15분 재전환 금지
+    # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
+    "EARLY_BEARISH_ENABLED": True,
+    "EARLY_BEARISH_DROP_1M": 0.18,      # 1분 하락폭(%)
+    "EARLY_BEARISH_DROP_5M": 0.30,      # 5분 하락폭(%)
+    "EARLY_BEARISH_PEAK_LOOKBACK": 10,  # 최근 고점 탐색 봉수
+    "EARLY_BEARISH_PEAK_DROP": 0.35,    # 최근 고점 대비 하락폭(%)
+    "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
+    "EARLY_BEARISH_CONFIRM_COUNT": 2,   # 서로 다른 1분 완성봉 확인
     "SCALPER_CONFIRM_COUNT": 2,        # 국장 스캘퍼: 서로 다른 1분봉 확인 횟수
     "SCALPER_5M_ESCAPE_BARS": 2,       # 5분 수익률이 N봉 연속 음수/양수면 탈출
     "SWITCH_UP_PERCENT": 0.30,
@@ -152,6 +162,15 @@ LIVE_CONFIG = {
     "RAPID_RISE_PERCENT_KOR": 0.30,
     "MIN_TREND_PERCENT": 0.10,         # 국장 스캘퍼
     "MIN_TREND_PERCENT_USA": 0.15,
+    # KAIROS식 AUTO 지지/저항 보조
+    "AUTO_SR_ENABLED": True,
+    "AUTO_SR_LOOKBACK": 80,
+    "AUTO_SR_SWING": 2,
+    "AUTO_SR_MIN_TOUCHES": 2,
+    "AUTO_SR_TOLERANCE_ATR": 0.45,
+    "AUTO_SR_TOLERANCE_PCT": 0.0006,
+    "AUTO_SR_BREAK_PCT": 0.08,
+    "AUTO_SR_BLOCK_PCT": 0.12,
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
     "OBSERVATION_MODE": True,          # 전역 OBSERVATION_MODE 와 동기화
@@ -165,7 +184,9 @@ BALANCE_CACHE = {
 
 # 장전 알림 플래그
 KOR_NOTIFY_DONE = False
-USA_NOTIFY_DONE = False
+USA_EARLY_NOTIFY_DONE = False
+USA_OPEN_NOTIFY_DONE = False
+
 
 spreadsheet = None
 
@@ -238,6 +259,37 @@ def load_config():
 
 CONFIG = load_config()
 
+try:
+    from google import genai
+    from google.genai import types as genai_types
+    _GENAI_OK = True
+except Exception:
+    genai = None
+    genai_types = None
+    _GENAI_OK = False
+
+GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
+GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
+# Gemini 모델은 config.json/구글시트의 오래된 값을 그대로 신뢰하지 않는다.
+# 현재 안정적으로 사용 가능한 3.x Flash를 우선 사용하고, 호출 실패 시 자동 fallback한다.
+GEMINI_MODEL = str(CONFIG.get("GEMINI_MODEL") or "gemini-3.7-flash").strip()
+GEMINI_MODEL = GEMINI_MODEL.replace("models/", "").strip()
+if GEMINI_MODEL.lower() in {
+    "gemini-2.0-flash", "gemini-2.0-flash-001",
+    "gemini-2.5-flash", "gemini-2.5-flash-preview-05-20",
+    "gemini-2.5-flash-preview-09-2025",
+}:
+    GEMINI_MODEL = "gemini-3.7-flash"
+
+GEMINI_MODEL_FALLBACKS = [
+    GEMINI_MODEL,
+    "gemini-3.7-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+]
+# 중복 제거
+GEMINI_MODEL_FALLBACKS = list(dict.fromkeys(GEMINI_MODEL_FALLBACKS))
+
 
 def log_to_file(msg):
     """1) 시스템 로그: 파일 + 콘솔. 매 루프/상세는 여기만."""
@@ -245,6 +297,12 @@ def log_to_file(msg):
     with open(LOG_FILE, "a", encoding="utf-8") as f:
         f.write(f"[{ts}] {msg}\n")
     print(f"[{threading.current_thread().name}] [{ts}] {msg}")
+
+
+if GEMINI_ENABLED and GEMINI_API_KEY and _GENAI_OK:
+    log_to_file(f"🧠 [GEMINI] 로드 MODEL={GEMINI_MODEL}")
+else:
+    log_to_file("⚠️ [GEMINI] 키/모듈 없음 → 장전 AI 생략")
 
 
 def send_telegram_message(msg):
@@ -596,6 +654,30 @@ def log_to_sheet_col(col, trade_log_text):
 
     threading.Thread(target=_worker, args=(now_str, c_idx, trade_log_text), daemon=True).start()
     return True
+
+
+def log_boot_to_sheet():
+    """TRADING 2행에 빈 줄 넣은 뒤 BOOT를 그 위에 기록 (이전 세션과 한 칸 띄움)."""
+    def _worker():
+        try:
+            client = get_gspread_client()
+            if not client:
+                return
+            sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
+            width = max(len(sheet.row_values(2) or []), 16)
+            sheet.insert_row([""] * width, 2, value_input_option="USER_ENTERED")
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            boot_row = [""] * width
+            boot_row[0] = now_str
+            boot_row[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+            boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "SIDEWAYS")
+            boot_row[15] = f"🚀 [BOOT] {VERSION}"
+            sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
+        except Exception as err:
+            log_to_file(f"❌ [TRADING_SHEET] BOOT 저장 에러: {err}")
+
+    log_to_file(f"🚀 [BOOT] {VERSION}")
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 # ==============================================================================
@@ -1166,7 +1248,7 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             "ORD_UNPR": str(int(current_price)),
             "ORD_DVSN": "01",
             "CMA_EVLU_AMT_ICLD_YN": "N",
-            "OVRS_ICLD_YN": "N",
+            "OVRS_ICLD_YN": "Y",
         }
     elif mode == "USA":
         tr_id = "VTTS3007R" if "openapivts" in CONFIG.get("URL_BASE", "") else "TTTS3007R"
@@ -1199,7 +1281,10 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             original_qty = int(float(out.get("nrcvb_buy_qty") or 0))
             reserve_qty = int(reserve_cash // current_price) if reserve_cash > 0 else 0
             final_qty = max(0, original_qty - reserve_qty)
-            log_to_file(f"📊 [ORDER_QTY][KOR] {ticker} nrcvb={original_qty}, reserve={reserve_qty}, final={final_qty}")
+            log_to_file(
+                f"📊 [ORDER_QTY][KOR] {ticker} nrcvb={original_qty}, "
+                f"OVRS_ICLD=Y(외화포함), reserve={reserve_qty}, final={final_qty}"
+            )
             return final_qty
 
         # USA
@@ -1518,6 +1603,230 @@ def resolve_engine_type(market_mode: str) -> str:
     if forced == "SCALPER":
         return "SCALPER"
     return "SUPERTREND"
+
+
+
+
+# ==============================================================================
+# AUTO SUPPORT / RESISTANCE ENGINE
+# KAIROS AUTO와 유사한 방식으로 1분봉의 Swing High/Low를 이용해
+# 수평 지지/저항 + 대각 추세선 후보를 자동 탐색한다.
+# ※ KAIROS 내부 알고리즘을 복제한 것이 아니라, 실시간 자동매매용으로 단순화한 구현.
+# ==============================================================================
+def detect_auto_support_resistance(df: pd.DataFrame, price_col: str = None) -> dict:
+    """
+    자동 지지/저항 탐색.
+
+    반환값:
+      support          : 현재가 아래 가장 가까운 유효 지지 가격
+      resistance       : 현재가 위 가장 가까운 유효 저항 가격
+      support_score    : 지지 강도 0~100
+      resistance_score : 저항 강도 0~100
+      support_type     : HORIZONTAL / TRENDLINE / NONE
+      resistance_type  : HORIZONTAL / TRENDLINE / NONE
+      support_break    : 현재 종가가 지지를 명확히 이탈했는지
+      resistance_break : 현재 종가가 저항을 명확히 돌파했는지
+      support_rebound  : 최근 지지선에서 반등했는지
+      resistance_reject: 최근 저항선에서 눌렸는지
+    """
+    result = {
+        "support": None,
+        "resistance": None,
+        "support_score": 0.0,
+        "resistance_score": 0.0,
+        "support_type": "NONE",
+        "resistance_type": "NONE",
+        "support_touches": 0,
+        "resistance_touches": 0,
+        "support_break": False,
+        "resistance_break": False,
+        "support_rebound": False,
+        "resistance_reject": False,
+        "support_distance_pct": None,
+        "resistance_distance_pct": None,
+        "auto_sr_state": "NONE",
+    }
+
+    try:
+        if df is None or len(df) < 20:
+            return result
+
+        if price_col is None:
+            price_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
+        if not price_col:
+            return result
+
+        c = pd.to_numeric(df[price_col], errors="coerce")
+        h_col = next((x for x in ["stck_hgpr", "high"] if x in df.columns), None)
+        l_col = next((x for x in ["stck_lwpr", "low"] if x in df.columns), None)
+        h = pd.to_numeric(df[h_col], errors="coerce") if h_col else c
+        l = pd.to_numeric(df[l_col], errors="coerce") if l_col else c
+        work = pd.DataFrame({"c": c, "h": h, "l": l}).dropna()
+        lookback = max(30, int(LIVE_CONFIG.get("AUTO_SR_LOOKBACK", 80) or 80))
+        work = work.tail(lookback).reset_index(drop=True)
+        if len(work) < 20:
+            return result
+
+        cur = float(work["c"].iloc[-1])
+        if cur <= 0:
+            return result
+
+        # ATR 기반 허용오차. ATR을 못 구하면 가격의 0.06%를 사용.
+        prev_c = work["c"].shift(1)
+        tr = pd.concat([
+            (work["h"] - work["l"]).abs(),
+            (work["h"] - prev_c).abs(),
+            (work["l"] - prev_c).abs(),
+        ], axis=1).max(axis=1)
+        atr = float(tr.ewm(span=14, adjust=False).mean().iloc[-1])
+        tolerance = max(atr * float(LIVE_CONFIG.get("AUTO_SR_TOLERANCE_ATR", 0.45) or 0.45),
+                        cur * float(LIVE_CONFIG.get("AUTO_SR_TOLERANCE_PCT", 0.0006) or 0.0006))
+        tolerance = max(tolerance, 5.0)
+
+        swing_n = max(2, int(LIVE_CONFIG.get("AUTO_SR_SWING", 2) or 2))
+        highs = []
+        lows = []
+        for i in range(swing_n, len(work) - swing_n):
+            hi = float(work["h"].iloc[i])
+            lo = float(work["l"].iloc[i])
+            if hi >= float(work["h"].iloc[i-swing_n:i+swing_n+1].max()):
+                highs.append((i, hi))
+            if lo <= float(work["l"].iloc[i-swing_n:i+swing_n+1].min()):
+                lows.append((i, lo))
+
+        min_touches = max(2, int(LIVE_CONFIG.get("AUTO_SR_MIN_TOUCHES", 2) or 2))
+        candidates = {"support": [], "resistance": []}
+
+        # 수평선 후보: 최근 swing 가격을 중심으로 같은 가격대가 반복되는지 확인.
+        for kind, pivots in (("support", lows), ("resistance", highs)):
+            for idx, level in pivots:
+                if kind == "support" and level > cur + tolerance:
+                    continue
+                if kind == "resistance" and level < cur - tolerance:
+                    continue
+                touches = 0
+                violations = 0
+                recency = 0.0
+                for j, px in pivots:
+                    if abs(px - level) <= tolerance * 1.25:
+                        touches += 1
+                        recency = max(recency, (j + 1) / len(work))
+                if kind == "support":
+                    for px in work["c"].iloc[idx+1:].tolist():
+                        if px < level - tolerance:
+                            violations += 1
+                else:
+                    for px in work["c"].iloc[idx+1:].tolist():
+                        if px > level + tolerance:
+                            violations += 1
+                if touches >= min_touches:
+                    score = touches * 18.0 + recency * 20.0 - min(violations * 5.0, 30.0)
+                    candidates[kind].append({"level": level, "score": score, "touches": touches, "type": "HORIZONTAL"})
+
+        # 대각 추세선 후보: 두 swing point를 연결하고 다른 swing들이 선 근처에 닿는지 평가.
+        max_pairs = 120
+        for kind, pivots in (("support", lows), ("resistance", highs)):
+            pairs = []
+            for a in range(len(pivots)):
+                for b in range(a + 1, len(pivots)):
+                    i1, p1 = pivots[a]
+                    i2, p2 = pivots[b]
+                    if i2 <= i1:
+                        continue
+                    slope = (p2 - p1) / (i2 - i1)
+                    # 너무 수직에 가까운 비정상 선 제거
+                    if abs(slope) > cur * 0.015:
+                        continue
+                    level_now = p2 + slope * (len(work) - 1 - i2)
+                    if kind == "support" and level_now > cur + tolerance:
+                        continue
+                    if kind == "resistance" and level_now < cur - tolerance:
+                        continue
+
+                    touches = 0
+                    violations = 0
+                    for j, px in enumerate((work["l"] if kind == "support" else work["h"]).tolist()):
+                        if j < i1:
+                            continue
+                        line = p1 + slope * (j - i1)
+                        if abs(px - line) <= tolerance * 1.35:
+                            touches += 1
+                        if kind == "support" and px < line - tolerance * 1.5:
+                            violations += 1
+                        if kind == "resistance" and px > line + tolerance * 1.5:
+                            violations += 1
+
+                    if touches >= min_touches:
+                        recency = i2 / len(work)
+                        slope_pct = (slope / cur) * 100.0
+                        score = touches * 20.0 + recency * 18.0 - min(violations * 6.0, 36.0)
+                        score += min(abs(slope_pct) * 8.0, 12.0)
+                        pairs.append({
+                            "level": level_now,
+                            "score": score,
+                            "touches": touches,
+                            "type": "TRENDLINE",
+                        })
+            if pairs:
+                candidates[kind].extend(sorted(pairs, key=lambda x: x["score"], reverse=True)[:max_pairs])
+
+        for kind in ("support", "resistance"):
+            valid = []
+            for x in candidates[kind]:
+                level = float(x["level"])
+                if kind == "support" and level <= cur + tolerance * 2.0:
+                    valid.append(x)
+                elif kind == "resistance" and level >= cur - tolerance * 2.0:
+                    valid.append(x)
+            if not valid:
+                continue
+            # 가까운 선을 우선하되, 강도 차이가 큰 경우 강한 선을 선택
+            valid.sort(key=lambda x: (abs(x["level"] - cur), -x["score"]))
+            nearest = valid[0]
+            strong = max(valid, key=lambda x: x["score"])
+            if strong["score"] >= nearest["score"] * 1.25 and abs(strong["level"] - cur) <= abs(nearest["level"] - cur) * 2.0 + tolerance:
+                chosen = strong
+            else:
+                chosen = nearest
+            result[kind] = float(chosen["level"])
+            result[kind + "_score"] = min(100.0, float(chosen["score"]))
+            result[kind + "_touches"] = int(chosen["touches"])
+            result[kind + "_type"] = chosen["type"]
+
+        if result["support"] is not None:
+            result["support_distance_pct"] = ((cur - result["support"]) / cur) * 100.0
+        if result["resistance"] is not None:
+            result["resistance_distance_pct"] = ((result["resistance"] - cur) / cur) * 100.0
+
+        break_pct = float(LIVE_CONFIG.get("AUTO_SR_BREAK_PCT", 0.08) or 0.08)
+        if result["support"] is not None:
+            result["support_break"] = cur < result["support"] * (1.0 - break_pct / 100.0)
+        if result["resistance"] is not None:
+            result["resistance_break"] = cur > result["resistance"] * (1.0 + break_pct / 100.0)
+
+        # 최근 3봉이 지지/저항에 닿은 뒤 방향을 돌렸는지 확인
+        recent = work.tail(3)
+        if result["support"] is not None:
+            touched = bool((recent["l"] <= result["support"] + tolerance).any())
+            result["support_rebound"] = touched and float(recent["c"].iloc[-1]) > float(recent["c"].iloc[0])
+        if result["resistance"] is not None:
+            touched = bool((recent["h"] >= result["resistance"] - tolerance).any())
+            result["resistance_reject"] = touched and float(recent["c"].iloc[-1]) < float(recent["c"].iloc[0])
+
+        if result["resistance_break"]:
+            result["auto_sr_state"] = "RESISTANCE_BREAK"
+        elif result["support_break"]:
+            result["auto_sr_state"] = "SUPPORT_BREAK"
+        elif result["support_rebound"]:
+            result["auto_sr_state"] = "SUPPORT_REBOUND"
+        elif result["resistance_reject"]:
+            result["auto_sr_state"] = "RESISTANCE_REJECT"
+        elif result["support"] is not None or result["resistance"] is not None:
+            result["auto_sr_state"] = "LEVEL_FOUND"
+
+        return result
+    except Exception:
+        return result
 
 
 def check_trendline_and_break(df: pd.DataFrame, price_col: str) -> str:
@@ -1942,8 +2251,8 @@ def master_quant_engine_scalper(df: pd.DataFrame) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """
-    [MAIN] Supertrend 기반 스위칭 엔진
+    """[MAIN] Supertrend 기반 스위칭 엔진
+
     BULLISH = 레버리지 / BEARISH = 인버스 / NEUTRAL = 유지
 
     ENGINE_TYPE:
@@ -1956,13 +2265,21 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         return master_quant_engine_scalper(df)
 
     if df is None or len(df) < 2:
-        return {"MARKET_STATE": "SUPERTREND", "TREND_DIRECTION": "NEUTRAL", "REASON": "⚠️ 데이터 부족"}
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ 데이터 부족",
+        }
 
     df = drop_forming_bar(df)
 
     price_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
     if not price_col:
-        return {"MARKET_STATE": "SUPERTREND", "TREND_DIRECTION": "NEUTRAL", "REASON": "⚠️ 종가 컬럼 없음"}
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ 종가 컬럼 없음",
+        }
 
     closes = pd.to_numeric(df[price_col], errors="coerce").dropna()
     period = int(LIVE_CONFIG.get("SUPER_TREND_PERIOD", 10))
@@ -1972,17 +2289,28 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         return {
             "MARKET_STATE": "SUPERTREND",
             "TREND_DIRECTION": LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"),
-            "REASON": f"⚠️ Supertrend 데이터 부족 (필요: {period + 2}봉, 현재: {len(closes)}봉)",
+            "REASON": (
+                f"⚠️ Supertrend 데이터 부족 (필요: {period + 2}봉, 현재:"
+                f" {len(closes)}봉)"
+            ),
         }
 
     market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper()
     now = datetime.now()
-    is_market_opening = market_mode == "KOR" and now.hour == 9 and now.minute < 5
-    prev_signal = "NEUTRAL" if is_market_opening else LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+    is_market_opening = (
+        market_mode == "KOR" and now.hour == 9 and now.minute < 5
+    )
+    prev_signal = (
+        "NEUTRAL"
+        if is_market_opening
+        else LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+    )
     if prev_signal not in ["BULLISH", "BEARISH", "NEUTRAL"]:
         prev_signal = "NEUTRAL"
 
-    st_line, trend = calculate_supertrend(df, period=period, multiplier=multiplier)
+    st_line, trend = calculate_supertrend(
+        df, period=period, multiplier=multiplier
+    )
     if st_line is None or trend is None:
         return {
             "MARKET_STATE": "SUPERTREND",
@@ -1995,9 +2323,80 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     change_1m = ((c_now - c_prev) / c_prev) * 100.0 if c_prev != 0 else 0.0
 
     curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
-    prev_trend = int(trend.iloc[-2]) if len(trend) >= 2 and pd.notna(trend.iloc[-2]) else curr_trend
+    prev_trend = (
+        int(trend.iloc[-2])
+        if len(trend) >= 2 and pd.notna(trend.iloc[-2])
+        else curr_trend
+    )
     st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
     st_gap = c_now - st_val
+
+    # ★ EARLY BEARISH: Supertrend가 아직 BULLISH여도 단기 하락이 명확하면
+    # 먼저 BEARISH 후보로 잡는다. 최종 확정은 2개의 완성봉 확인을 거친다.
+    early_bearish = False
+    early_bearish_reason = ""
+    if (
+        bool(LIVE_CONFIG.get("EARLY_BEARISH_ENABLED", True))
+        and market_mode == "KOR"
+        and prev_signal == "BULLISH"
+        and curr_trend == 1
+        and len(closes) >= 6
+    ):
+        drop_1m_th = abs(
+            float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_1M", 0.18) or 0.18)
+        )
+        drop_5m_th = abs(
+            float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_5M", 0.30) or 0.30)
+        )
+        peak_lb = max(
+            3, int(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_LOOKBACK", 10) or 10)
+        )
+        peak_drop_th = abs(
+            float(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_DROP", 0.35) or 0.35)
+        )
+
+        c5 = float(closes.iloc[-6])
+        change_5m = ((c_now - c5) / c5) * 100.0 if c5 != 0 else 0.0
+        if "stck_hgpr" in df.columns:
+            highs = pd.to_numeric(df["stck_hgpr"], errors="coerce").dropna()
+        elif "high" in df.columns:
+            highs = pd.to_numeric(df["high"], errors="coerce").dropna()
+        else:
+            highs = closes
+        recent_peak = (
+            float(highs.tail(min(len(highs), peak_lb)).max())
+            if len(highs)
+            else c_now
+        )
+        peak_drop = (
+            ((c_now - recent_peak) / recent_peak) * 100.0
+            if recent_peak != 0
+            else 0.0
+        )
+
+        ma5_now = float(closes.tail(5).mean())
+        ma5_prev = float(closes.iloc[-6:-1].mean())
+        ma5_down = ma5_now < ma5_prev
+        below_ma5 = c_now < ma5_now
+
+        cond_fast = change_1m <= -drop_1m_th and change_5m <= -drop_5m_th
+        cond_peak = peak_drop <= -peak_drop_th and ma5_down
+        cond_ma = (
+            bool(LIVE_CONFIG.get("EARLY_BEARISH_MA_CONFIRM", True))
+            and change_1m <= -drop_1m_th
+            and below_ma5
+            and ma5_down
+        )
+        if cond_fast or cond_peak or cond_ma:
+            early_bearish = True
+            reasons = []
+            if cond_fast:
+                reasons.append(f"1분 {change_1m:+.3f}%/5분 {change_5m:+.3f}%")
+            if cond_peak:
+                reasons.append(f"고점대비 {peak_drop:+.3f}%")
+            if cond_ma:
+                reasons.append("MA5 하향/가격<MA5")
+            early_bearish_reason = " | ".join(reasons)
 
     if curr_trend == 1:
         raw_signal = "BULLISH"
@@ -2005,6 +2404,9 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         raw_signal = "BEARISH"
     else:
         raw_signal = prev_signal
+
+    if early_bearish:
+        raw_signal = "BEARISH"
 
     if curr_trend != prev_trend:
         if curr_trend == 1:
@@ -2017,6 +2419,59 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         else:
             raw_reason = f"🛡️ [ST 하락유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
 
+    if early_bearish:
+        raw_reason = (
+            f"⚠️ [EARLY BEARISH] {early_bearish_reason} → Supertrend보다 선행"
+            " 하락감지"
+        )
+
+    # ★ AUTO-SR 계산
+    auto_sr = {}
+    if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
+        try:
+            auto_sr = (
+                detect_auto_support_resistance(df, price_col=price_col) or {}
+            )
+            if not isinstance(auto_sr, dict):
+                auto_sr = {}
+        except Exception as e:
+            auto_sr = {}
+            log_to_file(f"⚠️ [AUTO-SR] 계산 실패 → 기본 추세 로직 유지: {e}")
+
+    # ★ AUTO-SR 전환 필터 (수정됨: Supertrend 자체 하락전환(curr_trend == -1)일 때는 지지선 필터로 하락을 막지 않음)
+    auto_sr_block = float(LIVE_CONFIG.get("AUTO_SR_BLOCK_PCT", 0.12) or 0.12)
+    if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
+        if (
+            raw_signal == "BULLISH"
+            and prev_signal == "BEARISH"
+            and auto_sr.get("resistance") is not None
+            and auto_sr.get("resistance_distance_pct") is not None
+            and float(auto_sr["resistance_distance_pct"]) <= auto_sr_block
+            and not auto_sr.get("resistance_break", False)
+        ):
+            raw_signal = prev_signal
+            raw_reason = (
+                f"⛔ AUTO 저항선 {float(auto_sr['resistance']):.2f} (거리"
+                f" {float(auto_sr['resistance_distance_pct']):.3f}%) 앞 →"
+                f" 상승전환 대기 | {raw_reason}"
+            )
+        elif (
+            raw_signal == "BEARISH"
+            and prev_signal == "BULLISH"
+            and curr_trend != -1  # ★ Supertrend 자체가 하락(-1)인 경우에는 지지선 블로킹을 적용하지 않음
+            and not early_bearish
+            and auto_sr.get("support") is not None
+            and auto_sr.get("support_distance_pct") is not None
+            and float(auto_sr["support_distance_pct"]) <= auto_sr_block
+            and not auto_sr.get("support_break", False)
+        ):
+            raw_signal = prev_signal
+            raw_reason = (
+                f"⛔ AUTO 지지선 {float(auto_sr['support']):.2f} (거리"
+                f" {float(auto_sr['support_distance_pct']):.3f}%) 위 →"
+                f" 하락전환 대기 | {raw_reason}"
+            )
+
     if "stck_cntg_hour" in df.columns:
         bar_key = str(df["stck_cntg_hour"].iloc[-1])
     elif "minute_key" in df.columns:
@@ -2024,28 +2479,62 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     else:
         bar_key = now.strftime("%Y%m%d%H%M")
 
-    min_flip = float(
-        LIVE_CONFIG.get(
-            "SUPER_TREND_MIN_FLIP_USA" if market_mode == "USA" else "SUPER_TREND_MIN_FLIP_KOR",
-            0.25 if market_mode == "USA" else 0.15,
+    kor_open = market_mode == "KOR" and now.hour == 9 and now.minute < 20
+    if market_mode == "USA":
+        min_flip = float(
+            LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.25) or 0.25
         )
-        or 0.0
-    )
+    elif kor_open:
+        min_flip = float(
+            LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR_OPEN", 0.25) or 0.25
+        )
+    else:
+        min_flip = float(
+            LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.20) or 0.20
+        )
     cooldown_sec = int(LIVE_CONFIG.get("SUPER_TREND_COOLDOWN_SEC", 900) or 0)
     last_flip_ts = float(LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0)
-    in_cooldown = cooldown_sec > 0 and last_flip_ts > 0 and (time.time() - last_flip_ts) < cooldown_sec
+    in_cooldown = (
+        cooldown_sec > 0
+        and last_flip_ts > 0
+        and (time.time() - last_flip_ts) < cooldown_sec
+    )
 
     # 재시작/리셋 후 NEUTRAL → 첫 잠금은 1봉 필터·쿨다운 면제 (ST 방향만 2봉 확인)
     if prev_signal != "NEUTRAL":
-        if raw_signal != prev_signal and abs(change_1m) < min_flip:
+        if (
+            raw_signal != prev_signal
+            and not early_bearish
+            and abs(change_1m) < min_flip
+        ):
             raw_signal = prev_signal
-            raw_reason = f"⛔ 1봉={change_1m:+.3f}% < {min_flip:.2f}% 전환 무시 | {raw_reason}"
-        elif raw_signal != prev_signal and in_cooldown:
+            raw_reason = (
+                f"⛔ 1봉={change_1m:+.3f}% < {min_flip:.2f}% 전환 무시 |"
+                f" {raw_reason}"
+            )
+        elif (
+            raw_signal != prev_signal
+            and not early_bearish
+            and in_cooldown
+        ):
             remain = int(cooldown_sec - (time.time() - last_flip_ts))
             raw_signal = prev_signal
             raw_reason = f"⛔ 전환 쿨다운 {remain}s | {raw_reason}"
 
-    base_required_count = max(2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2)))
+    if kor_open:
+        base_required_count = max(
+            3, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_KOR_OPEN", 3) or 3)
+        )
+    else:
+        base_required_count = max(
+            2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2))
+        )
+
+    if early_bearish:
+        base_required_count = max(
+            2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2)
+        )
+
     pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
     pending_count = int(LIVE_CONFIG.get("PENDING_COUNT", 0))
     pending_bar = LIVE_CONFIG.get("PENDING_BAR_KEY")
@@ -2061,10 +2550,16 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["PENDING_COUNT"] = 1
         LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
         final_signal = prev_signal
-        final_reason = f"⏳ {prev_signal} → {raw_signal} (1/{base_required_count}봉) | {raw_reason}"
+        final_reason = (
+            f"⏳ {prev_signal} → {raw_signal} (1/{base_required_count}봉) |"
+            f" {raw_reason}"
+        )
     elif pending_bar == bar_key:
         final_signal = prev_signal
-        final_reason = f"⏳ {prev_signal} → {raw_signal} ({pending_count}/{base_required_count}봉, 같은 봉)"
+        final_reason = (
+            f"⏳ {prev_signal} → {raw_signal}"
+            f" ({pending_count}/{base_required_count}봉, 같은 봉)"
+        )
     else:
         pending_count += 1
         LIVE_CONFIG["PENDING_COUNT"] = pending_count
@@ -2079,26 +2574,46 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             final_reason = f"{raw_reason} → {pending_count}봉 확정"
         else:
             final_signal = prev_signal
-            final_reason = f"⏳ {prev_signal} → {raw_signal} ({pending_count}/{base_required_count}봉)"
+            final_reason = (
+                f"⏳ {prev_signal} → {raw_signal}"
+                f" ({pending_count}/{base_required_count}봉)"
+            )
 
     LIVE_CONFIG["TREND_DIRECTION"] = final_signal
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
     LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
     LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
+    LIVE_CONFIG["LAST_PRICE"] = c_now
+    LIVE_CONFIG["AUTO_SR_SUPPORT"] = auto_sr.get("support")
+    LIVE_CONFIG["AUTO_SR_RESISTANCE"] = auto_sr.get("resistance")
+    LIVE_CONFIG["AUTO_SR_SUPPORT_SCORE"] = auto_sr.get("support_score", 0.0)
+    LIVE_CONFIG["AUTO_SR_RESISTANCE_SCORE"] = auto_sr.get(
+        "resistance_score", 0.0
+    )
+    LIVE_CONFIG["AUTO_SR_STATE"] = auto_sr.get("auto_sr_state", "NONE")
 
-    # 시스템 로그: Supertrend는 매 루프 파일에 기록 (시트/텔레그램 없음)
     log_to_file(
         f"🔍 [SUPERTREND] 이전={prev_signal}→{final_signal} | 현재={c_now:.2f} "
-        f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} | 1봉={change_1m:+.3f}% "
-        f"| period={period} mult={multiplier:.1f} atr={atr_ratio:.2f} | {final_reason}"
+        f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} |"
+        f" 1봉={change_1m:+.3f}% | period={period} mult={multiplier:.1f}"
+        f" atr={atr_ratio:.2f} | EARLY_BEARISH={early_bearish} | AUTO-SR"
+        f" S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
+        f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
+        f" state={auto_sr.get('auto_sr_state', 'NONE')} | {final_reason}"
     )
 
     return {
         "MARKET_STATE": f"SUPERTREND_{market_mode}",
         "TREND_DIRECTION": final_signal,
         "REASON": final_reason,
+        "AUTO_SR_SUPPORT": auto_sr.get("support"),
+        "AUTO_SR_RESISTANCE": auto_sr.get("resistance"),
+        "AUTO_SR_SUPPORT_SCORE": auto_sr.get("support_score", 0.0),
+        "AUTO_SR_RESISTANCE_SCORE": auto_sr.get("resistance_score", 0.0),
+        "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get("support_touches", 0),
+        "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get("resistance_touches", 0),
+        "AUTO_SR_STATE": auto_sr.get("auto_sr_state", "NONE"),
     }
-
 
 # ==============================================================================
 # 11. Decision & Switching
@@ -2335,27 +2850,451 @@ def close_all_positions_at_market_close():
 # ==============================================================================
 # 12. Market Time & Mode Control
 # ==============================================================================
+def fetch_daily_closes_yahoo(yahoo_symbol, count=30):
+    """야후 일봉 종가 (최근 count개)."""
+    try:
+        url = (
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
+            f"?interval=1d&range=3mo"
+        )
+        res = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+        if res.status_code != 200:
+            log_to_file(f"⚠️ [DAILY] {yahoo_symbol} HTTP {res.status_code}")
+            return []
+        result = (res.json().get("chart") or {}).get("result") or []
+        if not result:
+            return []
+        closes = ((result[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        out = [float(x) for x in closes if x is not None]
+        return out[-count:]
+    except Exception as e:
+        log_to_file(f"⚠️ [DAILY] {yahoo_symbol} {e}")
+        return []
+
+
+def fetch_yahoo_last_change(yahoo_symbol, interval="5m", range_="1d", include_prepost=True):
+    """
+    Yahoo Finance 최근 체결/바 기준 등락률.
+    - KOR 장전 분석: 전일 정규장 종가 기준(일봉)과 함께 사용
+    - USA 장전 분석: NQ 선물의 실시간/최근 프리마켓 바를 우선 사용
+    반환: (latest_price, reference_price, pct, timestamp)
+    """
+    try:
+        prepost = "true" if include_prepost else "false"
+        url = (
+            f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
+            f"?interval={interval}&range={range_}&includePrePost={prepost}"
+        )
+        res = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+        if res.status_code != 200:
+            log_to_file(f"⚠️ [INTRADAY] {yahoo_symbol} HTTP {res.status_code}")
+            return None, None, None, None
+
+        result = (res.json().get("chart") or {}).get("result") or []
+        if not result:
+            return None, None, None, None
+
+        data = result[0]
+        meta = data.get("meta") or {}
+        timestamps = data.get("timestamp") or []
+        quote = ((data.get("indicators") or {}).get("quote") or [{}])[0]
+        closes = quote.get("close") or []
+
+        valid = [(ts, float(px)) for ts, px in zip(timestamps, closes) if px is not None]
+        if not valid:
+            return None, None, None, None
+
+        latest_ts, latest = valid[-1]
+
+        # 프리마켓 실시간 가격은 regularMarketPrice가 아닌 마지막 pre/post 바가 필요하다.
+        # 기준가격은 항상 직전 정규장 종가를 우선 사용한다.
+        ref = meta.get("regularMarketPreviousClose")
+        if ref is None:
+            ref = meta.get("chartPreviousClose")
+        if ref is None:
+            ref = meta.get("previousClose")
+        ref = float(ref) if ref is not None else None
+
+        if ref and ref != 0:
+            pct = (latest / ref - 1.0) * 100.0
+        else:
+            pct = None
+
+        return latest, ref, pct, latest_ts
+    except Exception as e:
+        log_to_file(f"⚠️ [INTRADAY] {yahoo_symbol} {e}")
+        return None, None, None, None
+
+
+def fetch_yahoo_daily_change(yahoo_symbol):
+    """최근 정규장 일봉의 전일 대비 등락률."""
+    closes = fetch_daily_closes_yahoo(yahoo_symbol, count=5)
+    if len(closes) < 2 or closes[-2] == 0:
+        return None
+    return (closes[-1] / closes[-2] - 1.0) * 100.0
+
+
+def bias_from_daily_closes(closes):
+    """5일·20일 수익률/이평 투표 → 상승/하락/중립."""
+    if not closes or len(closes) < 6:
+        return "중립", "일봉 부족", 0
+    last = closes[-1]
+    ret5 = (last / closes[-6] - 1.0) * 100.0
+    ret20 = (last / closes[-21] - 1.0) * 100.0 if len(closes) >= 21 else None
+    sma5 = sum(closes[-5:]) / 5.0
+    sma20 = sum(closes[-20:]) / 20.0 if len(closes) >= 20 else None
+    up5 = sum(1 for i in range(-5, 0) if closes[i] > closes[i - 1])
+
+    votes = 0
+    votes += 1 if ret5 > 0 else (-1 if ret5 < 0 else 0)
+    if ret20 is not None:
+        votes += 1 if ret20 > 0 else (-1 if ret20 < 0 else 0)
+    votes += 1 if last > sma5 else (-1 if last < sma5 else 0)
+    if sma20 is not None:
+        votes += 1 if sma5 > sma20 else (-1 if sma5 < sma20 else 0)
+    votes += 1 if up5 >= 3 else (-1 if up5 <= 2 else 0)
+
+    if votes >= 2:
+        bias = "상승"
+    elif votes <= -2:
+        bias = "하락"
+    else:
+        bias = "중립"
+
+    parts = [f"5일 {ret5:+.2f}%", f"5일양봉 {up5}/5", f"종가/5이평 {last:.2f}/{sma5:.2f}"]
+    if ret20 is not None:
+        parts.insert(1, f"20일 {ret20:+.2f}%")
+    if sma20 is not None:
+        parts.append(f"5이평/20이평 {sma5:.2f}/{sma20:.2f}")
+    return bias, " · ".join(parts), votes
+
+
+def ret_nd(closes, n):
+    if not closes or len(closes) < n + 1:
+        return None
+    return (closes[-1] / closes[-1 - n] - 1.0) * 100.0
+
+
+def fetch_premarket_news(symbols, max_items=6):
+    """Yahoo Finance 검색 API에서 장전 최신 뉴스/실적 관련 헤드라인을 수집한다."""
+    import time as _time
+    items = []
+    seen = set()
+    for symbol in symbols:
+        try:
+            url = "https://query1.finance.yahoo.com/v1/finance/search"
+            params = {"q": symbol, "newsCount": 5, "quotesCount": 0, "enableFuzzyQuery": "false"}
+            r = requests.get(url, params=params, timeout=5, headers={"User-Agent": "Mozilla/5.0"})
+            if r.status_code != 200:
+                continue
+            data = r.json() or {}
+            for n in data.get("news", []) or []:
+                title = str(n.get("title") or "").strip()
+                if not title:
+                    continue
+                key = title.lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                publisher = str(n.get("publisher") or "").strip()
+                pub = n.get("providerPublishTime")
+                if pub:
+                    try:
+                        ts = datetime.fromtimestamp(float(pub), tz=ZoneInfo("UTC")).astimezone(ZoneInfo("Asia/Seoul"))
+                        age_h = (datetime.now(ZoneInfo("Asia/Seoul")) - ts).total_seconds() / 3600.0
+                    except Exception:
+                        age_h = 999.0
+                else:
+                    age_h = 999.0
+                # 최신 기사와 실적/가이던스 관련 기사를 우선한다.
+                low = title.lower()
+                earn_kw = ("earnings", "guidance", "forecast", "revenue", "eps", "profit", "outlook",
+                           "실적", "가이던스", "매출", "이익", "전망")
+                is_earn = any(k in low for k in earn_kw)
+                items.append((0 if age_h <= 24 else 1, 0 if is_earn else 1, age_h, symbol, publisher, title))
+        except Exception as e:
+            log_to_file(f"⚠️ [PREMARKET NEWS] {symbol} 조회 실패: {e}")
+        _time.sleep(0.15)
+
+    items.sort(key=lambda x: (x[0], x[1], x[2]))
+    out = []
+    for _, _, age_h, symbol, publisher, title in items[:max_items]:
+        age_txt = f"{age_h:.1f}h" if age_h < 100 else "older"
+        source = f"/{publisher}" if publisher else ""
+        out.append(f"[{symbol}{source}, {age_txt}] {title[:150]}")
+    return " · ".join(out) if out else "최신 뉴스 데이터 없음"
+
+
+def ask_gemini_premarket(market, name, stat_bias, detail):
+    """장 시작 직전 가중치 기반 BULLISH/BEARISH 판단.
+
+    모델 호출 실패 시 3.x Flash 모델로 자동 재시도한다.
+    오래된 config의 2.x 모델 때문에 전체 장전 판단이 실패하지 않도록 한다.
+    """
+    if not (GEMINI_ENABLED and GEMINI_API_KEY and _GENAI_OK and genai):
+        return "중립", "Gemini 없음"
+
+    system_instruction = (
+        "당신은 장 시작 직전 방향성 판단을 담당하는 엄격한 트레이딩 분석 AI다. "
+        "목표는 당일 장초반 BULLISH(상승) 또는 BEARISH(하락) 방향을 판단하는 것이다. "
+        "충분한 근거가 있으면 상승 또는 하락을 명확히 선택하고, 핵심 증거가 거의 동률일 때만 중립을 선택한다. "
+        "제공된 수치와 뉴스만 사용하며 없는 정보를 추측하지 않는다. "
+        "오래된 일봉보다 장 시작 직전 선물/현물과 최신 뉴스·실적을 우선한다. "
+        "뉴스/실적은 EPS, 매출, 가이던스, 전망 변화와 실제 시장 반응을 중요하게 보고 이미 가격에 반영된 뉴스는 과대평가하지 않는다. "
+        "단순 상승 종목 수가 아니라 아래 가중치를 적용한다. "
+        "USA 가중치: NQ 나스닥100 선물 50%, 반도체군(NVDA/MU/SNDK/SOXX/SMH) 35%, 뉴스·실적 15%. "
+        "KOR 가중치: 미국 반도체군(NVDA/MU/SNDK/SOXX/SMH) 50%, 뉴스·실적 30%, KOSPI200/K200선물 20%. "
+        "NVDA는 AI/반도체 대표, MU·SNDK는 메모리 대표, SOXX·SMH는 반도체 섹터 대표로 판단한다. "
+        "국장에서는 특히 MU/SNDK 실적·가이던스와 주가 반응을 중요하게 본다. "
+        "핵심 지표가 같은 방향이면 그 방향을 우선하고, 충돌하면 더 높은 가중치의 방향을 따른다. "
+        "JSON만 답한다. keys=bias,comment. bias는 반드시 상승|하락|중립 중 하나. comment는 핵심 근거를 담은 한글 한 줄."
+    )
+    user_prompt = (
+        f"시장={market} 종목={name}\n"
+        f"기존 통계판단={stat_bias}\n"
+        f"시장수치={detail}\n"
+        "위 정보를 바탕으로 내부적으로 ① 핵심지표 방향 ② 가중치 적용 ③ 뉴스/실적의 방향·신규성 ④ 충돌 여부 ⑤ 최종 방향 순서로 판단하라. "
+        "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다. "
+        "USA는 NQ를 가장 중요하게, KOR는 미국 반도체군을 가장 중요하게 본다. "
+        "중립은 근거가 부족하거나 상승·하락 우위가 거의 같을 때만 사용한다."
+    )
+
+    client = None
+    last_error = None
+    for model_name in GEMINI_MODEL_FALLBACKS:
+        try:
+            if client is None:
+                client = genai.Client(api_key=GEMINI_API_KEY)
+
+            log_to_file(f"🧠 [GEMINI 장전] {market} 호출 시도 MODEL={model_name}")
+            response = client.models.generate_content(
+                model=model_name,
+                contents=user_prompt,
+                config=genai_types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    max_output_tokens=2048,
+                    response_mime_type="application/json",
+                ),
+            )
+
+            raw = getattr(response, "text", "") or ""
+            log_to_file(f"🧾 [GEMINI 장전] {market} MODEL={model_name} RAW={raw[:300]}")
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError as je:
+                # max token 등으로 JSON이 잘린 경우 bias만이라도 복구한다.
+                # 로그처럼 {"bias":"상승 ... 형태로 잘려도 방향 판단은 살린다.
+                m = re.search(r'"bias"\s*:\s*"(상승|하락|중립)"', raw)
+                if m:
+                    bias = m.group(1)
+                    log_to_file(
+                        f"⚠️ [GEMINI 장전] {market} JSON 일부 손상 → bias 복구={bias} | "
+                        f"MODEL={model_name}: {je}"
+                    )
+                    return bias, "AI 응답 JSON 일부 손상(방향 복구)"
+                raise
+
+            bias = str(data.get("bias") or "중립").strip()
+            if bias not in ("상승", "하락", "중립"):
+                bias = "중립"
+            comment = str(data.get("comment") or "").strip()[:120]
+            if not comment:
+                comment = "코멘트 없음"
+            return bias, comment
+
+        except Exception as e:
+            last_error = e
+            log_to_file(
+                f"⚠️ [GEMINI 장전] {market} 실패 MODEL={model_name}: {type(e).__name__}: {e}"
+            )
+            continue
+
+    log_to_file(
+        f"❌ [GEMINI 장전] {market} 모든 모델 호출 실패 | "
+        f"시도={','.join(GEMINI_MODEL_FALLBACKS)} | 마지막오류={last_error}"
+    )
+    return "중립", "호출 실패"
+
+
+def send_premarket_bias(market, stage="OPEN"):
+    """
+    장 시작 직전 AI 브리핑.
+
+    KOR 08:45~09:00:
+      미국 반도체 동종업계의 전일 정규장 결과를 최우선으로 본다.
+      MU(마이크론), SNDK(샌디스크), NVDA(엔비디아), SOXX, SMH를 핵심 지표로 사용.
+
+    USA: 하루 2회 호출.
+      1차 17:00 전후: 미국장 방향의 초기 장전 판단.
+      2차 22:20~22:30: 미국 정규장 직전 최신 데이터로 최종 갱신.
+      두 번 모두 나스닥100 선물(NQ=F)을 최우선 지표로 사용하고,
+      SOXX/NVDA/MU/SNDK와 최신 뉴스/실적을 함께 확인한다.
+    """
+    extra = []
+
+    if market == "KOR":
+        name, when = "KOSPI200", "국장 09:00 직전"
+
+        # 국장은 미국 반도체 동종업계의 '전일 정규장 결과'를 최우선으로 평가한다.
+        peer_symbols = {
+            "MU": "마이크론",
+            "SNDK": "샌디스크",
+            "NVDA": "엔비디아",
+            "SOXX": "SOXX",
+            "SMH": "SMH",
+        }
+        peer_changes = {}
+        for symbol, label in peer_symbols.items():
+            pct = fetch_yahoo_daily_change(symbol)
+            if pct is not None:
+                peer_changes[symbol] = pct
+                extra.append(f"{label}{pct:+.2f}%")
+
+        # 핵심 4종(MU/SNDK/NVDA/SOXX)에 더 높은 비중.
+        weighted_sum = 0.0
+        weighted_count = 0.0
+        weights = {"MU": 2.0, "SNDK": 2.0, "NVDA": 2.0, "SOXX": 2.0, "SMH": 1.0}
+        for symbol, weight in weights.items():
+            pct = peer_changes.get(symbol)
+            if pct is None:
+                continue
+            weighted_sum += (1.0 if pct > 0 else -1.0 if pct < 0 else 0.0) * weight
+            weighted_count += weight
+
+        # KOSPI200 / K200 선물은 보조지표로만 사용한다.
+        k200 = fetch_yahoo_daily_change("^KS200")
+        if k200 is None:
+            k200 = fetch_yahoo_daily_change("069500.KS")
+        if k200 is not None:
+            extra.append(f"KOSPI200{k200:+.2f}%")
+
+        ksf = fetch_yahoo_daily_change("KS=F")
+        if ksf is not None:
+            extra.append(f"K200선물{ksf:+.2f}%")
+
+        if weighted_count > 0:
+            score = weighted_sum / weighted_count
+            if score >= 0.35:
+                stat_bias = "상승"
+            elif score <= -0.35:
+                stat_bias = "하락"
+            else:
+                stat_bias = "중립"
+        else:
+            stat_bias = "중립"
+
+        news = fetch_premarket_news(["MU", "SNDK", "NVDA", "SOXX", "SMH"], max_items=6)
+        extra.append(f"최신뉴스: {news}")
+        detail = " · ".join(extra) if extra else "미국 반도체 동종업계 데이터 없음"
+
+    else:
+        if str(stage).upper() == "EARLY":
+            name, when = "NQ=F", "미장 17:00 전후 1차"
+        else:
+            name, when = "NQ=F", "미장 22:30 직전 2차"
+
+        # 미장은 NQ 선물을 최우선으로 본다. 22:20~22:30에는 프리마켓 실시간 값을 사용.
+        nq_price, nq_ref, nq_pct, nq_ts = fetch_yahoo_last_change(
+            "NQ=F", interval="5m", range_="1d", include_prepost=True
+        )
+        if nq_pct is not None:
+            extra.append(f"나스닥100선물(NQ){nq_pct:+.2f}%")
+
+        # 보조지표: 반도체 핵심 종목/ETF 프리마켓 최근 변화.
+        for symbol, label in (
+            ("SOXX", "SOXX"),
+            ("NVDA", "엔비디아"),
+            ("MU", "마이크론"),
+            ("SNDK", "샌디스크"),
+        ):
+            _, _, pct, _ = fetch_yahoo_last_change(
+                symbol, interval="5m", range_="1d", include_prepost=True
+            )
+            if pct is not None:
+                extra.append(f"{label}{pct:+.2f}%")
+
+        # NQ 선물 단독을 최우선으로 판단한다.
+        if nq_pct is not None:
+            if nq_pct >= 0.20:
+                stat_bias = "상승"
+            elif nq_pct <= -0.20:
+                stat_bias = "하락"
+            else:
+                stat_bias = "중립"
+        else:
+            stat_bias = "중립"
+
+        news = fetch_premarket_news(["NQ=F", "NVDA", "MU", "SNDK", "SOXX", "SMH"], max_items=6)
+        extra.append(f"최신뉴스: {news}")
+        detail = " · ".join(extra) if extra else "나스닥100 선물 데이터 없음"
+
+    # Gemini의 가중치 종합판단을 최종 방향으로 사용한다.
+    # 기존에는 통계판단과 AI가 다르면 무조건 중립 처리했지만,
+    # 이제는 Gemini가 NQ/반도체/뉴스·실적의 가중치를 적용한 결과를 최종값으로 반영한다.
+    detail = f"판단시점={stage} · " + detail
+    ai_bias, ai_comment = ask_gemini_premarket(market, name, stat_bias, detail)
+
+    gemini_failed = (
+        not ai_comment
+        or ai_comment in ("호출 실패", "Gemini 없음", "코멘트 없음")
+    )
+
+    if gemini_failed:
+        # Gemini 자체를 사용할 수 없는 경우에만 기존 통계판단으로 fallback.
+        final = stat_bias
+        agree = "AI실패→통계"
+    else:
+        # 정상 응답이면 Gemini의 가중치 판단을 최종 방향으로 채택.
+        final = ai_bias if ai_bias in ("상승", "하락", "중립") else stat_bias
+        if final == stat_bias:
+            agree = "AI·통계 일치"
+        else:
+            agree = "AI 가중판단 우선"
+
+    # 최종판단을 메시지의 첫 번째 핵심 항목으로 명확하게 표시한다.
+    # 통계와 AI가 서로 다른 경우에도 사용자가 최종 방향을 한눈에 알 수 있도록 한다.
+    final_emoji = "🟢" if final == "상승" else "🔴" if final == "하락" else "⚪"
+
+    msg = (
+        f"📌 [장전 {market}] {name}\n"
+        f"• 최종판단: {final_emoji} {final} ({agree})\n"
+        f"• 대비: {when}\n"
+        f"• 통계판단: {stat_bias} | {detail}\n"
+        f"• AI판단: {ai_bias} | {ai_comment}\n"
+        f"• 장 시작 직전 시장상황 기준. 엔진 신호 아님"
+    )
+    log_to_all(COL_SUMM, msg)
+    send_telegram_message(msg)
+    log_to_file(msg.replace("\n", " | "))
+
+
 def check_pre_market_time():
-    """장 시작 전 알림 전송"""
-    global KOR_NOTIFY_DONE, USA_NOTIFY_DONE
+    """장전 Gemini 브리핑. KOR 1회 + USA 17시/22시대 2회."""
+    global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE
 
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     kst_time = now_kst.strftime("%H%M")
 
     if kst_time == "0000":
         KOR_NOTIFY_DONE = False
-        USA_NOTIFY_DONE = False
+        USA_EARLY_NOTIFY_DONE = False
+        USA_OPEN_NOTIFY_DONE = False
 
-    if now_kst.weekday() < 5 and "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
-        log_to_file("🔔 [장 시작 알림] 10분 후 한국 증시(KOR)가 개장합니다.")
+    # 한국장: 09:00 시작 직전 1회
+    if now_kst.weekday() < 5 and "0845" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
+        send_premarket_bias("KOR", stage="OPEN")
         KOR_NOTIFY_DONE = True
 
-    now_ny = datetime.now(ZoneInfo("America/New_York"))
-    ny_time = now_ny.strftime("%H%M")
+    # 미국장 1차: 17:00 전후. NQ 선물 + 반도체 + 뉴스/실적의 초기 장전 방향을 확인.
+    if now_kst.weekday() < 5 and "1655" <= kst_time < "1705" and not USA_EARLY_NOTIFY_DONE:
+        send_premarket_bias("USA", stage="EARLY")
+        USA_EARLY_NOTIFY_DONE = True
 
-    if now_ny.weekday() < 5 and "0915" <= ny_time < "0930" and not USA_NOTIFY_DONE:
-        log_to_file(f"🔔 [장 시작 알림] 15분 후 미국 정규장(USA)이 개장합니다. (현지시각 {now_ny.strftime('%H:%M')})")
-        USA_NOTIFY_DONE = True
+    # 미국장 2차: 22:30 시작 직전. 최신 NQ/반도체/뉴스로 최종 장전 방향을 갱신.
+    if now_kst.weekday() < 5 and "2220" <= kst_time < "2230" and not USA_OPEN_NOTIFY_DONE:
+        send_premarket_bias("USA", stage="OPEN")
+        USA_OPEN_NOTIFY_DONE = True
+
 
 
 def check_market_time():
@@ -2379,11 +3318,15 @@ def check_market_time():
             return False
 
     elif mode == "USA":
-        # 강제 USA: 한투 데이타임 월~금 10:00~17:00 KST
-        if now_kst.weekday() < 5 and "1000" <= kst_str < "1700":
+        # 강제 USA: 한투 데이타임 월~금 10:00~15:30 KST (15:30~17:00은 호가 없음)
+        if now_kst.weekday() < 5 and "1000" <= kst_str < "1530":
             LIVE_CONFIG["USA_SESSION"] = "DAYTIME"
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
+        if now_kst.weekday() < 5 and "1530" <= kst_str < "1700":
+            if now_kst.second < 10:
+                log_to_file(f"☕ [USA 공백] {now_kst.strftime('%H:%M')} — 15:30~17:00 호가 없음")
+            return False
 
         # 정규장 마감 임박: 1회 청산하되 분석/로그는 계속 (애프터마켓 포함)
         if "1545" <= ny_str <= "1600":
@@ -2414,7 +3357,7 @@ def check_market_time():
 
 
 def resolve_session_mode():
-    """AUTO면 국장 08:50~15:30 / 그 외 평일·익일 새벽은 USA. 시트 AUTO는 강제 WAIT가 아님."""
+    """AUTO: 국장 08:50~15:30 → WAIT 15:30~17:00 → USA 17:00~. 시트 KOR/USA는 고정."""
     raw = str(
         LIVE_CONFIG.get("RAW_CURRENT_MODE")
         or LIVE_CONFIG.get("MarketType")
@@ -2430,7 +3373,9 @@ def resolve_session_mode():
     kst_t = now_kst.strftime("%H%M")
     if kst_wd < 5 and "0850" <= kst_t < "1530":
         return "AUTO", "KOR"
-    if (kst_wd < 5 and kst_t >= "1530") or (1 <= kst_wd <= 5 and kst_t < "0850"):
+    if kst_wd < 5 and "1530" <= kst_t < "1700":
+        return "AUTO", "WAIT"
+    if (kst_wd < 5 and kst_t >= "1700") or (1 <= kst_wd <= 5 and kst_t < "0850"):
         return "AUTO", "USA"
     return "AUTO", "WAIT"
 
@@ -2479,6 +3424,42 @@ def update_hybrid_market_mode():
 # ==============================================================================
 # 13. Risk / Stop-Loss Thread
 # ==============================================================================
+def _lev_inv_sets():
+    lev = {str(KOR_LEV).upper(), str(USA_LEV).upper(), str(CURRENT_LEV or "").upper()}
+    inv = {str(KOR_INV).upper(), str(USA_INV).upper(), str(CURRENT_INV or "").upper()}
+    return lev, inv
+
+
+def position_aligned_with_trend(ticker: str) -> bool:
+    """엔진 방향과 보유 종목이 같으면 True (손절하지 않음)."""
+    trend = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
+    t = str(ticker or "").strip().upper()
+    lev, inv = _lev_inv_sets()
+    if trend == "BULLISH" and t in lev:
+        return True
+    if trend == "BEARISH" and t in inv:
+        return True
+    return False
+
+
+def position_on_correct_st_side(ticker: str) -> bool:
+    """가격이 ST 올바른 쪽에 있으면 소프트스탑 매도 금지."""
+    t = str(ticker or "").strip().upper()
+    lev, inv = _lev_inv_sets()
+    st_val = float(LIVE_CONFIG.get("SUPER_TREND_VALUE") or 0)
+    st_dir = LIVE_CONFIG.get("SUPER_TREND_DIR")
+    px = float(LIVE_CONFIG.get("LAST_PRICE") or 0)
+    if st_val <= 0:
+        return False
+    if t in lev and (st_dir == 1 or st_dir == 1.0 or str(st_dir) == "1"):
+        if px <= 0 or px >= st_val:
+            return True
+    if t in inv and (st_dir == -1 or st_dir == -1.0 or str(st_dir) == "-1"):
+        if px <= 0 or px <= st_val:
+            return True
+    return False
+
+
 def check_market_trend_reversal(ticker: str, mode: str = "KOR") -> bool:
     """
     대장주/지수 추세 확인 → 소프트스탑 매도 유예 여부
@@ -2524,6 +3505,9 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
         success = execute_order(ticker, "SELL", sell_qty, is_manual=False)
 
         if success:
+            fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
+            fails.pop(str(ticker).upper(), None)
+            LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
             with STATE_LOCK:
                 TODAY_LOSS_COUNT += 1
                 CONSECUTIVE_LOSS_COUNT += 1
@@ -2553,7 +3537,10 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
                     log_to_all(COL_SUMM, f"🚫 [SHUTDOWN] 당일 누적 손실률({TODAY_CUMULATIVE_LOSS_PCT:.2f}%) 한도 초과 → 금일 신규 매매 중단")
             return True
         else:
-            log_to_all(COL_SUMM, f"❌ [STOP_LOSS_FAIL] {ticker} 손절 주문 실패")
+            fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
+            fails[str(ticker).upper()] = time.time() + 30
+            LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
+            log_to_all(COL_SUMM, f"❌ [STOP_LOSS_FAIL] {ticker} 손절 주문 실패 — 30초 후 재시도")
             return False
     finally:
         with STATE_LOCK:
@@ -2578,6 +3565,16 @@ def stop_loss_thread():
                 continue
 
             if is_observation_mode():
+                time.sleep(5)
+                continue
+
+            arm_ts = float(LIVE_CONFIG.get("STOP_ARM_TS", 0) or 0)
+            if arm_ts and time.time() < arm_ts:
+                remain = int(arm_ts - time.time())
+                last_arm_log = float(LIVE_CONFIG.get("_STOP_ARM_LOG_TS", 0) or 0)
+                if time.time() - last_arm_log > 30:
+                    LIVE_CONFIG["_STOP_ARM_LOG_TS"] = time.time()
+                    log_to_file(f"🛡️ [STOP_ARM] 관망 해제 후 손절 유예 {remain}s")
                 time.sleep(5)
                 continue
 
@@ -2634,6 +3631,21 @@ def stop_loss_thread():
                 if ticker in MANUAL_PROTECTED_TICKERS:
                     continue
 
+                if position_aligned_with_trend(ticker) or position_on_correct_st_side(ticker):
+                    last_skip = float(LIVE_CONFIG.get("_STOP_ALIGN_LOG_TS", 0) or 0)
+                    if time.time() - last_skip > 60:
+                        LIVE_CONFIG["_STOP_ALIGN_LOG_TS"] = time.time()
+                        log_to_file(
+                            f"🛡️ [STOP_SKIP] {ticker} 엔진={LIVE_CONFIG.get('TREND_DIRECTION')} "
+                            f"ST={LIVE_CONFIG.get('SUPER_TREND_DIR')} → 손절 생략"
+                        )
+                    hold_timers.pop(ticker, None)
+                    continue
+
+                fail_until = float((LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}).get(ticker, 0) or 0)
+                if fail_until and time.time() < fail_until:
+                    continue
+
                 info = norm_holdings[ticker]
                 qty = float(info.get("qty", 0))
                 pprice = float(info.get("avg_price", 0))
@@ -2654,40 +3666,35 @@ def stop_loss_thread():
 
                 current_ret = ((cprice - pprice) / pprice) * 100.0
 
-                # Hard Stop
-                if current_ret <= hard_stop_pct:
-                    log_to_all(COL_SUMM, f"🚨 [HARD_STOP] {ticker} 하드스탑 도달 ({current_ret:.2f}% <= {hard_stop_pct}%) → 즉시 긴급 매도!")
-                    _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=current_ret)
-                    with STATE_LOCK:
-                        STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
-                    log_to_all(COL_SUMM, f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지")
-                    hold_timers.pop(ticker, None)
-                    continue
-
-                # Soft Stop
-                if current_ret <= soft_stop_pct:
-                    trend_reversal_likely = check_market_trend_reversal(ticker, mode=bal_mode)
-
-                    if trend_reversal_likely:
-                        if ticker not in hold_timers:
-                            hold_timers[ticker] = time.time()
-                            log_to_file(f"⏳ [SOFT_STOP_HOLD] {ticker} 소프트스탑 범위({current_ret:.2f}%) 진입 → 매도 유예")
-
-                        elapsed = time.time() - hold_timers[ticker]
-                        if elapsed >= hold_time_limit:
-                            log_to_all(COL_SUMM, f"⏰ [SOFT_STOP_TIMEOUT] {ticker} 유예시간 초과 → 소프트스탑 매도")
-                            _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=current_ret)
-                            with STATE_LOCK:
-                                STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
-                            log_to_all(COL_SUMM, f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지")
-                            hold_timers.pop(ticker, None)
-                    else:
-                        log_to_all(COL_SUMM, f"📉 [SOFT_STOP] {ticker} 소프트스탑 도달({current_ret:.2f}%) 및 추세 악화 → 매도")
-                        _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=current_ret)
+                def _stop_and_cool(why: str):
+                    ok = _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=current_ret)
+                    if ok:
                         with STATE_LOCK:
                             STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
                         log_to_all(COL_SUMM, f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지")
                         hold_timers.pop(ticker, None)
+                    return ok
+
+                # Hard Stop — 엔진/ST와 반대 포지션일 때만
+                if current_ret <= hard_stop_pct:
+                    log_to_all(COL_SUMM, f"🚨 [HARD_STOP] {ticker} 하드스탑 도달 ({current_ret:.2f}% <= {hard_stop_pct}%) → 즉시 긴급 매도!")
+                    _stop_and_cool("hard")
+                    continue
+
+                # Soft Stop
+                if current_ret <= soft_stop_pct:
+                    trend_ok = check_market_trend_reversal(ticker, mode=bal_mode)
+                    if trend_ok:
+                        if ticker not in hold_timers:
+                            hold_timers[ticker] = time.time()
+                            log_to_file(f"⏳ [SOFT_STOP_HOLD] {ticker} 소프트스탑 범위({current_ret:.2f}%) 진입 → 매도 유예")
+                        elapsed = time.time() - hold_timers[ticker]
+                        if elapsed >= hold_time_limit:
+                            log_to_all(COL_SUMM, f"⏰ [SOFT_STOP_TIMEOUT] {ticker} 유예시간 초과 → 소프트스탑 매도")
+                            _stop_and_cool("soft_timeout")
+                    else:
+                        log_to_all(COL_SUMM, f"📉 [SOFT_STOP] {ticker} 소프트스탑 도달({current_ret:.2f}%) 및 추세 악화 → 매도")
+                        _stop_and_cool("soft")
                     continue
                 else:
                     hold_timers.pop(ticker, None)
@@ -2746,6 +3753,7 @@ def handle_telegram_command(text, chat_id):
             "• /status 또는 /상태 : 시스템 현황 및 잔고 조회\n"
             "• /reset 또는 /리셋 : 당일 셧다운/손절횟수/보호종목 등 상태 변수 초기화\n"
             "• /sync 또는 /싱크 : 구글 시트 설정값 즉시 동기화\n"
+            "• /gem : Gemini 즉시 1회 수동 문의 (자동 반복 없음)\n"
             "• /mode kor / /mode usa / /mode auto : 매매 시장 모드 변경\n"
             "• /stop : 자동 매매 전체 즉시 중지 (매수/매도 모두 정지)\n"
             "• /stop2 : 신규 매수만 중지 (기존 포지션 매도는 정상 실행)\n"
@@ -2795,14 +3803,31 @@ def handle_telegram_command(text, chat_id):
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
+    elif cmd == "/gem":
+        # /gem은 자동 반복이 아니라 사용자가 요청한 순간에만 Gemini를 1회 호출한다.
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        hhmm = now_kst.strftime("%H%M")
+        market = "USA" if (hhmm >= "1700" or hhmm < "0600") else "KOR"
+
+        try:
+            send_telegram_message(
+                f"🧠 Gemini 수동 문의 시작 | KST={hhmm} | 대상={market}"
+            )
+            send_premarket_bias(market, stage="MANUAL")
+        except Exception as e:
+            log_to_file(f"⚠️ [GEM/MANUAL] 호출 실패: {e}")
+            send_telegram_message(f"⚠️ Gemini 수동 문의 실패: {e}")
+
     elif cmd in ["/ob", "/obs", "/observation", "/관망"]:
         arg = parts[1].lower() if len(parts) >= 2 else ""
         if arg in ("off", "false", "0", "live", "자동"):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
+            LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             send_telegram_message(
                 "🔴 관망 해제 → 자동매매 ON\n"
-                "이제 엔진 신호로 실제 매수/매도가 나갑니다."
+                "엔진 신호로 실제 매수/매도가 나갑니다.\n"
+                "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("on", "true", "1", "관망"):
             OBSERVATION_MODE = True
@@ -3141,22 +4166,26 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
     against = False
     if signal == "BEARISH" and gap < 0 and move_n >= move_need:
         against = True
-        hint = "/sw lev  (또는 /sw)"
-        what = "하락 유지인데 ST 아래에서 반등"
+        hold_name = "인버스(하락)"
+        other_name = "레버리지(상승)"
+        situation = "ST 아래에서 반등 중. 엔진은 아직 하락으로 봄"
     elif signal == "BULLISH" and gap > 0 and move_n <= -move_need:
         against = True
-        hint = "/sw inv  (또는 /sw)"
-        what = "상승 유지인데 ST 위에서 조정"
+        hold_name = "레버리지(상승)"
+        other_name = "인버스(하락)"
+        situation = "ST 위에서 조정 중. 엔진은 아직 상승으로 봄"
     if not against:
         return
 
     LIVE_CONFIG["HUMAN_ASK_TS"] = time.time()
+    market = "국장" if mode == "KOR" else "미장"
     msg = (
-        f"🙋 [판단 요청] {signal} 유지 · ST 근접\n"
-        f"• 시장: {mode} | 현재={curr:.2f} ST={st_val:.2f} gap={gap:+.2f} ({gap_pct:+.2f}%)\n"
-        f"• 5봉={move_n:+.2f}% | {what}\n"
-        f"• 엔진 전환 없음. 바꾸면 {hint}\n"
-        f"• 유지하려면 무시"
+        f"🙋 [참고] 엔진은 {hold_name} 유지 — 바꿀지 선택\n"
+        f"• {market} | 현재 {curr:,.2f} / ST {st_val:,.2f} | 간격 {gap_pct:+.2f}%\n"
+        f"• 최근 5분 {move_n:+.2f}% | {situation}\n"
+        f"• 엔진은 안 바꿉니다. 자동으로 안 팝니다.\n"
+        f"• 그대로: 무시\n"
+        f"• {other_name}로 바꾸기: /sw"
     )
     log_to_all(COL_SUMM, msg)
     send_telegram_message(msg)
@@ -3164,7 +4193,7 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
 
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
-    log_to_all(COL_SUMM, f"🚀 [BOOT] {VERSION}")
+    log_boot_to_sheet()
     last_sheet_sync_time = 0
     state_applied = False
 
@@ -3198,6 +4227,11 @@ def data_thread():
                 is_running = IS_ENGINE_RUNNING
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
+            try:
+                check_pre_market_time()
+            except NameError:
+                pass
+
             if not is_running or is_shutdown:
                 why = "셧다운" if is_shutdown else "엔진 정지"
                 log_to_file(f"ℹ️ [LOOP] {why} | {datetime.now().strftime('%H:%M:%S')}")
@@ -3217,22 +4251,17 @@ def data_thread():
                 time.sleep(10)
                 continue
 
-            try:
-                check_pre_market_time()
-            except NameError:
-                pass
-
             # 미국: 프리마켓(04:00 ET) + 정규장 허용은 check_market_time()에서 처리
             if not check_market_time():
                 now_s = datetime.now().strftime("%H:%M:%S")
                 if mode == "KOR":
                     hm = datetime.now().strftime("%H%M")
                     if "1520" <= hm < "1530":
-                        log_to_file(f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간, 15:30부터 USA 슈퍼트렌드")
+                        log_to_file(f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간, 15:30~17:00 WAIT")
                     else:
                         log_to_file(f"🛑 [KOR 장외] now={now_s} | 09:00부터 슈퍼트렌드")
                 elif mode == "USA":
-                    log_to_file(f"🛑 [USA 장외] now={now_s} | 데이타임 10:00~17:00 KST / 뉴욕 세션")
+                    log_to_file(f"🛑 [USA 장외] now={now_s} | 15:30~17:00 공백 / 뉴욕 04:00~20:00")
                 else:
                     log_to_file(f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)

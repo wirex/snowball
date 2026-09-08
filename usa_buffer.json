@@ -1,553 +1,553 @@
 {
   "SOXL": [
     {
-      "minute_key": "202609030749",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "074900",
-      "stck_oprc": 105.7,
-      "stck_hgpr": 105.71,
-      "stck_lwpr": 105.66,
-      "stck_prpr": 105.68
-    },
-    {
-      "minute_key": "202609030750",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075000",
-      "stck_oprc": 105.66,
-      "stck_hgpr": 105.75,
-      "stck_lwpr": 105.66,
-      "stck_prpr": 105.75
-    },
-    {
-      "minute_key": "202609030751",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075100",
-      "stck_oprc": 105.75,
-      "stck_hgpr": 105.8,
-      "stck_lwpr": 105.75,
-      "stck_prpr": 105.8
-    },
-    {
-      "minute_key": "202609030752",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075200",
-      "stck_oprc": 105.76,
-      "stck_hgpr": 105.7983,
-      "stck_lwpr": 105.7,
-      "stck_prpr": 105.7
-    },
-    {
-      "minute_key": "202609030753",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075300",
-      "stck_oprc": 105.755,
-      "stck_hgpr": 105.755,
-      "stck_lwpr": 105.65,
-      "stck_prpr": 105.68
-    },
-    {
-      "minute_key": "202609030754",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075400",
-      "stck_oprc": 105.6654,
-      "stck_hgpr": 105.75,
-      "stck_lwpr": 105.6608,
-      "stck_prpr": 105.7
-    },
-    {
-      "minute_key": "202609030755",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075500",
-      "stck_oprc": 105.7396,
-      "stck_hgpr": 105.7562,
-      "stck_lwpr": 105.7,
-      "stck_prpr": 105.7562
-    },
-    {
-      "minute_key": "202609030756",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075600",
-      "stck_oprc": 105.76,
-      "stck_hgpr": 105.9,
-      "stck_lwpr": 105.76,
-      "stck_prpr": 105.76
-    },
-    {
-      "minute_key": "202609030757",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075700",
-      "stck_oprc": 105.76,
-      "stck_hgpr": 105.7938,
-      "stck_lwpr": 105.73,
-      "stck_prpr": 105.73
-    },
-    {
-      "minute_key": "202609030758",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075800",
-      "stck_oprc": 105.74,
-      "stck_hgpr": 105.7855,
-      "stck_lwpr": 105.7201,
-      "stck_prpr": 105.78
-    },
-    {
-      "minute_key": "202609030759",
-      "stck_bsop_date": "20260903",
-      "stck_cntg_hour": "075900",
-      "stck_oprc": 105.7802,
-      "stck_hgpr": 105.81,
-      "stck_lwpr": 105.7802,
-      "stck_prpr": 105.79
-    },
-    {
-      "minute_key": "202609030800",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050800",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080000",
-      "stck_oprc": 105.7805,
-      "stck_hgpr": 105.7988,
-      "stck_lwpr": 105.78,
-      "stck_prpr": 105.79
+      "stck_oprc": 116.83,
+      "stck_hgpr": 116.83,
+      "stck_lwpr": 116.8239,
+      "stck_prpr": 116.83
     },
     {
-      "minute_key": "202609030801",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050801",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080100",
-      "stck_oprc": 105.8,
-      "stck_hgpr": 105.9,
-      "stck_lwpr": 105.8,
-      "stck_prpr": 105.83
+      "stck_oprc": 116.84,
+      "stck_hgpr": 116.9,
+      "stck_lwpr": 116.82,
+      "stck_prpr": 116.82
     },
     {
-      "minute_key": "202609030802",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050802",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080200",
-      "stck_oprc": 105.83,
-      "stck_hgpr": 105.83,
-      "stck_lwpr": 105.73,
-      "stck_prpr": 105.74
+      "stck_oprc": 116.8672,
+      "stck_hgpr": 116.8676,
+      "stck_lwpr": 116.8503,
+      "stck_prpr": 116.8503
     },
     {
-      "minute_key": "202609030803",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050803",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080300",
-      "stck_oprc": 105.74,
-      "stck_hgpr": 105.8,
-      "stck_lwpr": 105.73,
-      "stck_prpr": 105.8
+      "stck_oprc": 116.87,
+      "stck_hgpr": 116.8938,
+      "stck_lwpr": 116.8662,
+      "stck_prpr": 116.89
     },
     {
-      "minute_key": "202609030804",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050804",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080400",
-      "stck_oprc": 105.799,
-      "stck_hgpr": 105.8,
-      "stck_lwpr": 105.74,
-      "stck_prpr": 105.7405
+      "stck_oprc": 116.88,
+      "stck_hgpr": 116.8938,
+      "stck_lwpr": 116.86,
+      "stck_prpr": 116.8601
     },
     {
-      "minute_key": "202609030805",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050805",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080500",
-      "stck_oprc": 105.75,
-      "stck_hgpr": 105.8003,
-      "stck_lwpr": 105.75,
-      "stck_prpr": 105.7985
+      "stck_oprc": 116.87,
+      "stck_hgpr": 116.88,
+      "stck_lwpr": 116.86,
+      "stck_prpr": 116.86
     },
     {
-      "minute_key": "202609030806",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050806",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080600",
-      "stck_oprc": 105.8,
-      "stck_hgpr": 105.8991,
-      "stck_lwpr": 105.78,
-      "stck_prpr": 105.8991
+      "stck_oprc": 116.86,
+      "stck_hgpr": 116.8602,
+      "stck_lwpr": 116.8,
+      "stck_prpr": 116.86
     },
     {
-      "minute_key": "202609030807",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050807",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080700",
-      "stck_oprc": 105.85,
-      "stck_hgpr": 105.9,
-      "stck_lwpr": 105.85,
-      "stck_prpr": 105.9
+      "stck_oprc": 116.86,
+      "stck_hgpr": 116.88,
+      "stck_lwpr": 116.8492,
+      "stck_prpr": 116.8492
     },
     {
-      "minute_key": "202609030808",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050808",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080800",
-      "stck_oprc": 105.88,
-      "stck_hgpr": 106.09,
-      "stck_lwpr": 105.88,
-      "stck_prpr": 106.09
+      "stck_oprc": 116.83,
+      "stck_hgpr": 116.85,
+      "stck_lwpr": 116.77,
+      "stck_prpr": 116.77
     },
     {
-      "minute_key": "202609030809",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050809",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "080900",
-      "stck_oprc": 106.0414,
-      "stck_hgpr": 106.0414,
-      "stck_lwpr": 105.9993,
-      "stck_prpr": 105.9993
+      "stck_oprc": 116.8132,
+      "stck_hgpr": 116.84,
+      "stck_lwpr": 116.8,
+      "stck_prpr": 116.84
     },
     {
-      "minute_key": "202609030810",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050810",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081000",
-      "stck_oprc": 105.98,
-      "stck_hgpr": 105.9806,
-      "stck_lwpr": 105.9413,
-      "stck_prpr": 105.9806
+      "stck_oprc": 116.8172,
+      "stck_hgpr": 116.85,
+      "stck_lwpr": 116.8172,
+      "stck_prpr": 116.8482
     },
     {
-      "minute_key": "202609030811",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050811",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081100",
-      "stck_oprc": 105.9,
-      "stck_hgpr": 105.98,
-      "stck_lwpr": 105.9,
-      "stck_prpr": 105.9017
+      "stck_oprc": 116.84,
+      "stck_hgpr": 116.84,
+      "stck_lwpr": 116.82,
+      "stck_prpr": 116.8359
     },
     {
-      "minute_key": "202609030812",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050812",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081200",
-      "stck_oprc": 105.863,
-      "stck_hgpr": 105.98,
-      "stck_lwpr": 105.863,
-      "stck_prpr": 105.94
+      "stck_oprc": 116.8369,
+      "stck_hgpr": 116.8533,
+      "stck_lwpr": 116.83,
+      "stck_prpr": 116.8533
     },
     {
-      "minute_key": "202609030813",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050813",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081300",
-      "stck_oprc": 105.8,
-      "stck_hgpr": 105.8999,
-      "stck_lwpr": 105.8,
-      "stck_prpr": 105.81
+      "stck_oprc": 116.8533,
+      "stck_hgpr": 116.87,
+      "stck_lwpr": 116.8533,
+      "stck_prpr": 116.86
     },
     {
-      "minute_key": "202609030814",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050814",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081400",
-      "stck_oprc": 105.85,
-      "stck_hgpr": 105.85,
-      "stck_lwpr": 105.7828,
-      "stck_prpr": 105.8
+      "stck_oprc": 116.86,
+      "stck_hgpr": 116.89,
+      "stck_lwpr": 116.85,
+      "stck_prpr": 116.85
     },
     {
-      "minute_key": "202609030815",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050815",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081500",
-      "stck_oprc": 105.9,
-      "stck_hgpr": 105.9,
-      "stck_lwpr": 105.76,
-      "stck_prpr": 105.76
+      "stck_oprc": 116.84,
+      "stck_hgpr": 116.84,
+      "stck_lwpr": 116.83,
+      "stck_prpr": 116.83
     },
     {
-      "minute_key": "202609030816",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050816",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081600",
-      "stck_oprc": 105.778,
-      "stck_hgpr": 105.83,
-      "stck_lwpr": 105.778,
-      "stck_prpr": 105.7783
+      "stck_oprc": 116.81,
+      "stck_hgpr": 116.83,
+      "stck_lwpr": 116.77,
+      "stck_prpr": 116.77
     },
     {
-      "minute_key": "202609030817",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050817",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081700",
-      "stck_oprc": 105.8,
-      "stck_hgpr": 105.8,
-      "stck_lwpr": 105.73,
-      "stck_prpr": 105.73
+      "stck_oprc": 116.7793,
+      "stck_hgpr": 116.82,
+      "stck_lwpr": 116.7793,
+      "stck_prpr": 116.8001
     },
     {
-      "minute_key": "202609030818",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050818",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081800",
-      "stck_oprc": 105.74,
-      "stck_hgpr": 105.74,
-      "stck_lwpr": 105.69,
-      "stck_prpr": 105.69
+      "stck_oprc": 116.82,
+      "stck_hgpr": 116.83,
+      "stck_lwpr": 116.8175,
+      "stck_prpr": 116.83
     },
     {
-      "minute_key": "202609030819",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050819",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "081900",
-      "stck_oprc": 105.7,
-      "stck_hgpr": 105.7019,
-      "stck_lwpr": 105.6755,
-      "stck_prpr": 105.7019
+      "stck_oprc": 116.7904,
+      "stck_hgpr": 116.81,
+      "stck_lwpr": 116.78,
+      "stck_prpr": 116.81
     },
     {
-      "minute_key": "202609030820",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050820",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082000",
-      "stck_oprc": 105.75,
-      "stck_hgpr": 105.8,
-      "stck_lwpr": 105.7232,
-      "stck_prpr": 105.8
+      "stck_oprc": 116.8238,
+      "stck_hgpr": 116.8238,
+      "stck_lwpr": 116.7001,
+      "stck_prpr": 116.7001
     },
     {
-      "minute_key": "202609030821",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050821",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082100",
-      "stck_oprc": 105.8,
-      "stck_hgpr": 105.8,
-      "stck_lwpr": 105.7,
-      "stck_prpr": 105.73
+      "stck_oprc": 116.73,
+      "stck_hgpr": 116.73,
+      "stck_lwpr": 116.67,
+      "stck_prpr": 116.67
     },
     {
-      "minute_key": "202609030822",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050822",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082200",
-      "stck_oprc": 105.7001,
-      "stck_hgpr": 105.79,
-      "stck_lwpr": 105.7001,
-      "stck_prpr": 105.71
+      "stck_oprc": 116.69,
+      "stck_hgpr": 116.69,
+      "stck_lwpr": 116.6,
+      "stck_prpr": 116.6
     },
     {
-      "minute_key": "202609030823",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050823",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082300",
-      "stck_oprc": 105.71,
-      "stck_hgpr": 105.79,
-      "stck_lwpr": 105.71,
-      "stck_prpr": 105.774
+      "stck_oprc": 116.62,
+      "stck_hgpr": 116.62,
+      "stck_lwpr": 116.5,
+      "stck_prpr": 116.62
     },
     {
-      "minute_key": "202609030824",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050824",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082400",
-      "stck_oprc": 105.7,
-      "stck_hgpr": 105.78,
-      "stck_lwpr": 105.7,
-      "stck_prpr": 105.78
+      "stck_oprc": 116.6,
+      "stck_hgpr": 116.64,
+      "stck_lwpr": 116.59,
+      "stck_prpr": 116.64
     },
     {
-      "minute_key": "202609030825",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050825",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082500",
-      "stck_oprc": 105.78,
-      "stck_hgpr": 105.78,
-      "stck_lwpr": 105.72,
-      "stck_prpr": 105.7447
+      "stck_oprc": 116.639,
+      "stck_hgpr": 116.6699,
+      "stck_lwpr": 116.61,
+      "stck_prpr": 116.6699
     },
     {
-      "minute_key": "202609030826",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050826",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082600",
-      "stck_oprc": 105.79,
-      "stck_hgpr": 105.88,
-      "stck_lwpr": 105.79,
-      "stck_prpr": 105.88
+      "stck_oprc": 116.69,
+      "stck_hgpr": 116.69,
+      "stck_lwpr": 116.6089,
+      "stck_prpr": 116.6089
     },
     {
-      "minute_key": "202609030827",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050827",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082700",
-      "stck_oprc": 105.82,
-      "stck_hgpr": 105.8999,
-      "stck_lwpr": 105.82,
-      "stck_prpr": 105.8985
+      "stck_oprc": 116.6391,
+      "stck_hgpr": 116.6391,
+      "stck_lwpr": 116.6,
+      "stck_prpr": 116.6
     },
     {
-      "minute_key": "202609030828",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050828",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082800",
-      "stck_oprc": 105.8901,
-      "stck_hgpr": 105.96,
-      "stck_lwpr": 105.8901,
-      "stck_prpr": 105.93
+      "stck_oprc": 116.6,
+      "stck_hgpr": 116.6489,
+      "stck_lwpr": 116.6,
+      "stck_prpr": 116.6336
     },
     {
-      "minute_key": "202609030829",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050829",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "082900",
-      "stck_oprc": 105.92,
-      "stck_hgpr": 105.9959,
-      "stck_lwpr": 105.9186,
-      "stck_prpr": 105.9959
+      "stck_oprc": 116.6308,
+      "stck_hgpr": 116.7,
+      "stck_lwpr": 116.6308,
+      "stck_prpr": 116.645
     },
     {
-      "minute_key": "202609030830",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050830",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083000",
-      "stck_oprc": 106.04,
-      "stck_hgpr": 106.0728,
-      "stck_lwpr": 106.01,
-      "stck_prpr": 106.0728
+      "stck_oprc": 116.6553,
+      "stck_hgpr": 116.66,
+      "stck_lwpr": 116.6502,
+      "stck_prpr": 116.66
     },
     {
-      "minute_key": "202609030831",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050831",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083100",
-      "stck_oprc": 106.07,
-      "stck_hgpr": 106.07,
-      "stck_lwpr": 106.05,
-      "stck_prpr": 106.05
+      "stck_oprc": 116.65,
+      "stck_hgpr": 116.66,
+      "stck_lwpr": 116.61,
+      "stck_prpr": 116.61
     },
     {
-      "minute_key": "202609030832",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050832",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083200",
-      "stck_oprc": 106.035,
-      "stck_hgpr": 106.035,
-      "stck_lwpr": 105.96,
-      "stck_prpr": 105.99
+      "stck_oprc": 116.61,
+      "stck_hgpr": 116.61,
+      "stck_lwpr": 116.5962,
+      "stck_prpr": 116.5962
     },
     {
-      "minute_key": "202609030833",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050833",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083300",
-      "stck_oprc": 105.99,
-      "stck_hgpr": 106.015,
-      "stck_lwpr": 105.96,
-      "stck_prpr": 105.96
+      "stck_oprc": 116.6,
+      "stck_hgpr": 116.63,
+      "stck_lwpr": 116.56,
+      "stck_prpr": 116.56
     },
     {
-      "minute_key": "202609030834",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050834",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083400",
-      "stck_oprc": 105.95,
-      "stck_hgpr": 105.98,
-      "stck_lwpr": 105.88,
-      "stck_prpr": 105.88
+      "stck_oprc": 116.58,
+      "stck_hgpr": 116.58,
+      "stck_lwpr": 116.55,
+      "stck_prpr": 116.5501
     },
     {
-      "minute_key": "202609030835",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050835",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083500",
-      "stck_oprc": 105.88,
-      "stck_hgpr": 105.92,
-      "stck_lwpr": 105.88,
-      "stck_prpr": 105.8923
+      "stck_oprc": 116.46,
+      "stck_hgpr": 116.4803,
+      "stck_lwpr": 116.46,
+      "stck_prpr": 116.4791
     },
     {
-      "minute_key": "202609030836",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050836",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083600",
-      "stck_oprc": 105.8923,
-      "stck_hgpr": 105.91,
-      "stck_lwpr": 105.88,
-      "stck_prpr": 105.91
+      "stck_oprc": 116.47,
+      "stck_hgpr": 116.47,
+      "stck_lwpr": 116.4,
+      "stck_prpr": 116.43
     },
     {
-      "minute_key": "202609030837",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050837",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083700",
-      "stck_oprc": 105.8468,
-      "stck_hgpr": 105.9,
-      "stck_lwpr": 105.83,
-      "stck_prpr": 105.88
+      "stck_oprc": 116.3938,
+      "stck_hgpr": 116.45,
+      "stck_lwpr": 116.39,
+      "stck_prpr": 116.45
     },
     {
-      "minute_key": "202609030838",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050838",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083800",
-      "stck_oprc": 105.904,
-      "stck_hgpr": 105.91,
-      "stck_lwpr": 105.904,
-      "stck_prpr": 105.91
+      "stck_oprc": 116.45,
+      "stck_hgpr": 116.45,
+      "stck_lwpr": 116.44,
+      "stck_prpr": 116.45
     },
     {
-      "minute_key": "202609030839",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050839",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "083900",
-      "stck_oprc": 105.91,
-      "stck_hgpr": 106.0699,
-      "stck_lwpr": 105.86,
-      "stck_prpr": 106.0341
+      "stck_oprc": 116.4301,
+      "stck_hgpr": 116.46,
+      "stck_lwpr": 116.41,
+      "stck_prpr": 116.42
     },
     {
-      "minute_key": "202609030840",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050840",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084000",
-      "stck_oprc": 106.04,
-      "stck_hgpr": 106.0987,
-      "stck_lwpr": 106.0041,
-      "stck_prpr": 106.0987
+      "stck_oprc": 116.43,
+      "stck_hgpr": 116.45,
+      "stck_lwpr": 116.4295,
+      "stck_prpr": 116.4295
     },
     {
-      "minute_key": "202609030841",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050841",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084100",
-      "stck_oprc": 106.07,
-      "stck_hgpr": 106.0892,
-      "stck_lwpr": 106.0,
-      "stck_prpr": 106.0892
+      "stck_oprc": 116.43,
+      "stck_hgpr": 116.43,
+      "stck_lwpr": 116.39,
+      "stck_prpr": 116.39
     },
     {
-      "minute_key": "202609030842",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050842",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084200",
-      "stck_oprc": 106.04,
-      "stck_hgpr": 106.0939,
-      "stck_lwpr": 106.04,
-      "stck_prpr": 106.0939
+      "stck_oprc": 116.4144,
+      "stck_hgpr": 116.5,
+      "stck_lwpr": 116.4,
+      "stck_prpr": 116.5
     },
     {
-      "minute_key": "202609030843",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050843",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084300",
-      "stck_oprc": 106.09,
-      "stck_hgpr": 106.15,
-      "stck_lwpr": 106.09,
-      "stck_prpr": 106.15
+      "stck_oprc": 116.5,
+      "stck_hgpr": 116.5,
+      "stck_lwpr": 116.4,
+      "stck_prpr": 116.5
     },
     {
-      "minute_key": "202609030844",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050844",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084400",
-      "stck_oprc": 106.1075,
-      "stck_hgpr": 106.11,
-      "stck_lwpr": 106.0724,
-      "stck_prpr": 106.1
+      "stck_oprc": 116.5031,
+      "stck_hgpr": 116.53,
+      "stck_lwpr": 116.5031,
+      "stck_prpr": 116.5107
     },
     {
-      "minute_key": "202609030845",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050845",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084500",
-      "stck_oprc": 106.17,
-      "stck_hgpr": 106.2283,
-      "stck_lwpr": 106.17,
-      "stck_prpr": 106.22
+      "stck_oprc": 116.5081,
+      "stck_hgpr": 116.55,
+      "stck_lwpr": 116.5081,
+      "stck_prpr": 116.55
     },
     {
-      "minute_key": "202609030846",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050846",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084600",
-      "stck_oprc": 106.23,
-      "stck_hgpr": 106.25,
-      "stck_lwpr": 106.2,
-      "stck_prpr": 106.25
+      "stck_oprc": 116.55,
+      "stck_hgpr": 116.55,
+      "stck_lwpr": 116.53,
+      "stck_prpr": 116.55
     },
     {
-      "minute_key": "202609030847",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050847",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084700",
-      "stck_oprc": 106.25,
-      "stck_hgpr": 106.2894,
-      "stck_lwpr": 106.25,
-      "stck_prpr": 106.28
+      "stck_oprc": 116.52,
+      "stck_hgpr": 116.54,
+      "stck_lwpr": 116.51,
+      "stck_prpr": 116.52
     },
     {
-      "minute_key": "202609030848",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050848",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084800",
-      "stck_oprc": 106.3,
-      "stck_hgpr": 106.3,
-      "stck_lwpr": 106.24,
-      "stck_prpr": 106.29
+      "stck_oprc": 116.51,
+      "stck_hgpr": 116.5382,
+      "stck_lwpr": 116.48,
+      "stck_prpr": 116.52
     },
     {
-      "minute_key": "202609030849",
-      "stck_bsop_date": "20260903",
+      "minute_key": "202609050849",
+      "stck_bsop_date": "20260905",
       "stck_cntg_hour": "084900",
-      "stck_oprc": 106.2392,
-      "stck_hgpr": 106.2392,
-      "stck_lwpr": 106.2392,
-      "stck_prpr": 106.2392
+      "stck_oprc": 116.53,
+      "stck_hgpr": 116.5499,
+      "stck_lwpr": 116.51,
+      "stck_prpr": 116.53
+    },
+    {
+      "minute_key": "202609050850",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085000",
+      "stck_oprc": 116.51,
+      "stck_hgpr": 116.5701,
+      "stck_lwpr": 116.51,
+      "stck_prpr": 116.5604
+    },
+    {
+      "minute_key": "202609050851",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085100",
+      "stck_oprc": 116.5693,
+      "stck_hgpr": 116.5992,
+      "stck_lwpr": 116.5577,
+      "stck_prpr": 116.5992
+    },
+    {
+      "minute_key": "202609050852",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085200",
+      "stck_oprc": 116.57,
+      "stck_hgpr": 116.5999,
+      "stck_lwpr": 116.57,
+      "stck_prpr": 116.5999
+    },
+    {
+      "minute_key": "202609050853",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085300",
+      "stck_oprc": 116.59,
+      "stck_hgpr": 116.5969,
+      "stck_lwpr": 116.5801,
+      "stck_prpr": 116.5883
+    },
+    {
+      "minute_key": "202609050854",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085400",
+      "stck_oprc": 116.5897,
+      "stck_hgpr": 116.59,
+      "stck_lwpr": 116.58,
+      "stck_prpr": 116.58
+    },
+    {
+      "minute_key": "202609050855",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085500",
+      "stck_oprc": 116.5969,
+      "stck_hgpr": 116.64,
+      "stck_lwpr": 116.5937,
+      "stck_prpr": 116.5937
+    },
+    {
+      "minute_key": "202609050856",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085600",
+      "stck_oprc": 116.58,
+      "stck_hgpr": 116.6437,
+      "stck_lwpr": 116.58,
+      "stck_prpr": 116.62
+    },
+    {
+      "minute_key": "202609050857",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085700",
+      "stck_oprc": 116.62,
+      "stck_hgpr": 116.62,
+      "stck_lwpr": 116.5662,
+      "stck_prpr": 116.5662
+    },
+    {
+      "minute_key": "202609050858",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085800",
+      "stck_oprc": 116.5938,
+      "stck_hgpr": 116.5938,
+      "stck_lwpr": 116.58,
+      "stck_prpr": 116.58
+    },
+    {
+      "minute_key": "202609050859",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "085900",
+      "stck_oprc": 116.6,
+      "stck_hgpr": 116.6307,
+      "stck_lwpr": 116.59,
+      "stck_prpr": 116.6307
+    },
+    {
+      "minute_key": "202609050900",
+      "stck_bsop_date": "20260905",
+      "stck_cntg_hour": "090000",
+      "stck_oprc": 116.7,
+      "stck_hgpr": 116.7,
+      "stck_lwpr": 116.7,
+      "stck_prpr": 116.7
     }
   ]
 }
