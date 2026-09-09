@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 VERSION: 9.5.5
 """
 
-VERSION = "9.8.12-chatGPT"
+VERSION = "9.10.2"
 
 # ==============================================================================
 # 1. Imports
@@ -125,7 +125,7 @@ LIVE_CONFIG = {
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
-    "MAX_CONSECUTIVE_LOSS": 5,
+    "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
     "DECISION": "",
@@ -144,6 +144,7 @@ LIVE_CONFIG = {
     "SUPER_TREND_MIN_FLIP_KOR": 0.20,  # 국장 정규 1봉 필터
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.25,  # 국장 시초 09:00~09:20
     "SIGNAL_CONFIRM_KOR_OPEN": 3,      # 국장 시초 확인 봉수
+    "OPEN_QUIET_MINUTES": 10,          # 국장·미장 장초반 자동매매 금지(분)
     "SUPER_TREND_COOLDOWN_SEC": 900,   # 확정 후 15분 재전환 금지
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
     "EARLY_BEARISH_ENABLED": True,
@@ -153,6 +154,11 @@ LIVE_CONFIG = {
     "EARLY_BEARISH_PEAK_DROP": 0.35,    # 최근 고점 대비 하락폭(%)
     "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
     "EARLY_BEARISH_CONFIRM_COUNT": 2,   # 서로 다른 1분 완성봉 확인
+    "MA20_FILTER_ENABLED": True,        # MA20+마진으로 ST보다 먼저 꺾기
+    "MA20_PERIOD": 20,
+    "MA20_PRICE_MARGIN_PCT": 0.13,      # 가격이 MA20에서 이 % 이상 벌어져야
+    "MA20_SLOPE_MARGIN_PCT": 0.05,      # 5봉 MA20 변화 이 % 이상이어야 기울기 인정
+    "MA20_PEAK_DROP_PCT": 0.40,         # 당일 고점 대비 이 % 하락 + MA20 하향이면 하락
     "SCALPER_CONFIRM_COUNT": 2,        # 국장 스캘퍼: 서로 다른 1분봉 확인 횟수
     "SCALPER_5M_ESCAPE_BARS": 2,       # 5분 수익률이 N봉 연속 음수/양수면 탈출
     "SWITCH_UP_PERCENT": 0.30,
@@ -244,6 +250,27 @@ def is_trading_day(mode="KOR"):
     if today_str in holidays:
         return False, f"지정 공휴일 ({today_str})"
     return True, "정상 개장일"
+
+
+def is_session_open_quiet(mode=None) -> bool:
+    """장 시작 후 N분(기본 10분)은 자동 매매·신호 확정 없음. 수동 /sw 는 허용."""
+    mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper()
+    minutes = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+    minutes = max(0, min(minutes, 30))
+    if minutes <= 0:
+        return False
+    if mode == "KOR":
+        now = datetime.now()
+        start = now.replace(hour=9, minute=0, second=0, microsecond=0)
+        return start <= now < start + timedelta(minutes=minutes)
+    if mode == "USA":
+        now = datetime.now(ZoneInfo("America/New_York"))
+        for h, m in ((4, 0), (9, 30)):
+            start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+            if start <= now < start + timedelta(minutes=minutes):
+                return True
+        return False
+    return False
 
 
 # ==============================================================================
@@ -372,6 +399,105 @@ def reset_daily_variables():
     log_to_all(COL_SUMM, "🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.")
 
 
+def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SELL") -> bool:
+    """전량 매도 손익을 당일 누적/연속 손실에 반영. 한도 초과 시 셧다운."""
+    global CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
+    global TODAY_CUMULATIVE_LOSS_PCT, TODAY_NET_RETURN, TODAY_LOSS_COUNT
+
+    avg_p = float(avg_p or 0)
+    cur_p = float(cur_p or 0)
+    if ret_pct is None:
+        ret_pct = ((cur_p - avg_p) / avg_p) * 100.0 if avg_p > 0 and cur_p > 0 else 0.0
+    else:
+        ret_pct = float(ret_pct or 0)
+
+    max_consecutive = max(1, int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3) or 3))
+    max_daily_loss_pct = abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5))
+
+    with STATE_LOCK:
+        TODAY_NET_RETURN += ret_pct
+        if ret_pct >= 0:
+            CONSECUTIVE_LOSS_COUNT = 0
+            log_to_file(
+                f"🎉 [{source}] {ticker} 수익/보전 청산 {ret_pct:+.2f}% → 연속손실 0 "
+                f"(누적손실 {TODAY_CUMULATIVE_LOSS_PCT:.2f}%)"
+            )
+        else:
+            CONSECUTIVE_LOSS_COUNT += 1
+            TODAY_LOSS_COUNT += 1
+            TODAY_CUMULATIVE_LOSS_PCT += abs(ret_pct)
+            log_to_file(
+                f"📉 [{source}] {ticker} 손실 청산 {ret_pct:+.2f}% → "
+                f"연속 {CONSECUTIVE_LOSS_COUNT}/{max_consecutive}, "
+                f"누적손실 {TODAY_CUMULATIVE_LOSS_PCT:.2f}%/{max_daily_loss_pct:.2f}%"
+            )
+
+        reasons = []
+        if TODAY_CUMULATIVE_LOSS_PCT >= max_daily_loss_pct:
+            reasons.append(
+                f"누적 손실 {TODAY_CUMULATIVE_LOSS_PCT:.2f}% ≥ "
+                f"MAX_DAILY_LOSS_PERCENT {max_daily_loss_pct:.2f}%"
+            )
+        if CONSECUTIVE_LOSS_COUNT >= max_consecutive:
+            reasons.append(
+                f"연속 손실 {CONSECUTIVE_LOSS_COUNT}회 ≥ "
+                f"MAX_CONSECUTIVE_LOSS {max_consecutive}회"
+            )
+        if reasons:
+            TRADING_SHUTDOWN_TODAY = True
+            msg = (
+                "🚫 [SHUTDOWN] 당일 자동매매 중단\n"
+                + "\n".join(f"• {r}" for r in reasons)
+                + "\n• 해제: /reset"
+            )
+            log_to_all(COL_SUMM, msg)
+            try:
+                send_telegram_message(msg)
+            except Exception:
+                pass
+        return TRADING_SHUTDOWN_TODAY
+
+
+def reset_engine_session(mode: str, reason: str):
+    """새 거래일: 신호·대기·쿨다운을 NEUTRAL로 리셋. 어제 BULLISH를 가져오지 않음."""
+    mode = str(mode or "KOR").upper()
+    LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+    LIVE_CONFIG["PENDING_SIGNAL"] = None
+    LIVE_CONFIG["PENDING_COUNT"] = 0
+    LIVE_CONFIG["PENDING_BAR_KEY"] = None
+    LIVE_CONFIG["ST_FLIP_TS"] = 0.0
+    LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
+    LIVE_CONFIG["_LAST_FLAT_FILL"] = None
+    LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{_session_date(mode)}"
+    try:
+        save_engine_state()
+    except Exception:
+        pass
+    log_to_all(
+        COL_SUMM,
+        f"🔄 [SESSION] {mode} 장 초기화 ({reason}) → NEUTRAL | {_session_date(mode)}",
+    )
+
+
+def maybe_rollover_engine_session(mode: str):
+    """프로세스가 밤새 살아 있어도 새 거래일이면 초기화. 국장은 08:30 이후."""
+    if mode not in ("KOR", "USA"):
+        return
+    if mode == "KOR":
+        now = datetime.now()
+        if now.hour < 8 or (now.hour == 8 and now.minute < 30):
+            return
+    if mode == "USA":
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        if now_ny.hour < 4:
+            return
+    key = f"{mode}:{_session_date(mode)}"
+    if LIVE_CONFIG.get("_ENGINE_SESSION") == key:
+        return
+    reset_engine_session(mode, "거래일 변경")
+    reset_daily_variables()
+
+
 # ==============================================================================
 # 6. Google Sheets
 # ==============================================================================
@@ -492,6 +618,7 @@ def sync_sheet_settings():
             val = parse_num(row["RESERVE_CASH"], 200000.0)
             if LIVE_CONFIG.get("RESERVE_CASH") != val:
                 LIVE_CONFIG["RESERVE_CASH"] = val
+                updated_keys.append(f"ReserveKRW=₩{val:,.0f}")
 
         # RESERVE_CASH_USD
         if "RESERVE_CASH_USD" in row:
@@ -516,7 +643,7 @@ def sync_sheet_settings():
 
         # MAX_CONSECUTIVE_LOSS
         if "MAX_CONSECUTIVE_LOSS" in row:
-            val = int(parse_num(row["MAX_CONSECUTIVE_LOSS"], 5))
+            val = int(parse_num(row["MAX_CONSECUTIVE_LOSS"], 3))
             if LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS") != val:
                 LIVE_CONFIG["MAX_CONSECUTIVE_LOSS"] = val
                 updated_keys.append(f"MaxConsLoss={val}")
@@ -642,7 +769,7 @@ def log_to_sheet_col(col, trade_log_text):
             new_row_data[8] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
             new_row_data[9] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
             new_row_data[10] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
-            new_row_data[11] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 5)
+            new_row_data[11] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
             new_row_data[12] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
             new_row_data[13] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
             new_row_data[14] = ""
@@ -889,12 +1016,16 @@ def account_balance(mode=None, force=False):
                         exchange_rate = 1350.0
 
                     if kor_cash > 0:
-                        cash = round(kor_cash / exchange_rate, 2)
-                        # 값이 변경된 경우에만 로그
-                        last_key = f"{kor_cash:.0f}_{cash:.2f}_{exchange_rate}"
+                        reserve_krw = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
+                        usable_krw = max(0.0, float(kor_cash) - reserve_krw)
+                        cash = round(usable_krw / exchange_rate, 2)
+                        last_key = f"{kor_cash:.0f}_{reserve_krw:.0f}_{cash:.2f}_{exchange_rate}"
                         if LIVE_CONFIG.get("_LAST_INTEGRATED_MARGIN_LOG") != last_key:
                             LIVE_CONFIG["_LAST_INTEGRATED_MARGIN_LOG"] = last_key
-                            log_to_file(f"💡 [USA] 통합증거금 적용: ₩{kor_cash:,.0f} → ${cash:,.2f} (환율 {exchange_rate})")
+                            log_to_file(
+                                f"💡 [USA] 통합증거금: ₩{kor_cash:,.0f} - 예비 ₩{reserve_krw:,.0f}"
+                                f" → ${cash:,.2f} (환율 {exchange_rate})"
+                            )
                 except Exception as ex:
                     log_to_file(f"⚠️ [USA] 통합증거금 환산 예외: {ex}")
 
@@ -1059,6 +1190,7 @@ def save_engine_state():
             "ST_FLIP_TS": float(LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0),
             "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get("LAST_CONFIRMED_SIGNAL"),
             "CURRENT_MODE": mode,
+            "ENGINE_SESSION": LIVE_CONFIG.get("_ENGINE_SESSION"),
         }
         tmp = STATE_PATH + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
@@ -1089,16 +1221,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
     saved_date = str(data.get("session_date") or "")
 
     if saved_mode and saved_mode != str(current_mode).upper():
-        log_to_all(
-            COL_SUMM,
-            f"ℹ️ [STATE] 시장 불일치 저장={saved_mode} 현재={current_mode} → 폐기, ST 첫 잠금",
-        )
+        reset_engine_session(current_mode, f"시장 불일치 저장={saved_mode}")
         return "mode_mismatch"
     if saved_date and saved_date != today:
-        log_to_all(
-            COL_SUMM,
-            f"ℹ️ [STATE] 세션 끝남 저장={saved_date} 오늘={today} → 폐기, ST 첫 잠금 (was {saved_trend})",
-        )
+        reset_engine_session(current_mode, f"전일 폐기 {saved_date}→{today} was {saved_trend}")
         return "stale"
 
     LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
@@ -1107,9 +1233,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
     LIVE_CONFIG["PENDING_BAR_KEY"] = data.get("PENDING_BAR_KEY")
     LIVE_CONFIG["ST_FLIP_TS"] = float(data.get("ST_FLIP_TS", 0) or 0)
     LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = data.get("LAST_CONFIRMED_SIGNAL")
+    LIVE_CONFIG["_ENGINE_SESSION"] = f"{str(current_mode).upper()}:{today}"
     log_to_all(
         COL_SUMM,
-        f"✅ [STATE] {int(age)}초 전 상태 복원 | {saved_mode} {saved_trend}",
+        f"✅ [STATE] {int(age)}초 전 상태 복원 | {saved_mode} {saved_trend} | {today}",
     )
     return "restored"
 
@@ -1245,9 +1372,9 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             "CANO": CONFIG["CANO"],
             "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
             "PDNO": ticker,
-            "ORD_UNPR": str(int(current_price)),
+            "ORD_UNPR": "0",
             "ORD_DVSN": "01",
-            "CMA_EVLU_AMT_ICLD_YN": "N",
+            "CMA_EVLU_AMT_ICLD_YN": "Y",
             "OVRS_ICLD_YN": "Y",
         }
     elif mode == "USA":
@@ -1278,14 +1405,19 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
         out = res.get("output", {}) or {}
 
         if mode == "KOR":
-            original_qty = int(float(out.get("nrcvb_buy_qty") or 0))
-            reserve_qty = int(reserve_cash // current_price) if reserve_cash > 0 else 0
-            final_qty = max(0, original_qty - reserve_qty)
+            nrcvb = int(float(out.get("nrcvb_buy_qty") or 0))
+            max_buy = int(float(out.get("max_buy_qty") or 0))
+            original_qty = max(nrcvb, 0)
+            if original_qty <= 0 and max_buy > 0:
+                original_qty = max_buy
+            reserve_amt = max(0.0, float(reserve_cash or 0))
+            usable = max(0.0, original_qty * float(current_price) - reserve_amt)
+            final_qty = int(usable // current_price) if current_price > 0 else 0
             log_to_file(
-                f"📊 [ORDER_QTY][KOR] {ticker} nrcvb={original_qty}, "
-                f"OVRS_ICLD=Y(외화포함), reserve={reserve_qty}, final={final_qty}"
+                f"📊 [ORDER_QTY][KOR] {ticker} nrcvb={nrcvb} max_buy={max_buy} "
+                f"reserve=₩{reserve_amt:,.0f} final={final_qty}"
             )
-            return final_qty
+            return max(0, final_qty)
 
         # USA
         if LIVE_CONFIG.get("INTEGRATED_MARGIN", True):
@@ -1295,15 +1427,20 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             original_qty = int(float(out.get("max_ord_psbl_qty") or 0))
             qty_field = "max_ord_psbl_qty"
 
-        reserve_usd = float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0)
-        reserve_qty = int(reserve_usd // current_price) if reserve_usd > 0 else 0
-        final_qty = max(0, original_qty - reserve_qty)
+        reserve_usd = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0))
+        fx = float(LIVE_CONFIG.get("EXCHANGE_RATE", 1420) or 1420)
+        if fx <= 0:
+            fx = 1420.0
+        reserve_krw = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
+        reserve_usd += reserve_krw / fx
+        usable = max(0.0, original_qty * float(current_price) - reserve_usd)
+        final_qty = int(usable // current_price) if current_price > 0 else 0
 
         log_to_file(
             f"🔎 [ORDER_QTY][USA] {ticker} | {qty_field}={original_qty} | "
-            f"reserve_usd={reserve_usd:,.2f} | final={final_qty}"
+            f"reserve_usd=${reserve_usd:,.2f} | final={final_qty}"
         )
-        return final_qty
+        return max(0, final_qty)
 
     except Exception as e:
         log_to_file(f"❌ [ORDER_QTY] 매수가능수량 계산 예외 ({ticker}): {e}")
@@ -1514,13 +1651,17 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         )
 
     target_symbol = str(target_symbol).strip().upper()
+    if (not is_manual) and is_session_open_quiet(mode):
+        qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+        log_to_file(f"⏳ [BUY] 시초 {qmin}분 관망 — 자동 매수 생략 {target_symbol}")
+        return False
     bought_any = False
     accumulated_bought_qty = 0
 
-    max_attempts = 2 if fast else 5
-    qty_retries = 2 if fast else 3
-    qty_gap = 0.2 if fast else 0.4
-    pause = 0.35 if fast else 1.5
+    max_attempts = 4 if fast else 6
+    qty_retries = 3 if fast else 4
+    qty_gap = 0.35 if fast else 0.5
+    pause = 0.8 if fast else 1.5
 
     for attempt in range(1, max_attempts + 1):
         try:
@@ -1533,12 +1674,11 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             break
 
         try:
-            raw_qty = get_buy_qty_with_retry(
+            # API가 돌려주는 값은 '지금 추가로 살 수 있는 수량'. 이미 산 수량을 빼면 2차가 음수가 됨.
+            buy_qty = int(get_buy_qty_with_retry(
                 target_symbol, price, mode=mode, reserve_cash=reserve_cash,
                 retries=qty_retries, gap=qty_gap,
-            )
-            calculated_qty = int(raw_qty or 0)
-            buy_qty = calculated_qty - accumulated_bought_qty
+            ) or 0)
         except Exception as e:
             log_to_file(f"❌ [BUY] 수량 계산 중 오류: {e}")
             break
@@ -1547,16 +1687,27 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             if attempt == 1:
                 log_to_all(COL_DECI, f"⚠️ [BUY] {target_symbol} 매수 가능 수량이 0주 → 매수 불가")
             else:
-                log_to_all(COL_DECI, f"ℹ️ [BUY] {target_symbol} 잔여 예수금 소진 완료 ({attempt-1}차까지 매수 성공)")
+                log_to_all(
+                    COL_DECI,
+                    f"ℹ️ [BUY] {target_symbol} 잔여 소진 ({attempt-1}차, 누적 {accumulated_bought_qty}주)",
+                )
             break
 
-        log_to_all(COL_DECI, f"📈 [BUY {attempt}/5차] {target_symbol} {buy_qty}주 매수 실행 ({mode})")
+        log_to_all(
+            COL_DECI,
+            f"📈 [BUY {attempt}/{max_attempts}차] {target_symbol} {buy_qty}주 매수 실행 ({mode}) "
+            f"(누적 {accumulated_bought_qty}주)",
+        )
 
         order_price = price if mode == "USA" else None
         if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual):
             bought_any = True
             accumulated_bought_qty += buy_qty
             BALANCE_REFRESH_REQUESTED = True
+            try:
+                account_balance(mode=mode, force=True)
+            except Exception:
+                pass
             time.sleep(pause)
         else:
             if not is_observation_mode():
@@ -2034,13 +2185,13 @@ def master_quant_engine_scalper(df: pd.DataFrame) -> dict:
         market_type = "SIDEWAYS"
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = market_type
 
-    is_market_opening = market_mode == "KOR" and now.hour == 9 and now.minute < 5
+    is_market_opening = market_mode == "KOR" and is_session_open_quiet("KOR")
     if is_market_opening:
         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
         LIVE_CONFIG["PENDING_SIGNAL"] = None
         LIVE_CONFIG["PENDING_COUNT"] = 0
         LIVE_CONFIG["PENDING_BAR_KEY"] = None
-        log_to_file("🔍 [SCALPER] 시초 09:00-09:05 관망 — 신호 NEUTRAL 고정")
+        log_to_file(f"🔍 [SCALPER] 시초 {int(LIVE_CONFIG.get('OPEN_QUIET_MINUTES', 10))}분 관망 — 신호 NEUTRAL 고정")
         return {
             "MARKET_STATE": f"SCALPER_{market_mode}_OPEN",
             "TREND_DIRECTION": "NEUTRAL",
@@ -2297,14 +2448,20 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper()
     now = datetime.now()
-    is_market_opening = (
-        market_mode == "KOR" and now.hour == 9 and now.minute < 5
-    )
-    prev_signal = (
-        "NEUTRAL"
-        if is_market_opening
-        else LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-    )
+    if is_session_open_quiet(market_mode):
+        LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+        LIVE_CONFIG["PENDING_SIGNAL"] = None
+        LIVE_CONFIG["PENDING_COUNT"] = 0
+        LIVE_CONFIG["PENDING_BAR_KEY"] = None
+        qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+        log_to_file(f"🔍 [SUPERTREND] 시초 {qmin}분 관망 — 신호 NEUTRAL, 자동매매 없음")
+        return {
+            "MARKET_STATE": f"SUPERTREND_{market_mode}",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": f"⏳ 시초 {qmin}분 관망 (거래 없음)",
+        }
+    is_market_opening = False
+    prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
     if prev_signal not in ["BULLISH", "BEARISH", "NEUTRAL"]:
         prev_signal = "NEUTRAL"
 
@@ -2321,6 +2478,11 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     c_now = float(closes.iloc[-1])
     c_prev = float(closes.iloc[-2])
     change_1m = ((c_now - c_prev) / c_prev) * 100.0 if c_prev != 0 else 0.0
+    c5 = float(closes.iloc[-6]) if len(closes) >= 6 else c_prev
+    change_5m = ((c_now - c5) / c5) * 100.0 if c5 else 0.0
+    c_open = float(closes.iloc[0])
+    change_from_open = ((c_now - c_open) / c_open) * 100.0 if c_open else 0.0
+    session_high = float(closes.max()) if len(closes) else c_now
 
     curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
     prev_trend = (
@@ -2349,14 +2511,12 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_5M", 0.30) or 0.30)
         )
         peak_lb = max(
-            3, int(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_LOOKBACK", 10) or 10)
+            30, int(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_LOOKBACK", 90) or 90)
         )
         peak_drop_th = abs(
             float(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_DROP", 0.35) or 0.35)
         )
 
-        c5 = float(closes.iloc[-6])
-        change_5m = ((c_now - c5) / c5) * 100.0 if c5 != 0 else 0.0
         if "stck_hgpr" in df.columns:
             highs = pd.to_numeric(df["stck_hgpr"], errors="coerce").dropna()
         elif "high" in df.columns:
@@ -2379,13 +2539,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         ma5_down = ma5_now < ma5_prev
         below_ma5 = c_now < ma5_now
 
-        cond_fast = change_1m <= -drop_1m_th and change_5m <= -drop_5m_th
-        cond_peak = peak_drop <= -peak_drop_th and ma5_down
+        cond_fast = change_5m <= -drop_5m_th or (
+            change_1m <= -drop_1m_th and change_5m <= -(drop_5m_th * 0.5)
+        )
+        cond_peak = peak_drop <= -peak_drop_th and (ma5_down or change_5m < 0)
         cond_ma = (
             bool(LIVE_CONFIG.get("EARLY_BEARISH_MA_CONFIRM", True))
-            and change_1m <= -drop_1m_th
             and below_ma5
             and ma5_down
+            and change_5m <= -0.15
         )
         if cond_fast or cond_peak or cond_ma:
             early_bearish = True
@@ -2398,6 +2560,72 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 reasons.append("MA5 하향/가격<MA5")
             early_bearish_reason = " | ".join(reasons)
 
+    # MA20 + 마진: ST가 가격을 따라가도, 선 아래로 벌어지면 하락
+    ma20_bear = False
+    ma20_bull = False
+    if bool(LIVE_CONFIG.get("MA20_FILTER_ENABLED", True)) and len(closes) >= 26:
+        n = max(10, int(LIVE_CONFIG.get("MA20_PERIOD", 20) or 20))
+        ma20_now = float(closes.iloc[-n:].mean())
+        ma20_prev = float(closes.iloc[-n - 5:-5].mean())
+        slope_pct = ((ma20_now / ma20_prev) - 1.0) * 100.0 if ma20_prev else 0.0
+        dist_pct = ((c_now / ma20_now) - 1.0) * 100.0 if ma20_now else 0.0
+        px_m = abs(float(LIVE_CONFIG.get("MA20_PRICE_MARGIN_PCT", 0.13) or 0.13))
+        sl_m = abs(float(LIVE_CONFIG.get("MA20_SLOPE_MARGIN_PCT", 0.05) or 0.05))
+        peak_need = abs(float(LIVE_CONFIG.get("MA20_PEAK_DROP_PCT", 0.40) or 0.40))
+        sess_drop = ((c_now / session_high) - 1.0) * 100.0 if session_high else 0.0
+        if dist_pct <= -px_m and slope_pct <= -sl_m:
+            ma20_bear = True
+        if sess_drop <= -peak_need and slope_pct <= 0 and dist_pct < 0:
+            ma20_bear = True
+        if dist_pct >= px_m and slope_pct >= sl_m:
+            ma20_bull = True
+        LIVE_CONFIG["MA20_VALUE"] = ma20_now
+        LIVE_CONFIG["MA20_DIST_PCT"] = dist_pct
+        LIVE_CONFIG["MA20_SLOPE_PCT"] = slope_pct
+        if ma20_bear and prev_signal == "BULLISH":
+            early_bearish = True
+            extra_r = f"MA20 {ma20_now:.0f} 거리{dist_pct:+.2f}% 기울기{slope_pct:+.2f}%"
+            early_bearish_reason = (
+                f"{early_bearish_reason} | {extra_r}" if early_bearish_reason else extra_r
+            )
+
+    # 시초 대비 이미 오른 날의 눌림은 BEARISH로 안 잠금 (오늘 10:48형)
+    if early_bearish and change_from_open >= 0.40 and not ma20_bear:
+        log_to_file(
+            f"ℹ️ [EARLY] 상승장 눌림 무시 시초대비={change_from_open:+.2f}% "
+            f"MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')}"
+        )
+        early_bearish = False
+        early_bearish_reason = ""
+
+    early_bullish = False
+    early_bullish_reason = ""
+    dist_now = float(LIVE_CONFIG.get("MA20_DIST_PCT") or 0)
+    slope_now = float(LIVE_CONFIG.get("MA20_SLOPE_PCT") or 0)
+    if prev_signal == "BEARISH" and market_mode == "KOR":
+        if ma20_bull:
+            early_bullish = True
+            early_bullish_reason = (
+                f"MA20 위 우상향 거리{dist_now:+.2f}% 기울기{slope_now:+.2f}%"
+            )
+        elif change_from_open >= 0.40 and dist_now > 0 and slope_now >= 0:
+            early_bullish = True
+            early_bullish_reason = (
+                f"시초대비 {change_from_open:+.2f}% MA20위 거리{dist_now:+.2f}%"
+            )
+        elif change_from_open >= 0.40 and c_now >= session_high * 0.997:
+            early_bullish = True
+            early_bullish_reason = (
+                f"시초대비 {change_from_open:+.2f}% 당일고점권"
+            )
+        if early_bullish:
+            LIVE_CONFIG["EARLY_BULL_LOCK"] = True
+        elif LIVE_CONFIG.get("EARLY_BULL_LOCK") and dist_now > 0 and not ma20_bear:
+            early_bullish = True
+            early_bullish_reason = "MA20 위 상승복원 유지"
+        if ma20_bear or dist_now < 0:
+            LIVE_CONFIG["EARLY_BULL_LOCK"] = False
+
     if curr_trend == 1:
         raw_signal = "BULLISH"
     elif curr_trend == -1:
@@ -2407,6 +2635,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     if early_bearish:
         raw_signal = "BEARISH"
+    elif early_bullish:
+        raw_signal = "BULLISH"
 
     if curr_trend != prev_trend:
         if curr_trend == 1:
@@ -2423,6 +2653,11 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         raw_reason = (
             f"⚠️ [EARLY BEARISH] {early_bearish_reason} → Supertrend보다 선행"
             " 하락감지"
+        )
+    elif early_bullish:
+        raw_reason = (
+            f"🚀 [EARLY BULLISH] {early_bullish_reason} → Supertrend보다 선행"
+            " 상승감지"
         )
 
     # ★ AUTO-SR 계산
@@ -2448,6 +2683,10 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             and auto_sr.get("resistance_distance_pct") is not None
             and float(auto_sr["resistance_distance_pct"]) <= auto_sr_block
             and not auto_sr.get("resistance_break", False)
+            and not early_bullish
+            and change_from_open < 0.30
+            and change_5m < 0.15
+            and c_now < session_high * 0.998
         ):
             raw_signal = prev_signal
             raw_reason = (
@@ -2502,10 +2741,13 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     # 재시작/리셋 후 NEUTRAL → 첫 잠금은 1봉 필터·쿨다운 면제 (ST 방향만 2봉 확인)
     if prev_signal != "NEUTRAL":
+        strong_move = abs(change_5m) >= min_flip or abs(change_from_open) >= (min_flip * 1.5)
         if (
             raw_signal != prev_signal
             and not early_bearish
+            and not early_bullish
             and abs(change_1m) < min_flip
+            and not strong_move
         ):
             raw_signal = prev_signal
             raw_reason = (
@@ -2515,6 +2757,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         elif (
             raw_signal != prev_signal
             and not early_bearish
+            and not early_bullish
             and in_cooldown
         ):
             remain = int(cooldown_sec - (time.time() - last_flip_ts))
@@ -2531,6 +2774,10 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
 
     if early_bearish:
+        base_required_count = max(
+            2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2)
+        )
+    elif early_bullish:
         base_required_count = max(
             2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2)
         )
@@ -2596,7 +2843,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         f"🔍 [SUPERTREND] 이전={prev_signal}→{final_signal} | 현재={c_now:.2f} "
         f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} |"
         f" 1봉={change_1m:+.3f}% | period={period} mult={multiplier:.1f}"
-        f" atr={atr_ratio:.2f} | EARLY_BEARISH={early_bearish} | AUTO-SR"
+        f" atr={atr_ratio:.2f} | EARLY={early_bearish} MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')} | AUTO-SR"
         f" S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
         f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
         f" state={auto_sr.get('auto_sr_state', 'NONE')} | {final_reason}"
@@ -2645,6 +2892,15 @@ def execute_decision(signal: str) -> bool:
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    if is_session_open_quiet(mode):
+        qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+        log_to_file(f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 스위칭 생략 ({mode})")
+        return False
+
+    if TRADING_SHUTDOWN_TODAY:
+        log_to_file("🚫 [DECISION] 당일 셧다운 — 자동 스위칭 생략 (/reset 으로 해제)")
+        return False
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
@@ -2721,22 +2977,17 @@ def execute_decision(signal: str) -> bool:
                     log_to_all(COL_DECI, f"❌ [DECISION] {target_inv} 매도 실패 → 레버리지 매수 중단")
                 return False
 
-            with STATE_LOCK:
-                max_consecutive = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 4))
-                if cur_p > 0 and avg_p > 0 and cur_p >= avg_p:
-                    CONSECUTIVE_LOSS_COUNT = 0
-                    log_to_file(f"🎉 [DECISION] {target_inv} 수익/보전 청산 → 연속 손절 카운트 리셋(0)")
-                else:
-                    CONSECUTIVE_LOSS_COUNT += 1
-                    log_to_file(f"📉 [DECISION] {target_inv} 손실 스위칭 청산 → 연속 손절: {CONSECUTIVE_LOSS_COUNT}/{max_consecutive}")
-                    if CONSECUTIVE_LOSS_COUNT >= max_consecutive:
-                        TRADING_SHUTDOWN_TODAY = True
-                        log_to_all(COL_DECI, f"🚫 [SHUTDOWN] 연속 손절 횟수({CONSECUTIVE_LOSS_COUNT}회) 도달로 당일 매매 전면 중단")
-
+            shutdown = record_full_sell_pnl(
+                target_inv, avg_p=avg_p, cur_p=cur_p, source="SWITCH"
+            )
             time.sleep(base_wait)
 
             if not wait_until_sold(target_inv, mode, timeout=5.0, interval=0.4):
                 log_to_file(f"⚠️ [DECISION] {target_inv} 매도 잔고 미반영 → 레버리지 매수 중단")
+                return False
+
+            if shutdown:
+                log_to_all(COL_DECI, "🚫 [DECISION] 손실 한도 — 반대 포지션 매수 생략")
                 return False
 
         notify_switch(sold_ticker=target_inv, buy_ticker=target_lev, signal="BULLISH")
@@ -2763,22 +3014,17 @@ def execute_decision(signal: str) -> bool:
                     log_to_all(COL_DECI, f"❌ [DECISION] {target_lev} 매도 실패 → 인버스 매수 중단")
                 return False
 
-            with STATE_LOCK:
-                max_consecutive = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 4))
-                if cur_p > 0 and avg_p > 0 and cur_p >= avg_p:
-                    CONSECUTIVE_LOSS_COUNT = 0
-                    log_to_file(f"🎉 [DECISION] {target_lev} 수익/보전 청산 → 연속 손절 카운트 리셋(0)")
-                else:
-                    CONSECUTIVE_LOSS_COUNT += 1
-                    log_to_file(f"📉 [DECISION] {target_lev} 손실 스위칭 청산 → 연속 손절: {CONSECUTIVE_LOSS_COUNT}/{max_consecutive}")
-                    if CONSECUTIVE_LOSS_COUNT >= max_consecutive:
-                        TRADING_SHUTDOWN_TODAY = True
-                        log_to_all(COL_DECI, f"🚫 [SHUTDOWN] 연속 손절 횟수({CONSECUTIVE_LOSS_COUNT}회) 도달로 당일 매매 전면 중단")
-
+            shutdown = record_full_sell_pnl(
+                target_lev, avg_p=avg_p, cur_p=cur_p, source="SWITCH"
+            )
             time.sleep(base_wait)
 
             if not wait_until_sold(target_lev, mode, timeout=5.0, interval=0.4):
                 log_to_file(f"⚠️ [DECISION] {target_lev} 매도 잔고 미반영 → 인버스 매수 중단")
+                return False
+
+            if shutdown:
+                log_to_all(COL_DECI, "🚫 [DECISION] 손실 한도 — 반대 포지션 매수 생략")
                 return False
 
         notify_switch(sold_ticker=target_lev, buy_ticker=target_inv, signal="BEARISH")
@@ -2854,8 +3100,9 @@ def fetch_daily_closes_yahoo(yahoo_symbol, count=30):
     """야후 일봉 종가 (최근 count개)."""
     try:
         url = (
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
-            f"?interval=1d&range=3mo"
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + str(yahoo_symbol).replace("^", "%5E")
+            + "?interval=1d&range=3mo"
         )
         res = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
         if res.status_code != 200:
@@ -2872,66 +3119,173 @@ def fetch_daily_closes_yahoo(yahoo_symbol, count=30):
         return []
 
 
-def fetch_yahoo_last_change(yahoo_symbol, interval="5m", range_="1d", include_prepost=True):
+def fetch_yahoo_last_change(
+    yahoo_symbol,
+    interval="1m",
+    range_="5d",
+    include_prepost=True,
+):
     """
-    Yahoo Finance 최근 체결/바 기준 등락률.
-    - KOR 장전 분석: 전일 정규장 종가 기준(일봉)과 함께 사용
-    - USA 장전 분석: NQ 선물의 실시간/최근 프리마켓 바를 우선 사용
+    Yahoo 1분봉(프리/애프터 포함).
+    최신가 = 가장 최근 프리·애프터·정규 체결.
+    기준가 = 가장 최근 정규장(09:30~16:00 ET) 종가.
+    regularMarketPreviousClose 가 비어 전일로 비교되던 SOXX 오류를 막는다.
     반환: (latest_price, reference_price, pct, timestamp)
     """
     try:
+        symbol = str(yahoo_symbol or "").strip()
+        if not symbol:
+            return None, None, None, None
+
         prepost = "true" if include_prepost else "false"
+        from urllib.parse import quote as _urlquote
         url = (
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}"
-            f"?interval={interval}&range={range_}&includePrePost={prepost}"
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + _urlquote(symbol, safe="")
         )
-        res = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+        params = {
+            "interval": interval or "1m",
+            "range": range_ or "5d",
+            "includePrePost": prepost,
+            "events": "div,splits",
+        }
+        res = requests.get(
+            url, params=params, timeout=8, headers={"User-Agent": "Mozilla/5.0"}
+        )
         if res.status_code != 200:
-            log_to_file(f"⚠️ [INTRADAY] {yahoo_symbol} HTTP {res.status_code}")
+            log_to_file(f"⚠️ [INTRADAY] {symbol} HTTP {res.status_code}")
             return None, None, None, None
 
-        result = (res.json().get("chart") or {}).get("result") or []
-        if not result:
+        result_list = (res.json().get("chart") or {}).get("result") or []
+        if not result_list:
             return None, None, None, None
-
-        data = result[0]
+        data = result_list[0] or {}
         meta = data.get("meta") or {}
         timestamps = data.get("timestamp") or []
-        quote = ((data.get("indicators") or {}).get("quote") or [{}])[0]
-        closes = quote.get("close") or []
+        quote_list = (data.get("indicators") or {}).get("quote") or []
+        if not quote_list:
+            return None, None, None, None
+        closes = (quote_list[0] or {}).get("close") or []
 
-        valid = [(ts, float(px)) for ts, px in zip(timestamps, closes) if px is not None]
+        ny_tz = ZoneInfo("America/New_York")
+        valid = []
+        rth = []
+        for ts, px in zip(timestamps, closes):
+            if px is None:
+                continue
+            try:
+                px = float(px)
+            except Exception:
+                continue
+            if px <= 0:
+                continue
+            ts = int(ts)
+            valid.append((ts, px))
+            hhmm = datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(ny_tz).strftime("%H%M")
+            if "0930" <= hhmm <= "1600":
+                rth.append((ts, px))
+
         if not valid:
             return None, None, None, None
 
-        latest_ts, latest = valid[-1]
+        latest_ts, latest_price = valid[-1]
+        reference_price = float(rth[-1][1]) if rth else None
+        if reference_price is None:
+            for key in ("regularMarketPrice", "chartPreviousClose", "previousClose"):
+                value = meta.get(key)
+                try:
+                    value = float(value)
+                except Exception:
+                    continue
+                if value > 0:
+                    reference_price = value
+                    break
+        if reference_price is None or reference_price <= 0:
+            return latest_price, None, None, latest_ts
 
-        # 프리마켓 실시간 가격은 regularMarketPrice가 아닌 마지막 pre/post 바가 필요하다.
-        # 기준가격은 항상 직전 정규장 종가를 우선 사용한다.
-        ref = meta.get("regularMarketPreviousClose")
-        if ref is None:
-            ref = meta.get("chartPreviousClose")
-        if ref is None:
-            ref = meta.get("previousClose")
-        ref = float(ref) if ref is not None else None
-
-        if ref and ref != 0:
-            pct = (latest / ref - 1.0) * 100.0
+        pct = (latest_price / reference_price - 1.0) * 100.0
+        hhmm = datetime.fromtimestamp(latest_ts, tz=timezone.utc).astimezone(ny_tz).strftime("%H%M")
+        if "0400" <= hhmm < "0930":
+            sess = "장전"
+        elif "0930" <= hhmm <= "1600":
+            sess = "정규"
         else:
-            pct = None
+            sess = "애프터"
 
-        return latest, ref, pct, latest_ts
+        try:
+            dt_kst = datetime.fromtimestamp(latest_ts, tz=timezone.utc).astimezone(
+                ZoneInfo("Asia/Seoul")
+            )
+            log_key = f"_PREMARKET_LAST_{symbol}"
+            current_key = (
+                f"{latest_price:.4f}_{reference_price:.4f}_{pct:.4f}_"
+                f"{dt_kst.strftime('%Y%m%d%H%M')}_{sess}"
+            )
+            if LIVE_CONFIG.get(log_key) != current_key:
+                LIVE_CONFIG[log_key] = current_key
+                log_to_file(
+                    f"📡 [USA DATA] {symbol} {sess} 현재={latest_price:.4f} "
+                    f"정규종가={reference_price:.4f} 변화={pct:+.3f}% "
+                    f"시각={dt_kst.strftime('%Y-%m-%d %H:%M:%S KST')}"
+                )
+        except Exception:
+            pass
+
+        LIVE_CONFIG[f"_PREMARKET_SESS_{symbol}"] = sess
+        return latest_price, reference_price, pct, latest_ts
+
     except Exception as e:
-        log_to_file(f"⚠️ [INTRADAY] {yahoo_symbol} {e}")
+        log_to_file(
+            f"⚠️ [INTRADAY] {yahoo_symbol} 조회 예외: {type(e).__name__}: {e}"
+        )
         return None, None, None, None
 
-
 def fetch_yahoo_daily_change(yahoo_symbol):
-    """최근 정규장 일봉의 전일 대비 등락률."""
-    closes = fetch_daily_closes_yahoo(yahoo_symbol, count=5)
-    if len(closes) < 2 or closes[-2] == 0:
+    """최근 정규장 일봉의 전일 대비 등락률. 구멍 난 일봉은 쓰지 않는다."""
+    try:
+        from urllib.parse import quote as _urlquote
+        url = (
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + _urlquote(str(yahoo_symbol), safe="")
+            + "?interval=1d&range=1mo"
+        )
+        res = requests.get(url, timeout=8, headers={"User-Agent": "Mozilla/5.0"})
+        if res.status_code != 200:
+            log_to_file(f"⚠️ [DAILY] {yahoo_symbol} HTTP {res.status_code}")
+            return None
+        result = (res.json().get("chart") or {}).get("result") or []
+        if not result:
+            return None
+        timestamps = result[0].get("timestamp") or []
+        closes = ((result[0].get("indicators") or {}).get("quote") or [{}])[0].get("close") or []
+        valid = []
+        for ts, x in zip(timestamps, closes):
+            if x is None:
+                continue
+            try:
+                px = float(x)
+            except Exception:
+                continue
+            if px > 0:
+                valid.append((int(ts), px))
+        if len(valid) < 2:
+            return None
+        t1, c1 = valid[-2]
+        t2, c2 = valid[-1]
+        gap_days = abs(t2 - t1) / 86400.0
+        if gap_days > 5.5:
+            log_to_file(
+                f"⚠️ [DAILY] {yahoo_symbol} 일봉 간격 {gap_days:.1f}일 → 전일대비 생략"
+            )
+            return None
+        pct = (c2 / c1 - 1.0) * 100.0
+        if abs(pct) > 8.0:
+            log_to_file(f"⚠️ [DAILY] {yahoo_symbol} 전일대비 {pct:+.2f}% 비정상 → 생략")
+            return None
+        return pct
+    except Exception as e:
+        log_to_file(f"⚠️ [DAILY] {yahoo_symbol} {e}")
         return None
-    return (closes[-1] / closes[-2] - 1.0) * 100.0
 
 
 def bias_from_daily_closes(closes):
@@ -3035,28 +3389,83 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         return "중립", "Gemini 없음"
 
     system_instruction = (
-        "당신은 장 시작 직전 방향성 판단을 담당하는 엄격한 트레이딩 분석 AI다. "
-        "목표는 당일 장초반 BULLISH(상승) 또는 BEARISH(하락) 방향을 판단하는 것이다. "
-        "충분한 근거가 있으면 상승 또는 하락을 명확히 선택하고, 핵심 증거가 거의 동률일 때만 중립을 선택한다. "
+        "당신은 미국 주식시장 장 시작 직전 방향성을 판단하는 "
+        "엄격한 트레이딩 분석 AI다. "
+
+        "목표는 당일 장초반 상승 또는 하락 방향을 판단하는 것이다. "
+
+        "충분한 근거가 있으면 상승 또는 하락을 명확히 선택하고, "
+        "상승과 하락 근거가 거의 같거나 데이터가 부족할 때만 중립을 선택한다. "
+
         "제공된 수치와 뉴스만 사용하며 없는 정보를 추측하지 않는다. "
-        "오래된 일봉보다 장 시작 직전 선물/현물과 최신 뉴스·실적을 우선한다. "
-        "뉴스/실적은 EPS, 매출, 가이던스, 전망 변화와 실제 시장 반응을 중요하게 보고 이미 가격에 반영된 뉴스는 과대평가하지 않는다. "
-        "단순 상승 종목 수가 아니라 아래 가중치를 적용한다. "
-        "USA 가중치: NQ 나스닥100 선물 50%, 반도체군(NVDA/MU/SNDK/SOXX/SMH) 35%, 뉴스·실적 15%. "
-        "KOR 가중치: 미국 반도체군(NVDA/MU/SNDK/SOXX/SMH) 50%, 뉴스·실적 30%, KOSPI200/K200선물 20%. "
-        "NVDA는 AI/반도체 대표, MU·SNDK는 메모리 대표, SOXX·SMH는 반도체 섹터 대표로 판단한다. "
-        "국장에서는 특히 MU/SNDK 실적·가이던스와 주가 반응을 중요하게 본다. "
-        "핵심 지표가 같은 방향이면 그 방향을 우선하고, 충돌하면 더 높은 가중치의 방향을 따른다. "
-        "JSON만 답한다. keys=bias,comment. bias는 반드시 상승|하락|중립 중 하나. comment는 핵심 근거를 담은 한글 한 줄."
+
+        "특히 미국 장전 판단에서는 전날 정규장 종가보다 "
+        "현재 장전 가격과 NQ 선물의 현재 움직임을 우선한다. "
+
+        "USA 장전 핵심 가중치는 다음과 같다: "
+        "NQ 22%, SOXL 12%, SOXX 10%, MU 8%, NVDA 7%, VIXY 7%(반대), "
+        "SMH 6%, AVGO 6%, 원유CL 6%(반대), 금GC 5%(반대), "
+        "미국채TLT 5%(반대·국채가격 상승=안전자산), TSM 4%, QQQ 2%. "
+
+        "전쟁/지정학 국면에서는 원유·금·국채·VIXY가 같이 오르면 "
+        "위험자산(SOXL)에 부정으로 본다. "
+        "10년 금리(^TNX)는 참고 수치이며, 금리 급등은 성장주 부담이다. "
+
+        "MU는 메모리/반도체 대표 종목이므로 "
+        "장전 상승률과 시장 반응을 중요하게 본다. "
+
+        "SOXL은 실제 매매 대상(3x)이다. SOXX/SMH는 반도체 섹터 1x 방향이다. "
+        "VIXY·원유·금·국채가 같이 오르면 위험자산(SOXL)에는 마이너스로 본다. "
+
+        "NQ 선물은 미국 기술주 전체의 방향을 나타내므로 "
+        "가장 높은 단일 가중치를 갖는다. "
+
+        "뉴스/실적은 EPS, 매출, 가이던스, 전망 변화와 "
+        "현재 주가의 실제 반응을 중요하게 평가한다. "
+
+        "이미 가격에 충분히 반영된 뉴스는 과대평가하지 않는다. "
+
+        "핵심 지표가 같은 방향이면 그 방향을 우선한다. "
+
+        "지표가 충돌하면 가중치가 높은 지표의 방향을 우선한다. "
+
+        "오래된 일봉보다 현재 장전 가격과 NQ 선물 데이터를 우선한다. "
+
+        "JSON만 답한다. "
+        "keys=bias,comment. "
+
+        "bias는 반드시 상승|하락|중립 중 하나다. "
+
+        "comment는 핵심 근거를 담은 한글 한 줄이다."
     )
+    
     user_prompt = (
-        f"시장={market} 종목={name}\n"
-        f"기존 통계판단={stat_bias}\n"
-        f"시장수치={detail}\n"
-        "위 정보를 바탕으로 내부적으로 ① 핵심지표 방향 ② 가중치 적용 ③ 뉴스/실적의 방향·신규성 ④ 충돌 여부 ⑤ 최종 방향 순서로 판단하라. "
-        "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다. "
-        "USA는 NQ를 가장 중요하게, KOR는 미국 반도체군을 가장 중요하게 본다. "
-        "중립은 근거가 부족하거나 상승·하락 우위가 거의 같을 때만 사용한다."
+        f"시장={market}\n"
+        f"분석대상={name}\n"
+        f"판단시점={detail}\n"
+        f"기존통계판단={stat_bias}\n"
+        "\n"
+        "아래 장전 실시간 데이터를 최우선으로 분석하라. "
+        "각 종목의 괄호 안 숫자는 전일 정규장 종가 대비 현재 장전 변화율이다. "
+        "\n"
+        "① NQ 선물 방향\n"
+        "② SOXL/SOXX/SMH 반도체 섹터 방향\n"
+        "③ MU/AVGO/TSM/NVDA 개별 반도체\n"
+        "④ 원유·금·미국채(전쟁/안전자산)\n"
+        "⑤ VIXY 변동성(상승이면 SOXL에 부정)\n"
+        "⑥ QQQ 방향\n"
+        "⑦ 최신 뉴스/실적의 방향\n"
+        "순서로 종합하라. "
+        "\n"
+        "USA에서는 NQ를 가장 중요하게 보되 "
+        "SOXL/SOXX/MU가 같은 방향으로 강하게 움직이면 "
+        "반도체 섹터 신호를 적극 반영하라. "
+        "원유·금·국채가 동시에 오르면 전쟁/위험회피 시나리오를 우선한다. "
+        "\n"
+        "중립은 데이터가 부족하거나 상승·하락 근거가 "
+        "실질적으로 비슷할 때만 사용한다. "
+        "\n"
+        "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다."
     )
 
     client = None
@@ -3118,155 +3527,452 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 
 def send_premarket_bias(market, stage="OPEN"):
     """
-    장 시작 직전 AI 브리핑.
+    미국 장전 방향성 판단.
 
-    KOR 08:45~09:00:
-      미국 반도체 동종업계의 전일 정규장 결과를 최우선으로 본다.
-      MU(마이크론), SNDK(샌디스크), NVDA(엔비디아), SOXX, SMH를 핵심 지표로 사용.
+    USA:
+        NQ 선물, SOXL, SOXX, SMH, MU, NVDA, AVGO, TSM, VIXY, QQQ,
+        원유(CL=F), 금(GC=F), 미국채(TLT), 10년금리(^TNX)
 
-    USA: 하루 2회 호출.
-      1차 17:00 전후: 미국장 방향의 초기 장전 판단.
-      2차 22:20~22:30: 미국 정규장 직전 최신 데이터로 최종 갱신.
-      두 번 모두 나스닥100 선물(NQ=F)을 최우선 지표로 사용하고,
-      SOXX/NVDA/MU/SNDK와 최신 뉴스/실적을 함께 확인한다.
+        현재 장전/애프터 가격 vs 직전 정규장 종가.
+
+    통계판단:
+        NQ 22% / SOXL 12% / SOXX 10% / MU 8% / NVDA 7% / VIXY 7%(반대)
+        SMH 6% / AVGO 6% / 원유 6%(반대) / 금 5%(반대) / 국채TLT 5%(반대)
+        TSM 4% / QQQ 2%
+
+    Gemini:
+        위 실시간 데이터 + 최신 뉴스/실적을 받아
+        최종 방향을 판단한다.
     """
+
     extra = []
+    gemini_news = ""
 
+    # ==============================================================
+    # KOREA
+    # ==============================================================
     if market == "KOR":
-        name, when = "KOSPI200", "국장 09:00 직전"
 
-        # 국장은 미국 반도체 동종업계의 '전일 정규장 결과'를 최우선으로 평가한다.
+        name = "KOSPI200"
+        when = "국장 09:00 직전"
+
         peer_symbols = {
             "MU": "마이크론",
-            "SNDK": "샌디스크",
             "NVDA": "엔비디아",
+            "AVGO": "브로드컴",
+            "TSM": "TSMC",
+            "SOXL": "SOXL",
             "SOXX": "SOXX",
             "SMH": "SMH",
+            "VIXY": "VIXY",
+            "CL=F": "원유",
+            "GC=F": "금",
+            "TLT": "미국채",
+            "^TNX": "10년금리",
         }
+
         peer_changes = {}
+
         for symbol, label in peer_symbols.items():
-            pct = fetch_yahoo_daily_change(symbol)
+            price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+            if pct is None:
+                pct = fetch_yahoo_daily_change(symbol)
             if pct is not None:
                 peer_changes[symbol] = pct
-                extra.append(f"{label}{pct:+.2f}%")
+                sess = LIVE_CONFIG.get(f"_PREMARKET_SESS_{symbol}", "")
+                if price:
+                    extra.append(f"{label} {price:.2f}({pct:+.2f}%{(' ' + sess) if sess else ''})")
+                else:
+                    extra.append(f"{label}{pct:+.2f}%")
 
-        # 핵심 4종(MU/SNDK/NVDA/SOXX)에 더 높은 비중.
+        weights = {
+            "SOXL": 2.0,
+            "SOXX": 2.0,
+            "MU": 2.0,
+            "NVDA": 2.0,
+            "AVGO": 1.5,
+            "TSM": 1.5,
+            "SMH": 1.0,
+            "VIXY": 1.5,
+            "CL=F": 1.5,
+            "GC=F": 1.2,
+            "TLT": 1.2,
+        }
+
         weighted_sum = 0.0
         weighted_count = 0.0
-        weights = {"MU": 2.0, "SNDK": 2.0, "NVDA": 2.0, "SOXX": 2.0, "SMH": 1.0}
+
         for symbol, weight in weights.items():
+
             pct = peer_changes.get(symbol)
+
             if pct is None:
                 continue
-            weighted_sum += (1.0 if pct > 0 else -1.0 if pct < 0 else 0.0) * weight
+
+            if symbol in ("VIXY", "CL=F", "GC=F", "TLT"):
+                pct = -pct
+
+            if pct > 0:
+                direction = 1.0
+
+            elif pct < 0:
+                direction = -1.0
+
+            else:
+                direction = 0.0
+
+            weighted_sum += (
+                direction * weight
+            )
+
             weighted_count += weight
 
-        # KOSPI200 / K200 선물은 보조지표로만 사용한다.
-        k200 = fetch_yahoo_daily_change("^KS200")
+        # KODEX 200(실제 매매) 전일대비. Yahoo ^KS200 은 일봉이 비어 -7% 같은 유령값이 나옴.
+        k200 = fetch_yahoo_daily_change("069500.KS")
         if k200 is None:
-            k200 = fetch_yahoo_daily_change("069500.KS")
-        if k200 is not None:
-            extra.append(f"KOSPI200{k200:+.2f}%")
+            k200 = fetch_yahoo_daily_change("^KS11")
 
+        if k200 is not None:
+            extra.append(f"KODEX200 {k200:+.2f}%")
+
+        # K200 선물
         ksf = fetch_yahoo_daily_change("KS=F")
+
         if ksf is not None:
-            extra.append(f"K200선물{ksf:+.2f}%")
+
+            extra.append(
+                f"K200선물{ksf:+.2f}%"
+            )
 
         if weighted_count > 0:
-            score = weighted_sum / weighted_count
+
+            score = (
+                weighted_sum /
+                weighted_count
+            )
+
             if score >= 0.35:
                 stat_bias = "상승"
+
             elif score <= -0.35:
                 stat_bias = "하락"
+
             else:
                 stat_bias = "중립"
+
         else:
+
             stat_bias = "중립"
 
-        news = fetch_premarket_news(["MU", "SNDK", "NVDA", "SOXX", "SMH"], max_items=6)
-        extra.append(f"최신뉴스: {news}")
-        detail = " · ".join(extra) if extra else "미국 반도체 동종업계 데이터 없음"
-
-    else:
-        if str(stage).upper() == "EARLY":
-            name, when = "NQ=F", "미장 17:00 전후 1차"
-        else:
-            name, when = "NQ=F", "미장 22:30 직전 2차"
-
-        # 미장은 NQ 선물을 최우선으로 본다. 22:20~22:30에는 프리마켓 실시간 값을 사용.
-        nq_price, nq_ref, nq_pct, nq_ts = fetch_yahoo_last_change(
-            "NQ=F", interval="5m", range_="1d", include_prepost=True
+        news = fetch_premarket_news(
+            ["MU", "NVDA", "AVGO", "TSM", "SOXL", "SOXX", "VIXY", "CL=F", "GC=F"],
+            max_items=6,
         )
-        if nq_pct is not None:
-            extra.append(f"나스닥100선물(NQ){nq_pct:+.2f}%")
+        log_to_file(f"📰 [장전뉴스][KOR] {news}")
+        gemini_news = news
+        detail = (
+            " · ".join(extra)
+            if extra
+            else "미국 반도체 데이터 없음"
+        )
 
-        # 보조지표: 반도체 핵심 종목/ETF 프리마켓 최근 변화.
-        for symbol, label in (
-            ("SOXX", "SOXX"),
-            ("NVDA", "엔비디아"),
-            ("MU", "마이크론"),
-            ("SNDK", "샌디스크"),
-        ):
-            _, _, pct, _ = fetch_yahoo_last_change(
-                symbol, interval="5m", range_="1d", include_prepost=True
-            )
-            if pct is not None:
-                extra.append(f"{label}{pct:+.2f}%")
+    # ==============================================================
+    # USA
+    # ==============================================================
+    else:
 
-        # NQ 선물 단독을 최우선으로 판단한다.
-        if nq_pct is not None:
-            if nq_pct >= 0.20:
-                stat_bias = "상승"
-            elif nq_pct <= -0.20:
-                stat_bias = "하락"
-            else:
-                stat_bias = "중립"
+        if str(stage).upper() == "EARLY":
+
+            name = "USA PREMARKET"
+            when = "미장 17:00 전후 1차"
+
         else:
+
+            name = "USA PREMARKET"
+            when = "미장 22:30 직전 2차"
+
+        # ----------------------------------------------------------
+        # 실시간 장전 핵심 종목
+        # ----------------------------------------------------------
+
+        usa_symbols = [
+            ("NQ=F", "NQ선물"),
+            ("SOXL", "SOXL"),
+            ("SOXX", "SOXX"),
+            ("SMH", "SMH"),
+            ("MU", "마이크론"),
+            ("NVDA", "엔비디아"),
+            ("AVGO", "브로드컴"),
+            ("TSM", "TSMC"),
+            ("VIXY", "VIXY"),
+            ("QQQ", "QQQ"),
+            ("CL=F", "원유"),
+            ("GC=F", "금"),
+            ("TLT", "미국채"),
+            ("^TNX", "10년금리"),
+        ]
+
+        usa_data = {}
+
+        for symbol, label in usa_symbols:
+
+            price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+
+            if pct is None:
+                continue
+
+            usa_data[symbol] = {
+                "price": price,
+                "reference": ref,
+                "pct": pct,
+                "timestamp": ts,
+            }
+
+            sess = LIVE_CONFIG.get(f"_PREMARKET_SESS_{symbol}", "")
+            sess_s = f" {sess}" if sess else ""
+            if price is not None:
+                extra.append(
+                    f"{label} {price:.2f} ({pct:+.2f}%{sess_s})"
+                )
+            else:
+                extra.append(
+                    f"{label} {pct:+.2f}%"
+                )
+
+        # NQ 22% SOXL 12% SOXX 10% MU 8% NVDA 7% VIXY 7%(반대)
+        # SMH 6% AVGO 6% 원유 6%(반대) 금 5%(반대) 국채 5%(반대) TSM 4% QQQ 2%
+        weights = {
+            "NQ=F": 0.22,
+            "SOXL": 0.12,
+            "SOXX": 0.10,
+            "MU": 0.08,
+            "NVDA": 0.07,
+            "VIXY": 0.07,
+            "SMH": 0.06,
+            "AVGO": 0.06,
+            "CL=F": 0.06,
+            "GC=F": 0.05,
+            "TLT": 0.05,
+            "TSM": 0.04,
+            "QQQ": 0.02,
+        }
+
+        weighted_score = 0.0
+        available_weight = 0.0
+
+        for symbol, weight in weights.items():
+
+            item = usa_data.get(symbol)
+
+            if not item:
+                continue
+
+            pct = item.get("pct")
+
+            if pct is None:
+                continue
+
+            if symbol in ("VIXY", "CL=F", "GC=F", "TLT"):
+                pct = -float(pct)
+
+            # ------------------------------------------------------
+            # 단순 방향이 아니라 변화폭도 반영
+            #
+            # 0.10% 정도는 거의 중립
+            # 0.20%부터 의미 있는 방향
+            # ------------------------------------------------------
+
+            if pct >= 0.20:
+
+                direction_score = min(
+                    pct / 0.50,
+                    1.0,
+                )
+
+            elif pct <= -0.20:
+
+                direction_score = max(
+                    pct / 0.50,
+                    -1.0,
+                )
+
+            else:
+
+                direction_score = (
+                    pct / 0.20
+                ) * 0.25
+
+            weighted_score += (
+                direction_score * weight
+            )
+
+            available_weight += weight
+
+        # ----------------------------------------------------------
+        # 데이터가 하나라도 충분히 있으면 계산
+        # ----------------------------------------------------------
+
+        if available_weight >= 0.40:
+
+            normalized_score = (
+                weighted_score /
+                available_weight
+            )
+
+            # ------------------------------------------------------
+            # 통계판단 기준
+            #
+            # +0.20 이상 : 상승
+            # -0.20 이하 : 하락
+            # 그 사이     : 중립
+            # ------------------------------------------------------
+
+            if normalized_score >= 0.20:
+
+                stat_bias = "상승"
+
+            elif normalized_score <= -0.20:
+
+                stat_bias = "하락"
+
+            else:
+
+                stat_bias = "중립"
+
+        else:
+
             stat_bias = "중립"
+            normalized_score = 0.0
 
-        news = fetch_premarket_news(["NQ=F", "NVDA", "MU", "SNDK", "SOXX", "SMH"], max_items=6)
-        extra.append(f"최신뉴스: {news}")
-        detail = " · ".join(extra) if extra else "나스닥100 선물 데이터 없음"
+        extra.append(
+            f"장전통계점수={normalized_score:+.2f}"
+        )
 
-    # Gemini의 가중치 종합판단을 최종 방향으로 사용한다.
-    # 기존에는 통계판단과 AI가 다르면 무조건 중립 처리했지만,
-    # 이제는 Gemini가 NQ/반도체/뉴스·실적의 가중치를 적용한 결과를 최종값으로 반영한다.
-    detail = f"판단시점={stage} · " + detail
-    ai_bias, ai_comment = ask_gemini_premarket(market, name, stat_bias, detail)
+        extra.append(
+            f"사용데이터={available_weight * 100:.0f}%"
+        )
+
+        # ----------------------------------------------------------
+        # 뉴스
+        # ----------------------------------------------------------
+
+        news = fetch_premarket_news(
+            ["NQ=F", "SOXL", "SOXX", "MU", "NVDA", "AVGO", "CL=F", "GC=F", "TLT"],
+            max_items=6,
+        )
+        log_to_file(f"📰 [장전뉴스][USA] {news}")
+        gemini_news = news
+        detail = (
+            " · ".join(extra)
+            if extra
+            else "미국 장전 데이터 없음"
+        )
+
+    # ==============================================================
+    # Gemini
+    # ==============================================================
+
+    detail = (
+        f"판단시점={stage} · "
+        + detail
+    )
+
+    gemini_detail = detail
+    if gemini_news:
+        gemini_detail = f"{detail} · 최신뉴스: {gemini_news}"
+
+    ai_bias, ai_comment = (
+        ask_gemini_premarket(
+            market,
+            name,
+            stat_bias,
+            gemini_detail,
+        )
+    )
+
+    # ==============================================================
+    # Gemini 실패 여부
+    # ==============================================================
 
     gemini_failed = (
         not ai_comment
-        or ai_comment in ("호출 실패", "Gemini 없음", "코멘트 없음")
+        or ai_comment in (
+            "호출 실패",
+            "Gemini 없음",
+            "코멘트 없음",
+        )
     )
 
     if gemini_failed:
-        # Gemini 자체를 사용할 수 없는 경우에만 기존 통계판단으로 fallback.
+
+        # Gemini 실패 시에만 통계판단
         final = stat_bias
+
         agree = "AI실패→통계"
+
     else:
-        # 정상 응답이면 Gemini의 가중치 판단을 최종 방향으로 채택.
-        final = ai_bias if ai_bias in ("상승", "하락", "중립") else stat_bias
+
+        # Gemini 정상 응답이면 AI 최종판단
+        final = (
+            ai_bias
+            if ai_bias in (
+                "상승",
+                "하락",
+                "중립",
+            )
+            else stat_bias
+        )
+
         if final == stat_bias:
+
             agree = "AI·통계 일치"
+
         else:
+
             agree = "AI 가중판단 우선"
 
-    # 최종판단을 메시지의 첫 번째 핵심 항목으로 명확하게 표시한다.
-    # 통계와 AI가 서로 다른 경우에도 사용자가 최종 방향을 한눈에 알 수 있도록 한다.
-    final_emoji = "🟢" if final == "상승" else "🔴" if final == "하락" else "⚪"
+    # ==============================================================
+    # 최종 표시
+    # ==============================================================
+
+    final_emoji = (
+        "🟢"
+        if final == "상승"
+        else
+        "🔴"
+        if final == "하락"
+        else
+        "⚪"
+    )
+
+    # ==============================================================
+    # Telegram에서는 뉴스 원문 제거
+    # ==============================================================
+    telegram_detail = detail
 
     msg = (
         f"📌 [장전 {market}] {name}\n"
-        f"• 최종판단: {final_emoji} {final} ({agree})\n"
+        f"• 최종판단: "
+        f"{final_emoji} {final} ({agree})\n"
         f"• 대비: {when}\n"
-        f"• 통계판단: {stat_bias} | {detail}\n"
-        f"• AI판단: {ai_bias} | {ai_comment}\n"
-        f"• 장 시작 직전 시장상황 기준. 엔진 신호 아님"
+        f"• 통계판단: "
+        f"{stat_bias} | {telegram_detail}\n"
+        f"• AI판단: "
+        f"{ai_bias} | {ai_comment}\n"
+        f"• 장 시작 직전 실시간 장전데이터 기준. "
+        f"엔진 신호 아님"
     )
-    log_to_all(COL_SUMM, msg)
-    send_telegram_message(msg)
-    log_to_file(msg.replace("\n", " | "))
 
+    log_to_all(
+        COL_SUMM,
+        msg,
+    )
+
+    send_telegram_message(msg)
+
+    log_to_file(
+        msg.replace("\n", " | ")
+    )
 
 def check_pre_market_time():
     """장전 Gemini 브리핑. KOR 1회 + USA 17시/22시대 2회."""
@@ -3508,33 +4214,8 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
             fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
             fails.pop(str(ticker).upper(), None)
             LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
-            with STATE_LOCK:
-                TODAY_LOSS_COUNT += 1
-                CONSECUTIVE_LOSS_COUNT += 1
-
-                loss_added = abs(current_ret) if current_ret < 0 else 1.0
-                TODAY_CUMULATIVE_LOSS_PCT += loss_added
-                BALANCE_REFRESH_REQUESTED = True
-
-                max_consecutive = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 4))
-                max_daily_loss_pct = float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5))
-
-                log_to_file(
-                    f"🛑 [STOP_LOSS] {ticker} 매도 성공 "
-                    f"(오늘 누적 손절: {TODAY_LOSS_COUNT}/{max_daily_loss}, "
-                    f"연속: {CONSECUTIVE_LOSS_COUNT}/{max_consecutive}, "
-                    f"누적 손실률: {TODAY_CUMULATIVE_LOSS_PCT:.2f}%)"
-                )
-
-                if TODAY_LOSS_COUNT >= max_daily_loss:
-                    TRADING_SHUTDOWN_TODAY = True
-                    log_to_all(COL_SUMM, f"🚫 [SHUTDOWN] 오늘 손절 횟수({TODAY_LOSS_COUNT}회) 도달 → 금일 신규 매매 중단")
-                elif CONSECUTIVE_LOSS_COUNT >= max_consecutive:
-                    TRADING_SHUTDOWN_TODAY = True
-                    log_to_all(COL_SUMM, f"🚫 [SHUTDOWN] 연속 손절 횟수({CONSECUTIVE_LOSS_COUNT}회) 도달 → 금일 신규 매매 중단")
-                elif TODAY_CUMULATIVE_LOSS_PCT >= max_daily_loss_pct:
-                    TRADING_SHUTDOWN_TODAY = True
-                    log_to_all(COL_SUMM, f"🚫 [SHUTDOWN] 당일 누적 손실률({TODAY_CUMULATIVE_LOSS_PCT:.2f}%) 한도 초과 → 금일 신규 매매 중단")
+            BALANCE_REFRESH_REQUESTED = True
+            record_full_sell_pnl(ticker, ret_pct=current_ret, source="STOP")
             return True
         else:
             fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
@@ -3724,7 +4405,7 @@ def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, OBSERVATION_MODE, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     global MANUAL_PROTECTED_TICKERS, STOP_LOSS_COOLDOWN_UNTIL
-    global TODAY_TRADE_COUNT, BUY_DISABLED
+    global TODAY_TRADE_COUNT, BUY_DISABLED, CONSECUTIVE_LOSS_COUNT, TODAY_CUMULATIVE_LOSS_PCT
 
     parts = text.strip().split()
     if not parts:
@@ -3772,27 +4453,29 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message(msg)
 
     elif cmd in ["/reset", "/리셋"]:
-        TRADING_SHUTDOWN_TODAY = False
+        reset_daily_variables()
         BUY_DISABLED = False
-        TODAY_LOSS_COUNT = 0
-        TODAY_TRADE_COUNT = 0
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
+        LIVE_CONFIG["_LAST_FLAT_FILL"] = None
+        LIVE_CONFIG["_LAST_OBS_DECISION"] = None
 
         try:
             account_balance(mode="ALL", force=True)
         except Exception:
             pass
 
-        log_to_file("🔄 [RESET] 텔레그램 명령으로 당일 매매/손절/매수금지 상태 초기화 완료")
+        max_c = int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3) or 3)
+        max_p = float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5)
+        log_to_file("🔄 [RESET] 텔레그램 /reset — 셧다운·연속손실·누적손실 초기화")
         send_telegram_message(
-            "🔄 시스템 상태 및 내부 변수가 초기화되었습니다.\n\n"
-            "• 당일 셧다운: 🟢 정상 (해제)\n"
-            "• 매수 상태: 🟢 정상 (매수 허용)\n"
-            "• 당일 손절 횟수: 0 회\n"
-            "• 당일 매매 횟수: 0 회\n"
-            "• 손절 유예/쿨다운: 초기화 완료\n"
-            "• 수동 매수 보호 종목: 초기화 완료"
+            "🔄 /reset 완료 — 당일 리스크 상태 초기화\n\n"
+            "• 당일 셧다운: 🟢 해제\n"
+            "• 매수: 🟢 허용\n"
+            f"• 연속 손실: 0 / {max_c}\n"
+            f"• 누적 손실률: 0.00% / {max_p:.2f}%\n"
+            "• 당일 손절·매매 횟수: 0\n"
+            "• 손절 쿨다운·보호종목: 초기화"
         )
 
     elif cmd in ["/sync", "/싱크", "/sheet"]:
@@ -3864,18 +4547,20 @@ def handle_telegram_command(text, chat_id):
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 장세 타입: {'🔄 SIDEWAYS' if LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE') == 'SIDEWAYS' else '🚀 TREND'}\n"
-            f"• 당일 셧다운: {'🔴 발동됨 (매매불가)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n\n"
+            f"• 당일 셧다운: {'🔴 발동됨 (매매불가, /reset 으로 해제)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n\n"
             f"🇰🇷 국내 (KOR)\n"
             f"• 관망 모드: {'🟢 On' if is_observation_mode() else '🔴 Off'}\n"
             f"• 총 평가금: ₩{k_tot:,.0f}\n"
-            f"• 예수금: ₩{k_cash:,.0f}\n"
+            f"• 예수금: ₩{k_cash:,.0f} (예비금 ₩{float(LIVE_CONFIG.get('RESERVE_CASH', 0) or 0):,.0f} 제외하고 매수)\n"
             f"• 보유:\n{_fmt_holdings(k_hold, '₩')}\n\n"
             f"🇺🇸 해외 (USA)\n"
             f"• 총 평가금: ${u_tot:,.2f}\n"
             f"• 외화 예수금: ${u_cash:,.2f}\n"
             f"• 보유:\n{_fmt_holdings(u_hold, '$')}\n\n"
             f"• 당일 매매 횟수: {TODAY_TRADE_COUNT} 회\n"
-            f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회"
+            f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회\n"
+            f"• 연속 손실: {CONSECUTIVE_LOSS_COUNT} / {int(LIVE_CONFIG.get('MAX_CONSECUTIVE_LOSS', 3) or 3)}\n"
+            f"• 누적 손실률: {TODAY_CUMULATIVE_LOSS_PCT:.2f}% / {float(LIVE_CONFIG.get('MAX_DAILY_LOSS_PERCENT', 1.5) or 1.5):.2f}%"
         )
         send_telegram_message(msg)
 
@@ -4222,6 +4907,8 @@ def data_thread():
             if not state_applied and mode in ("KOR", "USA"):
                 apply_saved_engine_state(mode)
                 state_applied = True
+            if mode in ("KOR", "USA"):
+                maybe_rollover_engine_session(mode)
 
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
@@ -4295,10 +4982,16 @@ def data_thread():
             )
             save_engine_state()
 
-            # 시트: 확정 방향 전환만. 시초 5분·대기(⏳)는 제외
-            kor_open_quiet = mode == "KOR" and now.hour == 9 and now.minute < 5
+            # 시초 N분: 자동매매·텔레그램 신호 없음 (수동 /sw 는 허용)
+            open_quiet = is_session_open_quiet(mode)
+            if open_quiet:
+                qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+                log_to_file(
+                    f"⏳ [OPEN] {mode} 시초 {qmin}분 관망 | "
+                    f"{datetime.now().strftime('%H:%M:%S')} 자동매매 없음"
+                )
             if (
-                not kor_open_quiet
+                not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
             ):
@@ -4306,7 +4999,7 @@ def data_thread():
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
-                and not kor_open_quiet
+                and not open_quiet
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
@@ -4344,7 +5037,7 @@ def data_thread():
             else:
                 # 관망: 같은 신호 반복 진입 없음
                 # 실전: 무포지션이면 해당 신호당 1회만 보완 진입
-                if (not is_observation_mode()) and (not usa_after) and new_signal in ("BULLISH", "BEARISH"):
+                if (not is_observation_mode()) and (not usa_after) and (not open_quiet) and new_signal in ("BULLISH", "BEARISH"):
                     try:
                         target_mode = mode if mode in ("KOR", "USA") else "USA"
                         _, _, holdings = account_balance(mode=target_mode, force=False)
@@ -4401,17 +5094,21 @@ if __name__ == "__main__":
                 us_reset_done_today = False
                 last_check_day_us = now_ny.day
 
-            # 한국장 리셋: 매일 08:30 KST
-            if now_kr.hour == 8 and now_kr.minute == 30 and not kr_reset_done_today:
-                log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 개시 전 일일 변수 초기화를 진행합니다.")
+            # 한국장 리셋: 08:30 이후면 정각을 놓쳐도 당일 1회 (이미 오늘 세션이면 신호는 유지)
+            if (now_kr.hour > 8 or (now_kr.hour == 8 and now_kr.minute >= 30)) and not kr_reset_done_today:
+                log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화")
                 reset_daily_variables()
+                maybe_rollover_engine_session("KOR")
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # 미국장 리셋: 뉴욕 시각 04:00 AM
-            if now_ny.hour == 4 and now_ny.minute == 0 and not us_reset_done_today:
-                log_to_all(COL_SUMM, f"🇺🇸 [SYSTEM] 미국 프리마켓 개장 시각(KST {now_kr.strftime('%H:%M')}) 맞춤 일일 변수 초기화")
+            # 미국장 리셋: 뉴욕 04:00 이후, 국장 정규시간에는 국장 신호를 지우지 않음
+            kst_hm = now_kr.strftime("%H%M")
+            kor_regular = "0900" <= kst_hm < "1530"
+            if (now_ny.hour > 4 or now_ny.hour == 4) and not us_reset_done_today and not kor_regular:
+                log_to_all(COL_SUMM, f"🇺🇸 [SYSTEM] 미국 프리마켓 일일 변수 초기화 (KST {now_kr.strftime('%H:%M')})")
                 reset_daily_variables()
+                maybe_rollover_engine_session("USA")
                 sync_sheet_settings()
                 us_reset_done_today = True
 
