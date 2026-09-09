@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 VERSION: 9.5.5
 """
 
-VERSION = "9.10.2"
+VERSION = "9.10.3"
 
 # ==============================================================================
 # 1. Imports
@@ -3288,6 +3288,105 @@ def fetch_yahoo_daily_change(yahoo_symbol):
         return None
 
 
+def _second_thursday(year, month):
+    d = datetime(year, month, 1)
+    offset = (3 - d.weekday()) % 7
+    return d + timedelta(days=offset + 7)
+
+
+def kospi200_front_fut_codes():
+    """KOSPI200 선물 근월·차근월 코드 (101 + 연도문자 + 월). 만기=해당월 2번째 목요일."""
+    letters = {
+        2023: "T", 2024: "V", 2025: "W", 2026: "X",
+        2027: "Y", 2028: "Z", 2029: "A", 2030: "B",
+    }
+    now = datetime.now()
+    codes = []
+    for add in range(0, 18):
+        mm = now.month + add
+        yy = now.year + (mm - 1) // 12
+        mo = (mm - 1) % 12 + 1
+        if mo not in (3, 6, 9, 12):
+            continue
+        exp = _second_thursday(yy, mo)
+        if exp.date() < now.date():
+            continue
+        letter = letters.get(yy, "X")
+        codes.append(f"101{letter}{mo:02d}")
+        if len(codes) >= 3:
+            break
+    return codes or ["101X09", "101X12"]
+
+
+def fetch_k200_futures_quote():
+    """
+    한투 국내선물 현재가. 야간세션(18:00~익일 06:00) 마지막 체결이
+    주간 개장 전까지 유지된다. 전일 정산가 대비 포인트/% 를 반환.
+    반환: dict(price, prev, pt, pct, code, session) 또는 None
+    """
+    url = f"{CONFIG.get('URL_BASE')}/uapi/domestic-futureoption/v1/quotations/inquire-price"
+    headers = build_headers("FHMIF10000000")
+    if not headers:
+        return None
+
+    now = datetime.now()
+    hhmm = now.strftime("%H%M")
+    if "1800" <= hhmm or hhmm < "0600":
+        session = "야간"
+    elif "0845" <= hhmm <= "1545":
+        session = "주간"
+    else:
+        session = "야간마감"
+
+    for div in ("F", "CM"):
+        for code in kospi200_front_fut_codes():
+            try:
+                params = {
+                    "FID_COND_MRKT_DIV_CODE": div,
+                    "FID_INPUT_ISCD": code,
+                }
+                res = kis_request("GET", url, headers=headers, params=params, timeout=6).json()
+                if str(res.get("rt_cd")) != "0":
+                    continue
+                out = res.get("output") or res.get("output1") or {}
+                if isinstance(out, list):
+                    out = out[0] if out else {}
+                price = _safe_float(
+                    out.get("futs_prpr") or out.get("stck_prpr") or out.get("prpr")
+                )
+                prev = _safe_float(
+                    out.get("futs_prdy_clpr")
+                    or out.get("stck_sdpr")
+                    or out.get("prdy_clpr")
+                )
+                pct = _safe_float(out.get("prdy_ctrt"))
+                pt = _safe_float(out.get("prdy_vrss") or out.get("futs_prdy_vrss"))
+                if price <= 0:
+                    continue
+                if prev > 0:
+                    if pt == 0:
+                        pt = price - prev
+                    if pct == 0:
+                        pct = (price / prev - 1.0) * 100.0
+                log_to_file(
+                    f"📡 [K200F] {code} div={div} {session} "
+                    f"{price:.2f} 정산대비 {pt:+.2f}pt ({pct:+.2f}%)"
+                )
+                return {
+                    "price": price,
+                    "prev": prev,
+                    "pt": pt,
+                    "pct": pct,
+                    "code": code,
+                    "session": session,
+                }
+            except Exception as e:
+                log_to_file(f"⚠️ [K200F] {code}/{div} {e}")
+                continue
+    log_to_file("⚠️ [K200F] 근월물 시세 조회 실패")
+    return None
+
+
 def bias_from_daily_closes(closes):
     """5일·20일 수익률/이평 투표 → 상승/하락/중립."""
     if not closes or len(closes) < 6:
@@ -3635,13 +3734,12 @@ def send_premarket_bias(market, stage="OPEN"):
         if k200 is not None:
             extra.append(f"KODEX200 {k200:+.2f}%")
 
-        # K200 선물
-        ksf = fetch_yahoo_daily_change("KS=F")
-
-        if ksf is not None:
-
+        # KOSPI200 야간/주간 선물 (한투 근월물). Yahoo KS=F 는 시세 없음.
+        k200f = fetch_k200_futures_quote()
+        if k200f:
             extra.append(
-                f"K200선물{ksf:+.2f}%"
+                f"K200{k200f['session']}선물 {k200f['price']:.2f}"
+                f"({k200f['pt']:+.2f}pt/{k200f['pct']:+.2f}%)"
             )
 
         if weighted_count > 0:
