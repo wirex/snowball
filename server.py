@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.10.29"
+VERSION = "9.11.1"
 
 # ==============================================================================
 # 1. Imports
@@ -4103,11 +4103,7 @@ def send_premarket_bias(market, stage="OPEN"):
         )
         log_to_file(f"📰 [장전뉴스][KOR] {news}")
         gemini_news = news
-        detail = (
-            " · ".join(extra)
-            if extra
-            else "미국 반도체 데이터 없음"
-        )
+        detail = "\n".join(extra) if extra else "미국 반도체 데이터 없음"
 
     # ==============================================================
     # USA
@@ -4240,14 +4236,10 @@ def send_premarket_bias(market, stage="OPEN"):
     # Gemini
     # ==============================================================
 
-    detail = (
-        f"판단시점={stage} · "
-        + detail
-    )
-
-    gemini_detail = detail
+    stage_line = f"판단시점={stage}"
+    gemini_detail = f"{stage_line}\n{detail}"
     if gemini_news:
-        gemini_detail = f"{detail} · 최신뉴스: {gemini_news}"
+        gemini_detail = f"{gemini_detail}\n최신뉴스: {gemini_news}"
 
     ai_bias, ai_comment = (
         ask_gemini_premarket(
@@ -4314,9 +4306,13 @@ def send_premarket_bias(market, stage="OPEN"):
     )
 
     # ==============================================================
-    # Telegram에서는 뉴스 원문 제거
+    # Telegram에서는 뉴스 원문 제거. 종목은 한 줄에 하나씩.
     # ==============================================================
-    telegram_detail = detail
+    stock_block = "\n".join(
+        (ln if str(ln).startswith("•") else f"• {ln}")
+        for ln in str(detail).split("\n")
+        if str(ln).strip()
+    ) or "• 데이터 없음"
 
     if str(market).upper() == "USA":
         msg = (
@@ -4324,7 +4320,8 @@ def send_premarket_bias(market, stage="OPEN"):
             f"• 최종판단: {final_emoji} {final} ({agree})\n"
             f"• 대비: {when}\n"
             f"• 통계판단: {stat_bias} (정규 제외, 장전만)\n"
-            f"{telegram_detail}\n"
+            f"• {stage_line}\n"
+            f"{stock_block}\n"
             f"• AI판단: {ai_bias} | {ai_comment}\n"
             f"• 정규장 등락은 제외. 전일 정규종가 대비 장전만."
         )
@@ -4333,7 +4330,9 @@ def send_premarket_bias(market, stage="OPEN"):
             f"📌 [장전 {market}] {name}\n"
             f"• 최종판단: {final_emoji} {final} ({agree})\n"
             f"• 대비: {when}\n"
-            f"• 통계판단: {stat_bias} | {telegram_detail}\n"
+            f"• 통계판단: {stat_bias}\n"
+            f"• {stage_line}\n"
+            f"{stock_block}\n"
             f"• AI판단: {ai_bias} | {ai_comment}\n"
             f"• 장 시작 직전 실시간 장전데이터 기준. 엔진 신호 아님"
         )
