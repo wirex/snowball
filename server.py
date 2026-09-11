@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.12.0"
+VERSION = "9.12.1"
 
 # ==============================================================================
 # 1. Imports
@@ -393,12 +393,10 @@ def log_to_all(column, log_msgs):
     log_to_sheet_col(column, combined_msg)
 
 def is_observation_mode() -> bool:
-    """전역 변수 + LIVE_CONFIG 둘 다 확인 (손절/장마감이 LIVE_CONFIG만 봐서 실주문 나가던 버그 방지)"""
-    if OBSERVATION_MODE:
-        return True
-    raw = LIVE_CONFIG.get("OBSERVATION_MODE", LIVE_CONFIG.get("ObservationMode", False))
+    """Return the live observation-mode flag, keeping the legacy global in sync."""
+    raw = LIVE_CONFIG.get("OBSERVATION_MODE", OBSERVATION_MODE)
     if isinstance(raw, str):
-        return raw.strip().upper() in ("TRUE", "1", "Y", "YES")
+        return raw.strip().upper() in ("TRUE", "1", "Y", "YES", "ON")
     return bool(raw)
 
 
@@ -2210,15 +2208,14 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False):
                                 )
                                 time.sleep(0.3)
                                 continue
-                            # 잔고는 있는데 가능수량 0 = 미체결 매도 대기. 중복 매도 중단.
+                            # 잔고가 남아 있으면 실제 청산 성공이 아니므로 성공 처리하지 않는다.
                             log_to_file(
-                                f"ℹ️ [EXECUTE] {ticker} 매도 수량초과·잔고 {left}주 → 대기주문으로 보고 성공 처리"
+                                f"⚠️ [EXECUTE] {ticker} 매도 수량초과·잔고 {left}주 남음 → 성공 처리 보류"
                             )
-                            return True
+                            return False
                         except Exception as qe:
                             log_to_file(f"⚠️ [EXECUTE] 수량초과 잔고재조회 실패: {qe}")
-                            if side == "SELL":
-                                return True
+                            return False
                     log_to_all(COL_SUMM, f"❌ [ORDER_FAIL] 주문 전송 실패 ({ticker}) ({attempt}/{max_retries}차): {msg}")
                     if any(k in msg for k in ("초당", "유량", "건수")) and attempt < max_retries:
                         time.sleep(0.5)
@@ -5015,8 +5012,10 @@ def execute_decision(signal: str) -> bool:
                 return False
 
         notify_switch(sold_ticker=target_inv, buy_ticker=target_lev, signal="BULLISH")
-        execute_buy(target_lev)
-        return True
+        buy_ok = execute_buy(target_lev)
+        if not buy_ok:
+            log_to_all(COL_SUMM, f"❌ [DECISION] {target_lev} 매수 실패 → BULLISH 진입 미완료")
+        return buy_ok
 
     # BEARISH: 레버리지 → 인버스
     if signal == "BEARISH":
@@ -5052,8 +5051,10 @@ def execute_decision(signal: str) -> bool:
                 return False
 
         notify_switch(sold_ticker=target_lev, buy_ticker=target_inv, signal="BEARISH")
-        execute_buy(target_inv)
-        return True
+        buy_ok = execute_buy(target_inv)
+        if not buy_ok:
+            log_to_all(COL_SUMM, f"❌ [DECISION] {target_inv} 매수 실패 → BEARISH 진입 미완료")
+        return buy_ok
 
     return False
 
@@ -6462,20 +6463,6 @@ def stop_loss_thread():
                     hold_timers.pop(ticker, None)
                     continue
 
-                if ticker in MANUAL_PROTECTED_TICKERS:
-                    continue
-
-                if position_aligned_with_trend(ticker) or position_on_correct_st_side(ticker):
-                    last_skip = float(LIVE_CONFIG.get("_STOP_ALIGN_LOG_TS", 0) or 0)
-                    if time.time() - last_skip > 60:
-                        LIVE_CONFIG["_STOP_ALIGN_LOG_TS"] = time.time()
-                        log_to_file(
-                            f"🛡️ [STOP_SKIP] {ticker} 엔진={LIVE_CONFIG.get('TREND_DIRECTION')} "
-                            f"ST={LIVE_CONFIG.get('SUPER_TREND_DIR')} → 손절 생략"
-                        )
-                    hold_timers.pop(ticker, None)
-                    continue
-
                 fail_until = float((LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}).get(ticker, 0) or 0)
                 if fail_until and time.time() < fail_until:
                     continue
@@ -6509,10 +6496,27 @@ def stop_loss_thread():
                         hold_timers.pop(ticker, None)
                     return ok
 
-                # Hard Stop — 엔진/ST와 반대 포지션일 때만
+                # Hard Stop은 추세/ST/수동보호보다 우선한다.
                 if current_ret <= hard_stop_pct:
                     log_to_all(COL_SUMM, f"🚨 [HARD_STOP] {ticker} 하드스탑 도달 ({current_ret:.2f}% <= {hard_stop_pct}%) → 즉시 긴급 매도!")
                     _stop_and_cool("hard")
+                    continue
+
+                protected_until = float((LIVE_CONFIG.get("MANUAL_PROTECTED_UNTIL") or {}).get(ticker, 0) or 0)
+                if ticker in MANUAL_PROTECTED_TICKERS and time.time() < protected_until:
+                    continue
+                if ticker in MANUAL_PROTECTED_TICKERS:
+                    MANUAL_PROTECTED_TICKERS.discard(ticker)
+
+                if position_aligned_with_trend(ticker) or position_on_correct_st_side(ticker):
+                    last_skip = float(LIVE_CONFIG.get("_STOP_ALIGN_LOG_TS", 0) or 0)
+                    if time.time() - last_skip > 60:
+                        LIVE_CONFIG["_STOP_ALIGN_LOG_TS"] = time.time()
+                        log_to_file(
+                            f"🛡️ [STOP_SKIP] {ticker} 엔진={LIVE_CONFIG.get('TREND_DIRECTION')} "
+                            f"ST={LIVE_CONFIG.get('SUPER_TREND_DIR')} → 소프트스탑 생략"
+                        )
+                    hold_timers.pop(ticker, None)
                     continue
 
                 # Soft Stop
@@ -6584,10 +6588,14 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
     res = execute_buy(buy_ticker, mode=mode, is_manual=True, fast=True)
     LIVE_CONFIG["HUMAN_ASK_AGAINST"] = True
     if res:
+        protect_sec = float(LIVE_CONFIG.get("MANUAL_PROTECT_SEC", 180) or 180)
+        protected = LIVE_CONFIG.get("MANUAL_PROTECTED_UNTIL") or {}
+        protected[buy_ticker] = time.time() + max(0.0, protect_sec)
+        LIVE_CONFIG["MANUAL_PROTECTED_UNTIL"] = protected
         MANUAL_PROTECTED_TICKERS.add(buy_ticker)
         send_telegram_message(
             f"✅ [{source} 완료] {buy_ticker} ({label}) 매수 완료\n"
-            f"🛡️ 자동 손절 보호 적용"
+            f"🛡️ 자동 손절 {protect_sec:.0f}초 보호 적용"
         )
         return True
     send_telegram_message(
@@ -7313,9 +7321,9 @@ def data_thread():
                             lev_q = float((holdings.get(lev) or {}).get("qty", 0) or 0)
                             inv_q = float((holdings.get(inv) or {}).get("qty", 0) or 0)
                             if lev_q <= 0 and inv_q <= 0:
-                                LIVE_CONFIG["_LAST_FLAT_FILL"] = fill_key
                                 log_to_file(f"ℹ️ [SIGNAL_HOLD] {new_signal} 무포지션 → 1회 진입")
-                                execute_decision(new_signal)
+                                if execute_decision(new_signal):
+                                    LIVE_CONFIG["_LAST_FLAT_FILL"] = fill_key
                     except Exception as hold_e:
                         log_to_file(f"⚠️ [SIGNAL_HOLD] 잔고 확인 실패: {hold_e}")
 
