@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.11.1"
+VERSION = "9.12.0"
 
 # ==============================================================================
 # 1. Imports
@@ -43,6 +43,7 @@ print(f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})...\n")
 SYS_DIR = "/Users/wirex/src/trading"
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
+FAST_PATH = os.path.join(SYS_DIR, "fast_switch.json")
 STATE_TTL_SEC = 600  # unused: 세션(같은 날·같은 시장) 기준으로 복원
 LOG_FILE = os.path.join(SYS_DIR, "server.log")
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
@@ -401,11 +402,40 @@ def is_observation_mode() -> bool:
     return bool(raw)
 
 
-def is_fast_switch() -> bool:
-    raw = LIVE_CONFIG.get("FAST_SWITCH", False)
+def _parse_fast_flag(raw) -> bool:
     if isinstance(raw, str):
         return raw.strip().upper() in ("TRUE", "1", "Y", "YES", "ON")
     return bool(raw)
+
+
+def load_fast_switch() -> bool:
+    """/fast on|off 는 재시작 후에도 유지."""
+    try:
+        if os.path.exists(FAST_PATH):
+            with open(FAST_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            val = _parse_fast_flag(data.get("FAST_SWITCH", False))
+            LIVE_CONFIG["FAST_SWITCH"] = val
+            return val
+    except Exception as e:
+        log_to_file(f"⚠️ [FAST] 상태 파일 읽기 실패: {e}")
+    LIVE_CONFIG["FAST_SWITCH"] = False
+    return False
+
+
+def save_fast_switch(enabled: bool):
+    LIVE_CONFIG["FAST_SWITCH"] = bool(enabled)
+    try:
+        tmp = FAST_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"FAST_SWITCH": bool(enabled), "ts": time.time()}, f)
+        os.replace(tmp, FAST_PATH)
+    except Exception as e:
+        log_to_file(f"⚠️ [FAST] 상태 파일 저장 실패: {e}")
+
+
+def is_fast_switch() -> bool:
+    return _parse_fast_flag(LIVE_CONFIG.get("FAST_SWITCH", False))
 
 
 def reset_daily_variables():
@@ -854,7 +884,7 @@ def log_to_sheet_col(col, trade_log_text):
 
             new_row_data[0] = str(time_stamp)
             new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "SIDEWAYS")
+            new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
             new_row_data[3] = LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2)
             new_row_data[7] = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0)
             new_row_data[8] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
@@ -888,7 +918,7 @@ def log_boot_to_sheet():
             boot_row = [""] * width
             boot_row[0] = now_str
             boot_row[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "SIDEWAYS")
+            boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
             boot_row[15] = f"🚀 [BOOT] {VERSION}"
             sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
         except Exception as err:
@@ -1075,14 +1105,17 @@ def account_balance(mode=None, force=False):
         return 0.0, 0.0, {}
 
     now = time.time()
-    # 잔고 캐시 TTL (초) — API 호출 과다 방지
-    BALANCE_CACHE_TTL = 15.0
+    # 잔고 캐시 TTL (초) — 원장 초당 한도(EGW00215) 방지
+    BALANCE_CACHE_TTL = 45.0
+    backoff_until = float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0)
 
     cache = BALANCE_CACHE.get(mode, {"timestamp": 0, "total_eval": 0.0, "cash": 0.0, "holdings": {}})
 
     def _get_cached():
         return cache.get("total_eval", 0.0), cache.get("cash", 0.0), cache.get("holdings", {})
 
+    if backoff_until and now < backoff_until and not force:
+        return _get_cached()
     if not force and (now - cache.get("timestamp", 0) < BALANCE_CACHE_TTL):
         return _get_cached()
 
@@ -1109,7 +1142,10 @@ def account_balance(mode=None, force=False):
 
             res = kis_request("GET", url, headers=headers, params=params, timeout=10).json()
             if res.get("rt_cd") != "0":
-                log_to_file(f"⚠️ [USA] 잔고조회 실패: {res.get('msg_cd')} / {res.get('msg1')}")
+                msg_cd = str(res.get("msg_cd") or "")
+                log_to_file(f"⚠️ [USA] 잔고조회 실패: {msg_cd} / {res.get('msg1')}")
+                if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
+                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = time.time() + 30
                 return _get_cached()
 
             output2 = res.get("output2", {})
@@ -1188,7 +1224,10 @@ def account_balance(mode=None, force=False):
 
             res = kis_request("GET", url, headers=headers, params=params, timeout=10).json()
             if res.get("rt_cd") != "0":
-                log_to_file(f"⚠️ [KOR] 잔고조회 실패: {res.get('msg_cd')} / {res.get('msg1')}")
+                msg_cd = str(res.get("msg_cd") or "")
+                log_to_file(f"⚠️ [KOR] 잔고조회 실패: {msg_cd} / {res.get('msg1')}")
+                if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
+                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = time.time() + 30
                 return _get_cached()
 
             output2 = res.get("output2", {})
@@ -1357,16 +1396,142 @@ def apply_saved_engine_state(current_mode: str) -> str:
     return "restored"
 
 
+# def fetch_market_dataframe(ticker, mode="KOR"):
+#     """분봉 데이터프레임 반환 (KOR: API, USA: 버퍼 기반)"""
+#     global USA_PRICE_BUFFER
+
+#     if mode == "KOR":
+#         headers = build_headers("FHKST03010230")
+#         if not headers:
+#             return pd.DataFrame()
+
+#         now = datetime.now()
+#         params = {
+#             "FID_COND_MRKT_DIV_CODE": "J",
+#             "FID_INPUT_ISCD": ticker,
+#             "FID_INPUT_DATE_1": now.strftime("%Y%m%d"),
+#             "FID_INPUT_HOUR_1": now.strftime("%H%M%S"),
+#             "FID_PW_DATA_INCU_YN": "Y",
+#             "FID_FAKE_TICK_INCU_YN": "N",
+#         }
+
+#         try:
+#             url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice"
+#             res = kis_request("GET", url, headers=headers, params=params, timeout=5).json()
+#             if res.get("rt_cd") == "0" and res.get("output2"):
+#                 df = pd.DataFrame(res["output2"])
+#                 for col in ["stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr", "cntg_vol"]:
+#                     if col in df.columns:
+#                         df[col] = pd.to_numeric(df[col], errors="coerce")
+#                 return df.iloc[::-1].reset_index(drop=True)
+#         except Exception as e:
+#             log_to_file(f"⚠️ [KOR] 분봉 데이터 수집 에러 ({ticker}): {e}")
+#         return pd.DataFrame()
+
+#     elif mode == "USA":
+#         ticker = str(ticker).strip().upper()
+#         if not ticker or ticker.isdigit():
+#             return pd.DataFrame()
+
+#         price = fetch_current_price(ticker, mode="USA")
+#         if price <= 0:
+#             return pd.DataFrame()
+
+#         if ticker not in USA_PRICE_BUFFER:
+#             USA_PRICE_BUFFER[ticker] = []
+
+#         now = datetime.now()
+#         current_min_key = now.strftime("%Y%m%d%H%M")
+#         buf = USA_PRICE_BUFFER[ticker]
+
+#         if buf:
+#             last = buf[-1]
+#             last_min_key = last.get("minute_key", "")
+#             if last_min_key == current_min_key:
+#                 last["stck_prpr"] = price
+#                 prev_h = float(last.get("stck_hgpr", price) or price)
+#                 prev_l = float(last.get("stck_lwpr", price) or price)
+#                 last["stck_hgpr"] = max(prev_h, price)
+#                 last["stck_lwpr"] = min(prev_l, price)
+#                 if not last.get("stck_oprc"):
+#                     last["stck_oprc"] = price
+#             else:
+#                 buf.append({
+#                     "minute_key": current_min_key,
+#                     "stck_bsop_date": now.strftime("%Y%m%d"),
+#                     "stck_cntg_hour": now.strftime("%H%M00"),
+#                     "stck_oprc": price,
+#                     "stck_hgpr": price,
+#                     "stck_lwpr": price,
+#                     "stck_prpr": price,
+#                 })
+#                 save_usa_buffer()
+#         else:
+#             buf.append({
+#                 "minute_key": current_min_key,
+#                 "stck_bsop_date": now.strftime("%Y%m%d"),
+#                 "stck_cntg_hour": now.strftime("%H%M00"),
+#                 "stck_oprc": price,
+#                 "stck_hgpr": price,
+#                 "stck_lwpr": price,
+#                 "stck_prpr": price,
+#             })
+#             save_usa_buffer()
+
+#         max_len = LIVE_CONFIG.get("MAX_BUFFER_LEN", 60)
+#         if len(buf) > max_len:
+#             buf = buf[-max_len:]
+#             USA_PRICE_BUFFER[ticker] = buf
+
+#         df = pd.DataFrame(buf)
+#         for col in ["stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr"]:
+#             if col in df.columns:
+#                 df[col] = pd.to_numeric(df[col], errors="coerce")
+#             elif col != "stck_prpr" and "stck_prpr" in df.columns:
+#                 df[col] = df["stck_prpr"]
+#         if "stck_oprc" in df.columns:
+#             df["stck_oprc"] = df["stck_oprc"].fillna(df["stck_prpr"])
+#         if "stck_hgpr" in df.columns:
+#             df["stck_hgpr"] = df["stck_hgpr"].fillna(df["stck_prpr"])
+#         if "stck_lwpr" in df.columns:
+#             df["stck_lwpr"] = df["stck_lwpr"].fillna(df["stck_prpr"])
+
+#         # 데이터가 1개일 때만 더미 추가 (bars 증가 유지)
+#         if len(df) == 1:
+#             dummy_row = df.iloc[0].copy()
+#             dummy_row["minute_key"] = "000000000000"
+#             dummy_row["stck_cntg_hour"] = "000000"
+#             df = pd.concat([pd.DataFrame([dummy_row]), df], ignore_index=True)
+
+#         return df
+
+#     log_to_file("⚠️ [DATAFRAME] 지원하지 않는 mode")
+#     return pd.DataFrame()
+
 def fetch_market_dataframe(ticker, mode="KOR"):
-    """분봉 데이터프레임 반환 (KOR: API, USA: 버퍼 기반)"""
+    """분봉 데이터프레임 반환
+    KOR : KIS API 기반
+    USA : 현재가 기반 1분봉 버퍼
+
+    USA 버퍼는 세션/날짜가 바뀌면 이전 세션 데이터를 제거하여
+    전일 애프터마켓 → 당일 프리마켓 데이터가 섞이지 않도록 한다.
+    """
     global USA_PRICE_BUFFER
 
+    mode = str(mode or "KOR").upper().strip()
+
+    # =========================================================
+    # KOR
+    # =========================================================
     if mode == "KOR":
         headers = build_headers("FHKST03010230")
+
         if not headers:
             return pd.DataFrame()
 
-        now = datetime.now()
+        # 한국 시간 명시
+        now = datetime.now(ZoneInfo("Asia/Seoul"))
+
         params = {
             "FID_COND_MRKT_DIV_CODE": "J",
             "FID_INPUT_ISCD": ticker,
@@ -1377,98 +1542,345 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         }
 
         try:
-            url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-time-dailychartprice"
-            res = kis_request("GET", url, headers=headers, params=params, timeout=5).json()
+            url = (
+                f"{CONFIG['URL_BASE']}"
+                "/uapi/domestic-stock/v1/quotations/"
+                "inquire-time-dailychartprice"
+            )
+
+            res = kis_request(
+                "GET",
+                url,
+                headers=headers,
+                params=params,
+                timeout=5,
+            ).json()
+
             if res.get("rt_cd") == "0" and res.get("output2"):
                 df = pd.DataFrame(res["output2"])
-                for col in ["stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr", "cntg_vol"]:
+
+                for col in [
+                    "stck_prpr",
+                    "stck_oprc",
+                    "stck_hgpr",
+                    "stck_lwpr",
+                    "cntg_vol",
+                ]:
                     if col in df.columns:
-                        df[col] = pd.to_numeric(df[col], errors="coerce")
+                        df[col] = pd.to_numeric(
+                            df[col],
+                            errors="coerce",
+                        )
+
                 return df.iloc[::-1].reset_index(drop=True)
+
         except Exception as e:
-            log_to_file(f"⚠️ [KOR] 분봉 데이터 수집 에러 ({ticker}): {e}")
+            log_to_file(
+                f"⚠️ [KOR] 분봉 데이터 수집 에러 "
+                f"({ticker}): {e}"
+            )
+
         return pd.DataFrame()
 
+    # =========================================================
+    # USA
+    # =========================================================
     elif mode == "USA":
         ticker = str(ticker).strip().upper()
+
         if not ticker or ticker.isdigit():
             return pd.DataFrame()
 
-        price = fetch_current_price(ticker, mode="USA")
+        price = fetch_current_price(
+            ticker,
+            mode="USA",
+        )
+
         if price <= 0:
             return pd.DataFrame()
 
         if ticker not in USA_PRICE_BUFFER:
             USA_PRICE_BUFFER[ticker] = []
 
-        now = datetime.now()
+        # -----------------------------------------------------
+        # 미국 현지시간 사용
+        # -----------------------------------------------------
+        now = datetime.now(
+            ZoneInfo("America/New_York")
+        )
+
+        current_date = now.strftime("%Y%m%d")
         current_min_key = now.strftime("%Y%m%d%H%M")
+
+        # -----------------------------------------------------
+        # 세션 구분
+        #
+        # PRE   : 04:00 ~ 09:30 NY
+        # REG   : 09:30 ~ 16:00 NY
+        # AFTER : 16:00 ~ 20:00 NY
+        # DAY   : 그 외 시간
+        #
+        # 핵심은 날짜가 바뀌거나 세션이 바뀌면
+        # 이전 세션의 분봉을 새 세션에 이어 붙이지 않는 것.
+        # -----------------------------------------------------
+        current_minutes = (
+            now.hour * 60
+            + now.minute
+        )
+
+        if 4 * 60 <= current_minutes < 9 * 60 + 30:
+            current_session = "PRE"
+
+        elif 9 * 60 + 30 <= current_minutes < 16 * 60:
+            current_session = "REG"
+
+        elif 16 * 60 <= current_minutes < 20 * 60:
+            current_session = "AFTER"
+
+        else:
+            current_session = "DAY"
+
         buf = USA_PRICE_BUFFER[ticker]
 
+        # -----------------------------------------------------
+        # ★ 핵심 수정
+        #
+        # 이전 버퍼의 session_date / session과
+        # 현재 세션이 다르면 기존 버퍼 제거.
+        #
+        # 이렇게 하면:
+        #
+        # 전일 AFTER
+        #       ↓
+        # 다음날 PRE
+        #
+        # 데이터가 하나의 연속 분봉으로 계산되지 않는다.
+        # -----------------------------------------------------
         if buf:
             last = buf[-1]
-            last_min_key = last.get("minute_key", "")
+
+            last_date = str(
+                last.get("session_date", "")
+            ).strip()
+
+            last_session = str(
+                last.get("session", "")
+            ).strip().upper()
+
+            # 기존에 저장된 버퍼가 예전 형식이라
+            # session 정보가 없는 경우도 새 세션으로 취급
+            if (
+                last_date != current_date
+                or last_session != current_session
+            ):
+                log_to_file(
+                    f"🔄 [USA BUFFER] 새 세션 시작 → "
+                    f"{ticker} 기존 버퍼 초기화 | "
+                    f"이전={last_date}/{last_session} "
+                    f"현재={current_date}/{current_session}"
+                )
+
+                buf = []
+                USA_PRICE_BUFFER[ticker] = buf
+
+        # -----------------------------------------------------
+        # 현재 분봉 업데이트 / 신규 분봉 생성
+        # -----------------------------------------------------
+        if buf:
+            last = buf[-1]
+
+            last_min_key = str(
+                last.get("minute_key", "")
+            )
+
+            # 같은 1분봉이면 OHLC 갱신
             if last_min_key == current_min_key:
+
                 last["stck_prpr"] = price
-                prev_h = float(last.get("stck_hgpr", price) or price)
-                prev_l = float(last.get("stck_lwpr", price) or price)
-                last["stck_hgpr"] = max(prev_h, price)
-                last["stck_lwpr"] = min(prev_l, price)
+
+                try:
+                    prev_h = float(
+                        last.get(
+                            "stck_hgpr",
+                            price,
+                        )
+                        or price
+                    )
+                except Exception:
+                    prev_h = price
+
+                try:
+                    prev_l = float(
+                        last.get(
+                            "stck_lwpr",
+                            price,
+                        )
+                        or price
+                    )
+                except Exception:
+                    prev_l = price
+
+                last["stck_hgpr"] = max(
+                    prev_h,
+                    price,
+                )
+
+                last["stck_lwpr"] = min(
+                    prev_l,
+                    price,
+                )
+
                 if not last.get("stck_oprc"):
                     last["stck_oprc"] = price
+
+            # 새로운 1분봉
             else:
-                buf.append({
+                buf.append(
+                    {
+                        "minute_key": current_min_key,
+                        "session_date": current_date,
+                        "session": current_session,
+                        "stck_bsop_date": current_date,
+                        "stck_cntg_hour": now.strftime(
+                            "%H%M00"
+                        ),
+                        "stck_oprc": price,
+                        "stck_hgpr": price,
+                        "stck_lwpr": price,
+                        "stck_prpr": price,
+                    }
+                )
+
+                save_usa_buffer()
+
+        # -----------------------------------------------------
+        # 최초 데이터
+        # -----------------------------------------------------
+        else:
+            buf.append(
+                {
                     "minute_key": current_min_key,
-                    "stck_bsop_date": now.strftime("%Y%m%d"),
-                    "stck_cntg_hour": now.strftime("%H%M00"),
+                    "session_date": current_date,
+                    "session": current_session,
+                    "stck_bsop_date": current_date,
+                    "stck_cntg_hour": now.strftime(
+                        "%H%M00"
+                    ),
                     "stck_oprc": price,
                     "stck_hgpr": price,
                     "stck_lwpr": price,
                     "stck_prpr": price,
-                })
-                save_usa_buffer()
-        else:
-            buf.append({
-                "minute_key": current_min_key,
-                "stck_bsop_date": now.strftime("%Y%m%d"),
-                "stck_cntg_hour": now.strftime("%H%M00"),
-                "stck_oprc": price,
-                "stck_hgpr": price,
-                "stck_lwpr": price,
-                "stck_prpr": price,
-            })
+                }
+            )
+
             save_usa_buffer()
 
-        max_len = LIVE_CONFIG.get("MAX_BUFFER_LEN", 60)
+        # -----------------------------------------------------
+        # 최대 버퍼 길이
+        # -----------------------------------------------------
+        max_len = int(
+            LIVE_CONFIG.get(
+                "MAX_BUFFER_LEN",
+                60,
+            )
+            or 60
+        )
+
         if len(buf) > max_len:
             buf = buf[-max_len:]
             USA_PRICE_BUFFER[ticker] = buf
 
+        # -----------------------------------------------------
+        # DataFrame 생성
+        # -----------------------------------------------------
         df = pd.DataFrame(buf)
-        for col in ["stck_prpr", "stck_oprc", "stck_hgpr", "stck_lwpr"]:
-            if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
-            elif col != "stck_prpr" and "stck_prpr" in df.columns:
-                df[col] = df["stck_prpr"]
-        if "stck_oprc" in df.columns:
-            df["stck_oprc"] = df["stck_oprc"].fillna(df["stck_prpr"])
-        if "stck_hgpr" in df.columns:
-            df["stck_hgpr"] = df["stck_hgpr"].fillna(df["stck_prpr"])
-        if "stck_lwpr" in df.columns:
-            df["stck_lwpr"] = df["stck_lwpr"].fillna(df["stck_prpr"])
 
-        # 데이터가 1개일 때만 더미 추가 (bars 증가 유지)
+        # -----------------------------------------------------
+        # 숫자형 변환
+        # -----------------------------------------------------
+        for col in [
+            "stck_prpr",
+            "stck_oprc",
+            "stck_hgpr",
+            "stck_lwpr",
+        ]:
+            if col in df.columns:
+                df[col] = pd.to_numeric(
+                    df[col],
+                    errors="coerce",
+                )
+
+            elif (
+                col != "stck_prpr"
+                and "stck_prpr" in df.columns
+            ):
+                df[col] = df["stck_prpr"]
+
+        # -----------------------------------------------------
+        # 결측 OHLC 보정
+        # -----------------------------------------------------
+        if "stck_prpr" in df.columns:
+
+            if "stck_oprc" in df.columns:
+                df["stck_oprc"] = (
+                    df["stck_oprc"]
+                    .fillna(df["stck_prpr"])
+                )
+
+            if "stck_hgpr" in df.columns:
+                df["stck_hgpr"] = (
+                    df["stck_hgpr"]
+                    .fillna(df["stck_prpr"])
+                )
+
+            if "stck_lwpr" in df.columns:
+                df["stck_lwpr"] = (
+                    df["stck_lwpr"]
+                    .fillna(df["stck_prpr"])
+                )
+
+        # -----------------------------------------------------
+        # 데이터가 1개뿐이면 더미 1개 추가
+        # -----------------------------------------------------
         if len(df) == 1:
             dummy_row = df.iloc[0].copy()
-            dummy_row["minute_key"] = "000000000000"
-            dummy_row["stck_cntg_hour"] = "000000"
-            df = pd.concat([pd.DataFrame([dummy_row]), df], ignore_index=True)
+
+            dummy_row["minute_key"] = (
+                "000000000000"
+            )
+
+            dummy_row["session_date"] = (
+                "00000000"
+            )
+
+            dummy_row["session"] = "DUMMY"
+
+            dummy_row["stck_bsop_date"] = (
+                "00000000"
+            )
+
+            dummy_row["stck_cntg_hour"] = (
+                "000000"
+            )
+
+            df = pd.concat(
+                [
+                    pd.DataFrame([dummy_row]),
+                    df,
+                ],
+                ignore_index=True,
+            )
 
         return df
 
-    log_to_file("⚠️ [DATAFRAME] 지원하지 않는 mode")
-    return pd.DataFrame()
+    # =========================================================
+    # 지원하지 않는 mode
+    # =========================================================
+    log_to_file(
+        f"⚠️ [DATAFRAME] 지원하지 않는 mode: {mode}"
+    )
 
+    return pd.DataFrame()
 
 # ==============================================================================
 # 9. Order Execution
@@ -2591,6 +3003,522 @@ def master_quant_engine_scalper(df: pd.DataFrame) -> dict:
     }
 
 
+# def master_quant_engine(df: pd.DataFrame) -> dict:
+#     """[MAIN] Supertrend 기반 스위칭 엔진
+
+#     BULLISH = 레버리지 / BEARISH = 인버스 / NEUTRAL = 유지
+
+#     ENGINE_TYPE:
+#       - "SUPERTREND" (기본) → 이 엔진
+#       - "SCALPER" → 기존 스캘퍼 엔진
+#     """
+#     engine_type = resolve_engine_type(LIVE_CONFIG.get("CURRENT_MODE", "KOR"))
+#     LIVE_CONFIG["RESOLVED_ENGINE"] = engine_type
+#     # if engine_type == "SCALPER":
+#     #     return master_quant_engine_scalper(df)
+
+#     if df is None or len(df) < 2:
+#         return {
+#             "MARKET_STATE": "SUPERTREND",
+#             "TREND_DIRECTION": "NEUTRAL",
+#             "REASON": "⚠️ 데이터 부족",
+#         }
+
+#     df = drop_forming_bar(df)
+
+#     price_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
+#     if not price_col:
+#         return {
+#             "MARKET_STATE": "SUPERTREND",
+#             "TREND_DIRECTION": "NEUTRAL",
+#             "REASON": "⚠️ 종가 컬럼 없음",
+#         }
+
+#     closes = pd.to_numeric(df[price_col], errors="coerce").dropna()
+#     period = int(LIVE_CONFIG.get("SUPER_TREND_PERIOD", 10))
+#     multiplier, atr_ratio = resolve_supertrend_multiplier(df, period=period)
+
+#     if len(closes) < period + 2:
+#         return {
+#             "MARKET_STATE": "SUPERTREND",
+#             "TREND_DIRECTION": LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"),
+#             "REASON": (
+#                 f"⚠️ Supertrend 데이터 부족 (필요: {period + 2}봉, 현재:"
+#                 f" {len(closes)}봉)"
+#             ),
+#         }
+
+#     market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper()
+#     now = datetime.now()
+#     if is_session_open_quiet(market_mode):
+#         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+#         LIVE_CONFIG["PENDING_SIGNAL"] = None
+#         LIVE_CONFIG["PENDING_COUNT"] = 0
+#         LIVE_CONFIG["PENDING_BAR_KEY"] = None
+#         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+#         log_to_file(f"🔍 [SUPERTREND] 시초 {qmin}분 관망 — 신호 NEUTRAL, 자동매매 없음")
+#         return {
+#             "MARKET_STATE": f"SUPERTREND_{market_mode}",
+#             "TREND_DIRECTION": "NEUTRAL",
+#             "REASON": f"⏳ 시초 {qmin}분 관망 (거래 없음)",
+#         }
+#     is_market_opening = False
+#     prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+#     if prev_signal not in ["BULLISH", "BEARISH", "NEUTRAL"]:
+#         prev_signal = "NEUTRAL"
+
+#     st_line, trend = calculate_supertrend(
+#         df, period=period, multiplier=multiplier
+#     )
+#     if st_line is None or trend is None:
+#         return {
+#             "MARKET_STATE": "SUPERTREND",
+#             "TREND_DIRECTION": prev_signal,
+#             "REASON": "⚠️ Supertrend 계산 실패",
+#         }
+
+#     c_now = float(closes.iloc[-1])
+#     c_prev = float(closes.iloc[-2])
+#     change_1m = ((c_now - c_prev) / c_prev) * 100.0 if c_prev != 0 else 0.0
+#     c5 = float(closes.iloc[-6]) if len(closes) >= 6 else c_prev
+#     change_5m = ((c_now - c5) / c5) * 100.0 if c5 else 0.0
+#     c_open = float(closes.iloc[0])
+#     change_from_open = ((c_now - c_open) / c_open) * 100.0 if c_open else 0.0
+#     session_high = float(closes.max()) if len(closes) else c_now
+#     session_low = float(closes.min()) if len(closes) else c_now
+#     bounce_from_low = (
+#         ((c_now - session_low) / session_low) * 100.0 if session_low else 0.0
+#     )
+
+#     curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
+#     prev_trend = (
+#         int(trend.iloc[-2])
+#         if len(trend) >= 2 and pd.notna(trend.iloc[-2])
+#         else curr_trend
+#     )
+#     st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
+#     st_gap = c_now - st_val
+
+#     # ★ EARLY BEARISH: Supertrend가 아직 BULLISH여도 단기 하락이 명확하면 먼저 BEARISH 후보로 잡는다.
+#     early_bearish = False
+#     early_bearish_reason = ""
+#     if (
+#         bool(LIVE_CONFIG.get("EARLY_BEARISH_ENABLED", True))
+#         and market_mode == "KOR"
+#         and prev_signal == "BULLISH"
+#         and curr_trend == 1
+#         and len(closes) >= 6
+#     ):
+#         drop_1m_th = abs(
+#             float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_1M", 0.18) or 0.18)
+#         )
+#         drop_5m_th = abs(
+#             float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_5M", 0.30) or 0.30)
+#         )
+#         peak_lb = max(
+#             30, int(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_LOOKBACK", 90) or 90)
+#         )
+#         peak_drop_th = abs(
+#             float(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_DROP", 0.35) or 0.35)
+#         )
+
+#         if "stck_hgpr" in df.columns:
+#             highs = pd.to_numeric(df["stck_hgpr"], errors="coerce").dropna()
+#         elif "high" in df.columns:
+#             highs = pd.to_numeric(df["high"], errors="coerce").dropna()
+#         else:
+#             highs = closes
+#         recent_peak = (
+#             float(highs.tail(min(len(highs), peak_lb)).max())
+#             if len(highs)
+#             else c_now
+#         )
+#         peak_drop = (
+#             ((c_now - recent_peak) / recent_peak) * 100.0
+#             if recent_peak != 0
+#             else 0.0
+#         )
+
+#         ma5_now = float(closes.tail(5).mean())
+#         ma5_prev = float(closes.iloc[-6:-1].mean())
+#         ma5_down = ma5_now < ma5_prev
+#         below_ma5 = c_now < ma5_now
+
+#         cond_fast = change_5m <= -drop_5m_th or (
+#             change_1m <= -drop_1m_th and change_5m <= -(drop_5m_th * 0.5)
+#         )
+#         cond_peak = peak_drop <= -peak_drop_th and (ma5_down or change_5m < 0)
+#         cond_ma = (
+#             bool(LIVE_CONFIG.get("EARLY_BEARISH_MA_CONFIRM", True))
+#             and below_ma5
+#             and ma5_down
+#             and change_5m <= -drop_5m_th
+#         )
+#         if cond_fast or cond_peak or cond_ma:
+#             early_bearish = True
+#             reasons = []
+#             if cond_fast:
+#                 reasons.append(f"1분 {change_1m:+.3f}%/5분 {change_5m:+.3f}%")
+#             if cond_peak:
+#                 reasons.append(f"고점대비 {peak_drop:+.3f}%")
+#             if cond_ma:
+#                 reasons.append("MA5 하향/가격<MA5")
+#             early_bearish_reason = " | ".join(reasons)
+
+#     # MA20 + 마진: ST가 가격을 따라가도, 선 아래로 벌어지면 하락
+#     ma20_bear = False
+#     ma20_bull = False
+#     if bool(LIVE_CONFIG.get("MA20_FILTER_ENABLED", True)) and len(closes) >= 26:
+#         n = max(10, int(LIVE_CONFIG.get("MA20_PERIOD", 20) or 20))
+#         ma20_now = float(closes.iloc[-n:].mean())
+#         ma20_prev = float(closes.iloc[-n - 5:-5].mean())
+#         slope_pct = ((ma20_now / ma20_prev) - 1.0) * 100.0 if ma20_prev else 0.0
+#         dist_pct = ((c_now / ma20_now) - 1.0) * 100.0 if ma20_now else 0.0
+#         if market_mode == "USA":
+#             px_m = abs(float(LIVE_CONFIG.get("MA20_PRICE_MARGIN_PCT_USA", 0.80) or 0.80))
+#             sl_m = abs(float(LIVE_CONFIG.get("MA20_SLOPE_MARGIN_PCT_USA", 0.25) or 0.25))
+#             peak_need = abs(float(LIVE_CONFIG.get("MA20_PEAK_DROP_PCT_USA", 1.20) or 1.20))
+#             early_5m = abs(float(LIVE_CONFIG.get("MA20_EARLY_5M_USA", 0.50) or 0.50))
+#         else:
+#             px_m = abs(float(LIVE_CONFIG.get("MA20_PRICE_MARGIN_PCT", 0.13) or 0.13))
+#             sl_m = abs(float(LIVE_CONFIG.get("MA20_SLOPE_MARGIN_PCT", 0.05) or 0.05))
+#             peak_need = abs(float(LIVE_CONFIG.get("MA20_PEAK_DROP_PCT", 0.40) or 0.40))
+#             early_5m = 0.40
+#         sess_drop = ((c_now / session_high) - 1.0) * 100.0 if session_high else 0.0
+#         if dist_pct <= -px_m and slope_pct <= -sl_m:
+#             ma20_bear = True
+#         if sess_drop <= -peak_need and slope_pct <= -sl_m and dist_pct < 0:
+#             ma20_bear = True
+#         if dist_pct >= px_m and slope_pct >= sl_m:
+#             ma20_bull = True
+#         LIVE_CONFIG["MA20_VALUE"] = ma20_now
+#         LIVE_CONFIG["MA20_DIST_PCT"] = dist_pct
+#         LIVE_CONFIG["MA20_SLOPE_PCT"] = slope_pct
+#         # if ma20_bear and prev_signal == "BULLISH" and change_5m <= -early_5m:
+#         if (
+#             market_mode == "KOR"
+#             and ma20_bear
+#             and prev_signal == "BULLISH"
+#             and change_5m <= -early_5m
+#             ):
+#             early_bearish = True
+#             extra_r = f"MA20 {ma20_now:.0f} 거리{dist_pct:+.2f}% 기울기{slope_pct:+.2f}%"
+#             early_bearish_reason = (
+#                 f"{early_bearish_reason} | {extra_r}" if early_bearish_reason else extra_r
+#             )
+
+#     # 시초 대비 상승, 또는 저점 대비 반등 중의 눌림은 BEARISH로 안 잠금
+#     hold_low = abs(float(LIVE_CONFIG.get("EARLY_BULL_HOLD_LOW_PCT", 1.20) or 1.20))
+#     recovered = bounce_from_low >= hold_low and change_5m > -0.40
+#     if early_bearish and (
+#         (change_from_open >= 0.40 and not (ma20_bear and change_5m <= -0.40))
+#         or recovered
+#     ):
+#         log_to_file(
+#             f"ℹ️ [EARLY] 반등 눌림 무시 시초대비={change_from_open:+.2f}% "
+#             f"저점대비={bounce_from_low:+.2f}% 5분={change_5m:+.2f}% "
+#             f"MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')}"
+#         )
+#         early_bearish = False
+#         early_bearish_reason = ""
+
+#     early_bullish = False
+#     early_bullish_reason = ""
+#     dist_now = float(LIVE_CONFIG.get("MA20_DIST_PCT") or 0)
+#     slope_now = float(LIVE_CONFIG.get("MA20_SLOPE_PCT") or 0)
+#     if prev_signal == "BEARISH" and market_mode == "KOR":
+#         if ma20_bull:
+#             early_bullish = True
+#             early_bullish_reason = (
+#                 f"MA20 위 우상향 거리{dist_now:+.2f}% 기울기{slope_now:+.2f}%"
+#             )
+#         elif change_from_open >= 0.40 and dist_now > 0 and slope_now >= 0:
+#             early_bullish = True
+#             early_bullish_reason = (
+#                 f"시초대비 {change_from_open:+.2f}% MA20위 거리{dist_now:+.2f}%"
+#             )
+#         elif change_from_open >= 0.40 and c_now >= session_high * 0.997:
+#             early_bullish = True
+#             early_bullish_reason = (
+#                 f"시초대비 {change_from_open:+.2f}% 당일고점권"
+#             )
+#         if early_bullish:
+#             LIVE_CONFIG["EARLY_BULL_LOCK"] = True
+#         elif LIVE_CONFIG.get("EARLY_BULL_LOCK") and dist_now > 0 and not ma20_bear:
+#             early_bullish = True
+#             early_bullish_reason = "MA20 위 상승복원 유지"
+#         elif (
+#             LIVE_CONFIG.get("EARLY_BULL_LOCK")
+#             and bounce_from_low >= hold_low
+#             and change_5m > -0.40
+#             and not ma20_bear
+#         ):
+#             early_bullish = True
+#             early_bullish_reason = f"저점대비 {bounce_from_low:+.2f}% 반등 유지"
+#         if ma20_bear and change_5m <= -0.40:
+#             LIVE_CONFIG["EARLY_BULL_LOCK"] = False
+
+#     if curr_trend == 1:
+#         raw_signal = "BULLISH"
+#     elif curr_trend == -1:
+#         raw_signal = "BEARISH"
+#     else:
+#         raw_signal = prev_signal
+
+#     if early_bearish:
+#         raw_signal = "BEARISH"
+#     elif early_bullish:
+#         raw_signal = "BULLISH"
+
+#     if curr_trend != prev_trend:
+#         if curr_trend == 1:
+#             raw_reason = f"🚀 [ST 상승전환] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+#         else:
+#             raw_reason = f"💧 [ST 하락전환] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+#     else:
+#         if curr_trend == 1:
+#             raw_reason = f"🚀 [ST 상승유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+#         else:
+#             raw_reason = f"🛡️ [ST 하락유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+
+#     if early_bearish:
+#         raw_reason = (
+#             f"⚠️ [EARLY BEARISH] {early_bearish_reason} → Supertrend보다 선행"
+#             " 하락감지"
+#         )
+#     elif early_bullish:
+#         raw_reason = (
+#             f"🚀 [EARLY BULLISH] {early_bullish_reason} → Supertrend보다 선행"
+#             " 상승감지"
+#         )
+
+#     # ★ AUTO-SR 계산
+#     auto_sr = {}
+#     if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
+#         try:
+#             auto_sr = (
+#                 detect_auto_support_resistance(df, price_col=price_col) or {}
+#             )
+#             if not isinstance(auto_sr, dict):
+#                 auto_sr = {}
+#         except Exception as e:
+#             auto_sr = {}
+#             log_to_file(f"⚠️ [AUTO-SR] 계산 실패 → 기본 추세 로직 유지: {e}")
+
+#     # ★ AUTO-SR 전환 필터 (수정됨: 하락 전환(curr_trend == -1 또는 early_bearish)일 때 지지선 블로킹 완전 제외)
+#     auto_sr_block = float(LIVE_CONFIG.get("AUTO_SR_BLOCK_PCT", 0.12) or 0.12)
+#     if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
+#         if (
+#             raw_signal == "BULLISH"
+#             and prev_signal == "BEARISH"
+#             and auto_sr.get("resistance") is not None
+#             and auto_sr.get("resistance_distance_pct") is not None
+#             and float(auto_sr["resistance_distance_pct"]) <= auto_sr_block
+#             and not auto_sr.get("resistance_break", False)
+#             and not early_bullish
+#             and change_from_open < 0.30
+#             and change_5m < 0.15
+#             and c_now < session_high * 0.998
+#         ):
+#             raw_signal = prev_signal
+#             raw_reason = (
+#                 f"⛔ AUTO 저항선 {float(auto_sr['resistance']):.2f} (거리"
+#                 f" {float(auto_sr['resistance_distance_pct']):.3f}%) 앞 →"
+#                 f" 상승전환 대기 | {raw_reason}"
+#             )
+#         elif (
+#             raw_signal == "BEARISH"
+#             and prev_signal == "BULLISH"
+#             and curr_trend != -1 
+#             and not early_bearish  # ★ early_bearish 발생 시 지지선 블로킹 미적용
+#             and auto_sr.get("support") is not None
+#             and auto_sr.get("support_distance_pct") is not None
+#             and float(auto_sr["support_distance_pct"]) <= auto_sr_block
+#             and not auto_sr.get("support_break", False)
+#         ):
+#             raw_signal = prev_signal
+#             raw_reason = (
+#                 f"⛔ AUTO 지지선 {float(auto_sr['support']):.2f} (거리"
+#                 f" {float(auto_sr['support_distance_pct']):.3f}%) 위 →"
+#                 f" 하락전환 대기 | {raw_reason}"
+#             )
+
+#     if "stck_cntg_hour" in df.columns:
+#         bar_key = str(df["stck_cntg_hour"].iloc[-1])
+#     elif "minute_key" in df.columns:
+#         bar_key = str(df["minute_key"].iloc[-1])
+#     else:
+#         bar_key = now.strftime("%Y%m%d%H%M")
+
+#     kor_open = market_mode == "KOR" and now.hour == 9 and now.minute < 20
+#     if market_mode == "USA":
+#         min_flip = float(
+#             LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.25) or 0.25
+#         )
+#     elif kor_open:
+#         min_flip = float(
+#             LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR_OPEN", 0.25) or 0.25
+#         )
+#     else:
+#         min_flip = float(
+#             LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.20) or 0.20
+#         )
+
+#     # 국장·미장 모두: 하락 전환은 음봉/음5분, 상승 전환은 양봉/양5분.
+#     apply_flip_filter = True
+#     if apply_flip_filter and raw_signal != prev_signal:
+#         bear_ok = change_1m <= -min_flip or change_5m <= -min_flip
+#         bull_ok = change_1m >= min_flip or change_5m >= min_flip
+#         if raw_signal == "BEARISH" and not bear_ok:
+#             raw_reason = (
+#                 f"⛔ 하락전환 무시 1봉={change_1m:+.3f}% 5분={change_5m:+.3f}% "
+#                 f"(필요 -{min_flip:.2f}%) | {raw_reason}"
+#             )
+#             raw_signal = prev_signal
+#         elif raw_signal == "BULLISH" and not bull_ok:
+#             raw_reason = (
+#                 f"⛔ 상승전환 무시 1봉={change_1m:+.3f}% 5분={change_5m:+.3f}% "
+#                 f"(필요 +{min_flip:.2f}%) | {raw_reason}"
+#             )
+#             raw_signal = prev_signal
+
+#         gap_pct = (st_gap / c_now) * 100.0 if c_now else 0.0
+#         hug_key = "ST_HUG_PCT_USA" if market_mode == "USA" else "ST_HUG_PCT"
+#         hug_default = 0.50 if market_mode == "USA" else 0.35
+#         hug_lim = abs(float(LIVE_CONFIG.get(hug_key, hug_default) or hug_default))
+#         hug = abs(gap_pct) < hug_lim
+#         hug_5m = 0.50 if market_mode == "USA" else 0.35
+#         st_unchanged = curr_trend == prev_trend
+#         if (
+#             prev_signal == "BULLISH"
+#             and raw_signal == "BEARISH"
+#             and st_unchanged
+#             and change_5m > -hug_5m
+#         ):
+#             raw_signal = prev_signal
+#             raw_reason = (
+#                 f"⛔ ST유지·약한5분 gap={gap_pct:+.2f}% 5분={change_5m:+.2f}% "
+#                 f"→ BULLISH 유지 | {raw_reason}"
+#             )
+#         elif (
+#             prev_signal == "BEARISH"
+#             and raw_signal == "BULLISH"
+#             and st_unchanged
+#             and hug
+#             and change_5m < hug_5m
+#         ):
+#             raw_signal = prev_signal
+#             raw_reason = (
+#                 f"⛔ ST밀착 반등 gap={gap_pct:+.2f}% 5분={change_5m:+.2f}% "
+#                 f"→ BEARISH 유지 | {raw_reason}"
+#             )
+
+#     if kor_open:
+#         base_required_count = max(
+#             3, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_KOR_OPEN", 3) or 3)
+#         )
+#     elif market_mode == "USA":
+#         base_required_count = max(
+#             3, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_USA", 3) or 3)
+#         )
+#     else:
+#         base_required_count = max(
+#             2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2))
+#         )
+
+#     # ★ EARLY 감지 시 확정 필요 봉수를 1봉으로 단축하여 빠른 스위칭
+#     if early_bearish or early_bullish:
+#         base_required_count = 1
+
+#     pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
+#     pending_count = int(LIVE_CONFIG.get("PENDING_COUNT", 0))
+#     pending_bar = LIVE_CONFIG.get("PENDING_BAR_KEY")
+
+#     if raw_signal == prev_signal:
+#         LIVE_CONFIG["PENDING_SIGNAL"] = None
+#         LIVE_CONFIG["PENDING_COUNT"] = 0
+#         LIVE_CONFIG["PENDING_BAR_KEY"] = None
+#         final_signal = prev_signal
+#         final_reason = raw_reason
+#     elif raw_signal != pending_signal:
+#         LIVE_CONFIG["PENDING_SIGNAL"] = raw_signal
+#         LIVE_CONFIG["PENDING_COUNT"] = 1
+#         LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
+#         if base_required_count <= 1:
+#             LIVE_CONFIG["PENDING_SIGNAL"] = None
+#             LIVE_CONFIG["PENDING_COUNT"] = 0
+#             LIVE_CONFIG["PENDING_BAR_KEY"] = None
+#             LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_signal
+#             LIVE_CONFIG["ST_FLIP_TS"] = time.time()
+#             final_signal = raw_signal
+#             final_reason = f"{raw_reason} → 즉시 확정"
+#         else:
+#             final_signal = prev_signal
+#             final_reason = (
+#                 f"⏳ {prev_signal} → {raw_signal} (1/{base_required_count}봉) |"
+#                 f" {raw_reason}"
+#             )
+#     elif pending_bar == bar_key:
+#         final_signal = prev_signal
+#         final_reason = (
+#             f"⏳ {prev_signal} → {raw_signal}"
+#             f" ({pending_count}/{base_required_count}봉, 같은 봉)"
+#         )
+#     else:
+#         pending_count += 1
+#         LIVE_CONFIG["PENDING_COUNT"] = pending_count
+#         LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
+#         if pending_count >= base_required_count:
+#             LIVE_CONFIG["PENDING_SIGNAL"] = None
+#             LIVE_CONFIG["PENDING_COUNT"] = 0
+#             LIVE_CONFIG["PENDING_BAR_KEY"] = None
+#             LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_signal
+#             LIVE_CONFIG["ST_FLIP_TS"] = time.time()
+#             final_signal = raw_signal
+#             final_reason = f"{raw_reason} → {pending_count}봉 확정"
+#         else:
+#             final_signal = prev_signal
+#             final_reason = (
+#                 f"⏳ {prev_signal} → {raw_signal}"
+#                 f" ({pending_count}/{base_required_count}봉)"
+#             )
+
+#     LIVE_CONFIG["TREND_DIRECTION"] = final_signal
+#     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
+#     LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
+#     LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
+#     LIVE_CONFIG["LAST_PRICE"] = c_now
+#     LIVE_CONFIG["AUTO_SR_SUPPORT"] = auto_sr.get("support")
+#     LIVE_CONFIG["AUTO_SR_RESISTANCE"] = auto_sr.get("resistance")
+#     LIVE_CONFIG["AUTO_SR_SUPPORT_SCORE"] = auto_sr.get("support_score", 0.0)
+#     LIVE_CONFIG["AUTO_SR_RESISTANCE_SCORE"] = auto_sr.get(
+#         "resistance_score", 0.0
+#     )
+#     LIVE_CONFIG["AUTO_SR_STATE"] = auto_sr.get("auto_sr_state", "NONE")
+
+#     log_to_file(
+#         f"🔍 [SUPERTREND] 이전={prev_signal}→{final_signal} | 현재={c_now:.2f} "
+#         f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} |"
+#         f" 1봉={change_1m:+.3f}% | period={period} mult={multiplier:.1f}"
+#         f" atr={atr_ratio:.2f} | EARLY={early_bearish} MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')} | AUTO-SR"
+#         f" S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
+#         f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
+#         f" state={auto_sr.get('auto_sr_state', 'NONE')} | {final_reason}"
+#     )
+
+#     return {
+#         "MARKET_STATE": f"SUPERTREND_{market_mode}",
+#         "TREND_DIRECTION": final_signal,
+#         "REASON": final_reason,
+#         "AUTO_SR_SUPPORT": auto_sr.get("support"),
+#         "AUTO_SR_RESISTANCE": auto_sr.get("resistance"),
+#         "AUTO_SR_SUPPORT_SCORE": auto_sr.get("support_score", 0.0),
+#         "AUTO_SR_RESISTANCE_SCORE": auto_sr.get("resistance_score", 0.0),
+#         "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get("support_touches", 0),
+#         "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get("resistance_touches", 0),
+#         "AUTO_SR_STATE": auto_sr.get("auto_sr_state", "NONE"),
+#     }
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
     """[MAIN] Supertrend 기반 스위칭 엔진
 
@@ -2600,10 +3528,14 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
       - "SUPERTREND" (기본) → 이 엔진
       - "SCALPER" → 기존 스캘퍼 엔진
     """
-    engine_type = resolve_engine_type(LIVE_CONFIG.get("CURRENT_MODE", "KOR"))
+    engine_type = resolve_engine_type(
+        LIVE_CONFIG.get("CURRENT_MODE", "KOR")
+    )
+
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine_type
-    if engine_type == "SCALPER":
-        return master_quant_engine_scalper(df)
+
+    # if engine_type == "SCALPER":
+    #     return master_quant_engine_scalper(df)
 
     if df is None or len(df) < 2:
         return {
@@ -2614,7 +3546,18 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     df = drop_forming_bar(df)
 
-    price_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
+    price_col = next(
+        (
+            c
+            for c in [
+                "stck_prpr",
+                "close",
+            ]
+            if c in df.columns
+        ),
+        None,
+    )
+
     if not price_col:
         return {
             "MARKET_STATE": "SUPERTREND",
@@ -2622,42 +3565,129 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "REASON": "⚠️ 종가 컬럼 없음",
         }
 
-    closes = pd.to_numeric(df[price_col], errors="coerce").dropna()
-    period = int(LIVE_CONFIG.get("SUPER_TREND_PERIOD", 10))
-    multiplier, atr_ratio = resolve_supertrend_multiplier(df, period=period)
+    closes = pd.to_numeric(
+        df[price_col],
+        errors="coerce",
+    ).dropna()
+
+    period = int(
+        LIVE_CONFIG.get(
+            "SUPER_TREND_PERIOD",
+            10,
+        )
+    )
+
+    multiplier, atr_ratio = resolve_supertrend_multiplier(
+        df,
+        period=period,
+    )
 
     if len(closes) < period + 2:
         return {
             "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"),
+            "TREND_DIRECTION": LIVE_CONFIG.get(
+                "TREND_DIRECTION",
+                "NEUTRAL",
+            ),
             "REASON": (
-                f"⚠️ Supertrend 데이터 부족 (필요: {period + 2}봉, 현재:"
-                f" {len(closes)}봉)"
+                f"⚠️ Supertrend 데이터 부족 "
+                f"(필요: {period + 2}봉, 현재: "
+                f"{len(closes)}봉)"
             ),
         }
 
-    market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper()
-    now = datetime.now()
+    # =========================================================
+    # ★ 시장 모드
+    # =========================================================
+    market_mode = str(
+        LIVE_CONFIG.get(
+            "CURRENT_MODE",
+            "KOR",
+        )
+    ).upper().strip()
+
+    # =========================================================
+    # ★ 시장별 실제 시간대 사용
+    #
+    # KOR → 한국시간
+    # USA → 뉴욕시간
+    # =========================================================
+    if market_mode == "USA":
+        now = datetime.now(
+            ZoneInfo("America/New_York")
+        )
+    else:
+        now = datetime.now(
+            ZoneInfo("Asia/Seoul")
+        )
+
+    # =========================================================
+    # 시초 관망
+    # =========================================================
     if is_session_open_quiet(market_mode):
         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
         LIVE_CONFIG["PENDING_SIGNAL"] = None
         LIVE_CONFIG["PENDING_COUNT"] = 0
         LIVE_CONFIG["PENDING_BAR_KEY"] = None
-        qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
-        log_to_file(f"🔍 [SUPERTREND] 시초 {qmin}분 관망 — 신호 NEUTRAL, 자동매매 없음")
+
+        qmin = int(
+            LIVE_CONFIG.get(
+                "OPEN_QUIET_MINUTES",
+                10,
+            )
+            or 10
+        )
+
+        log_to_file(
+            f"🔍 [SUPERTREND] 시초 {qmin}분 관망 "
+            f"— 신호 NEUTRAL, 자동매매 없음"
+        )
+
         return {
-            "MARKET_STATE": f"SUPERTREND_{market_mode}",
+            "MARKET_STATE": (
+                f"SUPERTREND_{market_mode}"
+            ),
             "TREND_DIRECTION": "NEUTRAL",
-            "REASON": f"⏳ 시초 {qmin}분 관망 (거래 없음)",
+            "REASON": (
+                f"⏳ 시초 {qmin}분 관망 "
+                f"(거래 없음)"
+            ),
         }
-    is_market_opening = False
-    prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-    if prev_signal not in ["BULLISH", "BEARISH", "NEUTRAL"]:
+
+    # =========================================================
+    # 시초 판정
+    # =========================================================
+    is_market_opening = (
+        market_mode == "KOR"
+        and now.hour == 9
+        and now.minute < 5
+    )
+
+    prev_signal = (
+        "NEUTRAL"
+        if is_market_opening
+        else LIVE_CONFIG.get(
+            "TREND_DIRECTION",
+            "NEUTRAL",
+        )
+    )
+
+    if prev_signal not in [
+        "BULLISH",
+        "BEARISH",
+        "NEUTRAL",
+    ]:
         prev_signal = "NEUTRAL"
 
+    # =========================================================
+    # Supertrend
+    # =========================================================
     st_line, trend = calculate_supertrend(
-        df, period=period, multiplier=multiplier
+        df,
+        period=period,
+        multiplier=multiplier,
     )
+
     if st_line is None or trend is None:
         return {
             "MARKET_STATE": "SUPERTREND",
@@ -2665,437 +3695,1195 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "REASON": "⚠️ Supertrend 계산 실패",
         }
 
-    c_now = float(closes.iloc[-1])
-    c_prev = float(closes.iloc[-2])
-    change_1m = ((c_now - c_prev) / c_prev) * 100.0 if c_prev != 0 else 0.0
-    c5 = float(closes.iloc[-6]) if len(closes) >= 6 else c_prev
-    change_5m = ((c_now - c5) / c5) * 100.0 if c5 else 0.0
-    c_open = float(closes.iloc[0])
-    change_from_open = ((c_now - c_open) / c_open) * 100.0 if c_open else 0.0
-    session_high = float(closes.max()) if len(closes) else c_now
-    session_low = float(closes.min()) if len(closes) else c_now
-    bounce_from_low = (
-        ((c_now - session_low) / session_low) * 100.0 if session_low else 0.0
+    # =========================================================
+    # 현재 가격 / 변화율
+    # =========================================================
+    c_now = float(
+        closes.iloc[-1]
     )
 
-    curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
+    c_prev = float(
+        closes.iloc[-2]
+    )
+
+    change_1m = (
+        ((c_now - c_prev) / c_prev) * 100.0
+        if c_prev != 0
+        else 0.0
+    )
+
+    c5 = (
+        float(closes.iloc[-6])
+        if len(closes) >= 6
+        else c_prev
+    )
+
+    change_5m = (
+        ((c_now - c5) / c5) * 100.0
+        if c5
+        else 0.0
+    )
+
+    c_open = float(
+        closes.iloc[0]
+    )
+
+    change_from_open = (
+        ((c_now - c_open) / c_open) * 100.0
+        if c_open
+        else 0.0
+    )
+
+    session_high = (
+        float(closes.max())
+        if len(closes)
+        else c_now
+    )
+
+    session_low = (
+        float(closes.min())
+        if len(closes)
+        else c_now
+    )
+
+    bounce_from_low = (
+        ((c_now - session_low) / session_low)
+        * 100.0
+        if session_low
+        else 0.0
+    )
+
+    # =========================================================
+    # Supertrend 상태
+    # =========================================================
+    curr_trend = (
+        int(trend.iloc[-1])
+        if pd.notna(trend.iloc[-1])
+        else 0
+    )
+
     prev_trend = (
         int(trend.iloc[-2])
-        if len(trend) >= 2 and pd.notna(trend.iloc[-2])
+        if len(trend) >= 2
+        and pd.notna(trend.iloc[-2])
         else curr_trend
     )
-    st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
+
+    st_val = (
+        float(st_line.iloc[-1])
+        if pd.notna(st_line.iloc[-1])
+        else c_now
+    )
+
     st_gap = c_now - st_val
 
-    # ★ EARLY BEARISH: Supertrend가 아직 BULLISH여도 단기 하락이 명확하면
-    # 먼저 BEARISH 후보로 잡는다. 최종 확정은 2개의 완성봉 확인을 거친다.
+    # =========================================================
+    # ★ EARLY BEARISH
+    #
+    # 반드시 KOR에서만 작동
+    # =========================================================
     early_bearish = False
     early_bearish_reason = ""
+
     if (
-        bool(LIVE_CONFIG.get("EARLY_BEARISH_ENABLED", True))
+        bool(
+            LIVE_CONFIG.get(
+                "EARLY_BEARISH_ENABLED",
+                True,
+            )
+        )
         and market_mode == "KOR"
         and prev_signal == "BULLISH"
         and curr_trend == 1
         and len(closes) >= 6
     ):
         drop_1m_th = abs(
-            float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_1M", 0.18) or 0.18)
+            float(
+                LIVE_CONFIG.get(
+                    "EARLY_BEARISH_DROP_1M",
+                    0.18,
+                )
+                or 0.18
+            )
         )
+
         drop_5m_th = abs(
-            float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_5M", 0.30) or 0.30)
+            float(
+                LIVE_CONFIG.get(
+                    "EARLY_BEARISH_DROP_5M",
+                    0.30,
+                )
+                or 0.30
+            )
         )
+
         peak_lb = max(
-            30, int(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_LOOKBACK", 90) or 90)
+            30,
+            int(
+                LIVE_CONFIG.get(
+                    "EARLY_BEARISH_PEAK_LOOKBACK",
+                    90,
+                )
+                or 90
+            ),
         )
+
         peak_drop_th = abs(
-            float(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_DROP", 0.35) or 0.35)
+            float(
+                LIVE_CONFIG.get(
+                    "EARLY_BEARISH_PEAK_DROP",
+                    0.35,
+                )
+                or 0.35
+            )
         )
 
         if "stck_hgpr" in df.columns:
-            highs = pd.to_numeric(df["stck_hgpr"], errors="coerce").dropna()
+            highs = pd.to_numeric(
+                df["stck_hgpr"],
+                errors="coerce",
+            ).dropna()
+
         elif "high" in df.columns:
-            highs = pd.to_numeric(df["high"], errors="coerce").dropna()
+            highs = pd.to_numeric(
+                df["high"],
+                errors="coerce",
+            ).dropna()
+
         else:
             highs = closes
+
         recent_peak = (
-            float(highs.tail(min(len(highs), peak_lb)).max())
+            float(
+                highs.tail(
+                    min(
+                        len(highs),
+                        peak_lb,
+                    )
+                ).max()
+            )
             if len(highs)
             else c_now
         )
+
         peak_drop = (
-            ((c_now - recent_peak) / recent_peak) * 100.0
+            (
+                (c_now - recent_peak)
+                / recent_peak
+            )
+            * 100.0
             if recent_peak != 0
             else 0.0
         )
 
-        ma5_now = float(closes.tail(5).mean())
-        ma5_prev = float(closes.iloc[-6:-1].mean())
-        ma5_down = ma5_now < ma5_prev
-        below_ma5 = c_now < ma5_now
-
-        cond_fast = change_5m <= -drop_5m_th or (
-            change_1m <= -drop_1m_th and change_5m <= -(drop_5m_th * 0.5)
+        ma5_now = float(
+            closes.tail(5).mean()
         )
-        cond_peak = peak_drop <= -peak_drop_th and (ma5_down or change_5m < 0)
+
+        ma5_prev = float(
+            closes.iloc[-6:-1].mean()
+        )
+
+        ma5_down = (
+            ma5_now < ma5_prev
+        )
+
+        below_ma5 = (
+            c_now < ma5_now
+        )
+
+        cond_fast = (
+            change_5m <= -drop_5m_th
+            or (
+                change_1m <= -drop_1m_th
+                and change_5m
+                <= -(drop_5m_th * 0.5)
+            )
+        )
+
+        cond_peak = (
+            peak_drop <= -peak_drop_th
+            and (
+                ma5_down
+                or change_5m < 0
+            )
+        )
+
         cond_ma = (
-            bool(LIVE_CONFIG.get("EARLY_BEARISH_MA_CONFIRM", True))
+            bool(
+                LIVE_CONFIG.get(
+                    "EARLY_BEARISH_MA_CONFIRM",
+                    True,
+                )
+            )
             and below_ma5
             and ma5_down
             and change_5m <= -drop_5m_th
         )
-        if cond_fast or cond_peak or cond_ma:
-            early_bearish = True
-            reasons = []
-            if cond_fast:
-                reasons.append(f"1분 {change_1m:+.3f}%/5분 {change_5m:+.3f}%")
-            if cond_peak:
-                reasons.append(f"고점대비 {peak_drop:+.3f}%")
-            if cond_ma:
-                reasons.append("MA5 하향/가격<MA5")
-            early_bearish_reason = " | ".join(reasons)
 
-    # MA20 + 마진: ST가 가격을 따라가도, 선 아래로 벌어지면 하락
+        if (
+            cond_fast
+            or cond_peak
+            or cond_ma
+        ):
+            early_bearish = True
+
+            reasons = []
+
+            if cond_fast:
+                reasons.append(
+                    f"1분 {change_1m:+.3f}%/"
+                    f"5분 {change_5m:+.3f}%"
+                )
+
+            if cond_peak:
+                reasons.append(
+                    f"고점대비 {peak_drop:+.3f}%"
+                )
+
+            if cond_ma:
+                reasons.append(
+                    "MA5 하향/가격<MA5"
+                )
+
+            early_bearish_reason = (
+                " | ".join(reasons)
+            )
+
+    # =========================================================
+    # MA20 + 마진
+    # =========================================================
     ma20_bear = False
     ma20_bull = False
-    if bool(LIVE_CONFIG.get("MA20_FILTER_ENABLED", True)) and len(closes) >= 26:
-        n = max(10, int(LIVE_CONFIG.get("MA20_PERIOD", 20) or 20))
-        ma20_now = float(closes.iloc[-n:].mean())
-        ma20_prev = float(closes.iloc[-n - 5:-5].mean())
-        slope_pct = ((ma20_now / ma20_prev) - 1.0) * 100.0 if ma20_prev else 0.0
-        dist_pct = ((c_now / ma20_now) - 1.0) * 100.0 if ma20_now else 0.0
+
+    if (
+        bool(
+            LIVE_CONFIG.get(
+                "MA20_FILTER_ENABLED",
+                True,
+            )
+        )
+        and len(closes) >= 26
+    ):
+        n = max(
+            10,
+            int(
+                LIVE_CONFIG.get(
+                    "MA20_PERIOD",
+                    20,
+                )
+                or 20
+            ),
+        )
+
+        ma20_now = float(
+            closes.iloc[-n:].mean()
+        )
+
+        ma20_prev = float(
+            closes.iloc[-n - 5:-5].mean()
+        )
+
+        slope_pct = (
+            ((ma20_now / ma20_prev) - 1.0)
+            * 100.0
+            if ma20_prev
+            else 0.0
+        )
+
+        dist_pct = (
+            ((c_now / ma20_now) - 1.0)
+            * 100.0
+            if ma20_now
+            else 0.0
+        )
+
         if market_mode == "USA":
-            px_m = abs(float(LIVE_CONFIG.get("MA20_PRICE_MARGIN_PCT_USA", 0.80) or 0.80))
-            sl_m = abs(float(LIVE_CONFIG.get("MA20_SLOPE_MARGIN_PCT_USA", 0.25) or 0.25))
-            peak_need = abs(float(LIVE_CONFIG.get("MA20_PEAK_DROP_PCT_USA", 1.20) or 1.20))
-            early_5m = abs(float(LIVE_CONFIG.get("MA20_EARLY_5M_USA", 0.50) or 0.50))
+            px_m = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_PRICE_MARGIN_PCT_USA",
+                        0.80,
+                    )
+                    or 0.80
+                )
+            )
+
+            sl_m = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_SLOPE_MARGIN_PCT_USA",
+                        0.25,
+                    )
+                    or 0.25
+                )
+            )
+
+            peak_need = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_PEAK_DROP_PCT_USA",
+                        1.20,
+                    )
+                    or 1.20
+                )
+            )
+
+            early_5m = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_EARLY_5M_USA",
+                        0.50,
+                    )
+                    or 0.50
+                )
+            )
+
         else:
-            px_m = abs(float(LIVE_CONFIG.get("MA20_PRICE_MARGIN_PCT", 0.13) or 0.13))
-            sl_m = abs(float(LIVE_CONFIG.get("MA20_SLOPE_MARGIN_PCT", 0.05) or 0.05))
-            peak_need = abs(float(LIVE_CONFIG.get("MA20_PEAK_DROP_PCT", 0.40) or 0.40))
+            px_m = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_PRICE_MARGIN_PCT",
+                        0.13,
+                    )
+                    or 0.13
+                )
+            )
+
+            sl_m = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_SLOPE_MARGIN_PCT",
+                        0.05,
+                    )
+                    or 0.05
+                )
+            )
+
+            peak_need = abs(
+                float(
+                    LIVE_CONFIG.get(
+                        "MA20_PEAK_DROP_PCT",
+                        0.40,
+                    )
+                    or 0.40
+                )
+            )
+
             early_5m = 0.40
-        sess_drop = ((c_now / session_high) - 1.0) * 100.0 if session_high else 0.0
-        if dist_pct <= -px_m and slope_pct <= -sl_m:
+
+        sess_drop = (
+            ((c_now / session_high) - 1.0)
+            * 100.0
+            if session_high
+            else 0.0
+        )
+
+        if (
+            dist_pct <= -px_m
+            and slope_pct <= -sl_m
+        ):
             ma20_bear = True
-        if sess_drop <= -peak_need and slope_pct <= -sl_m and dist_pct < 0:
+
+        if (
+            sess_drop <= -peak_need
+            and slope_pct <= -sl_m
+            and dist_pct < 0
+        ):
             ma20_bear = True
-        if dist_pct >= px_m and slope_pct >= sl_m:
+
+        if (
+            dist_pct >= px_m
+            and slope_pct >= sl_m
+        ):
             ma20_bull = True
+
         LIVE_CONFIG["MA20_VALUE"] = ma20_now
         LIVE_CONFIG["MA20_DIST_PCT"] = dist_pct
         LIVE_CONFIG["MA20_SLOPE_PCT"] = slope_pct
-        if ma20_bear and prev_signal == "BULLISH" and change_5m <= -early_5m:
+
+        # =====================================================
+        # ★ MA20 EARLY BEARISH도 KOR에서만 허용
+        # =====================================================
+        if (
+            market_mode == "KOR"
+            and ma20_bear
+            and prev_signal == "BULLISH"
+            and change_5m <= -early_5m
+        ):
             early_bearish = True
-            extra_r = f"MA20 {ma20_now:.0f} 거리{dist_pct:+.2f}% 기울기{slope_pct:+.2f}%"
-            early_bearish_reason = (
-                f"{early_bearish_reason} | {extra_r}" if early_bearish_reason else extra_r
+
+            extra_r = (
+                f"MA20 {ma20_now:.0f} "
+                f"거리{dist_pct:+.2f}% "
+                f"기울기{slope_pct:+.2f}%"
             )
 
-    # 시초 대비 상승, 또는 저점 대비 반등 중의 눌림은 BEARISH로 안 잠금 (9/10 10:55·14:53형)
-    hold_low = abs(float(LIVE_CONFIG.get("EARLY_BULL_HOLD_LOW_PCT", 1.20) or 1.20))
-    recovered = bounce_from_low >= hold_low and change_5m > -0.40
+            early_bearish_reason = (
+                f"{early_bearish_reason} | {extra_r}"
+                if early_bearish_reason
+                else extra_r
+            )
+
+    # =========================================================
+    # 반등 눌림 보호
+    # =========================================================
+    hold_low = abs(
+        float(
+            LIVE_CONFIG.get(
+                "EARLY_BULL_HOLD_LOW_PCT",
+                1.20,
+            )
+            or 1.20
+        )
+    )
+
+    recovered = (
+        bounce_from_low >= hold_low
+        and change_5m > -0.40
+    )
+
     if early_bearish and (
-        (change_from_open >= 0.40 and not (ma20_bear and change_5m <= -0.40))
+        (
+            change_from_open >= 0.40
+            and not (
+                ma20_bear
+                and change_5m <= -0.40
+            )
+        )
         or recovered
     ):
         log_to_file(
-            f"ℹ️ [EARLY] 반등 눌림 무시 시초대비={change_from_open:+.2f}% "
-            f"저점대비={bounce_from_low:+.2f}% 5분={change_5m:+.2f}% "
+            f"ℹ️ [EARLY] 반등 눌림 무시 "
+            f"시초대비={change_from_open:+.2f}% "
+            f"저점대비={bounce_from_low:+.2f}% "
+            f"5분={change_5m:+.2f}% "
             f"MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')}"
         )
+
         early_bearish = False
         early_bearish_reason = ""
 
+    # =========================================================
+    # EARLY BULLISH
+    # =========================================================
     early_bullish = False
     early_bullish_reason = ""
-    dist_now = float(LIVE_CONFIG.get("MA20_DIST_PCT") or 0)
-    slope_now = float(LIVE_CONFIG.get("MA20_SLOPE_PCT") or 0)
-    if prev_signal == "BEARISH" and market_mode == "KOR":
+
+    dist_now = float(
+        LIVE_CONFIG.get(
+            "MA20_DIST_PCT",
+            0,
+        )
+        or 0
+    )
+
+    slope_now = float(
+        LIVE_CONFIG.get(
+            "MA20_SLOPE_PCT",
+            0,
+        )
+        or 0
+    )
+
+    if (
+        prev_signal == "BEARISH"
+        and market_mode == "KOR"
+    ):
         if ma20_bull:
             early_bullish = True
             early_bullish_reason = (
-                f"MA20 위 우상향 거리{dist_now:+.2f}% 기울기{slope_now:+.2f}%"
+                f"MA20 위 우상향 "
+                f"거리{dist_now:+.2f}% "
+                f"기울기{slope_now:+.2f}%"
             )
-        elif change_from_open >= 0.40 and dist_now > 0 and slope_now >= 0:
+
+        elif (
+            change_from_open >= 0.40
+            and dist_now > 0
+            and slope_now >= 0
+        ):
             early_bullish = True
             early_bullish_reason = (
-                f"시초대비 {change_from_open:+.2f}% MA20위 거리{dist_now:+.2f}%"
+                f"시초대비 {change_from_open:+.2f}% "
+                f"MA20위 거리{dist_now:+.2f}%"
             )
-        elif change_from_open >= 0.40 and c_now >= session_high * 0.997:
+
+        elif (
+            change_from_open >= 0.40
+            and c_now >= session_high * 0.997
+        ):
             early_bullish = True
             early_bullish_reason = (
-                f"시초대비 {change_from_open:+.2f}% 당일고점권"
+                f"시초대비 {change_from_open:+.2f}% "
+                f"당일고점권"
             )
+
         if early_bullish:
             LIVE_CONFIG["EARLY_BULL_LOCK"] = True
-        elif LIVE_CONFIG.get("EARLY_BULL_LOCK") and dist_now > 0 and not ma20_bear:
-            early_bullish = True
-            early_bullish_reason = "MA20 위 상승복원 유지"
+
         elif (
-            LIVE_CONFIG.get("EARLY_BULL_LOCK")
+            LIVE_CONFIG.get(
+                "EARLY_BULL_LOCK"
+            )
+            and dist_now > 0
+            and not ma20_bear
+        ):
+            early_bullish = True
+            early_bullish_reason = (
+                "MA20 위 상승복원 유지"
+            )
+
+        elif (
+            LIVE_CONFIG.get(
+                "EARLY_BULL_LOCK"
+            )
             and bounce_from_low >= hold_low
             and change_5m > -0.40
             and not ma20_bear
         ):
             early_bullish = True
-            early_bullish_reason = f"저점대비 {bounce_from_low:+.2f}% 반등 유지"
-        if ma20_bear and change_5m <= -0.40:
-            LIVE_CONFIG["EARLY_BULL_LOCK"] = False
+            early_bullish_reason = (
+                f"저점대비 "
+                f"{bounce_from_low:+.2f}% "
+                f"반등 유지"
+            )
 
+        if (
+            ma20_bear
+            and change_5m <= -0.40
+        ):
+            LIVE_CONFIG[
+                "EARLY_BULL_LOCK"
+            ] = False
+
+    # =========================================================
+    # RAW SIGNAL
+    # =========================================================
     if curr_trend == 1:
         raw_signal = "BULLISH"
+
     elif curr_trend == -1:
         raw_signal = "BEARISH"
+
     else:
         raw_signal = prev_signal
 
     if early_bearish:
         raw_signal = "BEARISH"
+
     elif early_bullish:
         raw_signal = "BULLISH"
 
+    # =========================================================
+    # RAW REASON
+    # =========================================================
     if curr_trend != prev_trend:
+
         if curr_trend == 1:
-            raw_reason = f"🚀 [ST 상승전환] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+            raw_reason = (
+                f"🚀 [ST 상승전환] "
+                f"ST={st_val:.2f} "
+                f"gap={st_gap:+.2f} "
+                f"1봉={change_1m:+.3f}%"
+            )
+
         else:
-            raw_reason = f"💧 [ST 하락전환] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+            raw_reason = (
+                f"💧 [ST 하락전환] "
+                f"ST={st_val:.2f} "
+                f"gap={st_gap:+.2f} "
+                f"1봉={change_1m:+.3f}%"
+            )
+
     else:
+
         if curr_trend == 1:
-            raw_reason = f"🚀 [ST 상승유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+            raw_reason = (
+                f"🚀 [ST 상승유지] "
+                f"ST={st_val:.2f} "
+                f"gap={st_gap:+.2f} "
+                f"1봉={change_1m:+.3f}%"
+            )
+
         else:
-            raw_reason = f"🛡️ [ST 하락유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
+            raw_reason = (
+                f"🛡️ [ST 하락유지] "
+                f"ST={st_val:.2f} "
+                f"gap={st_gap:+.2f} "
+                f"1봉={change_1m:+.3f}%"
+            )
 
     if early_bearish:
         raw_reason = (
-            f"⚠️ [EARLY BEARISH] {early_bearish_reason} → Supertrend보다 선행"
-            " 하락감지"
+            f"⚠️ [EARLY BEARISH] "
+            f"{early_bearish_reason} "
+            f"→ Supertrend보다 선행 "
+            f"하락감지"
         )
+
     elif early_bullish:
         raw_reason = (
-            f"🚀 [EARLY BULLISH] {early_bullish_reason} → Supertrend보다 선행"
-            " 상승감지"
+            f"🚀 [EARLY BULLISH] "
+            f"{early_bullish_reason} "
+            f"→ Supertrend보다 선행 "
+            f"상승감지"
         )
 
+    # =========================================================
     # ★ AUTO-SR 계산
+    # =========================================================
     auto_sr = {}
-    if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
+
+    if LIVE_CONFIG.get(
+        "AUTO_SR_ENABLED",
+        True,
+    ):
         try:
             auto_sr = (
-                detect_auto_support_resistance(df, price_col=price_col) or {}
+                detect_auto_support_resistance(
+                    df,
+                    price_col=price_col,
+                )
+                or {}
             )
-            if not isinstance(auto_sr, dict):
+
+            if not isinstance(
+                auto_sr,
+                dict,
+            ):
                 auto_sr = {}
+
         except Exception as e:
             auto_sr = {}
-            log_to_file(f"⚠️ [AUTO-SR] 계산 실패 → 기본 추세 로직 유지: {e}")
 
-    # ★ AUTO-SR 전환 필터 (수정됨: Supertrend 자체 하락전환(curr_trend == -1)일 때는 지지선 필터로 하락을 막지 않음)
-    auto_sr_block = float(LIVE_CONFIG.get("AUTO_SR_BLOCK_PCT", 0.12) or 0.12)
-    if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
+            log_to_file(
+                f"⚠️ [AUTO-SR] 계산 실패 "
+                f"→ 기본 추세 로직 유지: {e}"
+            )
+
+    # =========================================================
+    # AUTO-SR 전환 필터
+    # =========================================================
+    auto_sr_block = float(
+        LIVE_CONFIG.get(
+            "AUTO_SR_BLOCK_PCT",
+            0.12,
+        )
+        or 0.12
+    )
+
+    if LIVE_CONFIG.get(
+        "AUTO_SR_ENABLED",
+        True,
+    ):
+
+        # -----------------------------------------------------
+        # BULLISH → 저항선 차단
+        # -----------------------------------------------------
         if (
             raw_signal == "BULLISH"
             and prev_signal == "BEARISH"
-            and auto_sr.get("resistance") is not None
-            and auto_sr.get("resistance_distance_pct") is not None
-            and float(auto_sr["resistance_distance_pct"]) <= auto_sr_block
-            and not auto_sr.get("resistance_break", False)
+            and auto_sr.get(
+                "resistance"
+            ) is not None
+            and auto_sr.get(
+                "resistance_distance_pct"
+            ) is not None
+            and float(
+                auto_sr[
+                    "resistance_distance_pct"
+                ]
+            ) <= auto_sr_block
+            and not auto_sr.get(
+                "resistance_break",
+                False,
+            )
             and not early_bullish
             and change_from_open < 0.30
             and change_5m < 0.15
             and c_now < session_high * 0.998
         ):
             raw_signal = prev_signal
+
             raw_reason = (
-                f"⛔ AUTO 저항선 {float(auto_sr['resistance']):.2f} (거리"
-                f" {float(auto_sr['resistance_distance_pct']):.3f}%) 앞 →"
-                f" 상승전환 대기 | {raw_reason}"
+                f"⛔ AUTO 저항선 "
+                f"{float(auto_sr['resistance']):.2f} "
+                f"(거리 "
+                f"{float(auto_sr['resistance_distance_pct']):.3f}%) "
+                f"앞 → 상승전환 대기 | "
+                f"{raw_reason}"
             )
+
+        # -----------------------------------------------------
+        # BEARISH → 지지선 차단
+        #
+        # ★ EARLY BEARISH는 차단하지 않음
+        # -----------------------------------------------------
         elif (
             raw_signal == "BEARISH"
             and prev_signal == "BULLISH"
-            and curr_trend != -1  # ★ Supertrend 자체가 하락(-1)인 경우에는 지지선 블로킹을 적용하지 않음
+            and curr_trend != -1
             and not early_bearish
-            and auto_sr.get("support") is not None
-            and auto_sr.get("support_distance_pct") is not None
-            and float(auto_sr["support_distance_pct"]) <= auto_sr_block
-            and not auto_sr.get("support_break", False)
+            and auto_sr.get(
+                "support"
+            ) is not None
+            and auto_sr.get(
+                "support_distance_pct"
+            ) is not None
+            and float(
+                auto_sr[
+                    "support_distance_pct"
+                ]
+            ) <= auto_sr_block
+            and not auto_sr.get(
+                "support_break",
+                False,
+            )
         ):
             raw_signal = prev_signal
+
             raw_reason = (
-                f"⛔ AUTO 지지선 {float(auto_sr['support']):.2f} (거리"
-                f" {float(auto_sr['support_distance_pct']):.3f}%) 위 →"
-                f" 하락전환 대기 | {raw_reason}"
+                f"⛔ AUTO 지지선 "
+                f"{float(auto_sr['support']):.2f} "
+                f"(거리 "
+                f"{float(auto_sr['support_distance_pct']):.3f}%) "
+                f"위 → 하락전환 대기 | "
+                f"{raw_reason}"
             )
 
+    # =========================================================
+    # BAR KEY
+    # =========================================================
     if "stck_cntg_hour" in df.columns:
-        bar_key = str(df["stck_cntg_hour"].iloc[-1])
+        bar_key = str(
+            df["stck_cntg_hour"].iloc[-1]
+        )
+
     elif "minute_key" in df.columns:
-        bar_key = str(df["minute_key"].iloc[-1])
-    else:
-        bar_key = now.strftime("%Y%m%d%H%M")
+        bar_key = str(
+            df["minute_key"].iloc[-1]
+        )
 
-    kor_open = market_mode == "KOR" and now.hour == 9 and now.minute < 20
+    else:
+        bar_key = now.strftime(
+            "%Y%m%d%H%M"
+        )
+
+    # =========================================================
+    # KOR OPEN
+    # =========================================================
+    kor_open = (
+        market_mode == "KOR"
+        and now.hour == 9
+        and now.minute < 20
+    )
+
+    # =========================================================
+    # MIN FLIP
+    # =========================================================
     if market_mode == "USA":
+
         min_flip = float(
-            LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.25) or 0.25
+            LIVE_CONFIG.get(
+                "SUPER_TREND_MIN_FLIP_USA",
+                0.25,
+            )
+            or 0.25
         )
+
     elif kor_open:
+
         min_flip = float(
-            LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR_OPEN", 0.25) or 0.25
+            LIVE_CONFIG.get(
+                "SUPER_TREND_MIN_FLIP_KOR_OPEN",
+                0.25,
+            )
+            or 0.25
         )
+
     else:
+
         min_flip = float(
-            LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.20) or 0.20
+            LIVE_CONFIG.get(
+                "SUPER_TREND_MIN_FLIP_KOR",
+                0.20,
+            )
+            or 0.20
         )
 
-    # 국장·미장 모두: 하락 전환은 음봉/음5분, 상승 전환은 양봉/양5분.
-    apply_flip_filter = True
-    if apply_flip_filter and raw_signal != prev_signal:
-        bear_ok = change_1m <= -min_flip or change_5m <= -min_flip
-        bull_ok = change_1m >= min_flip or change_5m >= min_flip
-        if raw_signal == "BEARISH" and not bear_ok:
-            raw_reason = (
-                f"⛔ 하락전환 무시 1봉={change_1m:+.3f}% 5분={change_5m:+.3f}% "
-                f"(필요 -{min_flip:.2f}%) | {raw_reason}"
-            )
-            raw_signal = prev_signal
-        elif raw_signal == "BULLISH" and not bull_ok:
-            raw_reason = (
-                f"⛔ 상승전환 무시 1봉={change_1m:+.3f}% 5분={change_5m:+.3f}% "
-                f"(필요 +{min_flip:.2f}%) | {raw_reason}"
-            )
-            raw_signal = prev_signal
+    # =========================================================
+    # COOLDOWN
+    # =========================================================
+    cooldown_sec = int(
+        LIVE_CONFIG.get(
+            "SUPER_TREND_COOLDOWN_SEC",
+            900,
+        )
+        or 0
+    )
 
-        gap_pct = (st_gap / c_now) * 100.0 if c_now else 0.0
-        hug_key = "ST_HUG_PCT_USA" if market_mode == "USA" else "ST_HUG_PCT"
-        hug_default = 0.50 if market_mode == "USA" else 0.35
-        hug_lim = abs(float(LIVE_CONFIG.get(hug_key, hug_default) or hug_default))
-        hug = abs(gap_pct) < hug_lim
-        hug_5m = 0.50 if market_mode == "USA" else 0.35
-        st_unchanged = curr_trend == prev_trend
+    last_flip_ts = float(
+        LIVE_CONFIG.get(
+            "ST_FLIP_TS",
+            0,
+        )
+        or 0
+    )
+
+    in_cooldown = (
+        cooldown_sec > 0
+        and last_flip_ts > 0
+        and (
+            time.time()
+            - last_flip_ts
+        ) < cooldown_sec
+    )
+
+    # =========================================================
+    # MIN FLIP / COOLDOWN
+    # =========================================================
+    if prev_signal != "NEUTRAL":
+
         if (
-            prev_signal == "BULLISH"
-            and raw_signal == "BEARISH"
-            and st_unchanged
-            and change_5m > -hug_5m
+            raw_signal != prev_signal
+            and not early_bearish
+            and abs(change_1m) < min_flip
         ):
             raw_signal = prev_signal
+
             raw_reason = (
-                f"⛔ ST유지·약한5분 gap={gap_pct:+.2f}% 5분={change_5m:+.2f}% "
-                f"→ BULLISH 유지 | {raw_reason}"
+                f"⛔ 1봉={change_1m:+.3f}% "
+                f"< {min_flip:.2f}% "
+                f"전환 무시 | {raw_reason}"
             )
+
         elif (
-            prev_signal == "BEARISH"
-            and raw_signal == "BULLISH"
-            and st_unchanged
-            and hug
-            and change_5m < hug_5m
+            raw_signal != prev_signal
+            and not early_bearish
+            and in_cooldown
         ):
-            raw_signal = prev_signal
-            raw_reason = (
-                f"⛔ ST밀착 반등 gap={gap_pct:+.2f}% 5분={change_5m:+.2f}% "
-                f"→ BEARISH 유지 | {raw_reason}"
+            remain = int(
+                cooldown_sec
+                - (
+                    time.time()
+                    - last_flip_ts
+                )
             )
 
+            raw_signal = prev_signal
+
+            raw_reason = (
+                f"⛔ 전환 쿨다운 "
+                f"{remain}s | "
+                f"{raw_reason}"
+            )
+
+    # =========================================================
+    # 확인 봉 수
+    # =========================================================
     if kor_open:
+
         base_required_count = max(
-            3, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_KOR_OPEN", 3) or 3)
+            3,
+            int(
+                LIVE_CONFIG.get(
+                    "SIGNAL_CONFIRM_KOR_OPEN",
+                    3,
+                )
+                or 3
+            ),
         )
+
     elif market_mode == "USA":
+
         base_required_count = max(
-            3, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_USA", 3) or 3)
+            3,
+            int(
+                LIVE_CONFIG.get(
+                    "SIGNAL_CONFIRM_USA",
+                    3,
+                )
+                or 3
+            ),
         )
+
     else:
+
         base_required_count = max(
-            2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2))
+            2,
+            int(
+                LIVE_CONFIG.get(
+                    "SIGNAL_CONFIRM_COUNT",
+                    2,
+                )
+            ),
         )
 
-    if early_bearish:
-        base_required_count = max(
-            2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2)
+    # =========================================================
+    # ★ 중요
+    #
+    # EARLY 1봉 확정은 KOR에서만 허용
+    #
+    # USA에서는 절대로 EARLY 때문에
+    # 3봉 확인을 우회하지 않는다.
+    # =========================================================
+    if (
+        market_mode == "KOR"
+        and (
+            early_bearish
+            or early_bullish
         )
-    elif early_bullish:
-        base_required_count = max(
-            2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2)
+    ):
+        base_required_count = 1
+
+    # =========================================================
+    # PENDING
+    # =========================================================
+    pending_signal = LIVE_CONFIG.get(
+        "PENDING_SIGNAL",
+        None,
+    )
+
+    pending_count = int(
+        LIVE_CONFIG.get(
+            "PENDING_COUNT",
+            0,
         )
+    )
 
-    pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
-    pending_count = int(LIVE_CONFIG.get("PENDING_COUNT", 0))
-    pending_bar = LIVE_CONFIG.get("PENDING_BAR_KEY")
+    pending_bar = LIVE_CONFIG.get(
+        "PENDING_BAR_KEY"
+    )
 
+    # =========================================================
+    # 같은 신호
+    # =========================================================
     if raw_signal == prev_signal:
+
         LIVE_CONFIG["PENDING_SIGNAL"] = None
         LIVE_CONFIG["PENDING_COUNT"] = 0
         LIVE_CONFIG["PENDING_BAR_KEY"] = None
+
         final_signal = prev_signal
         final_reason = raw_reason
+
+    # =========================================================
+    # 새로운 전환 후보
+    # =========================================================
     elif raw_signal != pending_signal:
+
         LIVE_CONFIG["PENDING_SIGNAL"] = raw_signal
         LIVE_CONFIG["PENDING_COUNT"] = 1
         LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
-        final_signal = prev_signal
-        final_reason = (
-            f"⏳ {prev_signal} → {raw_signal} (1/{base_required_count}봉) |"
-            f" {raw_reason}"
-        )
-    elif pending_bar == bar_key:
-        final_signal = prev_signal
-        final_reason = (
-            f"⏳ {prev_signal} → {raw_signal}"
-            f" ({pending_count}/{base_required_count}봉, 같은 봉)"
-        )
-    else:
-        pending_count += 1
-        LIVE_CONFIG["PENDING_COUNT"] = pending_count
-        LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
-        if pending_count >= base_required_count:
+
+        if base_required_count <= 1:
+
             LIVE_CONFIG["PENDING_SIGNAL"] = None
             LIVE_CONFIG["PENDING_COUNT"] = 0
             LIVE_CONFIG["PENDING_BAR_KEY"] = None
             LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_signal
             LIVE_CONFIG["ST_FLIP_TS"] = time.time()
+
             final_signal = raw_signal
-            final_reason = f"{raw_reason} → {pending_count}봉 확정"
-        else:
-            final_signal = prev_signal
+
             final_reason = (
-                f"⏳ {prev_signal} → {raw_signal}"
-                f" ({pending_count}/{base_required_count}봉)"
+                f"{raw_reason} → 즉시 확정"
             )
 
-    LIVE_CONFIG["TREND_DIRECTION"] = final_signal
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
-    LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
-    LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
+        else:
+
+            final_signal = prev_signal
+
+            final_reason = (
+                f"⏳ {prev_signal} → "
+                f"{raw_signal} "
+                f"(1/{base_required_count}봉) | "
+                f"{raw_reason}"
+            )
+
+    # =========================================================
+    # 같은 봉
+    # =========================================================
+    elif pending_bar == bar_key:
+
+        final_signal = prev_signal
+
+        final_reason = (
+            f"⏳ {prev_signal} → "
+            f"{raw_signal} "
+            f"({pending_count}/"
+            f"{base_required_count}봉, "
+            f"같은 봉)"
+        )
+
+    # =========================================================
+    # 다음 봉
+    # =========================================================
+    else:
+
+        pending_count += 1
+
+        LIVE_CONFIG["PENDING_COUNT"] = (
+            pending_count
+        )
+
+        LIVE_CONFIG["PENDING_BAR_KEY"] = (
+            bar_key
+        )
+
+        if (
+            pending_count
+            >= base_required_count
+        ):
+            LIVE_CONFIG["PENDING_SIGNAL"] = None
+            LIVE_CONFIG["PENDING_COUNT"] = 0
+            LIVE_CONFIG["PENDING_BAR_KEY"] = None
+            LIVE_CONFIG[
+                "LAST_CONFIRMED_SIGNAL"
+            ] = raw_signal
+
+            LIVE_CONFIG["ST_FLIP_TS"] = (
+                time.time()
+            )
+
+            final_signal = raw_signal
+
+            final_reason = (
+                f"{raw_reason} → "
+                f"{pending_count}봉 확정"
+            )
+
+        else:
+
+            final_signal = prev_signal
+
+            final_reason = (
+                f"⏳ {prev_signal} → "
+                f"{raw_signal} "
+                f"({pending_count}/"
+                f"{base_required_count}봉)"
+            )
+
+    # =========================================================
+    # 상태 저장
+    # =========================================================
+    LIVE_CONFIG["TREND_DIRECTION"] = (
+        final_signal
+    )
+
+    LIVE_CONFIG[
+        "CURRENT_RESOLVED_MARKET_TYPE"
+    ] = "SUPERTREND"
+
+    LIVE_CONFIG["SUPER_TREND_VALUE"] = (
+        st_val
+    )
+
+    LIVE_CONFIG["SUPER_TREND_DIR"] = (
+        curr_trend
+    )
+
     LIVE_CONFIG["LAST_PRICE"] = c_now
-    LIVE_CONFIG["AUTO_SR_SUPPORT"] = auto_sr.get("support")
-    LIVE_CONFIG["AUTO_SR_RESISTANCE"] = auto_sr.get("resistance")
-    LIVE_CONFIG["AUTO_SR_SUPPORT_SCORE"] = auto_sr.get("support_score", 0.0)
-    LIVE_CONFIG["AUTO_SR_RESISTANCE_SCORE"] = auto_sr.get(
-        "resistance_score", 0.0
-    )
-    LIVE_CONFIG["AUTO_SR_STATE"] = auto_sr.get("auto_sr_state", "NONE")
 
+    LIVE_CONFIG["AUTO_SR_SUPPORT"] = (
+        auto_sr.get("support")
+    )
+
+    LIVE_CONFIG["AUTO_SR_RESISTANCE"] = (
+        auto_sr.get("resistance")
+    )
+
+    LIVE_CONFIG[
+        "AUTO_SR_SUPPORT_SCORE"
+    ] = auto_sr.get(
+        "support_score",
+        0.0,
+    )
+
+    LIVE_CONFIG[
+        "AUTO_SR_RESISTANCE_SCORE"
+    ] = auto_sr.get(
+        "resistance_score",
+        0.0,
+    )
+
+    LIVE_CONFIG["AUTO_SR_STATE"] = (
+        auto_sr.get(
+            "auto_sr_state",
+            "NONE",
+        )
+    )
+
+    # =========================================================
+    # LOG
+    # =========================================================
     log_to_file(
-        f"🔍 [SUPERTREND] 이전={prev_signal}→{final_signal} | 현재={c_now:.2f} "
-        f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} |"
-        f" 1봉={change_1m:+.3f}% | period={period} mult={multiplier:.1f}"
-        f" atr={atr_ratio:.2f} | EARLY={early_bearish} MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')} | AUTO-SR"
-        f" S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
-        f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
-        f" state={auto_sr.get('auto_sr_state', 'NONE')} | {final_reason}"
+        f"🔍 [SUPERTREND] "
+        f"이전={prev_signal}→{final_signal} "
+        f"| 현재={c_now:.2f} "
+        f"| ST={st_val:.2f} "
+        f"gap={st_gap:+.2f} "
+        f"trend={curr_trend} | "
+        f"1봉={change_1m:+.3f}% "
+        f"| period={period} "
+        f"mult={multiplier:.1f} "
+        f"atr={atr_ratio:.2f} "
+        f"| EARLY={early_bearish} "
+        f"MA20d="
+        f"{LIVE_CONFIG.get('MA20_DIST_PCT')} "
+        f"| AUTO-SR "
+        f"S={auto_sr.get('support')}"
+        f"({auto_sr.get('support_score', 0):.0f}) "
+        f"R={auto_sr.get('resistance')}"
+        f"({auto_sr.get('resistance_score', 0):.0f}) "
+        f"state="
+        f"{auto_sr.get('auto_sr_state', 'NONE')} "
+        f"| {final_reason}"
     )
 
+    # =========================================================
+    # RETURN
+    # =========================================================
     return {
-        "MARKET_STATE": f"SUPERTREND_{market_mode}",
+        "MARKET_STATE": (
+            f"SUPERTREND_{market_mode}"
+        ),
         "TREND_DIRECTION": final_signal,
         "REASON": final_reason,
-        "AUTO_SR_SUPPORT": auto_sr.get("support"),
-        "AUTO_SR_RESISTANCE": auto_sr.get("resistance"),
-        "AUTO_SR_SUPPORT_SCORE": auto_sr.get("support_score", 0.0),
-        "AUTO_SR_RESISTANCE_SCORE": auto_sr.get("resistance_score", 0.0),
-        "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get("support_touches", 0),
-        "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get("resistance_touches", 0),
-        "AUTO_SR_STATE": auto_sr.get("auto_sr_state", "NONE"),
+
+        "AUTO_SR_SUPPORT": auto_sr.get(
+            "support"
+        ),
+
+        "AUTO_SR_RESISTANCE": auto_sr.get(
+            "resistance"
+        ),
+
+        "AUTO_SR_SUPPORT_SCORE": auto_sr.get(
+            "support_score",
+            0.0,
+        ),
+
+        "AUTO_SR_RESISTANCE_SCORE": auto_sr.get(
+            "resistance_score",
+            0.0,
+        ),
+
+        "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get(
+            "support_touches",
+            0,
+        ),
+
+        "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get(
+            "resistance_touches",
+            0,
+        ),
+
+        "AUTO_SR_STATE": auto_sr.get(
+            "auto_sr_state",
+            "NONE",
+        ),
     }
 
 # ==============================================================================
@@ -4113,7 +5901,7 @@ def send_premarket_bias(market, stage="OPEN"):
         LIVE_CONFIG["_PREMARKET_REF"] = "last_rth"
         name = "SOXL"
         if str(stage).upper() == "MANUAL":
-            when = "수동 /gem · 미장 장전만"
+            when = "수동 /ai(/ge,/gem) · 미장 장전만"
         else:
             when = "뉴욕 09:30 직전 (섬머타임이면 한국 22:30)"
 
@@ -4598,7 +6386,7 @@ def stop_loss_thread():
     """손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드"""
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_COOLDOWN_DICT
 
-    log_to_file("🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (5초 주기)")
+    log_to_file("🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)")
     hold_timers = {}
 
     while True:
@@ -4748,7 +6536,7 @@ def stop_loss_thread():
         except Exception as e:
             log_to_file(f"❌ [MONITOR] 리스크 감시 스레드 예외: {e}\n{traceback.format_exc()}")
 
-        time.sleep(5)
+        time.sleep(15)
 
 
 # ==============================================================================
@@ -4841,8 +6629,8 @@ def handle_telegram_command(text, chat_id):
             "• /status 또는 /상태 : 시스템 현황 및 잔고 조회\n"
             "• /reset 또는 /리셋 : 당일 셧다운/손절횟수/보호종목 등 상태 변수 초기화\n"
             "• /sync 또는 /싱크 : 구글 시트 설정값 즉시 동기화\n"
-            "• /gem : 15:30 후=미장, 미장 정규 종료(새벽)~국장=국장\n"
-            "• /gem usa / /gem kor : 시장 지정\n"
+            "• /ai : 15:30 후=미장, 미장 정규 종료(새벽)~국장=국장\n"
+            "• /ai usa / /ai kor : 시장 지정\n"
             "• /mode kor / /mode usa / /mode auto : 매매 시장 모드 변경\n"
             "• /stop : 자동 매매 전체 즉시 중지 (매수/매도 모두 정지)\n"
             "• /stop2 : 신규 매수만 중지 (기존 포지션 매도는 정상 실행)\n"
@@ -4862,7 +6650,7 @@ def handle_telegram_command(text, chat_id):
         )
         send_telegram_message(msg)
 
-    elif cmd in ["/reset", "/리셋"]:
+    elif cmd in ["/re","/reset", "/리셋"]:
         reset_daily_variables()
         BUY_DISABLED = False
         STOP_LOSS_COOLDOWN_UNTIL = 0
@@ -4888,7 +6676,7 @@ def handle_telegram_command(text, chat_id):
             "• 손절 쿨다운·보호종목: 초기화"
         )
 
-    elif cmd in ["/sync", "/싱크", "/sheet"]:
+    elif cmd in ["/sy","/sync", "/싱크", "/sheet"]:
         send_telegram_message("🔄 구글 시트 설정 동기화를 시작합니다...")
         try:
             sync_sheet_settings()
@@ -4896,7 +6684,7 @@ def handle_telegram_command(text, chat_id):
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
-    elif cmd in ["/gem", "/gemini"]:
+    elif cmd in ["/ai","/ge","/gem", "/gemini"]:
         # 국장 중=KOR, 15:30~미장정규=USA, 미장 종료(NY 16:00 / 한국 새벽)~국장 전=KOR
         arg = parts[1].lower() if len(parts) >= 2 else ""
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -4946,17 +6734,17 @@ def handle_telegram_command(text, chat_id):
                 "/ob on  또는  /ob off"
             )
 
-    elif cmd in ["/fast", "/패스트"]:
+    elif cmd in ["/fa","/fast", "/패스트"]:
         arg = parts[1].lower() if len(parts) >= 2 else ""
         if arg in ("on", "true", "1"):
-            LIVE_CONFIG["FAST_SWITCH"] = True
+            save_fast_switch(True)
             send_telegram_message(
                 "⚡ FAST ON\n"
                 "ST 근접 [참고] 조건이면 묻지 않고 /sw 합니다.\n"
                 "끄려면 /fast off"
             )
         elif arg in ("off", "false", "0"):
-            LIVE_CONFIG["FAST_SWITCH"] = False
+            save_fast_switch(False)
             send_telegram_message(
                 "🙋 FAST OFF\n"
                 "ST 근접 시 [참고] 알림만 보내고 스위칭하지 않습니다."
@@ -4967,7 +6755,7 @@ def handle_telegram_command(text, chat_id):
                 "/fast on  또는  /fast off"
             )
 
-    elif cmd in ["/status", "/상태"]:
+    elif cmd in ["/st","/status", "/상태"]:
         k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(mode="ALL", force=True)
 
         def _fmt_holdings(holdings, currency_prefix=""):
@@ -4992,7 +6780,7 @@ def handle_telegram_command(text, chat_id):
             f"• 당일 셧다운: {'🔴 발동됨 (매매불가, /reset 으로 해제)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n\n"
             f"🇰🇷 국내 (KOR)\n"
             f"• 관망 모드: {'🟢 On' if is_observation_mode() else '🔴 Off'}\n"
-            f"• FAST 스위칭: {'⚡ On (/fast off 로 해제)' if is_fast_switch() else 'Off (/fast on 이면 참고 대신 /sw)'}\n"
+            f"• FAST 스위칭: {'🟢 On (/fast off 로 해제)' if is_fast_switch() else '🔴 Off (/fast on 이면 참고 대신 /sw)'}\n"
             f"• 총 평가금: ₩{k_tot:,.0f}\n"
             f"• 예수금: ₩{k_cash:,.0f} (예비금 ₩{float(LIVE_CONFIG.get('RESERVE_CASH', 0) or 0):,.0f} 제외하고 매수)\n"
             f"• 보유:\n{_fmt_holdings(k_hold, '₩')}\n\n"
@@ -5000,6 +6788,7 @@ def handle_telegram_command(text, chat_id):
             f"• 총 평가금: ${u_tot:,.2f}\n"
             f"• 외화 예수금: ${u_cash:,.2f}\n"
             f"• 보유:\n{_fmt_holdings(u_hold, '$')}\n\n"
+            f"💰 매매\n"
             f"• 당일 매매 횟수: {TODAY_TRADE_COUNT} 회\n"
             f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회\n"
             f"• 연속 손실: {CONSECUTIVE_LOSS_COUNT} / {int(LIVE_CONFIG.get('MAX_CONSECUTIVE_LOSS', 3) or 3)}\n"
@@ -5007,7 +6796,7 @@ def handle_telegram_command(text, chat_id):
         )
         send_telegram_message(msg)
 
-    elif cmd == "/mode":
+    elif cmd in ["/mo","/mode"]:
         if len(parts) > 1:
             target_mode = parts[1].upper()
             if target_mode in ["KOR", "USA", "WAIT"]:
@@ -5057,7 +6846,7 @@ def handle_telegram_command(text, chat_id):
         log_to_file("▶️ [ENGINE] 텔레그램 명령으로 매매 엔진 재개 및 당일 셧다운 해제")
         send_telegram_message("▶️ 자동 매매 엔진 재개, 신규 매수 허용 및 당일 셧다운 상태가 해제되었습니다.")
 
-    elif cmd == "/buy":
+    elif cmd in ["/bu", "/buy"]:
         STOP_LOSS_COOLDOWN_UNTIL = time.time() + 60
         log_to_file("🛡️ [TELEGRAM] 수동 매수 명령 수신 — 손절 스레드 60초간 유예")
 
@@ -5103,7 +6892,7 @@ def handle_telegram_command(text, chat_id):
             else:
                 send_telegram_message(f"❌ [{ticker}] 매수 수량은 0보다 커야 합니다.")
 
-    elif cmd == "/sell":
+    elif cmd in ["/se", "/sell"]:
         _, _, holdings = account_balance(mode=mode, force=True)
 
         if len(parts) == 1:
@@ -5283,7 +7072,7 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
 
     market = "국장" if mode == "KOR" else "미장"
 
-    if is_fast_switch():
+    if is_fast_switch() and load_fast_switch():
         settle = float(LIVE_CONFIG.get("FAST_SETTLE_SEC", 8) or 8)
         last_fast = float(LIVE_CONFIG.get("FAST_SWITCH_TS", 0) or 0)
         if last_fast and settle > 0 and (time.time() - last_fast) < settle:
@@ -5337,6 +7126,8 @@ def telegram_command_thread():
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     log_boot_to_sheet()
+    load_fast_switch()
+    log_to_file(f"ℹ️ [FAST] 시작 상태={'ON' if is_fast_switch() else 'OFF'}")
     last_sheet_sync_time = 0
     state_applied = False
 
@@ -5508,14 +7299,20 @@ def data_thread():
                 if (not is_observation_mode()) and (not usa_after) and (not open_quiet) and new_signal in ("BULLISH", "BEARISH"):
                     try:
                         target_mode = mode if mode in ("KOR", "USA") else "USA"
-                        _, _, holdings = account_balance(mode=target_mode, force=False)
-                        lev = USA_LEV if target_mode == "USA" else KOR_LEV
-                        inv = USA_INV if target_mode == "USA" else KOR_INV
-                        lev_q = float((holdings.get(lev) or {}).get("qty", 0) or 0)
-                        inv_q = float((holdings.get(inv) or {}).get("qty", 0) or 0)
                         fill_key = f"{new_signal}|{target_mode}"
-                        if lev_q <= 0 and inv_q <= 0:
-                            if LIVE_CONFIG.get("_LAST_FLAT_FILL") != fill_key:
+                        if LIVE_CONFIG.get("_LAST_FLAT_FILL") == fill_key:
+                            pass
+                        else:
+                            cache = BALANCE_CACHE.get(target_mode) or {}
+                            holdings = cache.get("holdings") or {}
+                            cache_age = time.time() - float(cache.get("timestamp", 0) or 0)
+                            if cache_age > 45 or not holdings:
+                                _, _, holdings = account_balance(mode=target_mode, force=False)
+                            lev = USA_LEV if target_mode == "USA" else KOR_LEV
+                            inv = USA_INV if target_mode == "USA" else KOR_INV
+                            lev_q = float((holdings.get(lev) or {}).get("qty", 0) or 0)
+                            inv_q = float((holdings.get(inv) or {}).get("qty", 0) or 0)
+                            if lev_q <= 0 and inv_q <= 0:
                                 LIVE_CONFIG["_LAST_FLAT_FILL"] = fill_key
                                 log_to_file(f"ℹ️ [SIGNAL_HOLD] {new_signal} 무포지션 → 1회 진입")
                                 execute_decision(new_signal)
