@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.12.2"
+VERSION = "09.14.03"
 
 # ==============================================================================
 # 1. Imports
@@ -30,8 +30,8 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 # 표준 출력 라인 버퍼링
-sys.stdout.reconfigure(line_buffering=True)
-sys.stderr.reconfigure(line_buffering=True)
+sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
 
 print("\n\n\n\n\n")
 print(f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})...\n")
@@ -207,6 +207,8 @@ USA_OPEN_NOTIFY_DONE = False
 
 
 spreadsheet = None
+MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
+_LAST_MODE_KEEPALIVE_LOG = {}
 
 
 # ==============================================================================
@@ -315,6 +317,7 @@ except Exception:
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
+GEMINI_API_KEY_PAYED = str(CONFIG.get("GEMINI_API_KEY_PAYED") or "").strip()
 GEMINI_MODEL = str(CONFIG.get("GEMINI_MODEL") or "gemini-3.7-flash").strip()
 GEMINI_MODEL = GEMINI_MODEL.replace("models/", "").strip()
 if GEMINI_MODEL.lower() in {
@@ -331,6 +334,13 @@ GEMINI_MODEL_FALLBACKS = [
     "gemini-3.5-flash",
 ]
 GEMINI_MODEL_FALLBACKS = list(dict.fromkeys(GEMINI_MODEL_FALLBACKS))
+GEMINI_API_KEY_CANDIDATES = []
+for _label, _key in (
+    ("FREE", GEMINI_API_KEY),
+    ("PAYED", GEMINI_API_KEY_PAYED),
+):
+    if _key and _key not in [k for _, k in GEMINI_API_KEY_CANDIDATES]:
+        GEMINI_API_KEY_CANDIDATES.append((_label, _key))
 
 
 def log_to_file(msg):
@@ -351,8 +361,9 @@ def log_to_file(msg):
         pass
 
 
-if GEMINI_ENABLED and GEMINI_API_KEY and _GENAI_OK:
-    log_to_file(f"🧠 [GEMINI] 로드 MODEL={GEMINI_MODEL}")
+if GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK:
+    key_labels = ",".join(label for label, _ in GEMINI_API_KEY_CANDIDATES)
+    log_to_file(f"🧠 [GEMINI] 로드 MODEL={GEMINI_MODEL} KEYS={key_labels}")
 else:
     log_to_file("⚠️ [GEMINI] 키/모듈 없음 → 장전 AI 생략")
 
@@ -3806,6 +3817,21 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         ) < cooldown_sec
     )
 
+    st_flip_confirmed = (
+        (
+            raw_signal == "BEARISH"
+            and curr_trend == -1
+            and c_now < st_val
+            and change_5m <= 0
+        )
+        or (
+            raw_signal == "BULLISH"
+            and curr_trend == 1
+            and c_now > st_val
+            and change_5m >= 0
+        )
+    )
+
     # =========================================================
     # MIN FLIP / COOLDOWN
     # =========================================================
@@ -3814,6 +3840,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         if (
             raw_signal != prev_signal
             and not early_bearish
+            and not st_flip_confirmed
             and abs(change_1m) < min_flip
         ):
             raw_signal = prev_signal
@@ -4260,7 +4287,7 @@ def execute_decision(signal: str) -> bool:
             avg_p = float(inv_info.get("avg_price", 0) or 0)
             cur_p = float(inv_info.get("current_price", 0) or 0)
 
-            if not execute_order(target_inv, "SELL", sell_qty):
+            if not execute_order(target_inv, "SELL", sell_qty, mode=mode):
                 if is_observation_mode():
                     log_to_all(COL_DECI, f"👁️ [관망 모드] {target_inv} 매도 스킵 → 레버리지 매수 중단 (실주문 차단)")
                 else:
@@ -4299,7 +4326,7 @@ def execute_decision(signal: str) -> bool:
             avg_p = float(lev_info.get("avg_price", 0) or 0)
             cur_p = float(lev_info.get("current_price", 0) or 0)
 
-            if not execute_order(target_lev, "SELL", sell_qty):
+            if not execute_order(target_lev, "SELL", sell_qty, mode=mode):
                 if is_observation_mode():
                     log_to_all(COL_DECI, f"👁️ [관망 모드] {target_lev} 매도 스킵 → 인버스 매수 중단 (실주문 차단)")
                 else:
@@ -4348,15 +4375,21 @@ def close_all_positions_at_market_close():
         if mode not in ("KOR", "USA"):
             mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-        if is_observation_mode():
-            log_to_all(COL_SUMM, f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리")
-            LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-            LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-            return True
-
         target_lev = str(USA_LEV if mode == "USA" else KOR_LEV).strip().upper()
         target_inv = str(USA_INV if mode == "USA" else KOR_INV).strip().upper()
+
+        if is_observation_mode():
+            _, _, holdings = account_balance(mode=mode, force=True)
+            norm_holdings = {str(k).strip().upper(): v for k, v in (holdings or {}).items()}
+            lev_qty = float((norm_holdings.get(target_lev) or {}).get("qty", 0) or 0)
+            inv_qty = float((norm_holdings.get(target_inv) or {}).get("qty", 0) or 0)
+            log_to_all(
+                COL_SUMM,
+                f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 실청산 없음({mode}) | "
+                f"보유 LEV={lev_qty} INV={inv_qty}",
+            )
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+            return True
 
         log_to_all(COL_SUMM, f"🚨 [MARKET_CLOSE] 장마감 강제 청산 프로세스 개시 ({mode})")
         sold_any = False
@@ -4388,12 +4421,12 @@ def close_all_positions_at_market_close():
 
             if lev_qty > 0:
                 order_price = float(lev_info.get("current_price", 0) or 0) if mode == "USA" else None
-                if execute_order(target_lev, "SELL", lev_qty, order_price=order_price):
+                if execute_order(target_lev, "SELL", lev_qty, order_price=order_price, mode=mode):
                     sold_any = True
 
             if inv_qty > 0:
                 order_price = float(inv_info.get("current_price", 0) or 0) if mode == "USA" else None
-                if execute_order(target_inv, "SELL", inv_qty, order_price=order_price):
+                if execute_order(target_inv, "SELL", inv_qty, order_price=order_price, mode=mode):
                     sold_any = True
 
             BALANCE_REFRESH_REQUESTED = True
@@ -4414,10 +4447,10 @@ def close_all_positions_at_market_close():
         if sold_any:
             log_to_all(
                 COL_SUMM,
-                f"⚠️ [MARKET_CLOSE] 일부 청산. 잔여 LEV={left_lev} INV={left_inv} — 더 이상 반복하지 않음",
+                f"⚠️ [MARKET_CLOSE] 일부 청산. 잔여 LEV={left_lev} INV={left_inv} — 다음 루프에서 재시도",
             )
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-            return True
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+            return False
 
         log_to_all(COL_SUMM, "❌ [MARKET_CLOSE_FAIL] 장마감 청산 실패! (5회 시도 초과)")
         LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
@@ -4861,7 +4894,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     모델 호출 실패 시 3.x Flash 모델로 자동 재시도한다.
     오래된 config의 2.x 모델 때문에 전체 장전 판단이 실패하지 않도록 한다.
     """
-    if not (GEMINI_ENABLED and GEMINI_API_KEY and _GENAI_OK and genai):
+    if not (GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK and genai):
         return "중립", "Gemini 없음"
 
     system_instruction = (
@@ -4946,59 +4979,59 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다."
     )
 
-    client = None
     last_error = None
+    tried = []
     for model_name in GEMINI_MODEL_FALLBACKS:
-        try:
-            if client is None:
-                client = genai.Client(api_key=GEMINI_API_KEY)
-
-            log_to_file(f"🧠 [GEMINI 장전] {market} 호출 시도 MODEL={model_name}")
-            response = client.models.generate_content(
-                model=model_name,
-                contents=user_prompt,
-                config=genai_types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                    max_output_tokens=2048,
-                    response_mime_type="application/json",
-                ),
-            )
-
-            raw = getattr(response, "text", "") or ""
-            log_to_file(f"🧾 [GEMINI 장전] {market} MODEL={model_name} RAW={raw[:300]}")
+        for key_label, api_key in GEMINI_API_KEY_CANDIDATES:
+            tried.append(f"{key_label}/{model_name}")
             try:
-                data = json.loads(raw)
-            except json.JSONDecodeError as je:
-                # max token 등으로 JSON이 잘린 경우 bias만이라도 복구한다.
-                # 로그처럼 {"bias":"상승 ... 형태로 잘려도 방향 판단은 살린다.
-                m = re.search(r'"bias"\s*:\s*"(상승|하락|중립)"', raw)
-                if m:
-                    bias = m.group(1)
-                    log_to_file(
-                        f"⚠️ [GEMINI 장전] {market} JSON 일부 손상 → bias 복구={bias} | "
-                        f"MODEL={model_name}: {je}"
-                    )
-                    return bias, "AI 응답 JSON 일부 손상(방향 복구)"
-                raise
+                client = genai.Client(api_key=api_key)
+                log_to_file(f"🧠 [GEMINI 장전] {market} 호출 시도 KEY={key_label} MODEL={model_name}")
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=user_prompt,
+                    config=genai_types.GenerateContentConfig(
+                        system_instruction=system_instruction,
+                        max_output_tokens=2048,
+                        response_mime_type="application/json",
+                    ),
+                )
 
-            bias = str(data.get("bias") or "중립").strip()
-            if bias not in ("상승", "하락", "중립"):
-                bias = "중립"
-            comment = str(data.get("comment") or "").strip()[:120]
-            if not comment:
-                comment = "코멘트 없음"
-            return bias, comment
+                raw = getattr(response, "text", "") or ""
+                log_to_file(f"🧾 [GEMINI 장전] {market} KEY={key_label} MODEL={model_name} RAW={raw[:300]}")
+                try:
+                    data = json.loads(raw)
+                except json.JSONDecodeError as je:
+                    # max token 등으로 JSON이 잘린 경우 bias만이라도 복구한다.
+                    # 로그처럼 {"bias":"상승 ... 형태로 잘려도 방향 판단은 살린다.
+                    m = re.search(r'"bias"\s*:\s*"(상승|하락|중립)"', raw)
+                    if m:
+                        bias = m.group(1)
+                        log_to_file(
+                            f"⚠️ [GEMINI 장전] {market} JSON 일부 손상 → bias 복구={bias} | "
+                            f"KEY={key_label} MODEL={model_name}: {je}"
+                        )
+                        return bias, "AI 응답 JSON 일부 손상(방향 복구)"
+                    raise
 
-        except Exception as e:
-            last_error = e
-            log_to_file(
-                f"⚠️ [GEMINI 장전] {market} 실패 MODEL={model_name}: {type(e).__name__}: {e}"
-            )
-            continue
+                bias = str(data.get("bias") or "중립").strip()
+                if bias not in ("상승", "하락", "중립"):
+                    bias = "중립"
+                comment = str(data.get("comment") or "").strip()[:120]
+                if not comment:
+                    comment = "코멘트 없음"
+                return bias, comment
+
+            except Exception as e:
+                last_error = e
+                log_to_file(
+                    f"⚠️ [GEMINI 장전] {market} 실패 KEY={key_label} MODEL={model_name}: {type(e).__name__}: {e}"
+                )
+                continue
 
     log_to_file(
         f"❌ [GEMINI 장전] {market} 모든 모델 호출 실패 | "
-        f"시도={','.join(GEMINI_MODEL_FALLBACKS)} | 마지막오류={last_error}"
+        f"시도={','.join(tried)} | 마지막오류={last_error}"
     )
     return "중립", "호출 실패"
 
@@ -5510,6 +5543,30 @@ def resolve_session_mode():
     return "AUTO", "WAIT"
 
 
+def log_mode_keepalive(mode, raw_mode=None):
+    """같은 모드 유지 로그는 일정 간격으로만 남긴다."""
+    key = f"{mode}:{raw_mode}"
+    now_ts = time.time()
+    last_ts = _LAST_MODE_KEEPALIVE_LOG.get(key, 0.0)
+    if now_ts - last_ts < MODE_KEEPALIVE_LOG_INTERVAL_SEC:
+        return
+    _LAST_MODE_KEEPALIVE_LOG[key] = now_ts
+    if raw_mode is None:
+        log_to_file(f"ℹ️ [MODE] 유지: {mode}")
+    else:
+        log_to_file(f"ℹ️ [MODE] 유지: {mode} (MarketType={raw_mode})")
+
+
+def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC):
+    """반복 상태 이벤트는 일정 간격으로만 남긴다."""
+    now_ts = time.time()
+    last_ts = _LAST_EVENT_KEEPALIVE_LOG.get(key, 0.0)
+    if now_ts - last_ts < interval_sec:
+        return
+    _LAST_EVENT_KEEPALIVE_LOG[key] = now_ts
+    log_to_file(msg)
+
+
 def update_hybrid_market_mode():
     """시장 모드 자동 전환 (AUTO / KOR / USA / WAIT)"""
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -5545,7 +5602,7 @@ def update_hybrid_market_mode():
             elif target_mode == "WAIT":
                 log_to_file(f"☕ [MODE] {old_mode} → WAIT (MarketType={raw_mode})")
         else:
-            log_to_file(f"ℹ️ [MODE] 유지: {CURRENT_MODE} (MarketType={raw_mode})")
+            log_mode_keepalive(CURRENT_MODE, raw_mode)
 
     except Exception as e:
         log_to_file(f"❌ [MODE] update_hybrid_market_mode 오류: {e}")
@@ -5632,7 +5689,7 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
     try:
         sell_qty = int(qty) if bal_mode == "KOR" else qty
         # is_manual=False: 관망 모드에서 손절 실주문 금지 (텔레그램 수동만 통과)
-        success = execute_order(ticker, "SELL", sell_qty, is_manual=False)
+        success = execute_order(ticker, "SELL", sell_qty, is_manual=False, mode=bal_mode)
 
         if success:
             fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
@@ -5846,7 +5903,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         if sell_qty <= 0:
             continue
         order_price = fetch_current_price(ticker, mode=mode) if mode == "USA" else None
-        res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True)
+        res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
         log_to_file(f"💰 [{source}][{ticker}] 매도 {sell_qty}주 {'OK' if res else 'FAIL'}")
         if res:
             sold_any = True
@@ -6160,7 +6217,7 @@ def handle_telegram_command(text, chat_id):
             if qty > 0:
                 price = fetch_current_price(ticker, mode=mode)
                 order_price = price if mode == "USA" else None
-                res = execute_order(ticker, "BUY", qty, order_price=order_price, is_manual=True)
+                res = execute_order(ticker, "BUY", qty, order_price=order_price, is_manual=True, mode=mode)
                 if res:
                     MANUAL_PROTECTED_TICKERS.add(ticker)
                     send_telegram_message(f"🛒 [{ticker}] {qty}주 매수 성공 (🛡️ 자동 손절 제외/보호 적용)")
@@ -6184,7 +6241,7 @@ def handle_telegram_command(text, chat_id):
                 if sell_qty > 0:
                     price = fetch_current_price(ticker, mode=mode)
                     order_price = price if mode == "USA" else None
-                    res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True)
+                    res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
                     send_telegram_message(f"💰 [{ticker}] {sell_qty}주 매도: {'✅ 성공' if res else '❌ 실패'}")
             return
 
@@ -6216,7 +6273,7 @@ def handle_telegram_command(text, chat_id):
         if sell_qty > 0:
             price = fetch_current_price(ticker, mode=mode)
             order_price = price if mode == "USA" else None
-            res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True)
+            res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
             send_telegram_message(f"💰 [{ticker}] {sell_qty}주 수동 매도 요청: {'✅ 성공' if res else '❌ 실패'}")
         else:
             send_telegram_message(f"❌ [{ticker}] 매도 수량이 올바르지 않습니다.")
@@ -6460,7 +6517,6 @@ def data_thread():
                     continue
 
             if mode == "WAIT":
-                log_to_file(f"ℹ️ [MODE] 유지: WAIT | {datetime.now().strftime('%H:%M:%S')}")
                 time.sleep(10)
                 continue
 
@@ -6470,23 +6526,24 @@ def data_thread():
                 if mode == "KOR":
                     hm = datetime.now().strftime("%H%M")
                     if "1520" <= hm < "1530":
-                        log_to_file(f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간")
+                        log_event_keepalive("KOR_CLOSE_SETTLE", f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간")
                     else:
-                        log_to_file(f"🛑 [KOR 장외] now={now_s} | 09:00부터 슈퍼트렌드")
+                        log_event_keepalive("KOR_OUTSIDE", f"🛑 [KOR 장외] now={now_s} | 09:00부터 슈퍼트렌드")
                 elif mode == "USA":
                     ny = datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M")
-                    log_to_file(
+                    log_event_keepalive(
+                        "USA_OUTSIDE",
                         f"🛑 [USA 장외] now={now_s} NY={ny} | 정규장만 "
                         f"(NY 09:30~16:00 / DST면 한국 22:30~05:00)"
                     )
                 else:
-                    log_to_file(f"🛑 [{mode} 장외] now={now_s}")
+                    log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)
                 continue
 
             now = datetime.now()
             if mode == "KOR" and now.hour < 9:
-                log_to_file(f"🛑 [KOR 장외] now={now.strftime('%H:%M:%S')} | 09:00부터 슈퍼트렌드")
+                log_event_keepalive("KOR_BEFORE_OPEN", f"🛑 [KOR 장외] now={now.strftime('%H:%M:%S')} | 09:00부터 슈퍼트렌드")
                 time.sleep(5)
                 continue
 
