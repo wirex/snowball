@@ -69,6 +69,9 @@ CSV 저장
 5) 미국 최근 데이터를 특정 날짜까지 내려가며 수집
     python3 kis_csv_collector.py --mode USA --until 20260828
 
+6) 국내 특정 종목의 과거 거래일 100일 수집
+    python3 kis_csv_collector.py --mode KOR --ticker 069500 --pages 100
+
 주의
 ----
 KIS 공식 API 기준으로 국내 주식 일별분봉조회는 1회 최대 120건이며,
@@ -465,6 +468,145 @@ def fetch_kor_minute_bars(
     except Exception as e:
         log(f"❌ [KOR] {ticker} 분봉 조회 오류: {e}")
         return pd.DataFrame()
+
+# ================================================================
+# 국내 하루 전체 1분봉 수집 (KOR)
+# ================================================================
+
+def fetch_kor_full_day(
+    ticker: str,
+    date_yyyymmdd: str,
+) -> pd.DataFrame:
+    """
+    KOR 1거래일 전체 1분봉을 120건 단위로 여러 시점에서 수집한다.
+
+    KIS 국내 일별분봉 API는 1회 최대 120건이므로
+    09:00~15:30 전체를 얻기 위해 서로 겹치는 4개 조회시점을 사용한다.
+    같은 timestamp는 마지막 응답을 남기고 중복 제거한다.
+    """
+    date_yyyymmdd = str(date_yyyymmdd).strip()
+    if len(date_yyyymmdd) != 8 or not date_yyyymmdd.isdigit():
+        raise ValueError("date는 YYYYMMDD 형식이어야 합니다.")
+
+    window_times = ["103000", "123000", "143000", "153000"]
+    frames: List[pd.DataFrame] = []
+
+    for input_time in window_times:
+        df = fetch_kor_minute_bars(
+            ticker,
+            date_yyyymmdd=date_yyyymmdd,
+            input_time=input_time,
+        )
+        if not df.empty:
+            frames.append(df)
+
+    if not frames:
+        log(
+            f"⚠️ [KOR_FULL_DAY] {ticker} {date_yyyymmdd} "
+            "데이터 없음"
+        )
+        return pd.DataFrame()
+
+    df = pd.concat(frames, ignore_index=True)
+    df = df.drop_duplicates(
+        subset=["datetime", "ticker"],
+        keep="last",
+    )
+    df = df.sort_values("datetime").reset_index(drop=True)
+
+    market_open = datetime.strptime("09:00:00", "%H:%M:%S").time()
+    market_close = datetime.strptime("15:30:00", "%H:%M:%S").time()
+
+    df = df[
+        (df["datetime"].dt.strftime("%Y%m%d") == date_yyyymmdd)
+        & (df["datetime"].dt.time >= market_open)
+        & (df["datetime"].dt.time <= market_close)
+    ].copy()
+
+    df = df.drop_duplicates(
+        subset=["datetime", "ticker"],
+        keep="last",
+    )
+    df = df.sort_values("datetime").reset_index(drop=True)
+
+    log(
+        f"📊 [KOR_FULL_DAY] {ticker} {date_yyyymmdd} "
+        f"1분봉={len(df)}건 | windows={len(window_times)}"
+    )
+
+    return df
+
+
+def collect_kor_pages(
+    pages: int = 1,
+    ticker: Optional[str] = None,
+    end_date: Optional[str] = None,
+) -> List[pd.DataFrame]:
+    """
+    KOR에서 pages를 '과거 거래일 수'로 해석해 수집한다.
+
+    예:
+        --mode KOR --ticker 069500 --pages 100
+
+    → 종료일(기본 오늘)부터 과거 방향으로 내려가며
+      실제 데이터가 있는 거래일 100일을 수집한다.
+    """
+    try:
+        pages = max(1, int(pages))
+    except (TypeError, ValueError):
+        pages = 1
+
+    if end_date:
+        if len(str(end_date)) != 8 or not str(end_date).isdigit():
+            raise ValueError("end_date는 YYYYMMDD 형식이어야 합니다.")
+        current = datetime.strptime(str(end_date), "%Y%m%d")
+    else:
+        current = datetime.now()
+
+    target_ticker = (ticker or "").strip().upper() or None
+    tickers = [target_ticker] if target_ticker else list(KOR_TICKERS.keys())
+    frames: List[pd.DataFrame] = []
+
+    for code in tickers:
+        collected_days = 0
+        day_cursor = current
+        scanned_days = 0
+        safety_days = pages * 3 + 30
+
+        log(
+            f"🇰🇷 [KOR_PAGES] {code} 목표={pages}거래일 "
+            f"시작일={day_cursor:%Y%m%d}"
+        )
+
+        while collected_days < pages and scanned_days < safety_days:
+            if day_cursor.weekday() < 5:
+                date_str = day_cursor.strftime("%Y%m%d")
+
+                try:
+                    day_df = fetch_kor_full_day(code, date_str)
+                    if not day_df.empty:
+                        save_ticker_csv(day_df)
+                        frames.append(day_df)
+                        collected_days += 1
+                        log(
+                            f"✅ [KOR_PAGES] {code} "
+                            f"{collected_days}/{pages} 거래일 완료 "
+                            f"({date_str}, {len(day_df)}봉)"
+                        )
+                except Exception as e:
+                    log(
+                        f"❌ [KOR_PAGES] {date_str} {code} 오류: {e}"
+                    )
+
+            day_cursor -= timedelta(days=1)
+            scanned_days += 1
+
+        log(
+            f"🏁 [KOR_PAGES] {code} 완료 | "
+            f"수집={collected_days}거래일 / 목표={pages}"
+        )
+
+    return frames
 
 
 # ================================================================
@@ -1019,7 +1161,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--pages",
         type=int,
         default=1,
-        help="미국 분봉 페이지 수, 1회 최대 120건",
+        help=(
+            "USA=API 페이지 수(1회 최대 120건), "
+            "KOR=과거 거래일 수"
+        ),
     )
 
     parser.add_argument(
@@ -1070,10 +1215,16 @@ def main() -> int:
     try:
         if args.ticker:
             if mode == "KOR":
-                frames = collect_kor(
-                    date_str=args.date_str,
-                    ticker=args.ticker.strip(),
-                )
+                if args.date_str:
+                    frames = collect_kor(
+                        date_str=args.date_str,
+                        ticker=args.ticker.strip(),
+                    )
+                else:
+                    frames = collect_kor_pages(
+                        pages=args.pages,
+                        ticker=args.ticker.strip(),
+                    )
             else:
                 frames = collect_usa(
                     pages=args.pages,

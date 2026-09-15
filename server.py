@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "09.16.01"
+VERSION = "09.16.02-log분석결과와수정"
 
 # ==============================================================================
 # 1. Imports
@@ -2542,7 +2542,7 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
 
     return st, trend
 
-# -*- coding: utf-8 -*-
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
     """[MAIN] Supertrend 기반 스위칭 엔진
 
@@ -3296,6 +3296,10 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     elif early_bullish:
         raw_signal = "BULLISH"
 
+    # 필터(AUTO-SR/MIN-FLIP/COOLDOWN)에서 raw_signal이 덮어써지기 전에
+    # 확정 직후 실패 보호용 원시 방향을 보관한다.
+    initial_raw_signal = str(raw_signal or prev_signal).upper().strip()
+
     # =========================================================
     # RAW REASON
     # =========================================================
@@ -3501,6 +3505,34 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     )
 
     # =========================================================
+    # ★ KOR 장후반 보호
+    # 14:30 이후에는 신규 전환을 좀 더 보수적으로 보고,
+    # 15:10 이후에는 NEUTRAL 상태에서의 신규 진입을 막는다.
+    # 기존 보유 방향의 반전/청산 후보는 허용한다.
+    # =========================================================
+    kor_minute_of_day = now.hour * 60 + now.minute
+    kor_late_guard = (
+        market_mode == "KOR"
+        and kor_minute_of_day >= int(
+            LIVE_CONFIG.get(
+                "KOR_LATE_SESSION_GUARD_START_MIN",
+                14 * 60 + 30,
+            )
+            or (14 * 60 + 30)
+        )
+    )
+    kor_entry_cutoff = (
+        market_mode == "KOR"
+        and kor_minute_of_day >= int(
+            LIVE_CONFIG.get(
+                "KOR_LATE_SESSION_ENTRY_CUTOFF_MIN",
+                15 * 60 + 10,
+            )
+            or (15 * 60 + 10)
+        )
+    )
+
+    # =========================================================
     # MIN FLIP
     # =========================================================
     if market_mode == "USA":
@@ -3579,17 +3611,22 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # =========================================================
     # COOLDOWN
     # =========================================================
-    # =========================================================
-    # ★ 시장별 전환 쿨다운 분리
+    cooldown_sec = int(
+        LIVE_CONFIG.get(
+            "SUPER_TREND_COOLDOWN_SEC",
+            1800,
+        )
+        or 1800
+    )
+
+    # ★ USA는 긴 40분 강제 쿨다운을 제거한다.
+    # 현재 USA는 이미 6개 완료봉 확인을 적용하고 있으므로
+    # 추가로 30~40분을 막으면 실제 스위칭이 지나치게 늦어진다.
     #
-    # KOR : 기본 10분(600초)
-    # USA : 기본 5분(300초)
-    #
-    # 기존 공통 30분 + USA 강제 40분 구조에서는
-    # 실제 추세 전환 이후에도 너무 오래 기존 방향을 유지할 수 있었다.
-    # 확인봉(KOR 3/4/6, USA 6)은 그대로 유지하고
-    # 쿨다운만 시장별로 분리한다.
-    # =========================================================
+    # 기본값: 300초(5분)
+    # 필요하면 LIVE_CONFIG의
+    # SUPER_TREND_COOLDOWN_SEC_USA 값으로 조정한다.
+    # 단, 너무 짧은 값은 피하기 위해 최소 180초(3분)만 허용한다.
     if market_mode == "USA":
         cooldown_sec = max(
             180,
@@ -3601,18 +3638,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 or 300
             ),
         )
-    else:
-        cooldown_sec = max(
-            300,
-            int(
-                LIVE_CONFIG.get(
-                    "SUPER_TREND_COOLDOWN_SEC",
-                    600,
-                )
-                or 600
-            ),
-        )
 
+    # 현재 실제 적용되는 USA/KOR 쿨다운을 상태로 남긴다.
     LIVE_CONFIG["SUPER_TREND_COOLDOWN_ACTIVE_SEC"] = cooldown_sec
 
     last_flip_ts = float(
@@ -3821,6 +3848,21 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 )
 
     # =========================================================
+    # ★ 15:10 이후 NEUTRAL → 신규 진입 차단
+    # 기존 포지션(BULLISH/BEARISH)의 반전 후보는 계속 평가한다.
+    # =========================================================
+    if (
+        kor_entry_cutoff
+        and prev_signal == "NEUTRAL"
+        and raw_signal in ("BULLISH", "BEARISH")
+    ):
+        raw_signal = "NEUTRAL"
+        raw_reason = (
+            "⏰ 15:10 이후 신규 진입 차단 | "
+            + raw_reason
+        )
+
+    # =========================================================
     # ★ 동적 확인 봉 수
     #
     # KOR 일반장:
@@ -3928,6 +3970,12 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         else:
             base_required_count = 6
             confirm_level = "NORMAL"
+
+        # 14:30 이후 신규 반전 후보는 최소 6봉으로 확인한다.
+        # 단, 이미 STRONG/CLEAR 조건을 만족한 후보는 기존 3/4봉을 유지한다.
+        if kor_late_guard and base_required_count > 4:
+            base_required_count = 6
+            confirm_level = "LATE_NORMAL"
 
         LIVE_CONFIG["KOR_CONFIRM_LEVEL"] = confirm_level
         LIVE_CONFIG["KOR_CONFIRM_REQUIRED"] = base_required_count
@@ -4079,6 +4127,103 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             )
 
     # =========================================================
+    # ★ 확정 직후 실패(FAIL-FAST) 보호
+    #
+    # 새 방향이 확정된 뒤 기본 10분 안에 다시 반대 방향의 강한 움직임이
+    # 나오면, 일반 6/10분 필터를 기다리지 않고 즉시 재평가한다.
+    # 1회만 발동하도록 USED_TS를 둬서 양방향 흔들림을 연속으로 추격하지 않는다.
+    # =========================================================
+    post_guard_sec = int(
+        LIVE_CONFIG.get(
+            "SUPER_TREND_POST_CONFIRM_GUARD_SEC",
+            600,
+        )
+        or 600
+    )
+    post_fail_gap = abs(
+        float(
+            LIVE_CONFIG.get(
+                "SUPER_TREND_POST_CONFIRM_FAIL_GAP_PCT",
+                0.15,
+            )
+            or 0.15
+        )
+    )
+    post_fail_5m = abs(
+        float(
+            LIVE_CONFIG.get(
+                "SUPER_TREND_POST_CONFIRM_FAIL_5M",
+                0.20,
+            )
+            or 0.20
+        )
+    )
+
+    current_flip_ts = float(
+        LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0
+    )
+    used_failfast_ts = float(
+        LIVE_CONFIG.get("POST_CONFIRM_FAILFAST_USED_TS", 0) or 0
+    )
+    post_elapsed = (
+        time.time() - current_flip_ts
+        if current_flip_ts > 0
+        else 10**9
+    )
+
+    post_confirm_fail = False
+
+    if (
+        market_mode == "KOR"
+        and prev_signal in ("BULLISH", "BEARISH")
+        and initial_raw_signal in ("BULLISH", "BEARISH")
+        and initial_raw_signal != prev_signal
+        and post_elapsed <= post_guard_sec
+        and abs(current_flip_ts - used_failfast_ts) > 0.5
+    ):
+        if initial_raw_signal == "BULLISH":
+            post_confirm_fail = (
+                curr_trend == 1
+                and gap_pct >= post_fail_gap
+                and change_5m >= post_fail_5m
+            )
+        else:
+            post_confirm_fail = (
+                curr_trend == -1
+                and gap_pct <= -post_fail_gap
+                and change_5m <= -post_fail_5m
+            )
+
+    if post_confirm_fail:
+        failed_from = prev_signal
+        recovery_to = initial_raw_signal
+        final_signal = recovery_to
+
+        LIVE_CONFIG["PENDING_SIGNAL"] = None
+        LIVE_CONFIG["PENDING_COUNT"] = 0
+        LIVE_CONFIG["PENDING_BAR_KEY"] = None
+        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = recovery_to
+        LIVE_CONFIG["ST_FLIP_TS"] = time.time()
+        LIVE_CONFIG["POST_CONFIRM_FAILFAST"] = True
+        LIVE_CONFIG["POST_CONFIRM_FAILFAST_USED_TS"] = LIVE_CONFIG["ST_FLIP_TS"]
+
+        final_reason = (
+            f"🛡️ 확정직후 실패 보호: {failed_from} → {recovery_to} "
+            f"| STgap={gap_pct:+.3f}% "
+            f"| 5분={change_5m:+.3f}% "
+            f"| 직전 확정 후 {int(max(post_elapsed, 0))}초"
+        )
+
+        log_to_file(
+            f"🛡️ [POST_CONFIRM_FAILFAST] {failed_from} → {recovery_to} "
+            f"| gap={gap_pct:+.3f}% | 5분={change_5m:+.3f}% "
+            f"| elapsed={int(max(post_elapsed, 0))}s "
+            f"| guard={post_guard_sec}s"
+        )
+    else:
+        LIVE_CONFIG["POST_CONFIRM_FAILFAST"] = False
+
+    # =========================================================
     # ★ 상태 변경 감사 로그
     #
     # 같은 엔진/다른 루프에서 TREND_DIRECTION이 언제 다시
@@ -4177,6 +4322,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         f"mult={multiplier:.1f} "
         f"atr={atr_ratio:.2f} "
         f"| EARLY={early_bearish} "
+        f"| LateGuard={kor_late_guard} "
         f"STgap%={gap_pct:+.3f} "
         f"MA20d="
         f"{LIVE_CONFIG.get('MA20_DIST_PCT')} "
