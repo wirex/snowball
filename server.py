@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "09.16.02-log분석결과와수정"
+VERSION = "09.16.05-SUPERTREND최종판"
 
 # ==============================================================================
 # 1. Imports
@@ -7728,11 +7728,18 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # 미국장 리셋: 뉴욕 04:00 이후, 국장 정규시간에는 국장 신호를 지우지 않음
+            # 미국장 리셋: KST 17:00 이후 1회만
+            # ★ 중요: 오전/낮 KOR 장중에는 USA 일일 변수를 절대 초기화하지 않음
+            # ★ 기존 NY 04:00 기준은 KST 오전 8시대에도 조건을 만족하여
+            #   KOR 신호/리스크 누적값을 reset_daily_variables()로 덮어쓸 수 있었음.
+            # ★ AUTO 세션 기준(17:00 KST → USA)과 동일하게 맞춤.
             kst_hm = now_kr.strftime("%H%M")
-            kor_regular = "0900" <= kst_hm < "1530"
-            if (now_ny.hour > 4 or now_ny.hour == 4) and not us_reset_done_today and not kor_regular:
-                log_to_all(COL_SUMM, f"🇺🇸 [SYSTEM] 미국 프리마켓 일일 변수 초기화 (KST {now_kr.strftime('%H:%M')})")
+            if (kst_hm >= "1700"
+                    and not us_reset_done_today):
+                log_to_all(
+                    COL_SUMM,
+                    f"🇺🇸 [SYSTEM] 미국 프리마켓 일일 변수 초기화 (KST {now_kr.strftime('%H:%M')})"
+                )
                 reset_daily_variables()
                 maybe_rollover_engine_session("USA")
                 sync_sheet_settings()
