@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "09.16.09-KAMA_ADX_USA20_14_22"
+VERSION = "09.16.10-KAMA_ADX_USA20_14_22-init deep search"
 
 # ==============================================================================
 # 1. Imports
