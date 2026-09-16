@@ -1,0 +1,5 @@
+{
+  "regime_filter_v1_pass": false,
+  "rule": "OOS 3구간 중 최소 2구간 양수 AND 합성 OOS 양수",
+  "note": "자동매매 적용 전 추가 검증 필요; 이 결과만으로 실전 투입하지 않음."
+}

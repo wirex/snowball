@@ -1,0 +1,11 @@
+{
+  "windows": 3,
+  "total_oos_asset_compound": 6652065.901485768,
+  "total_oos_return_pct": -33.479340985142315,
+  "mean_oos_return_pct": -11.74085972598452,
+  "median_oos_return_pct": -12.750268725322854,
+  "positive_oos_windows": 1,
+  "negative_oos_windows": 2,
+  "mean_oos_mdd_pct": -16.465513191373706,
+  "total_oos_trades": 61
+}

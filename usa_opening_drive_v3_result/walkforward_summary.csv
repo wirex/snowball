@@ -1,0 +1,4 @@
+window,train_start,train_end,oos_start,oos_end,or_min,retest_bars,retest_tol_atr,rs_ema,rs_min_z,confirm,trail_atr,max_hold,train_ret,train_mdd,train_trades,train_wr,train_maxloss,oos_ret,oos_mdd,oos_trades,oos_wr,oos_maxloss
+WF1,2026-04-23,2026-06-29,2026-06-30,2026-07-21,15,3,0.1,6,0.0,1,2.0,90,0.0,0.0,0,0.0,0,0.0,0.0,0,0.0,0
+WF2,2026-04-23,2026-07-21,2026-07-22,2026-08-18,15,3,0.1,6,0.0,1,2.0,90,0.0,0.0,0,0.0,0,0.0,0.0,0,0.0,0
+WF3,2026-04-23,2026-08-18,2026-08-20,2026-09-15,15,3,0.1,6,0.0,1,2.0,90,0.0,0.0,0,0.0,0,0.0,0.0,0,0.0,0
