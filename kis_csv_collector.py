@@ -63,13 +63,16 @@ CSV 저장
 3) 특정 국내 날짜 수집
     python3 kis_csv_collector.py --mode KOR --date 20260828
 
-4) 미국 최근 분봉을 최대 10페이지 수집
-    python3 kis_csv_collector.py --mode USA --pages 10
+4) 미국 최근 분봉을 페이지 기준으로 수집
+    python3 kis_csv_collector.py --mode USA --ticker SOXL --pages 10
 
-5) 미국 최근 데이터를 특정 날짜까지 내려가며 수집
-    python3 kis_csv_collector.py --mode USA --until 20260828
+5) 미국 실제 거래일 100일 수집 (권장)
+    python3 kis_csv_collector.py --mode USA --ticker SOXL --days 100
 
-6) 국내 특정 종목의 과거 거래일 100일 수집
+6) 미국 데이터를 특정 날짜까지 내려가며 실제 거래일 기준 수집
+    python3 kis_csv_collector.py --mode USA --ticker SOXL --days 100 --until 20260401
+
+7) 국내 특정 종목의 과거 거래일 100일 수집
     python3 kis_csv_collector.py --mode KOR --ticker 069500 --pages 100
 
 주의
@@ -627,29 +630,95 @@ def _first_existing(row: Dict[str, Any], names: Iterable[str], default: Any = ""
     return default
 
 
+def _parse_usa_rows_to_df(
+    all_rows: List[Dict[str, Any]],
+    ticker: str,
+    exchange: str,
+) -> pd.DataFrame:
+    """KIS 해외주식 분봉 응답을 표준 OHLCV DataFrame으로 변환."""
+    if not all_rows:
+        return pd.DataFrame()
+
+    raw = pd.DataFrame(all_rows)
+
+    def get_series(names: List[str], default: Any = 0) -> pd.Series:
+        for name in names:
+            if name in raw.columns:
+                return raw[name]
+        return pd.Series(default, index=raw.index)
+
+    date_s = get_series([
+        "xymd", "xymd1", "stck_bsop_date", "date"
+    ], "")
+    time_s = get_series([
+        "xhms", "khms", "stck_cntg_hour", "time"
+    ], "")
+
+    date_s = (
+        date_s.astype(str)
+        .str.replace(r"\D", "", regex=True)
+        .str.zfill(8)
+    )
+    time_s = (
+        time_s.astype(str)
+        .str.replace(r"\D", "", regex=True)
+        .str.zfill(6)
+    )
+
+    raw["datetime"] = pd.to_datetime(
+        date_s + time_s,
+        format="%Y%m%d%H%M%S",
+        errors="coerce",
+    )
+
+    raw["ticker"] = ticker
+    raw["mode"] = "USA"
+    raw["name"] = USA_TICKERS.get(ticker, ticker)
+
+    raw["open"] = get_series([
+        "open", "open1", "stck_oprc"
+    ], 0).map(safe_float)
+    raw["high"] = get_series([
+        "high", "high1", "stck_hgpr"
+    ], 0).map(safe_float)
+    raw["low"] = get_series([
+        "low", "low1", "stck_lwpr"
+    ], 0).map(safe_float)
+    raw["close"] = get_series([
+        "last", "clos", "close", "stck_prpr"
+    ], 0).map(safe_float)
+    raw["volume"] = get_series([
+        "tvol", "volume", "cntg_vol", "acml_vol"
+    ], 0).map(safe_int)
+
+    keep = [
+        "datetime", "ticker", "mode", "name",
+        "open", "high", "low", "close", "volume",
+    ]
+    for col in keep:
+        if col not in raw.columns:
+            raw[col] = 0
+
+    df = raw[keep].copy()
+    df = df.dropna(subset=["datetime"])
+    df = df.sort_values("datetime")
+    df = df.drop_duplicates(subset=["datetime", "ticker"], keep="last")
+    df = df.reset_index(drop=True)
+
+    return df
+
+
 def fetch_usa_minute_bars(
     ticker: str,
     pages: int = 1,
     until_date: Optional[str] = None,
 ) -> pd.DataFrame:
     """
-    KIS 해외주식 분봉조회.
+    KIS 해외주식 1분봉 조회.
 
-    TR_ID:
-        HHDFS76950200
-
-    API:
-        /uapi/overseas-price/v1/quotations/inquire-time-itemchartprice
-
-    1회 최대 120건.
-    다음 조회:
-        NEXT=1
-        PINC=1
-        KEYB=직전 응답의 마지막 분봉 기준시간
-
-    pages를 늘리면 과거 방향으로 내려간다.
+    pages는 '120봉 페이지 수'입니다.
+    실제 '거래일 수'가 필요하면 fetch_usa_trading_days()를 사용합니다.
     """
-
     ticker = str(ticker).strip().upper()
     if not ticker or ticker.isdigit():
         return pd.DataFrame()
@@ -672,16 +741,160 @@ def fetch_usa_minute_bars(
         f"{CONFIG['URL_BASE'].rstrip('/')}/"
         "uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
     )
-
     exchange = _usa_exchange_code(ticker)
 
     all_rows: List[Dict[str, Any]] = []
-
     next_flag = ""
     keyb = ""
     pinc = "0"
 
     for page in range(1, pages + 1):
+        params = {
+            "AUTH": "",
+            "EXCD": exchange,
+            "SYMB": ticker,
+            "NMIN": "1",
+            "PINC": pinc,
+            "NEXT": next_flag,
+            "NREC": "120",
+            "FILL": "",
+            "KEYB": keyb,
+        }
+        try:
+            response = kis_request(
+                "GET", url, headers=headers,
+                params=params, timeout=REQUEST_TIMEOUT,
+            )
+            data = parse_json_response(response)
+            if not data:
+                break
+
+            rows = data.get("output2") or []
+            if not isinstance(rows, list) or not rows:
+                log(f"ℹ️ [USA] {ticker} page={page} 데이터 없음")
+                break
+
+            all_rows.extend(rows)
+
+            parsed_times: List[str] = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                d = str(_first_existing(
+                    row, ["xymd", "xymd1", "stck_bsop_date", "date"]
+                )).strip()
+                t = str(_first_existing(
+                    row, ["xhms", "khms", "stck_cntg_hour", "time"]
+                )).strip()
+                d = "".join(ch for ch in d if ch.isdigit())
+                t = "".join(ch for ch in t if ch.isdigit())
+                if len(d) >= 8 and len(t) >= 6:
+                    parsed_times.append(d[:8] + t[:6])
+
+            if not parsed_times:
+                log(f"⚠️ [USA] {ticker} page={page} 날짜/시간 해석 실패")
+                break
+
+            oldest = min(parsed_times)
+            keyb = oldest
+            next_flag = "1"
+            pinc = "1"
+
+            oldest_date = oldest[:8]
+            log(
+                f"📥 [USA] {ticker} page={page}/{pages} "
+                f"rows={len(rows)} oldest={oldest_date}"
+            )
+
+            if until_date and oldest_date <= until_date:
+                break
+
+            # 120 미만이면 더 과거 데이터가 없을 가능성이 높다.
+            if len(rows) < 120:
+                break
+
+        except Exception as e:
+            log(f"❌ [USA] {ticker} page={page} 분봉 조회 오류: {e}")
+            break
+
+    df = _parse_usa_rows_to_df(all_rows, ticker, exchange)
+    if df.empty:
+        return df
+
+    log(
+        f"📊 [USA] {ticker} 1분봉={len(df)}건 "
+        f"pages={pages} exchange={exchange} "
+        f"dates={df['datetime'].dt.strftime('%Y%m%d').nunique()}"
+    )
+    return df
+
+
+def _existing_usa_dates(ticker: str) -> set:
+    """기존 종목별 CSV에서 이미 저장된 거래일 목록을 반환."""
+    dates = set()
+    pattern = f"USA_{ticker}_*.csv"
+    for path in DATA_DIR.glob(pattern):
+        stem = path.stem
+        prefix = f"USA_{ticker}_"
+        if not stem.startswith(prefix):
+            continue
+        ds = stem[len(prefix):]
+        if len(ds) == 8 and ds.isdigit():
+            dates.add(ds)
+    return dates
+
+
+def fetch_usa_trading_days(
+    ticker: str,
+    target_days: int = 100,
+    until_date: Optional[str] = None,
+) -> pd.DataFrame:
+    """
+    USA 실제 거래일 기준으로 target_days를 확보한다.
+
+    기존 CSV가 이미 일부 존재하면 그 날짜도 목표치에 포함한다.
+    KIS API는 1회 120봉이므로 페이지를 계속 넘기면서 실제 응답 날짜를
+    집계하고, 목표 거래일 수에 도달하는 즉시 중단한다.
+    """
+    ticker = str(ticker).strip().upper()
+    try:
+        target_days = max(1, int(target_days))
+    except (TypeError, ValueError):
+        target_days = 100
+
+    if until_date and (
+        len(str(until_date)) != 8 or not str(until_date).isdigit()
+    ):
+        raise ValueError("until은 YYYYMMDD 형식이어야 합니다.")
+
+    existing = _existing_usa_dates(ticker)
+    log(
+        f"🇺🇸 [USA_DAYS] {ticker} 목표={target_days}거래일 "
+        f"기존파일={len(existing)}일"
+    )
+
+    headers = build_headers("HHDFS76950200")
+    if not headers:
+        return pd.DataFrame()
+
+    url = (
+        f"{CONFIG['URL_BASE'].rstrip('/')}/"
+        "uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    )
+    exchange = _usa_exchange_code(ticker)
+
+    all_rows: List[Dict[str, Any]] = []
+    found_dates = set(existing)
+
+    next_flag = ""
+    keyb = ""
+    pinc = "0"
+
+    # 100 거래일 × 하루 약 390봉 ÷ 120봉 ≈ 325페이지.
+    # 공휴일/조기폐장/빈 페이지 등을 고려한 안전 상한.
+    max_pages = max(50, target_days * 6 + 30)
+
+    for page in range(1, max_pages + 1):
         params = {
             "AUTH": "",
             "EXCD": exchange,
@@ -702,182 +915,110 @@ def fetch_usa_minute_bars(
                 params=params,
                 timeout=REQUEST_TIMEOUT,
             )
-
             data = parse_json_response(response)
             if not data:
+                log(f"ℹ️ [USA_DAYS] {ticker} page={page} 응답 없음")
                 break
 
             rows = data.get("output2") or []
             if not isinstance(rows, list) or not rows:
-                log(
-                    f"ℹ️ [USA] {ticker} page={page} 데이터 없음"
-                )
+                log(f"ℹ️ [USA_DAYS] {ticker} page={page} 데이터 없음")
                 break
 
             all_rows.extend(rows)
 
-            # 마지막 행의 시간으로 다음 페이지 KEYB를 만든다.
-            # 응답 방향이 달라도 실제 날짜/시간을 추출해 정렬한 뒤
-            # 가장 과거 시점을 사용한다.
             parsed_times: List[str] = []
-
             for row in rows:
                 if not isinstance(row, dict):
                     continue
 
-                d = str(
-                    _first_existing(
-                        row,
-                        ["xymd", "xymd1", "stck_bsop_date", "date"],
-                    )
-                ).strip()
-                t = str(
-                    _first_existing(
-                        row,
-                        ["xhms", "khms", "stck_cntg_hour", "time"],
-                    )
-                ).strip()
+                d = str(_first_existing(
+                    row,
+                    ["xymd", "xymd1", "stck_bsop_date", "date"],
+                )).strip()
+                t = str(_first_existing(
+                    row,
+                    ["xhms", "khms", "stck_cntg_hour", "time"],
+                )).strip()
 
                 d = "".join(ch for ch in d if ch.isdigit())
                 t = "".join(ch for ch in t if ch.isdigit())
 
                 if len(d) >= 8 and len(t) >= 6:
-                    parsed_times.append(
-                        d[:8] + t[:6]
-                    )
+                    stamp = d[:8] + t[:6]
+                    parsed_times.append(stamp)
+                    found_dates.add(d[:8])
 
-            if parsed_times:
-                oldest = min(parsed_times)
-                keyb = oldest
-            else:
-                keyb = ""
+            if not parsed_times:
+                log(f"⚠️ [USA_DAYS] {ticker} page={page} 날짜/시간 해석 실패")
+                break
 
-            # 다음 페이지부터 전일 포함.
+            oldest = min(parsed_times)
+            oldest_date = oldest[:8]
+            keyb = oldest
             next_flag = "1"
             pinc = "1"
 
-            if until_date and parsed_times:
-                oldest_date = min(parsed_times)[:8]
-                if oldest_date <= until_date:
-                    break
+            log(
+                f"📥 [USA_DAYS] {ticker} page={page}/{max_pages} "
+                f"rows={len(rows)} oldest={oldest_date} "
+                f"거래일={len(found_dates)}/{target_days}"
+            )
 
-            # 120건 미만이면 더 내려갈 데이터가 없을 가능성이 높다.
+            # 실제 날짜 기준 목표 달성.
+            if len(found_dates) >= target_days:
+                log(
+                    f"✅ [USA_DAYS] {ticker} 목표 {target_days}거래일 달성 "
+                    f"→ page={page}에서 조기 종료"
+                )
+                break
+
+            if until_date and oldest_date <= until_date:
+                log(
+                    f"ℹ️ [USA_DAYS] {ticker} until={until_date} 도달 "
+                    f"→ page={page}에서 종료"
+                )
+                break
+
             if len(rows) < 120:
+                log(
+                    f"ℹ️ [USA_DAYS] {ticker} page={page}가 120봉 미만 "
+                    f"→ 더 과거 데이터가 없을 가능성"
+                )
                 break
 
         except Exception as e:
             log(
-                f"❌ [USA] {ticker} page={page} "
+                f"❌ [USA_DAYS] {ticker} page={page} "
                 f"분봉 조회 오류: {e}"
             )
             break
 
-    if not all_rows:
-        return pd.DataFrame()
+    df = _parse_usa_rows_to_df(all_rows, ticker, exchange)
+    if df.empty:
+        log(f"❌ [USA_DAYS] {ticker} 반환 데이터 없음")
+        return df
 
-    df = pd.DataFrame(all_rows)
-
-    # ------------------------------------------------------------
-    # 해외 API 필드명은 버전/응답에 따라 약간 다를 수 있으므로
-    # 여러 후보를 허용한다.
-    # ------------------------------------------------------------
-
-    def get_series(names: List[str], default: Any = 0) -> pd.Series:
-        for name in names:
-            if name in df.columns:
-                return df[name]
-        return pd.Series(default, index=df.index)
-
-    date_s = get_series([
-        "xymd",
-        "xymd1",
-        "stck_bsop_date",
-        "date",
-    ], "")
-
-    time_s = get_series([
-        "xhms",
-        "khms",
-        "stck_cntg_hour",
-        "time",
-    ], "")
-
-    date_s = date_s.astype(str).str.replace(r"\D", "", regex=True).str.zfill(8)
-    time_s = time_s.astype(str).str.replace(r"\D", "", regex=True).str.zfill(6)
-
-    df["datetime"] = pd.to_datetime(
-        date_s + time_s,
-        format="%Y%m%d%H%M%S",
-        errors="coerce",
+    actual_dates = set(
+        df["datetime"].dt.strftime("%Y%m%d").dropna().unique()
     )
-
-    df["ticker"] = ticker
-    df["mode"] = "USA"
-    df["name"] = USA_TICKERS.get(ticker, ticker)
-
-    df["open"] = get_series([
-        "open",
-        "open1",
-        "stck_oprc",
-    ], 0).map(safe_float)
-
-    df["high"] = get_series([
-        "high",
-        "high1",
-        "stck_hgpr",
-    ], 0).map(safe_float)
-
-    df["low"] = get_series([
-        "low",
-        "low1",
-        "stck_lwpr",
-    ], 0).map(safe_float)
-
-    df["close"] = get_series([
-        "last",
-        "clos",
-        "close",
-        "stck_prpr",
-    ], 0).map(safe_float)
-
-    df["volume"] = get_series([
-        "tvol",
-        "volume",
-        "cntg_vol",
-        "acml_vol",
-    ], 0).map(safe_int)
-
-    keep = [
-        "datetime",
-        "ticker",
-        "mode",
-        "name",
-        "open",
-        "high",
-        "low",
-        "close",
-        "volume",
-    ]
-
-    for col in keep:
-        if col not in df.columns:
-            df[col] = 0
-
-    df = df[keep].copy()
-    df = df.dropna(subset=["datetime"])
-    df = df.sort_values("datetime")
-    df = df.drop_duplicates(subset=["datetime", "ticker"])
-    df = df.reset_index(drop=True)
-
-    if until_date:
-        df = df[
-            df["datetime"].dt.strftime("%Y%m%d") >= until_date
-        ].copy()
+    merged_dates = existing | actual_dates
 
     log(
-        f"📊 [USA] {ticker} 1분봉={len(df)}건 "
-        f"pages={pages} exchange={exchange}"
+        f"🏁 [USA_DAYS] {ticker} 이번조회={len(actual_dates)}일 "
+        f"기존포함={len(merged_dates)}일 "
+        f"조회범위={df['datetime'].min()} ~ {df['datetime'].max()}"
     )
+
+    if len(merged_dates) < target_days:
+        log(
+            f"⚠️ [USA_DAYS] {ticker} 목표 미달: "
+            f"{len(merged_dates)}/{target_days}거래일"
+        )
+        log(
+            "⚠️ KIS 보관범위, 연속조회(KEYB/NEXT), 종목별 시세 권한을 "
+            "확인하세요. 프로그램 오류로 단정하지 않습니다."
+        )
 
     return df
 
@@ -999,23 +1140,29 @@ def collect_usa(
     pages: int = 1,
     ticker: Optional[str] = None,
     until_date: Optional[str] = None,
+    days: Optional[int] = None,
 ) -> List[pd.DataFrame]:
     tickers = [ticker] if ticker else list(USA_TICKERS.keys())
-
     frames: List[pd.DataFrame] = []
 
     for code in tickers:
-        df = fetch_usa_minute_bars(
-            code,
-            pages=pages,
-            until_date=until_date,
-        )
+        if days is not None:
+            df = fetch_usa_trading_days(
+                code,
+                target_days=days,
+                until_date=until_date,
+            )
+        else:
+            df = fetch_usa_minute_bars(
+                code,
+                pages=pages,
+                until_date=until_date,
+            )
+
         if df.empty:
             continue
 
-        # 여러 날짜가 섞여 있으면 날짜별로 저장.
         df["date_str"] = df["datetime"].dt.strftime("%Y%m%d")
-
         for date_str, day_df in df.groupby("date_str"):
             day_df = day_df.drop(columns=["date_str"])
             save_ticker_csv(day_df)
@@ -1030,6 +1177,7 @@ def collect_once(
     kor_date: Optional[str] = None,
     usa_pages: int = 1,
     usa_until: Optional[str] = None,
+    usa_days: Optional[int] = None,
 ) -> None:
     mode = mode.upper().strip()
     frames: List[pd.DataFrame] = []
@@ -1051,6 +1199,7 @@ def collect_once(
             collect_usa(
                 pages=usa_pages,
                 until_date=usa_until,
+                days=usa_days,
             )
         )
 
@@ -1162,8 +1311,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=1,
         help=(
-            "USA=API 페이지 수(1회 최대 120건), "
-            "KOR=과거 거래일 수"
+            "기본/USA=API 페이지 수(1회 최대 120건), "
+            "KOR=과거 거래일 수. USA는 --days 사용 권장"
+        ),
+    )
+
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=None,
+        help=(
+            "실제 거래일 수 기준 과거 데이터 수집. "
+            "USA에서 사용 권장 (예: --days 100)"
         ),
     )
 
@@ -1230,6 +1389,7 @@ def main() -> int:
                     pages=args.pages,
                     ticker=args.ticker.strip(),
                     until_date=args.until_date,
+                    days=args.days,
                 )
             save_combined_csv(frames)
 
@@ -1246,6 +1406,7 @@ def main() -> int:
                 kor_date=args.date_str,
                 usa_pages=max(1, args.pages),
                 usa_until=args.until_date,
+                usa_days=args.days,
             )
 
     except KeyboardInterrupt:

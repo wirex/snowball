@@ -1,0 +1,36 @@
+{
+  "windows": 3,
+  "oos_compound_final_asset": 7792391.791006334,
+  "oos_compound_return_pct": -22.076082089936655,
+  "positive_oos_windows": 1,
+  "negative_oos_windows": 2,
+  "mean_oos_return_pct": -7.5809771850854055,
+  "median_oos_return_pct": -12.750268725322854,
+  "total_oos_trades": 53,
+  "parameter_frequency": [
+    {
+      "kama_period": 10,
+      "adx_period": 18,
+      "adx_threshold": 30.0,
+      "confirm": 5,
+      "cooldown": 10.0,
+      "wf_count": 1
+    },
+    {
+      "kama_period": 12,
+      "adx_period": 12,
+      "adx_threshold": 40.0,
+      "confirm": 7,
+      "cooldown": 0.0,
+      "wf_count": 1
+    },
+    {
+      "kama_period": 12,
+      "adx_period": 18,
+      "adx_threshold": 30.0,
+      "confirm": 5,
+      "cooldown": 10.0,
+      "wf_count": 1
+    }
+  ]
+}

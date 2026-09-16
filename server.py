@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "09.16.05-SUPERTREND최종판"
+VERSION = "09.16.09-KAMA_ADX_USA20_14_22"
 
 # ==============================================================================
 # 1. Imports
@@ -73,6 +73,10 @@ STOP_LOSS_COOLDOWN_SEC = 30
 CURRENT_MODE = "KOR"          # "KOR" | "USA" | "WAIT"
 CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
 
+# USA RSI2 pair-data cache: SOXS API 조회를 매 루프마다 하지 않도록 30초 캐시
+USA_RSI2_PAIR_DF = None
+USA_RSI2_PAIR_TS = 0.0
+
 ACCESS_TOKEN = ""
 TOKEN_EXPIRE_TIME = 0
 
@@ -134,8 +138,30 @@ LIVE_CONFIG = {
     "CURRENT_POSITION": "NEUTRAL",
     "CURRENT_MODE": "KOR",
     "MARKET_TYPE": "AUTO",
-    "ENGINE_TYPE": "SUPERTREND",       # SUPERTREND=국장+미장 / SCALPER=백업 스캘퍼
+    "ENGINE_TYPE": "KAMA_ADX",          # KOR 기본 엔진
+    "USA_ENGINE_TYPE": "RSI2",           # ★ USA 전용 엔진: RSI(2) 평균회귀
+    "USA_RSI2_LENGTH": 2,
+    "USA_RSI2_OVERSOLD": 20.0,
+    "USA_RSI2_OVERBOUGHT": 80.0,
+    "USA_RSI2_EXIT": 45.0,
+    "USA_RSI2_ATR_LENGTH": 10,
+    "USA_RSI2_STOP_ATR": 2.0,
+    "USA_RSI2_MAX_HOLD_MIN": 30,
+    "USA_RSI2_CONFIRM": 1,
+    "USA_RSI2_PAIR_REFRESH_SEC": 30,
     "SUPER_TREND_PERIOD": 10,
+    # ★ KAMA + ADX 주 엔진
+    # KOR 실데이터 검증값: KAMA15 + ADX14/20
+    "KAMA_PERIOD": 15,
+    "KAMA_FAST": 2,
+    "KAMA_SLOW": 30,
+    "ADX_PERIOD": 14,
+    "ADX_THRESHOLD": 20.0,
+    # USA 실데이터(2026-08-27~2026-09-15) 기반 현재 적용값
+    # KAMA20 + ADX14 / threshold 22
+    "KAMA_PERIOD_USA": 20,
+    "ADX_PERIOD_USA": 14,
+    "ADX_THRESHOLD_USA": 22.0,
     "SUPER_TREND_MULTIPLIER": 3.0,
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
@@ -2137,11 +2163,11 @@ def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def resolve_engine_type(market_mode: str) -> str:
-    """국장·미장 모두 Supertrend. 시트 ENGINE_TYPE=SCALPER 만 스캘퍼 백업."""
-    forced = str(LIVE_CONFIG.get("ENGINE_TYPE", "SUPERTREND")).strip().upper()
+    """국장·미장 모두 KAMA+ADX가 기본. SCALPER만 백업 엔진으로 허용."""
+    forced = str(LIVE_CONFIG.get("ENGINE_TYPE", "KAMA_ADX")).strip().upper()
     if forced == "SCALPER":
         return "SCALPER"
-    return "SUPERTREND"
+    return "KAMA_ADX"
 
 
 
@@ -2543,13 +2569,279 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
     return st, trend
 
 
+
+def calculate_kama_adx(df: pd.DataFrame, kama_period: int = 15,
+                       fast: int = 2, slow: int = 30,
+                       adx_period: int = 14, adx_threshold: float = 20.0):
+    """
+    KAMA + ADX/DI 방향 엔진.
+    - KAMA 계산식은 실제 백테스트 비교 엔진과 동일
+    - BULLISH: close > KAMA, +DI > -DI, ADX >= threshold
+    - BEARISH: close < KAMA, -DI > +DI, ADX >= threshold
+    - 조건 미충족 구간은 직전 방향을 유지해 횡보 잡음을 줄인다.
+
+    반환: (kama, direction, adx, plus_di, minus_di)
+    direction: 1 / -1 / 0
+    """
+    if df is None or len(df) < max(kama_period + 2, adx_period + 2):
+        return None, None, None, None, None
+
+    close_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
+    high_col = next((c for c in ["stck_hgpr", "high"] if c in df.columns), None)
+    low_col = next((c for c in ["stck_lwpr", "low"] if c in df.columns), None)
+    if not close_col or not high_col or not low_col:
+        return None, None, None, None, None
+
+    close = pd.to_numeric(df[close_col], errors="coerce")
+    high = pd.to_numeric(df[high_col], errors="coerce")
+    low = pd.to_numeric(df[low_col], errors="coerce")
+
+    change = close.diff(kama_period).abs()
+    volatility = close.diff().abs().rolling(kama_period).sum()
+    er = (change / volatility.replace(0, np.nan)).fillna(0.0)
+
+    fast_sc = 2.0 / (fast + 1.0)
+    slow_sc = 2.0 / (slow + 1.0)
+    sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
+
+    kama = pd.Series(np.nan, index=close.index, dtype=float)
+    first = min(kama_period, len(close) - 1)
+    kama.iloc[first] = close.iloc[first]
+    for i in range(first + 1, len(close)):
+        prev = kama.iloc[i - 1]
+        if pd.isna(prev):
+            prev = close.iloc[i - 1]
+        coeff = sc.iloc[i]
+        if pd.isna(coeff):
+            coeff = slow_sc ** 2
+        kama.iloc[i] = prev + float(coeff) * (close.iloc[i] - prev)
+
+    prev_close = close.shift(1)
+    tr = pd.concat([
+        high - low,
+        (high - prev_close).abs(),
+        (low - prev_close).abs(),
+    ], axis=1).max(axis=1)
+
+    prev_high = high.shift(1)
+    prev_low = low.shift(1)
+    up_move = high - prev_high
+    down_move = prev_low - low
+    plus_dm = up_move.where((up_move > down_move) & (up_move > 0), 0.0)
+    minus_dm = down_move.where((down_move > up_move) & (down_move > 0), 0.0)
+
+    atr = tr.ewm(alpha=1.0 / adx_period, adjust=False,
+                 min_periods=adx_period).mean()
+    plus = plus_dm.ewm(alpha=1.0 / adx_period, adjust=False,
+                       min_periods=adx_period).mean()
+    minus = minus_dm.ewm(alpha=1.0 / adx_period, adjust=False,
+                         min_periods=adx_period).mean()
+    plus_di = 100.0 * plus / atr.replace(0, np.nan)
+    minus_di = 100.0 * minus / atr.replace(0, np.nan)
+    dx = 100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    adx = dx.ewm(alpha=1.0 / adx_period, adjust=False,
+                 min_periods=adx_period).mean()
+
+    direction = pd.Series(0, index=close.index, dtype=int)
+    state = 0
+    for i in range(len(close)):
+        if pd.isna(kama.iloc[i]) or pd.isna(adx.iloc[i]) or pd.isna(plus_di.iloc[i]) or pd.isna(minus_di.iloc[i]):
+            direction.iloc[i] = state
+            continue
+        bull = (close.iloc[i] > kama.iloc[i]) and (plus_di.iloc[i] > minus_di.iloc[i]) and (adx.iloc[i] >= adx_threshold)
+        bear = (close.iloc[i] < kama.iloc[i]) and (minus_di.iloc[i] > plus_di.iloc[i]) and (adx.iloc[i] >= adx_threshold)
+        if bull:
+            state = 1
+        elif bear:
+            state = -1
+        direction.iloc[i] = state
+
+    return kama, direction, adx, plus_di, minus_di
+
+def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
+    """Wilder-style RSI. Backtest와 동일하게 EWM(alpha=1/period) 사용."""
+    delta = pd.to_numeric(series, errors="coerce").diff()
+    gain = delta.clip(lower=0.0)
+    loss = -delta.clip(upper=0.0)
+    avg_gain = gain.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    avg_loss = loss.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    rs = avg_gain / avg_loss.replace(0.0, np.nan)
+    rsi = 100.0 - (100.0 / (1.0 + rs))
+    rsi = rsi.where(avg_loss != 0.0, 100.0)
+    rsi = rsi.where(~((avg_gain == 0.0) & (avg_loss == 0.0)), 50.0)
+    return rsi
+
+
+def calculate_usa_rsi2_signal(df_lev: pd.DataFrame,
+                              df_inv: pd.DataFrame = None) -> dict:
+    """
+    USA 전용 RSI(2) 평균회귀 엔진.
+
+    백테스트 구조:
+      - 완료된 5분봉 RSI(2)
+      - SOXL: RSI <= oversold 후 상승 전환 -> BULLISH
+      - SOXS: RSI >= overbought 후 하락 전환 -> BEARISH
+      - signal은 현재 완료봉에서 판단
+      - 실제 주문은 기존 main loop의 신호 전환 처리로 다음 주문 사이클에서 수행
+      - RSI가 exit 구간으로 복귀하면 NEUTRAL을 반환하여 포지션 방향 전환 후보를 해제
+    """
+    if df_lev is None or len(df_lev) < 20:
+        return {
+            "MARKET_STATE": "RSI2",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ RSI2 데이터 부족",
+            "RSI2": None,
+        }
+
+    def get_col(df, names):
+        for c in names:
+            if c in df.columns:
+                return c
+        return None
+
+    lev_close_col = get_col(df_lev, ["stck_prpr", "close"])
+    lev_time_col = get_col(df_lev, ["stck_cntg_hour", "minute_key", "datetime", "timestamp"])
+    if not lev_close_col:
+        return {
+            "MARKET_STATE": "RSI2",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ USA RSI2 종가 컬럼 없음",
+            "RSI2": None,
+        }
+
+    inv_close_col = get_col(df_inv, ["stck_prpr", "close"]) if df_inv is not None else None
+
+    length = int(LIVE_CONFIG.get("USA_RSI2_LENGTH", 2) or 2)
+    oversold = float(LIVE_CONFIG.get("USA_RSI2_OVERSOLD", 20.0) or 20.0)
+    overbought = float(LIVE_CONFIG.get("USA_RSI2_OVERBOUGHT", 80.0) or 80.0)
+    exit_rsi = float(LIVE_CONFIG.get("USA_RSI2_EXIT", 45.0) or 45.0)
+    atr_len = int(LIVE_CONFIG.get("USA_RSI2_ATR_LENGTH", 10) or 10)
+    stop_atr = float(LIVE_CONFIG.get("USA_RSI2_STOP_ATR", 2.0) or 2.0)
+    max_hold = int(LIVE_CONFIG.get("USA_RSI2_MAX_HOLD_MIN", 30) or 30)
+    confirm = int(LIVE_CONFIG.get("USA_RSI2_CONFIRM", 1) or 1)
+
+    work = df_lev.copy()
+    work = drop_forming_bar(work)
+    if work is None or len(work) < max(length + 3, atr_len + 3):
+        return {
+            "MARKET_STATE": "RSI2",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": f"⚠️ RSI2 완료봉 부족 ({len(work) if work is not None else 0})",
+            "RSI2": None,
+        }
+
+    close = pd.to_numeric(work[lev_close_col], errors="coerce")
+    rsi_series = _rsi_wilder(close, length)
+
+    # 5분봉 집계용 시간축. 시간 컬럼이 있으면 사용하고, 없으면 인덱스로 진행.
+    if lev_time_col:
+        t = work[lev_time_col].astype(str).copy()
+        parsed = pd.to_datetime(t, errors="coerce")
+        if parsed.notna().sum() >= len(work) * 0.8:
+            work2 = pd.DataFrame({"close": close.values, "rsi": rsi_series.values}, index=parsed)
+            work2 = work2[~work2.index.isna()].sort_index()
+            close5 = work2["close"].resample("5min", origin="start_day", offset="30min", label="right", closed="right").last().dropna()
+            rsi5 = _rsi_wilder(close5, length)
+            # 완료 5분봉만 마지막 값 사용
+        else:
+            # 시간 파싱이 안 되는 KIS 분봉은 5개 단위로 묶음
+            close5 = close.iloc[: len(close) // 5 * 5].groupby(np.arange(len(close) // 5 * 5) // 5).last()
+            rsi5 = _rsi_wilder(close5, length)
+    else:
+        n = (len(close) // 5) * 5
+        close5 = close.iloc[:n].groupby(np.arange(n) // 5).last()
+        rsi5 = _rsi_wilder(close5, length)
+
+    if len(rsi5) < max(length + 2, 3):
+        return {
+            "MARKET_STATE": "RSI2",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ RSI2 5분봉 부족",
+            "RSI2": None,
+        }
+
+    curr = float(rsi5.iloc[-1]) if pd.notna(rsi5.iloc[-1]) else np.nan
+    prev = float(rsi5.iloc[-2]) if pd.notna(rsi5.iloc[-2]) else np.nan
+    state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
+
+    # 기본: SOXL RSI2로 방향 판단. SOXS가 있으면 SOXS RSI2도 확인하되
+    # SOXS의 초기 데이터/시간축 문제로 신호가 막히지 않도록 fallback 허용.
+    inv_curr = inv_prev = np.nan
+    if df_inv is not None and inv_close_col:
+        iw = drop_forming_bar(df_inv.copy())
+        if iw is not None and len(iw) >= max(length + 3, 12):
+            ic = pd.to_numeric(iw[inv_close_col], errors="coerce")
+            if lev_time_col and lev_time_col in iw.columns:
+                ip = pd.to_datetime(iw[lev_time_col].astype(str), errors="coerce")
+                if ip.notna().sum() >= len(iw) * 0.8:
+                    ic5 = pd.DataFrame({"close": ic.values}, index=ip)
+                    ic5 = ic5[~ic5.index.isna()].sort_index()["close"].resample("5min", origin="start_day", offset="30min", label="right", closed="right").last().dropna()
+                else:
+                    ic5 = ic.iloc[: len(ic) // 5 * 5].groupby(np.arange(len(ic) // 5 * 5) // 5).last()
+            else:
+                n = (len(ic) // 5) * 5
+                ic5 = ic.iloc[:n].groupby(np.arange(n) // 5).last()
+            ir = _rsi_wilder(ic5, length)
+            if len(ir) >= 2 and pd.notna(ir.iloc[-1]) and pd.notna(ir.iloc[-2]):
+                inv_curr, inv_prev = float(ir.iloc[-1]), float(ir.iloc[-2])
+
+    direction = "NEUTRAL"
+    reason = f"RSI2={curr:.1f}/{prev:.1f}" if np.isfinite(curr) and np.isfinite(prev) else "RSI2 미확정"
+
+    # Backtest 방식에 맞춘 '극단 + 반전' 진입.
+    if np.isfinite(curr) and np.isfinite(prev):
+        if curr <= oversold and curr > prev:
+            direction = "BULLISH"
+            reason += f" | SOXL 과매도반등 <= {oversold:g}"
+        elif curr >= overbought and curr < prev:
+            direction = "BEARISH"
+            reason += f" | SOXL 과매수하락 >= {overbought:g}"
+        elif np.isfinite(inv_curr) and np.isfinite(inv_prev):
+            if inv_curr >= overbought and inv_curr < inv_prev:
+                direction = "BEARISH"
+                reason += f" | SOXS RSI2 과매수하락 >= {overbought:g}"
+            elif inv_curr <= oversold and inv_curr > inv_prev:
+                direction = "BULLISH"
+                reason += f" | SOXS RSI2 과매도반등 <= {oversold:g}"
+
+    # 포지션 유지/중립 처리. 진입 신호가 사라진다고 즉시 NEUTRAL로 지워버리면
+    # 기존 메인 루프가 매 반복마다 전환을 만들 수 있으므로 현재 방향을 유지하되,
+    # 명확한 평균회귀 완료 시에만 NEUTRAL로 둔다.
+    if direction == "NEUTRAL":
+        if state == "BULLISH" and np.isfinite(curr) and curr >= exit_rsi:
+            reason += f" | 평균회귀 완료 RSI>={exit_rsi:g}"
+        elif state == "BEARISH" and np.isfinite(curr) and curr <= (100.0 - exit_rsi):
+            reason += f" | 평균회귀 완료 RSI<={100.0-exit_rsi:g}"
+        else:
+            direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+
+    LIVE_CONFIG["RSI2_VALUE_USA"] = curr if np.isfinite(curr) else None
+    LIVE_CONFIG["RSI2_PREV_USA"] = prev if np.isfinite(prev) else None
+    LIVE_CONFIG["RSI2_INV_VALUE_USA"] = inv_curr if np.isfinite(inv_curr) else None
+    LIVE_CONFIG["RSI2_INV_PREV_USA"] = inv_prev if np.isfinite(inv_prev) else None
+    LIVE_CONFIG["RSI2_EXIT_VALUE_USA"] = exit_rsi
+    LIVE_CONFIG["RSI2_MAX_HOLD_USA"] = max_hold
+    LIVE_CONFIG["RSI2_STOP_ATR_USA"] = stop_atr
+    LIVE_CONFIG["RSI2_CONFIRM_USA"] = confirm
+
+    return {
+        "MARKET_STATE": "RSI2",
+        "TREND_DIRECTION": direction,
+        "RSI2": curr if np.isfinite(curr) else None,
+        "RSI2_PREV": prev if np.isfinite(prev) else None,
+        "RSI2_SOXS": inv_curr if np.isfinite(inv_curr) else None,
+        "RSI2_SOXS_PREV": inv_prev if np.isfinite(inv_prev) else None,
+        "REASON": reason,
+    }
+
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """[MAIN] Supertrend 기반 스위칭 엔진
+    """[MAIN] KAMA+ADX 기반 스위칭 엔진
 
     BULLISH = 레버리지 / BEARISH = 인버스 / NEUTRAL = 유지
 
     ENGINE_TYPE:
-      - "SUPERTREND" (기본) → 이 엔진
+      - "KAMA_ADX" (기본) → 이 엔진
       - "SCALPER" → 기존 스캘퍼 엔진
     """
     engine_type = resolve_engine_type(
@@ -2560,7 +2852,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     if df is None or len(df) < 2:
         return {
-            "MARKET_STATE": "SUPERTREND",
+            "MARKET_STATE": "KAMA_ADX",
             "TREND_DIRECTION": "NEUTRAL",
             "REASON": "⚠️ 데이터 부족",
         }
@@ -2581,7 +2873,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     if not price_col:
         return {
-            "MARKET_STATE": "SUPERTREND",
+            "MARKET_STATE": "KAMA_ADX",
             "TREND_DIRECTION": "NEUTRAL",
             "REASON": "⚠️ 종가 컬럼 없음",
         }
@@ -2591,27 +2883,23 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         errors="coerce",
     ).dropna()
 
-    period = int(
-        LIVE_CONFIG.get(
-            "SUPER_TREND_PERIOD",
-            10,
-        )
-    )
+    period = int(LIVE_CONFIG.get("KAMA_PERIOD", 15) or 15)
+    adx_period = int(LIVE_CONFIG.get("ADX_PERIOD", 14) or 14)
+    adx_threshold = float(LIVE_CONFIG.get("ADX_THRESHOLD", 20.0) or 20.0)
+    if "CURRENT_MODE" in LIVE_CONFIG and str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip() == "USA":
+        period = int(LIVE_CONFIG.get("KAMA_PERIOD_USA", period) or period)
+        adx_period = int(LIVE_CONFIG.get("ADX_PERIOD_USA", adx_period) or adx_period)
+        adx_threshold = float(LIVE_CONFIG.get("ADX_THRESHOLD_USA", adx_threshold) or adx_threshold)
 
-    multiplier, atr_ratio = resolve_supertrend_multiplier(
-        df,
-        period=period,
-    )
-
-    if len(closes) < period + 2:
+    if len(closes) < max(period + 2, adx_period + 2):
         return {
-            "MARKET_STATE": "SUPERTREND",
+            "MARKET_STATE": "KAMA_ADX",
             "TREND_DIRECTION": LIVE_CONFIG.get(
                 "TREND_DIRECTION",
                 "NEUTRAL",
             ),
             "REASON": (
-                f"⚠️ Supertrend 데이터 부족 "
+                f"⚠️ KAMA+ADX 데이터 부족 "
                 f"(필요: {period + 2}봉, 현재: "
                 f"{len(closes)}봉)"
             ),
@@ -2626,6 +2914,10 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "KOR",
         )
     ).upper().strip()
+
+    # ★ USA 전용 RSI2 엔진: KOR의 KAMA+ADX 로직은 그대로 유지
+    if market_mode == "USA" and str(LIVE_CONFIG.get("USA_ENGINE_TYPE", "RSI2")).upper() == "RSI2":
+        return calculate_usa_rsi2_signal(df, LIVE_CONFIG.get("USA_RSI2_DF_INV"))
 
     # =========================================================
     # ★ 시장별 실제 시간대 사용
@@ -2660,13 +2952,13 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
 
         log_to_file(
-            f"🔍 [SUPERTREND] 시초 {qmin}분 관망 "
+            f"🔍 [KAMA_ADX] 시초 {qmin}분 관망 "
             f"— 신호 NEUTRAL, 자동매매 없음"
         )
 
         return {
             "MARKET_STATE": (
-                f"SUPERTREND_{market_mode}"
+                f"KAMA_ADX_{market_mode}"
             ),
             "TREND_DIRECTION": "NEUTRAL",
             "REASON": (
@@ -2701,20 +2993,26 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         prev_signal = "NEUTRAL"
 
     # =========================================================
-    # Supertrend
+    # KAMA + ADX
     # =========================================================
-    st_line, trend = calculate_supertrend(
+    kama_line, trend, adx_series, plus_di, minus_di = calculate_kama_adx(
         df,
-        period=period,
-        multiplier=multiplier,
+        kama_period=period,
+        fast=int(LIVE_CONFIG.get("KAMA_FAST", 2) or 2),
+        slow=int(LIVE_CONFIG.get("KAMA_SLOW", 30) or 30),
+        adx_period=adx_period,
+        adx_threshold=adx_threshold,
     )
 
-    if st_line is None or trend is None:
+    if kama_line is None or trend is None:
         return {
-            "MARKET_STATE": "SUPERTREND",
+            "MARKET_STATE": "KAMA_ADX",
             "TREND_DIRECTION": prev_signal,
-            "REASON": "⚠️ Supertrend 계산 실패",
+            "REASON": "⚠️ KAMA+ADX 계산 실패",
         }
+
+    # 기존 변수명은 하위 시트/로그 호환을 위해 유지하고 실제 값은 KAMA를 사용한다.
+    st_line = kama_line
 
     # =========================================================
     # 현재 가격 / 변화율
@@ -2775,7 +3073,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     )
 
     # =========================================================
-    # Supertrend 상태
+    # KAMA+ADX 상태
     # =========================================================
     curr_trend = (
         int(trend.iloc[-1])
@@ -2797,6 +3095,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     )
 
     st_gap = c_now - st_val
+
+    adx_now = float(adx_series.iloc[-1]) if adx_series is not None and pd.notna(adx_series.iloc[-1]) else 0.0
+    plus_di_now = float(plus_di.iloc[-1]) if plus_di is not None and pd.notna(plus_di.iloc[-1]) else 0.0
+    minus_di_now = float(minus_di.iloc[-1]) if minus_di is not None and pd.notna(minus_di.iloc[-1]) else 0.0
+    LIVE_CONFIG["KAMA_VALUE"] = st_val
+    LIVE_CONFIG["ADX_VALUE"] = adx_now
+    LIVE_CONFIG["PLUS_DI"] = plus_di_now
+    LIVE_CONFIG["MINUS_DI"] = minus_di_now
+    LIVE_CONFIG["KAMA_GAP_PCT"] = ((c_now - st_val) / c_now * 100.0) if c_now else 0.0
 
     # =========================================================
     # ★ EARLY BEARISH
@@ -3307,16 +3614,16 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
         if curr_trend == 1:
             raw_reason = (
-                f"🚀 [ST 상승전환] "
-                f"ST={st_val:.2f} "
+                f"🚀 [KAMA 상승전환] "
+                f"KAMA={st_val:.2f} "
                 f"gap={st_gap:+.2f} "
                 f"1봉={change_1m:+.3f}%"
             )
 
         else:
             raw_reason = (
-                f"💧 [ST 하락전환] "
-                f"ST={st_val:.2f} "
+                f"💧 [KAMA 하락전환] "
+                f"KAMA={st_val:.2f} "
                 f"gap={st_gap:+.2f} "
                 f"1봉={change_1m:+.3f}%"
             )
@@ -3325,16 +3632,16 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
         if curr_trend == 1:
             raw_reason = (
-                f"🚀 [ST 상승유지] "
-                f"ST={st_val:.2f} "
+                f"🚀 [KAMA 상승유지] "
+                f"KAMA={st_val:.2f} "
                 f"gap={st_gap:+.2f} "
                 f"1봉={change_1m:+.3f}%"
             )
 
         else:
             raw_reason = (
-                f"🛡️ [ST 하락유지] "
-                f"ST={st_val:.2f} "
+                f"🛡️ [KAMA 하락유지] "
+                f"KAMA={st_val:.2f} "
                 f"gap={st_gap:+.2f} "
                 f"1봉={change_1m:+.3f}%"
             )
@@ -3343,7 +3650,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         raw_reason = (
             f"⚠️ [EARLY BEARISH] "
             f"{early_bearish_reason} "
-            f"→ Supertrend보다 선행 "
+            f"→ KAMA+ADX보다 선행 "
             f"하락감지"
         )
 
@@ -3351,7 +3658,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         raw_reason = (
             f"🚀 [EARLY BULLISH] "
             f"{early_bullish_reason} "
-            f"→ Supertrend보다 선행 "
+            f"→ KAMA+ADX보다 선행 "
             f"상승감지"
         )
 
@@ -3538,7 +3845,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     if market_mode == "USA":
 
         # USA는 1분 변화율보다
-        # "가격이 Supertrend에서 얼마나 떨어졌는가"를 우선한다.
+        # "가격이 KAMA+ADX에서 얼마나 떨어졌는가"를 우선한다.
         min_flip = float(
             LIVE_CONFIG.get(
                 "SUPER_TREND_MIN_FLIP_USA",
@@ -3547,16 +3854,16 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             or 0.20
         )
 
-        # ★ USA 전용 Supertrend 최소 이격률(%)
+        # ★ USA 전용 KAMA+ADX 최소 이격률(%)
         # 예: 현재가 103.00, ST 102.64 → 약 +0.35%
         # 0.35% 미만은 사용하지 않음.
         # Google Sheet에 기존 0.20%가 남아 있어도 0.35%를 강제한다.
-        st_gap_pct_min = max(
+        kama_gap_pct_min = max(
             0.35,
             abs(
                 float(
                     LIVE_CONFIG.get(
-                        "SUPER_TREND_GAP_PCT_USA",
+                        "KAMA_GAP_PCT_USA",
                         0.35,
                     )
                     or 0.35
@@ -3568,7 +3875,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         strong_drop_5m = abs(
             float(
                 LIVE_CONFIG.get(
-                    "SUPER_TREND_STRONG_DROP_5M_USA",
+                    "KAMA_STRONG_DROP_5M_USA",
                     0.70,
                 )
                 or 0.70
@@ -3577,7 +3884,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         strong_rise_5m = abs(
             float(
                 LIVE_CONFIG.get(
-                    "SUPER_TREND_STRONG_RISE_5M_USA",
+                    "KAMA_STRONG_RISE_5M_USA",
                     0.70,
                 )
                 or 0.70
@@ -3604,7 +3911,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             or 0.20
         )
 
-        st_gap_pct_min = 0.0
+        kama_gap_pct_min = 0.0
         strong_drop_5m = 0.0
         strong_rise_5m = 0.0
 
@@ -3613,7 +3920,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # =========================================================
     cooldown_sec = int(
         LIVE_CONFIG.get(
-            "SUPER_TREND_COOLDOWN_SEC",
+            "KAMA_COOLDOWN_SEC",
             1800,
         )
         or 1800
@@ -3625,14 +3932,14 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     #
     # 기본값: 300초(5분)
     # 필요하면 LIVE_CONFIG의
-    # SUPER_TREND_COOLDOWN_SEC_USA 값으로 조정한다.
+    # KAMA_COOLDOWN_SEC_USA 값으로 조정한다.
     # 단, 너무 짧은 값은 피하기 위해 최소 180초(3분)만 허용한다.
     if market_mode == "USA":
         cooldown_sec = max(
             180,
             int(
                 LIVE_CONFIG.get(
-                    "SUPER_TREND_COOLDOWN_SEC_USA",
+                    "KAMA_COOLDOWN_SEC_USA",
                     300,
                 )
                 or 300
@@ -3640,7 +3947,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
 
     # 현재 실제 적용되는 USA/KOR 쿨다운을 상태로 남긴다.
-    LIVE_CONFIG["SUPER_TREND_COOLDOWN_ACTIVE_SEC"] = cooldown_sec
+    LIVE_CONFIG["KAMA_COOLDOWN_ACTIVE_SEC"] = cooldown_sec
 
     last_flip_ts = float(
         LIVE_CONFIG.get(
@@ -3671,7 +3978,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # =========================================================
     # ★ USA FLIP FILTER
     #
-    # 기존에는 가격이 ST를 아주 조금만 넘고 5분 변화가 0 이상/이하이면
+    # 기존에는 가격이 KAMA를 아주 조금만 넘고 5분 변화가 0 이상/이하이면
     # st_flip_confirmed=True가 되어 MIN_FLIP을 사실상 우회했다.
     # 이 때문에 횡보장에서 BULLISH/BEARISH가 너무 자주 뒤집혔다.
     #
@@ -3692,7 +3999,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         market_mode == "USA"
         and raw_signal == "BEARISH"
         and curr_trend == -1
-        and gap_pct <= -max(st_gap_pct_min * 0.75, 0.15)
+        and gap_pct <= -max(kama_gap_pct_min * 0.75, 0.15)
         and change_5m <= -strong_drop_5m
     )
 
@@ -3700,7 +4007,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         market_mode == "USA"
         and raw_signal == "BULLISH"
         and curr_trend == 1
-        and gap_pct >= max(st_gap_pct_min * 0.75, 0.15)
+        and gap_pct >= max(kama_gap_pct_min * 0.75, 0.15)
         and change_5m >= strong_rise_5m
     )
 
@@ -3711,13 +4018,13 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             or (
                 raw_signal == "BEARISH"
                 and curr_trend == -1
-                and gap_pct <= -st_gap_pct_min
+                and gap_pct <= -kama_gap_pct_min
                 and not ma20_bull
             )
             or (
                 raw_signal == "BULLISH"
                 and curr_trend == 1
-                and gap_pct >= st_gap_pct_min
+                and gap_pct >= kama_gap_pct_min
                 and not ma20_bear
             )
         )
@@ -3747,16 +4054,16 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             # -----------------------------------------------------
             # ★ USA는 1봉 변화율로 전환을 판단하지 않는다.
             # 횡보장에서 0.01~0.10%의 작은 봉 때문에 방향이 뒤집히는
-            # 문제를 막기 위해 ST 이격률을 기준으로 한다.
+            # 문제를 막기 위해 KAMA 이격률을 기준으로 한다.
             # -----------------------------------------------------
             insufficient_gap = (
                 raw_signal != prev_signal
                 and not strong_bear_flip
                 and not strong_bull_flip
                 and (
-                    (raw_signal == "BEARISH" and gap_pct > -st_gap_pct_min)
+                    (raw_signal == "BEARISH" and gap_pct > -kama_gap_pct_min)
                     or
-                    (raw_signal == "BULLISH" and gap_pct < st_gap_pct_min)
+                    (raw_signal == "BULLISH" and gap_pct < kama_gap_pct_min)
                 )
             )
 
@@ -3775,8 +4082,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 raw_signal = prev_signal
 
                 why = (
-                    f"ST gap={gap_pct:+.3f}% "
-                    f"< {st_gap_pct_min:.2f}%"
+                    f"KAMA gap={gap_pct:+.3f}% "
+                    f"< {kama_gap_pct_min:.2f}%"
                     if insufficient_gap
                     else "MA20 반대방향"
                 )
@@ -3874,7 +4181,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # USA: 기존 6봉 유지
     #
     # 빠른 전환은 단순히 확인봉 숫자를 낮추는 것이 아니라
-    # ST 이격 + MA20 방향 + 5분 모멘텀이 함께 맞을 때만 허용한다.
+    # KAMA 이격 + MA20 방향 + 5분 모멘텀이 함께 맞을 때만 허용한다.
     # 마지막 1봉의 작은 흔들림 때문에 강한 반전을 놓치지 않도록
     # 동적 확인 조건에서는 1봉 변화율을 필수조건으로 사용하지 않는다.
     # =========================================================
@@ -3914,7 +4221,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         # KOR 일반장 동적 확인
         # ---------------------------------------------------------
         # 강한 반전 → 3봉
-        #   ST 이격 0.25% 이상
+        #   KAMA 이격 0.25% 이상
         #   MA20 거리 0.10% 이상 + MA20 방향 일치
         #   최근 5분 변화율 0.10% 이상
         strong_bull_confirm = (
@@ -3938,7 +4245,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
 
         # 명확한 반전 → 4봉
-        #   ST 이격 0.15% 이상
+        #   KAMA 이격 0.15% 이상
         #   MA20 거리 0.05% 이상 + MA20 방향 일치
         #   최근 5분 변화율 0.05% 이상
         clear_bull_confirm = (
@@ -4135,7 +4442,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # =========================================================
     post_guard_sec = int(
         LIVE_CONFIG.get(
-            "SUPER_TREND_POST_CONFIRM_GUARD_SEC",
+            "KAMA_POST_CONFIRM_GUARD_SEC",
             600,
         )
         or 600
@@ -4143,7 +4450,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     post_fail_gap = abs(
         float(
             LIVE_CONFIG.get(
-                "SUPER_TREND_POST_CONFIRM_FAIL_GAP_PCT",
+                "KAMA_POST_CONFIRM_FAIL_GAP_PCT",
                 0.15,
             )
             or 0.15
@@ -4152,7 +4459,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     post_fail_5m = abs(
         float(
             LIVE_CONFIG.get(
-                "SUPER_TREND_POST_CONFIRM_FAIL_5M",
+                "KAMA_POST_CONFIRM_FAIL_5M",
                 0.20,
             )
             or 0.20
@@ -4209,7 +4516,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
         final_reason = (
             f"🛡️ 확정직후 실패 보호: {failed_from} → {recovery_to} "
-            f"| STgap={gap_pct:+.3f}% "
+            f"| KAMAgap={gap_pct:+.3f}% "
             f"| 5분={change_5m:+.3f}% "
             f"| 직전 확정 후 {int(max(post_elapsed, 0))}초"
         )
@@ -4245,7 +4552,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             f"| pending={LIVE_CONFIG.get('PENDING_COUNT', 0)} "
             f"| need={base_required_count} "
             f"| bar={bar_key} "
-            f"| STgap={gap_pct:+.3f}% "
+            f"| KAMAgap={gap_pct:+.3f}% "
             f"| MA20d={LIVE_CONFIG.get('MA20_DIST_PCT')} "
             f"| earlyB={early_bearish} "
             f"| earlyBull={early_bullish} "
@@ -4261,11 +4568,14 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     LIVE_CONFIG[
         "CURRENT_RESOLVED_MARKET_TYPE"
-    ] = "SUPERTREND"
+    ] = "KAMA_ADX"
 
-    LIVE_CONFIG["SUPER_TREND_VALUE"] = (
-        st_val
-    )
+    LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
+    LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
+    LIVE_CONFIG["SUPER_TREND_GAP_PCT"] = gap_pct
+    LIVE_CONFIG["KAMA_VALUE"] = st_val
+    LIVE_CONFIG["KAMA_DIR"] = curr_trend
+    LIVE_CONFIG["KAMA_GAP_PCT"] = gap_pct
 
     LIVE_CONFIG["SUPER_TREND_DIR"] = (
         curr_trend
@@ -4273,7 +4583,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     LIVE_CONFIG["SUPER_TREND_GAP_PCT"] = gap_pct
     LIVE_CONFIG["SUPER_TREND_GAP_MIN_USA"] = (
-        st_gap_pct_min if market_mode == "USA" else 0.0
+        kama_gap_pct_min if market_mode == "USA" else 0.0
     )
 
     LIVE_CONFIG["LAST_PRICE"] = c_now
@@ -4311,19 +4621,19 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # LOG
     # =========================================================
     log_to_file(
-        f"🔍 [SUPERTREND] "
+        f"🔍 [KAMA_ADX] "
         f"이전={prev_signal}→{final_signal} "
         f"| 현재={c_now:.2f} "
-        f"| ST={st_val:.2f} "
+        f"| KAMA={st_val:.2f} "
         f"gap={st_gap:+.2f} "
         f"trend={curr_trend} | "
         f"1봉={change_1m:+.3f}% "
         f"| period={period} "
-        f"mult={multiplier:.1f} "
-        f"atr={atr_ratio:.2f} "
+        f"mult=N/A "
+        f"ADX={adx_now:.1f} "
         f"| EARLY={early_bearish} "
         f"| LateGuard={kor_late_guard} "
-        f"STgap%={gap_pct:+.3f} "
+        f"KAMAgap%={gap_pct:+.3f} "
         f"MA20d="
         f"{LIVE_CONFIG.get('MA20_DIST_PCT')} "
         f"| AUTO-SR "
@@ -4341,13 +4651,13 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # =========================================================
     return {
         "MARKET_STATE": (
-            f"SUPERTREND_{market_mode}"
+            f"KAMA_ADX_{market_mode}"
         ),
         "TREND_DIRECTION": final_signal,
         "REASON": final_reason,
         "SUPER_TREND_GAP_PCT": gap_pct,
         "SUPER_TREND_GAP_MIN_USA": (
-            st_gap_pct_min if market_mode == "USA" else 0.0
+            kama_gap_pct_min if market_mode == "USA" else 0.0
         ),
 
         "AUTO_SR_SUPPORT": auto_sr.get(
@@ -7576,6 +7886,20 @@ def data_thread():
             # 시세 수신 및 퀀트 분석
             fetch_mode = mode if mode in ("KOR", "USA") else "USA"
             df_lev = fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
+
+            # ★ USA RSI2는 SOXL/SOXS 양쪽의 5분 RSI2를 사용.
+            # SOXS는 30초 캐시하여 KIS 호출량을 억제한다.
+            if mode == "USA" and str(LIVE_CONFIG.get("USA_ENGINE_TYPE", "RSI2")).upper() == "RSI2":
+                global USA_RSI2_PAIR_DF, USA_RSI2_PAIR_TS
+                now_ts = time.time()
+                refresh_sec = float(LIVE_CONFIG.get("USA_RSI2_PAIR_REFRESH_SEC", 30) or 30)
+                if USA_RSI2_PAIR_DF is None or (now_ts - USA_RSI2_PAIR_TS) >= refresh_sec:
+                    try:
+                        USA_RSI2_PAIR_DF = fetch_market_dataframe(USA_INV, mode=fetch_mode)
+                        USA_RSI2_PAIR_TS = now_ts
+                    except Exception as e:
+                        log_to_file(f"⚠️ [USA RSI2] {USA_INV} 보조시세 갱신 실패: {e}")
+                LIVE_CONFIG["USA_RSI2_DF_INV"] = USA_RSI2_PAIR_DF
 
             if df_lev is None or df_lev.empty or len(df_lev) < 2:
                 n = 0 if df_lev is None or df_lev.empty else len(df_lev)

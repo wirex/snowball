@@ -1,0 +1,98 @@
+{
+  "oos_compound_final_asset": 6332069.756231314,
+  "oos_compound_return_pct": -36.679302437686864,
+  "positive_oos_windows": 0,
+  "negative_oos_windows": 3,
+  "mean_oos_return_pct": -13.611434892528587,
+  "median_oos_return_pct": -15.800991093383265,
+  "total_oos_trades": 40,
+  "parameter_values_by_window": {
+    "kama_period": {
+      "values": [
+        12,
+        12,
+        15
+      ],
+      "unique": [
+        12,
+        15
+      ]
+    },
+    "adx_period": {
+      "values": [
+        18,
+        12,
+        14
+      ],
+      "unique": [
+        12,
+        14,
+        18
+      ]
+    },
+    "adx_threshold": {
+      "values": [
+        25.0,
+        40.0,
+        40.0
+      ],
+      "unique": [
+        25.0,
+        40.0
+      ]
+    },
+    "ma20_margin_pct": {
+      "values": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "unique": [
+        0.0
+      ]
+    },
+    "ma20_slope_pct": {
+      "values": [
+        0.05,
+        0.05,
+        0.0
+      ],
+      "unique": [
+        0.0,
+        0.05
+      ]
+    },
+    "mom5_pct": {
+      "values": [
+        0.0,
+        0.0,
+        0.2
+      ],
+      "unique": [
+        0.0,
+        0.2
+      ]
+    },
+    "confirm": {
+      "values": [
+        7,
+        5,
+        7
+      ],
+      "unique": [
+        5,
+        7
+      ]
+    },
+    "cooldown": {
+      "values": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "unique": [
+        0.0
+      ]
+    }
+  }
+}
