@@ -5,12 +5,13 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "09.16.10-KAMA_ADX_USA20_14_22-init deep search"
+VERSION = "09.17.08-MARKET_CLOSE_ONCE_GSHEET_PROTECT"
 
 # ==============================================================================
 # 1. Imports
 # ==============================================================================
 import os
+import math
 import sys
 import time
 import json
@@ -147,7 +148,8 @@ LIVE_CONFIG = {
     "USA_RSI2_ATR_LENGTH": 10,
     "USA_RSI2_STOP_ATR": 2.0,
     "USA_RSI2_MAX_HOLD_MIN": 30,
-    "USA_RSI2_CONFIRM": 1,
+    "USA_RSI2_CONFIRM": 2,              # ★ USA RSI2: 반대방향 전환은 서로 다른 완료 5분봉 2개 확인
+    "USA_RSI2_BLOCK_HELD_SIDE_BOUNCE": True,  # ★ 보유방향 반대쪽 단순 RSI 반등/하락은 즉시 뒤집지 않음
     "USA_RSI2_PAIR_REFRESH_SEC": 30,
     "SUPER_TREND_PERIOD": 10,
     # ★ KAMA + ADX 주 엔진
@@ -168,8 +170,8 @@ LIVE_CONFIG = {
     "SUPER_TREND_ATR_LOOKBACK": 20,
     "SIGNAL_CONFIRM_COUNT": 2,         # Supertrend: 서로 다른 1분봉 확인
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
-    "SUPER_TREND_MIN_FLIP_KOR": 0.20,  # 국장: 전환 방향과 같은 쪽 움직임만
-    "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.25,  # 국장 시초 09:00~09:20
+    "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
+    "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "ST_HUG_PCT": 0.35,                # 국장 ST 밀착
     "ST_HUG_PCT_USA": 0.50,            # 미장 ST 밀착(SOXL 변동 큼)
     "SIGNAL_CONFIRM_USA": 3,           # 미장 확인 봉수
@@ -179,8 +181,8 @@ LIVE_CONFIG = {
     "MA20_SLOPE_MARGIN_PCT_USA": 0.25, # 미장 MA20 기울기
     "MA20_PEAK_DROP_PCT_USA": 1.20,    # 미장 고점 대비
     "MA20_EARLY_5M_USA": 0.50,         # 미장 MA20 선행에 필요한 5분 하락
-    "SIGNAL_CONFIRM_KOR_OPEN": 3,      # 국장 시초 확인 봉수
-    "OPEN_QUIET_MINUTES": 10,          # 국장·미장 장초반 자동매매 금지(분)
+    "SIGNAL_CONFIRM_KOR_OPEN": 3,      # 국장 시초 확인 봉수 (시간 가드와 별개)
+    "OPEN_QUIET_MINUTES": 10,          # 미장 장초반 자동매매 금지(분) / 국장 미사용
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
     "EARLY_BEARISH_ENABLED": True,
     "EARLY_BEARISH_DROP_1M": 0.22,      # 1분 하락폭(%)
@@ -195,8 +197,6 @@ LIVE_CONFIG = {
     "MA20_PRICE_MARGIN_PCT": 0.20,      # 국장 가격이 MA20에서 이 % 이상 벌어져야
     "MA20_SLOPE_MARGIN_PCT": 0.12,      # 국장 5봉 MA20 기울기
     "MA20_PEAK_DROP_PCT": 0.80,         # 국장 당일 고점 대비 (오후 눌림 오인 방지)
-    "SCALPER_CONFIRM_COUNT": 2,        # 국장 스캘퍼: 서로 다른 1분봉 확인 횟수
-    "SCALPER_5M_ESCAPE_BARS": 2,       # 5분 수익률이 N봉 연속 음수/양수면 탈출
     "SWITCH_UP_PERCENT": 0.30,
     "RAPID_RISE_PERCENT": 0.30,
     "RAPID_DROP_PERCENT": 0.30,
@@ -213,6 +213,11 @@ LIVE_CONFIG = {
     "AUTO_SR_TOLERANCE_PCT": 0.0006,
     "AUTO_SR_BREAK_PCT": 0.08,
     "AUTO_SR_BLOCK_PCT": 0.12,
+    # ★ KOR CLEAR 전환 필터: 약한 4봉 반전을 줄이기 위해 KAMA 이격을 0.18%로 상향
+    # STRONG(3봉)은 기존 조건을 그대로 유지한다.
+    "KOR_CLEAR_FLIP_GAP_PCT": 0.18,
+    "KOR_CLEAR_FLIP_MA20_PCT": 0.05,
+    "KOR_CLEAR_FLIP_5M_PCT": 0.05,
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
     "OBSERVATION_MODE": True,          # 전역 OBSERVATION_MODE 와 동기화
@@ -237,6 +242,14 @@ MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
 EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
 _LAST_MODE_KEEPALIVE_LOG = {}
 _LAST_EVENT_KEEPALIVE_LOG = {}
+
+# TRADING SUMMARY(P열) 중복 기록 방지
+# 같은 컬럼 + 완전히 동일한 메시지가 짧은 시간 안에 여러 스레드에서 들어오면
+# 최초 1회만 시트에 기록합니다. (파일 로그/텔레그램/실제 매매 로직에는 영향 없음)
+SHEET_LOG_DEDUP = {}
+SHEET_LOG_DEDUP_TTL_SEC = 60.0
+SHEET_LOG_DEDUP_LOCK = threading.Lock()
+SHEET_LOG_INSERT_LOCK = threading.Lock()
 
 
 # ==============================================================================
@@ -310,10 +323,10 @@ def is_session_open_quiet(mode=None) -> bool:
     minutes = max(0, min(minutes, 30))
     if minutes <= 0:
         return False
+    # KOR: 시초 시간 가드를 사용하지 않는다.
+    #       KAMA/ADX 엔진의 최소 데이터(22봉) 확보 조건이 실제 첫 판정을 제한한다.
     if mode == "KOR":
-        now = datetime.now()
-        start = now.replace(hour=9, minute=0, second=0, microsecond=0)
-        return start <= now < start + timedelta(minutes=minutes)
+        return False
     if mode == "USA":
         now = datetime.now(ZoneInfo("America/New_York"))
         start = now.replace(hour=9, minute=30, second=0, microsecond=0)
@@ -564,6 +577,10 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["ST_FLIP_TS"] = 0.0
     LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
     LIVE_CONFIG["_LAST_FLAT_FILL"] = None
+    # ★ 장마감 상태는 거래일마다 반드시 새로 시작
+    LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+    LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
+    LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
     LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{_session_date(mode)}"
     try:
         save_engine_state()
@@ -889,8 +906,20 @@ def sync_sheet_settings():
         socket.setdefaulttimeout(default_timeout)
 
 
-def log_to_sheet_col(col, trade_log_text):
-    """구글 시트 TRADING 탭 비동기 로그 기록"""
+def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
+    """
+    구글 시트 TRADING 탭 비동기 로그 기록.
+
+    [중요]
+    동일한 SUMMARY(P열) 내용이 짧은 시간 안에 여러 번 호출되어도
+    실제 시트에는 최초 1건만 기록합니다.
+
+    - 중복 기준: 같은 대상 컬럼 + 완전히 동일한 메시지
+    - 기본 중복 억제 시간: 60초
+    - 파일 로그/텔레그램/주문 로직에는 영향을 주지 않음
+    - Google Sheet 쓰기는 직렬화하여 동시 insert 충돌도 방지
+    """
+    now_ts = time.time()
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     try:
@@ -905,39 +934,98 @@ def log_to_sheet_col(col, trade_log_text):
     except Exception:
         c_idx = 1
 
-    def _worker(time_stamp, target_col_idx, log_msg):
+    log_msg = str(trade_log_text or "")
+    if not log_msg.strip():
+        return False
+
+    try:
+        ttl = float(
+            SHEET_LOG_DEDUP_TTL_SEC if dedup_sec is None else dedup_sec
+        )
+    except (TypeError, ValueError):
+        ttl = 60.0
+    ttl = max(0.0, ttl)
+
+    # --------------------------------------------------------------
+    # 중복 제거는 스레드를 만들기 전에 예약해야 합니다.
+    # 그래야 거의 동시에 2~3회 호출되어도 모두 insert되지 않습니다.
+    # --------------------------------------------------------------
+    dedup_key = (c_idx, log_msg)
+    if ttl > 0:
+        with SHEET_LOG_DEDUP_LOCK:
+            # 오래된 키 정리
+            stale_keys = [
+                key for key, ts in SHEET_LOG_DEDUP.items()
+                if (now_ts - ts) >= ttl
+            ]
+            for key in stale_keys:
+                SHEET_LOG_DEDUP.pop(key, None)
+
+            last_ts = SHEET_LOG_DEDUP.get(dedup_key)
+            if last_ts is not None and (now_ts - last_ts) < ttl:
+                log_to_file(
+                    f"ℹ️ [TRADING_SHEET] 동일 로그 중복 스킵 "
+                    f"({c_idx}열, {now_ts - last_ts:.1f}s)"
+                )
+                return False
+
+            # 실제 worker가 실행되기 전에 먼저 점유
+            SHEET_LOG_DEDUP[dedup_key] = now_ts
+
+    def _worker(time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl):
+        inserted = False
         try:
             client = get_gspread_client()
             if not client:
                 return
 
             sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
-            existing_row_2 = sheet.row_values(2) or []
-            max_len = max(target_col_idx, len(existing_row_2), 16)
-            new_row_data = [""] * max_len
 
-            for idx, val in enumerate(existing_row_2):
-                new_row_data[idx] = val
+            # 여러 비동기 로그가 동시에 들어와도 insert 순서를 보호
+            with SHEET_LOG_INSERT_LOCK:
+                existing_row_2 = sheet.row_values(2) or []
+                max_len = max(target_col_idx, len(existing_row_2), 16)
+                new_row_data = [""] * max_len
 
-            new_row_data[0] = str(time_stamp)
-            new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
-            new_row_data[3] = LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2)
-            new_row_data[7] = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0)
-            new_row_data[8] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
-            new_row_data[9] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
-            new_row_data[10] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
-            new_row_data[11] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
-            new_row_data[12] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
-            new_row_data[13] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
-            new_row_data[14] = ""
-            new_row_data[target_col_idx - 1] = str(log_msg)
+                for idx, val in enumerate(existing_row_2):
+                    new_row_data[idx] = val
 
-            sheet.insert_row(new_row_data, 2, value_input_option="USER_ENTERED")
+                new_row_data[0] = str(time_stamp)
+                new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+                new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
+                new_row_data[3] = LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2)
+                new_row_data[7] = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0)
+                new_row_data[8] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
+                new_row_data[9] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
+                new_row_data[10] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
+                new_row_data[11] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
+                new_row_data[12] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
+                new_row_data[13] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
+                new_row_data[14] = ""
+                new_row_data[target_col_idx - 1] = str(log_msg)
+
+                sheet.insert_row(
+                    new_row_data,
+                    2,
+                    value_input_option="USER_ENTERED",
+                )
+                inserted = True
+
         except Exception as err:
             log_to_file(f"❌ [TRADING_SHEET] TRADING 탭 저장 에러: {err}")
+        finally:
+            # Google Sheet 기록 자체가 실패했다면 dedup 예약을 해제하여
+            # 다음 호출에서 정상적으로 재시도할 수 있게 합니다.
+            if (not inserted) and dedup_ttl > 0:
+                with SHEET_LOG_DEDUP_LOCK:
+                    if SHEET_LOG_DEDUP.get(reserved_key) == now_ts:
+                        SHEET_LOG_DEDUP.pop(reserved_key, None)
 
-    threading.Thread(target=_worker, args=(now_str, c_idx, trade_log_text), daemon=True).start()
+    threading.Thread(
+        target=_worker,
+        args=(now_str, c_idx, log_msg, dedup_key, ttl),
+        daemon=True,
+    ).start()
     return True
 
 
@@ -2163,10 +2251,7 @@ def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def resolve_engine_type(market_mode: str) -> str:
-    """국장·미장 모두 KAMA+ADX가 기본. SCALPER만 백업 엔진으로 허용."""
-    forced = str(LIVE_CONFIG.get("ENGINE_TYPE", "KAMA_ADX")).strip().upper()
-    if forced == "SCALPER":
-        return "SCALPER"
+    """국장 주 엔진은 KAMA+ADX로 고정."""
     return "KAMA_ADX"
 
 
@@ -2650,10 +2735,26 @@ def calculate_kama_adx(df: pd.DataFrame, kama_period: int = 15,
             continue
         bull = (close.iloc[i] > kama.iloc[i]) and (plus_di.iloc[i] > minus_di.iloc[i]) and (adx.iloc[i] >= adx_threshold)
         bear = (close.iloc[i] < kama.iloc[i]) and (minus_di.iloc[i] > plus_di.iloc[i]) and (adx.iloc[i] >= adx_threshold)
+
         if bull:
             state = 1
         elif bear:
             state = -1
+        else:
+            # ★ 핵심 수정: 기존 방향을 무조건 고정하지 않는다.
+            # 이전에는 한 번 BULLISH가 되면 현재 가격이 KAMA 아래로 내려가도
+            # -DI가 +DI를 넘을 때까지 BULLISH가 계속 유지되는 문제가 있었다.
+            # 그 결과 차트상 가격은 하락인데 엔진은 BULLISH로 남는 역방향 신호가 발생했다.
+            #
+            # 현재는 가격이 KAMA의 반대편으로 넘어간 경우 기존 방향을 해제한다.
+            # 같은 쪽에 머무는 동안에는 기존 방향을 유지한다.
+            if state == 1 and close.iloc[i] >= kama.iloc[i]:
+                state = 1
+            elif state == -1 and close.iloc[i] <= kama.iloc[i]:
+                state = -1
+            else:
+                state = 0
+
         direction.iloc[i] = state
 
     return kama, direction, adx, plus_di, minus_di
@@ -2681,6 +2782,8 @@ def calculate_usa_rsi2_signal(df_lev: pd.DataFrame,
       - 완료된 5분봉 RSI(2)
       - SOXL: RSI <= oversold 후 상승 전환 -> BULLISH
       - SOXS: RSI >= overbought 후 하락 전환 -> BEARISH
+      - 이미 BEARISH일 때 SOXL 단순 과매도반등, 이미 BULLISH일 때 SOXS 단순 과매수하락은
+        반대 포지션 스위칭에 사용하지 않음(왕복 스위칭 방지)
       - signal은 현재 완료봉에서 판단
       - 실제 주문은 기존 main loop의 신호 전환 처리로 다음 주문 사이클에서 수행
       - RSI가 exit 구간으로 복귀하면 NEUTRAL을 반환하여 포지션 방향 전환 후보를 해제
@@ -2735,8 +2838,24 @@ def calculate_usa_rsi2_signal(df_lev: pd.DataFrame,
 
     # 5분봉 집계용 시간축. 시간 컬럼이 있으면 사용하고, 없으면 인덱스로 진행.
     if lev_time_col:
-        t = work[lev_time_col].astype(str).copy()
-        parsed = pd.to_datetime(t, errors="coerce")
+        t = work[lev_time_col].astype(str).copy().str.strip()
+        # KIS stck_cntg_hour는 HHMMSS 형태가 많고, timestamp/datetime은
+        # 일반 datetime 문자열일 수 있으므로 형식을 먼저 판별한다.
+        if t.str.fullmatch(r"\d{6}").mean() >= 0.8:
+            parsed = pd.to_datetime(t, format="%H%M%S", errors="coerce")
+            # 날짜가 없는 HHMMSS는 오늘 날짜를 붙인다.
+            if parsed.notna().any():
+                today = pd.Timestamp.now().normalize()
+                parsed = pd.Series(
+                    [
+                        (today + pd.Timedelta(hours=x.hour, minutes=x.minute, seconds=x.second))
+                        if pd.notna(x) else pd.NaT
+                        for x in parsed
+                    ],
+                    index=t.index,
+                )
+        else:
+            parsed = pd.to_datetime(t, format="mixed", errors="coerce")
         if parsed.notna().sum() >= len(work) * 0.8:
             work2 = pd.DataFrame({"close": close.values, "rsi": rsi_series.values}, index=parsed)
             work2 = work2[~work2.index.isna()].sort_index()
@@ -2772,7 +2891,21 @@ def calculate_usa_rsi2_signal(df_lev: pd.DataFrame,
         if iw is not None and len(iw) >= max(length + 3, 12):
             ic = pd.to_numeric(iw[inv_close_col], errors="coerce")
             if lev_time_col and lev_time_col in iw.columns:
-                ip = pd.to_datetime(iw[lev_time_col].astype(str), errors="coerce")
+                it = iw[lev_time_col].astype(str).str.strip()
+                if it.str.fullmatch(r"\d{6}").mean() >= 0.8:
+                    ip = pd.to_datetime(it, format="%H%M%S", errors="coerce")
+                    if ip.notna().any():
+                        today = pd.Timestamp.now().normalize()
+                        ip = pd.Series(
+                            [
+                                (today + pd.Timedelta(hours=x.hour, minutes=x.minute, seconds=x.second))
+                                if pd.notna(x) else pd.NaT
+                                for x in ip
+                            ],
+                            index=it.index,
+                        )
+                else:
+                    ip = pd.to_datetime(it, format="mixed", errors="coerce")
                 if ip.notna().sum() >= len(iw) * 0.8:
                     ic5 = pd.DataFrame({"close": ic.values}, index=ip)
                     ic5 = ic5[~ic5.index.isna()].sort_index()["close"].resample("5min", origin="start_day", offset="30min", label="right", closed="right").last().dropna()
@@ -2785,35 +2918,140 @@ def calculate_usa_rsi2_signal(df_lev: pd.DataFrame,
             if len(ir) >= 2 and pd.notna(ir.iloc[-1]) and pd.notna(ir.iloc[-2]):
                 inv_curr, inv_prev = float(ir.iloc[-1]), float(ir.iloc[-2])
 
-    direction = "NEUTRAL"
     reason = f"RSI2={curr:.1f}/{prev:.1f}" if np.isfinite(curr) and np.isfinite(prev) else "RSI2 미확정"
 
-    # Backtest 방식에 맞춘 '극단 + 반전' 진입.
+    # ------------------------------------------------------------------
+    # RAW SIGNAL: 현재 완료 5분봉의 극단 + 반전
+    # ------------------------------------------------------------------
+    raw_direction = "NEUTRAL"
+    raw_reason = reason
+    raw_source = None
+
     if np.isfinite(curr) and np.isfinite(prev):
         if curr <= oversold and curr > prev:
-            direction = "BULLISH"
-            reason += f" | SOXL 과매도반등 <= {oversold:g}"
+            raw_direction = "BULLISH"
+            raw_source = "SOXL_BOUNCE"
+            raw_reason += f" | SOXL 과매도반등 <= {oversold:g}"
         elif curr >= overbought and curr < prev:
-            direction = "BEARISH"
-            reason += f" | SOXL 과매수하락 >= {overbought:g}"
+            raw_direction = "BEARISH"
+            raw_source = "SOXL_DROP"
+            raw_reason += f" | SOXL 과매수하락 >= {overbought:g}"
         elif np.isfinite(inv_curr) and np.isfinite(inv_prev):
             if inv_curr >= overbought and inv_curr < inv_prev:
-                direction = "BEARISH"
-                reason += f" | SOXS RSI2 과매수하락 >= {overbought:g}"
+                raw_direction = "BEARISH"
+                raw_source = "SOXS_DROP"
+                raw_reason += f" | SOXS RSI2 과매수하락 >= {overbought:g}"
             elif inv_curr <= oversold and inv_curr > inv_prev:
-                direction = "BULLISH"
-                reason += f" | SOXS RSI2 과매도반등 <= {oversold:g}"
+                raw_direction = "BULLISH"
+                raw_source = "SOXS_BOUNCE"
+                raw_reason += f" | SOXS RSI2 과매도반등 <= {oversold:g}"
 
-    # 포지션 유지/중립 처리. 진입 신호가 사라진다고 즉시 NEUTRAL로 지워버리면
-    # 기존 메인 루프가 매 반복마다 전환을 만들 수 있으므로 현재 방향을 유지하되,
-    # 명확한 평균회귀 완료 시에만 NEUTRAL로 둔다.
-    if direction == "NEUTRAL":
-        if state == "BULLISH" and np.isfinite(curr) and curr >= exit_rsi:
-            reason += f" | 평균회귀 완료 RSI>={exit_rsi:g}"
-        elif state == "BEARISH" and np.isfinite(curr) and curr <= (100.0 - exit_rsi):
-            reason += f" | 평균회귀 완료 RSI<={100.0-exit_rsi:g}"
+    # ------------------------------------------------------------------
+    # ★ USA RSI2 보유방향 반대쪽 '단순 반등'은 스위칭 후보에서 제외
+    #   - BEARISH 보유 중 SOXL 과매도반등은 '하락 추세 반등'으로 취급
+    #   - BULLISH 보유 중 SOXS 과매수하락은 '상승 추세 되돌림'으로 취급
+    #   - 따라서 이런 신호만으로 BULLISH <-> BEARISH를 왕복하지 않음
+    #   - 반대 방향을 실제로 뒤집을 때는 반대쪽 자산의 극단 신호
+    #     (SOXS 과매도반등 / SOXL 과매수하락)에 대해서만 기존 2봉 확인 적용
+    # ------------------------------------------------------------------
+    block_held_side_bounce = bool(
+        LIVE_CONFIG.get("USA_RSI2_BLOCK_HELD_SIDE_BOUNCE", True)
+    )
+    blocked_bounce = (
+        block_held_side_bounce
+        and ((state == "BEARISH" and raw_source == "SOXL_BOUNCE")
+             or (state == "BULLISH" and raw_source == "SOXS_DROP"))
+    )
+
+    if blocked_bounce:
+        hold_source = "SOXL 과매도반등" if raw_source == "SOXL_BOUNCE" else "SOXS 과매수하락"
+        raw_direction = "NEUTRAL"
+        raw_reason += f" | 보유방향 반대 단순신호 차단({hold_source})"
+        raw_source = "BLOCKED_HELD_SIDE_BOUNCE"
+
+    # ------------------------------------------------------------------
+    # ★ USA RSI2 과민반응 방지
+    #   - 같은 5분봉 반복 호출은 1회로만 인정
+    #   - 서로 다른 완료 5분봉 2개에서 후보가 유지될 때 확정
+    #   - 보유방향 반대 단순신호는 위에서 차단
+    #   - 별도의 시간 쿨다운은 사용하지 않음
+    # ------------------------------------------------------------------
+    confirm_bars = max(2, int(LIVE_CONFIG.get("USA_RSI2_CONFIRM", 2) or 2))
+
+    try:
+        current_bar_key = str(rsi5.index[-1])
+    except Exception:
+        current_bar_key = str(len(rsi5))
+
+    state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
+    candidate = LIVE_CONFIG.get("_USA_RSI2_CANDIDATE")
+    candidate_bar = LIVE_CONFIG.get("_USA_RSI2_CANDIDATE_BAR")
+    candidate_count = int(LIVE_CONFIG.get("_USA_RSI2_CANDIDATE_COUNT", 0) or 0)
+    now_ts = time.time()
+
+    direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+
+    if raw_direction in ("BULLISH", "BEARISH"):
+        # ------------------------------------------------------------------
+        # 같은 방향 신호는 즉시 유지/반영.
+        # 실제 포지션을 뒤집는 "반대방향 전환"만 2개의 서로 다른
+        # 완료 5분봉에서 연속 확인되어야 확정한다.
+        # ------------------------------------------------------------------
+        if state in ("BULLISH", "BEARISH") and raw_direction == state:
+            direction = state
+            candidate = None
+            candidate_bar = None
+            candidate_count = 0
+            LIVE_CONFIG["_USA_RSI2_CANDIDATE"] = None
+            LIVE_CONFIG["_USA_RSI2_CANDIDATE_BAR"] = None
+            LIVE_CONFIG["_USA_RSI2_CANDIDATE_COUNT"] = 0
+            reason = f"{raw_reason} | 현재방향 유지"
+
         else:
-            direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+            # NEUTRAL에서 새 방향을 잡는 경우와 기존 방향의 반대 전환은
+            # 모두 2개의 서로 다른 완료 5분봉으로 확인한다.
+            if candidate != raw_direction:
+                candidate = raw_direction
+                candidate_bar = current_bar_key
+                candidate_count = 1
+            elif candidate_bar != current_bar_key:
+                candidate_bar = current_bar_key
+                candidate_count += 1
+
+            LIVE_CONFIG["_USA_RSI2_CANDIDATE"] = candidate
+            LIVE_CONFIG["_USA_RSI2_CANDIDATE_BAR"] = candidate_bar
+            LIVE_CONFIG["_USA_RSI2_CANDIDATE_COUNT"] = candidate_count
+
+            if candidate_count >= confirm_bars:
+                direction = raw_direction
+                if state in ("BULLISH", "BEARISH") and raw_direction != state:
+                    reason = f"{raw_reason} | 반대전환 {confirm_bars}개 완료 5분봉 확인"
+                else:
+                    reason = f"{raw_reason} | RSI2 {confirm_bars}개 완료 5분봉 확인"
+            else:
+                direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+                reason = f"{raw_reason} | 반대전환 후보 {candidate_count}/{confirm_bars}봉" if state in ("BULLISH", "BEARISH") and raw_direction != state else f"{raw_reason} | RSI2 후보 {candidate_count}/{confirm_bars}봉"
+    else:
+        # RAW 신호가 없어도 기존 방향은 유지한다.
+        # 단, 명확한 평균회귀 완료에서만 NEUTRAL.
+        if state == "BULLISH" and np.isfinite(curr) and curr >= exit_rsi:
+            direction = "NEUTRAL"
+            reason += f" | 평균회귀 완료 RSI>={exit_rsi:g}"
+            candidate = None
+            candidate_bar = None
+            candidate_count = 0
+        elif state == "BEARISH" and np.isfinite(curr) and curr <= (100.0 - exit_rsi):
+            direction = "NEUTRAL"
+            reason += f" | 평균회귀 완료 RSI<={100.0-exit_rsi:g}"
+            candidate = None
+            candidate_bar = None
+            candidate_count = 0
+
+    # 확정 전환 시각 기록 + 후보 초기화
+    if direction in ("BULLISH", "BEARISH") and direction != state:
+        LIVE_CONFIG["_USA_RSI2_CANDIDATE"] = None
+        LIVE_CONFIG["_USA_RSI2_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_USA_RSI2_CANDIDATE_COUNT"] = 0
 
     LIVE_CONFIG["RSI2_VALUE_USA"] = curr if np.isfinite(curr) else None
     LIVE_CONFIG["RSI2_PREV_USA"] = prev if np.isfinite(prev) else None
@@ -2841,8 +3079,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     BULLISH = 레버리지 / BEARISH = 인버스 / NEUTRAL = 유지
 
     ENGINE_TYPE:
-      - "KAMA_ADX" (기본) → 이 엔진
-      - "SCALPER" → 기존 스캘퍼 엔진
+      - "KAMA_ADX" → 기본 엔진
     """
     engine_type = resolve_engine_type(
         LIVE_CONFIG.get("CURRENT_MODE", "KOR")
@@ -2878,33 +3115,6 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "REASON": "⚠️ 종가 컬럼 없음",
         }
 
-    closes = pd.to_numeric(
-        df[price_col],
-        errors="coerce",
-    ).dropna()
-
-    period = int(LIVE_CONFIG.get("KAMA_PERIOD", 15) or 15)
-    adx_period = int(LIVE_CONFIG.get("ADX_PERIOD", 14) or 14)
-    adx_threshold = float(LIVE_CONFIG.get("ADX_THRESHOLD", 20.0) or 20.0)
-    if "CURRENT_MODE" in LIVE_CONFIG and str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip() == "USA":
-        period = int(LIVE_CONFIG.get("KAMA_PERIOD_USA", period) or period)
-        adx_period = int(LIVE_CONFIG.get("ADX_PERIOD_USA", adx_period) or adx_period)
-        adx_threshold = float(LIVE_CONFIG.get("ADX_THRESHOLD_USA", adx_threshold) or adx_threshold)
-
-    if len(closes) < max(period + 2, adx_period + 2):
-        return {
-            "MARKET_STATE": "KAMA_ADX",
-            "TREND_DIRECTION": LIVE_CONFIG.get(
-                "TREND_DIRECTION",
-                "NEUTRAL",
-            ),
-            "REASON": (
-                f"⚠️ KAMA+ADX 데이터 부족 "
-                f"(필요: {period + 2}봉, 현재: "
-                f"{len(closes)}봉)"
-            ),
-        }
-
     # =========================================================
     # ★ 시장 모드
     # =========================================================
@@ -2915,9 +3125,48 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
     ).upper().strip()
 
-    # ★ USA 전용 RSI2 엔진: KOR의 KAMA+ADX 로직은 그대로 유지
+    # =========================================================
+    # ★ USA 전용 RSI2 엔진은 KAMA+ADX 데이터 조건을 타지 않음
+    #
+    # 이전 구조에서는 여기보다 앞에서 KAMA20 + ADX14의 최소 22봉을
+    # 먼저 검사했기 때문에, 미국장 시작 후 22개 1분봉이 쌓일 때까지
+    # RSI2 엔진 자체가 실행되지 않았다.
+    # USA는 RSI2 전용이므로 KAMA/ADX 준비 상태와 완전히 분리한다.
+    # =========================================================
     if market_mode == "USA" and str(LIVE_CONFIG.get("USA_ENGINE_TYPE", "RSI2")).upper() == "RSI2":
-        return calculate_usa_rsi2_signal(df, LIVE_CONFIG.get("USA_RSI2_DF_INV"))
+        return calculate_usa_rsi2_signal(
+            df,
+            LIVE_CONFIG.get("USA_RSI2_DF_INV"),
+        )
+
+    # =========================================================
+    # ★ KOR KAMA + ADX 엔진 준비
+    # =========================================================
+    closes = pd.to_numeric(
+        df[price_col],
+        errors="coerce",
+    ).dropna()
+
+    period = int(LIVE_CONFIG.get("KAMA_PERIOD", 15) or 15)
+    adx_period = int(LIVE_CONFIG.get("ADX_PERIOD", 14) or 14)
+    adx_threshold = float(LIVE_CONFIG.get("ADX_THRESHOLD", 20.0) or 20.0)
+
+    # ★ KOR 첫 신호 준비봉을 22봉으로 고정
+    # KAMA/ADX 계산에 필요한 최소봉보다 여유 있게 확보한 뒤 첫 자동매매를 시작한다.
+    kor_min_bars = max(22, period + 2, adx_period + 2)
+
+    if len(closes) < kor_min_bars:
+        return {
+            "MARKET_STATE": "KAMA_ADX",
+            "TREND_DIRECTION": LIVE_CONFIG.get(
+                "TREND_DIRECTION",
+                "NEUTRAL",
+            ),
+            "REASON": (
+                f"⚠️ KAMA+ADX 데이터 부족 "
+                f"(필요: {kor_min_bars}봉, 현재: {len(closes)}봉)"
+            ),
+        }
 
     # =========================================================
     # ★ 시장별 실제 시간대 사용
@@ -2936,6 +3185,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     # =========================================================
     # 시초 관망
+    # KOR: 시간 기반 가드 없음. 22봉 준비 조건 이후 바로 판정 가능.
+    # USA: RSI2 전용이므로 여기까지 오지 않음.
     # =========================================================
     if is_session_open_quiet(market_mode):
         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
@@ -3595,7 +3846,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         raw_signal = "BEARISH"
 
     else:
-        raw_signal = prev_signal
+        # ★ KAMA 반대편에 있는 경우 이전 방향을 그대로 재사용하지 않는다.
+        # ADX/DI가 아직 확정 조건을 만들지 못한 구간은 NORMAL 6봉 확인으로 보낸다.
+        # 방향 자체는 현재 가격이 KAMA 위/아래 어느 쪽인지에 맞춘다.
+        if c_now > st_val:
+            raw_signal = "BULLISH"
+        elif c_now < st_val:
+            raw_signal = "BEARISH"
+        else:
+            raw_signal = prev_signal
 
     if early_bearish:
         raw_signal = "BEARISH"
@@ -3638,9 +3897,18 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 f"1봉={change_1m:+.3f}%"
             )
 
-        else:
+        elif curr_trend == -1:
             raw_reason = (
                 f"🛡️ [KAMA 하락유지] "
+                f"KAMA={st_val:.2f} "
+                f"gap={st_gap:+.2f} "
+                f"1봉={change_1m:+.3f}%"
+            )
+
+        else:
+            side_label = "위" if c_now > st_val else "아래" if c_now < st_val else "동일"
+            raw_reason = (
+                f"⏳ [KAMA 대기] 가격이 KAMA {side_label} "
                 f"KAMA={st_val:.2f} "
                 f"gap={st_gap:+.2f} "
                 f"1봉={change_1m:+.3f}%"
@@ -3735,6 +4003,13 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             and change_from_open < 0.30
             and change_5m < 0.15
             and c_now < session_high * 0.998
+            # ★ 이미 진행 중인 BULLISH 확인 후보는 AUTO-SR로 취소하지 않는다.
+            # 확인봉 수는 실제 KAMA 방향이 유지되는 동안 계속 누적한다.
+            and not (
+                market_mode == "KOR"
+                and LIVE_CONFIG.get("PENDING_SIGNAL") == "BULLISH"
+                and int(LIVE_CONFIG.get("PENDING_COUNT", 0) or 0) > 0
+            )
         ):
             raw_signal = prev_signal
 
@@ -3771,6 +4046,12 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             and not auto_sr.get(
                 "support_break",
                 False,
+            )
+            # ★ 이미 진행 중인 BEARISH 확인 후보는 AUTO-SR로 취소하지 않는다.
+            and not (
+                market_mode == "KOR"
+                and LIVE_CONFIG.get("PENDING_SIGNAL") == "BEARISH"
+                and int(LIVE_CONFIG.get("PENDING_COUNT", 0) or 0) > 0
             )
         ):
             raw_signal = prev_signal
@@ -4117,23 +4398,17 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
         else:
             # -----------------------------------------------------
-            # KOR 기존 MIN FLIP / COOLDOWN 동작 유지
+            # KOR 전환 필터
+            # -----------------------------------------------------
+            # ★ 1봉 최소변화율(min_flip)로 후보를 취소하지 않는다.
+            # KAMA 방향 + ADX는 이미 확보되어 있고, 실제 전환 여부는
+            # 아래 3/4/6개 완료봉 확인으로 결정한다.
+            #
+            # 따라서 예:
+            #   BEARISH → BULLISH 후보가 잡힌 뒤
+            #   마지막 1분이 +0.03%라고 해서 후보를 삭제하지 않는다.
             # -----------------------------------------------------
             if (
-                raw_signal != prev_signal
-                and not early_bearish
-                and not st_flip_confirmed
-                and abs(change_1m) < min_flip
-            ):
-                raw_signal = prev_signal
-
-                raw_reason = (
-                    f"⛔ 1봉={change_1m:+.3f}% "
-                    f"< {min_flip:.2f}% "
-                    f"전환 무시 | {raw_reason}"
-                )
-
-            elif (
                 raw_signal != prev_signal
                 and not early_bearish
                 and in_cooldown
@@ -4176,6 +4451,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     #   - 강한 반전  → 3봉
     #   - 명확한 반전 → 4봉
     #   - 애매한 반전 → 6봉
+    #   - 1봉 변화율은 후보 취소용으로 사용하지 않음
     #
     # KOR 시초(09:00~09:20): 기존 5봉 유지
     # USA: 기존 6봉 유지
@@ -4245,27 +4521,55 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
 
         # 명확한 반전 → 4봉
-        #   KAMA 이격 0.15% 이상
-        #   MA20 거리 0.05% 이상 + MA20 방향 일치
-        #   최근 5분 변화율 0.05% 이상
+        # ★ 약한 4봉 반전의 오신호를 줄이기 위해 KAMA 이격을 0.18%로 상향
+        #   MA20/5분 조건은 기존 0.05%를 유지한다.
+        # STRONG(3봉) 조건은 별도로 더 강하게 유지한다.
+        clear_gap = abs(
+            float(
+                LIVE_CONFIG.get(
+                    "KOR_CLEAR_FLIP_GAP_PCT",
+                    0.18,
+                )
+                or 0.18
+            )
+        )
+        clear_ma20 = abs(
+            float(
+                LIVE_CONFIG.get(
+                    "KOR_CLEAR_FLIP_MA20_PCT",
+                    0.05,
+                )
+                or 0.05
+            )
+        )
+        clear_5m = abs(
+            float(
+                LIVE_CONFIG.get(
+                    "KOR_CLEAR_FLIP_5M_PCT",
+                    0.05,
+                )
+                or 0.05
+            )
+        )
+
         clear_bull_confirm = (
             raw_signal == "BULLISH"
             and prev_signal == "BEARISH"
             and curr_trend == 1
-            and gap_pct >= 0.15
-            and dist_now >= 0.05
+            and gap_pct >= clear_gap
+            and dist_now >= clear_ma20
             and slope_now >= 0.0
-            and change_5m >= 0.05
+            and change_5m >= clear_5m
         )
 
         clear_bear_confirm = (
             raw_signal == "BEARISH"
             and prev_signal == "BULLISH"
             and curr_trend == -1
-            and gap_pct <= -0.15
-            and dist_now <= -0.05
+            and gap_pct <= -clear_gap
+            and dist_now <= -clear_ma20
             and slope_now <= 0.0
-            and change_5m <= -0.05
+            and change_5m <= -clear_5m
         )
 
         if strong_bull_confirm or strong_bear_confirm:
@@ -4434,101 +4738,14 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             )
 
     # =========================================================
-    # ★ 확정 직후 실패(FAIL-FAST) 보호
+    # ★ KOR 확정 직후 FAIL-FAST 비활성화
     #
-    # 새 방향이 확정된 뒤 기본 10분 안에 다시 반대 방향의 강한 움직임이
-    # 나오면, 일반 6/10분 필터를 기다리지 않고 즉시 재평가한다.
-    # 1회만 발동하도록 USED_TS를 둬서 양방향 흔들림을 연속으로 추격하지 않는다.
+    # 기존 구현은 같은 호출 안에서 방금 확정한 반전 자체를
+    # "직전 확정 후 0초"의 실패로 다시 잡는 문제가 있었다.
+    # KOR은 동적 3/4/6봉 확인 자체로 반전을 검증하므로,
+    # 별도 10분 FAIL-FAST는 제거한다.
     # =========================================================
-    post_guard_sec = int(
-        LIVE_CONFIG.get(
-            "KAMA_POST_CONFIRM_GUARD_SEC",
-            600,
-        )
-        or 600
-    )
-    post_fail_gap = abs(
-        float(
-            LIVE_CONFIG.get(
-                "KAMA_POST_CONFIRM_FAIL_GAP_PCT",
-                0.15,
-            )
-            or 0.15
-        )
-    )
-    post_fail_5m = abs(
-        float(
-            LIVE_CONFIG.get(
-                "KAMA_POST_CONFIRM_FAIL_5M",
-                0.20,
-            )
-            or 0.20
-        )
-    )
-
-    current_flip_ts = float(
-        LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0
-    )
-    used_failfast_ts = float(
-        LIVE_CONFIG.get("POST_CONFIRM_FAILFAST_USED_TS", 0) or 0
-    )
-    post_elapsed = (
-        time.time() - current_flip_ts
-        if current_flip_ts > 0
-        else 10**9
-    )
-
-    post_confirm_fail = False
-
-    if (
-        market_mode == "KOR"
-        and prev_signal in ("BULLISH", "BEARISH")
-        and initial_raw_signal in ("BULLISH", "BEARISH")
-        and initial_raw_signal != prev_signal
-        and post_elapsed <= post_guard_sec
-        and abs(current_flip_ts - used_failfast_ts) > 0.5
-    ):
-        if initial_raw_signal == "BULLISH":
-            post_confirm_fail = (
-                curr_trend == 1
-                and gap_pct >= post_fail_gap
-                and change_5m >= post_fail_5m
-            )
-        else:
-            post_confirm_fail = (
-                curr_trend == -1
-                and gap_pct <= -post_fail_gap
-                and change_5m <= -post_fail_5m
-            )
-
-    if post_confirm_fail:
-        failed_from = prev_signal
-        recovery_to = initial_raw_signal
-        final_signal = recovery_to
-
-        LIVE_CONFIG["PENDING_SIGNAL"] = None
-        LIVE_CONFIG["PENDING_COUNT"] = 0
-        LIVE_CONFIG["PENDING_BAR_KEY"] = None
-        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = recovery_to
-        LIVE_CONFIG["ST_FLIP_TS"] = time.time()
-        LIVE_CONFIG["POST_CONFIRM_FAILFAST"] = True
-        LIVE_CONFIG["POST_CONFIRM_FAILFAST_USED_TS"] = LIVE_CONFIG["ST_FLIP_TS"]
-
-        final_reason = (
-            f"🛡️ 확정직후 실패 보호: {failed_from} → {recovery_to} "
-            f"| KAMAgap={gap_pct:+.3f}% "
-            f"| 5분={change_5m:+.3f}% "
-            f"| 직전 확정 후 {int(max(post_elapsed, 0))}초"
-        )
-
-        log_to_file(
-            f"🛡️ [POST_CONFIRM_FAILFAST] {failed_from} → {recovery_to} "
-            f"| gap={gap_pct:+.3f}% | 5분={change_5m:+.3f}% "
-            f"| elapsed={int(max(post_elapsed, 0))}s "
-            f"| guard={post_guard_sec}s"
-        )
-    else:
-        LIVE_CONFIG["POST_CONFIRM_FAILFAST"] = False
+    LIVE_CONFIG["POST_CONFIRM_FAILFAST"] = False
 
     # =========================================================
     # ★ 상태 변경 감사 로그
@@ -4872,7 +5089,7 @@ def execute_decision(signal: str) -> bool:
     return False
 
 
-def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None):
+def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -4902,11 +5119,13 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
         return False
 
-    # ★ 장마감 강제청산 진행 중 자동 주문 차단
-    # 수동 Telegram 주문(is_manual=True)은 예외로 허용한다.
+    # ★ 장마감 강제청산 진행 중 일반 자동 주문 차단
+    # 장마감 청산 주문(is_market_close=True)은 이 함수 자체가 강제청산 호출임을 명시하므로 예외 허용.
+    # 수동 Telegram 주문(is_manual=True)도 기존대로 허용한다.
     if (
         bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False))
         and not is_manual
+        and not is_market_close
     ):
         log_to_file(
             f"🛑 [EXECUTE] 장마감 청산 진행 중 — 자동 {side} 차단: {ticker}"
@@ -4958,9 +5177,11 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     try:
         # ★ Lock 획득 후 장마감 상태 재검사
+        # 장마감 강제청산 주문(is_market_close=True)은 예외.
         if (
             bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False))
             and not is_manual
+            and not is_market_close
         ):
             log_to_file(
                 f"🛑 [EXECUTE] 락 획득 후 장마감 청산 중 자동 주문 차단: {ticker} {side}"
@@ -5181,6 +5402,17 @@ def close_all_positions_at_market_close():
             )
             return False
 
+    # ★ 동일 장마감 루틴의 중복 실행 방지
+    # check_market_time()은 짧은 주기로 반복 호출되므로, 장마감 함수 자체가
+    # 완료 상태를 기억하지 않으면 /ob 모드에서 동일 메시지/처리가 반복된다.
+    if bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE", False)):
+        return True
+
+    # 다른 스레드가 이미 장마감 처리를 수행 중이면 재진입하지 않는다.
+    if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
+        log_to_file("ℹ️ [MARKET_CLOSE] 장마감 처리 이미 진행 중 → 중복 호출 무시")
+        return True
+
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
@@ -5190,12 +5422,17 @@ def close_all_positions_at_market_close():
     LIVE_CONFIG["MARKET_CLOSE_TS"] = time.time()
 
     if is_observation_mode():
-        log_to_all(
-            COL_SUMM,
-            f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리",
+        obs_close_msg = (
+            f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리"
         )
+        log_to_all(COL_SUMM, obs_close_msg)
+        # /ob 상태와 관계없이 장마감 알림은 반드시 Telegram으로 전송
+        send_telegram_message(obs_close_msg)
         LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+        # ★ 핵심: /ob에서도 장마감 처리를 1회만 수행
+        LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+        LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
         return True
 
@@ -5245,6 +5482,8 @@ def close_all_positions_at_market_close():
                 qty,
                 order_price=order_price,
                 is_manual=False,
+                mode=mode,
+                is_market_close=True,
             )
 
             if ok:
@@ -5328,26 +5567,28 @@ def close_all_positions_at_market_close():
                     f"{list(pending_after_close.items())} → 자동 재매도하지 않음",
                 )
             else:
-                log_to_all(
-                    COL_SUMM,
-                    "✅ [MARKET_CLOSE] 15:30 이후 전량 청산 결과 확인 완료!",
-                )
+                result_msg = "✅ [MARKET_CLOSE] 장마감 전량 청산 결과 확인 완료!"
+                log_to_all(COL_SUMM, result_msg)
+                send_telegram_message(result_msg)
 
             LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
             LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
             return True
 
         if order_failed_remaining:
-            log_to_all(
-                COL_SUMM,
+            result_msg = (
                 "❌ [MARKET_CLOSE_FAIL] 주문 자체가 실패한 종목이 남아 있습니다: "
-                f"{list(order_failed_remaining.items())}",
+                f"{list(order_failed_remaining.items())}"
             )
+            log_to_all(COL_SUMM, result_msg)
+            send_telegram_message(result_msg)
         else:
-            log_to_all(
-                COL_SUMM,
-                "❌ [MARKET_CLOSE_FAIL] 장마감 청산 주문 자체가 실패했습니다.",
-            )
+            result_msg = "❌ [MARKET_CLOSE_FAIL] 장마감 청산 주문 자체가 실패했습니다."
+            log_to_all(COL_SUMM, result_msg)
+            send_telegram_message(result_msg)
+        # ★ 이번 장마감 사이클은 종료. 같은 세션에서 자동 재호출하지 않는다.
+        LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
         return False
 
     finally:
@@ -6930,7 +7171,9 @@ def check_market_time():
             if LIVE_CONFIG.get("MARKET_CLOSE_DONE"):
                 return False
             if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED"):
-                log_to_all(COL_SUMM, "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시")
+                close_msg = "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시"
+                log_to_all(COL_SUMM, close_msg)
+                send_telegram_message(close_msg)
                 LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
             close_all_positions_at_market_close()
             return False
@@ -6954,10 +7197,11 @@ def check_market_time():
             return True
         if "1545" <= ny_str <= "1600":
             if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                log_to_all(
-                    COL_SUMM,
-                    f"⏰ [장마감 청산] 미국 정규장 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산",
+                close_msg = (
+                    f"⏰ [장마감 청산] 미국 정규장 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
                 )
+                log_to_all(COL_SUMM, close_msg)
+                send_telegram_message(close_msg)
                 close_all_positions_at_market_close()
             return False
         if now_ny.second < 10:
@@ -7045,8 +7289,6 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["PENDING_SIGNAL"] = None
                 LIVE_CONFIG["PENDING_COUNT"] = 0
                 LIVE_CONFIG["PENDING_BAR_KEY"] = None
-                LIVE_CONFIG["SCALPER_DOWN5_COUNT"] = 0
-                LIVE_CONFIG["SCALPER_UP5_COUNT"] = 0
 
                 msg = (
                     f"🇰🇷 [MODE] {old_mode} → "
@@ -7064,8 +7306,6 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["PENDING_SIGNAL"] = None
                 LIVE_CONFIG["PENDING_COUNT"] = 0
                 LIVE_CONFIG["PENDING_BAR_KEY"] = None
-                LIVE_CONFIG["SCALPER_DOWN5_COUNT"] = 0
-                LIVE_CONFIG["SCALPER_UP5_COUNT"] = 0
 
                 msg = (
                     f"🇺🇸 [MODE] {old_mode} → "
@@ -7920,7 +8160,7 @@ def data_thread():
                 f"bars={len(df_lev)} | mode={mode} | {reason}"
             )
 
-            # 시초 N분: 자동매매·텔레그램 신호 없음 (수동 /sw 는 허용)
+            # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
             open_quiet = is_session_open_quiet(mode)
             if open_quiet:
                 qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
