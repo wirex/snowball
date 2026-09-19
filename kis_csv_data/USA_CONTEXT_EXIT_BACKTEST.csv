@@ -1,0 +1,11 @@
+전략,최종자산,수익률_%,MDD_%,거래횟수,승률_%,최대연속손실
+A. BASE ST / no Context Exit,10636227,6.36,-12.7,46,47.83,5
+G. ST + 2/4 / no Context Exit,10978330,9.78,-12.7,13,69.23,3
+X1. 2/4 Entry + 3/4 Opposite Exit,11691561,16.92,-18.08,342,59.06,6
+X2. 2/4 Entry + NQ+SOXX Opposite Exit,10890613,8.91,-15.46,273,55.31,6
+X3. 2/4 Entry + NQ+SOXX+MU Opposite Exit,10082465,0.82,-18.74,216,53.24,5
+X4. 2/4 Entry + 2bar 2/4 Opposite Exit,9633867,-3.66,-22.47,381,54.07,7
+Y1. ST Flip + NQ Confirm,10978330,9.78,-12.7,13,69.23,3
+Y2. ST Flip + SOXX Confirm,10978330,9.78,-12.7,13,69.23,3
+Y3. ST Flip + NQ+SOXX Confirm,10978330,9.78,-12.7,13,69.23,3
+Y4. ST Flip + 2/4 Context Confirm,10978330,9.78,-12.7,13,69.23,3

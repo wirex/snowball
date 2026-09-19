@@ -1,0 +1,6 @@
+﻿threshold,selected_folds,selected_test_return_sum_pct,selected_test_return_avg_pct,selected_positive_folds
+50.0,0,0.0,,0
+52.5,1,-0.4097907431317327,-0.4097907431317327,0
+55.0,0,0.0,,0
+57.5,0,0.0,,0
+60.0,2,3.146493428003083,1.5732467140015416,2

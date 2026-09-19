@@ -1,0 +1,4 @@
+config,return_pct,mdd_pct,trades,winrate_pct,PF,ATR_exits,MARKET_CLOSE,same_bar,overnight
+BASELINE,0.0,0.0,0,0.0,0.0,0,0,0,0
+LOCK_A,0.0,0.0,0,0.0,0.0,0,0,0,0
+LOCK_B,0.0,0.0,0,0.0,0.0,0,0,0,0

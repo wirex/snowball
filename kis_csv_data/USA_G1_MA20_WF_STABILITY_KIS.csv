@@ -1,0 +1,3 @@
+selected_mode,selected_folds,test_return_sum_pct,test_return_avg_pct,positive_folds
+NONE,2,3.4341975764084154,1.7170987882042077,2
+PRICE_ALIGNED,1,-0.4097907431317327,-0.4097907431317327,0

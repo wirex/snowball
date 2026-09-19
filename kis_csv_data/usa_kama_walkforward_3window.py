@@ -1,30 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-USA KAMA + ADX WALK-FORWARD TEST (3 WINDOWS)
-
-핵심
-----
-- 100일 SOXL/SOXS 정규장 데이터에서 공통 92일을 사용
-- 시간순으로 3개 TRAIN->OOS 구간을 순차 평가
-- 각 WINDOW의 TRAIN에서만 최적 파라미터 선택
-- 해당 WINDOW의 OOS에서는 파라미터를 고정
-- OOS 결과를 합산하여 파라미터 안정성 확인
-- 미래 OOS 데이터로 파라미터를 다시 고르지 않음
-
-WINDOW
--------
-1) TRAIN = 앞 50%, OOS = 다음 약 1/3
-2) TRAIN = 앞 2/3, OOS = 마지막 약 1/6
-3) 최근 국면을 포함하는 TRAIN/OOS
-실제 날짜는 공통 유효 92일을 자동 분할한다.
-
-주의
-----
-현재 보유 데이터 중 SOXS 8일이 387~389봉이라 제외되어 공통 92일만 사용된다.
+USA KAMA + ADX TRUE WALK-FORWARD V2
+-----------------------------------
+- 공통 유효 거래일을 시간순으로 사용
+- OOS 구간이 절대 겹치지 않는 expanding walk-forward
+- WF1: TRAIN 46일 -> OOS 15일
+- WF2: TRAIN 61일 -> OOS 15일
+- WF3: TRAIN 76일 -> OOS 마지막 16일
+- 각 WF에서 TRAIN만 최적화
+- OOS에는 해당 WF의 최적 파라미터를 그대로 적용
+- 마지막에 OOS 결과 및 반복 등장 파라미터를 집계
 """
 
 from __future__ import annotations
+
 import argparse
 import json
 import math
@@ -50,6 +40,12 @@ except Exception:
 INITIAL = 10_000_000.0
 FEE = 0.015
 SLIPPAGE = 0.010
+
+KAMA_VALUES = [10, 12, 15, 18, 20, 22, 25]
+ADX_PERIOD_VALUES = [10, 12, 14, 16, 18]
+ADX_THRESHOLD_VALUES = [20, 22, 25, 28, 30, 32, 35, 38, 40]
+CONFIRM_VALUES = [5, 6, 7, 8]
+COOLDOWN_VALUES = [0, 3, 5, 10]
 
 
 # ============================================================
@@ -82,7 +78,7 @@ def read_csv_bytes(name, raw):
     cc = pick("close", "stck_prpr")
 
     if not all((tc, oc, hc, lc, cc)):
-        raise ValueError(f"{name}: 컬럼 부족: {list(df.columns)}")
+        raise ValueError(f"{name}: 필수 컬럼 없음")
 
     out = pd.DataFrame({
         "datetime": pd.to_datetime(df[tc], errors="coerce"),
@@ -90,12 +86,13 @@ def read_csv_bytes(name, raw):
         "high": pd.to_numeric(df[hc], errors="coerce"),
         "low": pd.to_numeric(df[lc], errors="coerce"),
         "close": pd.to_numeric(df[cc], errors="coerce"),
-    }).dropna().sort_values("datetime").drop_duplicates("datetime")
+    }).dropna()
 
+    out = out.sort_values("datetime").drop_duplicates("datetime")
     return out.set_index("datetime")
 
 
-def load_pair_days(zpath: Path):
+def load_pair_days(zpath):
     raw = {"SOXL": {}, "SOXS": {}}
     bad = []
     pat = re.compile(r"USA_(SOXL|SOXS)_(\d{8})\.csv$", re.I)
@@ -104,7 +101,7 @@ def load_pair_days(zpath: Path):
         members = [n for n in z.namelist() if pat.search(Path(n).name)]
         print(f"📦 CSV 후보={len(members)}", flush=True)
 
-        for i, member in enumerate(members, 1):
+        for member in members:
             try:
                 ticker = pat.search(Path(member).name).group(1).upper()
                 df = read_csv_bytes(member, z.read(member))
@@ -135,23 +132,15 @@ def load_pair_days(zpath: Path):
         a = raw["SOXL"][d]
         b = raw["SOXS"][d]
         idx = a.index.intersection(b.index)
-
         if len(idx) != 390:
             continue
+        pair[d] = (a.reset_index(drop=True), b.reset_index(drop=True))
 
-        pair[d] = (
-            a.reset_index(drop=True),
-            b.reset_index(drop=True),
-        )
-
-    print(f"✅ SOXL={len(raw['SOXL'])}일", flush=True)
-    print(f"✅ SOXS={len(raw['SOXS'])}일", flush=True)
-    print(f"✅ 공통 유효={len(pair)}일", flush=True)
-
+    print(f"✅ SOXL={len(raw['SOXL'])}일")
+    print(f"✅ SOXS={len(raw['SOXS'])}일")
+    print(f"✅ 공통 유효={len(pair)}일")
     if bad:
-        print(f"⚠️ 제외={len(bad)}개 파일/일", flush=True)
-        for x in bad[:12]:
-            print("   ", x, flush=True)
+        print(f"⚠️ 제외 데이터={len(bad)}건")
 
     return sorted(pair), pair
 
@@ -163,9 +152,8 @@ def load_pair_days(zpath: Path):
 @njit(cache=False)
 def kama_numba(close, period, fast=2, slow=30):
     n = len(close)
-    out = np.empty(n, dtype=np.float64)
+    out = np.empty(n)
     out[:] = np.nan
-
     first = min(period, n - 1)
     out[first] = close[first]
 
@@ -177,16 +165,12 @@ def kama_numba(close, period, fast=2, slow=30):
         vol = 0.0
         for j in range(i - period + 1, i + 1):
             vol += abs(close[j] - close[j - 1])
-
-        er = 0.0 if vol == 0.0 else change / vol
+        er = 0.0 if vol == 0 else change / vol
         sc = (er * (fast_sc - slow_sc) + slow_sc) ** 2
-
         prev = out[i - 1]
         if np.isnan(prev):
             prev = close[i - 1]
-
         out[i] = prev + sc * (close[i] - prev)
-
     return out
 
 
@@ -203,10 +187,11 @@ def adx_numba(high, low, close, period):
             tr[i] = high[i] - low[i]
             continue
 
-        tr1 = high[i] - low[i]
-        tr2 = abs(high[i] - close[i - 1])
-        tr3 = abs(low[i] - close[i - 1])
-        tr[i] = max(tr1, tr2, tr3)
+        tr[i] = max(
+            high[i] - low[i],
+            abs(high[i] - close[i - 1]),
+            abs(low[i] - close[i - 1]),
+        )
 
         up = high[i] - high[i - 1]
         down = low[i - 1] - low[i]
@@ -217,11 +202,11 @@ def adx_numba(high, low, close, period):
             mdm[i] = down
 
     alpha = 1.0 / period
-    atr = np.empty(n); plus = np.empty(n); minus = np.empty(n)
-    atr[:] = np.nan; plus[:] = np.nan; minus[:] = np.nan
+    atr = np.full(n, np.nan)
+    plus = np.full(n, np.nan)
+    minus = np.full(n, np.nan)
 
     if n > period:
-        # Match server's EMA-like Wilder smoothing closely enough for test consistency.
         atr[period - 1] = np.mean(tr[:period])
         plus[period - 1] = np.mean(pdm[:period])
         minus[period - 1] = np.mean(mdm[:period])
@@ -231,16 +216,16 @@ def adx_numba(high, low, close, period):
             plus[i] = plus[i - 1] + alpha * (pdm[i] - plus[i - 1])
             minus[i] = minus[i - 1] + alpha * (mdm[i] - minus[i - 1])
 
-    pdi = np.empty(n); mdi = np.empty(n); dx = np.empty(n); adx = np.empty(n)
-    pdi[:] = np.nan; mdi[:] = np.nan; dx[:] = np.nan; adx[:] = np.nan
+    pdi = np.full(n, np.nan)
+    mdi = np.full(n, np.nan)
+    dx = np.full(n, np.nan)
+    adx = np.full(n, np.nan)
 
     for i in range(period - 1, n):
         if np.isnan(atr[i]) or atr[i] == 0:
             continue
-
         pdi[i] = 100.0 * plus[i] / atr[i]
         mdi[i] = 100.0 * minus[i] / atr[i]
-
         den = pdi[i] + mdi[i]
         if den != 0:
             dx[i] = 100.0 * abs(pdi[i] - mdi[i]) / den
@@ -253,7 +238,6 @@ def adx_numba(high, low, close, period):
             if not np.isnan(dx[i]):
                 s += dx[i]
                 cnt += 1
-
         if cnt:
             adx[hi - 1] = s / cnt
             for i in range(hi, n):
@@ -328,6 +312,8 @@ def backtest_day(soxl_open, soxl_close, soxs_open, soxs_close,
     capital = initial
     pos = 0
     last_switch = -10**9
+    peak = capital
+    mdd = 0.0
 
     trades = 0
     wins = 0
@@ -339,9 +325,6 @@ def backtest_day(soxl_open, soxl_close, soxs_open, soxs_close,
     entry_idx = -1
     entry_price = 0.0
 
-    peak = capital
-    max_dd = 0.0
-
     for i in range(len(desired)):
         d = desired[i]
 
@@ -351,14 +334,14 @@ def backtest_day(soxl_open, soxl_close, soxs_open, soxs_close,
 
         if d != pos:
             if pos != 0 and entry_idx >= 0:
-                xp = soxl_open[i] if pos == 1 else soxs_open[i]
-                gross = ((xp - entry_price) / entry_price) * pos
+                exit_price = soxl_open[i] if pos == 1 else soxs_open[i]
+                gross = ((exit_price - entry_price) / entry_price) * pos
                 net = gross - 2.0 * one_way_cost
                 capital *= 1.0 + net
 
                 trades += 1
                 ret_sum += net * 100.0
-                hold_sum += (i - entry_idx)
+                hold_sum += i - entry_idx
 
                 if net > 0:
                     wins += 1
@@ -382,18 +365,18 @@ def backtest_day(soxl_open, soxl_close, soxs_open, soxs_close,
         if capital > peak:
             peak = capital
         dd = capital / peak - 1.0
-        if dd < max_dd:
-            max_dd = dd
+        if dd < mdd:
+            mdd = dd
 
     if pos != 0 and entry_idx >= 0:
-        xp = soxl_close[-1] if pos == 1 else soxs_close[-1]
-        gross = ((xp - entry_price) / entry_price) * pos
+        exit_price = soxl_close[-1] if pos == 1 else soxs_close[-1]
+        gross = ((exit_price - entry_price) / entry_price) * pos
         net = gross - 2.0 * one_way_cost
         capital *= 1.0 + net
 
         trades += 1
         ret_sum += net * 100.0
-        hold_sum += (len(desired) - 1 - entry_idx)
+        hold_sum += len(desired) - 1 - entry_idx
 
         if net > 0:
             wins += 1
@@ -405,20 +388,20 @@ def backtest_day(soxl_open, soxl_close, soxs_open, soxs_close,
     if capital > peak:
         peak = capital
     dd = capital / peak - 1.0
-    if dd < max_dd:
-        max_dd = dd
+    if dd < mdd:
+        mdd = dd
 
-    win_rate = wins / trades * 100.0 if trades else 0.0
+    wr = wins / trades * 100.0 if trades else 0.0
     avg_trade = ret_sum / trades if trades else 0.0
     avg_hold = hold_sum / trades if trades else 0.0
 
-    return capital, max_dd * 100.0, trades, win_rate, avg_trade, avg_hold, max_loss
+    return capital, mdd * 100.0, trades, wr, avg_trade, avg_hold, max_loss
 
 
-def arrays_for_days(pair_days, days):
+def arrays_for_days(pair, days):
     out = []
     for d in days:
-        a, b = pair_days[d]
+        a, b = pair[d]
         out.append({
             "soxl_open": a["open"].to_numpy(dtype=np.float64),
             "soxl_high": a["high"].to_numpy(dtype=np.float64),
@@ -434,84 +417,64 @@ def evaluate(arrays, raw_list, confirm, cooldown, initial, fee, slippage):
     one_way = (fee + slippage) / 100.0
     capital = initial
     total_trades = 0
-    total_wins = 0
-    total_ret = 0.0
-    total_hold = 0.0
+    wins = 0
+    ret_sum = 0.0
+    hold_sum = 0.0
     max_loss = 0
-
-    # For MDD across the entire segment, carry capital across days.
-    peak = capital
-    overall_mdd = 0.0
+    max_dd = 0.0
 
     confirmed = [confirm_numba(r, confirm) for r in raw_list]
 
     for x, desired in zip(arrays, confirmed):
-        c0 = capital
-        c1, dd, trades, wr, avg_trade, avg_hold, ml = backtest_day(
+        r = backtest_day(
             x["soxl_open"], x["soxl_close"],
             x["soxs_open"], x["soxs_close"],
-            desired, int(round(cooldown)),
-            capital, one_way
+            desired, int(cooldown), capital, one_way
         )
 
-        if c0 > 0:
-            # Approximate segment-level drawdown contribution from daily endpoint.
-            day_dd_equiv = (c1 / peak - 1.0) * 100.0
-            peak = max(peak, c1)
-            overall_mdd = min(overall_mdd, day_dd_equiv, dd)
-
-        capital = c1
-        total_trades += trades
-        total_wins += int(round(wr * trades / 100.0))
-        total_ret += avg_trade * trades
-        total_hold += avg_hold * trades
+        capital, dd, tr, wr, at, ah, ml = r
+        total_trades += tr
+        wins += int(round(wr * tr / 100.0))
+        ret_sum += at * tr
+        hold_sum += ah * tr
         max_loss = max(max_loss, int(ml))
+        max_dd = min(max_dd, float(dd))
 
     return {
         "final_asset": float(capital),
         "return_pct": float((capital / initial - 1.0) * 100.0),
-        "mdd_pct": float(overall_mdd),
+        "mdd_pct": float(max_dd),
         "trades": int(total_trades),
-        "win_rate_pct": float(total_wins / total_trades * 100.0 if total_trades else 0.0),
-        "avg_trade_pct": float(total_ret / total_trades if total_trades else 0.0),
-        "avg_hold_min": float(total_hold / total_trades if total_trades else 0.0),
+        "win_rate_pct": float(wins / total_trades * 100.0 if total_trades else 0.0),
+        "avg_trade_pct": float(ret_sum / total_trades if total_trades else 0.0),
+        "avg_hold_min": float(hold_sum / total_trades if total_trades else 0.0),
         "max_consecutive_loss": int(max_loss),
     }
 
 
-# ============================================================
-# OPTIMIZER
-# ============================================================
-
-GRID = {
-    "kama_period": [10, 12, 15, 18, 20, 22, 25],
-    "adx_period": [10, 12, 14, 16, 18],
-    "adx_threshold": [20, 22, 25, 28, 30, 32, 35, 38, 40],
-    "confirm": [5, 6, 7, 8],
-    "cooldown": [0, 3, 5, 10],
-}
-
-
-def optimize(arrays, days, initial, fee, slippage):
+def optimize(train_arrays, initial, fee, slippage, label):
     total = (
-        len(GRID["kama_period"])
-        * len(GRID["adx_period"])
-        * len(GRID["adx_threshold"])
-        * len(GRID["confirm"])
-        * len(GRID["cooldown"])
+        len(KAMA_VALUES)
+        * len(ADX_PERIOD_VALUES)
+        * len(ADX_THRESHOLD_VALUES)
+        * len(CONFIRM_VALUES)
+        * len(COOLDOWN_VALUES)
     )
 
-    raws_cache = {}
-    print(f"🔎 최적화 조합={total:,}", flush=True)
+    print(f"🔎 {label} 최적화 조합={total:,}", flush=True)
 
-    nraw = 0
-    for kp in GRID["kama_period"]:
-        for ap in GRID["adx_period"]:
-            for ath in GRID["adx_threshold"]:
+    raws_cache = {}
+    idx = 0
+
+    # indicator cache
+    for kp in KAMA_VALUES:
+        for ap in ADX_PERIOD_VALUES:
+            for ath in ADX_THRESHOLD_VALUES:
+                idx += 1
                 print(
-                    f"📊 지표 {nraw+1}/315  "
+                    f"  📊 indicator {idx}/315 "
                     f"KAMA={kp} ADX={ap} TH={ath}",
-                    flush=True
+                    flush=True,
                 )
                 raws_cache[(kp, ap, ath)] = [
                     raw_signal_numba(
@@ -520,58 +483,59 @@ def optimize(arrays, days, initial, fee, slippage):
                         x["soxl_low"],
                         kp, ap, ath
                     )
-                    for x in arrays
+                    for x in train_arrays
                 ]
-                nraw += 1
 
     rows = []
     done = 0
 
-    for kp in GRID["kama_period"]:
-        for ap in GRID["adx_period"]:
-            for ath in GRID["adx_threshold"]:
+    for kp in KAMA_VALUES:
+        for ap in ADX_PERIOD_VALUES:
+            for ath in ADX_THRESHOLD_VALUES:
                 raws = raws_cache[(kp, ap, ath)]
 
-                for cf in GRID["confirm"]:
-                    # confirmation once per cf
-                    conf = [confirm_numba(r, cf) for r in raws]
+                for cf in CONFIRM_VALUES:
+                    confirmed = [confirm_numba(r, cf) for r in raws]
 
-                    for cd in GRID["cooldown"]:
-                        # Small local evaluator without recomputing indicators.
+                    for cd in COOLDOWN_VALUES:
                         one_way = (fee + slippage) / 100.0
                         capital = initial
-                        total_trades = 0
+                        trades = 0
                         wins = 0
                         ret_sum = 0.0
                         hold_sum = 0.0
                         max_loss = 0
+                        mdd = 0.0
                         peak = capital
-                        seg_mdd = 0.0
 
-                        for x, desired in zip(arrays, conf):
+                        for x, desired in zip(train_arrays, confirmed):
                             r = backtest_day(
                                 x["soxl_open"], x["soxl_close"],
                                 x["soxs_open"], x["soxs_close"],
                                 desired, int(cd), capital, one_way
                             )
-                            capital, dd, tr, wr, at, ah, ml = r
 
-                            total_trades += tr
+                            capital, day_dd, tr, wr, at, ah, ml = r
+                            trades += tr
                             wins += int(round(wr * tr / 100.0))
                             ret_sum += at * tr
                             hold_sum += ah * tr
                             max_loss = max(max_loss, int(ml))
 
                             peak = max(peak, capital)
-                            seg_mdd = min(seg_mdd, dd, (capital / peak - 1.0) * 100.0)
+                            mdd = min(
+                                mdd,
+                                float(day_dd),
+                                (capital / peak - 1.0) * 100.0
+                            )
 
                         ret = (capital / initial - 1.0) * 100.0
-                        wr = wins / total_trades * 100.0 if total_trades else 0.0
-                        at = ret_sum / total_trades if total_trades else 0.0
-                        ah = hold_sum / total_trades if total_trades else 0.0
+                        wr = wins / trades * 100.0 if trades else 0.0
+                        at = ret_sum / trades if trades else 0.0
+                        ah = hold_sum / trades if trades else 0.0
 
-                        # Same spirit as earlier test: reward return, penalize MDD.
-                        score = -9999.0 if seg_mdd < -45.0 else ret + 0.60 * seg_mdd
+                        # 동일한 기준을 유지하되 지나친 MDD는 배제
+                        score = -9999.0 if mdd < -45 else ret + 0.60 * mdd
 
                         rows.append({
                             "kama_period": kp,
@@ -581,8 +545,8 @@ def optimize(arrays, days, initial, fee, slippage):
                             "cooldown": cd,
                             "final_asset": capital,
                             "return_pct": ret,
-                            "mdd_pct": seg_mdd,
-                            "trades": total_trades,
+                            "mdd_pct": mdd,
+                            "trades": trades,
                             "win_rate_pct": wr,
                             "avg_trade_pct": at,
                             "avg_hold_min": ah,
@@ -591,10 +555,11 @@ def optimize(arrays, days, initial, fee, slippage):
                         })
 
                         done += 1
-                        if done % 100 == 0 or done == total:
+                        if done % 250 == 0 or done == total:
                             print(
-                                f"   진행 {done:,}/{total:,} ({done/total*100:.1f}%)",
-                                flush=True
+                                f"  ▶ {label} {done:,}/{total:,} "
+                                f"({done/total*100:.1f}%)",
+                                flush=True,
                             )
 
     return pd.DataFrame(rows).sort_values(
@@ -603,87 +568,101 @@ def optimize(arrays, days, initial, fee, slippage):
 
 
 # ============================================================
-# WALK-FORWARD
+# MAIN
 # ============================================================
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--data",
-        default="/mnt/data/USA_100D_REGULAR_SESSION_CLEAN_20260916.zip"
+        default="/mnt/data/USA_100D_REGULAR_SESSION_CLEAN_20260916.zip",
     )
     ap.add_argument("--initial", type=float, default=INITIAL)
     ap.add_argument("--fee", type=float, default=FEE)
     ap.add_argument("--slippage", type=float, default=SLIPPAGE)
-    ap.add_argument("--output", default="usa_walkforward_results")
+    ap.add_argument("--output", default="usa_walkforward_v2_results")
     args = ap.parse_args()
 
-    print("=" * 76, flush=True)
-    print("🚀 USA KAMA + ADX WALK-FORWARD 3-WINDOW TEST", flush=True)
-    print("=" * 76, flush=True)
+    print("=" * 78)
+    print("🚀 USA KAMA + ADX TRUE WALK-FORWARD V2")
+    print("=" * 78)
     print(f"NUMBA={'ON' if NUMBA else 'OFF'}", flush=True)
-    print(f"데이터={args.data}", flush=True)
 
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
 
     days, pair = load_pair_days(Path(args.data))
-    if len(days) < 60:
-        raise SystemExit("❌ 공통 유효 거래일이 60일 미만입니다.")
+    if len(days) != 92:
+        print(
+            f"⚠️ 공통일수={len(days)} (예상 92일과 다를 수 있습니다.)",
+            flush=True
+        )
 
-    # Warmup
-    x0 = arrays_for_days(pair, days[:1])[0]
-    _ = raw_signal_numba(x0["soxl_close"], x0["soxl_high"], x0["soxl_low"], 10, 14, 20)
+    if len(days) < 77:
+        raise SystemExit("❌ 최소 77개 공통 유효 거래일이 필요합니다.")
+
+    # Warm-up
+    warm = arrays_for_days(pair, days[:1])[0]
+    _ = raw_signal_numba(
+        warm["soxl_close"], warm["soxl_high"], warm["soxl_low"], 10, 14, 20
+    )
     _ = confirm_numba(np.zeros(20, dtype=np.int8), 5)
     _ = backtest_day(
-        x0["soxl_open"], x0["soxl_close"],
-        x0["soxs_open"], x0["soxs_close"],
+        warm["soxl_open"], warm["soxl_close"],
+        warm["soxs_open"], warm["soxs_close"],
         np.zeros(390, dtype=np.int8), 0, args.initial,
         (args.fee + args.slippage) / 100.0
     )
     print("✅ 계산 엔진 준비 완료", flush=True)
 
+    # --------------------------------------------------------
+    # TRUE expanding walk-forward:
+    # OOS는 서로 절대 겹치지 않는다.
+    # --------------------------------------------------------
     n = len(days)
+    w1_train_end = 46
+    w1_oos_end = 61
 
-    # Three sequential windows.
-    # W1: 46 train / 23 oos
-    # W2: 61 train / 15 oos
-    # W3: 76 train / 16 oos
-    # This uses progressively more history while always testing unseen future days.
-    w = [
-        ("WF1", days[:46], days[46:69]),
-        ("WF2", days[:61], days[61:76]),
-        ("WF3", days[:76], days[76:]),
+    w2_train_end = 61
+    w2_oos_end = 76
+
+    w3_train_end = 76
+    w3_oos_end = n
+
+    windows = [
+        ("WF1", days[:w1_train_end], days[w1_train_end:w1_oos_end]),
+        ("WF2", days[:w2_train_end], days[w2_train_end:w2_oos_end]),
+        ("WF3", days[:w3_train_end], days[w3_train_end:w3_oos_end]),
     ]
 
-    all_oos_rows = []
-    all_param_rows = []
+    summaries = []
+    chosen_params = []
 
-    for name, train_days, oos_days in w:
+    for name, train_days, oos_days in windows:
         print()
-        print("=" * 76, flush=True)
-        print(f"🔬 {name}", flush=True)
+        print("=" * 78)
+        print(name, flush=True)
         print(
-            f"TRAIN {train_days[0].date()} ~ {train_days[-1].date()} ({len(train_days)}일)",
+            f"TRAIN {train_days[0].date()} ~ {train_days[-1].date()} "
+            f"({len(train_days)}일)",
             flush=True
         )
         print(
-            f"OOS   {oos_days[0].date()} ~ {oos_days[-1].date()} ({len(oos_days)}일)",
+            f"OOS   {oos_days[0].date()} ~ {oos_days[-1].date()} "
+            f"({len(oos_days)}일)",
             flush=True
         )
 
         train_arrays = arrays_for_days(pair, train_days)
         oos_arrays = arrays_for_days(pair, oos_days)
 
-        # train optimization only
         rank = optimize(
             train_arrays,
-            train_days,
             args.initial,
             args.fee,
             args.slippage,
+            name
         )
-
         rank.insert(0, "window", name)
         rank.to_csv(
             out / f"{name}_train_ranking.csv",
@@ -693,28 +672,31 @@ def main():
 
         best = rank.iloc[0]
         params = {
-            "kama_period": int(best["kama_period"]),
-            "adx_period": int(best["adx_period"]),
-            "adx_threshold": float(best["adx_threshold"]),
-            "confirm": int(best["confirm"]),
-            "cooldown": float(best["cooldown"]),
+            "kama_period": int(best.kama_period),
+            "adx_period": int(best.adx_period),
+            "adx_threshold": float(best.adx_threshold),
+            "confirm": int(best.confirm),
+            "cooldown": float(best.cooldown),
         }
+
+        chosen_params.append(params)
 
         train_raw = [
             raw_signal_numba(
                 x["soxl_close"], x["soxl_high"], x["soxl_low"],
                 params["kama_period"],
                 params["adx_period"],
-                params["adx_threshold"],
+                params["adx_threshold"]
             )
             for x in train_arrays
         ]
+
         oos_raw = [
             raw_signal_numba(
                 x["soxl_close"], x["soxl_high"], x["soxl_low"],
                 params["kama_period"],
                 params["adx_period"],
-                params["adx_threshold"],
+                params["adx_threshold"]
             )
             for x in oos_arrays
         ]
@@ -724,34 +706,35 @@ def main():
             params["confirm"], params["cooldown"],
             args.initial, args.fee, args.slippage
         )
+
         oos_result = evaluate(
             oos_arrays, oos_raw,
             params["confirm"], params["cooldown"],
             args.initial, args.fee, args.slippage
         )
 
-        print(f"🏆 {name} TRAIN params={params}", flush=True)
+        print(f"🏆 {name} params={params}", flush=True)
         print(
-            f"   TRAIN return={train_result['return_pct']:+.2f}% "
+            f"TRAIN {train_result['return_pct']:+.2f}% "
             f"MDD={train_result['mdd_pct']:.2f}% "
             f"trades={train_result['trades']}",
             flush=True
         )
         print(
-            f"🧪 {name} OOS return={oos_result['return_pct']:+.2f}% "
+            f"OOS   {oos_result['return_pct']:+.2f}% "
             f"MDD={oos_result['mdd_pct']:.2f}% "
             f"trades={oos_result['trades']} "
             f"win={oos_result['win_rate_pct']:.2f}%",
             flush=True
         )
 
-        row = {
+        summaries.append({
             "window": name,
-            "train_start": train_days[0].date(),
-            "train_end": train_days[-1].date(),
+            "train_start": str(train_days[0].date()),
+            "train_end": str(train_days[-1].date()),
             "train_days": len(train_days),
-            "oos_start": oos_days[0].date(),
-            "oos_end": oos_days[-1].date(),
+            "oos_start": str(oos_days[0].date()),
+            "oos_end": str(oos_days[-1].date()),
             "oos_days": len(oos_days),
             **params,
             "train_return_pct": train_result["return_pct"],
@@ -764,48 +747,106 @@ def main():
             "oos_avg_trade_pct": oos_result["avg_trade_pct"],
             "oos_avg_hold_min": oos_result["avg_hold_min"],
             "oos_max_consecutive_loss": oos_result["max_consecutive_loss"],
-        }
+        })
 
-        all_oos_rows.append(row)
+    summary_df = pd.DataFrame(summaries)
 
-    result = pd.DataFrame(all_oos_rows)
-    result.to_csv(
+    # OOS는 서로 비중복이므로 연속 복리로 계산 가능
+    oos_asset = args.initial
+    for x in summary_df["oos_return_pct"]:
+        oos_asset *= 1.0 + float(x) / 100.0
+
+    # 파라미터 반복 등장
+    pcount = {}
+    for p in chosen_params:
+        key = (
+            p["kama_period"],
+            p["adx_period"],
+            p["adx_threshold"],
+            p["confirm"],
+            p["cooldown"],
+        )
+        pcount[key] = pcount.get(key, 0) + 1
+
+    freq_rows = []
+    for k, count in sorted(pcount.items(), key=lambda kv: (-kv[1], kv[0])):
+        freq_rows.append({
+            "kama_period": k[0],
+            "adx_period": k[1],
+            "adx_threshold": k[2],
+            "confirm": k[3],
+            "cooldown": k[4],
+            "wf_count": count,
+        })
+
+    freq_df = pd.DataFrame(freq_rows)
+
+    summary_df.to_csv(
         out / "walkforward_summary.csv",
         index=False,
         encoding="utf-8-sig",
     )
-
-    # OOS-only aggregate. Since each OOS uses its own fixed parameters,
-    # this is the honest walk-forward sequence.
-    total_oos_asset = args.initial
-    # Recreate sequential compound from OOS returns.
-    for r in all_oos_rows:
-        total_oos_asset *= 1.0 + r["oos_return_pct"] / 100.0
+    freq_df.to_csv(
+        out / "chosen_parameter_frequency.csv",
+        index=False,
+        encoding="utf-8-sig",
+    )
 
     aggregate = {
-        "windows": len(all_oos_rows),
-        "total_oos_asset_compound": total_oos_asset,
-        "total_oos_return_pct": (total_oos_asset / args.initial - 1.0) * 100.0,
-        "mean_oos_return_pct": float(result["oos_return_pct"].mean()),
-        "median_oos_return_pct": float(result["oos_return_pct"].median()),
-        "positive_oos_windows": int((result["oos_return_pct"] > 0).sum()),
-        "negative_oos_windows": int((result["oos_return_pct"] < 0).sum()),
-        "mean_oos_mdd_pct": float(result["oos_mdd_pct"].mean()),
-        "total_oos_trades": int(result["oos_trades"].sum()),
+        "windows": len(summary_df),
+        "oos_compound_final_asset": float(oos_asset),
+        "oos_compound_return_pct": float(
+            (oos_asset / args.initial - 1.0) * 100.0
+        ),
+        "positive_oos_windows": int(
+            (summary_df["oos_return_pct"] > 0).sum()
+        ),
+        "negative_oos_windows": int(
+            (summary_df["oos_return_pct"] < 0).sum()
+        ),
+        "mean_oos_return_pct": float(
+            summary_df["oos_return_pct"].mean()
+        ),
+        "median_oos_return_pct": float(
+            summary_df["oos_return_pct"].median()
+        ),
+        "total_oos_trades": int(
+            summary_df["oos_trades"].sum()
+        ),
+        "parameter_frequency": freq_rows,
     }
 
-    with open(out / "walkforward_aggregate.json", "w", encoding="utf-8") as f:
-        json.dump(aggregate, f, ensure_ascii=False, indent=2, default=str)
+    with open(
+        out / "walkforward_aggregate.json",
+        "w",
+        encoding="utf-8"
+    ) as f:
+        json.dump(aggregate, f, ensure_ascii=False, indent=2)
 
     print()
-    print("=" * 76, flush=True)
-    print("📌 WALK-FORWARD SUMMARY", flush=True)
-    print("=" * 76, flush=True)
-    print(result.to_string(index=False), flush=True)
+    print("=" * 78)
+    print("📌 TRUE WALK-FORWARD SUMMARY")
+    print("=" * 78)
+    print(summary_df.to_string(index=False), flush=True)
     print()
-    print(f"합성 OOS 수익률 : {aggregate['total_oos_return_pct']:+.2f}%", flush=True)
-    print(f"OOS 양수 구간   : {aggregate['positive_oos_windows']}/{aggregate['windows']}", flush=True)
-    print(f"OOS 총 거래수   : {aggregate['total_oos_trades']}", flush=True)
+    print(
+        f"합성 OOS 수익률 : "
+        f"{aggregate['oos_compound_return_pct']:+.2f}%",
+        flush=True
+    )
+    print(
+        f"OOS 양수 구간   : "
+        f"{aggregate['positive_oos_windows']}/{aggregate['windows']}",
+        flush=True
+    )
+    print(
+        f"OOS 총 거래수   : "
+        f"{aggregate['total_oos_trades']}",
+        flush=True
+    )
+    print()
+    print("파라미터 반복 빈도:", flush=True)
+    print(freq_df.to_string(index=False), flush=True)
     print()
     print(f"✅ 결과 저장: {out.resolve()}", flush=True)
 

@@ -1,0 +1,3 @@
+전략,최종자산,수익률_%,MDD_%,거래횟수,승률_%,최대연속손실,ST_FLIP,ST_2BAR,CTX_2OF4,Y6_EXIT,ATR_STOP,MARKET_CLOSE,진입,Cooldown차단
+G. ST + 2/4 / no Context Exit,10944482,9.44,-12.7,13,53.85,3,0,0,1420,0,3,10,13,0
+Y6. ST Flip 2bar + Context 2/4,10944482,9.44,-12.7,13,53.85,3,0,0,1420,0,3,10,13,0

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 """
-USA RSI MEAN-REVERSION V1 - TRUE WALK-FORWARD
+USA RSI MEAN-REVERSION V2 - TRUE WALK-FORWARD
 
 A structurally different test after repeated trend/breakout failures:
 - Individual ETF short-horizon RSI mean reversion.
@@ -29,17 +29,15 @@ FEE_SLIP = 0.00025
 TZ = "America/New_York"
 
 GRID = {
-    "rsi_len": [2, 3, 5, 7],
-    "oversold": [15, 20, 25],
-    "overbought": [75, 80, 85],
+    "rsi_len": [2, 3, 5],
+    "oversold": [15, 20],
+    "overbought": [80, 85],
     "confirm": [1, 2],
-    "exit_rsi_low": [45, 50, 55],
-    "exit_rsi_high": [45, 50, 55],
+    "exit_rsi": [45, 50],
     "atr_len": [10, 14],
-    "stop_atr": [1.5, 2.0, 2.5],
-    "max_hold": [30, 60, 120],
+    "stop_atr": [1.5, 2.0],
+    "max_hold": [30, 60],
 }
-
 def read_csv_bytes(raw):
     df = pd.read_csv(io.BytesIO(raw))
     df.columns = [str(c).strip().lower() for c in df.columns]
@@ -129,72 +127,112 @@ def build_cache(data,days):
     return cache
 
 def simulate(cache,days,p):
-    rsi_len,os,ob,confirm,exlo,exhi,atr_len,stop_atr,max_hold=p
-    cash=INITIAL_CAPITAL; rets=[]
+    rsi_len,os,ob,confirm,exit_rsi,atr_len,stop_atr,max_hold=p
+    cash=INITIAL_CAPITAL
+    rets=[]
+
     for day in days:
         a=cache[day]["SOXL"]; b=cache[day]["SOXS"]
-        ra=a[f"rsi{rsi_len}"]; rb=b[f"rsi{rsi_len}"]; atr_a=a[f"atr{atr_len}"]; atr_b=b[f"atr{atr_len}"]
-        pos=0; entry=0.; entry_i=-1; peak=trough=0.; pending=0; sig=0; cnt=0
+        ra=a[f"rsi{rsi_len}"]; rb=b[f"rsi{rsi_len}"]
+        aa=a[f"atr{atr_len}"]; ab=b[f"atr{atr_len}"]
+
+        pos=0
+        entry_px=0.0
+        entry_i=-1
+        peak=0.0
+        trough=0.0
+        pending=0
+        sig=0
+        cnt=0
+
+        # Candidate mask first; this avoids condition-heavy processing on most bars.
         for i in range(1,390):
             if pending:
                 d=a if pending==1 else b
                 px=float(d["open"][i])*(1+FEE_SLIP if pending==1 else 1-FEE_SLIP)
-                pos=pending; entry=px; entry_i=i; peak=trough=px; pending=0
-            if pos:
-                d=a if pos==1 else b; rr=float((ra if pos==1 else rb)[i]); av=float((atr_a if pos==1 else atr_b)[i])
-                hi=float(d["high"][i]); lo=float(d["low"][i]); close=float(d["close"][i])
-                peak=max(peak,hi); trough=min(trough,lo); held=i-entry_i; reason=False
-                if np.isfinite(rr) and held>=1:
-                    if pos==1 and rr>=exlo: reason=True
-                    if pos==-1 and rr<=exhi: reason=True
-                if np.isfinite(av) and held>=1:
-                    if pos==1 and close < peak-stop_atr*av: reason=True
-                    if pos==-1 and close > trough+stop_atr*av: reason=True
-                if held>=max_hold or i==389: reason=True
-                if reason:
-                    px=close*(1-FEE_SLIP if pos==1 else 1+FEE_SLIP)
-                    r=(px/entry-1)*pos; cash*=1+r; rets.append(r)
-                    pos=0; entry=0.; entry_i=-1; peak=trough=0.; sig=0; cnt=0
-            if pos: continue
+                pos=pending; entry_px=px; entry_i=i; peak=px; trough=px; pending=0
 
-            # Signal: extreme + first move back toward neutral.
-            candidates=[]
-            zA=float(ra[i]); zAprev=float(ra[i-1])
-            zB=float(rb[i]); zBprev=float(rb[i-1])
-            if np.isfinite(zA) and np.isfinite(zAprev) and zA<=os and zA>zAprev:
-                candidates.append((1, os-zA))
-            if np.isfinite(zB) and np.isfinite(zBprev) and zB>=ob and zB<zBprev:
-                candidates.append((-1, zB-ob))
+            if pos:
+                d=a if pos==1 else b
+                rr=float(ra[i] if pos==1 else rb[i])
+                av=float(aa[i] if pos==1 else ab[i])
+                hi=float(d["high"][i]); lo=float(d["low"][i]); close=float(d["close"][i])
+                peak=max(peak,hi); trough=min(trough,lo)
+                held=i-entry_i
+                exit_now=False
+
+                if np.isfinite(rr):
+                    if pos==1 and rr>=exit_rsi: exit_now=True
+                    elif pos==-1 and rr<=100-exit_rsi: exit_now=True
+
+                if np.isfinite(av):
+                    if pos==1 and close < peak-stop_atr*av: exit_now=True
+                    elif pos==-1 and close > trough+stop_atr*av: exit_now=True
+
+                if held>=max_hold or i==389: exit_now=True
+
+                if exit_now:
+                    px=close*(1-FEE_SLIP if pos==1 else 1+FEE_SLIP)
+                    r=(px/entry_px-1.0)*pos
+                    cash*=1+r
+                    rets.append(r)
+                    pos=0; entry_px=0.0; entry_i=-1; peak=trough=0.0
+                    sig=0; cnt=0
+
+            if pos:
+                continue
+
             desired=0
-            if candidates:
-                candidates.sort(key=lambda x:x[1],reverse=True); desired=candidates[0][0]
+            x=float(ra[i]); xp=float(ra[i-1])
+            y=float(rb[i]); yp=float(rb[i-1])
+
+            if np.isfinite(x) and np.isfinite(xp) and x<=os and x>xp:
+                desired=1
+            if np.isfinite(y) and np.isfinite(yp) and y>=ob and y<yp:
+                if desired==0:
+                    desired=-1
+
             if desired:
-                if desired==sig: cnt+=1
-                else: sig=desired; cnt=1
+                if desired==sig:
+                    cnt+=1
+                else:
+                    sig=desired; cnt=1
                 if cnt>=confirm:
-                    pending=desired; sig=0; cnt=0
+                    pending=desired
+                    sig=0; cnt=0
             else:
                 sig=0; cnt=0
 
-    arr=np.asarray(rets,float)
+    arr=np.asarray(rets,dtype=float)
     if len(arr):
-        eq=INITIAL_CAPITAL*np.cumprod(1+arr); peaks=np.maximum.accumulate(np.r_[INITIAL_CAPITAL,eq])
-        mdd=float(np.min(eq/peaks[1:]-1)*100); wr=float(np.mean(arr>0)*100)
+        eq=INITIAL_CAPITAL*np.cumprod(1+arr)
+        peaks=np.maximum.accumulate(np.r_[INITIAL_CAPITAL,eq])
+        mdd=float(np.min(eq/peaks[1:]-1)*100)
+        wr=float(np.mean(arr>0)*100)
         streak=maxloss=0
         for r in arr:
-            if r<=0: streak+=1; maxloss=max(maxloss,streak)
-            else: streak=0
-    else: mdd=wr=0.; maxloss=0
-    return {"ret":(cash/INITIAL_CAPITAL-1)*100,"mdd":mdd,"trades":len(arr),"wr":wr,"maxloss":maxloss,"cap":cash}
+            if r<=0:
+                streak+=1; maxloss=max(maxloss,streak)
+            else:
+                streak=0
+    else:
+        mdd=wr=0.0; maxloss=0
+
+    return {
+        "ret":(cash/INITIAL_CAPITAL-1)*100,
+        "mdd":mdd,
+        "trades":len(arr),
+        "wr":wr,
+        "maxloss":maxloss,
+        "cap":cash,
+    }
 
 def grid():
     keys=list(GRID)
     for v in itertools.product(*(GRID[k] for k in keys)):
-        _,os,ob,_,exlo,exhi,_,_,_=v
-        # target should be inside neutral zone.
-        if not (exlo<os<50 and 50<ob and exhi>ob):
-            # Keep explicit user grid usable; only discard nonsensical targets.
-            pass
+        rsi_len,os,ob,confirm,exit_rsi,atr_len,stop_atr,max_hold=v
+        if exit_rsi <= 0 or exit_rsi >= 50:
+            continue
         yield v
 
 def choose(cache,days):
@@ -205,11 +243,12 @@ def choose(cache,days):
         if p[2] <= 60: continue
         if p[4] > 60 or p[5] < 40: continue
         r=simulate(cache,days,p)
-        keys=["rsi_len","oversold","overbought","confirm","exit_rsi_low","exit_rsi_high","atr_len","stop_atr","max_hold"]
+        keys=["rsi_len","oversold","overbought","confirm","exit_rsi","atr_len","stop_atr","max_hold"]
         row=dict(zip(keys,p)); row.update(r); rows.append(row)
         eligible=r["trades"]>=15
         score=(1 if eligible else 0,r["ret"],r["mdd"])
         if best is None or score>best[0]: best=(score,p,r)
+        if n%100==0: print(f"      tested {n}")
         if n%500==0: print(f"      tested {n}")
     rank=pd.DataFrame(rows).sort_values(["ret","mdd","trades"],ascending=[False,False,False]).reset_index(drop=True)
     return best[1],best[2],rank
@@ -217,10 +256,10 @@ def choose(cache,days):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--data",default="/mnt/data/USA_100D_REGULAR_SESSION_CLEAN_20260916.zip")
-    ap.add_argument("--out",default="usa_rsi_mean_reversion_v1_result")
+    ap.add_argument("--out",default="usa_rsi_mean_reversion_v2_result")
     args=ap.parse_args()
     days,data,rej=load_days(Path(args.data))
-    print("="*100); print("🚀 USA RSI MEAN-REVERSION V1 - TRUE WALK-FORWARD"); print("="*100)
+    print("="*100); print("🚀 USA RSI MEAN-REVERSION V2 - TRUE WALK-FORWARD"); print("="*100)
     print(f"✅ 공통 유효일={len(days)}"); print(f"⚠️ 제외 파일 SOXL={rej['SOXL']}, SOXS={rej['SOXS']}")
     if len(days)<76: raise RuntimeError(f"유효 공통일이 너무 적습니다: {len(days)}")
     folds=[(days[:46],days[46:61],"WF1"),(days[:61],days[61:76],"WF2"),(days[:76],days[76:],"WF3")]
@@ -230,7 +269,7 @@ def main():
     for train,oos,label in folds:
         print(f"\n🔬 {label}: TRAIN {train[0]}~{train[-1]} / OOS {oos[0]}~{oos[-1]}")
         p,tr,rank=choose(cache,train); oo=simulate(cache,oos,p)
-        keys=["rsi_len","oversold","overbought","confirm","exit_rsi_low","exit_rsi_high","atr_len","stop_atr","max_hold"]
+        keys=["rsi_len","oversold","overbought","confirm","exit_rsi","atr_len","stop_atr","max_hold"]
         print("🏆",dict(zip(keys,p))); print("   TRAIN",tr); print("   OOS  ",oo)
         rows.append({"window":label,"train_start":train[0],"train_end":train[-1],"oos_start":oos[0],"oos_end":oos[-1],
                      **dict(zip(keys,p)),
@@ -241,7 +280,7 @@ def main():
     compound=float(np.prod(1+s.oos_ret.to_numpy()/100)-1); positive=int((s.oos_ret>0).sum()); trades=int(s.oos_trades.sum())
     print("\n"+s.to_string(index=False)); print(f"\n합성 OOS 수익률={compound*100:.2f}% / 양수={positive}/3 / 거래={trades}")
     print("\n선택 파라미터 빈도:"); print(Counter(chosen))
-    print(f"\n판정(V1) = {'PASS' if compound>0 and positive>=2 else 'FAIL'}")
+    print(f"\n판정(V2) = {'PASS' if compound>0 and positive>=2 else 'FAIL'}")
     print(f"✅ 결과 저장: {out.resolve()}")
 
 if __name__=="__main__": main()

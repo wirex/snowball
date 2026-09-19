@@ -5,7 +5,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.18.02-AI_BRAIN_V1"
+VERSION = "9.18.16-AI_BRAIN_SIGNAL_MEANING_DAILY_LOGS"
 
 # ==============================================================================
 # 1. Imports
@@ -45,7 +45,9 @@ SYS_DIR = "/Users/wirex/src/trading"
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
 STATE_TTL_SEC = 600  # unused: 세션(같은 날·같은 시장) 기준으로 복원
-LOG_FILE = os.path.join(SYS_DIR, "server.log")
+# 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
+LOG_DIR = os.path.join(SYS_DIR, "logs")
+LOG_FILE = os.path.join(LOG_DIR, "server.log")  # 호환용: 실제 기록은 날짜별 파일
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 DB_PATH = os.path.join(SYS_DIR, "trading_history.db")
 BUFFER_FILE = "usa_buffer.json"
@@ -70,7 +72,7 @@ STOP_LOSS_COOLDOWN_SEC = 30
 # ==============================================================================
 # 3. Global State
 # ==============================================================================
-CURRENT_MODE = "KOR"          # "KOR" | "USA" | "WAIT"
+CURRENT_MODE = "KOR"          # "KOR" | "USA" | "NONE"
 CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
 
 # USA RSI2 pair-data cache: SOXS API 조회를 매 루프마다 하지 않도록 30초 캐시
@@ -127,6 +129,8 @@ LIVE_CONFIG = {
     "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
     "SOFT_STOP_PERCENT_USA": 0.50,      # 미장 소프트스탑 (%)
     "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
+    "TREND_EXIT_ENABLED": True,          # ST 반전 시 별도 추세 청산
+    "TREND_EXIT_CONFIRM_COUNT": 2,       # 완료봉/감시주기 2회 확인
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -142,7 +146,16 @@ LIVE_CONFIG = {
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
     "RESOLVED_ENGINE": "SUPERTREND",
     "ENGINE_TYPE": "SUPERTREND",        # KOR 기본 엔진
-    "USA_ENGINE_TYPE": "RSI2",           # ★ USA 전용 엔진: RSI(2) 평균회귀
+    "USA_ENGINE_TYPE": "SUPERTREND",     # ★ USA 주 엔진: Supertrend / RSI2는 보조엔진
+    "USA_SUPER_TREND_PERIOD": 12,
+    "USA_SUPER_TREND_MULTIPLIER": 3.5,
+    "USA_SUPER_TREND_MULT_HIGH": 3.5,
+    "USA_SUPER_TREND_MULT_LOW": 3.0,
+    "USA_SUPER_TREND_ATR_LOOKBACK": 20,
+    "USA_SUPER_TREND_CONFIRM": 2,
+    "USA_RSI2_FILTER_ENABLED": True,
+    "USA_RSI2_FILTER_OVERSOLD": 20.0,
+    "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
     "USA_RSI2_LENGTH": 2,
     "USA_RSI2_OVERSOLD": 20.0,
     "USA_RSI2_OVERBOUGHT": 80.0,
@@ -226,18 +239,47 @@ LIVE_CONFIG = {
     "OBSERVATION_MODE": True,          # 전역 OBSERVATION_MODE 와 동기화
 
     # ==============================================================
-    # AI BRAIN V1 (9.18.02)
+    # AI BRAIN CALL COUNTER (9.18.03)
     # Quant 결과를 AI가 검증하고 신규 진입 위험을 차단한다.
     # ==============================================================
     "AI_BRAIN_ENABLED": True,
+
+    # ==========================================================
+    # AI BRAIN FINAL DECISION MODE
+    # ----------------------------------------------------------
+    # Quant = 1차 기술적 신호
+    # AI    = 시장상황/외부지표/리스크를 반영한 2차 의견
+    #
+    # 같은 방향:
+    #   AI confidence >= 70 & HIGH RISK 아님 -> 통과
+    #
+    # 반대 방향:
+    #   AI confidence >= 80 & HIGH RISK 아님
+    #   & EVENT RISK 아님 -> AI가 Quant를 override
+    #
+    # 약한 반대 의견 / 낮은 confidence:
+    #   FINAL=NEUTRAL
+    #
+    # AI가 Quant를 완전히 대체하는 것이 아니라,
+    # 충돌 시 강한 AI 의견만 최종 방향에 반영한다.
+    # ==========================================================
     "AI_BRAIN_MIN_CONFIDENCE": 70,
+    "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE": 80,
     "AI_BRAIN_BLOCK_HIGH_RISK": True,
+    "AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK": False,
+    "AI_BRAIN_ALLOW_AI_ONLY_ENTRY": False,
+
     "AI_BRAIN_RETRY_SEC": 300,
     "AI_BRAIN_LAST_TS": 0.0,
     "AI_BRAIN_LAST_RESULT": None,
     "AI_BRAIN_BLOCKED_KEY": "",
     "AI_BRAIN_BLOCKED_UNTIL": 0.0,
-    "AI_BRAIN_VERSION": "9.18.02-AI_BRAIN_V1",
+    "AI_BRAIN_VERSION": "9.18.04-AI_BRAIN_MARKET_NONE",
+    "GEMINI_CALL_TOTAL": 0,
+    "GEMINI_CALL_AI_BRAIN": 0,
+    "GEMINI_CALL_PREMARKET": 0,
+    "GEMINI_CALL_KOR": 0,
+    "GEMINI_CALL_USA": 0,
 }
 
 # 잔고 캐시
@@ -400,16 +442,28 @@ for _label, _key in (
 
 
 def log_to_file(msg):
-    """파일에 1회 기록. 터미널 실행일 때만 print.
-    nohup >> server.log 와 print를 같이 쓰면 같은 줄이 두 번 쌓인다.
+    """로그를 ~/src/trading/logs/server_YYYYMMDD.log 에 기록한다.
+
+    - 날짜가 바뀌면 자동으로 새 로그 파일 생성
+    - 기존 호출부는 모두 log_to_file() 그대로 사용 가능
+    - kis_csv_data 는 가격/수집 데이터 전용으로 유지
+    - 터미널 실행일 때만 print
     """
-    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now = datetime.now()
+    ts = now.strftime("%Y-%m-%d %H:%M:%S")
     formatted_msg = f"[{ts}] {msg}"
+    daily_log_file = os.path.join(
+        LOG_DIR,
+        f"server_{now.strftime('%Y%m%d')}.log",
+    )
+
     try:
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        with open(daily_log_file, "a", encoding="utf-8") as f:
             f.write(f"{formatted_msg}\n")
     except Exception:
         pass
+
     try:
         if sys.stdout.isatty():
             print(formatted_msg)
@@ -432,17 +486,43 @@ def send_telegram_message(msg):
         return
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {"chat_id": chat_id, "text": msg, "parse_mode": "HTML"}
+    # 기본은 HTML 유지. 단, HTML 문법 오류(400)가 나면 parse_mode 없이 1회 재전송한다.
+    # 이렇게 하면 특수문자/가격/로그 문자열 때문에 Telegram이 전체 메시지를 거부해도
+    # 알림 자체는 놓치지 않는다.
+    payload = {"chat_id": chat_id, "text": str(msg), "parse_mode": "HTML"}
 
     try:
         response = requests.post(url, json=payload, timeout=4)
+        if response.ok:
+            return True
+
+        # Telegram 400은 대개 HTML parse 오류이므로 원문 오류를 먼저 기록한다.
+        if response.status_code == 400:
+            detail = response.text[:500]
+            log_to_file(f"⚠️ [TELEGRAM] HTML 발송 실패 400 | {detail}")
+
+            # parse_mode 제거 후 재전송: 메시지 자체는 그대로 전달
+            fallback_payload = {"chat_id": chat_id, "text": str(msg)}
+            fallback = requests.post(url, json=fallback_payload, timeout=4)
+            if fallback.ok:
+                log_to_file("✅ [TELEGRAM] HTML 실패 → 일반 텍스트 재전송 성공")
+                return True
+            log_to_file(
+                f"❌ [TELEGRAM] 일반 텍스트 재전송도 실패 "
+                f"status={fallback.status_code} | {fallback.text[:500]}"
+            )
+            return False
+
         response.raise_for_status()
+        return True
+
     except requests.exceptions.Timeout:
         log_to_file("⏰ [TELEGRAM] 발송 시간 초과 (Timeout 4s) - 메시지 스킵")
     except requests.exceptions.RequestException as e:
         log_to_file(f"❌ [TELEGRAM] 발송 실패: {e}")
     except Exception as e:
         log_to_file(f"❌ [TELEGRAM] 알 수 없는 예외: {e}")
+    return False
 
 
 def log_to_all(column, log_msgs):
@@ -550,6 +630,7 @@ def reset_engine_session(mode: str, reason: str):
     """새 거래일: 신호·대기·쿨다운을 NEUTRAL로 리셋. 어제 BULLISH를 가져오지 않음."""
     mode = str(mode or "KOR").upper()
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+    LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["PENDING_SIGNAL"] = None
     LIVE_CONFIG["PENDING_COUNT"] = 0
     LIVE_CONFIG["PENDING_BAR_KEY"] = None
@@ -816,15 +897,16 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: AUTO면 국장→WAIT→미장정규. 시트 KOR/USA는 고정
+        # CURRENT_MODE: AUTO면 국장→NONE→미장정규. 시트 KOR/USA/NONE은 고정
         if "CURRENT_MODE" in row:
             m = str(row["CURRENT_MODE"]).strip().upper()
             if m in ("KOR", "USA"):
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = m
                 LIVE_CONFIG["MarketType"] = m
-            elif m == "WAIT":
-                # 강제 WAIT만. AUTO 스케줄과 충돌하면 hybrid가 덮음
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = LIVE_CONFIG.get("RAW_CURRENT_MODE", "AUTO")
+            elif m in ("NONE", "WAIT"):
+                # NONE이 표준 표기. WAIT는 구버전 입력 호환용으로만 허용하고 NONE으로 정규화
+                LIVE_CONFIG["RAW_CURRENT_MODE"] = "NONE"
+                LIVE_CONFIG["MarketType"] = "NONE"
             else:
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
                 LIVE_CONFIG["MarketType"] = "AUTO"
@@ -2237,22 +2319,24 @@ def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def resolve_engine_type(market_mode: str) -> str:
-    """시장별 주 엔진 선택: KOR=SUPERTREND, USA=RSI2."""
+    """시장별 주 엔진 선택: KOR=SUPERTREND, USA=SUPERTREND.
+    RSI2는 USA의 보조 확인 엔진으로만 사용한다.
+    """
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
-    if mode == "USA" and str(LIVE_CONFIG.get("USA_ENGINE_TYPE", "RSI2")).upper() == "RSI2":
-        return "RSI2"
-    return "SUPERTREND"
+    if mode in ("KOR", "USA"):
+        return "SUPERTREND"
+    return "NONE"
 
 
 def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
-    mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "WAIT").upper().strip()
+    mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode == "KOR":
         engine = "SUPERTREND"
     elif mode == "USA":
-        engine = "RSI2"
+        engine = "SUPERTREND"
     else:
-        engine = "WAIT"
+        engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine
     return engine
@@ -3095,25 +3179,195 @@ def calculate_usa_rsi2_signal(df_lev: pd.DataFrame,
     }
 
 
+def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
+    """
+    USA 주 엔진: Supertrend
+
+    설계 원칙
+      1) SOXL의 완료된 분봉을 기준으로 Supertrend가 최종 방향을 결정한다.
+      2) 미국 3배 ETF의 큰 변동성을 고려해 KOR과 별도의 period/multiplier를 사용한다.
+      3) 데이터에 현재 진행 중인 봉이 있으면 drop_forming_bar()로 제거한 뒤
+         마지막 완료봉을 사용한다. 즉 원본 데이터 기준으로는 [-2] 봉을 사용한다.
+      4) Supertrend 방향 전환은 서로 다른 완료봉 2개에서 확인한다.
+      5) RSI(2)는 보조엔진이다. 방향을 뒤집지 않고, 현재 ST 방향에 대한
+         단기 과매도/과매수 반전의 지지 여부를 표시한다.
+    """
+    LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
+
+    if df is None or len(df) < 5:
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ USA Supertrend 데이터 부족",
+        }
+
+    work = drop_forming_bar(df.copy())
+    if work is None or work.empty or len(work) < 5:
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ USA Supertrend 완료봉 부족",
+        }
+
+    price_col = next((c for c in ["stck_prpr", "close"] if c in work.columns), None)
+    if not price_col:
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": "NEUTRAL",
+            "REASON": "⚠️ USA Supertrend 종가 컬럼 없음",
+        }
+
+    close = pd.to_numeric(work[price_col], errors="coerce")
+    valid = close.dropna()
+    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 12) or 12))
+    multiplier = float(LIVE_CONFIG.get("USA_SUPER_TREND_MULTIPLIER", 3.5) or 3.5)
+
+    if len(valid) < period + 2:
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper(),
+            "REASON": f"⚠️ USA Supertrend 완료봉 부족 ({len(valid)}/{period + 2})",
+        }
+
+    st_line, trend = calculate_supertrend(work, period=period, multiplier=multiplier)
+    if st_line is None or trend is None:
+        return {
+            "MARKET_STATE": "SUPERTREND",
+            "TREND_DIRECTION": str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper(),
+            "REASON": "⚠️ USA Supertrend 계산 실패",
+        }
+
+    # 계산 결과의 마지막 행 = 마지막 완료봉. 원본에 진행봉이 있었다면 사실상 [-2].
+    c_now = float(valid.iloc[-1])
+    c_prev = float(valid.iloc[-2])
+    curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
+    prev_trend = int(trend.iloc[-2]) if pd.notna(trend.iloc[-2]) else curr_trend
+    st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
+    st_gap = c_now - st_val
+    change_1bar = ((c_now - c_prev) / c_prev) * 100.0 if c_prev else 0.0
+
+    # RSI2 보조엔진: 같은 완료봉 데이터로 계산한다.
+    rsi2 = _rsi_wilder(valid.reset_index(drop=True), 2)
+    rsi_now = float(rsi2.iloc[-1]) if len(rsi2) and pd.notna(rsi2.iloc[-1]) else np.nan
+    rsi_prev = float(rsi2.iloc[-2]) if len(rsi2) >= 2 and pd.notna(rsi2.iloc[-2]) else np.nan
+    rsi_os = float(LIVE_CONFIG.get("USA_RSI2_FILTER_OVERSOLD", 20.0) or 20.0)
+    rsi_ob = float(LIVE_CONFIG.get("USA_RSI2_FILTER_OVERBOUGHT", 80.0) or 80.0)
+    rsi_support = "NONE"
+    if bool(LIVE_CONFIG.get("USA_RSI2_FILTER_ENABLED", True)) and np.isfinite(rsi_now) and np.isfinite(rsi_prev):
+        if curr_trend == 1 and rsi_now <= rsi_os and rsi_now > rsi_prev:
+            rsi_support = "BULLISH"
+        elif curr_trend == -1 and rsi_now >= rsi_ob and rsi_now < rsi_prev:
+            rsi_support = "BEARISH"
+        elif curr_trend == 1 and rsi_now >= rsi_ob:
+            rsi_support = "BULLISH_OVERBOUGHT"
+        elif curr_trend == -1 and rsi_now <= rsi_os:
+            rsi_support = "BEARISH_OVERSOLD"
+
+    state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
+    if state not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        state = "NEUTRAL"
+
+    raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
+    confirm_bars = max(2, int(LIVE_CONFIG.get("USA_SUPER_TREND_CONFIRM", 2) or 2))
+
+    # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
+    current_bar_key = None
+    for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
+        if col in work.columns:
+            try:
+                current_bar_key = str(work[col].iloc[-1])
+                break
+            except Exception:
+                pass
+    if not current_bar_key:
+        current_bar_key = f"{len(work)}"
+
+    candidate = LIVE_CONFIG.get("_USA_ST_CANDIDATE")
+    candidate_bar = LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR")
+    candidate_count = int(LIVE_CONFIG.get("_USA_ST_CANDIDATE_COUNT", 0) or 0)
+
+    direction = state
+    if raw_direction in ("BULLISH", "BEARISH"):
+        if raw_direction == state:
+            direction = state
+            candidate = None
+            candidate_bar = None
+            candidate_count = 0
+        else:
+            if candidate != raw_direction:
+                candidate = raw_direction
+                candidate_bar = current_bar_key
+                candidate_count = 1
+            elif candidate_bar != current_bar_key:
+                candidate_bar = current_bar_key
+                candidate_count += 1
+
+            if candidate_count >= confirm_bars:
+                direction = raw_direction
+                candidate = None
+                candidate_bar = None
+                candidate_count = 0
+            else:
+                direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+
+    LIVE_CONFIG["_USA_ST_CANDIDATE"] = candidate
+    LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = candidate_bar
+    LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = candidate_count
+    LIVE_CONFIG["TREND_DIRECTION"] = direction
+    LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
+    LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
+    LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
+    LIVE_CONFIG["USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
+    LIVE_CONFIG["USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
+
+    if raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
+        reason = (
+            f"USA ST 전환 후보 {candidate_count}/{confirm_bars}봉 "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f} "
+            f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} "
+            f"| RSI보조={rsi_support}"
+            if np.isfinite(rsi_now) and np.isfinite(rsi_prev)
+            else f"USA ST 전환 후보 {candidate_count}/{confirm_bars}봉 | ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
+    else:
+        rsi_text = f"RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}" if np.isfinite(rsi_now) and np.isfinite(rsi_prev) else "RSI2=NA"
+        reason = (
+            f"🚀 [USA ST {'상승유지' if raw_direction == 'BULLISH' else '하락유지'}] "
+            f"ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1bar:+.3f}% "
+            f"| 완료봉[-2] 기준 | {rsi_text}"
+        )
+
+    return {
+        "MARKET_STATE": "SUPERTREND",
+        "TREND_DIRECTION": direction,
+        "SUPER_TREND": st_val,
+        "SUPER_TREND_DIR": curr_trend,
+        "SUPER_TREND_PREV_DIR": prev_trend,
+        "USA_RSI2": rsi_now if np.isfinite(rsi_now) else None,
+        "USA_RSI2_PREV": rsi_prev if np.isfinite(rsi_prev) else None,
+        "USA_RSI2_SUPPORT": rsi_support,
+        "REASON": reason,
+    }
+
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
     """
-    [MAIN] Supertrend 기반 스위칭 엔진 (KOR)
+    [MAIN] 시장 공통 Supertrend 주 엔진
     BULLISH = 레버리지 / BEARISH = 인버스 / NEUTRAL = 유지
 
     ENGINE_TYPE:
       - KOR: "SUPERTREND"
-      - USA: "RSI2" (USA_ENGINE_TYPE 설정)
+      - USA: "SUPERTREND"
+      - USA RSI2: 보조 확인 엔진
     """
     market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
     engine_type = resolve_engine_type(market_mode)
     sync_resolved_engine_display(market_mode)
 
-    # USA는 KOR Supertrend 계산을 전혀 거치지 않고 RSI2로 바로 진입한다.
-    if market_mode == "USA" and engine_type == "RSI2":
-        return calculate_usa_rsi2_signal(
-            df,
-            LIVE_CONFIG.get("USA_RSI2_DF_INV"),
-        )
+    # USA도 Supertrend를 주 엔진으로 사용한다. RSI2는 보조 확인만 수행한다.
+    if market_mode == "USA":
+        return calculate_usa_supertrend_signal(df)
 
     # 아래부터는 KOR Supertrend 전용 처리
     if df is None or len(df) < 2:
@@ -3396,6 +3650,29 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
 # ==============================================================================
 # 11. Decision & Switching
+# ==============================================================================
+def signal_action_text(signal: str, mode: str = "KOR") -> str:
+    """
+    BULLISH/BEARISH 신호를 사람이 바로 이해할 수 있는 매매 의미로 변환한다.
+    - BULLISH : 인버스 매도 -> 레버리지 매수
+    - BEARISH : 레버리지 매도 -> 인버스 매수
+    - NEUTRAL : 신규 매매 보류 -> 기존 포지션 유지
+    """
+    signal = str(signal or "").strip().upper()
+    mode = str(mode or "KOR").strip().upper()
+
+    if signal == "BULLISH":
+        if mode == "USA":
+            return "인버스(SOXS) 매도 → 레버리지(SOXL) 매수"
+        return "인버스 매도 → 레버리지 매수"
+
+    if signal == "BEARISH":
+        if mode == "USA":
+            return "레버리지(SOXL) 매도 → 인버스(SOXS) 매수"
+        return "레버리지 매도 → 인버스 매수"
+
+    return "신규 매매 보류 → 기존 포지션 유지"
+
 # ==============================================================================
 def notify_switch(sold_ticker: str, buy_ticker: str, signal: str):
     """실제 스위칭 직전 텔레그램 알림"""
@@ -3885,7 +4162,7 @@ def close_all_positions_at_market_close():
 
     # ★ 동일 장마감 루틴의 중복 실행 방지
     # check_market_time()은 짧은 주기로 반복 호출되므로, 장마감 함수 자체가
-    # 완료 상태를 기억하지 않으면 /ob 모드에서 동일 메시지/처리가 반복된다.
+    # 완료 상태를 기억하지 않으면 /auto off(관망) 모드에서 동일 메시지/처리가 반복된다.
     if bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE", False)):
         return True
 
@@ -3907,11 +4184,11 @@ def close_all_positions_at_market_close():
             f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리"
         )
         log_to_all(COL_SUMM, obs_close_msg)
-        # /ob 상태와 관계없이 장마감 알림은 반드시 Telegram으로 전송
+        # /auto off(관망) 상태와 관계없이 장마감 알림은 반드시 Telegram으로 전송
         send_telegram_message(obs_close_msg)
         LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
         LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
-        # ★ 핵심: /ob에서도 장마감 처리를 1회만 수행
+        # ★ 핵심: /auto off(관망)에서도 장마감 처리를 1회만 수행
         LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
@@ -4247,16 +4524,66 @@ def stop_loss_thread():
                 if ticker in MANUAL_PROTECTED_TICKERS:
                     MANUAL_PROTECTED_TICKERS.discard(ticker)
 
-                if position_aligned_with_trend(ticker) or position_on_correct_st_side(ticker):
-                    last_skip = float(LIVE_CONFIG.get("_STOP_ALIGN_LOG_TS", 0) or 0)
-                    if time.time() - last_skip > 60:
-                        LIVE_CONFIG["_STOP_ALIGN_LOG_TS"] = time.time()
-                        log_to_file(
-                            f"🛡️ [STOP_SKIP] {ticker} 엔진={LIVE_CONFIG.get('TREND_DIRECTION')} "
-                            f"ST={LIVE_CONFIG.get('SUPER_TREND_DIR')} → 소프트스탑 생략"
-                        )
-                    hold_timers.pop(ticker, None)
-                    continue
+                # ==========================================================
+                # ★ 9.18.11 TREND EXIT
+                # 기존 STOP_SKIP은 "손실 중인 포지션의 소프트스탑" 보호용이다.
+                # 그러나 QUANT가 BULLISH에 머무는 동안 Supertrend가 확실히
+                # 반전하면 수익 포지션도 계속 들고 가는 문제가 생긴다.
+                #
+                # 따라서:
+                #   LEV  : ST=-1 + 가격<ST  → 하락전환 후보
+                #   INV  : ST=+1 + 가격>ST  → 상승전환 후보
+                # 를 별도로 확인하고, 완료봉 기준 N회 연속 확인되면 청산한다.
+                # Hard/Soft Stop보다 우선순위가 낮으며, 기존 손절 로직은 그대로 둔다.
+                # ==========================================================
+                trend_exit_enabled = bool(
+                    LIVE_CONFIG.get("TREND_EXIT_ENABLED", True)
+                )
+                trend_exit_confirm = max(
+                    1,
+                    int(LIVE_CONFIG.get("TREND_EXIT_CONFIRM_COUNT", 2) or 2),
+                )
+
+                st_dir_raw = LIVE_CONFIG.get("SUPER_TREND_DIR")
+                try:
+                    st_dir_num = int(float(st_dir_raw))
+                except (TypeError, ValueError):
+                    st_dir_num = 0
+
+                try:
+                    last_px = float(LIVE_CONFIG.get("LAST_PRICE") or 0)
+                    st_value = float(LIVE_CONFIG.get("SUPER_TREND_VALUE") or 0)
+                except (TypeError, ValueError):
+                    last_px, st_value = 0.0, 0.0
+
+                lev_set, inv_set = _lev_inv_sets()
+
+                if trend_exit_enabled and last_px > 0 and st_value > 0:
+                    trend_exit_candidate = (
+                        (ticker in lev_set and st_dir_num == -1 and last_px < st_value)
+                        or
+                        (ticker in inv_set and st_dir_num == 1 and last_px > st_value)
+                    )
+
+                    key = f"{bal_mode}:{ticker}"
+                    if trend_exit_candidate:
+                        count_key = "_TREND_EXIT_COUNTS"
+                        counts = LIVE_CONFIG.setdefault(count_key, {})
+                        counts[key] = int(counts.get(key, 0) or 0) + 1
+
+                        if counts[key] >= trend_exit_confirm:
+                            log_to_all(
+                                COL_SUMM,
+                                f"📉 [TREND_EXIT] {ticker} ST 반전 확정 "
+                                f"(ST_DIR={st_dir_num}, PRICE={last_px:.2f}, ST={st_value:.2f}, "
+                                f"확인={counts[key]}/{trend_exit_confirm}) → 전량 매도",
+                            )
+                            if _stop_and_cool("trend_exit"):
+                                counts.pop(key, None)
+                            continue
+                    else:
+                        counts = LIVE_CONFIG.setdefault("_TREND_EXIT_COUNTS", {})
+                        counts.pop(key, None)
 
                 # Soft Stop
                 if current_ret <= soft_stop_pct:
@@ -5092,6 +5419,16 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
                     f"KEY={key_label} MODEL={model_name}"
                 )
 
+                # 장전 Gemini는 PREMARKET 카운터만 증가시킨다.
+                # AI BRAIN용 market_type 변수를 여기서 사용하면 안 된다.
+                gemini_call_no = _gemini_call_counter(
+                    "PREMARKET", market
+                )
+                log_to_file(
+                    f"📞 [GEMINI CALL #{gemini_call_no}] PREMARKET "
+                    f"{market} | KEY={key_label} | MODEL={model_name}"
+                )
+
                 response = client.models.generate_content(
                     model=model_name,
                     contents=user_prompt,
@@ -5158,7 +5495,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 # AI 실패 시 기존 Quant를 유지한다.
 # ==============================================================================
 
-AI_BRAIN_VERSION = "9.18.02-AI_BRAIN_V1"
+AI_BRAIN_VERSION = "9.18.15-AI_BRAIN_SIGNAL_MEANING"
 
 
 def _ai_norm_direction(value):
@@ -5400,6 +5737,54 @@ JSON:
 
 confidence는 0~100 정수.
 """
+
+
+def _gemini_call_counter(kind, market_type):
+    """Gemini 실제 API 요청 횟수를 누적하고 현재 번호를 반환한다."""
+    try:
+        kind = str(kind or "OTHER").strip().upper()
+        market_type = str(market_type or "UNKNOWN").strip().upper()
+
+        total = int(LIVE_CONFIG.get("GEMINI_CALL_TOTAL", 0) or 0) + 1
+        LIVE_CONFIG["GEMINI_CALL_TOTAL"] = total
+
+        if kind == "AI_BRAIN":
+            key = "GEMINI_CALL_AI_BRAIN"
+        elif kind == "PREMARKET":
+            key = "GEMINI_CALL_PREMARKET"
+        else:
+            key = None
+
+        if key:
+            LIVE_CONFIG[key] = int(LIVE_CONFIG.get(key, 0) or 0) + 1
+
+        if market_type in ("KOR", "USA"):
+            mkey = f"GEMINI_CALL_{market_type}"
+            LIVE_CONFIG[mkey] = int(LIVE_CONFIG.get(mkey, 0) or 0) + 1
+
+        log_to_file(
+            f"🔢 [GEMINI COUNT] TOTAL={total} | "
+            f"{kind}={LIVE_CONFIG.get(key, 0) if key else '-'} | "
+            f"{market_type}={LIVE_CONFIG.get(f'GEMINI_CALL_{market_type}', 0) if market_type in ('KOR','USA') else '-'}"
+        )
+        return total
+    except Exception as e:
+        log_to_file(f"⚠️ [GEMINI COUNT] 카운터 오류: {e}")
+        return 0
+
+
+def get_gemini_call_count_text():
+    """현재 Gemini 호출 누적 횟수를 사람이 읽기 쉽게 반환한다."""
+    try:
+        return (
+            f"TOTAL={int(LIVE_CONFIG.get('GEMINI_CALL_TOTAL', 0) or 0)} "
+            f"AI={int(LIVE_CONFIG.get('GEMINI_CALL_AI_BRAIN', 0) or 0)} "
+            f"PRE={int(LIVE_CONFIG.get('GEMINI_CALL_PREMARKET', 0) or 0)} "
+            f"KOR={int(LIVE_CONFIG.get('GEMINI_CALL_KOR', 0) or 0)} "
+            f"USA={int(LIVE_CONFIG.get('GEMINI_CALL_USA', 0) or 0)}"
+        )
+    except Exception:
+        return "TOTAL=0 AI=0 PRE=0 KOR=0 USA=0"
 
 
 def call_ai_brain_gemini(prompt, market_type):
@@ -5677,18 +6062,61 @@ def ai_risk_gate(quant_result, ai_result):
 
 
 def final_judge(quant_result, ai_result):
-    """실제 신규 진입에 사용할 최종 방향."""
+    """
+    AI가 최종 의사결정에 실제로 참여한다.
+
+    기존 방식:
+        Quant 방향은 고정
+        AI는 신규 진입을 차단하는 Gate 역할
+
+    변경 방식:
+        Quant = 1차 의견
+        AI    = 2차 의견
+        FINAL = 두 의견을 종합한 실제 매매 방향
+
+    규칙
+    ----
+    1) AI 실패:
+       Quant 유지
+
+    2) Quant / AI 동일:
+       기존 Risk Gate 적용
+       -> 통과하면 Quant 방향
+
+    3) Quant / AI 충돌:
+       AI confidence >= OVERRIDE_MIN_CONFIDENCE
+       + HIGH RISK 아님
+       + EVENT RISK 아님
+       -> AI 방향을 FINAL로 채택
+
+       그 외:
+       -> FINAL=NEUTRAL
+
+    4) Quant가 NEUTRAL:
+       기본적으로 신규 진입하지 않는다.
+       AI-only 진입은 설정으로 명시적으로 켤 수 있다.
+
+    핵심:
+    AI가 강한 반대 의견을 낼 경우 실제 주문 방향이
+    Quant와 다르게 될 수 있다.
+    """
 
     quant_direction = _ai_norm_direction(
-        quant_result.get("TREND_DIRECTION", "NEUTRAL")
+        quant_result.get(
+            "TREND_DIRECTION",
+            "NEUTRAL",
+        )
         if isinstance(quant_result, dict)
         else "NEUTRAL"
     )
 
-    # AI 실패는 기존 Quant를 보존
+    # AI 실패 -> Quant fallback
     if (
         not isinstance(ai_result, dict)
-        or not ai_result.get("valid", False)
+        or not ai_result.get(
+            "valid",
+            False,
+        )
     ):
         return {
             "direction": quant_direction,
@@ -5696,6 +6124,7 @@ def final_judge(quant_result, ai_result):
             "ai_used": False,
             "ai_confidence": 0,
             "risk": "UNKNOWN",
+            "source": "QUANT_FALLBACK",
             "reason": "AI 실패 → 기존 Quant 유지",
         }
 
@@ -5704,67 +6133,259 @@ def final_judge(quant_result, ai_result):
     )
 
     confidence = int(
-        ai_result.get("confidence", 0) or 0
+        ai_result.get(
+            "confidence",
+            0,
+        )
+        or 0
     )
 
-    gate = ai_risk_gate(
-        quant_result,
-        ai_result,
+    risk = _ai_norm_risk(
+        ai_result.get("risk")
     )
 
-    # Quant / AI 충돌
+    event_risk = bool(
+        ai_result.get(
+            "event_risk",
+            False,
+        )
+    )
+
+    min_conf = int(
+        LIVE_CONFIG.get(
+            "AI_BRAIN_MIN_CONFIDENCE",
+            70,
+        )
+        or 70
+    )
+
+    override_conf = int(
+        LIVE_CONFIG.get(
+            "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE",
+            80,
+        )
+        or 80
+    )
+
+    block_high_risk = bool(
+        LIVE_CONFIG.get(
+            "AI_BRAIN_BLOCK_HIGH_RISK",
+            True,
+        )
+    )
+
+    allow_override_high_risk = bool(
+        LIVE_CONFIG.get(
+            "AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK",
+            False,
+        )
+    )
+
+    allow_ai_only = bool(
+        LIVE_CONFIG.get(
+            "AI_BRAIN_ALLOW_AI_ONLY_ENTRY",
+            False,
+        )
+    )
+
+    # ----------------------------------------------------------
+    # Quant / AI 모두 방향이 없으면 관망
+    # ----------------------------------------------------------
     if (
-        quant_direction != "NEUTRAL"
-        and ai_direction != "NEUTRAL"
-        and quant_direction != ai_direction
+        quant_direction == "NEUTRAL"
+        and ai_direction == "NEUTRAL"
     ):
         return {
             "direction": "NEUTRAL",
             "entry_allowed": False,
             "ai_used": True,
             "ai_confidence": confidence,
-            "risk": gate["risk"],
+            "risk": risk,
+            "source": "NONE",
+            "reason": "Quant=NEUTRAL / AI=NEUTRAL",
+        }
+
+    # ----------------------------------------------------------
+    # Quant가 NEUTRAL이고 AI만 방향이 있는 경우
+    # ----------------------------------------------------------
+    if quant_direction == "NEUTRAL":
+
+        if (
+            allow_ai_only
+            and ai_direction in (
+                "BULLISH",
+                "BEARISH",
+            )
+            and confidence >= override_conf
+            and not event_risk
+            and not (
+                block_high_risk
+                and risk == "HIGH"
+            )
+        ):
+            return {
+                "direction": ai_direction,
+                "entry_allowed": True,
+                "ai_used": True,
+                "ai_confidence": confidence,
+                "risk": risk,
+                "source": "AI_ONLY",
+                "reason": (
+                    f"Quant=NEUTRAL / AI={ai_direction} "
+                    f"CONF={confidence}% → AI ONLY"
+                ),
+            }
+
+        return {
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "NONE",
+            "reason": "Quant=NEUTRAL → 신규 진입 대기",
+        }
+
+    # ----------------------------------------------------------
+    # AI가 NEUTRAL
+    # ----------------------------------------------------------
+    if ai_direction == "NEUTRAL":
+        return {
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "NONE",
             "reason": (
-                f"Quant={quant_direction} / "
-                f"AI={ai_direction} 충돌 → WAIT"
+                f"AI=NEUTRAL CONF={confidence}% → WAIT"
             ),
         }
 
-    if not gate["allow_entry"]:
-        return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": gate["risk"],
-            "reason": gate["reason"],
-        }
+    # ----------------------------------------------------------
+    # Quant / AI 동일 방향
+    # ----------------------------------------------------------
+    if quant_direction == ai_direction:
 
-    if (
-        quant_direction in ("BULLISH", "BEARISH")
-        and ai_direction == quant_direction
-    ):
+        if event_risk:
+            return {
+                "direction": "NEUTRAL",
+                "entry_allowed": False,
+                "ai_used": True,
+                "ai_confidence": confidence,
+                "risk": risk,
+                "source": "AI_BLOCK",
+                "reason": "AI EVENT RISK",
+            }
+
+        if (
+            block_high_risk
+            and risk == "HIGH"
+        ):
+            return {
+                "direction": "NEUTRAL",
+                "entry_allowed": False,
+                "ai_used": True,
+                "ai_confidence": confidence,
+                "risk": "HIGH",
+                "source": "AI_BLOCK",
+                "reason": "AI HIGH RISK",
+            }
+
+        if confidence < min_conf:
+            return {
+                "direction": "NEUTRAL",
+                "entry_allowed": False,
+                "ai_used": True,
+                "ai_confidence": confidence,
+                "risk": risk,
+                "source": "AI_BLOCK",
+                "reason": (
+                    f"AI confidence {confidence}% "
+                    f"< {min_conf}%"
+                ),
+            }
+
         return {
             "direction": quant_direction,
             "entry_allowed": True,
             "ai_used": True,
             "ai_confidence": confidence,
-            "risk": gate["risk"],
+            "risk": risk,
+            "source": "BOTH_AGREE",
             "reason": (
                 f"Quant={quant_direction} / "
-                f"AI={ai_direction} CONF={confidence}%"
+                f"AI={ai_direction} "
+                f"CONF={confidence}% → BOTH AGREE"
             ),
         }
 
+    # ----------------------------------------------------------
+    # Quant / AI 충돌
+    # ----------------------------------------------------------
+    if event_risk:
+        return {
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_BLOCK",
+            "reason": (
+                f"Quant={quant_direction} / "
+                f"AI={ai_direction} "
+                f"EVENT RISK → WAIT"
+            ),
+        }
+
+    if (
+        block_high_risk
+        and risk == "HIGH"
+        and not allow_override_high_risk
+    ):
+        return {
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": "HIGH",
+            "source": "AI_BLOCK",
+            "reason": (
+                f"Quant={quant_direction} / "
+                f"AI={ai_direction} "
+                f"→ AI HIGH RISK, override 금지"
+            ),
+        }
+
+    # 강한 AI 반대 의견만 실제 FINAL 방향을 바꾼다.
+    if confidence >= override_conf:
+        return {
+            "direction": ai_direction,
+            "entry_allowed": True,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_OVERRIDE",
+            "reason": (
+                f"Quant={quant_direction} / "
+                f"AI={ai_direction} "
+                f"CONF={confidence}% → AI OVERRIDE"
+            ),
+        }
+
+    # AI가 반대지만 충분히 강하지 않으면 신규 진입하지 않는다.
     return {
         "direction": "NEUTRAL",
         "entry_allowed": False,
         "ai_used": True,
         "ai_confidence": confidence,
-        "risk": gate["risk"],
+        "risk": risk,
+        "source": "AI_BLOCK",
         "reason": (
             f"Quant={quant_direction} / "
-            f"AI={ai_direction} → WAIT"
+            f"AI={ai_direction} "
+            f"CONF={confidence}% < "
+            f"override {override_conf}% → WAIT"
         ),
     }
 
@@ -5831,6 +6452,14 @@ def format_ai_decision_message(
         or ""
     ).strip()[:180]
 
+    source = str(
+        f.get(
+            "source",
+            "",
+        )
+        or ""
+    ).strip()
+
     qscore = q.get(
         "SCORE",
         q.get("score", ""),
@@ -5844,7 +6473,10 @@ def format_ai_decision_message(
         + "\n"
         f"• AI: {adir} | 신뢰도 {confidence}%\n"
         f"• Risk: {risk} | Regime: {regime}\n"
-        f"• FINAL: {fdir}\n"
+        f"• GEMINI 호출: {get_gemini_call_count_text()}\n"
+        f"• FINAL: {fdir}"
+        + (f" | SOURCE={source}" if source else "")
+        + "\n"
         f"• 판단: {reason}"
     )
 
@@ -6381,9 +7013,13 @@ def check_market_time():
                 LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
             close_all_positions_at_market_close()
             return False
-        elif kst_str > "1530" or kst_str < "0900":
+        elif kst_str < "0900":
             if now_kst.second < 10:
-                log_to_file(f"🛑 [KOR 장마감] 현재 시각({now_kst.strftime('%H:%M')}) - 정규장 외 시간")
+                log_to_file(f"🕘 [KOR 장전] 현재 시각({now_kst.strftime('%H:%M')}) - 09:00 정규장 시작 대기")
+            return False
+        elif kst_str > "1530":
+            if now_kst.second < 10:
+                log_to_file(f"🛑 [KOR 장마감] 현재 시각({now_kst.strftime('%H:%M')}) - 정규장 종료")
             return False
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
 
@@ -6421,15 +7057,17 @@ def check_market_time():
 
 
 def resolve_session_mode():
-    """AUTO: 국장 08:50~15:30 KST → WAIT → USA 정규 09:30~16:00 ET. 시트 KOR/USA는 고정."""
+    """AUTO: 국장 08:50~15:30 KST → NONE → USA 정규 09:30~16:00 ET. 시트 KOR/USA/NONE은 고정."""
     raw = str(
         LIVE_CONFIG.get("RAW_CURRENT_MODE")
         or LIVE_CONFIG.get("MarketType")
         or "AUTO"
     ).strip().upper()
-    if raw in ("TREND", "SIDEWAYS", "", "NONE", "AUTO"):
+    if raw == "WAIT":
+        raw = "NONE"
+    if raw in ("TREND", "SIDEWAYS", "", "AUTO"):
         raw = "AUTO"
-    if raw in ("KOR", "USA"):
+    if raw in ("KOR", "USA", "NONE"):
         return raw, raw
 
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -6440,7 +7078,7 @@ def resolve_session_mode():
         return "AUTO", "KOR"
     if is_usa_regular_hours(now_ny):
         return "AUTO", "USA"
-    return "AUTO", "WAIT"
+    return "AUTO", "NONE"
 
 
 def log_mode_keepalive(mode, raw_mode=None):
@@ -6467,7 +7105,7 @@ def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC)
     log_to_file(msg)
 
 def update_hybrid_market_mode():
-    """시장 모드 자동 전환 (AUTO / KOR / USA / WAIT)"""
+    """시장 모드 자동 전환 (AUTO / KOR / USA / NONE)"""
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
 
     try:
@@ -6522,13 +7160,13 @@ def update_hybrid_market_mode():
                 send_telegram_message(msg)
 
             # =====================================================
-            # WAIT
+            # NONE
             # =====================================================
-            elif target_mode == "WAIT":
-                sync_resolved_engine_display("WAIT")
+            elif target_mode == "NONE":
+                sync_resolved_engine_display("NONE")
                 msg = (
                     f"☕ [MODE] {old_mode} → "
-                    f"WAIT (MarketType={raw_mode})"
+                    f"NONE (거래시장 없음 | MarketType={raw_mode})"
                 )
 
                 log_to_file(msg)
@@ -6753,8 +7391,10 @@ def handle_telegram_command(text, chat_id):
             "• /sw : 보유 포지션 반대 전환 (인버스→레버리지 / 레버리지→인버스)\n"
             "• /sw lev 또는 /switch lev : 전량 매도 후 레버리지 매수\n"
             "• /sw inv 또는 /switch inv : 전량 매도 후 인버스 매수\n"
-            "• /ob on : 관망(신호만, 실주문 차단)\n"
-            "• /ob off : 자동매매 전환 (실주문 허용)\n"
+            "• /auto on : 자동매매 ON (실주문 허용)\n"
+            "• /at on : /auto on 단축 명령\n"
+            "• /auto off : 자동매매 OFF → 관망 모드\n"
+            "• /auto : 현재 자동매매 상태 조회\n"
         )
         send_telegram_message(msg)
 
@@ -6818,28 +7458,34 @@ def handle_telegram_command(text, chat_id):
             log_to_file(f"⚠️ [GEM/MANUAL] 호출 실패: {e}")
             send_telegram_message(f"⚠️ Gemini 수동 문의 실패: {e}")
 
-    elif cmd in ["/ob", "/obs", "/observation", "/관망"]:
+    elif cmd in ["/auto", "/at", "/자동"]:
+        # 자동매매 상태의 단일 진입점
+        # 기본값은 AUTO OFF = OB(관망)
         arg = parts[1].lower() if len(parts) >= 2 else ""
-        if arg in ("off", "false", "0", "live", "자동"):
+
+        if arg in ("on", "true", "1", "auto", "자동"):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             send_telegram_message(
-                "🔴 관망 해제 → 자동매매 ON\n"
-                "엔진 신호로 실제 매수/매도가 나갑니다.\n"
+                "🤖 자동매매 ON → AUTO 모드\n"
+                "엔진 신호에 따라 실제 매수/매도가 실행됩니다.\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
-        elif arg in ("on", "true", "1", "관망"):
+        elif arg in ("off", "false", "0", "관망"):
             OBSERVATION_MODE = True
             LIVE_CONFIG["OBSERVATION_MODE"] = True
             send_telegram_message(
-                "👁️ 관망 ON → 실주문 차단\n"
-                "신호는 1회만 옵니다. 수동은 /sw /buy /sell"
+                "👁️ 자동매매 OFF → 관망 모드\n"
+                "신호는 계속 확인하지만 신규 자동 실주문은 차단합니다.\n"
+                "수동 매매: /sw /buy /sell"
             )
         else:
+            auto_on = not is_observation_mode()
             send_telegram_message(
-                f"현재 관망: {'ON' if is_observation_mode() else 'OFF'}\n"
-                "/ob on  또는  /ob off"
+                f"🤖 자동매매: {'ON' if auto_on else 'OFF'}\n"
+                f"• 현재 모드: {'AUTO' if auto_on else 'OB (관망)'}\n"
+                "• 변경: /auto on 또는 /auto off"
             )
 
     elif cmd in ["/st","/status", "/상태"]:
@@ -6860,13 +7506,13 @@ def handle_telegram_command(text, chat_id):
 
         msg = (
             f"📊 WaveEngine 시스템 상태 보고\n\n"
-            f"• 매매 모드: {CURRENT_MODE}\n"
+            f"• 시장 모드: {CURRENT_MODE}\n"
+            f"• 자동매매: {'🟢 ON (AUTO)' if not is_observation_mode() else '⚪ OFF (OB 관망)'}\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"
             f"• 당일 셧다운: {'🔴 발동됨 (매매불가, /reset 으로 해제)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n\n"
             f"🇰🇷 국내 (KOR)\n"
-            f"• 관망 모드: {'🟢 On' if is_observation_mode() else '🔴 Off'}\n"
             f"• 총 평가금: ₩{k_tot:,.0f}\n"
             f"• 예수금: ₩{k_cash:,.0f} (예비금 ₩{float(LIVE_CONFIG.get('RESERVE_CASH', 0) or 0):,.0f} 제외하고 매수)\n"
             f"• 보유:\n{_fmt_holdings(k_hold, '₩')}\n\n"
@@ -6885,7 +7531,8 @@ def handle_telegram_command(text, chat_id):
     elif cmd in ["/mo","/mode"]:
         if len(parts) > 1:
             target_mode = parts[1].upper()
-            if target_mode in ["KOR", "USA", "WAIT"]:
+            if target_mode in ["KOR", "USA", "NONE", "WAIT"]:
+                target_mode = "NONE" if target_mode == "WAIT" else target_mode
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = target_mode
                 LIVE_CONFIG["CURRENT_MODE"] = target_mode
                 update_hybrid_market_mode()
@@ -6906,7 +7553,7 @@ def handle_telegram_command(text, chat_id):
                     f"• Target INV: {CURRENT_INV}"
                 )
             else:
-                send_telegram_message("❌ 올바른 모드를 입력하세요 (예: /mode kor, /mode usa, /mode wait, /mode auto)")
+                send_telegram_message("❌ 올바른 모드를 입력하세요 (예: /mode kor, /mode usa, /mode none, /mode auto)")
         else:
             raw_m = LIVE_CONFIG.get("RAW_CURRENT_MODE", LIVE_CONFIG.get("CURRENT_MODE", "AUTO"))
             send_telegram_message(f"ℹ️ 현재 실행 모드: {CURRENT_MODE}\n• 원본 설정 모드: {raw_m}")
@@ -7138,42 +7785,27 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
     gap = curr - st_val
     gap_pct = (gap / curr) * 100.0
 
+    # 단순한 5분 조정만으로 경고하지 않습니다.
+    # 실제 Supertrend 이탈 위험이 있을 때만 경고합니다.
     near_lim = 0.60 if mode == "USA" else 0.40
-
     if abs(gap_pct) > near_lim:
         return
 
-    move_n = (
-        (
-            float(closes.iloc[-1])
-            - float(closes.iloc[-6])
-        )
-        / float(closes.iloc[-6])
-    ) * 100.0
+    move_n = ((float(closes.iloc[-1]) - float(closes.iloc[-6])) / float(closes.iloc[-6])) * 100.0
 
-    move_need = 0.35 if mode == "USA" else 0.20
-
+    # 정상적인 눌림목은 제외하고, ST에 매우 근접하면서 강한 반대 움직임일 때만 경고
+    move_need = 0.45 if mode == "USA" else 0.30
+    st_risk_gap = 0.08 if mode == "USA" else 0.06
     against = False
 
-    if signal == "BEARISH" and gap < 0 and move_n >= move_need:
+    if signal == "BEARISH" and gap < 0 and gap_pct >= -st_risk_gap and move_n >= move_need:
         against = True
         hold_name = "인버스(하락)"
-        other_name = "레버리지(상승)"
-        situation = (
-            "ST 아래에서 반등 중. "
-            "아직 BEARISH 확정 상태이며, "
-            "반대 전환은 확인봉 조건을 기다립니다."
-        )
-
-    elif signal == "BULLISH" and gap > 0 and move_n <= -move_need:
+        situation = "ST 아래에서 반등 폭이 커져 반전 위험이 증가했습니다. 아직 BEARISH 확정 전환은 아닙니다."
+    elif signal == "BULLISH" and gap > 0 and gap_pct <= st_risk_gap and move_n <= -move_need:
         against = True
         hold_name = "레버리지(상승)"
-        other_name = "인버스(하락)"
-        situation = (
-            "ST 위에서 조정 중. "
-            "아직 BULLISH 확정 상태이며, "
-            "반대 전환은 확인봉 조건을 기다립니다."
-        )
+        situation = "ST 위에서 하락 폭이 커져 ST 이탈 위험이 증가했습니다. 아직 BEARISH 확정 전환은 아닙니다."
 
     if not against:
         return
@@ -7266,7 +7898,7 @@ def data_thread():
                 time.sleep(10)
                 continue
 
-            # 휴장일 / WAIT 체크
+            # 휴장일 / NONE 체크
             if mode in ("KOR", "USA"):
                 is_open, reason = is_trading_day(mode=mode)
                 if not is_open:
@@ -7274,7 +7906,7 @@ def data_thread():
                     time.sleep(60)
                     continue
 
-            if mode == "WAIT":
+            if mode == "NONE":
                 time.sleep(10)
                 continue
 
@@ -7285,8 +7917,10 @@ def data_thread():
                     hm = datetime.now().strftime("%H%M")
                     if "1520" <= hm < "1530":
                         log_event_keepalive("KOR_CLOSE_SETTLE", f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간")
+                    elif hm < "0900":
+                        log_event_keepalive("KOR_PREOPEN", f"🕘 [KOR 장전] now={now_s} | 09:00부터 슈퍼트렌드")
                     else:
-                        log_event_keepalive("KOR_OUTSIDE", f"🛑 [KOR 장외] now={now_s} | 09:00부터 슈퍼트렌드")
+                        log_event_keepalive("KOR_AFTER", f"🛑 [KOR 장마감 후] now={now_s} | 정규장 종료")
                 elif mode == "USA":
                     ny = datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M")
                     log_event_keepalive(
@@ -7301,27 +7935,13 @@ def data_thread():
 
             now = datetime.now()
             if mode == "KOR" and now.hour < 9:
-                log_event_keepalive("KOR_BEFORE_OPEN", f"🛑 [KOR 장외] now={now.strftime('%H:%M:%S')} | 09:00부터 슈퍼트렌드")
+                log_event_keepalive("KOR_BEFORE_OPEN", f"🕘 [KOR 장전] now={now.strftime('%H:%M:%S')} | 09:00부터 슈퍼트렌드")
                 time.sleep(5)
                 continue
 
             # 시세 수신 및 퀀트 분석
             fetch_mode = mode if mode in ("KOR", "USA") else "USA"
             df_lev = fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
-
-            # ★ USA RSI2는 SOXL/SOXS 양쪽의 5분 RSI2를 사용.
-            # SOXS는 30초 캐시하여 KIS 호출량을 억제한다.
-            if mode == "USA" and str(LIVE_CONFIG.get("USA_ENGINE_TYPE", "RSI2")).upper() == "RSI2":
-                global USA_RSI2_PAIR_DF, USA_RSI2_PAIR_TS
-                now_ts = time.time()
-                refresh_sec = float(LIVE_CONFIG.get("USA_RSI2_PAIR_REFRESH_SEC", 30) or 30)
-                if USA_RSI2_PAIR_DF is None or (now_ts - USA_RSI2_PAIR_TS) >= refresh_sec:
-                    try:
-                        USA_RSI2_PAIR_DF = fetch_market_dataframe(USA_INV, mode=fetch_mode)
-                        USA_RSI2_PAIR_TS = now_ts
-                    except Exception as e:
-                        log_to_file(f"⚠️ [USA RSI2] {USA_INV} 보조시세 갱신 실패: {e}")
-                LIVE_CONFIG["USA_RSI2_DF_INV"] = USA_RSI2_PAIR_DF
 
             if df_lev is None or df_lev.empty or len(df_lev) < 2:
                 n = 0 if df_lev is None or df_lev.empty else len(df_lev)
@@ -7371,8 +7991,9 @@ def data_thread():
             
             if real_flip:
                 # ==========================================================
-                # AI BRAIN V1:
-                # Quant 확정 신호는 유지하고 신규 진입만 AI가 검증한다.
+                # AI BRAIN V2:
+                # Quant는 1차 신호, AI가 최종 방향에 실제 참여한다.
+                # 강한 AI 반대 의견은 AI_OVERRIDE로 실제 주문 방향을 변경할 수 있다.
                 # ==========================================================
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
@@ -7419,18 +8040,43 @@ def data_thread():
 
                     elif is_observation_mode():
 
+                        decision_signal = _ai_norm_direction(
+                            ai_final.get(
+                                "direction",
+                                "NEUTRAL",
+                            )
+                        )
+
+                        hint_signal = (
+                            decision_signal
+                            if decision_signal
+                            in (
+                                "BULLISH",
+                                "BEARISH",
+                            )
+                            else new_signal
+                        )
+
+                        action_text = signal_action_text(
+                            hint_signal if hint_signal in ("BULLISH", "BEARISH") else "NEUTRAL",
+                            mode,
+                        )
+
                         manual_hint = (
                             "/sw lev  (또는 /sw)"
-                            if new_signal == "BULLISH"
+                            if hint_signal == "BULLISH"
                             else "/sw inv  (또는 /sw)"
+                            if hint_signal == "BEARISH"
+                            else "/sw  (관망 유지)"
                         )
 
                         obs_msg = (
-                            f"📌 [매매신호 1회] "
+                            f"📌 [매매신호] "
                             f"{prev_signal} → {new_signal}\n"
+                            f"🚨 [신호 의미] {action_text}\n"
                             f"• 시장: {mode} | {reason}\n"
                             f"{ai_msg}\n"
-                            f"• 수동: {manual_hint}"
+                            f"• 수동 참고: {manual_hint}"
                         )
 
                         log_to_all(COL_SUMM, obs_msg)
@@ -7438,22 +8084,63 @@ def data_thread():
 
                     else:
 
+                        # AI가 최종으로 선택한 방향을 실제 주문에 사용한다.
+                        # Quant와 AI가 충돌하면서 AI confidence가 충분히
+                        # 높으면 AI_OVERRIDE 방향이 실제 매매 방향이 된다.
+                        decision_signal = _ai_norm_direction(
+                            ai_final.get(
+                                "direction",
+                                new_signal,
+                            )
+                        )
+
+                        LIVE_CONFIG[
+                            "AI_FINAL_DIRECTION"
+                        ] = decision_signal
+
+                        final_action_text = signal_action_text(
+                            decision_signal,
+                            mode,
+                        )
+
                         live_msg = (
                             f"🔄 [SIGNAL] "
                             f"{prev_signal} → {new_signal}\n"
                             f"📊 bars={len(df_lev)} | {reason}\n"
-                            f"{ai_msg}"
+                            f"{ai_msg}\n"
+                            f"🎯 [FINAL EXEC] "
+                            f"{decision_signal}\n"
+                            f"🚨 [최종 매매 의미] {final_action_text}"
                         )
 
-                        log_to_all(COL_SUMM, live_msg)
-                        send_telegram_message(live_msg)
+                        log_to_all(
+                            COL_SUMM,
+                            live_msg,
+                        )
+                        send_telegram_message(
+                            live_msg
+                        )
 
-                        if ai_final.get("entry_allowed", False):
-                            execute_decision(new_signal)
+                        if (
+                            ai_final.get(
+                                "entry_allowed",
+                                False,
+                            )
+                            and decision_signal
+                            in (
+                                "BULLISH",
+                                "BEARISH",
+                            )
+                        ):
+                            execute_decision(
+                                decision_signal
+                            )
                         else:
                             log_to_file(
-                                f"⏸️ [AI GATE] {mode} "
-                                f"{new_signal} 신규 진입 차단 | "
+                                f"⏸️ [AI FINAL] {mode} "
+                                f"Quant={new_signal} → "
+                                f"FINAL={decision_signal} "
+                                f"신규 진입 차단 | "
                                 f"{ai_final.get('reason', '')}"
                             )
 
@@ -7469,6 +8156,7 @@ def data_thread():
 
                     elif is_observation_mode():
 
+                        action_text = signal_action_text(new_signal, mode)
                         manual_hint = (
                             "/sw lev  (또는 /sw)"
                             if new_signal == "BULLISH"
@@ -7476,11 +8164,12 @@ def data_thread():
                         )
 
                         obs_msg = (
-                            f"📌 [매매신호 1회] "
+                            f"📌 [매매신호] "
                             f"{prev_signal} → {new_signal}\n"
+                            f"🚨 [신호 의미] {action_text}\n"
                             f"• 시장: {mode} | {reason}\n"
                             f"• 🧠 AI 오류 → 기존 Quant 판단 유지\n"
-                            f"• 수동: {manual_hint}"
+                            f"• 수동 참고: {manual_hint}"
                         )
 
                         log_to_all(COL_SUMM, obs_msg)
@@ -7488,11 +8177,13 @@ def data_thread():
 
                     else:
 
+                        action_text = signal_action_text(new_signal, mode)
                         live_msg = (
                             f"🔄 [SIGNAL] "
                             f"{prev_signal} → {new_signal}\n"
                             f"📊 bars={len(df_lev)} | {reason}\n"
-                            f"• 🧠 AI 오류 → 기존 Quant 판단 유지"
+                            f"• 🧠 AI 오류 → 기존 Quant 판단 유지\n"
+                            f"🚨 [최종 매매 의미] {action_text}"
                         )
 
                         log_to_all(COL_SUMM, live_msg)
@@ -7550,8 +8241,20 @@ def data_thread():
                                     pipeline=ai_pipeline,
                                 )
 
+                                decision_signal = _ai_norm_direction(
+                                    ai_final.get(
+                                        "direction",
+                                        new_signal,
+                                    )
+                                )
+
+                                LIVE_CONFIG[
+                                    "AI_FINAL_DIRECTION"
+                                ] = decision_signal
+
                                 log_to_file(
                                     ai_msg.replace("\n", " | ")
+                                    + f" | FINAL_EXEC={decision_signal}"
                                 )
 
                                 if not ai_final.get(
@@ -7615,9 +8318,39 @@ def data_thread():
                             lev_q = float((holdings.get(lev) or {}).get("qty", 0) or 0)
                             inv_q = float((holdings.get(inv) or {}).get("qty", 0) or 0)
                             if lev_q <= 0 and inv_q <= 0:
-                                log_to_file(f"ℹ️ [SIGNAL_HOLD] {new_signal} 무포지션 → 1회 진입")
-                                if execute_decision(new_signal):
-                                    LIVE_CONFIG["_LAST_FLAT_FILL"] = fill_key
+                                decision_signal = _ai_norm_direction(
+                                    LIVE_CONFIG.get(
+                                        "AI_FINAL_DIRECTION",
+                                        new_signal,
+                                    )
+                                )
+
+                                if decision_signal not in (
+                                    "BULLISH",
+                                    "BEARISH",
+                                ):
+                                    log_to_file(
+                                        f"⏸️ [SIGNAL_HOLD] "
+                                        f"Quant={new_signal} → "
+                                        f"FINAL={decision_signal} "
+                                        f"무포지션 진입 생략"
+                                    )
+                                else:
+                                    log_to_file(
+                                        f"ℹ️ [SIGNAL_HOLD] "
+                                        f"Quant={new_signal} → "
+                                        f"FINAL={decision_signal} "
+                                        f"무포지션 → 1회 진입"
+                                    )
+
+                                    if execute_decision(
+                                        decision_signal
+                                    ):
+                                        LIVE_CONFIG[
+                                            "_LAST_FLAT_FILL"
+                                        ] = (
+                                            f"{decision_signal}|{target_mode}"
+                                        )
                     except Exception as hold_e:
                         log_to_file(f"⚠️ [SIGNAL_HOLD] 잔고 확인 실패: {hold_e}")
 

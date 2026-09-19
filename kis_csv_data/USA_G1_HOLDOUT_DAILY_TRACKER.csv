@@ -1,0 +1,4 @@
+﻿date,BASELINE_return_pct,BASELINE_trades,BASELINE_winrate_pct,BASELINE_PF,BASELINE_MDD_pct,BASELINE_blocked_delay,BASELINE_blocked_cutoff,BASELINE_blocked_flip,BASELINE_blocked_gate,BASELINE_blocked_gap_atr,LOCK_A_return_pct,LOCK_A_trades,LOCK_A_winrate_pct,LOCK_A_PF,LOCK_A_MDD_pct,LOCK_A_blocked_delay,LOCK_A_blocked_cutoff,LOCK_A_blocked_flip,LOCK_A_blocked_gate,LOCK_A_blocked_gap_atr,LOCK_B_return_pct,LOCK_B_trades,LOCK_B_winrate_pct,LOCK_B_PF,LOCK_B_MDD_pct,LOCK_B_blocked_delay,LOCK_B_blocked_cutoff,LOCK_B_blocked_flip,LOCK_B_blocked_gate,LOCK_B_blocked_gap_atr
+2026-09-16,0.0,0,0.0,0.0,0.0,15,44,7,9,0,0.0,0,0.0,0.0,0.0,15,50,5,5,0,0.0,0,0.0,0.0,0.0,15,50,5,5,0
+2026-09-17,0.0,0,0.0,0.0,0.0,15,44,7,9,0,0.0,0,0.0,0.0,0.0,15,50,5,5,0,0.0,0,0.0,0.0,0.0,15,50,5,5,0
+2026-09-18,0.0,0,0.0,0.0,0.0,15,44,4,12,0,0.0,0,0.0,0.0,0.0,15,50,4,6,0,0.0,0,0.0,0.0,0.0,15,50,4,6,0
