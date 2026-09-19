@@ -5,8 +5,14 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.18.16-AI_BRAIN_SIGNAL_MEANING_DAILY_LOGS"
-
+VERSION = "9.19.10-MANUAL_LIMIT_ORDER"
+# ============================================================
+# 🧪 강제 테스트 시장
+# OFF = 정상 운영
+# KOR = 한국장 강제 테스트
+# USA = 미국장 강제 테스트
+# ============================================================
+FORCE_TEST_MARKET = "OFF"
 # ==============================================================================
 # 1. Imports
 # ==============================================================================
@@ -36,6 +42,7 @@ sys.stderr.reconfigure(encoding="utf-8", line_buffering=True)
 
 print("\n\n\n\n\n")
 print(f"🚀 [SYSTEM] Starting WaveEngine Control System ({VERSION})...\n")
+print(f"🧪 [TEST] FORCE_TEST_MARKET={FORCE_TEST_MARKET} (기본 OFF)")
 
 
 # ==============================================================================
@@ -53,7 +60,17 @@ DB_PATH = os.path.join(SYS_DIR, "trading_history.db")
 BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
-OBSERVATION_MODE = True
+OBSERVATION_MODE = False
+
+# 휴장일/장외 테스트용 강제 실행 모드
+# OFF = 실거래 시간 규칙 그대로
+# KOR = 휴장일에도 KOR 엔진을 강제 실행(데이터가 제공되는 경우)
+# USA = 휴장일에도 USA 엔진을 강제 실행(데이터가 제공되는 경우)
+# ※ 평소에는 OFF. KOR/USA 지정 시 휴장/장외 테스트를 강제합니다.
+# 실제 주문 차단 여부는 기존 매매 제어 로직을 따르며, 관망모드는 사용하지 않습니다.
+FORCE_TEST_MARKET = "OFF"
+# FORCE_TEST_MARKET = "USA"
+# FORCE_TEST_MARKET = "KOR"
 
 # 매매 타겟 종목
 KOR_LEV, KOR_INV = "069500", "114800"
@@ -152,7 +169,13 @@ LIVE_CONFIG = {
     "USA_SUPER_TREND_MULT_HIGH": 3.5,
     "USA_SUPER_TREND_MULT_LOW": 3.0,
     "USA_SUPER_TREND_ATR_LOOKBACK": 20,
-    "USA_SUPER_TREND_CONFIRM": 2,
+    "USA_SUPER_TREND_CONFIRM": 3,          # USA ST 전환 3개 완료봉 확인
+    "KOR_RSI2_FILTER_ENABLED": True,
+    "KOR_RSI2_LENGTH": 2,
+    "KOR_RSI2_OVERBOUGHT": 90.0,
+    "KOR_RSI2_OVERSOLD": 10.0,
+    "AI_ENTRY_RSI_HIGH_KOR": 90.0,
+    "AI_ENTRY_RSI_LOW_KOR": 10.0,
     "USA_RSI2_FILTER_ENABLED": True,
     "USA_RSI2_FILTER_OVERSOLD": 20.0,
     "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
@@ -183,7 +206,7 @@ LIVE_CONFIG = {
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
     "SUPER_TREND_ATR_LOOKBACK": 20,
-    "SIGNAL_CONFIRM_COUNT": 2,         # Supertrend: 서로 다른 1분봉 확인
+    "SIGNAL_CONFIRM_COUNT": 3,         # KOR/공통 Supertrend: 서로 다른 1분 완료봉 3회 확인
     "SUPER_TREND_COOLDOWN_SEC": 0,       # 확정 후 시간 쿨다운 없음
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
@@ -206,7 +229,7 @@ LIVE_CONFIG = {
     "EARLY_BEARISH_PEAK_LOOKBACK": 20,  # 최근 고점 탐색 봉수
     "EARLY_BEARISH_PEAK_DROP": 0.60,    # 최근 고점 대비 하락폭(%)
     "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
-    "EARLY_BEARISH_CONFIRM_COUNT": 2,   # 서로 다른 1분 완성봉 확인
+    "EARLY_BEARISH_CONFIRM_COUNT": 3,   # KOR 조기 하락도 서로 다른 1분 완성봉 3회 확인
     "EARLY_BULL_HOLD_LOW_PCT": 1.20,    # 저점 대비 이 % 이상 반등 중이면 EARLY BEARISH 무시
     "MA20_FILTER_ENABLED": True,        # MA20+마진으로 ST보다 먼저 꺾기
     "MA20_PERIOD": 20,
@@ -236,7 +259,26 @@ LIVE_CONFIG = {
     "KOR_CLEAR_FLIP_5M_PCT": 0.05,      # Legacy / Supertrend 미사용
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
-    "OBSERVATION_MODE": True,          # 전역 OBSERVATION_MODE 와 동기화
+    "OBSERVATION_MODE": False,         # 레거시 호환용. 현재 관망모드는 사용하지 않음
+
+    # ==============================================================
+    # AI BRAIN V2 - 실제 최종 의사결정 보조/진입 품질 필터
+    # ==============================================================
+    "AI_BRAIN_DYNAMIC_CONFIDENCE": True,
+    "AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY": 75,
+    "AI_BRAIN_SAME_DIR_MIN_CONF_HIGH_QUALITY": 65,
+    "AI_BRAIN_ENTRY_QUALITY_ENABLED": True,
+    "AI_ENTRY_QUALITY_MIN": 45,
+    "AI_ENTRY_QUALITY_STRONG": 65,
+    "AI_ENTRY_ST_GAP_MIN_PCT_USA": 0.30,
+    "AI_ENTRY_ST_GAP_MIN_PCT_KOR": 0.10,
+    "AI_ENTRY_MA20_MIN_PCT_USA": 0.30,
+    "AI_ENTRY_MA20_MIN_PCT_KOR": 0.10,
+    "AI_ENTRY_RSI_HIGH_USA": 90.0,
+    "AI_ENTRY_RSI_LOW_USA": 10.0,
+    "AI_ENTRY_EXTERNAL_MIN_AGREE": 2,
+    "AI_FINAL_SWITCH_COOLDOWN_SEC": 300,
+    "CLOSE_REASSESS_WAIT_SEC": 2.0,       # 기존 포지션 매도 체결 후 재판단 대기
 
     # ==============================================================
     # AI BRAIN CALL COUNTER (9.18.03)
@@ -251,11 +293,11 @@ LIVE_CONFIG = {
     # AI    = 시장상황/외부지표/리스크를 반영한 2차 의견
     #
     # 같은 방향:
-    #   AI confidence >= 70 & HIGH RISK 아님 -> 통과
+    #   AI confidence는 진입품질에 따라 65~75 이상 요구
     #
     # 반대 방향:
-    #   AI confidence >= 80 & HIGH RISK 아님
-    #   & EVENT RISK 아님 -> AI가 Quant를 override
+    #   AI confidence >= 85 & AI 방향의 진입품질 충족
+    #   & EVENT RISK 아님 & ACTION=REVERSE -> AI가 Quant를 override
     #
     # 약한 반대 의견 / 낮은 confidence:
     #   FINAL=NEUTRAL
@@ -263,8 +305,8 @@ LIVE_CONFIG = {
     # AI가 Quant를 완전히 대체하는 것이 아니라,
     # 충돌 시 강한 AI 의견만 최종 방향에 반영한다.
     # ==========================================================
-    "AI_BRAIN_MIN_CONFIDENCE": 70,
-    "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE": 80,
+    "AI_BRAIN_MIN_CONFIDENCE": 65,
+    "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE": 85,
     "AI_BRAIN_BLOCK_HIGH_RISK": True,
     "AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK": False,
     "AI_BRAIN_ALLOW_AI_ONLY_ENTRY": False,
@@ -274,7 +316,10 @@ LIVE_CONFIG = {
     "AI_BRAIN_LAST_RESULT": None,
     "AI_BRAIN_BLOCKED_KEY": "",
     "AI_BRAIN_BLOCKED_UNTIL": 0.0,
-    "AI_BRAIN_VERSION": "9.18.04-AI_BRAIN_MARKET_NONE",
+    "AI_FINAL_DIRECTION": "NEUTRAL",
+    "LAST_EXECUTED_SIGNAL": "NEUTRAL",
+    "LAST_AI_SWITCH_TS": 0.0,
+    "AI_BRAIN_VERSION": "9.19.9-CLOSE_REASSESS_FINAL",
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_AI_BRAIN": 0,
     "GEMINI_CALL_PREMARKET": 0,
@@ -441,6 +486,45 @@ for _label, _key in (
         GEMINI_API_KEY_CANDIDATES.append((_label, _key))
 
 
+# 터미널 실시간 모니터: 파일에는 전체 로그를 남기고, 화면에는 상태 전환/매매 전환 중심만 출력
+TERMINAL_TRANSITION_KEYWORDS = (
+    "[MODE]", "[SIGNAL]", "[CLOSE]", "[RE-ENTRY]", "[SWITCH]", "[TRANSITION]",
+    "[ENTRY]", "[EXIT]", "[BUY]", "[SELL]", "[ORDER]",
+    "[HARD_STOP]", "[SOFT_STOP]", "[COOLDOWN]",
+    "[SHUTDOWN]", "[MARKET_CLOSE]", "[MARKET START]",
+    "[SETTING]", "[GEMINI]", "[AI SWITCH]", "[REVERSE]",
+    "[EARLY BULLISH]", "[EARLY BEARISH]",
+    "전환", "진입", "청산", "손절", "재매수 금지",
+)
+
+TERMINAL_ALWAYS_KEYWORDS = (
+    "[SYSTEM]", "[ERROR]", "❌", "⚠️", "🚨",
+)
+
+def _should_print_terminal_log(msg):
+    """터미널에는 전환/주문/리스크/오류 중심 로그만 출력한다.
+
+    파일 로그(server_YYYYMMDD.log)는 기존처럼 전체 로그를 보존한다.
+    터미널은 장시간 실행 시 반복적인 데이터/하트비트 로그를 줄여
+    KOR↔USA, BULLISH↔BEARISH, 진입/청산, 손절 등의 변화가 잘 보이도록 한다.
+    """
+    text = str(msg or "")
+    if not text:
+        return False
+
+    # Supertrend는 매 루프 파일에 기록되므로, 화면에는 실제 상태 변화만 표시한다.
+    if "[SUPERTREND]" in text:
+        m = re.search(r"이전=\s*([A-Z_]+)→\s*([A-Z_]+)", text)
+        if m:
+            return m.group(1) != m.group(2)
+        return False
+
+    return (
+        any(k in text for k in TERMINAL_ALWAYS_KEYWORDS)
+        or any(k in text for k in TERMINAL_TRANSITION_KEYWORDS)
+    )
+
+
 def log_to_file(msg):
     """로그를 ~/src/trading/logs/server_YYYYMMDD.log 에 기록한다.
 
@@ -465,8 +549,8 @@ def log_to_file(msg):
         pass
 
     try:
-        if sys.stdout.isatty():
-            print(formatted_msg)
+        if sys.stdout.isatty() and _should_print_terminal_log(msg):
+            print(formatted_msg, flush=True)
     except Exception:
         pass
 
@@ -479,7 +563,7 @@ else:
 
 
 def send_telegram_message(msg):
-    """3) 텔레그램: 실제 스위칭(체결)과 명령 응답만. 신호/하트비트 없음."""
+    """3) 텔레그램: 실제 체결/청산과 명령 응답만. 신호/하트비트 없음."""
     token = CONFIG.get("TELEGRAM_TOKEN")
     chat_id = CONFIG.get("CHAT_ID")
     if not token or not chat_id:
@@ -540,11 +624,12 @@ def log_to_all(column, log_msgs):
     log_to_sheet_col(column, combined_msg)
 
 def is_observation_mode() -> bool:
-    """Return the live observation-mode flag, keeping the legacy global in sync."""
-    raw = LIVE_CONFIG.get("OBSERVATION_MODE", OBSERVATION_MODE)
-    if isinstance(raw, str):
-        return raw.strip().upper() in ("TRUE", "1", "Y", "YES", "ON")
-    return bool(raw)
+    """
+    레거시 호환 함수. 현재 버전에서는 관망(Observation) 모드를 사용하지 않는다.
+    따라서 항상 False를 반환하여 실제 매매 제어가 이 함수에 의해 차단되지 않도록 한다.
+    FORCE_TEST_MARKET은 휴장/장외 테스트 여부만 제어한다.
+    """
+    return False
 
 
 def reset_daily_variables():
@@ -750,7 +835,7 @@ def sheet_get_records(ws):
 
 def sync_sheet_settings():
     """구글 시트 SETTING 탭에서 실시간 파라미터 동기화"""
-    global LAST_SHEET_LOAD_TIME, LIVE_CONFIG, OBSERVATION_MODE
+    global LAST_SHEET_LOAD_TIME, LIVE_CONFIG
 
     default_timeout = socket.getdefaulttimeout()
     socket.setdefaulttimeout(3.0)
@@ -1055,7 +1140,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
                 new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
                 new_row_data[3] = LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2)
-                new_row_data[7] = LIVE_CONFIG.get("HARD_STOP_PERCENT", 1.0)
+                # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
+                # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
+                actual_market_mode = str(
+                    CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or "NONE"
+                ).upper().strip()
+                if actual_market_mode == "USA":
+                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT_USA", 1.00)
+                else:
+                    actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40)
+
+                # TRADING 시트의 기존 컬럼 구조는 변경하지 않는다.
+                new_row_data[7] = actual_hard_stop
                 new_row_data[8] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
                 new_row_data[9] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
                 new_row_data[10] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
@@ -3416,6 +3512,26 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
     st_gap = c_now - st_val
 
+    # ★ KOR RSI2: Supertrend 방향은 유지하고, 진입 타이밍/과열 여부를 보조한다.
+    kor_rsi2 = _rsi_wilder(closes.reset_index(drop=True), int(LIVE_CONFIG.get("KOR_RSI2_LENGTH", 2) or 2))
+    kor_rsi_now = float(kor_rsi2.iloc[-1]) if len(kor_rsi2) and pd.notna(kor_rsi2.iloc[-1]) else np.nan
+    kor_rsi_prev = float(kor_rsi2.iloc[-2]) if len(kor_rsi2) >= 2 and pd.notna(kor_rsi2.iloc[-2]) else np.nan
+    kor_rsi_support = "NONE"
+    if bool(LIVE_CONFIG.get("KOR_RSI2_FILTER_ENABLED", True)) and np.isfinite(kor_rsi_now) and np.isfinite(kor_rsi_prev):
+        kor_os = float(LIVE_CONFIG.get("KOR_RSI2_OVERSOLD", 10.0) or 10.0)
+        kor_ob = float(LIVE_CONFIG.get("KOR_RSI2_OVERBOUGHT", 90.0) or 90.0)
+        if curr_trend == 1 and kor_rsi_now <= kor_os and kor_rsi_now > kor_rsi_prev:
+            kor_rsi_support = "BULLISH_OVERSOLD"
+        elif curr_trend == -1 and kor_rsi_now >= kor_ob and kor_rsi_now < kor_rsi_prev:
+            kor_rsi_support = "BEARISH_OVERBOUGHT"
+        elif curr_trend == 1 and kor_rsi_now >= kor_ob:
+            kor_rsi_support = "BULLISH_OVERBOUGHT"
+        elif curr_trend == -1 and kor_rsi_now <= kor_os:
+            kor_rsi_support = "BEARISH_OVERSOLD"
+
+    LIVE_CONFIG["RSI2_VALUE_KOR"] = kor_rsi_now if np.isfinite(kor_rsi_now) else None
+    LIVE_CONFIG["RSI2_PREV_KOR"] = kor_rsi_prev if np.isfinite(kor_rsi_prev) else None
+
     # ★ EARLY BEARISH: Supertrend가 아직 BULLISH여도 단기 하락이 명확하면
     # 먼저 BEARISH 후보로 잡는다. 최종 확정은 2개의 완성봉 확인을 거친다.
     early_bearish = False
@@ -3629,7 +3745,9 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         f" | EARLY_BEARISH={early_bearish}"
         f" | AUTO-SR S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
         f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
-        f" state={auto_sr.get('auto_sr_state', 'NONE')} | {final_reason}"
+        f" state={auto_sr.get('auto_sr_state', 'NONE')}"
+        f" | RSI2={kor_rsi_now:.1f}/{kor_rsi_prev:.1f} 보조={kor_rsi_support}"
+        f" | {final_reason}"
     )
 
     return {
@@ -3643,39 +3761,41 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get("support_touches", 0),
         "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get("resistance_touches", 0),
         "AUTO_SR_STATE": auto_sr.get("auto_sr_state", "NONE"),
+        "RSI2": kor_rsi_now if np.isfinite(kor_rsi_now) else None,
+        "RSI2_PREV": kor_rsi_prev if np.isfinite(kor_rsi_prev) else None,
+        "RSI2_SUPPORT": kor_rsi_support,
     }
 
 
 
 
 # ==============================================================================
-# 11. Decision & Switching
+# 11. Decision & Re-entry
 # ==============================================================================
 def signal_action_text(signal: str, mode: str = "KOR") -> str:
     """
-    BULLISH/BEARISH 신호를 사람이 바로 이해할 수 있는 매매 의미로 변환한다.
-    - BULLISH : 인버스 매도 -> 레버리지 매수
-    - BEARISH : 레버리지 매도 -> 인버스 매수
-    - NEUTRAL : 신규 매매 보류 -> 기존 포지션 유지
+    BULLISH/BEARISH 신호를 사람이 바로 이해할 수 있는 '신규 진입 후보' 의미로 변환한다.
+    자동매매는 반전 시 기존 포지션을 먼저 청산한 뒤, 별도의 재평가를 거쳐
+    같은 방향 / 반대 방향 / WAIT 중 하나를 다시 결정한다.
     """
     signal = str(signal or "").strip().upper()
     mode = str(mode or "KOR").strip().upper()
 
     if signal == "BULLISH":
         if mode == "USA":
-            return "인버스(SOXS) 매도 → 레버리지(SOXL) 매수"
-        return "인버스 매도 → 레버리지 매수"
+            return "상승 후보 → 레버리지(SOXL) 재진입 검토"
+        return "상승 후보 → 레버리지 재진입 검토"
 
     if signal == "BEARISH":
         if mode == "USA":
-            return "레버리지(SOXL) 매도 → 인버스(SOXS) 매수"
-        return "레버리지 매도 → 인버스 매수"
+            return "하락 후보 → 인버스(SOXS) 재진입 검토"
+        return "하락 후보 → 인버스 재진입 검토"
 
-    return "신규 매매 보류 → 기존 포지션 유지"
+    return "신규 매매 보류 → WAIT"
 
 # ==============================================================================
 def notify_switch(sold_ticker: str, buy_ticker: str, signal: str):
-    """실제 스위칭 직전 텔레그램 알림"""
+    """수동 스위칭 명령용 텔레그램 알림 (자동 경로에서는 사용하지 않음)"""
     try:
         message = (
             f"🔄 [SWITCH]\n"
@@ -3688,12 +3808,250 @@ def notify_switch(sold_ticker: str, buy_ticker: str, signal: str):
         log_to_file(f"⚠️ [SWITCH TELEGRAM] 전송 실패: {e}")
 
 
-def execute_decision(signal: str) -> bool:
+def _post_close_reassess_and_entry(mode: str, fallback_df=None, fallback_quant=None) -> bool:
     """
-    퀀트 신호에 따른 안전한 스위칭 매매 실행
-    - BULLISH : 인버스 → 레버리지
-    - BEARISH : 레버리지 → 인버스
-    - NEUTRAL : 기존 포지션 유지
+    자동매매 전용 최종 재진입 판단기.
+
+    핵심 원칙:
+        1) 기존 포지션 A를 먼저 완전히 청산한다.
+        2) 현금화가 확인된 뒤 짧게 기다린다.
+        3) 최신 분봉으로 Quant를 다시 계산한다.
+        4) AI를 다시 호출해 신규 진입을 독립적으로 판단한다.
+        5) 결과는 A 재매수 / B 매수 / WAIT 중 하나다.
+
+    이 함수에서는 execute_decision()을 다시 호출하지 않는다.
+    따라서 재귀적인 스위칭이 발생하지 않는다.
+    """
+    mode = str(mode or "KOR").upper().strip()
+    if mode not in ("KOR", "USA"):
+        mode = "KOR"
+
+    target_lev = USA_LEV if mode == "USA" else KOR_LEV
+    target_inv = USA_INV if mode == "USA" else KOR_INV
+
+    # ----------------------------------------------------------
+    # 0) 아주 짧은 '현금화 안정화' 시간
+    # ----------------------------------------------------------
+    wait_sec = float(LIVE_CONFIG.get("CLOSE_REASSESS_WAIT_SEC", 2.0) or 2.0)
+    wait_sec = max(0.5, min(wait_sec, 10.0))
+    log_to_file(
+        f"⏸️ [CLOSE→CASH] {mode} 현금화 완료 → {wait_sec:.1f}초 후 재판단"
+    )
+    time.sleep(wait_sec)
+
+    # ----------------------------------------------------------
+    # 1) 최신 데이터 재수집
+    # ----------------------------------------------------------
+    fresh_df = pd.DataFrame()
+    try:
+        fresh_df = fetch_market_dataframe(target_lev, mode=mode)
+    except Exception as e:
+        log_to_file(f"⚠️ [RE-ENTRY] 최신 분봉 재수집 실패: {e}")
+
+    if fresh_df is None or fresh_df.empty:
+        fresh_df = fallback_df if fallback_df is not None else pd.DataFrame()
+
+    # ----------------------------------------------------------
+    # 2) 최신 Quant 재판단
+    # ----------------------------------------------------------
+    fresh_quant = None
+    if fresh_df is not None and not fresh_df.empty:
+        try:
+            fresh_quant = master_quant_engine(fresh_df)
+        except Exception as e:
+            log_to_file(f"⚠️ [RE-ENTRY] Quant 재계산 실패: {e}")
+
+    if not isinstance(fresh_quant, dict):
+        fresh_quant = fallback_quant if isinstance(fallback_quant, dict) else {
+            "TREND_DIRECTION": "NEUTRAL",
+            "MARKET_STATE": "REASSESS",
+            "REASON": "청산 후 재평가용 Quant 데이터 없음",
+        }
+
+    quant_direction = _ai_norm_direction(
+        fresh_quant.get("TREND_DIRECTION", "NEUTRAL")
+    )
+
+    log_to_file(
+        f"🔁 [RE-ENTRY QUANT] {mode} → {quant_direction} | "
+        f"{fresh_quant.get('REASON', '')}"
+    )
+
+    # ----------------------------------------------------------
+    # 3) 현금 상태에서 AI 재평가
+    # ----------------------------------------------------------
+    try:
+        if fresh_df is None or fresh_df.empty:
+            raise RuntimeError("재진입용 최신 분봉 데이터 없음")
+
+        ai_pipeline, ai_final = evaluate_ai_for_signal(
+            df=fresh_df,
+            mode=mode,
+            quant_result=fresh_quant,
+        )
+
+        ai_msg = format_ai_decision_message(
+            market_type=mode,
+            pipeline=ai_pipeline,
+        )
+
+        log_to_file(
+            "🔁 [RE-ENTRY AI] " + ai_msg.replace("\n", " | ")
+        )
+
+    except Exception as e:
+        LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
+        LIVE_CONFIG["LAST_REENTRY_DECISION"] = {
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "source": "REENTRY_ERROR",
+            "reason": str(e),
+        }
+        log_to_file(
+            f"⚠️ [RE-ENTRY AI] 실패 → WAIT / 현금 유지 | "
+            f"{type(e).__name__}: {e}"
+        )
+        send_telegram_message(
+            f"⏸️ [RE-ENTRY] {mode} 청산 완료 → 재평가 실패\n"
+            f"→ 신규 매수 없이 현금 유지"
+        )
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
+        return True
+
+    reentry_signal = _ai_norm_direction(
+        ai_final.get("direction", "NEUTRAL")
+    )
+    reentry_allowed = bool(ai_final.get("entry_allowed", False))
+
+    LIVE_CONFIG["AI_FINAL_DIRECTION"] = (
+        reentry_signal if reentry_allowed else "NEUTRAL"
+    )
+    LIVE_CONFIG["LAST_REENTRY_DECISION"] = ai_final
+
+    # ----------------------------------------------------------
+    # 4) WAIT
+    # ----------------------------------------------------------
+    if (
+        not reentry_allowed
+        or reentry_signal not in ("BULLISH", "BEARISH")
+    ):
+        reason = str(
+            ai_final.get("reason", "재진입 조건 부족") or "재진입 조건 부족"
+        )[:180]
+        msg = (
+            f"⏸️ [RE-ENTRY WAIT] {mode}\n"
+            f"• 기존 포지션: 청산 완료\n"
+            f"• Quant 재평가: {quant_direction}\n"
+            f"• AI FINAL: WAIT / NEUTRAL\n"
+            f"• 판단: {reason}\n"
+            f"• 결과: 현금 유지"
+        )
+        log_to_all(COL_SUMM, msg)
+        send_telegram_message(msg)
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
+        return True
+
+    # ----------------------------------------------------------
+    # 5) 재진입 대상 결정: 같은 종목일 수도, 반대 종목일 수도 있다.
+    # ----------------------------------------------------------
+    buy_ticker = target_lev if reentry_signal == "BULLISH" else target_inv
+
+    # ----------------------------------------------------------
+    # 6) 대표 포지션이 모두 사라졌는지 다시 확인한다.
+    #    하나라도 남아 있으면 안전을 위해 신규 매수하지 않는다.
+    # ----------------------------------------------------------
+    try:
+        _, _, verify_holdings = account_balance(mode=mode, force=True)
+        verify_holdings = verify_holdings or {}
+
+        lev_q = float(
+            (verify_holdings.get(target_lev) or {}).get("qty", 0) or 0
+        )
+        inv_q = float(
+            (verify_holdings.get(target_inv) or {}).get("qty", 0) or 0
+        )
+
+        if lev_q > 0 or inv_q > 0:
+            msg = (
+                f"🛑 [RE-ENTRY BLOCK] {mode}\n"
+                f"• 청산 후 대표 포지션 잔량: LEV={lev_q:g} / INV={inv_q:g}\n"
+                f"→ 신규 매수 중단"
+            )
+            log_to_all(COL_SUMM, msg)
+            send_telegram_message(msg)
+            return False
+    except Exception as e:
+        log_to_file(f"⚠️ [RE-ENTRY] 현금화 검증 실패 → 신규 매수 중단: {e}")
+        send_telegram_message(
+            f"🛑 [RE-ENTRY BLOCK] {mode} 현금화 검증 실패\n"
+            f"→ 신규 매수 중단"
+        )
+        return False
+
+    # ----------------------------------------------------------
+    # 7) 최종 결과 로그: SAME / OPPOSITE / ENTRY
+    # ----------------------------------------------------------
+    buy_kind = "레버리지" if reentry_signal == "BULLISH" else "인버스"
+    msg = (
+        f"🎯 [RE-ENTRY FINAL] {mode}\n"
+        f"• Quant: {quant_direction}\n"
+        f"• AI FINAL: {reentry_signal}\n"
+        f"• SOURCE: {ai_final.get('source', '')}\n"
+        f"• ACTION: {ai_final.get('action', 'ENTRY')}\n"
+        f"• CONF: {ai_final.get('ai_confidence', 0)}%\n"
+        f"• 신규 대상: {buy_ticker} ({buy_kind})\n"
+        f"• 의미: 기존 A 청산 후 새로 판단한 결과"
+    )
+    log_to_all(COL_SUMM, msg)
+    send_telegram_message(msg)
+
+    buy_ok = execute_buy(buy_ticker, mode=mode)
+    if buy_ok:
+        LIVE_CONFIG["LAST_AI_SWITCH_TS"] = time.time()
+        LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = reentry_signal
+        log_to_file(
+            f"✅ [RE-ENTRY DONE] {mode} {buy_ticker} 매수 완료 | "
+            f"FINAL={reentry_signal}"
+        )
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
+        return True
+
+    log_to_all(
+        COL_SUMM,
+        f"❌ [RE-ENTRY FAIL] {mode} {buy_ticker} 매수 실패 → 현금 유지"
+    )
+    send_telegram_message(
+        f"⚠️ [RE-ENTRY FAIL] {mode} {buy_ticker} 매수 실패\n"
+        f"→ 현금 유지"
+    )
+    LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+    LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
+    return False
+
+
+def execute_decision(
+    signal: str,
+    df=None,
+    quant_result=None,
+    initial_entry_signal=None,
+    initial_entry_allowed=True,
+) -> bool:
+    """
+    자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
+
+    핵심 원칙:
+        1) 기존 대표 포지션이 현재 최종/후보 방향과 맞지 않으면 먼저 청산한다.
+        2) 절대로 기존 A를 매도한 직후 B를 즉시 매수하지 않는다.
+        3) A 청산 후 현금화가 확인되면 최신 분봉으로 Quant + AI를 다시 판단한다.
+        4) 재판단 결과에 따라 A 재매수 / B 매수 / WAIT 중 하나를 실행한다.
+        5) AI가 최초 판단에서 WAIT라고 해도, '보유 포지션 청산' 자체는 막지 않는다.
+           청산 후 현금 상태에서 다시 독립적으로 판단한다.
+        6) 현재 무포지션이면 최초 AI FINAL이 허용한 경우에만 1회 신규진입한다.
+
+    수동 /sw 계열 명령은 기존 run_switch()를 그대로 사용한다.
     """
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_UNTIL, STOP_LOSS_COOLDOWN_DICT
     global CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT
@@ -3702,150 +4060,293 @@ def execute_decision(signal: str) -> bool:
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
+    trigger_signal = _ai_norm_direction(signal)
+    if trigger_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        trigger_signal = "NEUTRAL"
+
+    entry_signal = _ai_norm_direction(
+        initial_entry_signal if initial_entry_signal is not None else trigger_signal
+    )
+    entry_allowed = bool(initial_entry_allowed)
+
     if is_session_open_quiet(mode):
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
-        log_to_file(f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 스위칭 생략 ({mode})")
+        log_to_file(
+            f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 진입 생략 ({mode})"
+        )
         return False
 
     if TRADING_SHUTDOWN_TODAY:
-        log_to_file("🚫 [DECISION] 당일 셧다운 — 자동 스위칭 생략 (/reset 으로 해제)")
+        log_to_file(
+            "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
+        )
         return False
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
-    target_ticker = target_lev if signal == "BULLISH" else target_inv
 
     # 손절 진행 / 쿨다운 검사
-    if signal in ("BULLISH", "BEARISH"):
-        if STOP_LOSS_IN_PROGRESS:
-            log_to_file("🛑 [DECISION] 손절 진행 중 — 진입 신호 무시")
-            return False
+    if STOP_LOSS_IN_PROGRESS:
+        log_to_file(
+            "🛑 [DECISION] 손절 진행 중 — 신규 진입 신호 무시"
+        )
+        return False
 
-        now_time = time.time()
-        if now_time < STOP_LOSS_COOLDOWN_UNTIL:
-            log_to_file("🛑 [DECISION] 손절 쿨다운 진행 중 — 진입 신호 무시")
-            return False
+    now_time = time.time()
+    if now_time < STOP_LOSS_COOLDOWN_UNTIL:
+        log_to_file(
+            "🛑 [DECISION] 손절 쿨다운 진행 중 — 신규 진입 신호 무시"
+        )
+        return False
 
-        ticker_cooldown = STOP_LOSS_COOLDOWN_DICT.get(target_ticker, 0)
+    # 무포지션에서 최초 신규진입을 허용할 방향의 종목 쿨다운 검사.
+    if entry_signal in ("BULLISH", "BEARISH"):
+        target_entry_ticker = (
+            target_lev if entry_signal == "BULLISH" else target_inv
+        )
+        ticker_cooldown = STOP_LOSS_COOLDOWN_DICT.get(
+            target_entry_ticker,
+            0,
+        )
         if now_time < ticker_cooldown:
-            log_to_file(f"🛑 [DECISION] {target_ticker} 종목 쿨다운 진행 중 ({int(ticker_cooldown - now_time)}초 남음)")
+            log_to_file(
+                f"🛑 [DECISION] {target_entry_ticker} 종목 쿨다운 진행 중 "
+                f"({int(ticker_cooldown - now_time)}초 남음)"
+            )
             return False
 
     base_wait = 0.5 if mode == "KOR" else 1.0
 
-    # 잔고 확인
+    # 현재 보유량을 강제로 읽는다.
     _, _, holdings = account_balance(mode=mode, force=True)
-    lev_info = holdings.get(target_lev, {}) if isinstance(holdings, dict) else {}
-    inv_info = holdings.get(target_inv, {}) if isinstance(holdings, dict) else {}
+    holdings = holdings or {}
+
+    lev_info = (
+        holdings.get(target_lev, {})
+        if isinstance(holdings, dict)
+        else {}
+    )
+    inv_info = (
+        holdings.get(target_inv, {})
+        if isinstance(holdings, dict)
+        else {}
+    )
 
     raw_lev_qty = float(lev_info.get("qty", 0) or 0)
     raw_inv_qty = float(inv_info.get("qty", 0) or 0)
     lev_qty = int(raw_lev_qty) if mode == "KOR" else raw_lev_qty
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
 
-    # 관망 모드: 자동 스위칭은 실주문 없이 알림만 (같은 신호는 1회만)
-    if signal in ("BULLISH", "BEARISH") and is_observation_mode():
-        snap = f"{signal}|{target_lev}|{target_inv}|{lev_qty}|{inv_qty}"
+    # ----------------------------------------------------------
+    # 1) 관망 모드(레거시): 실제 자동 주문 금지.
+    # ----------------------------------------------------------
+    if is_observation_mode():
+        snap = (
+            f"{trigger_signal}|{entry_signal}|"
+            f"{target_lev}|{target_inv}|{lev_qty}|{inv_qty}"
+        )
         if LIVE_CONFIG.get("_LAST_OBS_DECISION") != snap:
             LIVE_CONFIG["_LAST_OBS_DECISION"] = snap
             log_to_all(
                 COL_SUMM,
-                f"👁️ [관망 모드] {signal} 스위칭 신호 감지\n"
-                f"• 대상: LEV={target_lev} / INV={target_inv}\n"
-                f"• 현재 보유: LEV {lev_qty}주, INV {inv_qty}주\n"
-                f"※ 실제 매도/매수는 실행되지 않았습니다.\n"
-                f"※ 수동 매매는 /buy /sell /sw 명령으로 가능합니다."
+                f"👁️ [관망 모드] {trigger_signal} 진입 후보\n"
+                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\n"
+                f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
+                f"• 자동 매도/매수는 실행되지 않습니다."
             )
         return True
 
-    # NEUTRAL
-    if signal == "NEUTRAL":
-        if lev_qty > 0 or inv_qty > 0:
-            log_to_file(f"➡️ [DECISION] 관망(NEUTRAL) 신호 — 기존 포지션 유지 (LEV: {lev_qty}주, INV: {inv_qty}주)")
-        else:
-            log_to_file("➡️ [DECISION] 관망(NEUTRAL) 신호 — 포지션 없음 (관망 유지)")
+    # ----------------------------------------------------------
+    # 2) 현재 방향과 같은 대표 포지션만 보유 → 유지.
+    #    단, 양쪽 동시 보유는 아래 청산 안전경로로 보낸다.
+    # ----------------------------------------------------------
+    if (
+        trigger_signal == "BULLISH"
+        and lev_qty > 0
+        and inv_qty <= 0
+    ):
+        log_to_file(
+            f"ℹ️ [DECISION] BULLISH → 이미 {target_lev} "
+            f"{lev_qty}주 보유, 유지"
+        )
         return True
 
-    # BULLISH: 인버스 → 레버리지
-    if signal == "BULLISH":
-        if lev_qty > 0:
-            log_to_file(f"ℹ️ [DECISION] 상승(BULLISH) 신호 — 이미 {target_lev} {lev_qty}주 보유 중 (유지)")
+    if (
+        trigger_signal == "BEARISH"
+        and inv_qty > 0
+        and lev_qty <= 0
+    ):
+        log_to_file(
+            f"ℹ️ [DECISION] BEARISH → 이미 {target_inv} "
+            f"{inv_qty}주 보유, 유지"
+        )
+        return True
+
+    # ----------------------------------------------------------
+    # 3) 무포지션: 최초 AI FINAL이 허용한 경우에만 1회 진입.
+    #    여기서는 이미 상위 AI 판단을 거쳤으므로 즉시 매수한다.
+    # ----------------------------------------------------------
+    if lev_qty <= 0 and inv_qty <= 0:
+        if (
+            entry_allowed
+            and entry_signal in ("BULLISH", "BEARISH")
+        ):
+            buy_ticker = (
+                target_lev
+                if entry_signal == "BULLISH"
+                else target_inv
+            )
+
+            log_to_file(
+                f"🎯 [ENTRY] {mode} 무포지션 → "
+                f"{buy_ticker} 신규 진입 | FINAL={entry_signal}"
+            )
+
+            buy_ok = execute_buy(
+                buy_ticker,
+                mode=mode,
+            )
+
+            if buy_ok:
+                LIVE_CONFIG["LAST_AI_SWITCH_TS"] = time.time()
+                LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = entry_signal
+                LIVE_CONFIG["AI_FINAL_DIRECTION"] = entry_signal
+                return True
+
+            log_to_all(
+                COL_SUMM,
+                f"❌ [ENTRY FAIL] {mode} {buy_ticker} 매수 실패"
+            )
+            return False
+
+        log_to_file(
+            f"⏸️ [ENTRY WAIT] {mode} 무포지션 → "
+            f"FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'} "
+            f"→ 현금 유지"
+        )
+        LIVE_CONFIG["AI_FINAL_DIRECTION"] = (
+            entry_signal
+            if entry_allowed and entry_signal in ("BULLISH", "BEARISH")
+            else "NEUTRAL"
+        )
+        return True
+
+    # ----------------------------------------------------------
+    # 4) 기존 대표 포지션이 있으면 먼저 전부 청산.
+    #    최초 AI FINAL이 WAIT/NEUTRAL이어도 이 단계는 수행한다.
+    # ----------------------------------------------------------
+    positions = []
+    if lev_qty > 0:
+        positions.append(
+            (target_lev, lev_info, lev_qty)
+        )
+    if inv_qty > 0:
+        positions.append(
+            (target_inv, inv_info, inv_qty)
+        )
+
+    for sell_ticker, sell_info, sell_qty in positions:
+        avg_p = float(
+            sell_info.get("avg_price", 0) or 0
+        )
+        cur_p = float(
+            sell_info.get("current_price", 0) or 0
+        )
+        order_qty = (
+            int(sell_qty)
+            if mode == "KOR"
+            else sell_qty
+        )
+
+        log_to_file(
+            f"🧹 [CLOSE] {mode} 기존 포지션 청산: "
+            f"{sell_ticker} {order_qty}주"
+        )
+
+        if not execute_order(
+            sell_ticker,
+            "SELL",
+            order_qty,
+            mode=mode,
+        ):
+            log_to_all(
+                COL_DECI,
+                f"❌ [CLOSE FAIL] {mode} {sell_ticker} 매도 실패\n"
+                f"→ 신규 매수 중단"
+            )
+            send_telegram_message(
+                f"❌ [CLOSE FAIL] {mode} {sell_ticker} 매도 실패\n"
+                f"→ 신규 매수 중단"
+            )
+            return False
+
+        record_full_sell_pnl(
+            sell_ticker,
+            avg_p=avg_p,
+            cur_p=cur_p,
+            source="CLOSE_REASSESS",
+        )
+        time.sleep(base_wait)
+
+        if not wait_until_sold(
+            sell_ticker,
+            mode,
+            timeout=5.0,
+            interval=0.4,
+        ):
+            log_to_file(
+                f"⚠️ [CLOSE] {sell_ticker} 매도 확인 실패 "
+                f"→ 신규 매수 중단"
+            )
+            send_telegram_message(
+                f"🛑 [CLOSE BLOCK] {mode} {sell_ticker} "
+                f"청산 확인 실패\n"
+                f"→ 신규 매수 중단"
+            )
+            return False
+
+        send_telegram_message(
+            f"🧹 [CLOSE] {mode} {sell_ticker} 매도 완료\n"
+            f"→ 현금화 후 재판단 시작"
+        )
+
+        # 한 종목이라도 청산 결과로 당일 셧다운이 발동되면
+        # 재매수는 하지 않고 현금으로 끝낸다.
+        if TRADING_SHUTDOWN_TODAY:
+            log_to_file(
+                "🚫 [CLOSE→REASSESS] 청산으로 당일 셧다운 발동 "
+                "→ 재매수 없이 현금 유지"
+            )
+            LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
+            LIVE_CONFIG["LAST_REENTRY_DECISION"] = {
+                "direction": "NEUTRAL",
+                "entry_allowed": False,
+                "source": "DAILY_SHUTDOWN_AFTER_CLOSE",
+                "reason": "청산 손실 한도 도달",
+            }
             return True
 
-        if inv_qty > 0:
-            sell_qty = int(inv_qty) if mode == "KOR" else inv_qty
-            log_to_file(f"🔄 [DECISION] 스위칭 매도: {target_inv} ({sell_qty}주)")
+    # ----------------------------------------------------------
+    # 5) 청산 완료 후 최신 데이터로 독립 재평가.
+    # ----------------------------------------------------------
+    log_to_file(
+        f"🔁 [CLOSE→REASSESS] {mode} 기존 포지션 청산 완료 "
+        f"→ 즉시 반대매수하지 않고 신규 진입 재판단"
+    )
 
-            avg_p = float(inv_info.get("avg_price", 0) or 0)
-            cur_p = float(inv_info.get("current_price", 0) or 0)
+    result = _post_close_reassess_and_entry(
+        mode=mode,
+        fallback_df=df,
+        fallback_quant=quant_result,
+    )
 
-            if not execute_order(target_inv, "SELL", sell_qty, mode=mode):
-                if is_observation_mode():
-                    log_to_all(COL_DECI, f"👁️ [관망 모드] {target_inv} 매도 스킵 → 레버리지 매수 중단 (실주문 차단)")
-                else:
-                    log_to_all(COL_DECI, f"❌ [DECISION] {target_inv} 매도 실패 → 레버리지 매수 중단")
-                return False
+    # 재평가 경로에서 최신 결과를 기록해 다음 루프가
+    # 과거 AI FINAL을 재사용하지 않도록 한다.
+    if result:
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
 
-            shutdown = record_full_sell_pnl(
-                target_inv, avg_p=avg_p, cur_p=cur_p, source="SWITCH"
-            )
-            time.sleep(base_wait)
-
-            if not wait_until_sold(target_inv, mode, timeout=5.0, interval=0.4):
-                log_to_file(f"⚠️ [DECISION] {target_inv} 매도 잔고 미반영 → 레버리지 매수 중단")
-                return False
-
-            if shutdown:
-                log_to_all(COL_DECI, "🚫 [DECISION] 손실 한도 — 반대 포지션 매수 생략")
-                return False
-
-        notify_switch(sold_ticker=target_inv, buy_ticker=target_lev, signal="BULLISH")
-        buy_ok = execute_buy(target_lev)
-        if not buy_ok:
-            log_to_all(COL_SUMM, f"❌ [DECISION] {target_lev} 매수 실패 → BULLISH 진입 미완료")
-        return buy_ok
-
-    # BEARISH: 레버리지 → 인버스
-    if signal == "BEARISH":
-        if inv_qty > 0:
-            log_to_file(f"ℹ️ [DECISION] 하락(BEARISH) 신호 — 이미 {target_inv} {inv_qty}주 보유 중 (유지)")
-            return True
-
-        if lev_qty > 0:
-            sell_qty = int(lev_qty) if mode == "KOR" else lev_qty
-            log_to_file(f"🔄 [DECISION] 스위칭 매도: {target_lev} ({sell_qty}주)")
-
-            avg_p = float(lev_info.get("avg_price", 0) or 0)
-            cur_p = float(lev_info.get("current_price", 0) or 0)
-
-            if not execute_order(target_lev, "SELL", sell_qty, mode=mode):
-                if is_observation_mode():
-                    log_to_all(COL_DECI, f"👁️ [관망 모드] {target_lev} 매도 스킵 → 인버스 매수 중단 (실주문 차단)")
-                else:
-                    log_to_all(COL_DECI, f"❌ [DECISION] {target_lev} 매도 실패 → 인버스 매수 중단")
-                return False
-
-            shutdown = record_full_sell_pnl(
-                target_lev, avg_p=avg_p, cur_p=cur_p, source="SWITCH"
-            )
-            time.sleep(base_wait)
-
-            if not wait_until_sold(target_lev, mode, timeout=5.0, interval=0.4):
-                log_to_file(f"⚠️ [DECISION] {target_lev} 매도 잔고 미반영 → 인버스 매수 중단")
-                return False
-
-            if shutdown:
-                log_to_all(COL_DECI, "🚫 [DECISION] 손실 한도 — 반대 포지션 매수 생략")
-                return False
-
-        notify_switch(sold_ticker=target_lev, buy_ticker=target_inv, signal="BEARISH")
-        buy_ok = execute_buy(target_inv)
-        if not buy_ok:
-            log_to_all(COL_SUMM, f"❌ [DECISION] {target_inv} 매수 실패 → BEARISH 진입 미완료")
-        return buy_ok
-
-    return False
-
+    return result
 
 def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False):
     """국내/미국 매수/매도 통합 주문 실행"""
@@ -3973,25 +4474,46 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             tr_id = "TTTC0802U" if side == "BUY" else "TTTC0801U"
 
             if side == "SELL":
-                # 국내 매도: 시장가. 이후 매도1호가 지정 검토
-                log_to_file(f"🎯 [EXECUTE] 국내 SELL {ticker} 시장가 {qty}주")
-                data = {
-                    "CANO": CONFIG.get("CANO"),
-                    "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
-                    "PDNO": ticker,
-                    "ORD_DVSN": "01",
-                    "ORD_QTY": str(qty),
-                    "ORD_UNPR": "0",
-                }
+                # 국내 매도:
+                # - order_price가 없으면 기존 시장가
+                # - order_price가 있으면 사용자가 지정한 가격의 지정가
+                explicit_price = 0.0
+                if order_price is not None and float(order_price) > 0:
+                    explicit_price = float(order_price)
+
+                if explicit_price > 0:
+                    price = int(round(explicit_price))
+                    log_to_file(f"🎯 [EXECUTE] 국내 SELL {ticker} 지정가 ₩{price:,} {qty}주")
+                    data = {
+                        "CANO": CONFIG.get("CANO"),
+                        "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                        "PDNO": ticker,
+                        "ORD_DVSN": "00",
+                        "ORD_QTY": str(qty),
+                        "ORD_UNPR": str(price),
+                    }
+                else:
+                    log_to_file(f"🎯 [EXECUTE] 국내 SELL {ticker} 시장가 {qty}주")
+                    data = {
+                        "CANO": CONFIG.get("CANO"),
+                        "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                        "PDNO": ticker,
+                        "ORD_DVSN": "01",
+                        "ORD_QTY": str(qty),
+                        "ORD_UNPR": "0",
+                    }
             else:
                 bid, ask = fetch_kor_bid_ask(ticker)
-                last = 0.0
+                explicit_price = 0.0
                 if order_price is not None and float(order_price) > 0:
-                    last = float(order_price)
-                if last <= 0:
+                    explicit_price = float(order_price)
+                if explicit_price > 0:
+                    price = explicit_price
+                    src = "지정가"
+                else:
                     last = float(fetch_current_price(ticker, mode="KOR") or 0)
-                price = ask if ask > 0 else last
-                src = "Ask1" if ask > 0 else "last"
+                    price = ask if ask > 0 else last
+                    src = "Ask1" if ask > 0 else "last"
                 if price <= 0:
                     log_to_file(f"❌ [EXECUTE] 시세/호가 조회 실패로 국내주식 매수 취소: {ticker}")
                     return False
@@ -4019,17 +4541,21 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             )
 
             bid, ask = fetch_usa_bid_ask(ticker)
-            last = 0.0
+            explicit_price = 0.0
             if order_price is not None and float(order_price) > 0:
-                last = float(order_price)
+                explicit_price = float(order_price)
 
-            if side == "BUY":
-                # 매수는 Ask1 지정가 → 매도호가를 받아 체결 우선
-                price = ask if ask > 0 else last
+            if explicit_price > 0:
+                # Telegram 수동 지정가 주문은 사용자가 입력한 가격을 절대 변경하지 않는다.
+                price = explicit_price
+                src = "지정가"
+            elif side == "BUY":
+                # 자동 주문 등 가격 미지정 시 Ask1 지정가
+                price = ask if ask > 0 else 0.0
                 src = "Ask1" if ask > 0 else "last"
             else:
-                # 매도는 Bid1 지정가 → 매수호가를 받아 체결 우선
-                price = bid if bid > 0 else last
+                # 자동 주문 등 가격 미지정 시 Bid1 지정가
+                price = bid if bid > 0 else 0.0
                 src = "Bid1" if bid > 0 else "last"
 
             if price <= 0:
@@ -4444,7 +4970,9 @@ def stop_loss_thread():
             else:
                 hard_stop_pct = -abs(float(LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40) or 0.40))
                 soft_stop_pct = -abs(float(LIVE_CONFIG.get("SOFT_STOP_PERCENT", 0.20) or 0.20))
-            max_daily_loss = int(LIVE_CONFIG.get("MAX_DAILY_LOSS_COUNT", 3))
+            # MAX_DAILY_LOSS_COUNT는 폐기된 설정입니다.
+            # 일일 손실 제한은 MAX_DAILY_LOSS_PERCENT로 처리합니다.
+            max_daily_loss = 0
             hold_time_limit = float(
                 LIVE_CONFIG.get(
                     "SOFT_STOP_HOLD_SEC",
@@ -5486,16 +6014,16 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 
 
 # ==============================================================================
-# 12-1. AI BRAIN V1 — Quant 검증 / Risk Gate / Final Judge
+# 12-1. AI BRAIN V2 — Quant 후보 + 진입품질 + 외부지표 + AI 최종판정
 # ==============================================================================
-# Quant = 숫자 기반 1차 신호
-# AI    = 시장상황/지표충돌/이벤트 위험 검증
-# Gate  = 신규진입 허용 여부
-# Final = 실제 신규진입 방향
-# AI 실패 시 기존 Quant를 유지한다.
+# Quant = 기술적 후보 방향
+# Quality = 가격/MA20/SuperTrend/RSI2/NQ/SOXX/NVDA/MU 진입 품질
+# AI = 시장 맥락/리스크/반전 판단
+# Final = 실제 신규진입 방향 또는 WAIT
+# AI 실패 시 기존 Quant fallback을 유지한다.
 # ==============================================================================
 
-AI_BRAIN_VERSION = "9.18.15-AI_BRAIN_SIGNAL_MEANING"
+AI_BRAIN_VERSION = "9.19.9-CLOSE_REASSESS_FINAL"
 
 
 def _ai_norm_direction(value):
@@ -5572,161 +6100,440 @@ def _ai_num(value, default=0.0):
         return default
 
 
-def build_ai_market_snapshot(df, market_type, quant_result):
-    """현재 분봉과 기존 장전 캐시를 AI 입력용 snapshot으로 만든다."""
+def _ai_norm_action(value):
+    value = str(value or "").strip().upper()
+    mapping = {
+        "ENTRY": "ENTRY",
+        "BUY": "ENTRY",
+        "진입": "ENTRY",
+        "WAIT": "WAIT",
+        "HOLD": "WAIT",
+        "관망": "WAIT",
+        "보류": "WAIT",
+        "REVERSE": "REVERSE",
+        "FLIP": "REVERSE",
+        "반전": "REVERSE",
+        "EXIT": "EXIT",
+        "SELL": "EXIT",
+        "청산": "EXIT",
+    }
+    return mapping.get(value, "WAIT")
 
-    market_type = str(
-        market_type or LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-    ).upper()
 
-    quant_result = (
-        quant_result if isinstance(quant_result, dict) else {}
+def _ai_context_cache_get(symbol, ttl_sec=60.0):
+    """Yahoo 기반 보조시장 현재 등락률을 60초 캐시로 가져온다."""
+    symbol = str(symbol or "").strip()
+    if not symbol:
+        return None
+
+    now_ts = time.time()
+    cache = LIVE_CONFIG.get(f"_AI_CTX_{symbol}")
+    if isinstance(cache, dict):
+        try:
+            if now_ts - float(cache.get("ts", 0) or 0) < ttl_sec:
+                return cache
+        except Exception:
+            pass
+
+    try:
+        # AI 호출 직전의 현재값만 빠르게 확보한다.
+        # 기존 premarket 함수는 8초 timeout이어서 4종목 조회 시 데이터 루프가
+        # 오래 막힐 수 있으므로, AI context 전용 3초 조회를 사용한다.
+        from urllib.parse import quote as _urlquote
+        url = (
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + _urlquote(symbol, safe="")
+        )
+        res = requests.get(
+            url,
+            params={
+                "interval": "1m",
+                "range": "1d",
+                "includePrePost": "true",
+            },
+            timeout=3,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        if res.status_code != 200:
+            return None
+
+        chart = (res.json().get("chart") or {}).get("result") or []
+        if not chart:
+            return None
+        obj = chart[0] or {}
+        meta = obj.get("meta") or {}
+        timestamps = obj.get("timestamp") or []
+        quotes = (obj.get("indicators") or {}).get("quote") or []
+        closes = (quotes[0] or {}).get("close") or [] if quotes else []
+
+        valid = []
+        for ts, px in zip(timestamps, closes):
+            if px is None:
+                continue
+            try:
+                px = float(px)
+            except Exception:
+                continue
+            if px > 0:
+                valid.append((int(ts), px))
+        if not valid:
+            return None
+
+        yahoo_ts, latest = valid[-1]
+        reference = meta.get("chartPreviousClose") or meta.get("previousClose")
+        try:
+            reference = float(reference)
+        except Exception:
+            reference = None
+        if reference is None or reference <= 0:
+            return None
+        pct = (latest / reference - 1.0) * 100.0
+
+        data = {
+            "latest_price": float(latest),
+            "reference_price": float(reference),
+            "pct": float(pct),
+            "source_ts": int(yahoo_ts),
+            "ts": now_ts,
+        }
+        LIVE_CONFIG[f"_AI_CTX_{symbol}"] = data
+        return data
+    except Exception as e:
+        log_to_file(f"⚠️ [AI CTX] {symbol} 조회 실패: {type(e).__name__}: {e}")
+        return None
+
+
+def _ai_external_context(market_type):
+    market_type = str(market_type or "USA").upper()
+    symbols = (
+        ["NQ=F", "SOXX", "NVDA", "MU", "QQQ", "VIXY"]
+        if market_type == "USA"
+        else ["SOXX", "NVDA", "MU", "VIXY", "TLT", "EWY"]
     )
+
+    out = {}
+    for symbol in symbols:
+        item = _ai_context_cache_get(symbol, ttl_sec=60.0)
+        if item is not None:
+            out[symbol] = {
+                "pct": item.get("pct"),
+                "source": "YAHOO_1M_CURRENT",
+            }
+    return out
+
+
+def calculate_entry_quality(snapshot, candidate_direction, market_type):
+    """
+    0~100의 '진입 품질'을 계산한다.
+    방향 예측 자체보다 '지금 이 순간 들어갈 만한가'를 평가한다.
+    """
+    direction = _ai_norm_direction(candidate_direction)
+    market_type = str(market_type or "USA").upper()
+    if direction not in ("BULLISH", "BEARISH"):
+        return {
+            "score": 0.0,
+            "grade": "WAIT",
+            "external_agree": 0,
+            "external_total": 0,
+            "hard_block": False,
+            "reasons": ["후보 방향 없음"],
+        }
+
+    score = 50.0
+    reasons = []
+
+    price = _ai_num(snapshot.get("price"), np.nan)
+    ma20 = _ai_num(snapshot.get("ma20"), np.nan)
+    st = _ai_num(snapshot.get("supertrend_value"), np.nan)
+    st_gap_pct = np.nan
+    ma20_gap_pct = _ai_num(snapshot.get("price_vs_ma20_pct"), np.nan)
+    if np.isfinite(price) and np.isfinite(st) and price != 0:
+        st_gap_pct = (price / st - 1.0) * 100.0
+
+    rsi = _ai_num(snapshot.get("rsi2"), np.nan)
+    change_1m = _ai_num(snapshot.get("change_1m_pct"), np.nan)
+    change_5m = _ai_num(snapshot.get("change_5m_pct"), np.nan)
+
+    if direction == "BULLISH":
+        # 추세 정렬
+        if np.isfinite(ma20_gap_pct):
+            if ma20_gap_pct >= 0.50:
+                score += 15
+            elif ma20_gap_pct >= 0.10:
+                score += 8
+            elif ma20_gap_pct < -0.10:
+                score -= 18
+                reasons.append("가격이 MA20 아래")
+
+        if np.isfinite(st_gap_pct):
+            min_gap = float(LIVE_CONFIG.get(
+                "AI_ENTRY_ST_GAP_MIN_PCT_USA" if market_type == "USA" else "AI_ENTRY_ST_GAP_MIN_PCT_KOR",
+                0.30 if market_type == "USA" else 0.10,
+            ) or 0.30)
+            if st_gap_pct >= max(min_gap * 1.5, min_gap + 0.25):
+                score += 15
+            elif st_gap_pct >= min_gap:
+                score += 8
+            elif st_gap_pct > 0:
+                score -= 7
+                reasons.append("ST 이격이 약함")
+            else:
+                score -= 18
+                reasons.append("가격이 ST 아래")
+
+        # RSI timing: KOR/USA 공통 과매수 추격 방지
+        if np.isfinite(rsi):
+            hi = float(LIVE_CONFIG.get(
+                "AI_ENTRY_RSI_HIGH_USA" if market_type == "USA" else "AI_ENTRY_RSI_HIGH_KOR",
+                90.0,
+            ) or 90.0)
+            lo = float(LIVE_CONFIG.get(
+                "AI_ENTRY_RSI_LOW_USA" if market_type == "USA" else "AI_ENTRY_RSI_LOW_KOR",
+                10.0,
+            ) or 10.0)
+            mid_hi = 80.0 if market_type == "USA" else 85.0
+            if rsi >= hi:
+                score -= 22
+                reasons.append(f"RSI2 과매수 {rsi:.1f}")
+            elif rsi >= mid_hi:
+                score -= 8
+                reasons.append(f"RSI2 고점권 {rsi:.1f}")
+            elif rsi <= lo:
+                score += 2
+
+    else:
+        if np.isfinite(ma20_gap_pct):
+            if ma20_gap_pct <= -0.50:
+                score += 15
+            elif ma20_gap_pct <= -0.10:
+                score += 8
+            elif ma20_gap_pct > 0.10:
+                score -= 18
+                reasons.append("가격이 MA20 위")
+
+        if np.isfinite(st_gap_pct):
+            min_gap = float(LIVE_CONFIG.get(
+                "AI_ENTRY_ST_GAP_MIN_PCT_USA" if market_type == "USA" else "AI_ENTRY_ST_GAP_MIN_PCT_KOR",
+                0.30 if market_type == "USA" else 0.10,
+            ) or 0.30)
+            if st_gap_pct <= -max(min_gap * 1.5, min_gap + 0.25):
+                score += 15
+            elif st_gap_pct <= -min_gap:
+                score += 8
+            elif st_gap_pct < 0:
+                score -= 7
+                reasons.append("ST 이격이 약함")
+            else:
+                score -= 18
+                reasons.append("가격이 ST 위")
+
+        if np.isfinite(rsi):
+            hi = float(LIVE_CONFIG.get(
+                "AI_ENTRY_RSI_HIGH_USA" if market_type == "USA" else "AI_ENTRY_RSI_HIGH_KOR",
+                90.0,
+            ) or 90.0)
+            lo = float(LIVE_CONFIG.get(
+                "AI_ENTRY_RSI_LOW_USA" if market_type == "USA" else "AI_ENTRY_RSI_LOW_KOR",
+                10.0,
+            ) or 10.0)
+            mid_lo = 20.0 if market_type == "USA" else 15.0
+            if rsi <= lo:
+                score -= 22
+                reasons.append(f"RSI2 과매도 {rsi:.1f}")
+            elif rsi <= mid_lo:
+                score -= 8
+                reasons.append(f"RSI2 저점권 {rsi:.1f}")
+            elif rsi >= hi:
+                score += 2
+
+    # 단기 momentum
+    if np.isfinite(change_1m):
+        aligned_1m = change_1m if direction == "BULLISH" else -change_1m
+        score += max(-6.0, min(6.0, aligned_1m * 3.0))
+    if np.isfinite(change_5m):
+        aligned_5m = change_5m if direction == "BULLISH" else -change_5m
+        score += max(-8.0, min(8.0, aligned_5m * 2.0))
+
+    atr_ratio = _ai_num(snapshot.get("atr_ratio"), np.nan)
+    if np.isfinite(atr_ratio):
+        if atr_ratio >= 1.60:
+            score -= 5
+            reasons.append(f"ATR 변동성 높음 {atr_ratio:.2f}x")
+        elif atr_ratio <= 0.65:
+            score -= 4
+            reasons.append(f"ATR 변동성 낮음 {atr_ratio:.2f}x")
+
+    external = snapshot.get("external_context") or {}
+    external_agree = 0
+    external_total = 0
+    positive = 0
+    negative = 0
+    core_symbols = ["NQ=F", "SOXX", "NVDA", "MU"] if market_type == "USA" else ["SOXX", "NVDA", "MU", "EWY"]
+    for symbol in core_symbols:
+        item = external.get(symbol)
+        if not isinstance(item, dict):
+            continue
+        pct = _ai_num(item.get("pct"), np.nan)
+        if not np.isfinite(pct):
+            continue
+        external_total += 1
+        aligned = pct if direction == "BULLISH" else -pct
+        if aligned > 0.05:
+            external_agree += 1
+            positive += 1
+            score += 7
+        elif aligned < -0.05:
+            negative += 1
+            score -= 7
+
+    need_agree = int(LIVE_CONFIG.get("AI_ENTRY_EXTERNAL_MIN_AGREE", 2) or 2)
+    if external_total >= need_agree and external_agree >= need_agree:
+        score += 5
+        reasons.append(f"외부지표 {external_agree}/{external_total} 동조")
+    elif external_total >= need_agree and (external_agree <= 1 and negative >= 2):
+        score -= 10
+        reasons.append(f"외부지표 반대 {negative}/{external_total}")
+
+    score = max(0.0, min(100.0, score))
+    hard_block = False
+    # 매우 극단적인 역정렬만 즉시 차단한다.
+    if np.isfinite(ma20_gap_pct):
+        if direction == "BULLISH" and ma20_gap_pct <= -0.30:
+            hard_block = True
+        if direction == "BEARISH" and ma20_gap_pct >= 0.30:
+            hard_block = True
+    if np.isfinite(st_gap_pct):
+        if direction == "BULLISH" and st_gap_pct <= -0.10:
+            hard_block = True
+        if direction == "BEARISH" and st_gap_pct >= 0.10:
+            hard_block = True
+
+    if hard_block:
+        reasons.append("추세 정렬 하드블록")
+
+    if score >= 65:
+        grade = "STRONG"
+    elif score >= 50:
+        grade = "OK"
+    elif score >= 40:
+        grade = "WEAK"
+    else:
+        grade = "WAIT"
+
+    return {
+        "score": round(float(score), 1),
+        "grade": grade,
+        "external_agree": external_agree,
+        "external_total": external_total,
+        "hard_block": hard_block,
+        "reasons": reasons[:8],
+    }
+
+
+def build_ai_market_snapshot(df, market_type, quant_result):
+    """실시간 분봉 + 현재 외부지표 + 진입품질을 AI 입력으로 구성한다."""
+    market_type = str(market_type or LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper()
+    quant_result = quant_result if isinstance(quant_result, dict) else {}
 
     snapshot = {
         "market_type": market_type,
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "quant_direction": _ai_norm_direction(
-            quant_result.get(
-                "TREND_DIRECTION",
-                quant_result.get("direction", "NEUTRAL"),
-            )
+            quant_result.get("TREND_DIRECTION", quant_result.get("direction", "NEUTRAL"))
         ),
-        "quant_reason": str(
-            quant_result.get("REASON", "")
-        )[:300],
-        "quant_state": str(
-            quant_result.get("MARKET_STATE", "")
-        )[:100],
+        "quant_reason": str(quant_result.get("REASON", ""))[:300],
+        "quant_state": str(quant_result.get("MARKET_STATE", ""))[:100],
     }
 
     try:
         if df is not None and not df.empty:
-
-            price_col = next(
-                (
-                    c for c in ("stck_prpr", "close")
-                    if c in df.columns
-                ),
-                None,
-            )
-
+            work = drop_forming_bar(df.copy())
+            if work is None or work.empty:
+                work = df.copy()
+            price_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
             if price_col:
-                closes = pd.to_numeric(
-                    df[price_col],
-                    errors="coerce",
-                ).dropna()
-
+                closes = pd.to_numeric(work[price_col], errors="coerce").dropna()
                 if len(closes) >= 2:
                     current = float(closes.iloc[-1])
                     snapshot["price"] = current
-                    snapshot["change_1m_pct"] = (
-                        (current / float(closes.iloc[-2]) - 1.0) * 100.0
-                    )
-
+                    snapshot["change_1m_pct"] = (current / float(closes.iloc[-2]) - 1.0) * 100.0
                 if len(closes) >= 6:
-                    snapshot["change_5m_pct"] = (
-                        (
-                            float(closes.iloc[-1])
-                            / float(closes.iloc[-6])
-                            - 1.0
-                        ) * 100.0
-                    )
-
+                    snapshot["change_5m_pct"] = (float(closes.iloc[-1]) / float(closes.iloc[-6]) - 1.0) * 100.0
                 if len(closes) >= 16:
-                    snapshot["change_15m_pct"] = (
-                        (
-                            float(closes.iloc[-1])
-                            / float(closes.iloc[-16])
-                            - 1.0
-                        ) * 100.0
-                    )
-
+                    snapshot["change_15m_pct"] = (float(closes.iloc[-1]) / float(closes.iloc[-16]) - 1.0) * 100.0
                 if len(closes) >= 20:
                     current = float(closes.iloc[-1])
                     ma20 = float(closes.iloc[-20:].mean())
                     snapshot["ma20"] = ma20
-                    snapshot["price_vs_ma20_pct"] = (
-                        (current / ma20 - 1.0) * 100.0
-                        if ma20 else 0.0
-                    )
-
+                    snapshot["price_vs_ma20_pct"] = (current / ma20 - 1.0) * 100.0 if ma20 else 0.0
     except Exception as e:
-        log_to_file(
-            f"⚠️ [AI BRAIN] 분봉 snapshot 생성 실패: {e}"
-        )
+        log_to_file(f"⚠️ [AI BRAIN] 분봉 snapshot 생성 실패: {e}")
 
-    snapshot["supertrend_direction"] = str(
-        LIVE_CONFIG.get("SUPER_TREND_DIR", "")
+    snapshot["supertrend_direction"] = str(LIVE_CONFIG.get("SUPER_TREND_DIR", ""))
+    snapshot["supertrend_value"] = _ai_num(LIVE_CONFIG.get("SUPER_TREND_VALUE", 0))
+    snapshot["trend_direction"] = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"))
+    if market_type == "KOR":
+        snapshot["rsi2"] = LIVE_CONFIG.get("RSI2_VALUE_KOR")
+        snapshot["rsi2_prev"] = LIVE_CONFIG.get("RSI2_PREV_KOR")
+    else:
+        snapshot["rsi2"] = LIVE_CONFIG.get("USA_RSI2_VALUE", LIVE_CONFIG.get("RSI2_VALUE_USA"))
+        snapshot["rsi2_prev"] = LIVE_CONFIG.get("USA_RSI2_PREV")
+    snapshot["atr_ratio"] = _ai_num(LIVE_CONFIG.get("SUPER_TREND_ATR_RATIO", 1.0), 1.0)
+
+    # 과거 장전 캐시가 아니라 현재 1분 외부데이터를 사용한다.
+    if market_type in ("KOR", "USA"):
+        snapshot["external_context"] = _ai_external_context(market_type)
+    else:
+        snapshot["external_context"] = {}
+
+    candidate = snapshot["quant_direction"]
+    quality = calculate_entry_quality(snapshot, candidate, market_type)
+    snapshot["entry_quality"] = quality
+
+    log_to_file(
+        f"📐 [ENTRY QUALITY] {market_type} candidate={candidate} "
+        f"score={quality.get('score', 0):.1f} "
+        f"grade={quality.get('grade', 'WAIT')} "
+        f"external={quality.get('external_agree', 0)}/{quality.get('external_total', 0)} "
+        f"reason={' / '.join(quality.get('reasons', [])[:3]) or '정렬 양호'}"
     )
-    snapshot["supertrend_value"] = _ai_num(
-        LIVE_CONFIG.get("SUPER_TREND_VALUE", 0)
+
+    # 실제 마지막 매매/반전 이후 경과시간도 AI가 참고한다.
+    last_switch = float(LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0)
+    snapshot["seconds_since_last_switch"] = (
+        max(0.0, time.time() - last_switch) if last_switch > 0 else None
     )
-    snapshot["trend_direction"] = str(
-        LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-    )
-
-    # 이미 장전 분석에서 확보한 값만 재사용한다.
-    # 실시간 신호마다 Yahoo 다종목 조회를 추가하지 않아 API 부하를 줄인다.
-    symbols = (
-        ["NQ=F", "SOXL", "SOXX", "MU", "NVDA", "VIXY", "QQQ"]
-        if market_type == "USA"
-        else ["SOXX", "MU", "NVDA", "VIXY", "TLT"]
-    )
-
-    cached_market = {}
-
-    for symbol in symbols:
-        ah = LIVE_CONFIG.get(f"_PREMARKET_AH_{symbol}")
-        latest = LIVE_CONFIG.get(f"_PREMARKET_LATEST_{symbol}")
-        rth = LIVE_CONFIG.get(f"_PREMARKET_RTH_{symbol}")
-
-        value = (
-            ah if ah is not None
-            else latest if latest is not None
-            else rth
-        )
-
-        if value is not None:
-            cached_market[symbol] = {
-                "latest_pct": _ai_num(value),
-                "source": (
-                    "AH" if ah is not None
-                    else "LATEST" if latest is not None
-                    else "RTH"
-                ),
-            }
-
-    snapshot["cached_market"] = cached_market
 
     return snapshot
 
-
 def build_ai_brain_prompt(snapshot):
     return f"""
-당신은 자동매매 시스템의 AI 시장 감독관이다.
+당신은 WaveEngine 자동매매의 '최종 진입 판단 AI'다.
 
-목표:
-Quant Engine의 BULLISH/BEARISH 신호를 그대로 따라가지 말고,
-현재 시장 데이터가 그 신호를 지지하는지 검증한다.
+핵심 목표:
+- 단순히 Quant 방향을 맞히는 것이 아니라, 손실이 큰 진입을 줄인다.
+- 특히 KOR/USA 레버리지-인버스의 잦은 스위칭, 추격매수/추격매도, RSI 극단구간 진입을 피한다.
+- Quant가 후보 방향을 만들고, 당신은 현재 진입 품질과 외부시장 동조 여부를 검증한다.
 
-규칙:
-1. 제공된 데이터만 사용한다.
-2. 없는 데이터를 추측하지 않는다.
-3. 단기 반등과 실제 추세 전환을 구분한다.
-4. Quant와 반대 근거가 명확하면 반대 방향으로 판단할 수 있다.
-5. 급격한 변동성/이벤트 위험이 있으면 event_risk=true.
-6. 신규 진입에 위험하면 risk=HIGH.
-7. 데이터가 부족하면 confidence를 낮추고 NEUTRAL을 사용한다.
-8. 이미 보유한 포지션의 손절 여부는 판단하지 않는다.
-9. 최종 JSON만 출력한다.
+반드시 다음을 지킨다.
+1. 제공된 숫자만 사용한다. 없는 값은 추측하지 않는다.
+2. 가격/MA20/SuperTrend 방향이 후보와 반대면 신규 진입을 쉽게 승인하지 않는다.
+3. RSI2가 극단값이면 '추세 방향'과 '지금 진입 타이밍'을 구분한다.
+4. NQ=F, SOXX, NVDA, MU 등 외부지표가 후보 방향과 다수 불일치하면 WAIT를 우선한다.
+5. Quant와 AI가 반대라면 단순 반대 예측이 아니라 '실제 추세 전환 근거'가 있는 경우에만 REVERSE를 선택한다.
+6. AI confidence는 0~100 정수이며, 근거가 약하면 낮게 준다.
+7. risk=HIGH는 신규 진입에 불리한 이유가 실제로 있을 때만 사용한다.
+8. FINAL 판단은 다음 action 중 하나다: ENTRY / WAIT / REVERSE / EXIT.
+9. 데이터가 부족하면 WAIT를 사용한다.
+10. 반드시 JSON 하나만 출력한다.
 
-현재 데이터:
+현재 입력:
 {json.dumps(snapshot, ensure_ascii=False, indent=2, default=str)}
 
-JSON:
+JSON 형식:
 {{
   "direction": "BULLISH|BEARISH|NEUTRAL",
+  "action": "ENTRY|WAIT|REVERSE|EXIT",
   "confidence": 0,
   "risk": "LOW|MEDIUM|HIGH",
   "regime": "TRENDING_UP|TRENDING_DOWN|SIDEWAYS|BREAKOUT|BREAKDOWN|REVERSAL|PANIC|EVENT_RISK",
@@ -5734,10 +6541,7 @@ JSON:
   "event_risk": false,
   "reason": "핵심 근거 한 줄"
 }}
-
-confidence는 0~100 정수.
 """
-
 
 def _gemini_call_counter(kind, market_type):
     """Gemini 실제 API 요청 횟수를 누적하고 현재 번호를 반환한다."""
@@ -5874,107 +6678,83 @@ def call_ai_brain_gemini(prompt, market_type):
 
 
 def ai_market_analysis(market_type, quant_result, market_data):
-    """Quant 신호를 AI가 독립적으로 검증한다."""
-
+    """Gemini 결과를 단일 정규화 객체로 만들어 이후 모든 단계가 동일 객체를 사용한다."""
     quant_direction = _ai_norm_direction(
-        quant_result.get("TREND_DIRECTION", "NEUTRAL")
-        if isinstance(quant_result, dict)
-        else "NEUTRAL"
+        quant_result.get("TREND_DIRECTION", "NEUTRAL") if isinstance(quant_result, dict) else "NEUTRAL"
     )
 
-    result = _ai_default_result(
-        quant_direction,
-        "AI 분석 미실행",
-    )
+    result = _ai_default_result(quant_direction, "AI 분석 미실행")
 
     if not LIVE_CONFIG.get("AI_BRAIN_ENABLED", True):
         result["reason"] = "AI BRAIN OFF"
         return result
 
-    snapshot = (
-        market_data
-        if isinstance(market_data, dict)
-        else {}
-    )
+    snapshot = market_data if isinstance(market_data, dict) else {}
 
     try:
-        parsed = call_ai_brain_gemini(
-            build_ai_brain_prompt(snapshot),
-            market_type,
-        )
-
+        parsed = call_ai_brain_gemini(build_ai_brain_prompt(snapshot), market_type)
         if not isinstance(parsed, dict):
             result["reason"] = "Gemini 호출 실패"
             return result
 
-        direction = _ai_norm_direction(
-            parsed.get("direction")
-        )
-
-        risk = _ai_norm_risk(
-            parsed.get("risk")
-        )
-
-        regime = _ai_norm_regime(
-            parsed.get("regime")
-        )
+        direction = _ai_norm_direction(parsed.get("direction"))
+        action = _ai_norm_action(parsed.get("action"))
+        risk = _ai_norm_risk(parsed.get("risk"))
+        regime = _ai_norm_regime(parsed.get("regime"))
 
         try:
-            confidence = int(
-                float(parsed.get("confidence", 0))
-            )
+            confidence = int(float(parsed.get("confidence", 0)))
         except Exception:
             confidence = 0
+        confidence = max(0, min(100, confidence))
 
-        confidence = max(
-            0,
-            min(100, confidence),
-        )
+        quality = snapshot.get("entry_quality") or {}
+        quality_score = _ai_num(quality.get("score"), 0.0)
+        ai_quality = calculate_entry_quality(snapshot, direction, market_type)
+        ai_quality_score = _ai_num(ai_quality.get("score"), 0.0)
+
+        # AI가 EXIT를 말했지만 현재 엔진에는 명시적 강제청산 API가 없으므로
+        # 안전하게 WAIT로 변환한다. 실제 포지션 청산은 Quant/손절 엔진이 담당한다.
+        if action == "EXIT":
+            action = "WAIT"
 
         result = {
             "valid": True,
             "direction": direction,
+            "action": action,
             "confidence": confidence,
             "risk": risk,
             "regime": regime,
-            "quant_agreement": (
-                quant_direction != "NEUTRAL"
-                and direction == quant_direction
-            ),
-            "event_risk": bool(
-                parsed.get("event_risk", False)
-            ),
-            "reason": str(
-                parsed.get(
-                    "reason",
-                    "AI 분석 완료",
-                )
-            ).strip()[:180],
-            "raw": str(
-                parsed.get("_raw", "")
-            ),
+            "quant_agreement": quant_direction != "NEUTRAL" and direction == quant_direction,
+            "event_risk": bool(parsed.get("event_risk", False)),
+            "reason": str(parsed.get("reason", "AI 분석 완료")).strip()[:180],
+            "raw": str(parsed.get("_raw", "")),
+            "entry_quality_score": quality_score,
+            "entry_quality_grade": str(quality.get("grade", "WAIT")),
+            "ai_entry_quality_score": ai_quality_score,
+            "ai_entry_quality_grade": str(ai_quality.get("grade", "WAIT")),
             "version": AI_BRAIN_VERSION,
         }
+
+        log_to_file(
+            f"✅ [AI PARSED] {market_type} "
+            f"DIR={direction} ACTION={action} CONF={confidence}% "
+            f"RISK={risk} REGIME={regime} "
+            f"QQUALITY={quality_score:.1f} AIQUALITY={ai_quality_score:.1f} "
+            f"EVENT={result['event_risk']}"
+        )
 
         return result
 
     except Exception as e:
-        log_to_file(
-            f"❌ [AI BRAIN] 분석 처리 오류: {e}"
-        )
-        result["reason"] = (
-            f"AI 처리 오류: {type(e).__name__}"
-        )
+        log_to_file(f"❌ [AI BRAIN] 분석 처리 오류: {e}")
+        result["reason"] = f"AI 처리 오류: {type(e).__name__}"
         return result
 
-
 def ai_risk_gate(quant_result, ai_result):
-    """AI가 신규 진입을 허용할지 판단한다."""
-
+    """기본 위험조건. 세부 최종판정은 final_judge에서 한다."""
     quant_direction = _ai_norm_direction(
-        quant_result.get("TREND_DIRECTION", "NEUTRAL")
-        if isinstance(quant_result, dict)
-        else "NEUTRAL"
+        quant_result.get("TREND_DIRECTION", "NEUTRAL") if isinstance(quant_result, dict) else "NEUTRAL"
     )
 
     if not isinstance(ai_result, dict) or not ai_result.get("valid", False):
@@ -5984,411 +6764,171 @@ def ai_risk_gate(quant_result, ai_result):
             "risk": "UNKNOWN",
         }
 
-    ai_direction = _ai_norm_direction(
-        ai_result.get("direction")
-    )
-
-    confidence = int(
-        ai_result.get("confidence", 0) or 0
-    )
-
-    risk = _ai_norm_risk(
-        ai_result.get("risk")
-    )
-
-    if (
-        LIVE_CONFIG.get(
-            "AI_BRAIN_BLOCK_HIGH_RISK",
-            True,
-        )
-        and risk == "HIGH"
-    ):
-        return {
-            "allow_entry": False,
-            "reason": "AI HIGH RISK",
-            "risk": "HIGH",
-        }
-
     if bool(ai_result.get("event_risk", False)):
-        return {
-            "allow_entry": False,
-            "reason": "AI EVENT RISK",
-            "risk": risk,
-        }
-
-    min_conf = int(
-        LIVE_CONFIG.get(
-            "AI_BRAIN_MIN_CONFIDENCE",
-            70,
-        )
-        or 70
-    )
-
-    if confidence < min_conf:
-        return {
-            "allow_entry": False,
-            "reason": (
-                f"AI confidence {confidence}% < {min_conf}%"
-            ),
-            "risk": risk,
-        }
-
-    if (
-        quant_direction != "NEUTRAL"
-        and ai_direction != "NEUTRAL"
-        and quant_direction != ai_direction
-    ):
-        return {
-            "allow_entry": False,
-            "reason": (
-                f"Quant={quant_direction} / "
-                f"AI={ai_direction} 충돌"
-            ),
-            "risk": risk,
-        }
-
-    if ai_direction == "NEUTRAL":
-        return {
-            "allow_entry": False,
-            "reason": "AI NEUTRAL",
-            "risk": risk,
-        }
+        return {"allow_entry": False, "reason": "AI EVENT RISK", "risk": _ai_norm_risk(ai_result.get("risk"))}
 
     return {
         "allow_entry": True,
-        "reason": "AI Risk Gate 통과",
-        "risk": risk,
+        "reason": "AI 기본 위험조건 통과",
+        "risk": _ai_norm_risk(ai_result.get("risk")),
     }
 
 
 def final_judge(quant_result, ai_result):
     """
-    AI가 최종 의사결정에 실제로 참여한다.
+    AI BRAIN V2 최종 판정.
 
-    기존 방식:
-        Quant 방향은 고정
-        AI는 신규 진입을 차단하는 Gate 역할
-
-    변경 방식:
-        Quant = 1차 의견
-        AI    = 2차 의견
-        FINAL = 두 의견을 종합한 실제 매매 방향
-
-    규칙
-    ----
-    1) AI 실패:
-       Quant 유지
-
-    2) Quant / AI 동일:
-       기존 Risk Gate 적용
-       -> 통과하면 Quant 방향
-
-    3) Quant / AI 충돌:
-       AI confidence >= OVERRIDE_MIN_CONFIDENCE
-       + HIGH RISK 아님
-       + EVENT RISK 아님
-       -> AI 방향을 FINAL로 채택
-
-       그 외:
-       -> FINAL=NEUTRAL
-
-    4) Quant가 NEUTRAL:
-       기본적으로 신규 진입하지 않는다.
-       AI-only 진입은 설정으로 명시적으로 켤 수 있다.
-
-    핵심:
-    AI가 강한 반대 의견을 낼 경우 실제 주문 방향이
-    Quant와 다르게 될 수 있다.
+    원칙:
+      1) Quant는 후보 방향을 제공한다.
+      2) AI는 방향 + action + confidence + risk를 판단한다.
+      3) 진입품질 점수(가격/MA20/ST/RSI2/NQ/SOXX/NVDA/MU)가 동시에 반영된다.
+      4) AI 반대 방향은 강한 근거가 있을 때만 REVERSE/OVERRIDE.
+      5) 낮은 품질은 WAIT하여 잦은 스위칭을 줄인다.
     """
-
     quant_direction = _ai_norm_direction(
-        quant_result.get(
-            "TREND_DIRECTION",
-            "NEUTRAL",
-        )
-        if isinstance(quant_result, dict)
-        else "NEUTRAL"
+        quant_result.get("TREND_DIRECTION", "NEUTRAL") if isinstance(quant_result, dict) else "NEUTRAL"
     )
 
-    # AI 실패 -> Quant fallback
-    if (
-        not isinstance(ai_result, dict)
-        or not ai_result.get(
-            "valid",
-            False,
-        )
-    ):
+    if not isinstance(ai_result, dict) or not ai_result.get("valid", False):
         return {
             "direction": quant_direction,
-            "entry_allowed": True,
+            "entry_allowed": quant_direction in ("BULLISH", "BEARISH"),
             "ai_used": False,
             "ai_confidence": 0,
             "risk": "UNKNOWN",
             "source": "QUANT_FALLBACK",
-            "reason": "AI 실패 → 기존 Quant 유지",
+            "action": "ENTRY" if quant_direction in ("BULLISH", "BEARISH") else "WAIT",
+            "reason": "AI 실패 → Quant fallback",
+            "entry_quality_score": 0.0,
         }
 
-    ai_direction = _ai_norm_direction(
-        ai_result.get("direction")
-    )
+    ai_direction = _ai_norm_direction(ai_result.get("direction"))
+    ai_action = _ai_norm_action(ai_result.get("action"))
+    confidence = int(ai_result.get("confidence", 0) or 0)
+    risk = _ai_norm_risk(ai_result.get("risk"))
+    event_risk = bool(ai_result.get("event_risk", False))
+    quality_score = _ai_num(ai_result.get("entry_quality_score"), 0.0)
+    ai_quality_score = _ai_num(ai_result.get("ai_entry_quality_score"), quality_score)
+    quality_grade = str(ai_result.get("entry_quality_grade", "WAIT"))
 
-    confidence = int(
-        ai_result.get(
-            "confidence",
-            0,
-        )
-        or 0
-    )
+    quality_enabled = bool(LIVE_CONFIG.get("AI_BRAIN_ENTRY_QUALITY_ENABLED", True))
+    min_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_MIN", 45.0) or 45.0)
+    strong_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_STRONG", 65.0) or 65.0)
+    same_low_conf = int(LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY", 75) or 75)
+    same_high_conf = int(LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_HIGH_QUALITY", 65) or 65)
+    if not quality_enabled:
+        min_quality = 0.0
+        strong_quality = 100.0
+    override_conf = int(LIVE_CONFIG.get("AI_BRAIN_OVERRIDE_MIN_CONFIDENCE", 85) or 85)
+    block_high = bool(LIVE_CONFIG.get("AI_BRAIN_BLOCK_HIGH_RISK", True))
+    allow_high_override = bool(LIVE_CONFIG.get("AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK", False))
 
-    risk = _ai_norm_risk(
-        ai_result.get("risk")
-    )
+    gate = ai_risk_gate(quant_result, ai_result)
 
-    event_risk = bool(
-        ai_result.get(
-            "event_risk",
-            False,
-        )
-    )
-
-    min_conf = int(
-        LIVE_CONFIG.get(
-            "AI_BRAIN_MIN_CONFIDENCE",
-            70,
-        )
-        or 70
-    )
-
-    override_conf = int(
-        LIVE_CONFIG.get(
-            "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE",
-            80,
-        )
-        or 80
-    )
-
-    block_high_risk = bool(
-        LIVE_CONFIG.get(
-            "AI_BRAIN_BLOCK_HIGH_RISK",
-            True,
-        )
-    )
-
-    allow_override_high_risk = bool(
-        LIVE_CONFIG.get(
-            "AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK",
-            False,
-        )
-    )
-
-    allow_ai_only = bool(
-        LIVE_CONFIG.get(
-            "AI_BRAIN_ALLOW_AI_ONLY_ENTRY",
-            False,
-        )
-    )
-
-    # ----------------------------------------------------------
-    # Quant / AI 모두 방향이 없으면 관망
-    # ----------------------------------------------------------
-    if (
-        quant_direction == "NEUTRAL"
-        and ai_direction == "NEUTRAL"
-    ):
-        return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "NONE",
-            "reason": "Quant=NEUTRAL / AI=NEUTRAL",
-        }
-
-    # ----------------------------------------------------------
-    # Quant가 NEUTRAL이고 AI만 방향이 있는 경우
-    # ----------------------------------------------------------
-    if quant_direction == "NEUTRAL":
-
-        if (
-            allow_ai_only
-            and ai_direction in (
-                "BULLISH",
-                "BEARISH",
-            )
-            and confidence >= override_conf
-            and not event_risk
-            and not (
-                block_high_risk
-                and risk == "HIGH"
-            )
-        ):
-            return {
-                "direction": ai_direction,
-                "entry_allowed": True,
-                "ai_used": True,
-                "ai_confidence": confidence,
-                "risk": risk,
-                "source": "AI_ONLY",
-                "reason": (
-                    f"Quant=NEUTRAL / AI={ai_direction} "
-                    f"CONF={confidence}% → AI ONLY"
-                ),
-            }
-
-        return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "NONE",
-            "reason": "Quant=NEUTRAL → 신규 진입 대기",
-        }
-
-    # ----------------------------------------------------------
-    # AI가 NEUTRAL
-    # ----------------------------------------------------------
-    if ai_direction == "NEUTRAL":
-        return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "NONE",
-            "reason": (
-                f"AI=NEUTRAL CONF={confidence}% → WAIT"
-            ),
-        }
-
-    # ----------------------------------------------------------
-    # Quant / AI 동일 방향
-    # ----------------------------------------------------------
-    if quant_direction == ai_direction:
-
-        if event_risk:
-            return {
-                "direction": "NEUTRAL",
-                "entry_allowed": False,
-                "ai_used": True,
-                "ai_confidence": confidence,
-                "risk": risk,
-                "source": "AI_BLOCK",
-                "reason": "AI EVENT RISK",
-            }
-
-        if (
-            block_high_risk
-            and risk == "HIGH"
-        ):
-            return {
-                "direction": "NEUTRAL",
-                "entry_allowed": False,
-                "ai_used": True,
-                "ai_confidence": confidence,
-                "risk": "HIGH",
-                "source": "AI_BLOCK",
-                "reason": "AI HIGH RISK",
-            }
-
-        if confidence < min_conf:
-            return {
-                "direction": "NEUTRAL",
-                "entry_allowed": False,
-                "ai_used": True,
-                "ai_confidence": confidence,
-                "risk": risk,
-                "source": "AI_BLOCK",
-                "reason": (
-                    f"AI confidence {confidence}% "
-                    f"< {min_conf}%"
-                ),
-            }
-
-        return {
-            "direction": quant_direction,
-            "entry_allowed": True,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "BOTH_AGREE",
-            "reason": (
-                f"Quant={quant_direction} / "
-                f"AI={ai_direction} "
-                f"CONF={confidence}% → BOTH AGREE"
-            ),
-        }
-
-    # ----------------------------------------------------------
-    # Quant / AI 충돌
-    # ----------------------------------------------------------
     if event_risk:
         return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "AI_BLOCK",
-            "reason": (
-                f"Quant={quant_direction} / "
-                f"AI={ai_direction} "
-                f"EVENT RISK → WAIT"
-            ),
+            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+            "action": "WAIT", "reason": "AI EVENT RISK", "entry_quality_score": quality_score,
         }
 
-    if (
-        block_high_risk
-        and risk == "HIGH"
-        and not allow_override_high_risk
-    ):
+    if quant_direction == "NEUTRAL" and ai_direction == "NEUTRAL":
         return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": "HIGH",
-            "source": "AI_BLOCK",
-            "reason": (
-                f"Quant={quant_direction} / "
-                f"AI={ai_direction} "
-                f"→ AI HIGH RISK, override 금지"
-            ),
+            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "NONE",
+            "action": "WAIT", "reason": "Quant=NEUTRAL / AI=NEUTRAL", "entry_quality_score": quality_score,
         }
 
-    # 강한 AI 반대 의견만 실제 FINAL 방향을 바꾼다.
-    if confidence >= override_conf:
+    # AI-only는 계속 기본 OFF. Quant 이벤트 없는 AI 진입은 과최적화를 막는다.
+    if quant_direction == "NEUTRAL":
         return {
-            "direction": ai_direction,
-            "entry_allowed": True,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "AI_OVERRIDE",
-            "reason": (
-                f"Quant={quant_direction} / "
-                f"AI={ai_direction} "
-                f"CONF={confidence}% → AI OVERRIDE"
-            ),
+            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+            "action": "WAIT", "reason": "Quant=NEUTRAL → AI 단독 신규진입 금지",
+            "entry_quality_score": quality_score,
         }
 
-    # AI가 반대지만 충분히 강하지 않으면 신규 진입하지 않는다.
+    if ai_direction == "NEUTRAL":
+        return {
+            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+            "action": "WAIT", "reason": f"AI=NEUTRAL CONF={confidence}% → WAIT",
+            "entry_quality_score": quality_score,
+        }
+
+    # 같은 방향: 진입 품질과 confidence를 함께 본다.
+    if quant_direction == ai_direction:
+        if block_high and risk == "HIGH":
+            return {
+                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+                "action": "WAIT", "reason": "AI HIGH RISK", "entry_quality_score": quality_score,
+            }
+
+        required_conf = (
+            same_high_conf if quality_score >= strong_quality
+            else same_low_conf
+        ) if bool(LIVE_CONFIG.get("AI_BRAIN_DYNAMIC_CONFIDENCE", True)) else int(
+            LIVE_CONFIG.get("AI_BRAIN_MIN_CONFIDENCE", 65) or 65
+        )
+
+        if quality_score < min_quality:
+            return {
+                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+                "action": "WAIT",
+                "reason": f"진입품질 {quality_score:.1f} < {min_quality:.1f} → WAIT ({quality_grade})",
+                "entry_quality_score": quality_score,
+            }
+
+        if confidence < required_conf:
+            return {
+                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+                "action": "WAIT",
+                "reason": f"AI confidence {confidence}% < {required_conf}% (QUALITY={quality_score:.1f})",
+                "entry_quality_score": quality_score,
+            }
+
+        if ai_action == "WAIT":
+            return {
+                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+                "action": "WAIT", "reason": "AI action=WAIT", "entry_quality_score": quality_score,
+            }
+
+        return {
+            "direction": quant_direction, "entry_allowed": True, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "BOTH_AGREE",
+            "action": "ENTRY", "reason": f"Quant={quant_direction} / AI={ai_direction} CONF={confidence}% QUALITY={quality_score:.1f}",
+            "entry_quality_score": quality_score,
+        }
+
+    # 충돌: AI가 실제 반전시키려면 높은 confidence + 양호한 진입품질 필요
+    if block_high and risk == "HIGH" and not allow_high_override:
+        return {
+            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+            "action": "WAIT", "reason": "Quant/AI 충돌 + HIGH RISK → override 금지",
+            "entry_quality_score": quality_score,
+        }
+
+    if confidence >= override_conf and ai_quality_score >= min_quality and ai_action == "REVERSE":
+        return {
+            "direction": ai_direction, "entry_allowed": True, "ai_used": True,
+            "ai_confidence": confidence, "risk": risk, "source": "AI_OVERRIDE",
+            "action": "REVERSE",
+            "reason": f"Quant={quant_direction} / AI={ai_direction} CONF={confidence}% AIQUALITY={ai_quality_score:.1f} → AI OVERRIDE",
+            "entry_quality_score": ai_quality_score,
+        }
+
     return {
-        "direction": "NEUTRAL",
-        "entry_allowed": False,
-        "ai_used": True,
-        "ai_confidence": confidence,
-        "risk": risk,
-        "source": "AI_BLOCK",
-        "reason": (
-            f"Quant={quant_direction} / "
-            f"AI={ai_direction} "
-            f"CONF={confidence}% < "
-            f"override {override_conf}% → WAIT"
-        ),
+        "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
+        "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
+        "action": "WAIT",
+        "reason": f"Quant={quant_direction} / AI={ai_direction} → 강한 반전 조건 부족 (CONF={confidence} AIQUALITY={ai_quality_score:.1f})",
+        "entry_quality_score": ai_quality_score,
     }
-
 
 def run_ai_decision_pipeline(
     market_type,
@@ -6465,14 +7005,26 @@ def format_ai_decision_message(
         q.get("score", ""),
     )
 
+    action = _ai_norm_action(a.get("action", "WAIT"))
+    quality_score = _ai_num(
+        f.get("entry_quality_score", a.get("entry_quality_score", 0)),
+        0.0,
+    )
+    quality_grade = str(
+        f.get("entry_quality_grade", a.get("entry_quality_grade", "")) or ""
+    )
+
     return (
         f"🧠 [AI BRAIN {AI_BRAIN_VERSION}]\n"
         f"• 시장: {market_type}\n"
         f"• Quant: {qdir}"
         + (f" ({qscore})" if qscore != "" else "")
         + "\n"
-        f"• AI: {adir} | 신뢰도 {confidence}%\n"
+        f"• AI: {adir} | 신뢰도 {confidence}% | ACTION={action}\n"
         f"• Risk: {risk} | Regime: {regime}\n"
+        f"• Entry Quality: {quality_score:.1f}"
+        + (f" ({quality_grade})" if quality_grade else "")
+        + "\n"
         f"• GEMINI 호출: {get_gemini_call_count_text()}\n"
         f"• FINAL: {fdir}"
         + (f" | SOURCE={source}" if source else "")
@@ -7133,6 +7685,9 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["PENDING_SIGNAL"] = None
                 LIVE_CONFIG["PENDING_COUNT"] = 0
                 LIVE_CONFIG["PENDING_BAR_KEY"] = None
+                LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = "NEUTRAL"
+                LIVE_CONFIG["LAST_AI_SWITCH_TS"] = 0.0
 
                 msg = (
                     f"🇰🇷 [MODE] {old_mode} → "
@@ -7150,6 +7705,9 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["PENDING_SIGNAL"] = None
                 LIVE_CONFIG["PENDING_COUNT"] = 0
                 LIVE_CONFIG["PENDING_BAR_KEY"] = None
+                LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = "NEUTRAL"
+                LIVE_CONFIG["LAST_AI_SWITCH_TS"] = 0.0
 
                 msg = (
                     f"🇺🇸 [MODE] {old_mode} → "
@@ -7345,7 +7903,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
 
 
 def handle_telegram_command(text, chat_id):
-    global IS_ENGINE_RUNNING, OBSERVATION_MODE, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
+    global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     global MANUAL_PROTECTED_TICKERS, STOP_LOSS_COOLDOWN_UNTIL
     global TODAY_TRADE_COUNT, BUY_DISABLED, CONSECUTIVE_LOSS_COUNT, TODAY_CUMULATIVE_LOSS_PCT
@@ -7383,11 +7941,9 @@ def handle_telegram_command(text, chat_id):
             "• /stop : 자동 매매 전체 즉시 중지 (매수/매도 모두 정지)\n"
             "• /stop2 : 신규 매수만 중지 (기존 포지션 매도는 정상 실행)\n"
             "• /start : 매매 엔진 재개, 매수 금지 해제 및 셧다운 해제\n"
-            "• /buy lev / /buy inv : 대표 종목 최대(MAX) 매수\n"
-            "• /buy [종목] [수량/max] : 지정 종목 수동 매수\n"
+            "• /buy [lev/inv] [가격] : 지정 종목 지정가(시장가 아님) 매수\n"
             "• /sell : 현재 모드 보유 종목 전량 매도\n"
-            "• /sell lev / /sell inv : 대표 종목 전량 매도\n"
-            "• /sell [종목] [수량/max] : 지정 종목 수동 매도\n"
+            "• /sell [lev/inv] [가격] : 지정 종목 지정가(시장가 아님) 매도\n"
             "• /sw : 보유 포지션 반대 전환 (인버스→레버리지 / 레버리지→인버스)\n"
             "• /sw lev 또는 /switch lev : 전량 매도 후 레버리지 매수\n"
             "• /sw inv 또는 /switch inv : 전량 매도 후 인버스 매수\n"
@@ -7464,8 +8020,6 @@ def handle_telegram_command(text, chat_id):
         arg = parts[1].lower() if len(parts) >= 2 else ""
 
         if arg in ("on", "true", "1", "auto", "자동"):
-            OBSERVATION_MODE = False
-            LIVE_CONFIG["OBSERVATION_MODE"] = False
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             send_telegram_message(
                 "🤖 자동매매 ON → AUTO 모드\n"
@@ -7473,8 +8027,6 @@ def handle_telegram_command(text, chat_id):
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
-            OBSERVATION_MODE = True
-            LIVE_CONFIG["OBSERVATION_MODE"] = True
             send_telegram_message(
                 "👁️ 자동매매 OFF → 관망 모드\n"
                 "신호는 계속 확인하지만 신규 자동 실주문은 차단합니다.\n"
@@ -7507,7 +8059,7 @@ def handle_telegram_command(text, chat_id):
         msg = (
             f"📊 WaveEngine 시스템 상태 보고\n\n"
             f"• 시장 모드: {CURRENT_MODE}\n"
-            f"• 자동매매: {'🟢 ON (AUTO)' if not is_observation_mode() else '⚪ OFF (OB 관망)'}\n"
+            f"• 자동매매: 🟢 ON (관망모드 없음)\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"
@@ -7581,53 +8133,108 @@ def handle_telegram_command(text, chat_id):
 
     elif cmd in ["/bu", "/buy"]:
         STOP_LOSS_COOLDOWN_UNTIL = time.time() + 60
-        log_to_file("🛡️ [TELEGRAM] 수동 매수 명령 수신 — 손절 스레드 60초간 유예")
+        log_to_file("🛡️ [TELEGRAM] 수동 지정가 매수 명령 수신 — 손절 스레드 60초간 유예")
 
-        if len(parts) < 2:
-            send_telegram_message("❌ 사용법: /buy [lev/inv/종목코드] [수량 또는 max]")
+        # 신규 수동 매수 문법:
+        # /buy lev [가격]
+        # /buy inv [가격]
+        # 수량은 지정하지 않고, 해당 가격으로 잔여 예수금 범위 내 최대 수량을 계산한다.
+        if len(parts) != 3:
+            send_telegram_message(
+                "❌ 사용법: /buy [lev/inv] [가격]\n"
+                "예) /buy lev 12000\n"
+                "예) /buy inv 35000\n"
+                "※ 지정가 주문이며 시장가 주문이 아닙니다."
+            )
             return
 
         symbol_arg = parts[1].lower()
         if symbol_arg in ("lev", "leverage", "레버리지"):
             ticker = target_lev
+            label = "레버리지"
         elif symbol_arg in ("inv", "inverse", "인버스"):
             ticker = target_inv
+            label = "인버스"
         else:
-            ticker = parts[1].upper()
+            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\n예) /buy lev 12000")
+            return
 
-        qty_arg = parts[2].lower() if len(parts) >= 3 else "max"
+        try:
+            limit_price = float(str(parts[2]).replace(",", "").strip())
+        except (TypeError, ValueError):
+            send_telegram_message(f"❌ 지정가가 올바르지 않습니다: {parts[2]}")
+            return
 
-        if qty_arg in ("max", "최대"):
-            send_telegram_message(f"🛒 [{ticker}] {mode} 모드 잔여 예수금 전량(MAX) 매수 실행 중...")
-            res = execute_buy(ticker, is_manual=True)
-            if res:
-                MANUAL_PROTECTED_TICKERS.add(ticker)
-                send_telegram_message(f"🛒 [{ticker}] 전량 매수 완료 (🛡️ 자동 손절 제외/보호 적용)")
-            else:
-                send_telegram_message(f"🛒 [{ticker}] 전량 매수 결과: ❌ 실패/잔고부족")
+        if limit_price <= 0:
+            send_telegram_message("❌ 지정가는 0보다 커야 합니다.")
+            return
+
+        # KOR은 원 단위 정수, USA는 소수 가격을 허용
+        if mode == "KOR":
+            limit_price = int(round(limit_price))
         else:
-            try:
-                qty = float(qty_arg)
-                qty = int(qty) if mode == "KOR" else qty
-            except ValueError:
-                send_telegram_message(f"❌ 수량이 올바르지 않습니다: {parts[2]}")
-                return
+            limit_price = round(limit_price, 2)
 
-            if qty > 0:
-                price = fetch_current_price(ticker, mode=mode)
-                order_price = price if mode == "USA" else None
-                res = execute_order(ticker, "BUY", qty, order_price=order_price, is_manual=True, mode=mode)
-                if res:
-                    MANUAL_PROTECTED_TICKERS.add(ticker)
-                    send_telegram_message(f"🛒 [{ticker}] {qty}주 매수 성공 (🛡️ 자동 손절 제외/보호 적용)")
-                else:
-                    send_telegram_message(f"🛒 [{ticker}] {qty}주 매수 요청: ❌ 실패")
-            else:
-                send_telegram_message(f"❌ [{ticker}] 매수 수량은 0보다 커야 합니다.")
+        try:
+            reserve_cash = (
+                float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0)
+                if mode == "USA"
+                else float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0)
+            )
+
+            buy_qty = int(get_buy_qty_with_retry(
+                ticker,
+                limit_price,
+                mode=mode,
+                reserve_cash=reserve_cash,
+                retries=4,
+                gap=0.5,
+            ) or 0)
+        except Exception as e:
+            log_to_file(f"❌ [TELEGRAM BUY] 지정가 매수 가능수량 계산 실패: {e}")
+            send_telegram_message(f"❌ [{ticker}] 지정가 매수 가능수량 계산 실패")
+            return
+
+        if buy_qty <= 0:
+            send_telegram_message(
+                f"⚠️ [{ticker}] 지정가 {('₩' + format(limit_price, ',.0f')) if mode == 'KOR' else ('$' + format(limit_price, ',.2f'))} "
+                "매수 가능 수량이 0주입니다."
+            )
+            return
+
+        price_text = f"₩{limit_price:,.0f}" if mode == "KOR" else f"${limit_price:,.2f}"
+        send_telegram_message(
+            f"🛒 [{ticker}] {label} 지정가 매수 주문\n"
+            f"• 가격: {price_text}\n"
+            f"• 수량: {buy_qty}주\n"
+            f"• 시장가 아님 / 잔여 예수금 기준"
+        )
+
+        res = execute_order(
+            ticker,
+            "BUY",
+            buy_qty,
+            order_price=limit_price,
+            is_manual=True,
+            mode=mode,
+        )
+
+        if res:
+            MANUAL_PROTECTED_TICKERS.add(ticker)
+            send_telegram_message(
+                f"✅ [{ticker}] 지정가 매수 주문 성공\n"
+                f"• {price_text} × {buy_qty}주\n"
+                f"🛡️ 자동 손절 보호 적용"
+            )
+        else:
+            send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
 
     elif cmd in ["/se", "/sell"]:
         _, _, holdings = account_balance(mode=mode, force=True)
+        holdings = holdings or {}
 
+        # /sell 만 입력하면 기존 기능 유지: 현재 모드 보유종목 전량 청산.
+        # 이 경로는 기존 자동/수동 청산 기능을 유지하며, 지정가 주문은 /sell lev/inv [가격]을 사용한다.
         if len(parts) == 1:
             if not holdings:
                 send_telegram_message(f"⚠️ [{mode}] 보유 중인 종목이 없습니다.")
@@ -7638,44 +8245,92 @@ def handle_telegram_command(text, chat_id):
                 raw_qty = float(data.get("qty", 0) or 0)
                 sell_qty = int(raw_qty) if mode == "KOR" else raw_qty
                 if sell_qty > 0:
+                    # 기존 /sell 전량 청산은 호환성을 위해 기존 주문가격 경로를 유지한다.
                     price = fetch_current_price(ticker, mode=mode)
                     order_price = price if mode == "USA" else None
-                    res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
-                    send_telegram_message(f"💰 [{ticker}] {sell_qty}주 매도: {'✅ 성공' if res else '❌ 실패'}")
+                    res = execute_order(
+                        ticker,
+                        "SELL",
+                        sell_qty,
+                        order_price=order_price,
+                        is_manual=True,
+                        mode=mode,
+                    )
+                    send_telegram_message(
+                        f"💰 [{ticker}] {sell_qty}주 매도: {'✅ 성공' if res else '❌ 실패'}"
+                    )
+            return
+
+        # 신규 수동 지정가 매도 문법:
+        # /sell lev [가격]
+        # /sell inv [가격]
+        # 수량은 보유수량 전량으로 처리한다.
+        if len(parts) != 3:
+            send_telegram_message(
+                "❌ 사용법: /sell [lev/inv] [가격]\n"
+                "예) /sell lev 12500\n"
+                "예) /sell inv 34500\n"
+                "※ 지정가 주문이며 시장가 주문이 아닙니다."
+            )
             return
 
         symbol_arg = parts[1].lower()
         if symbol_arg in ("lev", "leverage", "레버리지"):
             ticker = target_lev
+            label = "레버리지"
         elif symbol_arg in ("inv", "inverse", "인버스"):
             ticker = target_inv
+            label = "인버스"
         else:
-            ticker = parts[1].upper()
+            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\n예) /sell lev 12500")
+            return
 
-        qty_arg = parts[2].lower() if len(parts) >= 3 else "max"
+        try:
+            limit_price = float(str(parts[2]).replace(",", "").strip())
+        except (TypeError, ValueError):
+            send_telegram_message(f"❌ 지정가가 올바르지 않습니다: {parts[2]}")
+            return
+
+        if limit_price <= 0:
+            send_telegram_message("❌ 지정가는 0보다 커야 합니다.")
+            return
+
+        if mode == "KOR":
+            limit_price = int(round(limit_price))
+        else:
+            limit_price = round(limit_price, 2)
+
         holding_qty = float(holdings.get(ticker, {}).get("qty", 0) or 0)
-
         if holding_qty <= 0:
             send_telegram_message(f"⚠️ [{ticker}] 보유 중인 잔고가 없습니다.")
             return
 
-        if qty_arg in ("max", "전량", "최대"):
-            sell_qty = int(holding_qty) if mode == "KOR" else holding_qty
-        else:
-            try:
-                sell_qty = float(qty_arg)
-                sell_qty = int(sell_qty) if mode == "KOR" else sell_qty
-            except ValueError:
-                send_telegram_message(f"❌ 수량이 올바르지 않습니다: {parts[2]}")
-                return
+        sell_qty = int(holding_qty) if mode == "KOR" else int(holding_qty)
+        if sell_qty <= 0:
+            send_telegram_message(f"⚠️ [{ticker}] 매도 가능한 보유수량이 없습니다.")
+            return
 
-        if sell_qty > 0:
-            price = fetch_current_price(ticker, mode=mode)
-            order_price = price if mode == "USA" else None
-            res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
-            send_telegram_message(f"💰 [{ticker}] {sell_qty}주 수동 매도 요청: {'✅ 성공' if res else '❌ 실패'}")
-        else:
-            send_telegram_message(f"❌ [{ticker}] 매도 수량이 올바르지 않습니다.")
+        price_text = f"₩{limit_price:,.0f}" if mode == "KOR" else f"${limit_price:,.2f}"
+        send_telegram_message(
+            f"💰 [{ticker}] {label} 지정가 매도 주문\n"
+            f"• 가격: {price_text}\n"
+            f"• 수량: {sell_qty}주\n"
+            f"• 시장가 아님 / 보유수량 전량"
+        )
+
+        res = execute_order(
+            ticker,
+            "SELL",
+            sell_qty,
+            order_price=limit_price,
+            is_manual=True,
+            mode=mode,
+        )
+
+        send_telegram_message(
+            f"{'✅' if res else '❌'} [{ticker}] 지정가 매도 주문 {'성공' if res else '실패'}\n"
+            f"• {price_text} × {sell_qty}주"
+        )
 
     # --------------------------------------------------------------------------
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
@@ -7868,6 +8523,25 @@ def data_thread():
 
             update_hybrid_market_mode()
             _, target_mode = resolve_session_mode()
+
+            # =============================================================
+            # 휴장일/장외 강제 테스트 모드
+            # FORCE_TEST_MARKET=KOR/USA이면 실제 거래일/거래시간과 무관하게
+            # 해당 시장 엔진까지 진행시킨다. 단, 주문 실행 여부는
+            # OBSERVATION_MODE / BUY_DISABLED 등 기존 안전장치가 결정한다.
+            # =============================================================
+            force_test_market = str(FORCE_TEST_MARKET or "OFF").strip().upper()
+            if force_test_market in ("KOR", "USA"):
+                if target_mode != force_test_market:
+                    log_event_keepalive(
+                        "FORCE_TEST_MODE",
+                        f"🧪 [FORCE TEST] {target_mode} → {force_test_market} 강제 실행 | 휴장/장외 테스트"
+                    )
+                target_mode = force_test_market
+                LIVE_CONFIG["FORCE_TEST_MARKET_ACTIVE"] = True
+            else:
+                LIVE_CONFIG["FORCE_TEST_MARKET_ACTIVE"] = False
+
             CURRENT_MODE = target_mode
             LIVE_CONFIG["CURRENT_MODE"] = target_mode
             mode = target_mode
@@ -7898,8 +8572,11 @@ def data_thread():
                 time.sleep(10)
                 continue
 
+            force_test_market = str(FORCE_TEST_MARKET or "OFF").strip().upper()
+            force_test_active = force_test_market in ("KOR", "USA")
+
             # 휴장일 / NONE 체크
-            if mode in ("KOR", "USA"):
+            if mode in ("KOR", "USA") and not force_test_active:
                 is_open, reason = is_trading_day(mode=mode)
                 if not is_open:
                     log_to_file(f"🛑 [{mode} 장 휴장] {reason} — 60초 후 재확인")
@@ -7911,7 +8588,8 @@ def data_thread():
                 continue
 
             # 미국: 정규장(NY 09:30~16:00)만. 프리/애프터 없음
-            if not check_market_time():
+            # 강제 테스트 모드에서는 거래시간 체크도 우회한다.
+            if not force_test_active and not check_market_time():
                 now_s = datetime.now().strftime("%H:%M:%S")
                 if mode == "KOR":
                     hm = datetime.now().strftime("%H%M")
@@ -8057,8 +8735,9 @@ def data_thread():
                             else new_signal
                         )
 
-                        action_text = signal_action_text(
-                            hint_signal if hint_signal in ("BULLISH", "BEARISH") else "NEUTRAL",
+                        quant_action_text = signal_action_text(new_signal, mode)
+                        final_action_text = signal_action_text(
+                            decision_signal if decision_signal in ("BULLISH", "BEARISH") else "NEUTRAL",
                             mode,
                         )
 
@@ -8073,7 +8752,8 @@ def data_thread():
                         obs_msg = (
                             f"📌 [매매신호] "
                             f"{prev_signal} → {new_signal}\n"
-                            f"🚨 [신호 의미] {action_text}\n"
+                            f"🚨 [Quant 신호 의미] {quant_action_text}\n"
+                            f"🎯 [AI 최종 의미] {final_action_text}\n"
                             f"• 시장: {mode} | {reason}\n"
                             f"{ai_msg}\n"
                             f"• 수동 참고: {manual_hint}"
@@ -8085,8 +8765,6 @@ def data_thread():
                     else:
 
                         # AI가 최종으로 선택한 방향을 실제 주문에 사용한다.
-                        # Quant와 AI가 충돌하면서 AI confidence가 충분히
-                        # 높으면 AI_OVERRIDE 방향이 실제 매매 방향이 된다.
                         decision_signal = _ai_norm_direction(
                             ai_final.get(
                                 "direction",
@@ -8094,9 +8772,44 @@ def data_thread():
                             )
                         )
 
-                        LIVE_CONFIG[
-                            "AI_FINAL_DIRECTION"
-                        ] = decision_signal
+                        # 최근 실제 스위칭 직후의 재반전은 추가로 억제한다.
+                        last_exec_signal = _ai_norm_direction(
+                            LIVE_CONFIG.get("LAST_EXECUTED_SIGNAL", "NEUTRAL")
+                        )
+                        last_switch_ts = float(
+                            LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0
+                        )
+                        switch_cooldown = float(
+                            LIVE_CONFIG.get("AI_FINAL_SWITCH_COOLDOWN_SEC", 300)
+                            or 300
+                        )
+                        cooldown_active = (
+                            decision_signal in ("BULLISH", "BEARISH")
+                            and last_exec_signal in ("BULLISH", "BEARISH")
+                            and decision_signal != last_exec_signal
+                            and last_switch_ts > 0
+                            and (time.time() - last_switch_ts) < switch_cooldown
+                        )
+
+                        if cooldown_active:
+                            requested_signal = decision_signal
+                            remain = int(
+                                max(0, switch_cooldown - (time.time() - last_switch_ts))
+                            )
+                            ai_final["entry_allowed"] = False
+                            ai_final["direction"] = "NEUTRAL"
+                            decision_signal = "NEUTRAL"
+                            ai_final["action"] = "WAIT"
+                            ai_final["reason"] = (
+                                f"AI re-entry cooldown {remain}s → "
+                                f"급격한 재반전 방지"
+                            )
+                            log_to_file(
+                                f"⏸️ [AI HYSTERESIS] {mode} 재반전 차단 "
+                                f"{last_exec_signal}→{requested_signal} remain={remain}s"
+                            )
+
+                        LIVE_CONFIG["AI_FINAL_DIRECTION"] = decision_signal
 
                         final_action_text = signal_action_text(
                             decision_signal,
@@ -8121,28 +8834,48 @@ def data_thread():
                             live_msg
                         )
 
-                        if (
-                            ai_final.get(
-                                "entry_allowed",
-                                False,
-                            )
-                            and decision_signal
-                            in (
-                                "BULLISH",
-                                "BEARISH",
-                            )
-                        ):
-                            execute_decision(
-                                decision_signal
+                        # --------------------------------------------------
+                        # 핵심 변경:
+                        # AI가 최초 진입을 WAIT로 막았더라도 기존 포지션이
+                        # 반대편에 있으면 먼저 청산한다.
+                        #
+                        # FINAL이 방향성이면 그 방향을 '현재 최종 후보'로 쓰고,
+                        # FINAL이 NEUTRAL이면 Quant의 실제 flip을 청산 트리거로 쓴다.
+                        # 단, re-entry cooldown이 활성화된 경우에는
+                        # 청산/재진입 모두 멈춘다.
+                        #
+                        # 청산 후에는 execute_decision 내부에서 최신 데이터로
+                        # Quant + AI를 다시 계산한다.
+                        # --------------------------------------------------
+                        if cooldown_active:
+                            log_to_file(
+                                f"⏸️ [AI FINAL] {mode} 재반전 cooldown 유지 "
+                                f"→ 청산/재진입 모두 보류"
                             )
                         else:
-                            log_to_file(
-                                f"⏸️ [AI FINAL] {mode} "
-                                f"Quant={new_signal} → "
-                                f"FINAL={decision_signal} "
-                                f"신규 진입 차단 | "
-                                f"{ai_final.get('reason', '')}"
+                            effective_signal = (
+                                decision_signal
+                                if decision_signal in ("BULLISH", "BEARISH")
+                                else new_signal
                             )
+
+                            exec_ok = execute_decision(
+                                effective_signal,
+                                df=df_lev,
+                                quant_result=quant_result,
+                                initial_entry_signal=decision_signal,
+                                initial_entry_allowed=bool(
+                                    ai_final.get("entry_allowed", False)
+                                ),
+                            )
+
+                            if not exec_ok:
+                                log_to_file(
+                                    f"⏸️ [AI FINAL] {mode} "
+                                    f"Quant={new_signal} → FINAL={decision_signal} "
+                                    f"| 실행 결과={exec_ok} "
+                                    f"| {ai_final.get('reason', '')}"
+                                )
 
                 except Exception as ai_e:
                     log_to_file(
@@ -8188,7 +8921,13 @@ def data_thread():
 
                         log_to_all(COL_SUMM, live_msg)
                         send_telegram_message(live_msg)
-                        execute_decision(new_signal)
+                        execute_decision(
+                            new_signal,
+                            df=df_lev,
+                            quant_result=quant_result,
+                            initial_entry_signal=new_signal,
+                            initial_entry_allowed=True,
+                        )
 
             else:
                 # 관망: 같은 신호 반복 진입 없음
@@ -8344,7 +9083,11 @@ def data_thread():
                                     )
 
                                     if execute_decision(
-                                        decision_signal
+                                        decision_signal,
+                                        df=df_lev,
+                                        quant_result=quant_result,
+                                        initial_entry_signal=decision_signal,
+                                        initial_entry_allowed=True,
                                     ):
                                         LIVE_CONFIG[
                                             "_LAST_FLAT_FILL"
