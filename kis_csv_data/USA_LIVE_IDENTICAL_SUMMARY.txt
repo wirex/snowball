@@ -1,0 +1,71 @@
+==========================================================================================
+USA LIVE-IDENTICAL SUPER TREND REPLAY
+==========================================================================================
+Data dir          : /Users/wirex/src/trading/kis_csv_data
+Date filter       : 20260918
+SOXL source rows  : 715
+Session rows      : 390
+
+[LIVE LOCK]
+MAX_BUFFER_LEN    = 60
+ST PERIOD         = 12
+ST MULTIPLIER     = 3.5
+CONFIRM            = 2 completed bars
+ENGINE             = USA SUPERTREND
+SIGNAL DATA        = SOXL 1-minute OHLC
+SESSION            = NY 09:30~16:00, overnight off
+
+[IMPORTANT DATA CAVEAT]
+실제 서버는 약 12초 current-price polling으로 1분 OHLC를 구성합니다.
+과거 CSV는 완성 1분 OHLC이므로 수식/버퍼/확인 로직은 동일하지만
+가격 샘플 자체는 완전히 동일하지 않을 수 있습니다.
+
+[CONFIRMED TRANSITIONS]
+2026-09-18 22:45:00 | NEUTRAL -> BULLISH | completed=15 | ST=117.01 | gap=+2.03 | RSI2=72.0/84.7
+2026-09-18 23:04:00 | BULLISH -> BEARISH | completed=34 | ST=119.23 | gap=-1.74 | RSI2=7.9/9.5
+2026-09-18 23:37:00 | BEARISH -> BULLISH | completed=59 | ST=117.77 | gap=+0.48 | RSI2=10.9/68.9
+2026-09-19 00:02:00 | BULLISH -> BEARISH | completed=59 | ST=118.74 | gap=-0.46 | RSI2=29.8/45.5
+2026-09-19 00:09:00 | BEARISH -> BULLISH | completed=59 | ST=117.75 | gap=+0.60 | RSI2=68.2/51.7
+2026-09-19 00:11:00 | BULLISH -> BEARISH | completed=59 | ST=118.76 | gap=-0.56 | RSI2=15.3/30.9
+2026-09-19 00:21:00 | BEARISH -> BULLISH | completed=59 | ST=117.70 | gap=+0.59 | RSI2=92.0/89.7
+2026-09-19 00:27:00 | BULLISH -> BEARISH | completed=59 | ST=118.65 | gap=-0.09 | RSI2=97.1/87.4
+2026-09-19 00:29:00 | BEARISH -> BULLISH | completed=59 | ST=117.95 | gap=+0.78 | RSI2=87.3/57.4
+2026-09-19 00:42:00 | BULLISH -> BEARISH | completed=59 | ST=118.66 | gap=-0.66 | RSI2=44.9/3.3
+2026-09-19 01:35:00 | BEARISH -> BULLISH | completed=59 | ST=116.84 | gap=+0.75 | RSI2=72.3/86.9
+2026-09-19 02:55:00 | BULLISH -> BEARISH | completed=59 | ST=118.33 | gap=-0.27 | RSI2=7.7/10.4
+2026-09-19 03:02:00 | BEARISH -> BULLISH | completed=59 | ST=117.90 | gap=+0.18 | RSI2=41.8/23.1
+2026-09-19 03:06:00 | BULLISH -> BEARISH | completed=59 | ST=118.34 | gap=-0.36 | RSI2=19.9/36.1
+2026-09-19 03:24:00 | BEARISH -> BULLISH | completed=59 | ST=117.90 | gap=+0.33 | RSI2=51.3/99.3
+2026-09-19 03:37:00 | BULLISH -> BEARISH | completed=59 | ST=118.30 | gap=-0.41 | RSI2=39.2/12.7
+2026-09-19 03:50:00 | BEARISH -> BULLISH | completed=59 | ST=117.82 | gap=+0.42 | RSI2=77.2/99.0
+
+[TRADE PROXY - QUANT ONLY]
+execution          = next_open
+position_size      = 1.0000
+one_way_cost_pct   = 0.25103%
+final_equity       = 882,384.29
+return_pct         = -11.7616%
+mdd_pct            = -12.2786%
+trades             = 17
+winrate_pct        = 11.76%
+profit_factor      = 0.12971034237197004
+
+[LIVE LOG COMPARISON]
+match <= 5min = 10/15
+LIVE 2026-09-18 22:44:07 NEUTRAL->BULLISH | REPLAY 2026-09-18 22:45:00 BULLISH | delta=0.8833333333333333 min | match=True
+LIVE 2026-09-18 22:52:04 BULLISH->BEARISH | REPLAY 2026-09-18 23:04:00 BEARISH | delta=11.933333333333334 min | match=False
+LIVE 2026-09-18 23:12:01 BEARISH->BULLISH | REPLAY 2026-09-18 23:37:00 BULLISH | delta=24.983333333333334 min | match=False
+LIVE 2026-09-18 23:43:02 BULLISH->BEARISH | REPLAY 2026-09-19 00:02:00 BEARISH | delta=18.966666666666665 min | match=False
+LIVE 2026-09-18 23:53:07 BEARISH->BULLISH | REPLAY 2026-09-19 00:09:00 BULLISH | delta=15.883333333333333 min | match=False
+LIVE 2026-09-19 00:12:11 BULLISH->BEARISH | REPLAY 2026-09-19 00:11:00 BEARISH | delta=1.1833333333333333 min | match=True
+LIVE 2026-09-19 00:29:09 BEARISH->BULLISH | REPLAY 2026-09-19 00:29:00 BULLISH | delta=0.15 min | match=True
+LIVE 2026-09-19 00:39:00 BULLISH->BEARISH | REPLAY 2026-09-19 00:42:00 BEARISH | delta=3.0 min | match=True
+LIVE 2026-09-19 01:31:10 BEARISH->BULLISH | REPLAY 2026-09-19 01:35:00 BULLISH | delta=3.8333333333333335 min | match=True
+LIVE 2026-09-19 02:55:01 BULLISH->BEARISH | REPLAY 2026-09-19 02:55:00 BEARISH | delta=0.016666666666666666 min | match=True
+LIVE 2026-09-19 02:59:05 BEARISH->BULLISH | REPLAY 2026-09-19 03:02:00 BULLISH | delta=2.9166666666666665 min | match=True
+LIVE 2026-09-19 03:06:04 BULLISH->BEARISH | REPLAY 2026-09-19 03:06:00 BEARISH | delta=0.06666666666666667 min | match=True
+LIVE 2026-09-19 03:22:09 BEARISH->BULLISH | REPLAY 2026-09-19 03:24:00 BULLISH | delta=1.85 min | match=True
+LIVE 2026-09-19 03:29:03 BULLISH->BEARISH | REPLAY 2026-09-19 03:37:00 BEARISH | delta=7.95 min | match=False
+LIVE 2026-09-19 03:48:10 BEARISH->BULLISH | REPLAY 2026-09-19 03:50:00 BULLISH | delta=1.8333333333333333 min | match=True
+
+==========================================================================================
