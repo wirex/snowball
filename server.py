@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.6-AI_TRADE_REVIEW_TRACE
+# Version: 9.20.7-PREFLIGHT-RISK-INTENT
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.6"
+VERSION = "9.20.7"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -337,7 +337,10 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.6-AI_TRADE_REVIEW_TRACE",
+    "AI_BRAIN_VERSION": "9.20.7-PREFLIGHT-RISK-INTENT",
+    "PREFLIGHT_ENABLED": True,
+    "RISK_GATE_ENABLED": True,
+    "TRADE_INTENT_TRACE": True,
     # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
     "AUTO_BUY_SPLIT_ENABLED": True,
     "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
@@ -5291,6 +5294,334 @@ def _post_close_reassess_and_entry(mode: str, fallback_df=None, fallback_quant=N
     return False
 
 
+
+# ==============================================================================
+# 11-1. Trade Intent / Pre-flight / Risk Gate
+# 9.20.7
+# ==============================================================================
+
+def build_trade_intent(
+    mode, ticker, side, qty=0, signal="NEUTRAL",
+    confidence=0, source="AUTO", reason="", is_manual=False
+):
+    """실제 주문 전에 기록할 표준 Trade Intent를 생성한다."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    side = str(side or "").upper().strip()
+    signal = _ai_norm_direction(signal)
+
+    try:
+        qty_value = float(qty or 0)
+    except Exception:
+        qty_value = 0.0
+    try:
+        confidence_value = float(confidence or 0)
+    except Exception:
+        confidence_value = 0.0
+
+    intent = {
+        "intent_id": f"{mode}-{ticker}-{side}-{int(time.time() * 1000)}",
+        "created_ts": time.time(),
+        "created_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+        "mode": mode,
+        "ticker": ticker,
+        "side": side,
+        "qty": qty_value,
+        "signal": signal,
+        "confidence": confidence_value,
+        "source": str(source or "AUTO")[:40],
+        "reason": str(reason or "")[:240],
+        "is_manual": bool(is_manual),
+        "ai_final_direction": _ai_norm_direction(
+            LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
+        ),
+        "trend_direction": _ai_norm_direction(
+            LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+        ),
+        "engine": str(
+            LIVE_CONFIG.get("RESOLVED_ENGINE")
+            or LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+            or ""
+        ),
+    }
+
+    if bool(LIVE_CONFIG.get("TRADE_INTENT_TRACE", True)):
+        LIVE_CONFIG["LAST_TRADE_INTENT"] = intent
+        log_to_file(
+            f"🧾 [TRADE INTENT] {mode} {ticker} {side} "
+            f"qty={qty_value:g} signal={signal} conf={confidence_value:.0f} "
+            f"source={intent['source']}"
+        )
+    return intent
+
+
+def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None):
+    """주문 직전 중앙 Risk Gate. 상세 차단 사유를 반환한다."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    side = str(side or "").upper().strip()
+    try:
+        qty_value = float(qty or 0)
+    except Exception:
+        qty_value = 0.0
+
+    checks = []
+    blocks = []
+
+    def check(name, passed, detail=""):
+        item = {
+            "name": name,
+            "passed": bool(passed),
+            "detail": str(detail or "")[:180],
+        }
+        checks.append(item)
+        if not passed:
+            blocks.append(item)
+
+    check("MODE", mode in ("KOR", "USA"), f"mode={mode}")
+    check("TICKER", bool(ticker), f"ticker={ticker}")
+    check("SIDE", side in ("BUY", "SELL"), f"side={side}")
+    check("QTY", qty_value > 0, f"qty={qty_value:g}")
+    check(
+        "ENGINE_RUNNING",
+        bool(IS_ENGINE_RUNNING) or bool(is_manual),
+        f"running={IS_ENGINE_RUNNING}",
+    )
+
+    if side == "BUY":
+        check(
+            "BUY_DISABLED",
+            not bool(BUY_DISABLED) or bool(is_manual),
+            f"BUY_DISABLED={BUY_DISABLED}",
+        )
+        check(
+            "TRADING_SHUTDOWN",
+            not bool(TRADING_SHUTDOWN_TODAY) or bool(is_manual),
+            f"shutdown={TRADING_SHUTDOWN_TODAY}",
+        )
+
+        if not is_manual:
+            now = time.time()
+            check(
+                "STOP_LOSS_IN_PROGRESS",
+                not bool(STOP_LOSS_IN_PROGRESS),
+                "손절 진행 중" if STOP_LOSS_IN_PROGRESS else "clear",
+            )
+            global_cd = float(STOP_LOSS_COOLDOWN_UNTIL or 0.0)
+            check(
+                "STOP_LOSS_GLOBAL_COOLDOWN",
+                now >= global_cd,
+                f"remaining={max(0, int(global_cd - now))}s"
+                if now < global_cd else "clear",
+            )
+            ticker_cd = float(STOP_LOSS_COOLDOWN_DICT.get(ticker, 0.0) or 0.0)
+            check(
+                "STOP_LOSS_TICKER_COOLDOWN",
+                now >= ticker_cd,
+                f"remaining={max(0, int(ticker_cd - now))}s"
+                if now < ticker_cd else "clear",
+            )
+            max_day_trades = int(
+                LIVE_CONFIG.get("MAX_DAILY_TRADES", 100) or 100
+            )
+            check(
+                "MAX_DAILY_TRADES",
+                TODAY_TRADE_COUNT < max_day_trades,
+                f"{TODAY_TRADE_COUNT}/{max_day_trades}",
+            )
+
+    if not is_manual:
+        check(
+            "MARKET_CLOSE_IN_PROGRESS",
+            not bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)),
+            "장마감 청산 진행 중"
+            if LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)
+            else "clear",
+        )
+
+    # execute_order()가 이미 ORDER_LOCK을 보유한 경우에는 재검사하지 않는다.
+    if not is_manual and not bool(LIVE_CONFIG.get("_EXECUTE_ORDER_LOCK_HELD", False)):
+        acquired = ORDER_LOCK.acquire(timeout=0.05)
+        if acquired:
+            ORDER_LOCK.release()
+        check(
+            "ORDER_LOCK_AVAILABLE",
+            acquired,
+            "다른 주문 실행 중" if not acquired else "clear",
+        )
+
+    if side == "BUY" and not is_manual and intent:
+        intent_signal = _ai_norm_direction(intent.get("signal", "NEUTRAL"))
+        ai_final = _ai_norm_direction(
+            LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
+        )
+        if intent_signal in ("BULLISH", "BEARISH") and ai_final in ("BULLISH", "BEARISH"):
+            check(
+                "AI_FINAL_DIRECTION",
+                intent_signal == ai_final,
+                f"intent={intent_signal}, final={ai_final}",
+            )
+
+    allowed = not blocks
+    result = {
+        "allowed": allowed,
+        "mode": mode,
+        "ticker": ticker,
+        "side": side,
+        "qty": qty_value,
+        "checks": checks,
+        "blocks": blocks,
+        "intent_id": (intent or {}).get("intent_id", ""),
+        "timestamp": time.time(),
+    }
+    LIVE_CONFIG["LAST_RISK_GATE"] = result
+
+    if allowed:
+        log_to_file(
+            f"🛡️ [RISK GATE] ALLOW {mode} {ticker} {side} qty={qty_value:g}"
+        )
+    else:
+        reasons = " | ".join(
+            f"{x['name']}={x['detail']}" for x in blocks
+        )
+        log_to_file(
+            f"🛑 [RISK GATE] BLOCK {mode} {ticker} {side} "
+            f"qty={qty_value:g} | {reasons}"
+        )
+    return result
+
+
+def preflight_trade(
+    mode, ticker, side, qty=0, signal="NEUTRAL",
+    confidence=0, source="AUTO", reason="", is_manual=False, df=None
+):
+    """주문 전 기본검사 + Risk Gate. 주문 API는 호출하지 않는다."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    side = str(side or "").upper().strip()
+
+    if ticker in (USA_LEV, USA_INV):
+        mode = "USA"
+    elif ticker in (KOR_LEV, KOR_INV):
+        mode = "KOR"
+
+    checks = []
+    blocks = []
+
+    def check(name, passed, detail=""):
+        item = {
+            "name": name,
+            "passed": bool(passed),
+            "detail": str(detail or "")[:180],
+        }
+        checks.append(item)
+        if not passed:
+            blocks.append(item)
+
+    check("MODE", mode in ("KOR", "USA"), f"mode={mode}")
+    check("TICKER", bool(ticker), f"ticker={ticker}")
+    check("SIDE", side in ("BUY", "SELL"), f"side={side}")
+
+    try:
+        qty_value = float(qty or 0)
+    except Exception:
+        qty_value = 0.0
+    check("QTY", qty_value > 0, f"qty={qty_value:g}")
+    check(
+        "ENGINE_RUNNING",
+        bool(IS_ENGINE_RUNNING) or bool(is_manual),
+        f"running={IS_ENGINE_RUNNING}",
+    )
+
+    if not is_manual:
+        check(
+            "MARKET_CLOSE_IN_PROGRESS",
+            not bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)),
+            "장마감 청산 진행 중"
+            if LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)
+            else "clear",
+        )
+
+    if not is_manual and df is not None:
+        try:
+            rows = len(df)
+        except Exception:
+            rows = 0
+        check("MARKET_DATA", rows >= 3, f"bars={rows}")
+
+    intent = build_trade_intent(
+        mode=mode,
+        ticker=ticker,
+        side=side,
+        qty=qty_value,
+        signal=signal,
+        confidence=confidence,
+        source=source,
+        reason=reason,
+        is_manual=is_manual,
+    )
+
+    if blocks:
+        result = {
+            "allowed": False,
+            "stage": "PREFLIGHT",
+            "mode": mode,
+            "ticker": ticker,
+            "side": side,
+            "qty": qty_value,
+            "checks": checks,
+            "blocks": blocks,
+            "intent": intent,
+            "timestamp": time.time(),
+        }
+        LIVE_CONFIG["LAST_PREFLIGHT"] = result
+        reasons = " | ".join(
+            f"{x['name']}={x['detail']}" for x in blocks
+        )
+        log_to_file(
+            f"🛑 [PRE-FLIGHT] BLOCK {mode} {ticker} {side} "
+            f"qty={qty_value:g} | {reasons}"
+        )
+        return result
+
+    gate = risk_gate(
+        mode=mode,
+        ticker=ticker,
+        side=side,
+        qty=qty_value,
+        is_manual=is_manual,
+        intent=intent,
+    )
+    result = {
+        "allowed": bool(gate.get("allowed")),
+        "stage": "RISK_GATE",
+        "mode": mode,
+        "ticker": ticker,
+        "side": side,
+        "qty": qty_value,
+        "checks": checks + (gate.get("checks") or []),
+        "blocks": gate.get("blocks") or [],
+        "intent": intent,
+        "risk_gate": gate,
+        "timestamp": time.time(),
+    }
+    LIVE_CONFIG["LAST_PREFLIGHT"] = result
+
+    if result["allowed"]:
+        log_to_file(
+            f"✅ [PRE-FLIGHT] ALLOW {mode} {ticker} {side} qty={qty_value:g}"
+        )
+    else:
+        reasons = " | ".join(
+            f"{x['name']}={x['detail']}" for x in result["blocks"]
+        )
+        log_to_file(
+            f"🛑 [PRE-FLIGHT] BLOCK {mode} {ticker} {side} "
+            f"qty={qty_value:g} | {reasons}"
+        )
+    return result
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -5328,6 +5659,33 @@ def execute_decision(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
     )
     entry_allowed = bool(initial_entry_allowed)
+
+    # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
+    if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
+        preflight_ticker = (
+            USA_LEV if mode == "USA" and entry_signal == "BULLISH" else
+            USA_INV if mode == "USA" and entry_signal == "BEARISH" else
+            KOR_LEV if mode == "KOR" and entry_signal == "BULLISH" else
+            KOR_INV if mode == "KOR" and entry_signal == "BEARISH" else
+            (USA_LEV if mode == "USA" else KOR_LEV)
+        )
+        pf = preflight_trade(
+            mode=mode,
+            ticker=preflight_ticker,
+            side="BUY",
+            qty=1,
+            signal=entry_signal,
+            confidence=0,
+            source="EXECUTE_DECISION",
+            reason=str((quant_result or {}).get("REASON", ""))[:240]
+            if isinstance(quant_result, dict) else "",
+            is_manual=False,
+            df=df,
+        )
+        # 무포지션 신규진입의 사전검사만 여기서 차단한다.
+        # 기존 포지션 청산은 아래 execute_decision의 상세 안전경로를 그대로 사용한다.
+        if not pf.get("allowed", False) and entry_allowed:
+            return False
 
     if is_session_open_quiet(mode) and not ignore_open_quiet:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
@@ -5820,6 +6178,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         return False
 
     try:
+        LIVE_CONFIG["_EXECUTE_ORDER_LOCK_HELD"] = True
         # ★ Lock 획득 후 장마감 상태 재검사
         # 장마감 강제청산 주문(is_market_close=True)은 예외.
         if (
@@ -5968,6 +6327,28 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             }
 
         headers = build_headers(tr_id)
+
+        # 9.20.7: KIS 전송 직전 마지막 PRE-FLIGHT / RISK GATE
+        if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
+            pf = preflight_trade(
+                mode=mode,
+                ticker=ticker,
+                side=side,
+                qty=qty,
+                signal=LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL"),
+                confidence=0,
+                source="EXECUTE_ORDER",
+                reason="KIS 주문 직전 최종 안전검사",
+                is_manual=is_manual,
+                df=None,
+            )
+            if not pf.get("allowed", False):
+                log_to_file(
+                    f"🛑 [EXECUTE] PRE-FLIGHT 차단 → KIS 주문 전송하지 않음: "
+                    f"{mode} {ticker} {side} {qty}주"
+                )
+                return False
+
         max_retries = 3
 
         for attempt in range(1, max_retries + 1):
@@ -6077,6 +6458,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         return False
 
     finally:
+        LIVE_CONFIG["_EXECUTE_ORDER_LOCK_HELD"] = False
         ORDER_LOCK.release()
 
 def close_all_positions_at_market_close():
