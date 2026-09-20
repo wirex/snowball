@@ -5534,7 +5534,7 @@ def preflight_trade(
         f"running={IS_ENGINE_RUNNING}",
     )
 
-    if not is_manual:
+    if not is_manual and not is_market_close:
         check(
             "MARKET_CLOSE_IN_PROGRESS",
             not bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)),
