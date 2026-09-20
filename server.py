@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.2-EXECUTION_RECONCILIATION
+# Version: 9.20.3-AI_TRADE_JOURNAL
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.2"
+VERSION = "9.20.3"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -58,6 +58,8 @@ LOG_DIR = os.path.join(SYS_DIR, "logs")
 LOG_FILE = os.path.join(LOG_DIR, "server.log")  # 호환용: 실제 기록은 날짜별 파일
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 DB_PATH = os.path.join(SYS_DIR, "trading_history.db")
+TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
+TRADE_JOURNAL_MAX_TRADES = 200
 BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
@@ -329,7 +331,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.2-EXECUTION_RECONCILIATION",
+    "AI_BRAIN_VERSION": "9.20.3-AI_TRADE_JOURNAL",
     # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
     "AUTO_BUY_SPLIT_ENABLED": True,
     "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
@@ -737,6 +739,321 @@ def is_observation_mode() -> bool:
     FORCE_TEST_MARKET은 휴장/장외 테스트 여부만 제어한다.
     """
     return False
+
+
+
+# ==============================================================================
+# 3-1. AI Trade Journal — 실제 체결 기반 거래 기억
+# ==============================================================================
+def _trade_journal_default():
+    return {
+        "version": 1,
+        "updated_at": "",
+        "trades": [],
+        "open_positions": {},
+    }
+
+
+def _trade_journal_load():
+    """거래 저널을 읽는다. 파일이 없거나 깨졌으면 빈 구조로 시작한다."""
+    try:
+        if not os.path.exists(TRADE_JOURNAL_PATH):
+            return _trade_journal_default()
+        with open(TRADE_JOURNAL_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return _trade_journal_default()
+        data.setdefault("version", 1)
+        data.setdefault("updated_at", "")
+        data.setdefault("trades", [])
+        data.setdefault("open_positions", {})
+        if not isinstance(data["trades"], list):
+            data["trades"] = []
+        if not isinstance(data["open_positions"], dict):
+            data["open_positions"] = {}
+        return data
+    except Exception as e:
+        log_to_file(f"⚠️ [TRADE JOURNAL] 읽기 실패 → 빈 저널 사용: {e}")
+        return _trade_journal_default()
+
+
+def _trade_journal_save(data):
+    """저널을 임시 파일에 저장한 뒤 원자적으로 교체한다."""
+    try:
+        os.makedirs(os.path.dirname(TRADE_JOURNAL_PATH), exist_ok=True)
+        data["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
+        temp_path = TRADE_JOURNAL_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(temp_path, TRADE_JOURNAL_PATH)
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [TRADE JOURNAL] 저장 실패: {e}")
+        return False
+
+
+def _trade_journal_context_from_live():
+    """진입 당시의 Quant/AI 판단을 보존한다. 수동 주문이면 참고 정보로만 저장한다."""
+    pipeline = LIVE_CONFIG.get("AI_BRAIN_LAST_RESULT")
+    q = pipeline.get("quant", {}) if isinstance(pipeline, dict) else {}
+    a = pipeline.get("ai", {}) if isinstance(pipeline, dict) else {}
+    f = pipeline.get("final", {}) if isinstance(pipeline, dict) else {}
+
+    return {
+        "quant_direction": _ai_norm_direction(q.get("TREND_DIRECTION", "NEUTRAL")),
+        "quant_state": str(q.get("MARKET_STATE", ""))[:80],
+        "ai_direction": _ai_norm_direction(a.get("direction", "NEUTRAL")),
+        "ai_action": _ai_norm_action(a.get("action", "WAIT")),
+        "ai_confidence": int(_ai_num(a.get("confidence", 0), 0)),
+        "ai_risk": _ai_norm_risk(a.get("risk", "MEDIUM")),
+        "final_direction": _ai_norm_direction(f.get("direction", "NEUTRAL")),
+        "final_source": str(f.get("source", ""))[:60],
+        "final_reason": str(f.get("reason", "") or a.get("reason", ""))[:180],
+        "premarket_signal": str(LIVE_CONFIG.get("PREMARKET_FINAL_SIGNAL", ""))[:20],
+        "premarket_strength": str(LIVE_CONFIG.get("PREMARKET_SIGNAL_STRENGTH", ""))[:20],
+        "premarket_comment": str(LIVE_CONFIG.get("PREMARKET_AI_COMMENT", ""))[:180],
+    }
+
+
+def record_trade_journal_fill(
+    mode,
+    ticker,
+    side,
+    filled_qty,
+    fill_price,
+    is_manual=False,
+    order_no="",
+    order_price=0.0,
+):
+    """
+    실제 체결된 BUY/SELL만 저널에 반영한다.
+
+    BUY:
+      - 같은 종목의 분할체결을 가중평균으로 하나의 open position으로 합친다.
+
+    SELL:
+      - 부분매도는 open position의 누적 청산수량/대금에 반영한다.
+      - 전량 청산되면 하나의 completed trade로 확정한다.
+      - 손익은 실제 체결 평균가와 실제 진입 평균가로만 계산한다.
+    """
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    side = str(side or "").upper().strip()
+    try:
+        qty = float(filled_qty or 0)
+        price = float(fill_price or 0)
+    except Exception:
+        return False
+
+    if mode not in ("KOR", "USA") or not ticker or side not in ("BUY", "SELL"):
+        return False
+    if qty <= 0 or price <= 0:
+        return False
+
+    data = _trade_journal_load()
+    key = f"{mode}:{ticker}"
+    positions = data.setdefault("open_positions", {})
+    trades = data.setdefault("trades", [])
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    now_iso = now.isoformat()
+
+    if side == "BUY":
+        p = positions.get(key)
+        if not isinstance(p, dict) or float(p.get("open_qty", 0) or 0) <= 0:
+            ctx = _trade_journal_context_from_live()
+            positions[key] = {
+                "mode": mode,
+                "ticker": ticker,
+                "entry_ts": time.time(),
+                "entry_time": now_iso,
+                "entry_qty": qty,
+                "open_qty": qty,
+                "entry_cost": qty * price,
+                "entry_avg_price": price,
+                "entry_source": "MANUAL" if is_manual else "AUTO",
+                "entry_order_no": str(order_no or ""),
+                "entry_order_price": float(order_price or 0),
+                "entry_context": ctx,
+                "exit_qty_accum": 0.0,
+                "exit_proceeds_accum": 0.0,
+                "last_update_time": now_iso,
+            }
+        else:
+            old_qty = float(p.get("open_qty", 0) or 0)
+            old_cost = float(p.get("entry_cost", 0) or 0)
+            new_qty = old_qty + qty
+            new_cost = old_cost + qty * price
+            p["entry_qty"] = float(p.get("entry_qty", old_qty) or old_qty) + qty
+            p["open_qty"] = new_qty
+            p["entry_cost"] = new_cost
+            p["entry_avg_price"] = new_cost / new_qty if new_qty > 0 else 0.0
+            p["entry_source"] = "MIXED" if str(p.get("entry_source", "")) != ("MANUAL" if is_manual else "AUTO") else p.get("entry_source")
+            p["last_update_time"] = now_iso
+
+        _trade_journal_save(data)
+        log_to_file(
+            f"🧠 [TRADE JOURNAL] BUY 반영 {mode}/{ticker} "
+            f"{qty:g}주 @ {price:.4f} | open={float(positions[key].get('open_qty', 0) or 0):g}"
+        )
+        return True
+
+    p = positions.get(key)
+    if not isinstance(p, dict) or float(p.get("open_qty", 0) or 0) <= 0:
+        # 9.20.3 이전에 이미 보유하던 종목은 진입정보가 저널에 없을 수 있다.
+        # 이 경우 허위 P&L을 만들지 않고 unmatched exit만 남긴다.
+        unmatched = {
+            "id": f"UNMATCHED-{int(time.time()*1000)}",
+            "mode": mode,
+            "ticker": ticker,
+            "entry_missing": True,
+            "exit_time": now_iso,
+            "exit_qty": qty,
+            "exit_avg_price": price,
+            "exit_source": "MANUAL" if is_manual else "AUTO",
+            "order_no": str(order_no or ""),
+            "result": "EXIT_ONLY",
+            "realized_pnl_pct": None,
+        }
+        trades.append(unmatched)
+        if len(trades) > TRADE_JOURNAL_MAX_TRADES:
+            del trades[:-TRADE_JOURNAL_MAX_TRADES]
+        _trade_journal_save(data)
+        log_to_file(
+            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 기존 보유 진입정보 없음 → "
+            f"손익 없이 EXIT_ONLY 기록"
+        )
+        return True
+
+    open_qty = float(p.get("open_qty", 0) or 0)
+    sell_qty = min(qty, open_qty)
+    if sell_qty <= 0:
+        return False
+
+    p["exit_qty_accum"] = float(p.get("exit_qty_accum", 0) or 0) + sell_qty
+    p["exit_proceeds_accum"] = (
+        float(p.get("exit_proceeds_accum", 0) or 0) + sell_qty * price
+    )
+    p["open_qty"] = max(0.0, open_qty - sell_qty)
+    p["last_exit_time"] = now_iso
+    p["last_exit_source"] = "MANUAL" if is_manual else "AUTO"
+    p["last_exit_order_no"] = str(order_no or "")
+    p["last_update_time"] = now_iso
+
+    if p["open_qty"] > 1e-8:
+        positions[key] = p
+        _trade_journal_save(data)
+        log_to_file(
+            f"🧠 [TRADE JOURNAL] SELL 부분청산 반영 {mode}/{ticker} "
+            f"{sell_qty:g}주 @ {price:.4f} | 잔여={p['open_qty']:g}"
+        )
+        return True
+
+    entry_avg = float(p.get("entry_avg_price", 0) or 0)
+    exit_qty = float(p.get("exit_qty_accum", 0) or 0)
+    exit_proceeds = float(p.get("exit_proceeds_accum", 0) or 0)
+    exit_avg = exit_proceeds / exit_qty if exit_qty > 0 else 0.0
+
+    realized_pnl_pct = (
+        ((exit_avg - entry_avg) / entry_avg) * 100.0
+        if entry_avg > 0 and exit_avg > 0
+        else None
+    )
+
+    trade = {
+        "id": f"{mode}-{ticker}-{int(float(p.get('entry_ts', time.time())))}",
+        "mode": mode,
+        "ticker": ticker,
+        "entry_time": p.get("entry_time", ""),
+        "entry_qty": float(p.get("entry_qty", 0) or 0),
+        "entry_avg_price": entry_avg,
+        "entry_source": p.get("entry_source", ""),
+        "entry_order_no": p.get("entry_order_no", ""),
+        "entry_context": p.get("entry_context", {}),
+        "exit_time": now_iso,
+        "exit_qty": exit_qty,
+        "exit_avg_price": exit_avg,
+        "exit_source": p.get("last_exit_source", ""),
+        "exit_order_no": p.get("last_exit_order_no", ""),
+        "realized_pnl_pct": realized_pnl_pct,
+        "result": (
+            "WIN" if realized_pnl_pct is not None and realized_pnl_pct > 0
+            else "LOSS" if realized_pnl_pct is not None and realized_pnl_pct < 0
+            else "FLAT" if realized_pnl_pct is not None
+            else "PNL_UNAVAILABLE"
+        ),
+    }
+
+    trades.append(trade)
+    if len(trades) > TRADE_JOURNAL_MAX_TRADES:
+        del trades[:-TRADE_JOURNAL_MAX_TRADES]
+    positions.pop(key, None)
+    _trade_journal_save(data)
+
+    pnl_text = (
+        f"{realized_pnl_pct:+.2f}%"
+        if realized_pnl_pct is not None
+        else "N/A"
+    )
+    log_to_file(
+        f"✅ [TRADE JOURNAL] {mode}/{ticker} 거래완료 "
+        f"진입={entry_avg:.4f} → 청산={exit_avg:.4f} | PNL={pnl_text}"
+    )
+    return True
+
+
+def get_trade_journal_context(market_type, limit=8):
+    """최근 실제 완료거래만 요약해 AI 입력에 제공한다."""
+    market_type = str(market_type or "").upper().strip()
+    data = _trade_journal_load()
+    trades = [
+        t for t in (data.get("trades") or [])
+        if isinstance(t, dict)
+        and str(t.get("mode", "")).upper() == market_type
+        and not bool(t.get("entry_missing", False))
+    ]
+    recent = trades[-max(1, int(limit or 8)):]
+    pnl_values = [
+        float(t.get("realized_pnl_pct"))
+        for t in trades
+        if t.get("realized_pnl_pct") is not None
+    ]
+    wins = sum(1 for t in recent if t.get("result") == "WIN")
+    losses = sum(1 for t in recent if t.get("result") == "LOSS")
+
+    compact = []
+    for t in recent:
+        ctx = t.get("entry_context") or {}
+        compact.append({
+            "entry_time": t.get("entry_time", ""),
+            "ticker": t.get("ticker", ""),
+            "entry_avg": t.get("entry_avg_price", 0),
+            "exit_avg": t.get("exit_avg_price", 0),
+            "pnl_pct": t.get("realized_pnl_pct"),
+            "result": t.get("result", ""),
+            "entry_source": t.get("entry_source", ""),
+            "quant": ctx.get("quant_direction", "NEUTRAL"),
+            "ai": ctx.get("ai_direction", "NEUTRAL"),
+            "confidence": ctx.get("ai_confidence", 0),
+            "final": ctx.get("final_direction", "NEUTRAL"),
+            "reason": ctx.get("final_reason", "")[:120],
+        })
+
+    return {
+        "market": market_type,
+        "completed_trade_count": len(trades),
+        "recent_count": len(recent),
+        "recent_win_count": wins,
+        "recent_loss_count": losses,
+        "recent_win_rate_pct": (
+            (wins / (wins + losses)) * 100.0
+            if (wins + losses) > 0 else None
+        ),
+        "all_recorded_avg_pnl_pct": (
+            sum(pnl_values) / len(pnl_values) if pnl_values else None
+        ),
+        "recent_trades": compact,
+    }
+
 
 
 def reset_daily_variables():
@@ -5116,6 +5433,25 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     fully_filled=(status=="FILLED" and filled_qty>=float(qty))
                     LIVE_CONFIG["LAST_ORDER_RESULT"]={"ticker":ticker,"side":side,"requested_qty":float(qty),"filled_qty":filled_qty,"avg_fill_price":avg_fill_price,"order_no":order_no,"order_orgno":order_orgno,"status":status,"fully_filled":fully_filled,"verify_source":verify.get("source",""),"order_price":float(order_price or 0) if order_price else 0.0}
                     BALANCE_REFRESH_REQUESTED=True
+
+                    # 실제 체결이 확인된 경우에만 AI Trade Journal에 반영한다.
+                    if status in ("FILLED", "PARTIAL") and filled_qty > 0 and avg_fill_price > 0:
+                        try:
+                            record_trade_journal_fill(
+                                mode=mode,
+                                ticker=ticker,
+                                side=side,
+                                filled_qty=filled_qty,
+                                fill_price=avg_fill_price,
+                                is_manual=is_manual,
+                                order_no=order_no,
+                                order_price=order_price or 0.0,
+                            )
+                        except Exception as journal_e:
+                            log_to_file(
+                                f"⚠️ [TRADE JOURNAL] {mode}/{ticker} {side} 반영 실패: {journal_e}"
+                            )
+
                     if status=="PENDING":
                         pending_odno = order_no or "-"
                         log_to_all(
@@ -6757,6 +7093,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     """
     market_type = str(market or "").strip().upper()
     LIVE_CONFIG["PREMARKET_SIGNAL_STRENGTH"] = "WAIT"
+    journal_context = get_trade_journal_context(market_type, limit=8)
     key_candidates = _gemini_key_candidates_for_market(market_type)
     if not (GEMINI_ENABLED and key_candidates and _GENAI_OK and genai):
         return "중립", "Gemini 없음"
@@ -6810,6 +7147,10 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "핵심 지표가 같은 방향이면 그 방향을 우선한다. "
         "지표가 충돌하면 최신 세션 데이터와 높은 가중치 지표를 우선한다. "
 
+        "과거 거래 저널은 보조 참고자료일 뿐이다. "
+        "과거 성공률만으로 STRONG을 결정하지 않는다. "
+        "현재 최신 시장 데이터와 직접 충돌하는 과거 패턴은 무시한다. "
+
         "뉴스/실적은 현재 가격이 실제로 어떻게 반응했는지를 함께 판단한다. "
         "이미 가격에 충분히 반영된 과거 뉴스는 과대평가하지 않는다. "
 
@@ -6858,6 +7199,10 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "④ VIX\n"
         "⑤ QQQ\n"
         "⑥ SOXL 최신 장전 가격 변화\n\n"
+        "최근 실제 거래 저널은 과거 참고자료로만 사용한다. "
+        "같은 패턴의 과거 승패는 현재 진입을 직접 결정하지 않는다. "
+        "현재 시장 데이터가 항상 우선한다.\n"
+        f"최근 실제 거래 저널:\n{json.dumps(journal_context, ensure_ascii=False, indent=2, default=str)}\n\n"
         "중립은 데이터가 부족하거나 최신 데이터 기준 상승·하락 근거가 "
         "실질적으로 비슷할 때만 사용한다.\n"
         "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다."
@@ -6959,7 +7304,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 # AI 실패 시 기존 Quant fallback을 유지한다.
 # ==============================================================================
 
-AI_BRAIN_VERSION = "9.20.0"
+AI_BRAIN_VERSION = "9.20.3-AI_TRADE_JOURNAL"
 
 
 def _ai_norm_direction(value):
@@ -7422,6 +7767,9 @@ def build_ai_market_snapshot(df, market_type, quant_result):
     else:
         snapshot["external_context"] = {}
 
+    # 과거 실제 체결 결과를 AI가 참고할 수 있도록 최근 저널을 함께 제공한다.
+    snapshot["trade_journal"] = get_trade_journal_context(market_type, limit=8)
+
     candidate = snapshot["quant_direction"]
     quality = calculate_entry_quality(snapshot, candidate, market_type)
     snapshot["entry_quality"] = quality
@@ -7458,12 +7806,19 @@ def build_ai_brain_prompt(snapshot):
 5. Quant와 AI가 반대라면 단순 반대 예측이 아니라 '실제 추세 전환 근거'가 있는 경우에만 REVERSE를 선택한다.
 6. AI confidence는 0~100 정수이며, 근거가 약하면 낮게 준다.
 7. risk=HIGH는 신규 진입에 불리한 이유가 실제로 있을 때만 사용한다.
-8. FINAL 판단은 다음 action 중 하나다: ENTRY / WAIT / REVERSE / EXIT.
+8. 과거 trade_journal은 보조 참고자료일 뿐이며 미래 결과를 보장하지 않는다. 현재 시장 데이터와 실제 체결 기록을 우선한다.
+9. 과거 거래에서 같은 패턴이 반복되었는지 확인하되, 과거 승패만으로 현재 ENTRY를 결정하지 않는다.
+10. FINAL 판단은 다음 action 중 하나다: ENTRY / WAIT / REVERSE / EXIT.
 9. 데이터가 부족하면 WAIT를 사용한다.
 10. 반드시 JSON 하나만 출력한다.
 
 현재 입력:
 {json.dumps(snapshot, ensure_ascii=False, indent=2, default=str)}
+
+trade_journal 해석:
+- 최근 실제 완료거래의 승패와 손익은 과거 참고자료다.
+- 현재 시장 데이터와 충돌하면 현재 데이터를 우선한다.
+- journal의 PNL_UNAVAILABLE/EXIT_ONLY는 성과 통계에 포함하지 않는다.
 
 JSON 형식:
 {{
