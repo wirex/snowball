@@ -5585,15 +5585,29 @@ def preflight_trade(
         )
         return result
 
-    gate = risk_gate(
-        mode=mode,
-        ticker=ticker,
-        side=side,
-        qty=qty_value,
-        is_manual=is_manual,
-        intent=intent,
-        is_market_close=is_market_close,
-    )
+    if bool(LIVE_CONFIG.get("RISK_GATE_ENABLED", True)):
+        gate = risk_gate(
+            mode=mode,
+            ticker=ticker,
+            side=side,
+            qty=qty_value,
+            is_manual=is_manual,
+            intent=intent,
+            is_market_close=is_market_close,
+        )
+    else:
+        gate = {
+            "allowed": True,
+            "checks": [
+                {
+                    "name": "RISK_GATE_ENABLED",
+                    "passed": True,
+                    "detail": "disabled",
+                }
+            ],
+            "blocks": [],
+            "intent_id": intent.get("intent_id", ""),
+        }
     result = {
         "allowed": bool(gate.get("allowed")),
         "stage": "RISK_GATE",
