@@ -6142,7 +6142,17 @@ def close_all_positions_at_market_close():
         # 장마감 후 시장별 1회 AI 복기.
         # USA는 정규장 종료 직후, KOR는 동시호가 체결 확정 이후 실행한다.
         try:
-            review_delay = 5.0 if mode == "KOR" else 70.0
+            if mode == "KOR":
+                review_delay = 5.0
+            else:
+                now_ny = datetime.now(ZoneInfo("America/New_York"))
+                close_review_at = now_ny.replace(
+                    hour=16, minute=1, second=0, microsecond=0
+                )
+                review_delay = max(
+                    5.0,
+                    (close_review_at - now_ny).total_seconds(),
+                )
             _schedule_post_close_ai_review(mode, delay_sec=review_delay)
         except Exception as review_e:
             log_to_file(
