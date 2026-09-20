@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.5-AI_TRADE_REVIEW_TRACE
+# Version: 9.20.6-AI_TRADE_REVIEW_TRACE
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.5"
+VERSION = "9.20.6"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -337,7 +337,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.5-AI_TRADE_REVIEW_TRACE",
+    "AI_BRAIN_VERSION": "9.20.6-AI_TRADE_REVIEW_TRACE",
     # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
     "AUTO_BUY_SPLIT_ENABLED": True,
     "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
