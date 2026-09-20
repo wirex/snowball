@@ -19,3 +19,6 @@ trading.db
 *.db
 *.db
 trading.db
+
+ai_trade_review.json
+ai_trade_review.json.tmp
