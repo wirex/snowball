@@ -329,7 +329,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.1-PREMARKET_SPLIT_BUY",
+    "AI_BRAIN_VERSION": "9.20.2-EXECUTION_RECONCILIATION",
     # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
     "AUTO_BUY_SPLIT_ENABLED": True,
     "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
@@ -1763,7 +1763,8 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
             last_log[mode]=loss
             LIVE_CONFIG["_LAST_EQUITY_LOG_PCT"]=last_log
             cur_text=("₩" + format(current,",.0f")) if mode=="KOR" else ("$" + format(current,",.2f"))
-            log_to_file(f"📉 [EQUITY] {mode} 기준={base_text if "base_text" in locals() else baseline} 현재={cur_text} 손실률={loss:.2f}%/{limit_pct:.2f}% | {reason}")
+            base_log_text = ("₩" + format(baseline,",.0f")) if mode == "KOR" else ("$" + format(baseline,",.2f"))
+            log_to_file(f"📉 [EQUITY] {mode} 기준={base_log_text} 현재={cur_text} 손실률={loss:.2f}%/{limit_pct:.2f}% | {reason}")
     return {"mode":mode,"baseline":baseline,"current":current,"loss_pct":loss,"limit_pct":limit_pct,"shutdown":TRADING_SHUTDOWN_TODAY}
 
 
@@ -5115,7 +5116,11 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     LIVE_CONFIG["LAST_ORDER_RESULT"]={"ticker":ticker,"side":side,"requested_qty":float(qty),"filled_qty":filled_qty,"avg_fill_price":avg_fill_price,"order_no":order_no,"order_orgno":order_orgno,"status":status,"fully_filled":fully_filled,"verify_source":verify.get("source",""),"order_price":float(order_price or 0) if order_price else 0.0}
                     BALANCE_REFRESH_REQUESTED=True
                     if status=="PENDING":
-                        log_to_all(COL_SUMM,f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={order_no or "-"} → 추가주문 중단")
+                        pending_odno = order_no or "-"
+                        log_to_all(
+                            COL_SUMM,
+                            f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={pending_odno} → 추가주문 중단"
+                        )
                         return False
                     TODAY_TRADE_COUNT += 1
                     LAST_ORDER_TIMESTAMP=time.time()
@@ -5126,7 +5131,8 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                         LIVE_CONFIG["CURRENT_POSITION"]="NEUTRAL"
                     side_kor=("🟢▶️ [수동] 매수" if side=="BUY" else "🔴◀️ [수동] 매도") if is_manual else ("🟢▶️ 매수" if side=="BUY" else "🔴◀️ 매도")
                     status_text="전량체결" if fully_filled else "부분체결"
-                    fill_price_text=(f" @ {("₩" if not is_usa else "$")}{avg_fill_price:,.2f}") if avg_fill_price>0 else ""
+                    currency_symbol = "₩" if not is_usa else "$"
+                    fill_price_text = f" @ {currency_symbol}{avg_fill_price:,.2f}" if avg_fill_price > 0 else ""
                     fill_msg=f"{side_kor} {status_text}: {ticker} [{asset_type}] 요청 {qty}주 / 실제 {filled_qty:g}주{fill_price_text}"
                     log_to_all(COL_DECI,fill_msg)
                     send_telegram_message(fill_msg)
