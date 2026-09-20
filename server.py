@@ -1531,6 +1531,13 @@ JSON:
         )
         return True
 
+    except Exception as e:
+        log_to_file(
+            f"❌ [AI REVIEW] {market_type} 복기 예외: "
+            f"{type(e).__name__}: {e}"
+        )
+        return False
+
 
 def reset_daily_variables():
     """일일 매매 누적 데이터 및 리스크 제어 변수 초기화"""
