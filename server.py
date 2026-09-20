@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.0-MARKET_HOLIDAY_ISOLATION
+# Version: 9.20.2-EXECUTION_RECONCILIATION
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.1"
+VERSION = "9.20.2"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -155,6 +155,16 @@ LIVE_CONFIG = {
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
+    # 실제 계좌 Equity 기준 일일 손실 감시
+    "DAILY_EQUITY_BASELINE": {},
+    "DAILY_EQUITY_CURRENT": {},
+    "DAILY_EQUITY_LOSS_PCT": {},
+    "DAILY_EQUITY_SESSION": {},
+    "DAILY_EQUITY_SAMPLE_INTERVAL_SEC": 30,
+    "ORDER_FILL_VERIFY_TIMEOUT_SEC": 2.5,
+    "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
+    "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
+    "LAST_ORDER_RESULT": None,
     "DECISION": "",
     "SUMMARY": "",
     "CURRENT_POSITION": "NEUTRAL",
@@ -750,63 +760,31 @@ def reset_daily_variables():
 
 
 def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SELL") -> bool:
-    """전량 매도 손익을 당일 누적/연속 손실에 반영. 한도 초과 시 셧다운."""
+    """실제 체결가격/평균매입가만으로 전량 매도 손익을 기록하고 Equity 손실한도를 갱신한다."""
     global CONSECUTIVE_LOSS_COUNT, TRADING_SHUTDOWN_TODAY
     global TODAY_CUMULATIVE_LOSS_PCT, TODAY_NET_RETURN, TODAY_LOSS_COUNT
-
-    avg_p = float(avg_p or 0)
-    cur_p = float(cur_p or 0)
-    if ret_pct is None:
-        ret_pct = ((cur_p - avg_p) / avg_p) * 100.0 if avg_p > 0 and cur_p > 0 else 0.0
-    else:
-        ret_pct = float(ret_pct or 0)
-
-    max_consecutive = max(1, int(LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3) or 3))
-    max_daily_loss_pct = abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5))
-
-    with STATE_LOCK:
-        TODAY_NET_RETURN += ret_pct
-        if ret_pct >= 0:
-            CONSECUTIVE_LOSS_COUNT = 0
-            log_to_file(
-                f"🎉 [{source}] {ticker} 수익/보전 청산 {ret_pct:+.2f}% → 연속손실 0 "
-                f"(누적손실 {TODAY_CUMULATIVE_LOSS_PCT:.2f}%)"
-            )
-        else:
-            CONSECUTIVE_LOSS_COUNT += 1
-            TODAY_LOSS_COUNT += 1
-            TODAY_CUMULATIVE_LOSS_PCT += abs(ret_pct)
-            log_to_file(
-                f"📉 [{source}] {ticker} 손실 청산 {ret_pct:+.2f}% → "
-                f"연속 {CONSECUTIVE_LOSS_COUNT}/{max_consecutive}, "
-                f"누적손실 {TODAY_CUMULATIVE_LOSS_PCT:.2f}%/{max_daily_loss_pct:.2f}%"
-            )
-
-        reasons = []
-        if TODAY_CUMULATIVE_LOSS_PCT >= max_daily_loss_pct:
-            reasons.append(
-                f"누적 손실 {TODAY_CUMULATIVE_LOSS_PCT:.2f}% ≥ "
-                f"MAX_DAILY_LOSS_PERCENT {max_daily_loss_pct:.2f}%"
-            )
-        if CONSECUTIVE_LOSS_COUNT >= max_consecutive:
-            reasons.append(
-                f"연속 손실 {CONSECUTIVE_LOSS_COUNT}회 ≥ "
-                f"MAX_CONSECUTIVE_LOSS {max_consecutive}회"
-            )
-        if reasons:
-            TRADING_SHUTDOWN_TODAY = True
-            msg = (
-                "🚫 [SHUTDOWN] 당일 자동매매 중단\n"
-                + "\n".join(f"• {r}" for r in reasons)
-                + "\n• 해제: /reset"
-            )
-            log_to_all(COL_SUMM, msg)
-            try:
-                send_telegram_message(msg)
-            except Exception:
-                pass
+    ticker=str(ticker or "").upper().strip()
+    avg_p=float(avg_p or 0)
+    r=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+    actual_ticker=str(r.get("ticker") or "").upper().strip()
+    actual_side=str(r.get("side") or "").upper().strip()
+    fill=float(r.get("avg_fill_price",0) or 0) if actual_ticker==ticker and actual_side=="SELL" else 0.0
+    full=bool(r.get("fully_filled",False)) if actual_ticker==ticker and actual_side=="SELL" else False
+    if fill<=0 or avg_p<=0:
+        log_to_file(f"⚠️ [PNL_UNAVAILABLE] {ticker} {source} 실제 체결가격/평균매입가 확인 불가 → 추정손익 계산 안 함")
+        try: update_daily_equity_risk(mode=("USA" if ticker in (USA_LEV,USA_INV) else "KOR"),force=True,reason="TRADE")
+        except Exception: pass
         return TRADING_SHUTDOWN_TODAY
-
+    ret=((fill-avg_p)/avg_p)*100.0
+    if full:
+        with STATE_LOCK:
+            TODAY_NET_RETURN += ret
+            if ret>=0: CONSECUTIVE_LOSS_COUNT=0
+            else: CONSECUTIVE_LOSS_COUNT+=1; TODAY_LOSS_COUNT+=1
+            log_to_file(f"📊 [{source}] {ticker} 실제 체결손익 {ret:+.2f}% | 체결가={fill:.4f} 평단={avg_p:.4f} | 연속손실={CONSECUTIVE_LOSS_COUNT}")
+    mode="USA" if ticker in (USA_LEV,USA_INV) else "KOR"
+    equity=update_daily_equity_risk(mode=mode,force=True,reason="TRADE")
+    return bool(equity.get("shutdown",TRADING_SHUTDOWN_TODAY))
 
 def reset_engine_session(mode: str, reason: str):
     """새 거래일: 신호·대기·쿨다운을 NEUTRAL로 리셋. 어제 BULLISH를 가져오지 않음."""
@@ -870,11 +848,14 @@ def maybe_rollover_engine_session(mode: str):
 
     if same_day:
         LIVE_CONFIG["_ENGINE_SESSION"] = key
+        if not float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode,0) or 0):
+            capture_daily_equity_baseline(mode,force=True,reason="RESTART_SAME_DAY")
         log_to_file(f"ℹ️ [SESSION] {mode} 장중 재시작 — 신호 유지 ({key})")
         return
 
     reset_engine_session(mode, "거래일 변경")
     reset_daily_variables()
+    capture_daily_equity_baseline(mode,force=True,reason="NEW_TRADING_DAY")
 
 
 # ==============================================================================
@@ -1670,6 +1651,120 @@ def account_balance(mode=None, force=False):
     except Exception as e:
         log_to_file(f"❌ [{mode}] 계좌 잔고 조회 예외: {e}")
         return _get_cached()
+
+
+def _get_position_snapshot(mode, ticker):
+    """주문 전 캐시된 KIS 잔고에서 보유수량/평단/예수금을 읽는다."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    cache = BALANCE_CACHE.get(mode, {}) or {}
+    holdings = cache.get("holdings", {}) or {}
+    info = holdings.get(ticker) or holdings.get(str(ticker).upper()) or {}
+    return {
+        "qty": float(info.get("qty", 0) or 0),
+        "avg_price": float(info.get("avg_price", 0) or 0),
+        "current_price": float(info.get("current_price", 0) or 0),
+        "cash": float(cache.get("cash", 0) or 0),
+        "total_eval": float(cache.get("total_eval", 0) or 0),
+        "timestamp": float(cache.get("timestamp", 0) or 0),
+    }
+
+
+def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
+    """시장별 거래일 시작시 KIS 실제 계좌 평가금액을 손실한도 기준값으로 고정한다."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return 0.0
+    session = f"{mode}:{_session_date(mode)}"
+    baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
+    session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
+    existing = float(baseline_map.get(mode, 0) or 0)
+    if existing > 0 and session_map.get(mode) == session:
+        return existing
+    try:
+        total_eval, _, _ = account_balance(mode=mode, force=force)
+        total_eval = float(total_eval or 0)
+        if total_eval <= 0:
+            log_to_file(f"⚠️ [EQUITY] {mode} 기준 평가금액을 가져오지 못함 → 기준값 미설정")
+            return 0.0
+        baseline_map[mode] = total_eval
+        session_map[mode] = session
+        LIVE_CONFIG["DAILY_EQUITY_BASELINE"] = baseline_map
+        LIVE_CONFIG["DAILY_EQUITY_SESSION"] = session_map
+        current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
+        loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
+        current_map[mode] = total_eval
+        loss_map[mode] = 0.0
+        LIVE_CONFIG["DAILY_EQUITY_CURRENT"] = current_map
+        LIVE_CONFIG["DAILY_EQUITY_LOSS_PCT"] = loss_map
+        money = ("₩" + format(total_eval, ",.0f")) if mode == "KOR" else ("$" + format(total_eval, ",.2f"))
+        log_to_all(COL_SUMM, f"📌 [EQUITY BASELINE] {mode} 거래일 기준 평가금액 = {money} | {reason}")
+        return total_eval
+    except Exception as e:
+        log_to_file(f"⚠️ [EQUITY] {mode} 기준값 설정 실패: {e}")
+        return 0.0
+
+
+def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
+    """KIS 실제 계좌 평가금액 기준 일일 손실률을 계산하고 한도 초과시 당일 셧다운한다."""
+    global TRADING_SHUTDOWN_TODAY, TODAY_CUMULATIVE_LOSS_PCT
+    mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return {"mode":mode,"baseline":0.0,"current":0.0,"loss_pct":0.0,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
+    now_ts = time.time()
+    last_map = LIVE_CONFIG.get("DAILY_EQUITY_LAST_SAMPLE_TS") or {}
+    interval = max(10.0, float(LIVE_CONFIG.get("DAILY_EQUITY_SAMPLE_INTERVAL_SEC",30) or 30))
+    if not force and now_ts - float(last_map.get(mode,0) or 0) < interval:
+        baseline=float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode,0) or 0)
+        current=float((LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}).get(mode,baseline) or baseline)
+        loss=float((LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}).get(mode,0) or 0)
+        return {"mode":mode,"baseline":baseline,"current":current,"loss_pct":loss,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
+    baseline=float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode,0) or 0)
+    if baseline <= 0:
+        baseline=capture_daily_equity_baseline(mode, force=force, reason="AUTO_INIT")
+    if baseline <= 0:
+        return {"mode":mode,"baseline":0.0,"current":0.0,"loss_pct":0.0,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
+    try:
+        total_eval, _, _ = account_balance(mode=mode, force=force)
+        current=float(total_eval or 0)
+    except Exception:
+        current=0.0
+    if current <= 0:
+        return {"mode":mode,"baseline":baseline,"current":0.0,"loss_pct":0.0,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
+    loss=max(0.0,(baseline-current)/baseline*100.0)
+    current_map=LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
+    loss_map=LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
+    current_map[mode]=current
+    loss_map[mode]=loss
+    last_map[mode]=now_ts
+    LIVE_CONFIG["DAILY_EQUITY_CURRENT"]=current_map
+    LIVE_CONFIG["DAILY_EQUITY_LOSS_PCT"]=loss_map
+    LIVE_CONFIG["DAILY_EQUITY_LAST_SAMPLE_TS"]=last_map
+    TODAY_CUMULATIVE_LOSS_PCT=loss
+    limit_pct=abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5))
+    was_shutdown=bool(TRADING_SHUTDOWN_TODAY)
+    if loss >= limit_pct:
+        TRADING_SHUTDOWN_TODAY=True
+        if not was_shutdown:
+            base_text=("₩" + format(baseline,",.0f")) if mode=="KOR" else ("$" + format(baseline,",.2f"))
+            cur_text=("₩" + format(current,",.0f")) if mode=="KOR" else ("$" + format(current,",.2f"))
+            msg=("🚫 [EQUITY SHUTDOWN] 당일 자동매매 중단\n"
+                 f"• 시장: {mode}\n"
+                 f"• 장 시작 기준 Equity: {base_text}\n"
+                 f"• 현재 Equity: {cur_text}\n"
+                 f"• 실제 계좌 손실률: {loss:.2f}% ≥ {limit_pct:.2f}%\n"
+                 "• 기준: KIS 실제 계좌 평가금액\n• 해제: /reset")
+            log_to_all(COL_SUMM,msg)
+            try: send_telegram_message(msg)
+            except Exception: pass
+    if loss > 0:
+        last_log=LIVE_CONFIG.get("_LAST_EQUITY_LOG_PCT") or {}
+        if force or last_log.get(mode) is None or abs(loss-float(last_log.get(mode,0) or 0)) >= 0.10:
+            last_log[mode]=loss
+            LIVE_CONFIG["_LAST_EQUITY_LOG_PCT"]=last_log
+            cur_text=("₩" + format(current,",.0f")) if mode=="KOR" else ("$" + format(current,",.2f"))
+            log_to_file(f"📉 [EQUITY] {mode} 기준={base_text if "base_text" in locals() else baseline} 현재={cur_text} 손실률={loss:.2f}%/{limit_pct:.2f}% | {reason}")
+    return {"mode":mode,"baseline":baseline,"current":current,"loss_pct":loss,"limit_pct":limit_pct,"shutdown":TRADING_SHUTDOWN_TODAY}
 
 
 def fetch_current_price(ticker, mode="KOR"):
@@ -2476,8 +2571,13 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             )
 
             if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode):
-                bought_any = True
-                accumulated_bought_qty += buy_qty
+                order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                filled_now=float(order_result.get("filled_qty",0) or 0)
+                if filled_now<=0:
+                    log_to_all(COL_SUMM,f"⚠️ [BUY {attempt}차] {target_symbol} 실제 체결수량 확인 안 됨 → 추가주문 중단")
+                    break
+                bought_any=True
+                accumulated_bought_qty += filled_now
                 BALANCE_REFRESH_REQUESTED = True
                 try:
                     account_balance(mode=mode, force=True)
@@ -2623,9 +2723,14 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             )
 
             if execute_order(target_symbol, "BUY", buy_qty, order_price=opx, is_manual=False, mode=mode):
-                bought_any = True
-                stage_submitted += buy_qty
-                accumulated_bought_qty += buy_qty
+                order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                filled_now=float(order_result.get("filled_qty",0) or 0)
+                if filled_now<=0:
+                    log_to_all(COL_SUMM,f"⚠️ [AUTO BUY {stage_no}/2] {target_symbol} 실제 체결수량 확인 안 됨 → 단계 중단")
+                    break
+                bought_any=True
+                stage_submitted += filled_now
+                accumulated_bought_qty += filled_now
                 BALANCE_REFRESH_REQUESTED = True
                 try:
                     account_balance(mode=mode, force=True)
@@ -2670,7 +2775,6 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         )
 
     return bought_any
-
 
 def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
     """해당 종목 보유수량이 0이 될 때까지 잔고 폴링"""
@@ -4636,6 +4740,120 @@ def execute_decision(
 
     return result
 
+def _extract_order_number(response_json):
+    output=response_json.get("output") or response_json.get("output1") or {}
+    if isinstance(output,list): output=output[0] if output else {}
+    if not isinstance(output,dict): return "", ""
+    order_no=str(output.get("ODNO") or output.get("odno") or output.get("order_no") or output.get("ORD_NO") or "").strip()
+    order_org=str(output.get("KRX_FWDG_ORD_ORGNO") or output.get("ord_orgno") or output.get("ORD_ORGNO") or "").strip()
+    return order_no, order_org
+
+
+def _num_from_row(row, exact=(), tokens=()):
+    if not isinstance(row,dict): return None
+    data={str(k).lower():v for k,v in row.items()}
+    for k in exact:
+        if k.lower() in data:
+            try:
+                v=float(str(data[k.lower()]).replace(",","").strip())
+                if np.isfinite(v): return v
+            except Exception: pass
+    for k,v0 in data.items():
+        if all(t.lower() in k for t in tokens):
+            try:
+                v=float(str(v0).replace(",","").strip())
+                if np.isfinite(v): return v
+            except Exception: pass
+    return None
+
+
+def _query_order_fill(ticker, side, mode, order_no, requested_qty):
+    """KIS 주문체결조회에서 실제 체결수량/가격을 조회한다."""
+    ticker=str(ticker or "").upper().strip(); side=str(side or "").upper().strip(); mode=str(mode or "").upper().strip()
+    order_no=str(order_no or "").strip(); requested_qty=float(requested_qty or 0)
+    if not order_no or mode not in ("KOR","USA"): return {"status":"UNKNOWN","filled_qty":0.0,"avg_fill_price":0.0}
+    if mode=="KOR":
+        url=f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/inquire-daily-ccld"
+        is_mock="openapivts" in CONFIG.get("URL_BASE","")
+        tr_ids=["VTTC0081R","VTTC8001R"] if is_mock else ["TTTC0081R","TTTC8001R"]
+        today=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y%m%d")
+    else:
+        url=f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/inquire-ccnl"
+        is_mock="openapivts" in CONFIG.get("URL_BASE","")
+        tr_ids=["VTTS3035R"] if is_mock else ["TTTS3035R"]
+        today=datetime.now(ZoneInfo("America/New_York")).strftime("%Y%m%d")
+    for tr_id in tr_ids:
+        try:
+            if mode=="KOR":
+                params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"INQR_STRT_DT":today,"INQR_END_DT":today,"SLL_BUY_DVSN_CD":"01" if side=="SELL" else "02","INQR_DVSN":"00","PDNO":ticker,"CCLD_DVSN":"00","ORD_GNO_BRNO":"","ODNO":order_no,"INQR_DVSN_3":"00","INQR_DVSN_1":"","INQR_DVSN_2":"","CTX_AREA_FK100":"","CTX_AREA_NK100":""}
+            else:
+                exchange="AMEX" if ticker in ("SOXL","SOXS") else "NASD"
+                params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"PDNO":ticker,"ORD_STRT_DT":today,"ORD_END_DT":today,"SLL_BUY_DVSN":"01" if side=="SELL" else "02","CCLD_NCCS_DVSN":"00","OVRS_EXCG_CD":exchange,"SORT_SQN":"DS","ORD_DT":"","ORD_GNO_BRNO":"","ODNO":order_no,"CTX_AREA_NK200":"","CTX_AREA_FK200":""}
+            res=kis_request("GET",url,headers=build_headers(tr_id),params=params,timeout=7).json()
+            if res.get("rt_cd")!="0": continue
+            output=res.get("output1") if res.get("output1") is not None else res.get("output")
+            rows=output if isinstance(output,list) else ([output] if isinstance(output,dict) else [])
+            matched=[]
+            for row in rows:
+                if not isinstance(row,dict): continue
+                ro=str(row.get("odno") or row.get("ODNO") or row.get("order_no") or "").strip()
+                rt=str(row.get("pdno") or row.get("PDNO") or row.get("ovrs_pdno") or "").strip().upper()
+                if ro and ro!=order_no: continue
+                if rt and rt!=ticker: continue
+                matched.append(row)
+            if not matched: continue
+            filled=0.0; value=0.0; price_found=False
+            for row in matched:
+                if mode=="KOR":
+                    fq=_num_from_row(row,("tot_ccld_qty","tot_ccld_qty1","ccld_qty","cntg_qty","exec_qty"),("ccld","qty"))
+                    fp=_num_from_row(row,("avg_prvs","avg_ccld_unpr","ccld_unpr","exec_price","fill_price"),("ccld","unpr"))
+                else:
+                    fq=_num_from_row(row,("ft_ccld_qty","ovrs_ccld_qty","ccld_qty","exec_qty","filled_qty"),("ccld","qty"))
+                    fp=_num_from_row(row,("ft_ccld_unpr3","ft_ccld_unpr","ovrs_ccld_unpr","ccld_unpr","exec_price","fill_price"),("ccld","unpr"))
+                if fq is None: continue
+                fq=max(0.0,float(fq)); filled+=fq
+                if fp is not None and fp>0: value+=fq*float(fp); price_found=True
+            avg=(value/filled) if price_found and filled>0 else 0.0
+            status="FILLED" if filled>=requested_qty and requested_qty>0 else ("PARTIAL" if filled>0 else "NO_FILL")
+            return {"status":status,"filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":f"KIS_CCLD:{tr_id}"}
+        except Exception as e:
+            log_to_file(f"⚠️ [ORDER_VERIFY] {mode} {ticker} 체결조회 실패 ({tr_id}): {e}")
+    return {"status":"UNKNOWN","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":"UNVERIFIED"}
+
+
+def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapshot=None):
+    """주문 후 실제 체결 확인. 주문체결조회 실패 시 잔고 변화로 재확인한다."""
+    ticker=str(ticker or "").upper().strip(); side=str(side or "").upper().strip(); mode=str(mode or "").upper().strip()
+    requested_qty=float(requested_qty or 0); pre_snapshot=pre_snapshot or _get_position_snapshot(mode,ticker)
+    timeout=max(1.0,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_TIMEOUT_SEC",2.5) or 2.5))
+    interval=max(0.3,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_INTERVAL_SEC",0.8) or 0.8))
+    deadline=time.time()+timeout; last={"status":"UNKNOWN","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no}
+    while True:
+        if order_no:
+            q=_query_order_fill(ticker,side,mode,order_no,requested_qty)
+            if q.get("status") in ("FILLED","PARTIAL"): return q
+            if q.get("status")=="NO_FILL": last=q
+        try:
+            _,post_cash,post_holdings=account_balance(mode=mode,force=True)
+            post_info=(post_holdings or {}).get(ticker) or {}
+            post_qty=float(post_info.get("qty",0) or 0); post_avg=float(post_info.get("avg_price",0) or 0)
+            pre_qty=float(pre_snapshot.get("qty",0) or 0); pre_avg=float(pre_snapshot.get("avg_price",0) or 0); pre_cash=float(pre_snapshot.get("cash",0) or 0)
+            if side=="BUY":
+                filled=max(0.0,post_qty-pre_qty); avg=0.0
+                if filled>0 and post_avg>0: avg=((post_avg*post_qty-pre_avg*pre_qty)/filled) if pre_qty>0 and pre_avg>0 else post_avg
+            else:
+                filled=max(0.0,pre_qty-post_qty); avg=0.0
+                cash_delta=float(post_cash or 0)-pre_cash
+                if filled>0 and cash_delta>0: avg=cash_delta/filled
+            if filled>=requested_qty and requested_qty>0: return {"status":"FILLED","filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":"BALANCE_DELTA"}
+            if filled>0: last={"status":"PARTIAL","filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":"BALANCE_DELTA"}
+        except Exception as e: log_to_file(f"⚠️ [ORDER_VERIFY] {mode} {ticker} 잔고 변화 확인 실패: {e}")
+        if time.time()>=deadline: break
+        time.sleep(interval)
+    if last.get("status")=="PARTIAL": return last
+    return {"status":"PENDING","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":last.get("source","UNVERIFIED")}
+
+
 def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
@@ -4665,6 +4883,17 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
         return False
+
+    # 주문 전 잔고 스냅샷. 오래된 캐시이면 1회 강제 동기화한다.
+    pre_snapshot=_get_position_snapshot(mode,ticker)
+    if (pre_snapshot.get("timestamp",0)<=0 or
+        time.time()-float(pre_snapshot.get("timestamp",0) or 0) > max(0.0,float(LIVE_CONFIG.get("ORDER_VERIFY_PREFETCH_MAX_AGE_SEC",15) or 15))):
+        try:
+            account_balance(mode=mode,force=True)
+            pre_snapshot=_get_position_snapshot(mode,ticker)
+        except Exception as e:
+            log_to_file(f"⚠️ [ORDER_VERIFY] {mode} {ticker} 주문 전 잔고 동기화 실패: {e}")
+    LIVE_CONFIG["LAST_ORDER_RESULT"]={"ticker":ticker,"side":side,"requested_qty":float(qty),"filled_qty":0.0,"avg_fill_price":0.0,"order_no":"","status":"NOT_SENT","fully_filled":False}
 
     # ★ 장마감 강제청산 진행 중 일반 자동 주문 차단
     # 장마감 청산 주문(is_market_close=True)은 이 함수 자체가 강제청산 호출임을 명시하므로 예외 허용.
@@ -4877,30 +5106,33 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             try:
                 res = kis_request("POST", url, headers=headers, json=data, timeout=10).json()
                 if res.get("rt_cd") == "0":
+                    order_no, order_orgno = _extract_order_number(res)
+                    verify = verify_order_fill(ticker,side,mode,qty,order_no=order_no,pre_snapshot=pre_snapshot)
+                    filled_qty=float(verify.get("filled_qty",0) or 0)
+                    avg_fill_price=float(verify.get("avg_fill_price",0) or 0)
+                    status=str(verify.get("status") or "PENDING").upper()
+                    fully_filled=(status=="FILLED" and filled_qty>=float(qty))
+                    LIVE_CONFIG["LAST_ORDER_RESULT"]={"ticker":ticker,"side":side,"requested_qty":float(qty),"filled_qty":filled_qty,"avg_fill_price":avg_fill_price,"order_no":order_no,"order_orgno":order_orgno,"status":status,"fully_filled":fully_filled,"verify_source":verify.get("source",""),"order_price":float(order_price or 0) if order_price else 0.0}
+                    BALANCE_REFRESH_REQUESTED=True
+                    if status=="PENDING":
+                        log_to_all(COL_SUMM,f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={order_no or "-"} → 추가주문 중단")
+                        return False
                     TODAY_TRADE_COUNT += 1
-                    LAST_ORDER_TIMESTAMP = time.time()
-                    LIVE_CONFIG["LAST_ORDER_TIME"] = LAST_ORDER_TIMESTAMP
-                    if side == "BUY":
-                        LIVE_CONFIG["CURRENT_POSITION"] = "BULLISH" if asset_type == "레버리지" else ("BEARISH" if asset_type == "인버스" else "LONG")
-                    else:
-                        LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-                    BALANCE_REFRESH_REQUESTED = True
-                    if is_manual:
-                        side_kor = "🟢▶️ [수동] 매수" if side == "BUY" else "🔴◀️ [수동] 매도"
-                    else:
-                        side_kor = "🟢▶️ 매수" if side == "BUY" else "🔴◀️ 매도"
-                    fill_msg = f"{side_kor} 성공: {ticker} [{asset_type}] ({qty}주)"
-                    log_to_all(COL_DECI, fill_msg)
+                    LAST_ORDER_TIMESTAMP=time.time()
+                    LIVE_CONFIG["LAST_ORDER_TIME"]=LAST_ORDER_TIMESTAMP
+                    if side=="BUY":
+                        LIVE_CONFIG["CURRENT_POSITION"]="BULLISH" if asset_type=="레버리지" else ("BEARISH" if asset_type=="인버스" else "LONG")
+                    elif fully_filled:
+                        LIVE_CONFIG["CURRENT_POSITION"]="NEUTRAL"
+                    side_kor=("🟢▶️ [수동] 매수" if side=="BUY" else "🔴◀️ [수동] 매도") if is_manual else ("🟢▶️ 매수" if side=="BUY" else "🔴◀️ 매도")
+                    status_text="전량체결" if fully_filled else "부분체결"
+                    fill_price_text=(f" @ {("₩" if not is_usa else "$")}{avg_fill_price:,.2f}") if avg_fill_price>0 else ""
+                    fill_msg=f"{side_kor} {status_text}: {ticker} [{asset_type}] 요청 {qty}주 / 실제 {filled_qty:g}주{fill_price_text}"
+                    log_to_all(COL_DECI,fill_msg)
                     send_telegram_message(fill_msg)
-                    if side == "SELL":
-                        try:
-                            mkey = "USA" if is_usa else "KOR"
-                            h = (BALANCE_CACHE.get(mkey) or {}).get("holdings") or {}
-                            h.pop(ticker, None)
-                            h.pop(str(ticker).upper(), None)
-                            BALANCE_CACHE[mkey]["timestamp"] = 0
-                        except Exception:
-                            pass
+                    if side=="SELL":
+                        try: BALANCE_CACHE["USA" if is_usa else "KOR"]["timestamp"]=0
+                        except Exception: pass
                     return True
                 else:
                     msg = res.get("msg1", "")
@@ -4954,7 +5186,6 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     finally:
         ORDER_LOCK.release()
-
 
 def close_all_positions_at_market_close():
     """장마감 강제 청산
@@ -5143,10 +5374,19 @@ def close_all_positions_at_market_close():
                 log_to_all(COL_SUMM, result_msg)
                 send_telegram_message(result_msg)
 
-            LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-            LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+            if not pending_after_close:
+                LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
+                LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+                return True
+
+            LIVE_CONFIG["CURRENT_POSITION"] = (
+                "BULLISH"
+                if any((t in (USA_LEV,KOR_LEV)) and q>0 for t,q in pending_after_close.items())
+                else "BEARISH"
+            )
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-            return True
+            return False
 
         if order_failed_remaining:
             result_msg = (
@@ -5166,7 +5406,6 @@ def close_all_positions_at_market_close():
     finally:
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
         BALANCE_REFRESH_REQUESTED = True
-
 def stop_loss_thread():
     """손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드
 
@@ -5189,6 +5428,13 @@ def stop_loss_thread():
             if not is_running or is_shutdown:
                 time.sleep(5)
                 continue
+
+            active_mode=LIVE_CONFIG.get("CURRENT_MODE",CURRENT_MODE)
+            if active_mode in ("KOR","USA"):
+                try:
+                    update_daily_equity_risk(mode=active_mode,force=False,reason="MONITOR")
+                except Exception as e:
+                    log_to_file(f"⚠️ [EQUITY] 주기적 계좌손실 감시 실패: {e}")
 
             if is_observation_mode():
                 time.sleep(5)
@@ -9185,7 +9431,11 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
             fails.pop(str(ticker).upper(), None)
             LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
             BALANCE_REFRESH_REQUESTED = True
-            record_full_sell_pnl(ticker, ret_pct=current_ret, source="STOP")
+            order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            if bool(order_result.get("fully_filled",False)):
+                record_full_sell_pnl(ticker, source="STOP")
+            else:
+                log_to_file(f"⚠️ [STOP] {ticker} 부분체결 → 전량 청산 전 손익 확정하지 않음)
             return True
         else:
             fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}            fails[str(ticker).upper()] = time.time() + 30
@@ -9235,8 +9485,12 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
         log_to_file(f"💰 [{source}][{ticker}] 매도 {sell_qty}주 {'OK' if res else 'FAIL'}")
         if res:
-            sold_any = True
-            wait_until_sold(ticker, mode, timeout=2.0, interval=0.25)
+            order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            sold_any=True
+            sold_ok=wait_until_sold(ticker,mode,timeout=8.0 if not bool(order_result.get("fully_filled",False)) else 5.0,interval=0.5)
+            if not sold_ok:
+                send_telegram_message(f"🛑 [{source}] {ticker} 전량 매도 체결 확인 실패 → {buy_ticker} 신규 매수 금지")
+                return False
     if sold_any:
         time.sleep(0.35)
 
@@ -9257,7 +9511,6 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         f"⚠️ [{source}] {buy_ticker} 매수 결과: 실패 또는 잔고 부족"
     )
     return False
-
 
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
@@ -9433,7 +9686,7 @@ def handle_telegram_command(text, chat_id):
             f"• 당일 매매 횟수: {TODAY_TRADE_COUNT} 회\n"
             f"• 당일 손절 횟수: {TODAY_LOSS_COUNT} 회\n"
             f"• 연속 손실: {CONSECUTIVE_LOSS_COUNT} / {int(LIVE_CONFIG.get('MAX_CONSECUTIVE_LOSS', 3) or 3)}\n"
-            f"• 누적 손실률: {TODAY_CUMULATIVE_LOSS_PCT:.2f}% / {float(LIVE_CONFIG.get('MAX_DAILY_LOSS_PERCENT', 1.5) or 1.5):.2f}%"
+            f"• 실제 Equity 손실률: {float((LIVE_CONFIG.get('DAILY_EQUITY_LOSS_PCT') or {}).get(mode, 0) or 0):.2f}% / {float(LIVE_CONFIG.get('MAX_DAILY_LOSS_PERCENT', 1.5) or 1.5):.2f}%"
         )
         send_telegram_message(msg)
 
