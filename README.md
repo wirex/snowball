@@ -71,9 +71,9 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**9.20.6**
+**9.20.7**
 
-The current release includes Google Sheets 429 protection and KIS AccessToken request cooldown protection.
+The current release adds a centralized Trade Intent → Pre-flight → Risk Gate layer before execution, while retaining the existing KIS fill verification/reconciliation flow. Google Sheets 429 protection and KIS AccessToken request cooldown protection remain included.
 
 See the version history in `docs/`.
 
