@@ -3299,7 +3299,8 @@ def calculate_kama_adx(df: pd.DataFrame, kama_period: int = 15,
     minus = minus_dm.ewm(alpha=1.0 / adx_period, adjust=False,
                          min_periods=adx_period).mean()
     plus_di = 100.0 * plus / atr.replace(0, np.nan)
-    minus_di = 100.0 * minus / atr.replace(0, np.nan)    dx = 100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    minus_di = 100.0 * minus / atr.replace(0, np.nan)
+    dx = 100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
     adx = dx.ewm(alpha=1.0 / adx_period, adjust=False,
                  min_periods=adx_period).mean()
 
@@ -9441,10 +9442,11 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
             if bool(order_result.get("fully_filled",False)):
                 record_full_sell_pnl(ticker, source="STOP")
             else:
-                log_to_file(f"⚠️ [STOP] {ticker} 부분체결 → 전량 청산 전 손익 확정하지 않음)
+                log_to_file(f"⚠️ [STOP] {ticker} 부분체결 → 전량 청산 전 손익 확정하지 않음")
             return True
         else:
-            fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}            fails[str(ticker).upper()] = time.time() + 30
+            fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
+            fails[str(ticker).upper()] = time.time() + 30
             LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
             log_to_all(COL_SUMM, f"❌ [STOP_LOSS_FAIL] {ticker} 손절 주문 실패 — 30초 후 재시도")
             return False
