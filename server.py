@@ -5355,7 +5355,7 @@ def build_trade_intent(
     return intent
 
 
-def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None):
+def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market_close=False):
     """주문 직전 중앙 Risk Gate. 상세 차단 사유를 반환한다."""
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
@@ -5430,7 +5430,7 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None):
                 f"{TODAY_TRADE_COUNT}/{max_day_trades}",
             )
 
-    if not is_manual:
+    if not is_manual and not is_market_close:
         check(
             "MARKET_CLOSE_IN_PROGRESS",
             not bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)),
@@ -5493,7 +5493,8 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None):
 
 def preflight_trade(
     mode, ticker, side, qty=0, signal="NEUTRAL",
-    confidence=0, source="AUTO", reason="", is_manual=False, df=None
+    confidence=0, source="AUTO", reason="", is_manual=False, df=None,
+    is_market_close=False
 ):
     """주문 전 기본검사 + Risk Gate. 주문 API는 호출하지 않는다."""
     mode = str(mode or "").upper().strip()
@@ -5591,6 +5592,7 @@ def preflight_trade(
         qty=qty_value,
         is_manual=is_manual,
         intent=intent,
+        is_market_close=is_market_close,
     )
     result = {
         "allowed": bool(gate.get("allowed")),
@@ -6341,6 +6343,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 reason="KIS 주문 직전 최종 안전검사",
                 is_manual=is_manual,
                 df=None,
+                is_market_close=is_market_close,
             )
             if not pf.get("allowed", False):
                 log_to_file(
