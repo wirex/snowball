@@ -4,6 +4,8 @@ service_account.json
 
 # 상태 저장 및 로그 파일
 trading_state.json
+trade_journal.json
+trade_journal.json.tmp
 *.log
 server.log
 
