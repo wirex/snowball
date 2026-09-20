@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.4-AI_TRADE_REVIEW
+# Version: 9.20.5-AI_TRADE_REVIEW_TRACE
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.4"
+VERSION = "9.20.5"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -333,7 +333,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.4-AI_TRADE_REVIEW",
+    "AI_BRAIN_VERSION": "9.20.5-AI_TRADE_REVIEW_TRACE",
     # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
     "AUTO_BUY_SPLIT_ENABLED": True,
     "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
@@ -1160,6 +1160,75 @@ def get_ai_trade_review_context(market_type, limit=2):
     }
 
 
+def _ai_review_trace_summary(market_type):
+    """최근 AI 장마감 복기 상태를 한 줄 진단용으로 압축한다."""
+    market_type = str(market_type or "").upper().strip()
+    try:
+        ctx = get_ai_trade_review_context(market_type, limit=2)
+        recent = ctx.get("recent_reviews") or []
+        last = recent[-1] if recent else {}
+        return {
+            "market": market_type,
+            "review_count": int(ctx.get("review_count", 0) or 0),
+            "recent_count": len(recent),
+            "last_review_time": str(last.get("review_time", "") or ""),
+            "last_trade_count": int(last.get("trade_count", 0) or 0),
+            "last_win_rate_pct": last.get("win_rate_pct"),
+            "last_avg_pnl_pct": last.get("avg_pnl_pct"),
+            "last_key_lesson": str(last.get("key_lesson", "") or "")[:180],
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [AI REVIEW TRACE] {market_type} 상태 조회 실패: {type(e).__name__}: {e}")
+        return {"market": market_type, "review_count": 0, "recent_count": 0,
+                "last_review_time": "", "last_trade_count": 0,
+                "last_win_rate_pct": None, "last_avg_pnl_pct": None,
+                "last_key_lesson": ""}
+
+
+def log_ai_review_input_trace(market_type, snapshot):
+    """AI BRAIN에 실제로 전달된 Trade Review 연결 상태를 로그로 남긴다."""
+    market_type = str(market_type or "").upper().strip()
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    review = snapshot.get("trade_review") or {}
+    recent = review.get("recent_reviews") or []
+    trace = _ai_review_trace_summary(market_type)
+    log_to_file(
+        f"🔎 [AI REVIEW→BRAIN] {market_type} "
+        f"review_count={review.get('review_count', 0)} "
+        f"recent_in_input={len(recent)} "
+        f"last_time={trace.get('last_review_time') or '-'} "
+        f"last_trades={trace.get('last_trade_count', 0)} "
+        f"last_winrate={trace.get('last_win_rate_pct') if trace.get('last_win_rate_pct') is not None else '-'} "
+        f"last_avg_pnl={trace.get('last_avg_pnl_pct') if trace.get('last_avg_pnl_pct') is not None else '-'}"
+    )
+    if recent:
+        last = recent[-1]
+        log_to_file(f"🧠 [AI REVIEW INPUT] {market_type} lesson={str(last.get('key_lesson', '') or '없음')[:180]}")
+    else:
+        log_to_file(f"ℹ️ [AI REVIEW INPUT] {market_type} 전달할 최근 복기 없음")
+    return trace
+
+
+def log_ai_final_trace(market_type, pipeline):
+    """AI BRAIN의 최종 판단을 Quant/AI/Final 한 줄로 추적한다."""
+    market_type = str(market_type or "").upper().strip()
+    pipeline = pipeline if isinstance(pipeline, dict) else {}
+    quant = pipeline.get("quant") or {}
+    ai = pipeline.get("ai") or {}
+    final = pipeline.get("final") or {}
+    log_to_file(
+        f"🎯 [AI FINAL TRACE] {market_type} "
+        f"Q={_ai_norm_direction(quant.get('direction', quant.get('TREND_DIRECTION', 'NEUTRAL')))} "
+        f"AI={_ai_norm_direction(ai.get('direction', ai.get('AI_DIRECTION', 'NEUTRAL')))} "
+        f"CONF={_ai_num(ai.get('confidence', ai.get('AI_CONFIDENCE', 0)), 0):.0f} "
+        f"FINAL={_ai_norm_direction(final.get('direction', final.get('final_direction', 'NEUTRAL')))} "
+        f"SOURCE={str(final.get('source', final.get('final_source', '')) or '-')} "
+        f"ALLOWED={bool(final.get('entry_allowed', False))} "
+        f"REASON={str(final.get('reason', final.get('final_reason', '')) or '-')[:220]}"
+    )
+    return final
+
+
 def _schedule_post_close_ai_review(mode, delay_sec=5.0):
     """시장별 장마감 AI 복기를 1회 예약한다."""
     mode = str(mode or "").upper().strip()
@@ -1418,6 +1487,23 @@ JSON:
         }
 
         _ai_trade_review_save(state)
+
+        try:
+            success_call_no = _gemini_call_counter("POST_REVIEW_SUCCESS", market_type)
+        except Exception:
+            success_call_no = None
+
+        log_to_file(
+            f"💾 [AI REVIEW STORED] {market_type} "
+            f"review_time={review['review_time']} "
+            f"trades={review['trade_count']} "
+            f"source_ids={len(review['source_trade_ids'])} "
+            f"success_call=#{success_call_no if success_call_no is not None else '-'}"
+        )
+        log_ai_review_input_trace(
+            market_type,
+            {"trade_review": get_ai_trade_review_context(market_type, limit=2)}
+        )
 
         winrate_text = (
             f"{review['win_rate_pct']:.1f}%"
@@ -8180,6 +8266,7 @@ def build_ai_market_snapshot(df, market_type, quant_result):
     # 과거 실제 체결 결과를 AI가 참고할 수 있도록 최근 저널을 함께 제공한다.
     snapshot["trade_journal"] = get_trade_journal_context(market_type, limit=8)
     snapshot["trade_review"] = get_ai_trade_review_context(market_type, limit=2)
+    log_ai_review_input_trace(market_type, snapshot)
 
     candidate = snapshot["quant_direction"]
     quality = calculate_entry_quality(snapshot, candidate, market_type)
@@ -8850,6 +8937,7 @@ def evaluate_ai_for_signal(df, mode, quant_result):
 
     LIVE_CONFIG["AI_BRAIN_LAST_TS"] = time.time()
     LIVE_CONFIG["AI_BRAIN_LAST_RESULT"] = pipeline
+    log_ai_final_trace(mode, pipeline)
 
     return pipeline, final_result
 
