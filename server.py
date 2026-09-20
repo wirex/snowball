@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 9.20.0-MARKET_HOLIDAY_ISOLATION
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.19.10-MANUAL_LIMIT_ORDER"
+VERSION = "9.20.0"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -262,7 +263,7 @@ LIVE_CONFIG = {
     "OBSERVATION_MODE": False,         # 레거시 호환용. 현재 관망모드는 사용하지 않음
 
     # ==============================================================
-    # AI BRAIN V2 - 실제 최종 의사결정 보조/진입 품질 필터
+    # AI BRAIN V3 - QUANT+AI 공동 최종판정 / NEUTRAL 후보 처리
     # ==============================================================
     "AI_BRAIN_DYNAMIC_CONFIDENCE": True,
     "AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY": 75,
@@ -289,21 +290,20 @@ LIVE_CONFIG = {
     # ==========================================================
     # AI BRAIN FINAL DECISION MODE
     # ----------------------------------------------------------
-    # Quant = 1차 기술적 신호
-    # AI    = 시장상황/외부지표/리스크를 반영한 2차 의견
+    # Quant = 기술적 방향 판단
+    # AI    = 시장상황/외부지표/리스크를 반영한 독립 방향 판단
     #
     # 같은 방향:
     #   AI confidence는 진입품질에 따라 65~75 이상 요구
     #
     # 반대 방향:
-    #   AI confidence >= 85 & AI 방향의 진입품질 충족
-    #   & EVENT RISK 아님 & ACTION=REVERSE -> AI가 Quant를 override
+    #   무조건 매매 차단
     #
-    # 약한 반대 의견 / 낮은 confidence:
-    #   FINAL=NEUTRAL
+    # 한쪽 NEUTRAL:
+    #   반대 의견이 아니므로 Quant 방향을 CANDIDATE로 인정
     #
-    # AI가 Quant를 완전히 대체하는 것이 아니라,
-    # 충돌 시 강한 AI 의견만 최종 방향에 반영한다.
+    # 같은 방향:
+    #   기존 confidence / 진입품질 조건을 적용
     # ==========================================================
     "AI_BRAIN_MIN_CONFIDENCE": 65,
     "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE": 85,
@@ -319,12 +319,56 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.19.9-CLOSE_REASSESS_FINAL",
+    "AI_BRAIN_VERSION": "9.20.0",
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_AI_BRAIN": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_KOR": 0,
     "GEMINI_CALL_USA": 0,
+    # 장전 1회 진입 전략
+    # KOR: 장 시작 60분 전부터 5분 간격 관찰 → 장 시작 30분 전부터 10분 간격 Telegram 리포트
+    # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Gemini 1회
+    "PREMARKET_OBSERVE_MINUTES": 60,
+    # KOR 장전 데이터는 1시간 누적 유지. Telegram 리포트는 개장 30분 전부터 10분 간격.
+    "PREMARKET_SNAPSHOT_INTERVAL_SEC": 300,
+    "KOR_PREMARKET_REPORT_MINUTES_BEFORE": 30,
+    "KOR_PREMARKET_REPORT_INTERVAL_SEC": 600,
+    "USA_PREMARKET_OBSERVE_MINUTES": 120,
+    "USA_PREMARKET_SNAPSHOT_INTERVAL_SEC": 600,
+    "USA_PREMARKET_REPORT_INTERVAL_SEC": 600,
+    "PREMARKET_AI_MINUTES_BEFORE": 10,
+    "PREMARKET_HISTORY_MAX": 20,
+    "USA_PREMARKET_HISTORY_MAX": 20,
+    "PREMARKET_FINAL_SIGNAL": "NEUTRAL",
+    "PREMARKET_SIGNAL_STRENGTH": "NEUTRAL",
+    "PREMARKET_AI_COMMENT": "",
+    "PREMARKET_DECISION_TS": 0.0,
+    "PREMARKET_ENTRY_ATTEMPTED": False,
+    "PREMARKET_HOLD_ACTIVE": False,
+    "PREMARKET_SESSION_DATE": "",
+
+    # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
+    # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
+    # 최근 10분 변화율이 유의미하게 반대 방향이면 Telegram 1회 알림
+    "KOR_DIVERGENCE_MONITOR_ENABLED": True,
+    "KOR_DIVERGENCE_MONITOR_END_KST": "1030",
+    "KOR_DIVERGENCE_SNAPSHOT_INTERVAL_SEC": 300,
+    "KOR_DIVERGENCE_WINDOW_MINUTES": 10,
+    "KOR_DIVERGENCE_FUTURES_MIN_PCT": 0.25,
+    "KOR_DIVERGENCE_ETF_MIN_PCT": 0.05,
+    "KOR_DIVERGENCE_ALERT_COOLDOWN_SEC": 1200,
+    "KOR_DIVERGENCE_RESET_SEC": 600,
+    # 1차 괴리 후 K200 선물 방향반전 + ETF 확인 시 🔴 위험 경고
+    "KOR_DIVERGENCE_RISK_ESCALATE_ENABLED": True,
+    "KOR_DIVERGENCE_RISK_PERSIST_MINUTES": 10,
+    "KOR_DIVERGENCE_RISK_FUTURES_REVERSAL_MIN_PCT": 0.20,
+    "KOR_DIVERGENCE_RISK_ETF_CONFIRM_MIN_PCT": 0.15,
+    "KOR_DIVERGENCE_RISK_ALERT_COOLDOWN_SEC": 1200,
+    "KOR_DIVERGENCE_RISK_LAST_ALERT_TS": 0.0,
+    "KOR_DIVERGENCE_RISK_ACTIVE": False,
+    "KOR_DIVERGENCE_LAST_ALERT_TS": 0.0,
+    "KOR_DIVERGENCE_ACTIVE": "",
+    "KOR_DIVERGENCE_HISTORY": [],
 }
 
 # 잔고 캐시
@@ -337,6 +381,19 @@ BALANCE_CACHE = {
 KOR_NOTIFY_DONE = False
 USA_EARLY_NOTIFY_DONE = False
 USA_OPEN_NOTIFY_DONE = False
+
+# 장전 1시간 관찰 이력 (Gemini 최종판단 시 추세로 전달)
+PREMARKET_HISTORY = {"KOR": [], "USA": []}
+PREMARKET_LAST_SNAPSHOT_TS = {"KOR": 0.0, "USA": 0.0}
+KOR_PREMARKET_LAST_REPORT_TS = 0.0
+
+# 국장 개장 직후 K200 선물 ↔ KODEX 방향 괴리 감시 이력
+KOR_DIVERGENCE_HISTORY = []
+KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
+KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
+KOR_DIVERGENCE_ACTIVE = ""
+KOR_DIVERGENCE_RISK_LAST_ALERT_TS = 0.0
+KOR_DIVERGENCE_RISK_ACTIVE = False
 
 
 spreadsheet = None
@@ -460,6 +517,7 @@ except Exception:
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
+GEMINI_API_KEY2 = str(CONFIG.get("GEMINI_API_KEY2") or "").strip()
 GEMINI_API_KEY_PAYED = str(CONFIG.get("GEMINI_API_KEY_PAYED") or "").strip()
 GEMINI_MODEL = str(CONFIG.get("GEMINI_MODEL") or "gemini-3.7-flash").strip()
 GEMINI_MODEL = GEMINI_MODEL.replace("models/", "").strip()
@@ -472,14 +530,48 @@ if GEMINI_MODEL.lower() in {
 
 GEMINI_MODEL_FALLBACKS = [
     GEMINI_MODEL,
-    "gemini-3.7-flash",
-    "gemini-3.6-flash",
     "gemini-3.5-flash",
 ]
 GEMINI_MODEL_FALLBACKS = list(dict.fromkeys(GEMINI_MODEL_FALLBACKS))
-GEMINI_API_KEY_CANDIDATES = []
+
+# Gemini 호출 우선순위:
+# 1) 시장별 무료키 + 지정모델
+# 2) 시장별 무료키 + 3.5 fallback
+# 3) 유료키 + 지정모델
+# 4) 유료키 + 3.5 fallback
+# 즉, 무료키에서 503/429 등이 발생했다고 바로 유료키로 가지 않고
+# 무료 3.5 fallback을 먼저 시도한다. 다음 호출에서는 다시 지정모델부터 시작한다.
+# 시장별 무료 프로젝트 분리
+# - KOR: GEMINI_API_KEY  (무료 프로젝트 A)
+# - USA: GEMINI_API_KEY2 (무료 프로젝트 B)
+# - 무료 키 호출 실패 시에만 GEMINI_API_KEY_PAYED 로 fallback
+# 중요: 서로 다른 무료 키를 서로의 시장에 섞어 쓰지 않는다.
+GEMINI_API_KEY_CANDIDATES = []  # 하위 호환/상태 표시용
+
+def _gemini_key_candidates_for_market(market_type):
+    """시장별 무료 키 1개 + 유료 fallback 1개만 반환한다."""
+    market_type = str(market_type or "").strip().upper()
+
+    if market_type == "KOR":
+        free_label, free_key = "FREE-KOR", GEMINI_API_KEY
+    elif market_type == "USA":
+        free_label, free_key = "FREE-USA", GEMINI_API_KEY2
+    else:
+        # 시장을 모르는 호출은 기존 기본 키만 사용하고,
+        # 실패 시 유료 키로 이어간다.
+        free_label, free_key = "FREE", GEMINI_API_KEY
+
+    candidates = []
+    if free_key:
+        candidates.append((free_label, free_key))
+    if GEMINI_API_KEY_PAYED and GEMINI_API_KEY_PAYED not in [k for _, k in candidates]:
+        candidates.append(("PAYED", GEMINI_API_KEY_PAYED))
+    return candidates
+
+# 로드 로그용: 두 무료 키와 유료 fallback의 존재 여부만 표시
 for _label, _key in (
-    ("FREE", GEMINI_API_KEY),
+    ("FREE-KOR", GEMINI_API_KEY),
+    ("FREE-USA", GEMINI_API_KEY2),
     ("PAYED", GEMINI_API_KEY_PAYED),
 ):
     if _key and _key not in [k for _, k in GEMINI_API_KEY_CANDIDATES]:
@@ -557,7 +649,7 @@ def log_to_file(msg):
 
 if GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK:
     key_labels = ",".join(label for label, _ in GEMINI_API_KEY_CANDIDATES)
-    log_to_file(f"🧠 [GEMINI] 로드 MODEL={GEMINI_MODEL} KEYS={key_labels}")
+    log_to_file(f"🧠 [GEMINI] 로드 MODEL={GEMINI_MODEL} KEYS={key_labels} | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED")
 else:
     log_to_file("⚠️ [GEMINI] 키/모듈 없음 → 장전 AI 생략")
 
@@ -905,8 +997,7 @@ def sync_sheet_settings():
                 LIVE_CONFIG["SOFT_STOP_HOLD_SEC"] = val
                 updated_keys.append(f"SoftHold={val}s")
 
-        # RAPID_DROP_PERCENT
-        if "RAPID_DROP_PERCENT" in row:
+        # RAPID_DROP_PERCENT        if "RAPID_DROP_PERCENT" in row:
             val = abs(parse_num(row["RAPID_DROP_PERCENT"], 0.15))
             if LIVE_CONFIG.get("RAPID_DROP_PERCENT") != val:
                 LIVE_CONFIG["RAPID_DROP_PERCENT"] = val
@@ -1905,7 +1996,6 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
         if ticker not in USA_PRICE_BUFFER:
             USA_PRICE_BUFFER[ticker] = []
-
         # -----------------------------------------------------
         # 미국 현지시간 사용
         # -----------------------------------------------------
@@ -2905,8 +2995,7 @@ def calculate_kama_adx(df: pd.DataFrame, kama_period: int = 15,
     minus = minus_dm.ewm(alpha=1.0 / adx_period, adjust=False,
                          min_periods=adx_period).mean()
     plus_di = 100.0 * plus / atr.replace(0, np.nan)
-    minus_di = 100.0 * minus / atr.replace(0, np.nan)
-    dx = 100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
+    minus_di = 100.0 * minus / atr.replace(0, np.nan)    dx = 100.0 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
     adx = dx.ewm(alpha=1.0 / adx_period, adjust=False,
                  min_periods=adx_period).mean()
 
@@ -3905,8 +3994,7 @@ def _post_close_reassess_and_entry(mode: str, fallback_df=None, fallback_quant=N
             "direction": "NEUTRAL",
             "entry_allowed": False,
             "source": "REENTRY_ERROR",
-            "reason": str(e),
-        }
+            "reason": str(e),        }
         log_to_file(
             f"⚠️ [RE-ENTRY AI] 실패 → WAIT / 현금 유지 | "
             f"{type(e).__name__}: {e}"
@@ -4038,6 +4126,7 @@ def execute_decision(
     quant_result=None,
     initial_entry_signal=None,
     initial_entry_allowed=True,
+    ignore_open_quiet=False,
 ) -> bool:
     """
     자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
@@ -4069,7 +4158,7 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
 
-    if is_session_open_quiet(mode):
+    if is_session_open_quiet(mode) and not ignore_open_quiet:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
         log_to_file(
             f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 진입 생략 ({mode})"
@@ -4905,7 +4994,6 @@ def stop_loss_thread():
             if is_observation_mode():
                 time.sleep(5)
                 continue
-
             # ★ 장마감 강제 청산이 진행 중이면 손절/잔고 조회를 완전히 멈춘다.
             if bool(LIVE_CONFIG.get("MARKET_CLOSE_IN_PROGRESS", False)):
                 hold_timers.clear()
@@ -5171,6 +5259,88 @@ def fetch_daily_closes_yahoo(yahoo_symbol, count=30):
     except Exception as e:
         log_to_file(f"⚠️ [DAILY] {yahoo_symbol} {e}")
         return []
+
+
+def fetch_yahoo_intraday_window_changes(
+    yahoo_symbol,
+    minutes=(5, 15, 30),
+):
+    """장전 판단용 최근 N분 변화율을 반환한다.
+
+    Yahoo 1분봉(프리/애프터 포함)의 가장 최근 체결가를 기준으로
+    5/15/30분 전 가격 대비 변화율을 계산한다.
+    반환 예: {"current": ..., "change_5m_pct": ..., ...}
+    """
+    try:
+        symbol = str(yahoo_symbol or "").strip()
+        if not symbol:
+            return {}
+
+        from urllib.parse import quote as _urlquote
+        url = (
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + _urlquote(symbol, safe="")
+        )
+        params = {
+            "interval": "1m",
+            "range": "1d",
+            "includePrePost": "true",
+            "events": "div,splits",
+        }
+        res = requests.get(
+            url, params=params, timeout=8,
+            headers={"User-Agent": "Mozilla/5.0"}
+        )
+        if res.status_code != 200:
+            log_to_file(f"⚠️ [INTRADAY WINDOW] {symbol} HTTP {res.status_code}")
+            return {}
+
+        result_list = (res.json().get("chart") or {}).get("result") or []
+        if not result_list:
+            return {}
+        data = result_list[0] or {}
+        timestamps = data.get("timestamp") or []
+        quote_list = (data.get("indicators") or {}).get("quote") or []
+        if not quote_list:
+            return {}
+        closes = (quote_list[0] or {}).get("close") or []
+
+        points = []
+        for ts, px in zip(timestamps, closes):
+            if px is None:
+                continue
+            try:
+                px = float(px)
+            except Exception:
+                continue
+            if px <= 0:
+                continue
+            points.append((int(ts), px))
+
+        if len(points) < 2:
+            return {}
+
+        latest_ts, current = points[-1]
+        out = {
+            "current": current,
+            "timestamp": latest_ts,
+        }
+
+        for mins in minutes:
+            target_ts = latest_ts - int(mins) * 60
+            before = None
+            for ts, px in reversed(points[:-1]):
+                if ts <= target_ts:
+                    before = px
+                    break
+            if before is None:
+                continue
+            out[f"change_{int(mins)}m_pct"] = (current / before - 1.0) * 100.0
+
+        return out
+    except Exception as e:
+        log_to_file(f"⚠️ [INTRADAY WINDOW] {yahoo_symbol} 실패: {e}")
+        return {}
 
 
 def fetch_yahoo_last_change(
@@ -5749,6 +5919,290 @@ def fetch_k200_futures_quote():
         )
         return None
 
+def monitor_kor_futures_etf_divergence():
+    """국장 개장 직후 K200 선물과 KODEX 레버리지/인버스의 방향 괴리를 감시한다.
+
+    감시 구간: KST 09:00~설정 종료시각(기본 10:30)
+    수집: 기본 5분 간격
+    판단: 최근 10분 변화율 비교
+
+    1차 알림(🟡 관찰):
+      - K200 선물과 KODEX 레버리지/인버스의 방향이 의미 있게 어긋남
+
+    2차 알림(🔴 포지션 위험 경고):
+      - 1차 괴리가 최소 지속시간 이상 유지되고
+      - 이후 K200 선물이 반대 방향으로 충분히 전환되며
+      - 보유 중인 KODEX 레버리지/인버스가 그 반전 방향을 확인할 때
+
+    중요한 점:
+      - 감시 기능은 자동 주문/자동 전환을 수행하지 않는다.
+      - 1차 괴리와 2차 위험 경고는 중복 발송하지 않는다.
+      - 정상 정렬로 복귀하면 다음 괴리부터 다시 감시한다.
+    """
+    global KOR_DIVERGENCE_HISTORY
+    global KOR_DIVERGENCE_LAST_SNAPSHOT_TS
+    global KOR_DIVERGENCE_LAST_ALERT_TS
+    global KOR_DIVERGENCE_ACTIVE
+    global KOR_DIVERGENCE_RISK_LAST_ALERT_TS
+    global KOR_DIVERGENCE_RISK_ACTIVE
+
+    if not bool(LIVE_CONFIG.get("KOR_DIVERGENCE_MONITOR_ENABLED", True)):
+        return False
+
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    if now.weekday() >= 5:
+        return False
+
+    hm = now.strftime("%H%M")
+    end_hm = str(LIVE_CONFIG.get("KOR_DIVERGENCE_MONITOR_END_KST", "1030") or "1030")
+    if not ("0900" <= hm < end_hm):
+        return False
+
+    now_ts = time.time()
+    snap_interval = int(LIVE_CONFIG.get("KOR_DIVERGENCE_SNAPSHOT_INTERVAL_SEC", 300) or 300)
+    if now_ts - KOR_DIVERGENCE_LAST_SNAPSHOT_TS < snap_interval:
+        return False
+
+    try:
+        k200 = fetch_k200_futures_quote()
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR DIVERGENCE] K200 선물 조회 실패: {e}")
+        return False
+    if not k200:
+        return False
+
+    lev_price = 0.0
+    inv_price = 0.0
+    try:
+        lev_price = float(fetch_current_price(KOR_LEV, mode="KOR") or 0.0)
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR DIVERGENCE] KODEX 레버리지 조회 실패: {e}")
+    try:
+        inv_price = float(fetch_current_price(KOR_INV, mode="KOR") or 0.0)
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR DIVERGENCE] KODEX 인버스 조회 실패: {e}")
+
+    k200_price = float(k200.get("price", 0.0) or 0.0)
+    if k200_price <= 0 or lev_price <= 0:
+        return False
+
+    KOR_DIVERGENCE_LAST_SNAPSHOT_TS = now_ts
+    KOR_DIVERGENCE_HISTORY.append({
+        "ts": now_ts,
+        "kst": now.strftime("%H:%M:%S"),
+        "k200": k200_price,
+        "lev": lev_price,
+        "inv": inv_price,    })
+    max_history = 36
+    if len(KOR_DIVERGENCE_HISTORY) > max_history:
+        del KOR_DIVERGENCE_HISTORY[:-max_history]
+
+    def pct(curr, prev):
+        if prev is None or float(prev) <= 0 or curr is None:
+            return None
+        return (float(curr) / float(prev) - 1.0) * 100.0
+
+    def find_base(minutes_ago):
+        target_ts = now_ts - float(minutes_ago) * 60.0
+        base_item = None
+        best_dist = None
+        for item in KOR_DIVERGENCE_HISTORY[:-1]:
+            ts = float(item.get("ts", 0.0) or 0.0)
+            if ts <= 0 or ts > target_ts:
+                continue
+            dist = target_ts - ts
+            if best_dist is None or dist < best_dist:
+                best_dist = dist
+                base_item = item
+        return base_item
+
+    window_min = int(LIVE_CONFIG.get("KOR_DIVERGENCE_WINDOW_MINUTES", 10) or 10)
+    base = find_base(window_min)
+    if not base:
+        log_to_file(
+            f"📡 [KOR DIVERGENCE] {now.strftime('%H:%M:%S')} "
+            f"데이터 축적 중 ({len(KOR_DIVERGENCE_HISTORY)}회)"
+        )
+        return False
+
+    k200_10 = pct(k200_price, base.get("k200"))
+    lev_10 = pct(lev_price, base.get("lev"))
+    inv_10 = pct(inv_price, base.get("inv")) if inv_price > 0 and float(base.get("inv", 0) or 0) > 0 else None
+    if k200_10 is None or lev_10 is None:
+        return False
+
+    base20 = find_base(20)
+    k200_20 = pct(k200_price, base20.get("k200")) if base20 else None
+    lev_20 = pct(lev_price, base20.get("lev")) if base20 else None
+
+    fut_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_FUTURES_MIN_PCT", 0.25) or 0.25)
+    etf_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_ETF_MIN_PCT", 0.05) or 0.05)
+    cooldown = int(LIVE_CONFIG.get("KOR_DIVERGENCE_ALERT_COOLDOWN_SEC", 1200) or 1200)
+    reset_sec = int(LIVE_CONFIG.get("KOR_DIVERGENCE_RESET_SEC", 600) or 600)
+
+    state = ""
+    reason = ""
+    if k200_10 >= fut_min and lev_10 <= etf_min:
+        state = "FUT_UP_ETF_WEAK"
+        reason = "K200 선물 상승 대비 KODEX 레버리지 약세/하락"
+    elif k200_10 <= -fut_min and lev_10 >= -etf_min:
+        state = "FUT_DOWN_ETF_STRONG"
+        reason = "K200 선물 하락 대비 KODEX 레버리지 강세/상승"
+    elif inv_10 is not None and k200_10 >= fut_min and inv_10 >= etf_min:
+        state = "FUT_UP_INV_UP"
+        reason = "K200 선물 상승인데 KODEX 인버스도 상승"
+    elif inv_10 is not None and k200_10 <= -fut_min and inv_10 <= -etf_min:
+        state = "FUT_DOWN_INV_DOWN"
+        reason = "K200 선물 하락인데 KODEX 인버스도 하락"
+
+    # 현재 포지션은 강제 잔고조회를 하지 않고 최근 캐시를 사용한다.
+    # KIS 초당 호출 제한 때문에 감시 루프에서 매번 잔고를 직접 조회하지 않는다.
+    cached_holdings = (BALANCE_CACHE.get("KOR") or {}).get("holdings") or {}
+    lev_qty = float((cached_holdings.get(KOR_LEV) or {}).get("qty", 0) or 0)
+    inv_qty = float((cached_holdings.get(KOR_INV) or {}).get("qty", 0) or 0)
+    held_lev = lev_qty > 0
+    held_inv = inv_qty > 0
+
+    # ----------------------------------------------------------
+    # 2차 위험 경고: 1차 괴리가 지속된 뒤 실제 K200 반전과 ETF 확인
+    # ----------------------------------------------------------
+    active_since = float(LIVE_CONFIG.get("_KOR_DIVERGENCE_ACTIVE_TS", 0.0) or 0.0)
+    risk_enabled = bool(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_ESCALATE_ENABLED", True))
+    persist_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_PERSIST_MINUTES", 10) or 10)
+    reversal_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_FUTURES_REVERSAL_MIN_PCT", 0.20) or 0.20)
+    etf_confirm_min = float(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_ETF_CONFIRM_MIN_PCT", 0.15) or 0.15)
+    risk_cooldown = int(LIVE_CONFIG.get("KOR_DIVERGENCE_RISK_ALERT_COOLDOWN_SEC", 1200) or 1200)
+
+    persisted = bool(active_since and (now_ts - active_since) >= persist_min * 60.0)
+    # 레버리지 보유자: K200 하락 + 레버리지 하락이 함께 확인되면 위험
+    lev_risk = bool(
+        held_lev
+        and k200_10 <= -reversal_min
+        and lev_10 <= -etf_confirm_min
+    )
+    # 인버스 보유자: K200 상승 + 인버스 하락이 함께 확인되면 위험
+    inv_risk = bool(
+        held_inv
+        and k200_10 >= reversal_min
+        and inv_10 is not None
+        and inv_10 <= -etf_confirm_min
+    )
+
+    # 1차 괴리가 활성화되어 있을 때만 2차 승격을 허용한다.
+    if (
+        risk_enabled
+        and KOR_DIVERGENCE_ACTIVE
+        and persisted
+        and (lev_risk or inv_risk)
+        and (now_ts - KOR_DIVERGENCE_RISK_LAST_ALERT_TS >= risk_cooldown)
+        and not KOR_DIVERGENCE_RISK_ACTIVE
+    ):
+        KOR_DIVERGENCE_RISK_LAST_ALERT_TS = now_ts
+        KOR_DIVERGENCE_RISK_ACTIVE = True
+        LIVE_CONFIG["KOR_DIVERGENCE_RISK_LAST_ALERT_TS"] = now_ts
+        LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = True
+
+        position_lines = []
+        if lev_risk:
+            position_lines.append("🔴 KODEX 레버리지 보유 → 상승 포지션 위험 확인")
+        if inv_risk:
+            position_lines.append("🔴 KODEX 인버스 보유 → 하락 포지션 위험 확인")
+
+        risk_msg = (
+            "🔴 [KOR 포지션 위험 경고]\n"
+            f"⏰ KST {now.strftime('%H:%M:%S')} | 1차 괴리 {int((now_ts - active_since) / 60)}분 지속\n"
+            f"• K200 선물 최근 {window_min}분: {k200_10:+.2f}% ({base.get('k200'):.2f} → {k200_price:.2f})\n"
+            f"• KODEX 레버리지 최근 {window_min}분: {lev_10:+.2f}% ({base.get('lev'):.2f} → {lev_price:.2f})\n"
+        )
+        if inv_10 is not None:
+            risk_msg += f"• KODEX 인버스 최근 {window_min}분: {inv_10:+.2f}%\n"
+        if k200_20 is not None:
+            risk_msg += f"• 최근 20분: K200 {k200_20:+.2f}%"
+            if lev_20 is not None:
+                risk_msg += f" | 레버리지 {lev_20:+.2f}%"
+            risk_msg += "\n"
+        risk_msg += (
+            "• 🔄 1차 괴리 이후 K200 선물 방향 반전 + ETF 반전 확인\n"
+            + "\n".join(position_lines)
+            + "\n• 판단: 단순 일시 괴리보다 포지션에 불리한 상황으로 승격했습니다.\n"
+            "• 행동: 즉시 반전매매하지 말고, 기존 포지션의 청산 여부를 검토하세요.\n"
+            "• 자동매매: 이 알림 자체로 주문/전환은 하지 않습니다."
+        )
+        log_to_all(COL_SUMM, risk_msg)
+        send_telegram_message(risk_msg)
+        log_to_file(
+            f"🔴 [KOR DIVERGENCE RISK] active={KOR_DIVERGENCE_ACTIVE} "
+            f"K200_10={k200_10:+.2f}% LEV_10={lev_10:+.2f}% "
+            f"INV_10={inv_10 if inv_10 is not None else 'N/A'} "
+            f"held_lev={held_lev} held_inv={held_inv}"
+        )
+        return True
+
+    # ----------------------------------------------------------
+    # 정상 정렬: 일정 시간 유지하면 1차/2차 상태 초기화
+    # ----------------------------------------------------------
+    if not state:
+        if KOR_DIVERGENCE_ACTIVE:
+            LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = now_ts
+            if active_since and now_ts - active_since >= reset_sec:
+                KOR_DIVERGENCE_ACTIVE = ""
+                LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
+                KOR_DIVERGENCE_RISK_ACTIVE = False
+                LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
+                log_to_file("✅ [KOR DIVERGENCE] 정상 방향 정렬 복귀 → 괴리/위험 상태 초기화")
+        return False
+
+    # 현재 괴리 상태가 그대로 지속되면 반복 1차 알림 금지
+    if state == KOR_DIVERGENCE_ACTIVE:
+        return False
+
+    # 다른 괴리 종류로 전환된 경우에도 cooldown은 적용
+    if now_ts - KOR_DIVERGENCE_LAST_ALERT_TS < cooldown:
+        return False
+
+    # ----------------------------------------------------------
+    # 새로운 1차 괴리: 🟡 관찰 알림
+    # ----------------------------------------------------------
+    KOR_DIVERGENCE_ACTIVE = state
+    KOR_DIVERGENCE_LAST_ALERT_TS = now_ts
+    LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = state
+    LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = now_ts
+    LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = now_ts
+    KOR_DIVERGENCE_RISK_ACTIVE = False
+    LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
+
+    msg = (
+        "🟡 [KOR 장중 방향 괴리 — 관찰]\n"
+        f"⏰ KST {now.strftime('%H:%M:%S')} | 최근 {window_min}분\n"
+        f"• K200 선물: {k200_10:+.2f}% ({base.get('k200'):.2f} → {k200_price:.2f})\n"
+        f"• KODEX 레버리지(069500): {lev_10:+.2f}% ({base.get('lev'):.2f} → {lev_price:.2f})\n"
+    )
+    if inv_10 is not None:
+        msg += f"• KODEX 인버스(114800): {inv_10:+.2f}%\n"
+    if k200_20 is not None:
+        msg += f"• 최근 20분: K200 {k200_20:+.2f}%"
+        if lev_20 is not None:
+            msg += f" | 레버리지 {lev_20:+.2f}%"
+        msg += "\n"
+    msg += (
+        f"• ⚠️ {reason}\n"
+        "• 의미: 장전 예상과 실제 장의 방향이 어긋나는 구간입니다.\n"
+        "• 행동: 우선 관찰하고, 신규 진입/방향전환은 서두르지 않습니다.\n"
+        "• 다음 단계: 괴리 지속 여부와 K200 선물 방향 반전을 확인합니다.\n"
+        "• 자동매매: 이 알림 자체로 주문/전환은 하지 않습니다."
+    )
+
+    log_to_all(COL_SUMM, msg)
+    send_telegram_message(msg)
+    log_to_file(
+        f"🟡 [KOR DIVERGENCE] state={state} "
+        f"K200_10={k200_10:+.2f}% LEV_10={lev_10:+.2f}% "
+        f"INV_10={inv_10 if inv_10 is not None else 'N/A'} "
+        f"held_lev={held_lev} held_inv={held_inv}"
+    )
+    return True
+
+
 def bias_from_daily_closes(closes):
     """5일·20일 수익률/이평 투표 → 상승/하락/중립."""
     if not closes or len(closes) < 6:
@@ -5849,7 +6303,10 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
            애프터/장전 최신값 + KOSPI200 선물을 우선.
     - KOR의 전일 KODEX200 일변화율은 오늘 09:00 방향 판단 근거에서 제외.
     """
-    if not (GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK and genai):
+    market_type = str(market or "").strip().upper()
+    LIVE_CONFIG["PREMARKET_SIGNAL_STRENGTH"] = "WAIT"
+    key_candidates = _gemini_key_candidates_for_market(market_type)
+    if not (GEMINI_ENABLED and key_candidates and _GENAI_OK and genai):
         return "중립", "Gemini 없음"
 
     system_instruction = (
@@ -5872,6 +6329,11 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "오늘 09:00 방향 판단의 직접 근거로 사용하지 않는다. "
         "대신 애프터/장전 최신 움직임과 KOSPI200 선물의 현재 방향을 우선한다. "
 
+        "KOR 장전에서는 KOSPI200 선물이 가장 중요한 핵심 선행지표다. "
+        "현재 등락률뿐 아니라 장전 5분·15분·30분·60분 가격 변화가 같은 방향으로 정렬되는지 반드시 확인한다. "
+        "KOSPI200 선물 모멘텀이 강하게 한 방향으로 유지되면 다른 해외 보조지표보다 우선해서 판단한다. "
+        "다만 K200 선물과 해외 핵심지표가 명확히 충돌하면 STRONG을 남발하지 않고 NORMAL 또는 WAIT로 낮춘다. "
+
         "KOR 장전에서 '정규 -5%'와 '애프터 +1%'처럼 표시된 경우, "
         "정규 -5%는 과거 배경 정보이고 애프터 +1%가 최신 방향 신호다. "
         "두 값을 평균내거나 합계값으로 다시 판단하지 않는다. "
@@ -5879,10 +6341,12 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "KOR에서 KOSPI200 전일 -3.74%와 같은 값은 이미 끝난 전일 국내장 결과이므로 "
         "오늘 시초 방향을 결정하는 직접 신호로 사용하지 않는다. "
 
-        "USA 장전 핵심 가중치는 다음과 같다: "
-        "NQ 20%, SOXL 12%, SOXX 8%, MU 8%, SKHY 5%, NVDA 7%, VIXY 7%(반대), "
-        "SMH 6%, AVGO 6%, 원유 6%(반대), 금 5%(반대), "
-        "미국채 TLT 5%(반대), TSM 3%, QQQ 2%. "
+        "USA 장전 최종판단은 다음 핵심 데이터에 집중한다: "
+        "NQ 선물 현재 방향, NQ 최근 5/15/30분 변화, SOXX, NVDA, MU, VIX, QQQ, "
+        "그리고 SOXL의 최신 장전 가격 변화. "
+        "이 핵심 데이터가 다른 보조 데이터보다 우선한다. "
+        "NQ의 5/15/30분 변화가 모두 같은 방향으로 유지되고 SOXX/NVDA/MU가 동조하며 VIX가 반대 방향이면 STRONG을 고려한다. "
+        "NQ 현재 등락률 하나만으로 STRONG을 판정하지 않는다. "
 
         "전쟁/지정학 국면에서는 원유·금·국채·VIXY가 같이 오르면 "
         "위험자산에 부정적으로 본다. "
@@ -5897,8 +6361,15 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "뉴스/실적은 현재 가격이 실제로 어떻게 반응했는지를 함께 판단한다. "
         "이미 가격에 충분히 반영된 과거 뉴스는 과대평가하지 않는다. "
 
-        "JSON만 답한다. keys=bias,comment. "
+        "JSON만 답한다. keys=bias,strength,comment. "
         "bias는 반드시 상승|하락|중립 중 하나다. "
+        "strength는 반드시 STRONG|NORMAL|WAIT 중 하나다. "
+        "STRONG은 실제 장전 진입 후보로 사용할 수 있는 등급이다. "
+        "STRONG_BULLISH에 해당하는 상승 판단은 NQ 현재 방향과 5/15/30분 변화가 상승으로 정렬되고 SOXX/NVDA/MU가 대체로 상승하며 VIX가 하락할 때만 사용한다. "
+        "STRONG_BEARISH는 그 반대 조건에서만 사용한다. "
+        "핵심 지표가 충돌하거나 단기 방향이 약해지면 NORMAL 또는 WAIT로 낮춘다. "
+        "NORMAL은 방향은 있으나 강도가 보통일 때 사용한다. "
+        "WAIT는 방향 근거가 부족하거나 서로 충돌할 때 사용한다. "
         "comment는 핵심 근거를 담은 한글 한 줄이다."
     )
 
@@ -5914,21 +6385,27 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "3) 뉴스는 현재 가격 반응과 함께 본다.\n\n"
         "KOR이면 추가 원칙:\n"
         "- 애프터/장전 최신 움직임을 최우선으로 본다.\n"
-        "- KOSPI200 선물 현재 방향을 중요하게 본다.\n"
+        "- KOSPI200 선물을 가장 중요한 선행지표로 본다.\n"
+        "- KOSPI200 선물 현재값과 5/15/30/60분 변화율을 함께 본다.\n"
+        "- KOSPI200 선물의 방향이 강하게 유지되면 보조지표보다 우선한다.\n"
         "- 전일 미국 정규장 등락률은 방향 판단에서 제외한다.\n"
         "- 전일 KODEX200 등락률도 방향 판단에서 제외한다.\n"
         "- '합계' 수익률은 판단 근거로 재계산하지 않는다.\n\n"
+        "KOR 장전 판단 우선순위:\n"
+        "① KOSPI200 선물 현재 방향 + 최근 5/15/30/60분 변화\n"
+        "② 미국 반도체 및 하이닉스/엔비디아/마이크론 동조 여부\n"
+        "③ VIXY 등 위험지표\n"
+        "KOSPI200 선물의 단기 모멘텀이 여러 구간에서 같은 방향으로 유지되면 그 방향을 가장 우선한다.\n\n"
         "USA이면 추가 원칙:\n"
         "- 장전/애프터 최신 움직임과 NQ 선물을 최우선으로 본다.\n"
         "- 전일 정규장 등락률은 방향 판단에서 제외한다.\n\n"
-        "우선순위:\n"
-        "① 최신 장전/애프터 가격 방향\n"
-        "② NQ 선물(USA) / KOSPI200 선물(KOR)\n"
-        "③ SOXL/SOXX/SMH 반도체 섹터\n"
-        "④ MU/SKHY/AVGO/TSM/NVDA\n"
-        "⑤ VIXY·원유·금·미국채\n"
-        "⑥ QQQ\n"
-        "⑦ 최신 뉴스/실적\n\n"
+        "USA 장전 판단 우선순위:\n"
+        "① NQ 선물 현재 방향 + 최근 5/15/30분 변화\n"
+        "② SOXX\n"
+        "③ NVDA + MU\n"
+        "④ VIX\n"
+        "⑤ QQQ\n"
+        "⑥ SOXL 최신 장전 가격 변화\n\n"
         "중립은 데이터가 부족하거나 최신 데이터 기준 상승·하락 근거가 "
         "실질적으로 비슷할 때만 사용한다.\n"
         "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다."
@@ -5937,8 +6414,10 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     last_error = None
     tried = []
 
+    # 모델 fallback과 Key fallback을 분리한다.
+    # 3.7 FREE → 3.5 FREE → 3.7 PAYED → 3.5 PAYED 순서.
     for model_name in GEMINI_MODEL_FALLBACKS:
-        for key_label, api_key in GEMINI_API_KEY_CANDIDATES:
+        for key_label, api_key in key_candidates:
             tried.append(f"{key_label}/{model_name}")
             try:
                 client = genai.Client(api_key=api_key)
@@ -5991,6 +6470,11 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
                 if bias not in ("상승", "하락", "중립"):
                     bias = "중립"
 
+                strength = str(data.get("strength") or "").strip().upper()
+                if strength not in ("STRONG", "NORMAL", "WAIT"):
+                    strength = "WAIT" if bias == "중립" else "NORMAL"
+                LIVE_CONFIG["PREMARKET_SIGNAL_STRENGTH"] = strength
+
                 comment = str(data.get("comment") or "").strip()[:120]
                 if not comment:
                     comment = "코멘트 없음"
@@ -6023,7 +6507,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 # AI 실패 시 기존 Quant fallback을 유지한다.
 # ==============================================================================
 
-AI_BRAIN_VERSION = "9.19.9-CLOSE_REASSESS_FINAL"
+AI_BRAIN_VERSION = "9.20.0"
 
 
 def _ai_norm_direction(value):
@@ -6507,8 +6991,7 @@ def build_ai_market_snapshot(df, market_type, quant_result):
     return snapshot
 
 def build_ai_brain_prompt(snapshot):
-    return f"""
-당신은 WaveEngine 자동매매의 '최종 진입 판단 AI'다.
+    return f"""당신은 WaveEngine 자동매매의 '최종 진입 판단 AI'다.
 
 핵심 목표:
 - 단순히 Quant 방향을 맞히는 것이 아니라, 손실이 큰 진입을 줄인다.
@@ -6592,11 +7075,14 @@ def get_gemini_call_count_text():
 
 
 def call_ai_brain_gemini(prompt, market_type):
-    """기존 Gemini API 설정/키/model fallback을 그대로 사용한다."""
+    """시장별 무료 Gemini + 유료 fallback 구조로 호출한다."""
+
+    market_type = str(market_type or "").strip().upper()
+    key_candidates = _gemini_key_candidates_for_market(market_type)
 
     if not (
         GEMINI_ENABLED
-        and GEMINI_API_KEY_CANDIDATES
+        and key_candidates
         and _GENAI_OK
         and genai
     ):
@@ -6611,8 +7097,10 @@ def call_ai_brain_gemini(prompt, market_type):
 
     last_error = None
 
+    # 모델 fallback과 Key fallback을 분리한다.
+    # 3.7 FREE → 3.5 FREE → 3.7 PAYED → 3.5 PAYED 순서.
     for model_name in GEMINI_MODEL_FALLBACKS:
-        for key_label, api_key in GEMINI_API_KEY_CANDIDATES:
+        for key_label, api_key in key_candidates:
             try:
                 log_to_file(
                     f"🧠 [AI BRAIN {AI_BRAIN_VERSION}] "
@@ -6776,29 +7264,34 @@ def ai_risk_gate(quant_result, ai_result):
 
 def final_judge(quant_result, ai_result):
     """
-    AI BRAIN V2 최종 판정.
+    AI BRAIN V3 최종 판정.
 
-    원칙:
-      1) Quant는 후보 방향을 제공한다.
-      2) AI는 방향 + action + confidence + risk를 판단한다.
-      3) 진입품질 점수(가격/MA20/ST/RSI2/NQ/SOXX/NVDA/MU)가 동시에 반영된다.
-      4) AI 반대 방향은 강한 근거가 있을 때만 REVERSE/OVERRIDE.
-      5) 낮은 품질은 WAIT하여 잦은 스위칭을 줄인다.
+    핵심 원칙:
+      1) Quant와 Gemini가 모두 최종 판단에 참여한다.
+      2) BULLISH + BEARISH처럼 완전히 반대면 무조건 매매 차단한다.
+      3) 한쪽이 NEUTRAL이면 반대 의견이 아니므로 Quant 방향을
+         'CANDIDATE'로 인정한다. 단, 기본 위험/진입품질 조건은 통과해야 한다.
+      4) BULLISH + BULLISH / BEARISH + BEARISH는 SAME_DIRECTION으로 처리한다.
+      5) Gemini 호출 실패/무효 응답은 Quant 단독 fallback으로 매매하지 않는다.
+      6) Quant=NEUTRAL + Gemini 방향은 AI 단독 신규진입으로 사용하지 않는다.
     """
     quant_direction = _ai_norm_direction(
-        quant_result.get("TREND_DIRECTION", "NEUTRAL") if isinstance(quant_result, dict) else "NEUTRAL"
+        quant_result.get("TREND_DIRECTION", "NEUTRAL")
+        if isinstance(quant_result, dict) else "NEUTRAL"
     )
 
+    # AI가 없으면 두 판단의 비교 자체가 불가능하므로 자동매매하지 않는다.
     if not isinstance(ai_result, dict) or not ai_result.get("valid", False):
         return {
-            "direction": quant_direction,
-            "entry_allowed": quant_direction in ("BULLISH", "BEARISH"),
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "candidate": False,
             "ai_used": False,
             "ai_confidence": 0,
             "risk": "UNKNOWN",
-            "source": "QUANT_FALLBACK",
-            "action": "ENTRY" if quant_direction in ("BULLISH", "BEARISH") else "WAIT",
-            "reason": "AI 실패 → Quant fallback",
+            "source": "AI_REQUIRED",
+            "action": "WAIT",
+            "reason": "Gemini 무효/실패 → Quant 단독 매매 금지",
             "entry_quality_score": 0.0,
         }
 
@@ -6808,61 +7301,159 @@ def final_judge(quant_result, ai_result):
     risk = _ai_norm_risk(ai_result.get("risk"))
     event_risk = bool(ai_result.get("event_risk", False))
     quality_score = _ai_num(ai_result.get("entry_quality_score"), 0.0)
-    ai_quality_score = _ai_num(ai_result.get("ai_entry_quality_score"), quality_score)
+    ai_quality_score = _ai_num(
+        ai_result.get("ai_entry_quality_score"), quality_score
+    )
     quality_grade = str(ai_result.get("entry_quality_grade", "WAIT"))
 
-    quality_enabled = bool(LIVE_CONFIG.get("AI_BRAIN_ENTRY_QUALITY_ENABLED", True))
-    min_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_MIN", 45.0) or 45.0)
-    strong_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_STRONG", 65.0) or 65.0)
-    same_low_conf = int(LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY", 75) or 75)
-    same_high_conf = int(LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_HIGH_QUALITY", 65) or 65)
+    quality_enabled = bool(
+        LIVE_CONFIG.get("AI_BRAIN_ENTRY_QUALITY_ENABLED", True)
+    )
+    min_quality = float(
+        LIVE_CONFIG.get("AI_ENTRY_QUALITY_MIN", 45.0) or 45.0
+    )
+    strong_quality = float(
+        LIVE_CONFIG.get("AI_ENTRY_QUALITY_STRONG", 65.0) or 65.0
+    )
+    same_low_conf = int(
+        LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY", 75) or 75
+    )
+    same_high_conf = int(
+        LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_HIGH_QUALITY", 65) or 65
+    )
     if not quality_enabled:
         min_quality = 0.0
         strong_quality = 100.0
-    override_conf = int(LIVE_CONFIG.get("AI_BRAIN_OVERRIDE_MIN_CONFIDENCE", 85) or 85)
-    block_high = bool(LIVE_CONFIG.get("AI_BRAIN_BLOCK_HIGH_RISK", True))
-    allow_high_override = bool(LIVE_CONFIG.get("AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK", False))
 
+    block_high = bool(LIVE_CONFIG.get("AI_BRAIN_BLOCK_HIGH_RISK", True))
     gate = ai_risk_gate(quant_result, ai_result)
 
-    if event_risk:
+    if event_risk or not bool(gate.get("allow_entry", True)):
         return {
-            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-            "action": "WAIT", "reason": "AI EVENT RISK", "entry_quality_score": quality_score,
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_BLOCK",
+            "action": "WAIT",
+            "reason": str(gate.get("reason", "AI 위험조건 차단")),
+            "entry_quality_score": quality_score,
         }
 
+    # 둘 다 중립이면 방향 자체가 없다.
     if quant_direction == "NEUTRAL" and ai_direction == "NEUTRAL":
         return {
-            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "NONE",
-            "action": "WAIT", "reason": "Quant=NEUTRAL / AI=NEUTRAL", "entry_quality_score": quality_score,
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "NONE",
+            "action": "WAIT",
+            "reason": "Quant=NEUTRAL / AI=NEUTRAL",
+            "entry_quality_score": quality_score,
         }
 
-    # AI-only는 계속 기본 OFF. Quant 이벤트 없는 AI 진입은 과최적화를 막는다.
+    # Quant가 NEUTRAL이고 AI만 방향을 제시하면 AI 단독 진입 금지.
     if quant_direction == "NEUTRAL":
         return {
-            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-            "action": "WAIT", "reason": "Quant=NEUTRAL → AI 단독 신규진입 금지",
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_ONLY_BLOCK",
+            "action": "WAIT",
+            "reason": "Quant=NEUTRAL → AI 단독 신규진입 금지",
             "entry_quality_score": quality_score,
         }
 
-    if ai_direction == "NEUTRAL":
+    # ================================================================
+    # ★ 완전 반대 방향: 무조건 차단
+    # ================================================================
+    if ai_direction in ("BULLISH", "BEARISH") and ai_direction != quant_direction:
         return {
-            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-            "action": "WAIT", "reason": f"AI=NEUTRAL CONF={confidence}% → WAIT",
+            "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "OPPOSITE_BLOCK",
+            "action": "WAIT",
+            "reason": (
+                f"Quant={quant_direction} / AI={ai_direction} "
+                f"→ 완전 반대 방향, 자동매매 차단"
+            ),
             "entry_quality_score": quality_score,
         }
 
-    # 같은 방향: 진입 품질과 confidence를 함께 본다.
+    # ================================================================
+    # ★ 한쪽 NEUTRAL: 반대가 아니므로 Quant 방향을 CANDIDATE로 인정
+    # ================================================================
+    if ai_direction == "NEUTRAL":
+        if block_high and risk == "HIGH":
+            return {
+                "direction": "NEUTRAL",
+                "entry_allowed": False,
+                "candidate": False,
+                "ai_used": True,
+                "ai_confidence": confidence,
+                "risk": risk,
+                "source": "AI_BLOCK",
+                "action": "WAIT",
+                "reason": f"Quant={quant_direction} / AI=NEUTRAL + HIGH RISK → 차단",
+                "entry_quality_score": quality_score,
+            }
+
+        if quality_score < min_quality:
+            return {
+                "direction": "NEUTRAL",
+                "entry_allowed": False,
+                "candidate": False,
+                "ai_used": True,
+                "ai_confidence": confidence,
+                "risk": risk,
+                "source": "CANDIDATE_BLOCK",
+                "action": "WAIT",
+                "reason": (
+                    f"Quant={quant_direction} / AI=NEUTRAL → 후보이지만 "
+                    f"진입품질 {quality_score:.1f} < {min_quality:.1f}"
+                ),
+                "entry_quality_score": quality_score,
+            }
+
+        return {
+            "direction": quant_direction,
+            "entry_allowed": True,
+            "candidate": True,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "NEUTRAL_CANDIDATE",
+            "action": "ENTRY_CANDIDATE",
+            "reason": (
+                f"Quant={quant_direction} / AI=NEUTRAL "
+                f"→ 반대 의견 없음, {quant_direction} 후보 인정 "
+                f"QUALITY={quality_score:.1f}"
+            ),
+            "entry_quality_score": quality_score,
+        }
+
+    # ================================================================
+    # ★ 같은 방향: 기존 진입품질 + confidence 필터 유지
+    # ================================================================
     if quant_direction == ai_direction:
         if block_high and risk == "HIGH":
             return {
-                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-                "action": "WAIT", "reason": "AI HIGH RISK", "entry_quality_score": quality_score,
+                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
+                "ai_used": True, "ai_confidence": confidence, "risk": risk,
+                "source": "AI_BLOCK", "action": "WAIT",
+                "reason": "AI HIGH RISK", "entry_quality_score": quality_score,
             }
 
         required_conf = (
@@ -6874,60 +7465,48 @@ def final_judge(quant_result, ai_result):
 
         if quality_score < min_quality:
             return {
-                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-                "action": "WAIT",
+                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
+                "ai_used": True, "ai_confidence": confidence, "risk": risk,
+                "source": "AI_BLOCK", "action": "WAIT",
                 "reason": f"진입품질 {quality_score:.1f} < {min_quality:.1f} → WAIT ({quality_grade})",
                 "entry_quality_score": quality_score,
             }
 
         if confidence < required_conf:
             return {
-                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-                "action": "WAIT",
+                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
+                "ai_used": True, "ai_confidence": confidence, "risk": risk,
+                "source": "AI_BLOCK", "action": "WAIT",
                 "reason": f"AI confidence {confidence}% < {required_conf}% (QUALITY={quality_score:.1f})",
                 "entry_quality_score": quality_score,
             }
 
         if ai_action == "WAIT":
             return {
-                "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-                "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-                "action": "WAIT", "reason": "AI action=WAIT", "entry_quality_score": quality_score,
+                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
+                "ai_used": True, "ai_confidence": confidence, "risk": risk,
+                "source": "AI_BLOCK", "action": "WAIT",
+                "reason": "AI action=WAIT", "entry_quality_score": quality_score,
             }
 
         return {
-            "direction": quant_direction, "entry_allowed": True, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "BOTH_AGREE",
-            "action": "ENTRY", "reason": f"Quant={quant_direction} / AI={ai_direction} CONF={confidence}% QUALITY={quality_score:.1f}",
+            "direction": quant_direction, "entry_allowed": True, "candidate": True,
+            "ai_used": True, "ai_confidence": confidence, "risk": risk,
+            "source": "BOTH_AGREE", "action": "ENTRY",
+            "reason": (
+                f"Quant={quant_direction} / AI={ai_direction} "
+                f"CONF={confidence}% QUALITY={quality_score:.1f}"
+            ),
             "entry_quality_score": quality_score,
         }
 
-    # 충돌: AI가 실제 반전시키려면 높은 confidence + 양호한 진입품질 필요
-    if block_high and risk == "HIGH" and not allow_high_override:
-        return {
-            "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-            "action": "WAIT", "reason": "Quant/AI 충돌 + HIGH RISK → override 금지",
-            "entry_quality_score": quality_score,
-        }
-
-    if confidence >= override_conf and ai_quality_score >= min_quality and ai_action == "REVERSE":
-        return {
-            "direction": ai_direction, "entry_allowed": True, "ai_used": True,
-            "ai_confidence": confidence, "risk": risk, "source": "AI_OVERRIDE",
-            "action": "REVERSE",
-            "reason": f"Quant={quant_direction} / AI={ai_direction} CONF={confidence}% AIQUALITY={ai_quality_score:.1f} → AI OVERRIDE",
-            "entry_quality_score": ai_quality_score,
-        }
-
+    # 방어적 fallback
     return {
-        "direction": "NEUTRAL", "entry_allowed": False, "ai_used": True,
-        "ai_confidence": confidence, "risk": risk, "source": "AI_BLOCK",
-        "action": "WAIT",
-        "reason": f"Quant={quant_direction} / AI={ai_direction} → 강한 반전 조건 부족 (CONF={confidence} AIQUALITY={ai_quality_score:.1f})",
-        "entry_quality_score": ai_quality_score,
+        "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
+        "ai_used": True, "ai_confidence": confidence, "risk": risk,
+        "source": "AI_BLOCK", "action": "WAIT",
+        "reason": f"Quant={quant_direction} / AI={ai_direction} → 판단 불가",
+        "entry_quality_score": quality_score,
     }
 
 def run_ai_decision_pipeline(
@@ -7055,6 +7634,217 @@ def evaluate_ai_for_signal(df, mode, quant_result):
 
 
 
+def collect_premarket_snapshot(market):
+    """장전 핵심 데이터를 시장별 설정 간격으로 수집한다.
+
+    Gemini를 호출하지 않고 외부 데이터만 저장한다. 최종판단 시점에
+    누적된 이력을 한 번에 Gemini에 전달한다.
+    KOR: 미국 반도체/리스크 지표 + KOSPI200 선물
+    USA: NQ 선물 + SOXX/NVDA/MU/VIX/QQQ/SOXL
+    """
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        return None
+
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    snapshot = {
+        "ts": time.time(),
+        "kst": now_kst.strftime("%H:%M"),
+        "data": {},
+    }
+
+    if market == "USA":
+        symbols = [
+            ("NQ=F", "NQ"),
+            ("SOXX", "SOXX"),
+            ("NVDA", "NVDA"),
+            ("MU", "MU"),
+            ("^VIX", "VIX"),
+            ("QQQ", "QQQ"),
+            ("SOXL", "SOXL"),
+        ]
+        for symbol, label in symbols:
+            try:
+                price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+                if pct is not None:
+                    snapshot["data"][label] = {
+                        "price": float(price) if price is not None else None,
+                        "pct": float(pct),
+                    }
+            except Exception as e:
+                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
+
+        try:
+            nq = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30))
+            if nq:
+                snapshot["data"]["NQ_WINDOW"] = {
+                    k: float(v) for k, v in nq.items()
+                    if isinstance(v, (int, float))
+                }
+        except Exception as e:
+            log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA NQ window 실패: {e}")
+
+    else:
+        symbols = [
+            ("SOXX", "SOXX"),
+            ("MU", "MU"),
+            ("SKHY", "SKHY"),
+            ("NVDA", "NVDA"),
+            ("SOXL", "SOXL"),
+            ("VIXY", "VIXY"),
+            ("QQQ", "QQQ"),
+        ]
+        for symbol, label in symbols:
+            try:
+                price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+                if pct is None:
+                    pct = fetch_yahoo_daily_change(symbol)
+                if pct is not None:
+                    snapshot["data"][label] = {
+                        "price": float(price) if price is not None else None,
+                        "pct": float(pct),
+                    }
+            except Exception as e:
+                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR {symbol} 실패: {e}")
+
+        try:
+            k200f = fetch_k200_futures_quote()
+            if k200f:
+                snapshot["data"]["K200F"] = {
+                    "price": float(k200f.get("price", 0) or 0),
+                    "pct": float(k200f.get("pct", 0) or 0),
+                    "pt": float(k200f.get("pt", 0) or 0),
+                }
+        except Exception as e:
+            log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR K200F 실패: {e}")
+
+    history = PREMARKET_HISTORY.setdefault(market, [])
+    history.append(snapshot)
+    max_len_key = ("USA_PREMARKET_HISTORY_MAX" if market == "USA" else "PREMARKET_HISTORY_MAX")
+    max_len = int(LIVE_CONFIG.get(max_len_key, 20) or 20)
+    if len(history) > max_len:
+        del history[:-max_len]
+
+    PREMARKET_LAST_SNAPSHOT_TS[market] = time.time()
+    log_to_file(
+        f"📡 [PREMARKET {market}] {snapshot['kst']} 데이터 수집 "
+        f"({len(history)}회 / {int(LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120) if market == "USA" else 60}분 관찰)"
+    )
+    return snapshot
+
+
+
+def _premarket_window_changes(market, label, minutes=(5, 15, 30, 60)):
+    """장전 누적 스냅샷의 가격으로 최근 N분 변화율을 계산한다."""
+    market = str(market or "").upper().strip()
+    label = str(label or "").upper().strip()
+    history = PREMARKET_HISTORY.get(market, []) or []
+    if not history:
+        return {}
+
+    now_ts = float(history[-1].get("ts") or time.time())
+    latest = (history[-1].get("data", {}) or {}).get(label, {}) or {}
+    try:
+        latest_price = float(latest.get("price"))
+    except Exception:
+        latest_price = 0.0
+    if latest_price <= 0:
+        return {}
+
+    out = {}
+    for mins in minutes:
+        target_ts = now_ts - float(mins) * 60.0
+        base_price = None
+        best_distance = None
+        for snap in history:
+            ts = float(snap.get("ts") or 0.0)
+            if ts <= 0 or ts > target_ts:
+                continue
+            item = (snap.get("data", {}) or {}).get(label, {}) or {}
+            try:
+                price = float(item.get("price"))
+            except Exception:
+                continue
+            if price <= 0:
+                continue
+            dist = target_ts - ts
+            if best_distance is None or dist < best_distance:
+                best_distance = dist
+                base_price = price
+
+        # 해당 구간의 과거 스냅샷이 충분히 쌓이지 않았으면
+        # 임의로 첫 값을 대입하지 않고 해당 구간을 생략한다.
+        if base_price is None:
+            continue
+
+        if base_price and base_price > 0:
+            out[f"change_{mins}m_pct"] = (latest_price / base_price - 1.0) * 100.0
+
+    out["current"] = latest_price
+    return out
+
+def format_premarket_history(market):
+    """누적 장전 이력을 Gemini에 전달하기 위한 압축 문자열."""
+    history = PREMARKET_HISTORY.get(str(market or "").upper(), [])
+    if not history:
+        return "장전 관찰 이력 없음"
+
+    if len(history) <= 4:
+        selected = history
+    else:
+        # 시작/중간/최근 흐름을 남기되 입력량은 과도하게 늘리지 않는다.
+        idxs = sorted(set([0, len(history)//3, (2*len(history))//3, len(history)-1]))
+        selected = [history[i] for i in idxs]
+
+    observe_minutes = 120 if str(market).upper() == "USA" else 60
+    lines = [f"[{market} 장전 {observe_minutes}분 추세]"]
+    if market == "USA":
+        labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "QQQ", "SOXL"]
+
+        # 2시간 관찰 전체 구간의 NQ 모멘텀을 Gemini에게 별도로 전달한다.
+        nq_window = _premarket_window_changes("USA", "NQ", (5, 15, 30, 60, 120))
+        if nq_window:
+            wbits = []
+            for m in (5, 15, 30, 60, 120):
+                v = nq_window.get(f"change_{m}m_pct")
+                if v is not None:
+                    wbits.append(f"{m}m {float(v):+.2f}%")
+            if wbits:
+                lines.append("NQ 모멘텀 | " + " | ".join(wbits))
+    else:
+        labels = ["K200F", "SOXX", "NVDA", "MU", "SKHY", "SOXL", "VIXY"]
+
+        k200_window = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+        if k200_window:
+            wbits = []
+            for m in (5, 15, 30, 60):
+                v = k200_window.get(f"change_{m}m_pct")
+                if v is not None:
+                    wbits.append(f"{m}m {float(v):+.2f}%")
+            if wbits:
+                lines.append("K200F 모멘텀 | " + " | ".join(wbits))
+
+    for snap in selected:
+        d = snap.get("data", {})
+        parts = [snap.get("kst", "--:--")]
+        for label in labels:
+            item = d.get(label)
+            if item and item.get("pct") is not None:
+                parts.append(f"{label} {float(item['pct']):+.2f}%")
+        if market == "USA":
+            nw = d.get("NQ_WINDOW") or {}
+            vals = []
+            for m in (5, 15, 30):
+                v = nw.get(f"change_{m}m_pct")
+                if v is not None:
+                    vals.append(f"{m}m {float(v):+.2f}%")
+            if vals:
+                parts.append("NQ[" + ", ".join(vals) + "]")
+        lines.append(" | ".join(parts))
+
+    return "\n".join(lines)
+
+
 def send_premarket_bias(market, stage="OPEN"):
     """
     장 시작 직전 방향성 판단.
@@ -7173,27 +7963,45 @@ def send_premarket_bias(market, stage="OPEN"):
                 f"({k200f['pt']:+.2f}pt/{k200f['pct']:+.2f}%)"
             )
 
+            k200_window = _premarket_window_changes(
+                "KOR", "K200F", (5, 15, 30, 60)
+            )
+            wbits = []
+            for mins in (5, 15, 30, 60):
+                value = k200_window.get(f"change_{mins}m_pct")
+                if value is not None:
+                    wbits.append(f"{mins}분 {float(value):+.3f}%")
+            if wbits:
+                extra.append("K200 선물 모멘텀: " + " / ".join(wbits))
+
             kor_gemini_lines.append(
                 f"KOSPI200선물={k200f['pct']:+.2f}% "
                 f"(현재 {k200f['price']:.2f})"
             )
+            if wbits:
+                kor_gemini_lines.append(
+                    "KOSPI200선물 최근변화=" + " / ".join(wbits)
+                )
 
         # ----------------------------------------------------------
         # 통계: 최신 세션 방향만 사용
         # ----------------------------------------------------------
+        if k200f:
+            peer_changes["K200F"] = float(k200f.get("pct", 0.0) or 0.0)
+
         weights = {
-            "SOXL": 2.0,
-            "SOXX": 2.0,
-            "MU": 2.0,
-            "SKHY": 2.5,
-            "NVDA": 2.0,
-            "AVGO": 1.5,
-            "TSM": 1.5,
-            "SMH": 1.0,
-            "VIXY": 1.5,
-            "CL=F": 1.5,
-            "GC=F": 1.2,
-            "TLT": 1.2,
+            "K200F": 5.0,            "SOXL": 1.5,
+            "SOXX": 1.5,
+            "MU": 1.5,
+            "SKHY": 2.0,
+            "NVDA": 1.5,
+            "AVGO": 1.2,
+            "TSM": 1.2,
+            "SMH": 0.8,
+            "VIXY": 1.2,
+            "CL=F": 1.0,
+            "GC=F": 0.8,
+            "TLT": 0.8,
         }
 
         weighted_sum = 0.0
@@ -7284,6 +8092,7 @@ def send_premarket_bias(market, stage="OPEN"):
             ("AVGO", "브로드컴"),
             ("TSM", "TSMC"),
             ("VIXY", "VIXY"),
+            ("^VIX", "VIX"),
             ("QQQ", "QQQ"),
             ("CL=F", "원유"),
             ("GC=F", "금"),
@@ -7339,6 +8148,39 @@ def send_premarket_bias(market, stage="OPEN"):
                 )
             else:
                 extra_lines.append(f"{label} ({detail_s})")
+
+        # 장전 핵심 데이터: NQ 최근 5/15/30분 변화율
+        nq_window = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30))
+        LIVE_CONFIG["PREMARKET_NQ_WINDOW"] = nq_window
+        for mins in (5, 15, 30):
+            value = nq_window.get(f"change_{mins}m_pct")
+            if value is not None:
+                extra_lines.append(f"NQ {mins}분변화={float(value):+.3f}%")
+        if nq_window.get("current") is not None:
+            extra_lines.append(f"NQ 현재={float(nq_window['current']):.2f}")
+
+        # Gemini 장전 판단에는 핵심 데이터만 전달한다.
+        # NQ + 5/15/30분 변화, SOXX, NVDA, MU, VIX, QQQ, SOXL.
+        core_lines = ["[USA PREMARKET CORE]"]
+        if nq_window.get("current") is not None:
+            core_lines.append(f"NQ 선물 현재={float(nq_window['current']):.2f}")
+        for mins in (5, 15, 30):
+            value = nq_window.get(f"change_{mins}m_pct")
+            if value is not None:
+                core_lines.append(f"NQ 최근 {mins}분 변화={float(value):+.3f}%")
+
+        for symbol, label in (("SOXX", "SOXX"), ("NVDA", "NVDA"), ("MU", "MU"), ("^VIX", "VIX"), ("QQQ", "QQQ"), ("SOXL", "SOXL")):
+            item = usa_data.get(symbol)
+            if not item:
+                core_lines.append(f"{label}=데이터없음")
+                continue
+            core_lines.append(
+                f"{label} 현재={float(item['price']):.2f} / 장전변화={float(item['pct']):+.3f}%"
+                if item.get("price") is not None
+                else f"{label} 장전변화={float(item['pct']):+.3f}%"
+            )
+
+        gemini_core_detail = "\n".join(core_lines)
 
         weights = {
             "NQ=F": 0.20,
@@ -7418,6 +8260,9 @@ def send_premarket_bias(market, stage="OPEN"):
             else "미국 장전 데이터 없음"
         )
 
+        # USA Gemini에는 위에서 만든 핵심 데이터만 전달한다.
+        detail = gemini_core_detail if gemini_core_detail else "미국 장전 핵심 데이터 없음"
+
         kor_latest_detail = ""
 
     # ==============================================================
@@ -7425,16 +8270,14 @@ def send_premarket_bias(market, stage="OPEN"):
     # ==============================================================
     stage_line = f"판단시점={stage}"
 
-    if str(market).upper() == "KOR":
-        # KOR은 최신 세션만 Gemini에 전달.
-        gemini_detail = f"{stage_line}\n{kor_latest_detail}"
-    else:
-        gemini_detail = f"{stage_line}\n{detail}"
+    history_detail = format_premarket_history(str(market).upper())
 
-    if gemini_news:
-        gemini_detail = (
-            f"{gemini_detail}\n최신뉴스: {gemini_news}"
-        )
+    if str(market).upper() == "KOR":
+        # KOR은 최신 세션 + 장전 60분 추세를 Gemini에 전달.
+        gemini_detail = f"{stage_line}\n{history_detail}\n{kor_latest_detail}"
+    else:
+        # USA는 최신 핵심 데이터 + 장전 60분 추세를 Gemini에 전달.
+        gemini_detail = f"{stage_line}\n{history_detail}\n{detail}"
 
     ai_bias, ai_comment = ask_gemini_premarket(
         market,
@@ -7471,6 +8314,37 @@ def send_premarket_bias(market, stage="OPEN"):
             agree = "AI 가중판단 우선"
 
     # ==============================================================
+    # 장전 1회 진입용 공동판단 분류
+    # Quant/Gemini가 반대 방향이면 무조건 WAIT.
+    # 한쪽이 중립이면 반대 의견이 아니므로 후보 방향을 유지한다.
+    # ==============================================================
+    ai_strength = str(LIVE_CONFIG.get("PREMARKET_SIGNAL_STRENGTH") or "WAIT").upper()
+    premarket_signal = "NEUTRAL"
+    if not gemini_failed:
+        if stat_bias == "상승" and ai_bias == "상승":
+            premarket_signal = "STRONG_BULLISH" if ai_strength == "STRONG" else "BULLISH"
+        elif stat_bias == "하락" and ai_bias == "하락":
+            premarket_signal = "STRONG_BEARISH" if ai_strength == "STRONG" else "BEARISH"
+        elif stat_bias == "상승" and ai_bias == "중립":
+            premarket_signal = "BULLISH"
+        elif stat_bias == "하락" and ai_bias == "중립":
+            premarket_signal = "BEARISH"
+        elif stat_bias == "중립" and ai_bias == "상승":
+            premarket_signal = "BULLISH"
+        elif stat_bias == "중립" and ai_bias == "하락":
+            premarket_signal = "BEARISH"
+        # 상승↔하락 정반대는 NEUTRAL/WAIT로 차단
+
+    LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = premarket_signal
+    LIVE_CONFIG["PREMARKET_AI_COMMENT"] = ai_comment
+    LIVE_CONFIG["PREMARKET_DECISION_TS"] = time.time()
+    LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = (
+        str(market).upper() == "USA" and premarket_signal in (
+            "STRONG_BULLISH", "STRONG_BEARISH"
+        )
+    )
+
+    # ==============================================================
     # 최종 표시
     # ==============================================================
     final_emoji = (
@@ -7494,6 +8368,7 @@ def send_premarket_bias(market, stage="OPEN"):
             f"• {stage_line}\n"
             f"{stock_block}\n"
             f"• AI판단: {ai_bias} | {ai_comment}\n"
+            f"• 장전분류: {premarket_signal}\n"
             f"• 정규장 등락은 참고만 하고 최신 장전/애프터를 우선 반영. "
             f"엔진 신호 아님"
         )
@@ -7511,6 +8386,25 @@ def send_premarket_bias(market, stage="OPEN"):
             f"최신 장전·애프터 세션을 우선 반영. 엔진 신호 아님"
         )
 
+    # 최종 Telegram에는 장전 관찰을 했다는 사실과 핵심 추세만 간단히 표시한다.
+    history = PREMARKET_HISTORY.get(str(market).upper(), [])
+    if history:
+        first = history[0].get("data", {})
+        last = history[-1].get("data", {})
+        if str(market).upper() == "USA":
+            trend_labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "SOXL"]
+        else:
+            trend_labels = ["K200F", "SOXX", "NVDA", "MU", "SKHY", "SOXL"]
+        trend_bits = []
+        for label in trend_labels:
+            a = first.get(label, {}).get("pct")
+            b = last.get(label, {}).get("pct")
+            if a is not None and b is not None:
+                trend_bits.append(f"{label} {float(a):+.2f}%→{float(b):+.2f}%")
+        if trend_bits:
+            observe_label = "120분" if str(market).upper() == "USA" else "60분"
+        msg += f"\n• 장전 {observe_label} 추세: " + " | ".join(trend_bits)
+
     log_to_all(
         COL_SUMM,
         msg,
@@ -7520,30 +8414,295 @@ def send_premarket_bias(market, stage="OPEN"):
 
 
 
+
+def send_premarket_interval_report(market, snapshot=None):
+    """장전 중간 리포트. Gemini는 호출하지 않는다.
+
+    KOR: 장 시작 30분 전부터 10분 간격 Telegram 리포트.
+         K200 선물 5/15/30/60분 모멘텀을 핵심으로 표시한다.
+    USA: NY 07:30부터 10분 간격 Telegram 리포트.
+         NQ 5/15/30/60/120분 모멘텀을 함께 표시한다.
+    """
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        return False
+
+    history = PREMARKET_HISTORY.get(market, []) or []
+    if not history and snapshot is None:
+        return False
+
+    snap = snapshot or history[-1]
+    data = snap.get("data", {}) or {}
+    kst = snap.get("kst", "--:--")
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+
+    def _pct(label):
+        item = data.get(label, {}) or {}
+        value = item.get("pct")
+        try:
+            return float(value) if value is not None else None
+        except Exception:
+            return None
+
+    def _price(label):
+        item = data.get(label, {}) or {}
+        value = item.get("price")
+        try:
+            return float(value) if value is not None else None
+        except Exception:
+            return None
+
+    def _window_line(label, minutes):
+        values = _premarket_window_changes(market, label, minutes)
+        parts = []
+        for mins in minutes:
+            value = values.get(f"change_{mins}m_pct")
+            if value is not None:
+                parts.append(f"{mins}분 {float(value):+.2f}%")
+        return values, parts
+
+    if market == "KOR":
+        elapsed_minutes = 0
+        if history:
+            try:
+                elapsed_minutes = max(
+                    0,
+                    int(round(
+                        (float(history[-1].get("ts", 0)) - float(history[0].get("ts", 0))) / 60.0
+                    )),
+                )
+            except Exception:
+                elapsed_minutes = 0
+
+        k200_pct = _pct("K200F")
+        k200_price = _price("K200F")
+        k200_window, k200_parts = _window_line("K200F", (5, 15, 30, 60))
+
+        lines = [
+            "📡 [KOR 장전 리포트]",
+            f"⏰ KST {kst}",
+            f"📊 장전 관찰: {elapsed_minutes}분 누적 / 09:00 개장",
+        ]
+
+        if k200_pct is None:
+            lines.append("🔥 K200 선물: N/A")
+        elif k200_price is None:
+            lines.append(f"🔥 K200 선물: {k200_pct:+.2f}%")
+        else:
+            lines.append(f"🔥 K200 선물: {k200_price:.2f} ({k200_pct:+.2f}%)")
+
+        if k200_parts:
+            lines.append("  └ K200 모멘텀: " + " | ".join(k200_parts))
+
+        for label in ("SOXX", "NVDA", "MU", "SKHY", "SOXL", "VIXY"):
+            value = _pct(label)
+            price = _price(label)
+            if value is None:
+                lines.append(f"• {label}: N/A")
+            elif price is None:
+                lines.append(f"• {label}: {value:+.2f}%")
+            else:
+                lines.append(f"• {label}: {value:+.2f}% ({price:.2f})")
+
+        lines.append("🧠 Gemini: 08:50 최종판단 예정")
+        lines.append("⏳ 다음 장전 리포트: 10분 후")
+
+        msg = "\n".join(lines)
+        log_to_all(COL_SUMM, msg)
+        send_telegram_message(msg)
+        return True
+
+    # USA
+    nq_window, nq_parts = _window_line("NQ", (5, 15, 30, 60, 120))
+    elapsed_minutes = 0
+    if history:
+        try:
+            elapsed_minutes = max(
+                0,
+                int(round(
+                    (float(history[-1].get("ts", 0)) - float(history[0].get("ts", 0))) / 60.0
+                )),
+            )
+        except Exception:
+            elapsed_minutes = 0
+
+    progress = min(120, max(0, elapsed_minutes))
+    remain = max(0, 120 - progress)
+
+    lines = [
+        "📡 [USA 장전 리포트]",
+        f"⏰ NY {now_ny.strftime('%H:%M')} / KST {kst}",
+        f"📊 장전 관찰: {progress}분 경과 / 약 {remain}분 후 정규장",
+    ]
+
+    nq_pct = _pct("NQ")
+    nq_price = _price("NQ")
+    if nq_pct is None:
+        lines.append("• NQ 선물: N/A")
+    elif nq_price is None:
+        lines.append(f"• NQ 선물: {nq_pct:+.2f}%")
+    else:
+        lines.append(f"• NQ 선물: {nq_pct:+.2f}% ({nq_price:.2f})")
+
+    for mins in (5, 15, 30, 60, 120):
+        value = nq_window.get(f"change_{mins}m_pct")
+        if value is not None:
+            lines.append(f"  └ NQ {mins}분: {float(value):+.2f}%")
+
+    for label in ("SOXX", "NVDA", "MU", "VIX", "QQQ", "SOXL"):
+        value = _pct(label)
+        price = _price(label)
+        if value is None:
+            lines.append(f"• {label}: N/A")
+        elif price is None:
+            lines.append(f"• {label}: {value:+.2f}%")
+        else:
+            lines.append(f"• {label}: {value:+.2f}% ({price:.2f})")
+
+    if nq_window:
+        parts = []
+        for mins in (15, 30, 60, 120):
+            value = nq_window.get(f"change_{mins}m_pct")
+            if value is not None:
+                parts.append(f"{mins}분 {float(value):+.2f}%")
+        if parts:
+            lines.append("📈 NQ 모멘텀: " + " | ".join(parts))
+
+    lines.append("🧠 Gemini: 최종판단 전")
+    lines.append("⏳ 10분 후 다음 리포트 / 최종판단은 NY 09:20 전후 1회")
+
+    msg = "\n".join(lines)
+    log_to_all(COL_SUMM, msg)
+    send_telegram_message(msg)
+
+    LIVE_CONFIG["_USA_PREMARKET_LAST_REPORT_TS"] = time.time()
+    return True
+
+
 def check_pre_market_time():
-    """장전 Gemini 브리핑. KOR 1회 + USA 정규장 시작 직전 1회."""
-    global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE
+    """KOR/USA 장전 데이터 관찰 및 리포트 스케줄.
+
+    Gemini는 반복 호출하지 않는다.
+    - KOR: 거래일에만 08:00부터 5분 간격 관찰 → 08:30부터 10분 간격 Telegram 리포트 → 08:50~09:00 최종판단 1회
+    - USA: 거래일에만 NY 07:30부터 10분 간격 관찰+Telegram 리포트 → NY 09:20~09:30 최종판단 1회
+    - KOR/USA 공휴일은 서로 독립 판정하여 휴장 시장의 장전 리포트/Gemini를 차단
+    """
+    global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE, KOR_PREMARKET_LAST_REPORT_TS
+    global KOR_DIVERGENCE_HISTORY, KOR_DIVERGENCE_LAST_SNAPSHOT_TS, KOR_DIVERGENCE_LAST_ALERT_TS, KOR_DIVERGENCE_ACTIVE
 
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     kst_time = now_kst.strftime("%H%M")
     ny_time = now_ny.strftime("%H%M")
+    now_ts = time.time()
+
+    # ★ 시장별 휴장일을 완전히 독립 처리한다.
+    #    KOR 휴장일이어도 USA가 정상 거래일이면 USA 장전 리포트/Gemini는 동작한다.
+    #    USA 휴장일이어도 KOR가 정상 거래일이면 KOR 장전 리포트/Gemini는 동작한다.
+    #    FORCE_TEST_MARKET=KOR/USA이면 기존 강제 테스트 동작을 유지한다.
+    force_test_market = str(FORCE_TEST_MARKET or "OFF").strip().upper()
+    kor_trade_day, kor_trade_reason = is_trading_day(mode="KOR")
+    usa_trade_day, usa_trade_reason = is_trading_day(mode="USA")
+    if force_test_market == "KOR":
+        kor_trade_day = True
+    elif force_test_market == "USA":
+        usa_trade_day = True
+
+    if not kor_trade_day:
+        log_event_keepalive(
+            "KOR_PREMARKET_HOLIDAY",
+            f"🛑 [KOR 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {kor_trade_reason}"
+        )
+    if not usa_trade_day:
+        log_event_keepalive(
+            "USA_PREMARKET_HOLIDAY",
+            f"🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {usa_trade_reason}"
+        )
 
     if kst_time == "0000":
         KOR_NOTIFY_DONE = False
         USA_EARLY_NOTIFY_DONE = False
         USA_OPEN_NOTIFY_DONE = False
+        PREMARKET_HISTORY["KOR"] = []
+        PREMARKET_HISTORY["USA"] = []
+        PREMARKET_LAST_SNAPSHOT_TS["KOR"] = 0.0
+        PREMARKET_LAST_SNAPSHOT_TS["USA"] = 0.0
+        KOR_PREMARKET_LAST_REPORT_TS = 0.0
+        LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
+        LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
+        LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = ""
+        KOR_DIVERGENCE_HISTORY = []
+        KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
+        KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
+        KOR_DIVERGENCE_ACTIVE = ""
+        LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
+        LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
+        LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
 
-    # 한국장: 09:00 시작 직전 1회
-    if now_kst.weekday() < 5 and "0845" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
+    # --------------------------------------------------------------
+    # KOR: 09:00 시작 기준 60분 전부터 5분 간격 데이터 관찰
+    #      Telegram 리포트는 장 시작 30분 전부터 10분 간격
+    # --------------------------------------------------------------
+    if kor_trade_day and "0800" <= kst_time < "0900":
+        interval = int(LIVE_CONFIG.get("PREMARKET_SNAPSHOT_INTERVAL_SEC", 300) or 300)
+        if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
+            snap = collect_premarket_snapshot("KOR")
+            if snap:
+                # 08:30부터 10분 간격으로 일반 리포트. 08:50은 최종판단으로 대체.
+                if ("0830" <= kst_time < "0850" and
+                        now_ts - KOR_PREMARKET_LAST_REPORT_TS >= int(LIVE_CONFIG.get("KOR_PREMARKET_REPORT_INTERVAL_SEC", 600) or 600)):
+                    if send_premarket_interval_report("KOR", snap):
+                        KOR_PREMARKET_LAST_REPORT_TS = now_ts
+
+    # 서버가 08:30 이후 처음 실행되는 경우에도 즉시 리포트가 가능하도록 별도 체크
+    if (kor_trade_day and "0830" <= kst_time < "0850" and
+            PREMARKET_HISTORY.get("KOR") and
+            now_ts - KOR_PREMARKET_LAST_REPORT_TS >= int(LIVE_CONFIG.get("KOR_PREMARKET_REPORT_INTERVAL_SEC", 600) or 600)):
+        if send_premarket_interval_report("KOR", PREMARKET_HISTORY["KOR"][-1]):
+            KOR_PREMARKET_LAST_REPORT_TS = now_ts
+
+    # KOR 최종판단: 장 시작 10분 전부터 1회
+    if kor_trade_day and "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
         send_premarket_bias("KOR", stage="OPEN")
         KOR_NOTIFY_DONE = True
 
-    # 미국 정규장: 뉴욕 09:20~09:30 (DST면 KST 22:20, 표준시면 23:20)
-    if now_ny.weekday() < 5 and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
+    # --------------------------------------------------------------
+    # USA: NY 09:30 시작 기준 설정된 관찰시간(기본 120분)부터 10분 간격 관찰/리포트
+    #       - 데이터 스냅샷: 10분마다
+    #       - Telegram 장전 리포트: 10분마다
+    #       - Gemini 최종판단: NY 09:20~09:30에 1회
+    # --------------------------------------------------------------
+    usa_observe_minutes = int(
+        LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120
+    )
+    usa_open_dt = datetime.combine(
+        now_ny.date(),
+        dtime(hour=9, minute=30),
+        tzinfo=ZoneInfo("America/New_York"),
+    )
+    usa_premarket_start = (usa_open_dt - timedelta(minutes=usa_observe_minutes)).strftime("%H%M")
+
+    if usa_trade_day and usa_premarket_start <= ny_time < "0930":
+        interval = int(
+            LIVE_CONFIG.get("USA_PREMARKET_SNAPSHOT_INTERVAL_SEC", 600) or 600
+        )
+        if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
+            snap = collect_premarket_snapshot("USA")
+            # NY 09:20 회차는 일반 리포트를 생략하고
+            # 최신 스냅샷을 포함한 Gemini 최종판단 메시지로 대체한다.
+            if snap and not ("0920" <= ny_time < "0930"):
+                send_premarket_interval_report("USA", snap)
+
+    # USA 최종판단: NY 09:20~09:30 (DST면 KST 22:20~22:30)
+    # 10분 간격 장전 리포트의 마지막 회차를 Gemini 최종판단으로 대체한다.
+    if usa_trade_day and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
+        LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
+        LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
         send_premarket_bias("USA", stage="OPEN")
         USA_OPEN_NOTIFY_DONE = True
-
 
 
 def check_market_time():
@@ -7830,8 +8989,7 @@ def _execute_stop_loss_order(ticker, qty, bal_mode, max_daily_loss, current_ret=
             record_full_sell_pnl(ticker, ret_pct=current_ret, source="STOP")
             return True
         else:
-            fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}
-            fails[str(ticker).upper()] = time.time() + 30
+            fails = LIVE_CONFIG.get("_STOP_FAIL_UNTIL") or {}            fails[str(ticker).upper()] = time.time() + 30
             LIVE_CONFIG["_STOP_FAIL_UNTIL"] = fails
             log_to_all(COL_SUMM, f"❌ [STOP_LOSS_FAIL] {ticker} 손절 주문 실패 — 30초 후 재시도")
             return False
@@ -8503,6 +9661,54 @@ def telegram_command_thread():
         time.sleep(2)
 
 
+def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
+    """USA 장 시작 시 장전 Gemini/Quant 최종판단으로 당일 1회만 진입한다."""
+    mode = str(mode or "").upper().strip()
+    if mode != "USA":
+        return False
+
+    signal = str(LIVE_CONFIG.get("PREMARKET_FINAL_SIGNAL") or "NEUTRAL").upper()
+    if signal not in ("STRONG_BULLISH", "STRONG_BEARISH"):
+        return False
+    if bool(LIVE_CONFIG.get("PREMARKET_ENTRY_ATTEMPTED", False)):
+        return False
+
+    # 장전 판단은 같은 미국 세션에서만 사용한다.
+    session_date = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    if LIVE_CONFIG.get("PREMARKET_SESSION_DATE") != session_date:
+        return False
+
+    direction = "BULLISH" if "BULLISH" in signal else "BEARISH"
+    strength = "STRONG" if signal.startswith("STRONG_") else "NORMAL"
+    LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = True
+
+    log_to_file(
+        f"🚀 [PREMARKET 1SHOT] USA {signal} → {direction} 진입 | strength={strength}"
+    )
+    send_telegram_message(
+        f"🚀 [장전 1회 진입] USA\n"
+        f"• 장전판단: {signal}\n"
+        f"• 실행: {'SOXL' if direction == 'BULLISH' else 'SOXS'}\n"
+        f"• 장중 방향전환 매매 없이 보유"
+    )
+
+    try:
+        ok = execute_decision(
+            direction,
+            df=df,
+            quant_result={"TREND_DIRECTION": direction, "REASON": "장전 Gemini 1회 진입"},
+            initial_entry_signal=direction,
+            initial_entry_allowed=True,
+            ignore_open_quiet=True,
+        )
+        if not ok:
+            log_to_file("⚠️ [PREMARKET 1SHOT] 진입 실행 실패 → 당일 추가 자동진입 없음")
+        return bool(ok)
+    except Exception as e:
+        log_to_file(f"❌ [PREMARKET 1SHOT] 실행 예외 → 당일 추가 자동진입 없음: {e}")
+        return False
+
+
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     log_boot_to_sheet()
@@ -8611,6 +9817,13 @@ def data_thread():
                 time.sleep(10)
                 continue
 
+            # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
+            if mode == "KOR":
+                try:
+                    monitor_kor_futures_etf_divergence()
+                except Exception as div_e:
+                    log_to_file(f"⚠️ [KOR DIVERGENCE] 감시 예외: {type(div_e).__name__}: {div_e}")
+
             now = datetime.now()
             if mode == "KOR" and now.hour < 9:
                 log_event_keepalive("KOR_BEFORE_OPEN", f"🕘 [KOR 장전] now={now.strftime('%H:%M:%S')} | 09:00부터 슈퍼트렌드")
@@ -8626,6 +9839,15 @@ def data_thread():
                 log_to_file(f"⚠️ [DATA] {mode} {CURRENT_LEV} 분봉 부족 (n={n})")
                 time.sleep(5)
                 continue
+
+            # USA 장전 1회 전략: 09:20~09:30 NY Gemini 판단으로 장당 1회 진입 후 보유
+            if mode == "USA" and LIVE_CONFIG.get("PREMARKET_HOLD_ACTIVE", False):
+                _run_premarket_one_shot_entry(mode, df=df_lev)
+                # 장전 판단이 있으면 장중 Quant/AI 방향전환 매매를 하지 않는다.
+                # 단, check_market_time()이 루프 상단에서 마감 전 전량청산을 계속 처리한다.
+                if LIVE_CONFIG.get("PREMARKET_ENTRY_ATTEMPTED", False):
+                    time.sleep(10)
+                    continue
 
             # [핵심 수정 1] 이전 신호를 변수에 미리 백업
             prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
@@ -8766,8 +9988,7 @@ def data_thread():
 
                         # AI가 최종으로 선택한 방향을 실제 주문에 사용한다.
                         decision_signal = _ai_norm_direction(
-                            ai_final.get(
-                                "direction",
+                            ai_final.get(                                "direction",
                                 new_signal,
                             )
                         )
