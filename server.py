@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.3-AI_TRADE_JOURNAL
+# Version: 9.20.4-AI_TRADE_REVIEW
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.3"
+VERSION = "9.20.4"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -60,6 +60,8 @@ SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 DB_PATH = os.path.join(SYS_DIR, "trading_history.db")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
+AI_TRADE_REVIEW_PATH = os.path.join(SYS_DIR, "ai_trade_review.json")
+AI_TRADE_REVIEW_MAX = 100
 BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
@@ -331,7 +333,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.3-AI_TRADE_JOURNAL",
+    "AI_BRAIN_VERSION": "9.20.4-AI_TRADE_REVIEW",
     # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
     "AUTO_BUY_SPLIT_ENABLED": True,
     "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
@@ -340,6 +342,7 @@ LIVE_CONFIG = {
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_AI_BRAIN": 0,
     "GEMINI_CALL_PREMARKET": 0,
+    "GEMINI_CALL_POST_REVIEW": 0,
     "GEMINI_CALL_KOR": 0,
     "GEMINI_CALL_USA": 0,
     # 장전 1회 진입 전략
@@ -1054,6 +1057,393 @@ def get_trade_journal_context(market_type, limit=8):
         "recent_trades": compact,
     }
 
+
+
+
+# ==============================================================================
+# 3-2. AI Trade Review — 장마감 자동 복기
+# ==============================================================================
+def _ai_trade_review_default():
+    return {
+        "version": 1,
+        "updated_at": "",
+        "last_review": {},
+        "reviews": [],
+    }
+
+
+def _ai_trade_review_load():
+    """장마감 AI 복기 결과를 읽는다."""
+    try:
+        if not os.path.exists(AI_TRADE_REVIEW_PATH):
+            return _ai_trade_review_default()
+        with open(AI_TRADE_REVIEW_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return _ai_trade_review_default()
+        data.setdefault("version", 1)
+        data.setdefault("updated_at", "")
+        data.setdefault("last_review", {})
+        data.setdefault("reviews", [])
+        if not isinstance(data["last_review"], dict):
+            data["last_review"] = {}
+        if not isinstance(data["reviews"], list):
+            data["reviews"] = []
+        return data
+    except Exception as e:
+        log_to_file(f"⚠️ [AI REVIEW] 복기 파일 읽기 실패 → 빈 구조 사용: {e}")
+        return _ai_trade_review_default()
+
+
+def _ai_trade_review_save(data):
+    """복기 결과를 임시 파일에 저장한 후 원자적으로 교체한다."""
+    try:
+        os.makedirs(os.path.dirname(AI_TRADE_REVIEW_PATH), exist_ok=True)
+        data["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
+        temp_path = AI_TRADE_REVIEW_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(temp_path, AI_TRADE_REVIEW_PATH)
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [AI REVIEW] 복기 파일 저장 실패: {e}")
+        return False
+
+
+def _ai_trade_review_parse_iso(value):
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+        return dt
+    except Exception:
+        return None
+
+
+def get_ai_trade_review_context(market_type, limit=2):
+    """최근 장마감 복기를 AI 입력용으로 압축한다."""
+    market_type = str(market_type or "").upper().strip()
+    data = _ai_trade_review_load()
+    reviews = [
+        r for r in (data.get("reviews") or [])
+        if isinstance(r, dict)
+        and str(r.get("market", "")).upper() == market_type
+    ]
+    recent = reviews[-max(1, int(limit or 2)):]
+    compact = []
+
+    for r in recent:
+        compact.append({
+            "review_time": r.get("review_time", ""),
+            "trade_count": int(r.get("trade_count", 0) or 0),
+            "win_rate_pct": r.get("win_rate_pct"),
+            "avg_pnl_pct": r.get("avg_pnl_pct"),
+            "key_lesson": str(r.get("key_lesson", ""))[:220],
+            "successful_patterns": [
+                str(x)[:160] for x in (r.get("successful_patterns") or [])[:3]
+            ],
+            "failure_patterns": [
+                str(x)[:160] for x in (r.get("failure_patterns") or [])[:3]
+            ],
+            "timing_issues": [
+                str(x)[:160] for x in (r.get("timing_issues") or [])[:3]
+            ],
+            "recommendations": [
+                str(x)[:160] for x in (r.get("recommendations") or [])[:3]
+            ],
+        })
+
+    return {
+        "market": market_type,
+        "review_count": len(reviews),
+        "recent_reviews": compact,
+    }
+
+
+def _schedule_post_close_ai_review(mode, delay_sec=5.0):
+    """시장별 장마감 AI 복기를 1회 예약한다."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return False
+
+    scheduled = LIVE_CONFIG.get("_POST_CLOSE_REVIEW_SCHEDULED") or {}
+    if bool(scheduled.get(mode)):
+        return False
+
+    scheduled[mode] = True
+    LIVE_CONFIG["_POST_CLOSE_REVIEW_SCHEDULED"] = scheduled
+
+    def _runner():
+        try:
+            wait_sec = max(0.0, float(delay_sec or 0.0))
+            if wait_sec > 0:
+                time.sleep(wait_sec)
+            run_post_close_ai_review(mode)
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [AI REVIEW] {mode} 예약 복기 실행 예외: "
+                f"{type(e).__name__}: {e}"
+            )
+        finally:
+            current = LIVE_CONFIG.get("_POST_CLOSE_REVIEW_SCHEDULED") or {}
+            current[mode] = False
+            LIVE_CONFIG["_POST_CLOSE_REVIEW_SCHEDULED"] = current
+
+    threading.Thread(
+        target=_runner,
+        name=f"AIReview-{mode}",
+        daemon=True,
+    ).start()
+
+    log_to_file(
+        f"🧠 [AI REVIEW] {mode} 장마감 후 자동 복기 예약 "
+        f"(delay={float(delay_sec or 0):.1f}s)"
+    )
+    return True
+
+
+def run_post_close_ai_review(mode):
+    """
+    장마감 후 실제 완료거래를 Gemini가 복기한다.
+    복기 결과는 다음 장전 판단의 참고자료로만 사용한다.
+    """
+    market_type = str(mode or "").upper().strip()
+    if market_type not in ("KOR", "USA"):
+        return False
+
+    try:
+        journal = _trade_journal_load()
+        trades = [
+            t for t in (journal.get("trades") or [])
+            if isinstance(t, dict)
+            and str(t.get("mode", "")).upper() == market_type
+            and not bool(t.get("entry_missing", False))
+            and t.get("result") in ("WIN", "LOSS", "FLAT")
+            and t.get("realized_pnl_pct") is not None
+        ]
+
+        state = _ai_trade_review_load()
+        last_review = (state.get("last_review") or {}).get(market_type) or {}
+        last_review_time = _ai_trade_review_parse_iso(
+            last_review.get("last_exit_time", "")
+        )
+
+        if last_review_time is None:
+            pending = trades[-20:]
+        else:
+            pending = []
+            for trade in trades:
+                exit_dt = _ai_trade_review_parse_iso(trade.get("exit_time", ""))
+                if exit_dt is not None and exit_dt > last_review_time:
+                    pending.append(trade)
+
+        if not pending:
+            log_to_file(
+                f"ℹ️ [AI REVIEW] {market_type} 신규 완료거래 없음 → Gemini 복기 생략"
+            )
+            return False
+
+        pending = pending[-20:]
+        pnl_values = [float(t["realized_pnl_pct"]) for t in pending]
+        wins = sum(1 for t in pending if t.get("result") == "WIN")
+        losses = sum(1 for t in pending if t.get("result") == "LOSS")
+        flats = sum(1 for t in pending if t.get("result") == "FLAT")
+
+        trade_rows = []
+        for trade in pending:
+            ctx = trade.get("entry_context") or {}
+            trade_rows.append({
+                "entry_time": trade.get("entry_time", ""),
+                "exit_time": trade.get("exit_time", ""),
+                "ticker": trade.get("ticker", ""),
+                "entry_source": trade.get("entry_source", ""),
+                "entry_avg": trade.get("entry_avg_price"),
+                "exit_avg": trade.get("exit_avg_price"),
+                "pnl_pct": trade.get("realized_pnl_pct"),
+                "result": trade.get("result", ""),
+                "quant": ctx.get("quant_direction", "NEUTRAL"),
+                "ai": ctx.get("ai_direction", "NEUTRAL"),
+                "confidence": ctx.get("ai_confidence", 0),
+                "final": ctx.get("final_direction", "NEUTRAL"),
+                "reason": ctx.get("final_reason", ""),
+                "premarket": ctx.get("premarket_signal", ""),
+                "premarket_strength": ctx.get("premarket_strength", ""),
+            })
+
+        previous = get_ai_trade_review_context(market_type, limit=2)
+        avg_pnl = sum(pnl_values) / len(pnl_values) if pnl_values else None
+
+        prompt = f"""당신은 WaveEngine의 장마감 사후평가 AI다.
+
+목적:
+- 실제 완료거래를 냉정하게 복기한다.
+- 성공 패턴, 실패 패턴, 진입 타이밍 문제를 찾는다.
+- 다음 거래 판단에 참고할 교훈을 만든다.
+- 주문을 실행하거나 기존 안전장치를 우회하지 않는다.
+- 매매 파라미터를 자동으로 변경하라고 지시하지 않는다.
+
+규칙:
+1. 제공된 실제 거래 기록만 사용한다.
+2. 표본이 적으면 일반화하지 않는다.
+3. 과거 승패로 미래 수익을 보장하지 않는다.
+4. Quant 방향과 AI 방향, 진입 타이밍을 구분한다.
+5. 단순히 수익이면 좋은 전략, 손실이면 나쁜 전략이라고 단정하지 않는다.
+6. JSON 하나만 출력한다.
+
+시장={market_type}
+거래수={len(pending)}
+WIN={wins}, LOSS={losses}, FLAT={flats}
+평균손익={avg_pnl}
+
+최근 완료거래:
+{json.dumps(trade_rows, ensure_ascii=False, indent=2, default=str)}
+
+이전 복기:
+{json.dumps(previous, ensure_ascii=False, indent=2, default=str)}
+
+JSON:
+{{
+  "market": "{market_type}",
+  "trade_count": {len(pending)},
+  "win_rate_pct": null,
+  "avg_pnl_pct": null,
+  "successful_patterns": [],
+  "failure_patterns": [],
+  "timing_issues": [],
+  "recommendations": [],
+  "key_lesson": "한 줄 요약",
+  "confidence": 0
+}}
+"""
+
+        key_candidates = _gemini_key_candidates_for_market(market_type)
+        if not (GEMINI_ENABLED and key_candidates and _GENAI_OK and genai):
+            log_to_file(
+                f"⚠️ [AI REVIEW] {market_type} Gemini 사용 불가 → 복기 저장 생략"
+            )
+            return False
+
+        system_instruction = (
+            "당신은 자동매매 시스템의 사후검증 AI다. "
+            "실제 체결 기록만 분석하고 없는 사실은 추측하지 않는다. "
+            "과거 성과로 미래 수익을 보장하지 않는다. "
+            "반드시 JSON만 출력한다."
+        )
+
+        parsed = None
+        last_error = None
+
+        for model_name in GEMINI_MODEL_FALLBACKS:
+            for key_label, api_key in key_candidates:
+                try:
+                    gemini_call_no = _gemini_call_counter(
+                        "POST_REVIEW", market_type
+                    )
+                    log_to_file(
+                        f"🧠 [AI REVIEW] {market_type} 호출 "
+                        f"CALL=#{gemini_call_no} KEY={key_label} MODEL={model_name}"
+                    )
+                    client = genai.Client(api_key=api_key)
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=genai_types.GenerateContentConfig(
+                            system_instruction=system_instruction,
+                            max_output_tokens=1600,
+                            response_mime_type="application/json",
+                        ),
+                    )
+                    raw = getattr(response, "text", "") or ""
+                    parsed = _ai_extract_json(raw)
+                    if isinstance(parsed, dict):
+                        break
+                except Exception as e:
+                    last_error = e
+                    log_to_file(
+                        f"⚠️ [AI REVIEW] {market_type} 실패 "
+                        f"KEY={key_label} MODEL={model_name}: "
+                        f"{type(e).__name__}: {e}"
+                    )
+
+            if isinstance(parsed, dict):
+                break
+
+        if not isinstance(parsed, dict):
+            log_to_file(
+                f"❌ [AI REVIEW] {market_type} 전체 호출 실패: {last_error}"
+            )
+            return False
+
+        review = {
+            "review_time": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+            "market": market_type,
+            "trade_count": len(pending),
+            "win_rate_pct": (
+                (wins / (wins + losses)) * 100.0
+                if (wins + losses) > 0 else None
+            ),
+            "avg_pnl_pct": avg_pnl,
+            "successful_patterns": [
+                str(x)[:220] for x in (parsed.get("successful_patterns") or [])[:5]
+            ],
+            "failure_patterns": [
+                str(x)[:220] for x in (parsed.get("failure_patterns") or [])[:5]
+            ],
+            "timing_issues": [
+                str(x)[:220] for x in (parsed.get("timing_issues") or [])[:5]
+            ],
+            "recommendations": [
+                str(x)[:220] for x in (parsed.get("recommendations") or [])[:5]
+            ],
+            "key_lesson": str(parsed.get("key_lesson", "") or "")[:300],
+            "confidence": max(
+                0,
+                min(100, int(_ai_num(parsed.get("confidence", 0), 0))),
+            ),
+            "source_trade_ids": [
+                str(t.get("id", "")) for t in pending if t.get("id")
+            ],
+            "last_exit_time": pending[-1].get("exit_time", ""),
+        }
+
+        reviews = state.setdefault("reviews", [])
+        reviews.append(review)
+        if len(reviews) > AI_TRADE_REVIEW_MAX:
+            del reviews[:-AI_TRADE_REVIEW_MAX]
+
+        state.setdefault("last_review", {})[market_type] = {
+            "review_time": review["review_time"],
+            "last_exit_time": review["last_exit_time"],
+            "trade_count": review["trade_count"],
+        }
+
+        _ai_trade_review_save(state)
+
+        winrate_text = (
+            f"{review['win_rate_pct']:.1f}%"
+            if review["win_rate_pct"] is not None
+            else "N/A"
+        )
+        avg_text = (
+            f"{review['avg_pnl_pct']:+.2f}%"
+            if review["avg_pnl_pct"] is not None
+            else "N/A"
+        )
+
+        log_to_file(
+            f"✅ [AI REVIEW] {market_type} 복기 완료 "
+            f"trades={review['trade_count']} "
+            f"winrate={winrate_text} avg_pnl={avg_text}"
+        )
+
+        send_telegram_message(
+            f"🧠 [장마감 AI 복기] {market_type}\n"
+            f"• 거래 {review['trade_count']}건 | 승률 {winrate_text} | 평균손익 {avg_text}\n"
+            f"• 핵심교훈: {review['key_lesson'] or '없음'}\n"
+            f"• 성공패턴: {' / '.join(review['successful_patterns'][:2]) or '없음'}\n"
+            f"• 실패패턴: {' / '.join(review['failure_patterns'][:2]) or '없음'}"
+        )
+        return True
 
 
 def reset_daily_variables():
@@ -5749,6 +6139,15 @@ def close_all_positions_at_market_close():
     finally:
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
         BALANCE_REFRESH_REQUESTED = True
+        # 장마감 후 시장별 1회 AI 복기.
+        # USA는 정규장 종료 직후, KOR는 동시호가 체결 확정 이후 실행한다.
+        try:
+            review_delay = 5.0 if mode == "KOR" else 70.0
+            _schedule_post_close_ai_review(mode, delay_sec=review_delay)
+        except Exception as review_e:
+            log_to_file(
+                f"⚠️ [AI REVIEW] {mode} 장마감 복기 예약 실패: {review_e}"
+            )
 def stop_loss_thread():
     """손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드
 
@@ -7203,6 +7602,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "같은 패턴의 과거 승패는 현재 진입을 직접 결정하지 않는다. "
         "현재 시장 데이터가 항상 우선한다.\n"
         f"최근 실제 거래 저널:\n{json.dumps(journal_context, ensure_ascii=False, indent=2, default=str)}\n\n"
+         f"최근 장마감 AI 복기:\n{json.dumps(get_ai_trade_review_context(market_type, limit=2), ensure_ascii=False, indent=2, default=str)}\n\n"
         "중립은 데이터가 부족하거나 최신 데이터 기준 상승·하락 근거가 "
         "실질적으로 비슷할 때만 사용한다.\n"
         "내부 계산과정은 출력하지 말고 최종 JSON만 출력한다."
@@ -7304,7 +7704,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 # AI 실패 시 기존 Quant fallback을 유지한다.
 # ==============================================================================
 
-AI_BRAIN_VERSION = "9.20.3-AI_TRADE_JOURNAL"
+AI_BRAIN_VERSION = "9.20.4-AI_TRADE_REVIEW"
 
 
 def _ai_norm_direction(value):
@@ -7769,6 +8169,7 @@ def build_ai_market_snapshot(df, market_type, quant_result):
 
     # 과거 실제 체결 결과를 AI가 참고할 수 있도록 최근 저널을 함께 제공한다.
     snapshot["trade_journal"] = get_trade_journal_context(market_type, limit=8)
+    snapshot["trade_review"] = get_ai_trade_review_context(market_type, limit=2)
 
     candidate = snapshot["quant_direction"]
     quality = calculate_entry_quality(snapshot, candidate, market_type)
@@ -7819,6 +8220,7 @@ trade_journal 해석:
 - 최근 실제 완료거래의 승패와 손익은 과거 참고자료다.
 - 현재 시장 데이터와 충돌하면 현재 데이터를 우선한다.
 - journal의 PNL_UNAVAILABLE/EXIT_ONLY는 성과 통계에 포함하지 않는다.
+- 최근 trade_review는 이전 장의 사후평가 요약이며 현재 시장 데이터보다 우선하지 않는다.
 
 JSON 형식:
 {{
@@ -7846,6 +8248,8 @@ def _gemini_call_counter(kind, market_type):
             key = "GEMINI_CALL_AI_BRAIN"
         elif kind == "PREMARKET":
             key = "GEMINI_CALL_PREMARKET"
+        elif kind == "POST_REVIEW":
+            key = "GEMINI_CALL_POST_REVIEW"
         else:
             key = None
 
