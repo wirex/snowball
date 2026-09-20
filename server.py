@@ -7809,8 +7809,8 @@ def build_ai_brain_prompt(snapshot):
 8. 과거 trade_journal은 보조 참고자료일 뿐이며 미래 결과를 보장하지 않는다. 현재 시장 데이터와 실제 체결 기록을 우선한다.
 9. 과거 거래에서 같은 패턴이 반복되었는지 확인하되, 과거 승패만으로 현재 ENTRY를 결정하지 않는다.
 10. FINAL 판단은 다음 action 중 하나다: ENTRY / WAIT / REVERSE / EXIT.
-9. 데이터가 부족하면 WAIT를 사용한다.
-10. 반드시 JSON 하나만 출력한다.
+11. 데이터가 부족하면 WAIT를 사용한다.
+12. 반드시 JSON 하나만 출력한다.
 
 현재 입력:
 {json.dumps(snapshot, ensure_ascii=False, indent=2, default=str)}
