@@ -136,6 +136,10 @@ KIS_LAST_REQUEST_TS = 0.0
 
 # 락
 KIS_API_LOCK = threading.Lock()
+KIS_TOKEN_LOCK = threading.Lock()
+KIS_TOKEN_RETRY_AFTER = 0.0
+KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
+KIS_TOKEN_COOLDOWN_SEC = 60.0
 ORDER_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
 MARKET_CLOSE_LOCK = threading.Lock()
@@ -429,6 +433,24 @@ SHEET_LOG_DEDUP = {}
 SHEET_LOG_DEDUP_TTL_SEC = 60.0
 SHEET_LOG_DEDUP_LOCK = threading.Lock()
 SHEET_LOG_INSERT_LOCK = threading.Lock()
+
+# Google Sheets API 429 보호
+SHEET_QUOTA_COOLDOWN_SEC = 65.0
+SHEET_QUOTA_BLOCK_UNTIL = 0.0
+SHEET_QUOTA_LAST_LOG_TS = 0.0
+SHEET_QUOTA_LOCK = threading.Lock()
+
+def _sheet_quota_is_blocked():
+    return time.time() < float(SHEET_QUOTA_BLOCK_UNTIL or 0.0)
+
+def _sheet_quota_mark_blocked(reason="429"):
+    global SHEET_QUOTA_BLOCK_UNTIL, SHEET_QUOTA_LAST_LOG_TS
+    now = time.time()
+    with SHEET_QUOTA_LOCK:
+        SHEET_QUOTA_BLOCK_UNTIL = now + SHEET_QUOTA_COOLDOWN_SEC
+        if now - SHEET_QUOTA_LAST_LOG_TS >= 10:
+            log_to_file(f"⏸️ [SHEETS QUOTA] {reason} → Google Sheets 요청 {int(SHEET_QUOTA_COOLDOWN_SEC)}초 보호대기")
+            SHEET_QUOTA_LAST_LOG_TS = now
 
 
 # ==============================================================================
@@ -1675,12 +1697,17 @@ def get_gspread_client():
 
 def sheet_get_records(ws):
     """헤더 빈칸/중복이 있어도 get_all_records 예외 없이 읽는다."""
+    if _sheet_quota_is_blocked():
+        return []
     try:
         values = ws.get_all_values(value_render_option="UNFORMATTED_VALUE")
     except TypeError:
         values = ws.get_all_values()
     except Exception as e:
-        log_to_file(f"⚠️ [SHEET] 시트 읽기 실패: {e}")
+        if "429" in str(e) or "Quota exceeded" in str(e):
+            _sheet_quota_mark_blocked("READ 429")
+        else:
+            log_to_file(f"⚠️ [SHEET] 시트 읽기 실패: {e}")
         return []
     if not values:
         return []
@@ -1719,6 +1746,9 @@ def sync_sheet_settings():
     socket.setdefaulttimeout(3.0)
 
     try:
+        if _sheet_quota_is_blocked():
+            return
+
         client = get_gspread_client()
         if not client:
             return
@@ -1925,6 +1955,11 @@ def sync_sheet_settings():
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
 
+    except Exception as e:
+        if "429" in str(e) or "Quota exceeded" in str(e):
+            _sheet_quota_mark_blocked("SETTING 429")
+        else:
+            log_to_file(f"⚠️ [SETTING] 시트 설정 동기화 실패: {e}")
     finally:
         socket.setdefaulttimeout(default_timeout)
 
@@ -1998,6 +2033,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     def _worker(time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl):
         inserted = False
         try:
+            if _sheet_quota_is_blocked():
+                return
+
             client = get_gspread_client()
             if not client:
                 return
@@ -2046,7 +2084,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 inserted = True
 
         except Exception as err:
-            log_to_file(f"❌ [TRADING_SHEET] TRADING 탭 저장 에러: {err}")
+            if "429" in str(err) or "Quota exceeded" in str(err):
+                _sheet_quota_mark_blocked("WRITE 429")
+            else:
+                log_to_file(f"❌ [TRADING_SHEET] TRADING 탭 저장 에러: {err}")
         finally:
             # Google Sheet 기록 자체가 실패했다면 dedup 예약을 해제하여
             # 다음 호출에서 정상적으로 재시도할 수 있게 합니다.
@@ -2134,29 +2175,54 @@ def kis_request(method, url, **kwargs):
 
 def get_access_token():
     global ACCESS_TOKEN, TOKEN_EXPIRE_TIME
+    global KIS_TOKEN_RETRY_AFTER, KIS_TOKEN_LAST_FAIL_LOG_TS
 
-    if ACCESS_TOKEN and time.time() < TOKEN_EXPIRE_TIME - 600:
+    now = time.time()
+    if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
         return ACCESS_TOKEN
+    if now < KIS_TOKEN_RETRY_AFTER:
+        return None
 
-    url = f"{CONFIG.get('URL_BASE')}/oauth2/tokenP"
-    body = {
-        "grant_type": "client_credentials",
-        "appkey": CONFIG.get("APP_KEY"),
-        "appsecret": CONFIG.get("APP_SECRET"),
-    }
-
-    try:
-        res = kis_request("POST", url, json=body, timeout=5)
-        if res.status_code == 200 and res.text.strip():
-            res_json = res.json()
-            ACCESS_TOKEN = res_json["access_token"]
-            TOKEN_EXPIRE_TIME = time.time() + int(res_json.get("expires_in", 86400))
-            log_to_file("🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료")
+    with KIS_TOKEN_LOCK:
+        now = time.time()
+        if ACCESS_TOKEN and now < TOKEN_EXPIRE_TIME - 600:
             return ACCESS_TOKEN
-    except Exception as e:
-        log_to_file(f"❌ [AUTH] 토큰 발급 예외 발생: {e}")
-    return None
+        if now < KIS_TOKEN_RETRY_AFTER:
+            return None
 
+        url = f"{CONFIG.get('URL_BASE')}/oauth2/tokenP"
+        body = {
+            "grant_type": "client_credentials",
+            "appkey": CONFIG.get("APP_KEY"),
+            "appsecret": CONFIG.get("APP_SECRET"),
+        }
+
+        try:
+            res = kis_request("POST", url, json=body, timeout=5)
+            if res.status_code == 200 and res.text.strip():
+                res_json = res.json()
+                ACCESS_TOKEN = res_json["access_token"]
+                TOKEN_EXPIRE_TIME = time.time() + int(res_json.get("expires_in", 86400))
+                KIS_TOKEN_RETRY_AFTER = 0.0
+                log_to_file("🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료")
+                return ACCESS_TOKEN
+
+            KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
+            if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
+                log_to_file(
+                    f"⚠️ [AUTH] 토큰 발급 실패 status={res.status_code} "
+                    f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
+                )
+                KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
+        except Exception as e:
+            KIS_TOKEN_RETRY_AFTER = time.time() + KIS_TOKEN_COOLDOWN_SEC
+            if time.time() - KIS_TOKEN_LAST_FAIL_LOG_TS >= 10:
+                log_to_file(
+                    f"❌ [AUTH] 토큰 발급 예외: {type(e).__name__}: {e} "
+                    f"→ {int(KIS_TOKEN_COOLDOWN_SEC)}초 후 재시도"
+                )
+                KIS_TOKEN_LAST_FAIL_LOG_TS = time.time()
+        return None
 
 def build_headers(tr_id):
     tok = get_access_token()
