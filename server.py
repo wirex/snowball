@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.05-PREMARKET-REFERENCE-FIX
+# Version: 9.21.06-PREMARKET-SYMBOL-REFERENCE-FIX
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.05"
+VERSION = "9.21.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -7347,6 +7347,7 @@ def fetch_yahoo_last_change(
     interval="1m",
     range_="5d",
     include_prepost=True,
+    reference_mode="auto",
 ):
     """
     Yahoo 1분봉(프리/애프터 포함).
@@ -7464,13 +7465,59 @@ def fetch_yahoo_last_change(
         LIVE_CONFIG[f"_PREMARKET_RTH_{symbol}"] = pct_rth
         LIVE_CONFIG[f"_PREMARKET_COMBO_{symbol}"] = pct_combo
 
-        # ★ 9.21.05: 기본 장전 등락률 기준은 가장 최근 정규장 종가
-        # combo(prev_rth)는 명시적으로 요청된 경우에만 사용한다.
+        # ★ 9.21.06: 상품 종류별 기준가격을 분리한다.
+        #
+        # 주식/ETF:
+        #   현재 장전·애프터 가격 vs 가장 최근 미국 정규장 종가
+        #
+        # 선물/지수(NQ=F, CL=F, GC=F, ^VIX, ^TNX 등):
+        #   현재값 vs Yahoo의 이전 세션 기준값(chartPreviousClose/previousClose)
+        #   → 09:30~16:00 주식 RTH를 억지로 기준으로 삼지 않는다.
+        #
+        # 명시적으로 "combo"를 요청한 기존 호출은 호환성을 유지한다.
+        mode = str(reference_mode or LIVE_CONFIG.get("_PREMARKET_REF") or "auto").strip().lower()
+        futures_or_index = (
+            symbol.endswith("=F")
+            or symbol in {"^VIX", "^TNX", "^GSPC", "^NDX", "^DJI", "^RUT"}
+        )
+
         reference_price = last_rth
         pct = pct_ah
-        if str(LIVE_CONFIG.get("_PREMARKET_REF") or "last_rth") == "combo":
+
+        if mode == "combo":
             reference_price = prev_rth or last_rth
             pct = pct_combo if pct_combo is not None else pct_ah
+
+        elif mode in ("futures", "index") or (mode == "auto" and futures_or_index):
+            # Yahoo의 이전 세션 기준값을 우선 사용.
+            # futures/index는 주식 RTH(09:30~16:00 ET)가 기준이 아니므로
+            # last_rth를 사용하면 장전 등락률이 왜곡될 수 있다.
+            ref_candidates = (
+                "chartPreviousClose",
+                "previousClose",
+            )
+            futures_ref = None
+            for key in ref_candidates:
+                value = meta.get(key)
+                try:
+                    value = float(value)
+                except Exception:
+                    continue
+                if value > 0:
+                    futures_ref = value
+                    break
+
+            if futures_ref is not None:
+                reference_price = futures_ref
+                pct = (latest_price / futures_ref - 1.0) * 100.0
+            else:
+                # 메타 기준값이 없으면 기존 정규장 기준으로 안전하게 fallback.
+                reference_price = last_rth
+                pct = pct_ah
+
+        elif mode in ("last_rth", "latest_session", "stock", "etf"):
+            reference_price = last_rth
+            pct = pct_ah
 
         if reference_price is None or reference_price <= 0 or pct is None:
             return latest_price, None, None, latest_ts
@@ -9731,7 +9778,11 @@ def collect_premarket_snapshot(market):
         ]
         for symbol, label in symbols:
             try:
-                price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+                ref_mode = "futures" if symbol == "NQ=F" else ("index" if symbol in ("^VIX", "^TNX") else "last_rth")
+                price, ref, pct, ts = fetch_yahoo_last_change(
+                    symbol,
+                    reference_mode=ref_mode,
+                )
                 if pct is not None:
                     snapshot["data"][label] = {
                         "price": float(price) if price is not None else None,
@@ -9762,7 +9813,11 @@ def collect_premarket_snapshot(market):
         ]
         for symbol, label in symbols:
             try:
-                price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+                ref_mode = "index" if symbol in ("^VIX", "^TNX") else "last_rth"
+                price, ref, pct, ts = fetch_yahoo_last_change(
+                    symbol,
+                    reference_mode=ref_mode,
+                )
                 if pct is None:
                     pct = fetch_yahoo_daily_change(symbol)
                 if pct is not None:
@@ -10292,7 +10347,6 @@ def send_premarket_bias(market, stage="OPEN"):
 
         name = "KOSPI200"
         when = "국장 09:00 직전"
-        LIVE_CONFIG["_PREMARKET_REF"] = "latest_session"
 
         peer_symbols = {
             "MU": "마이크론",
@@ -10314,7 +10368,11 @@ def send_premarket_bias(market, stage="OPEN"):
         latest_session_label = {}
 
         for symbol, label in peer_symbols.items():
-            price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+            ref_mode = "index" if symbol in ("^VIX", "^TNX") else "last_rth"
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode=ref_mode,
+            )
 
             if pct is None:
                 pct = fetch_yahoo_daily_change(symbol)
@@ -10495,7 +10553,6 @@ def send_premarket_bias(market, stage="OPEN"):
     # ==============================================================
     else:
 
-        LIVE_CONFIG["_PREMARKET_REF"] = "last_rth"
         name = "SOXL"
 
         if str(stage).upper() == "MANUAL":
@@ -10526,7 +10583,11 @@ def send_premarket_bias(market, stage="OPEN"):
         extra_lines = []
 
         for symbol, label in usa_symbols:
-            price, ref, pct, ts = fetch_yahoo_last_change(symbol)
+            ref_mode = "futures" if symbol.endswith("=F") else ("index" if symbol in ("^VIX", "^TNX") else "last_rth")
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode=ref_mode,
+            )
             if pct is None:
                 continue
 
