@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.11"
+VERSION = "9.21.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8817,6 +8817,7 @@ def _ai_default_result(quant_direction="NEUTRAL", reason="AI 미실행"):
         "event_risk": False,
         "reason": reason,
         "raw": "",
+        "partial_json": False,
         "version": AI_BRAIN_VERSION,
     }
 
@@ -9438,29 +9439,107 @@ def call_ai_brain_gemini(prompt, market_type):
                     contents=prompt,
                     config=genai_types.GenerateContentConfig(
                         system_instruction=system_instruction,
-                        max_output_tokens=1024,
+                        max_output_tokens=2048,
                         response_mime_type="application/json",
                     ),
                 )
 
                 raw = getattr(response, "text", "") or ""
 
+                # Gemini가 JSON을 생성하다 중간에서 멈추는 경우가 있어
+                # finish_reason을 함께 기록한다.
+                try:
+                    candidates = getattr(response, "candidates", None) or []
+                    finish_reason = (
+                        getattr(candidates[0], "finish_reason", None)
+                        if candidates
+                        else None
+                    )
+                except Exception:
+                    finish_reason = None
+
                 log_to_file(
-                    f"🧾 [AI BRAIN] {market_type} RAW={raw[:500]}"
+                    f"🧾 [AI BRAIN] {market_type} RAW={raw[:500]} "
+                    f"| FINISH={finish_reason}"
                 )
 
                 parsed = _ai_extract_json(raw)
 
-                if isinstance(parsed, dict):
+                if isinstance(parsed, dict) and not parsed.get("_partial_json"):
                     parsed["_raw"] = raw
                     return parsed
 
-                # _ai_extract_json()이 부분 응답의 핵심 필드를 복구한다.
-                # 과거처럼 임의 confidence=50을 넣어 AI 중립으로 오인시키지 않는다.
-                partial = _ai_extract_json(raw)
+                # ------------------------------------------------------
+                # 9.21.12: 부분 JSON이면 '짧은 응답 재시도'를 1회 한다.
+                #
+                # 기존에는 잘린 JSON을 그대로 복구해서 끝냈기 때문에
+                # direction/confidence/risk는 살지만 reason이 잘린 상태가
+                # 반복되었다. 이번에는 Gemini에게 7개 필드만 아주 짧게
+                # 다시 요청하고, 성공하면 완전한 JSON을 사용한다.
+                # ------------------------------------------------------
+                partial = parsed if isinstance(parsed, dict) else None
+
+                compact_prompt = (
+                    "다음 시장 판단을 반드시 완전한 JSON 하나로만 다시 출력하라. "
+                    "설명, 마크다운, 줄바꿈 설명 금지. "
+                    "reason은 40자 이내 한 문장으로 매우 짧게 작성하라. "
+                    "반드시 모든 필드를 닫아라. "
+                    "direction은 BULLISH/BEARISH/NEUTRAL 중 하나, "
+                    "action은 ENTRY/WAIT/REVERSE/EXIT 중 하나, "
+                    "confidence는 0~100 정수, "
+                    "risk는 LOW/MEDIUM/HIGH, "
+                    "regime은 TRENDING_UP/TRENDING_DOWN/SIDEWAYS/BREAKOUT/"
+                    "BREAKDOWN/REVERSAL/PANIC/EVENT_RISK 중 하나, "
+                    "quant_agreement와 event_risk는 true/false다.\n\n"
+                    + "원래 판단 데이터:\n"
+                    + prompt[:12000]
+                )
+
+                try:
+                    retry_response = client.models.generate_content(
+                        model=model_name,
+                        contents=compact_prompt,
+                        config=genai_types.GenerateContentConfig(
+                            system_instruction=(
+                                "유효한 JSON만 출력한다. "
+                                "reason은 반드시 40자 이내로 한다. "
+                                "JSON을 절대로 중간에 끊지 않는다."
+                            ),
+                            max_output_tokens=512,
+                            response_mime_type="application/json",
+                        ),
+                    )
+                    retry_raw = getattr(retry_response, "text", "") or ""
+                    retry_parsed = _ai_extract_json(retry_raw)
+
+                    log_to_file(
+                        f"🔁 [AI BRAIN RETRY] {market_type} "
+                        f"RAW={retry_raw[:500]}"
+                    )
+
+                    if isinstance(retry_parsed, dict) and not retry_parsed.get(
+                        "_partial_json"
+                    ):
+                        retry_parsed["_raw"] = retry_raw
+                        retry_parsed["_retry"] = True
+                        return retry_parsed
+
+                    # 재시도도 잘렸다면 최초 partial을 사용한다.
+                    if partial is None and isinstance(retry_parsed, dict):
+                        retry_parsed["_raw"] = retry_raw
+                        retry_parsed["_partial_json"] = True
+                        retry_parsed["_retry"] = True
+                        return retry_parsed
+
+                except Exception as retry_e:
+                    log_to_file(
+                        f"⚠️ [AI BRAIN RETRY] {market_type} 실패: "
+                        f"{type(retry_e).__name__}: {retry_e}"
+                    )
+
                 if isinstance(partial, dict):
-                    partial['_raw'] = raw
-                    partial['_partial_json'] = True
+                    partial["_raw"] = raw
+                    partial["_partial_json"] = True
                     return partial
 
 
