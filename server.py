@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.18"
+VERSION = "9.21.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3076,6 +3076,50 @@ def save_engine_state():
         log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
 
 
+def _load_last_ai_direction_from_sheet(mode: str) -> str:
+    """상태 파일에 AI 방향이 없을 때 TRADING 시트의 최근 유효 Gemini 방향을 복구한다."""
+    try:
+        mode = str(mode or "").upper().strip()
+        if mode not in ("KOR", "USA"):
+            return "NEUTRAL"
+        client = get_gspread_client()
+        if not client:
+            return "NEUTRAL"
+        sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
+        rows = sheet.get_all_values()
+        if not rows or len(rows) < 2:
+            return "NEUTRAL"
+        today = _session_date(mode)
+        # 최신 행부터 확인. D열의 BULLISH/BEARISH만 AI의 실제 판단으로 인정한다.
+        for row in rows[1:80]:
+            if len(row) < 4:
+                continue
+            direction = _ai_norm_direction(row[3])
+            if direction not in ("BULLISH", "BEARISH"):
+                continue
+            stamp = str(row[0] or "").strip()
+            if stamp:
+                try:
+                    dt = datetime.strptime(stamp[:19], "%Y-%m-%d %H:%M:%S").replace(
+                        tzinfo=ZoneInfo("Asia/Seoul")
+                    )
+                    row_session = (
+                        dt.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+                        if mode == "USA" else dt.strftime("%Y-%m-%d")
+                    )
+                    if row_session != today:
+                        continue
+                except Exception:
+                    continue
+            log_to_file(
+                f"🔄 [AI STATE] {mode} Sheet D열에서 마지막 Gemini 방향 복구 → {direction}"
+            )
+            return direction
+    except Exception as e:
+        log_to_file(f"⚠️ [AI STATE] Sheet 복구 실패: {e}")
+    return "NEUTRAL"
+
+
 def apply_saved_engine_state(current_mode: str) -> str:
     """같은 거래일의 해당 시장 상태만 복원하고, 다른 시장 상태는 절대 건드리지 않는다."""
     mode = str(current_mode or "").upper().strip()
@@ -3145,13 +3189,21 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
 
-        # Gemini 최종 방향도 같은 시장/같은 거래일이면 함께 복원한다.
+        # Gemini 최종 방향은 상태 파일을 1순위로 복원한다.
+        # 구버전 상태 파일처럼 AI 방향이 없거나 NEUTRAL이면
+        # 같은 거래일의 TRADING D열에서 마지막 유효 Gemini 방향을 보조 복구한다.
         saved_ai_direction = _ai_norm_direction(
             saved.get(
                 "AI_TREND_DIRECTION",
                 saved.get("AI_FINAL_DIRECTION", "NEUTRAL"),
             )
         )
+        ai_recovered_from = "STATE"
+        if saved_ai_direction not in ("BULLISH", "BEARISH"):
+            sheet_ai_direction = _load_last_ai_direction_from_sheet(mode)
+            if sheet_ai_direction in ("BULLISH", "BEARISH"):
+                saved_ai_direction = sheet_ai_direction
+                ai_recovered_from = "SHEET_D"
         LIVE_CONFIG["AI_TREND_DIRECTION"] = saved_ai_direction
         LIVE_CONFIG["AI_FINAL_DIRECTION"] = saved_ai_direction
 
