@@ -8975,7 +8975,7 @@ def _set_ai_final_direction(direction):
     """Gemini 최종 판단을 표시용 AI 상태값에 동시에 기록한다."""
     d = _ai_norm_direction(direction)
     LIVE_CONFIG["AI_TREND_DIRECTION"] = d
-    _set_ai_final_direction(d)
+    LIVE_CONFIG["AI_FINAL_DIRECTION"] = d
     return d
 
 
