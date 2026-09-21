@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.08-PREMARKET-REFERENCE-CLEANUP
+# Version: 9.21.09-USA-EQUITY-CASH-FALLBACK
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.08"
+VERSION = "9.21.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2555,6 +2555,28 @@ def account_balance(mode=None, force=False):
             if not ok_any:
                 log_to_file(f"⚠️ [USA] 잔고조회 실패: {last_error}")
                 return _get_cached()
+
+            # ★ 9.21.09: 해외잔고 output2의 평가금액 필드가 0/누락되는 경우가 있다.
+            # 보유종목이 없으면 USD 현금 자체가 계좌 총 평가금액이다.
+            # 보유종목이 있으면 현금 + 보유종목 현재가×수량으로 최소 평가금액을 복원한다.
+            if total_eval <= 0:
+                holdings_market_value = 0.0
+                for _ticker, _item in holdings.items():
+                    try:
+                        _qty = float(_item.get("qty", 0) or 0)
+                        _px = float(_item.get("current_price", 0) or 0)
+                        if _qty > 0 and _px > 0:
+                            holdings_market_value += _qty * _px
+                    except Exception:
+                        continue
+
+                if cash > 0 or holdings_market_value > 0:
+                    total_eval = round(float(cash) + holdings_market_value, 2)
+                    log_to_file(
+                        f"🔧 [EQUITY] USA KIS 평가금액 필드 보정: "
+                        f"cash={cash:,.2f} + holdings={holdings_market_value:,.2f}"
+                        f" → total={total_eval:,.2f}"
+                    )
 
             # 통합증거금: 달러 예수금 부족 시 원화 환산
             if cash <= 0 and LIVE_CONFIG.get("INTEGRATED_MARGIN", True):
