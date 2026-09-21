@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.12"
+VERSION = "9.21.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12820,10 +12820,12 @@ def data_thread():
                         )
 
                         obs_msg = (
-                            f"📌 [매매신호] "
+                            f"📌 [Quant 신호] "
                             f"{prev_signal} → {new_signal}\n"
-                            f"🚨 [Quant 신호 의미] {quant_action_text}\n"
-                            f"🎯 [AI 최종 의미] {final_action_text}\n"
+                            f"🚨 [Quant 후보 의미] {quant_action_text}\n"
+                            f"🎯 [AI 최종 방향] {decision_signal}\n"
+                            f"⏸️ [최종 매매] "
+                            f"{'매수/레버리지 진입 허용' if decision_signal == 'BULLISH' and ai_final.get('entry_allowed', False) else '매도/인버스 진입 허용' if decision_signal == 'BEARISH' and ai_final.get('entry_allowed', False) else 'WAIT / 신규매매 보류'}\n"
                             f"• 시장: {mode} | {reason}\n"
                             f"{ai_msg}\n"
                             f"• 수동 참고: {manual_hint}"
@@ -12966,11 +12968,13 @@ def data_thread():
                         )
 
                         obs_msg = (
-                            f"📌 [매매신호] "
+                            f"📌 [Quant 신호] "
                             f"{prev_signal} → {new_signal}\n"
-                            f"🚨 [신호 의미] {action_text}\n"
+                            f"🚨 [Quant 후보 의미] {action_text}\n"
+                            f"🎯 [AI 최종 방향] 확인불가\n"
+                            f"⏸️ [최종 매매] WAIT / 신규매매 보류\n"
                             f"• 시장: {mode} | {reason}\n"
-                            f"• 🧠 AI 오류 → 기존 Quant 판단 유지\n"
+                            f"• 🧠 AI 오류 → 자동매매 보류\n"
                             f"• 수동 참고: {manual_hint}"
                         )
 
