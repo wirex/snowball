@@ -11720,10 +11720,10 @@ def log_mode_keepalive(mode, raw_mode=None):
     if now_ts - last_ts < MODE_KEEPALIVE_LOG_INTERVAL_SEC:
         return
     _LAST_MODE_KEEPALIVE_LOG[key] = now_ts
-    if raw_mode is None:
-        log_to_file(f"ℹ️ [MODE] 유지: {mode}")
-    else:
-        log_to_file(f"ℹ️ [MODE] 유지: {mode} (MarketType={raw_mode})")
+    # AUTO는 시트의 원시 설정값일 뿐, 실제 적용 시장을 표시할 때는
+    # 절대로 AUTO를 노출하지 않는다.
+    display_mode = str(mode or "NONE").upper()
+    log_to_file(f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})")
 
 
 def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC):
@@ -11803,7 +11803,7 @@ def update_hybrid_market_mode():
                 sync_resolved_engine_display("NONE")
                 msg = (
                     f"☕ [MODE] {old_mode} → "
-                    f"NONE (거래시장 없음 | MarketType={raw_mode})"
+                    f"NONE (거래시장 없음 | MarketType=NONE)"
                 )
 
                 log_to_file(msg)
