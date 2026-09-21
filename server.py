@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.12-SIGNAL-CONFIRM-2
+# Version: 9.21.01-SIGNAL-CONFIRM-2
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.12"
+VERSION = "9.21.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
