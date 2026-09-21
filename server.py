@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.10"
+VERSION = "9.21.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1646,8 +1646,11 @@ def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SEL
     return bool(equity.get("shutdown",TRADING_SHUTDOWN_TODAY))
 
 def reset_engine_session(mode: str, reason: str):
-    """새 거래일: 신호·대기·쿨다운을 NEUTRAL로 리셋. 어제 BULLISH를 가져오지 않음."""
-    mode = str(mode or "KOR").upper()
+    """해당 시장만 새 거래일 NEUTRAL로 리셋하고 다른 시장 저장상태는 유지한다."""
+    mode = str(mode or "KOR").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["PENDING_SIGNAL"] = None
@@ -1656,74 +1659,84 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["ST_FLIP_TS"] = 0.0
     LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
     LIVE_CONFIG["_LAST_FLAT_FILL"] = None
-    # ★ 장마감 상태는 거래일마다 반드시 새로 시작
+    LIVE_CONFIG["_STATE_RESTORED"] = False
+    LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+
+    # USA Supertrend 후보도 새 세션에서 초기화
+    if mode == "USA":
+        LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
+        LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+
+    # 장마감 상태는 시장별 세션마다 새로 시작
     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
     LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
     LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
     LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{_session_date(mode)}"
+
     try:
         save_engine_state()
     except Exception:
         pass
+
     log_to_all(
         COL_SUMM,
         f"🔄 [SESSION] {mode} 장 초기화 ({reason}) → NEUTRAL | {_session_date(mode)}",
     )
 
-
 def maybe_rollover_engine_session(mode: str):
-    """새 거래일에만 NEUTRAL. 장중 재시작은 trading_state.json 신호를 유지."""
+    """해당 시장의 거래일만 판정한다. 다른 시장의 상태/세션은 절대 사용하지 않는다."""
+    mode = str(mode or "").upper().strip()
+
     if mode not in ("KOR", "USA"):
         return
+
     if mode == "KOR":
-        now = datetime.now()
+        now = datetime.now(ZoneInfo("Asia/Seoul"))
         if now.hour < 8 or (now.hour == 8 and now.minute < 30):
             return
-    if mode == "USA":
+    else:
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         if now_ny.hour < 9 or (now_ny.hour == 9 and now_ny.minute < 20):
             return
+
     today = _session_date(mode)
     key = f"{mode}:{today}"
+
     if LIVE_CONFIG.get("_ENGINE_SESSION") == key:
         return
 
-    saved_date = ""
-    saved_mode = ""
-    saved_sess = ""
     try:
-        if os.path.exists(STATE_PATH):
-            with open(STATE_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            saved_date = str(data.get("session_date") or "")
-            saved_mode = str(data.get("CURRENT_MODE") or "").upper()
-            saved_sess = str(data.get("ENGINE_SESSION") or "")
+        state = _load_engine_state_document()
+        saved = (state.get("sessions") or {}).get(mode) or {}
     except Exception:
-        pass
+        saved = {}
 
-    same_day = (saved_date == today) and (not saved_mode or saved_mode == mode)
-    if saved_sess == key:
-        same_day = True
+    saved_date = str(saved.get("session_date") or "").strip()
+    saved_sess = str(saved.get("ENGINE_SESSION") or "").strip()
 
-    if same_day:
+    # 같은 시장/같은 거래일이면 현재 메모리 세션만 연결한다.
+    if saved_date == today or saved_sess == key:
         LIVE_CONFIG["_ENGINE_SESSION"] = key
-        # ★ 9.20.9: 같은 거래일 재시작에서는 Equity 기준값을 절대 재캡처하지 않는다.
-        # 기준값이 없으면 main loop가 정규장 시작 시점에 1회 생성한다.
-        log_to_file(f"ℹ️ [SESSION] {mode} 장중 재시작 — 신호/Equity 기준 유지 ({key})")
+        log_to_file(
+            f"ℹ️ [SESSION] {mode} 장중 재시작 — "
+            f"해당 시장 신호 유지 예정 ({key})"
+        )
         return
 
-    # 새 거래일에는 해당 시장의 Equity 기준값만 새로 준비한다.
-    # 실제 값 캡처는 KOR 09:00 / USA 09:30 정규장 시작 직전/직후에 1회 수행한다.
+    # 다른 시장 상태는 건드리지 않고, 현재 시장만 새 세션으로 초기화한다.
     baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
     current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
     loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
     session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
     last_sample_map = LIVE_CONFIG.get("DAILY_EQUITY_LAST_SAMPLE_TS") or {}
+
     baseline_map.pop(mode, None)
     current_map.pop(mode, None)
     loss_map.pop(mode, None)
     session_map.pop(mode, None)
     last_sample_map.pop(mode, None)
+
     LIVE_CONFIG["DAILY_EQUITY_BASELINE"] = baseline_map
     LIVE_CONFIG["DAILY_EQUITY_CURRENT"] = current_map
     LIVE_CONFIG["DAILY_EQUITY_LOSS_PCT"] = loss_map
@@ -2917,69 +2930,245 @@ def _session_date(mode: str) -> str:
     return datetime.now().strftime("%Y-%m-%d")
 
 
-def save_engine_state():
-    """확정 신호·대기값을 로컬에 기록. 같은 장·같은 날이면 재시작 후 이어받음."""
+def _load_engine_state_document():
+    """trading_state.json을 읽어 시장별 상태 구조로 정규화한다."""
+    default_state = {
+        "version": 2,
+        "updated_at": "",
+        "sessions": {},
+    }
+
+    if not os.path.exists(STATE_PATH):
+        return default_state
+
     try:
-        mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-        payload = {
-            "ts": time.time(),
-            "session_date": _session_date(mode),
-            "TREND_DIRECTION": LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"),
+        with open(STATE_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+
+        if not isinstance(data, dict):
+            return default_state
+
+        sessions = data.get("sessions")
+        if isinstance(sessions, dict):
+            data.setdefault("version", 2)
+            data.setdefault("updated_at", "")
+            return data
+
+        # 구버전(단일 시장 저장) 상태를 해당 시장 bucket으로 마이그레이션한다.
+        legacy_mode = str(data.get("CURRENT_MODE") or "").upper().strip()
+        if legacy_mode in ("KOR", "USA"):
+            data = {
+                "version": 2,
+                "updated_at": data.get("updated_at", ""),
+                "sessions": {
+                    legacy_mode: {
+                        "ts": data.get("ts", 0),
+                        "session_date": data.get("session_date", ""),
+                        "TREND_DIRECTION": data.get("TREND_DIRECTION", "NEUTRAL"),
+                        "PENDING_SIGNAL": data.get("PENDING_SIGNAL"),
+                        "PENDING_COUNT": data.get("PENDING_COUNT", 0),
+                        "PENDING_BAR_KEY": data.get("PENDING_BAR_KEY"),
+                        "ST_FLIP_TS": data.get("ST_FLIP_TS", 0),
+                        "LAST_CONFIRMED_SIGNAL": data.get("LAST_CONFIRMED_SIGNAL"),
+                        "CURRENT_MODE": legacy_mode,
+                        "ENGINE_SESSION": data.get("ENGINE_SESSION"),
+                    }
+                },
+            }
+            return data
+
+        return default_state
+
+    except Exception as e:
+        log_to_file(f"⚠️ [STATE] 읽기 실패 → 빈 상태 사용: {e}")
+        return default_state
+
+
+def save_engine_state():
+    """KOR/USA 확정 신호를 각각 저장해 재시작 시 다른 시장 상태를 덮어쓰지 않는다."""
+    try:
+        mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
+        ).upper().strip()
+
+        if mode not in ("KOR", "USA"):
+            return
+
+        state = _load_engine_state_document()
+        sessions = state.get("sessions")
+        if not isinstance(sessions, dict):
+            sessions = {}
+
+        now = time.time()
+        session_date = _session_date(mode)
+
+        # 현재 시장의 상태만 갱신한다.
+        sessions[mode] = {
+            "ts": now,
+            "session_date": session_date,
+            "TREND_DIRECTION": _ai_norm_direction(
+                LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+            ),
             "PENDING_SIGNAL": LIVE_CONFIG.get("PENDING_SIGNAL"),
-            "PENDING_COUNT": int(LIVE_CONFIG.get("PENDING_COUNT", 0) or 0),
+            "PENDING_COUNT": int(
+                LIVE_CONFIG.get("PENDING_COUNT", 0) or 0
+            ),
             "PENDING_BAR_KEY": LIVE_CONFIG.get("PENDING_BAR_KEY"),
-            "ST_FLIP_TS": float(LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0),
-            "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get("LAST_CONFIRMED_SIGNAL"),
+            "ST_FLIP_TS": float(
+                LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0
+            ),
+            "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
+                "LAST_CONFIRMED_SIGNAL"
+            ),
             "CURRENT_MODE": mode,
-            "ENGINE_SESSION": LIVE_CONFIG.get("_ENGINE_SESSION"),
+            "ENGINE_SESSION": LIVE_CONFIG.get(
+                "_ENGINE_SESSION",
+                f"{mode}:{session_date}",
+            ),
+            "_USA_ST_CANDIDATE": LIVE_CONFIG.get("_USA_ST_CANDIDATE"),
+            "_USA_ST_CANDIDATE_BAR": LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR"),
+            "_USA_ST_CANDIDATE_COUNT": int(
+                LIVE_CONFIG.get("_USA_ST_CANDIDATE_COUNT", 0) or 0
+            ),
         }
+
+        state["version"] = 2
+        state["updated_at"] = datetime.now(
+            ZoneInfo("Asia/Seoul")
+        ).isoformat()
+        state["sessions"] = sessions
+
         tmp = STATE_PATH + ".tmp"
+        os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False)
+            json.dump(
+                state,
+                f,
+                ensure_ascii=False,
+                indent=2,
+            )
         os.replace(tmp, STATE_PATH)
+
     except Exception as e:
         log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
 
 
 def apply_saved_engine_state(current_mode: str) -> str:
-    """같은 장·같은 날이면 TREND를 이어서 사용. 아니면 NEUTRAL → ST 첫 잠금."""
+    """같은 거래일의 해당 시장 상태만 복원하고, 다른 시장 상태는 절대 건드리지 않는다."""
+    mode = str(current_mode or "").upper().strip()
+
+    if mode not in ("KOR", "USA"):
+        return "invalid_mode"
+
     if not os.path.exists(STATE_PATH):
-        log_to_file("ℹ️ [STATE] 저장 파일 없음 → NEUTRAL에서 ST 첫 잠금")
+        log_to_file(
+            f"ℹ️ [STATE] 저장 파일 없음 → {mode} NEUTRAL에서 시작"
+        )
+        LIVE_CONFIG["_STATE_RESTORED"] = False
+        LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
         return "none"
+
     try:
-        with open(STATE_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        state = _load_engine_state_document()
+        sessions = state.get("sessions") or {}
+        saved = sessions.get(mode)
+
+        if not isinstance(saved, dict):
+            log_to_file(
+                f"ℹ️ [STATE] {mode} 저장 상태 없음 → 기존 방향 유지/초기값 사용"
+            )
+            LIVE_CONFIG["_STATE_RESTORED"] = False
+            LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+            return "none"
+
+        saved_date = str(saved.get("session_date") or "").strip()
+        today = _session_date(mode)
+
+        saved_trend = _ai_norm_direction(
+            saved.get("TREND_DIRECTION", "NEUTRAL")
+        )
+
+        # 현재 TREND가 이미 NEUTRAL로 저장됐더라도 같은 날짜에
+        # 마지막 확정신호가 남아 있으면 그것을 복구용으로 우선 사용한다.
+        last_confirmed = _ai_norm_direction(
+            saved.get("LAST_CONFIRMED_SIGNAL", "NEUTRAL")
+        )
+        if (
+            saved_trend == "NEUTRAL"
+            and last_confirmed in ("BULLISH", "BEARISH")
+            and saved_date == today
+        ):
+            saved_trend = last_confirmed
+            recovered_from = "LAST_CONFIRMED_SIGNAL"
+        else:
+            recovered_from = "TREND_DIRECTION"
+
+        if saved_date and saved_date != today:
+            log_to_file(
+                f"ℹ️ [STATE] {mode} 전일 상태 폐기 "
+                f"{saved_date}→{today} | saved={saved_trend}"
+            )
+            LIVE_CONFIG["_STATE_RESTORED"] = False
+            LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+            return "stale"
+
+        age = max(
+            0,
+            int(
+                time.time()
+                - float(saved.get("ts", 0) or 0)
+            ),
+        )
+
+        LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
+        LIVE_CONFIG["PENDING_SIGNAL"] = saved.get("PENDING_SIGNAL")
+        LIVE_CONFIG["PENDING_COUNT"] = int(
+            saved.get("PENDING_COUNT", 0) or 0
+        )
+        LIVE_CONFIG["PENDING_BAR_KEY"] = saved.get(
+            "PENDING_BAR_KEY"
+        )
+        LIVE_CONFIG["ST_FLIP_TS"] = float(
+            saved.get("ST_FLIP_TS", 0) or 0
+        )
+        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = saved.get(
+            "LAST_CONFIRMED_SIGNAL"
+        )
+        LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{today}"
+
+        # USA Supertrend 후보도 같은 세션에서는 유지한다.
+        if mode == "USA":
+            LIVE_CONFIG["_USA_ST_CANDIDATE"] = saved.get(
+                "_USA_ST_CANDIDATE"
+            )
+            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = saved.get(
+                "_USA_ST_CANDIDATE_BAR"
+            )
+            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = int(
+                saved.get("_USA_ST_CANDIDATE_COUNT", 0) or 0
+            )
+
+        LIVE_CONFIG["_STATE_RESTORED"] = (
+            saved_trend in ("BULLISH", "BEARISH")
+        )
+        LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
+
+        log_to_all(
+            COL_SUMM,
+            f"✅ [STATE] {age}초 전 상태 복원 | "
+            f"{mode} {saved_trend} | {today} | from={recovered_from}",
+        )
+        return "restored"
+
     except Exception as e:
-        log_to_file(f"⚠️ [STATE] 읽기 실패: {e}")
+        log_to_file(
+            f"⚠️ [STATE] {mode} 상태 복원 실패: {e}"
+        )
+        LIVE_CONFIG["_STATE_RESTORED"] = False
+        LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
         return "error"
 
-    age = time.time() - float(data.get("ts", 0) or 0)
-    saved_mode = str(data.get("CURRENT_MODE", "")).upper()
-    saved_trend = str(data.get("TREND_DIRECTION", "NEUTRAL")).upper()
-    if saved_trend not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        saved_trend = "NEUTRAL"
-    today = _session_date(current_mode)
-    saved_date = str(data.get("session_date") or "")
 
-    if saved_mode and saved_mode != str(current_mode).upper():
-        reset_engine_session(current_mode, f"시장 불일치 저장={saved_mode}")
-        return "mode_mismatch"
-    if saved_date and saved_date != today:
-        reset_engine_session(current_mode, f"전일 폐기 {saved_date}→{today} was {saved_trend}")
-        return "stale"
-
-    LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
-    LIVE_CONFIG["PENDING_SIGNAL"] = data.get("PENDING_SIGNAL")
-    LIVE_CONFIG["PENDING_COUNT"] = int(data.get("PENDING_COUNT", 0) or 0)
-    LIVE_CONFIG["PENDING_BAR_KEY"] = data.get("PENDING_BAR_KEY")
-    LIVE_CONFIG["ST_FLIP_TS"] = float(data.get("ST_FLIP_TS", 0) or 0)
-    LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = data.get("LAST_CONFIRMED_SIGNAL")
-    LIVE_CONFIG["_ENGINE_SESSION"] = f"{str(current_mode).upper()}:{today}"
-    log_to_all(
-        COL_SUMM,
-        f"✅ [STATE] {int(age)}초 전 상태 복원 | {saved_mode} {saved_trend} | {today}",
-    )
-    return "restored"
 
 
 # def fetch_market_dataframe(ticker, mode="KOR"):
@@ -12297,7 +12486,7 @@ def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     log_boot_to_sheet()
     last_sheet_sync_time = 0
-    state_applied = False
+    state_applied_sessions = {}
 
     while True:
         try:
@@ -12341,11 +12530,15 @@ def data_thread():
                 CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
             sync_resolved_engine_display(mode)
 
-            if not state_applied and mode in ("KOR", "USA"):
-                apply_saved_engine_state(mode)
-                state_applied = True
             if mode in ("KOR", "USA"):
-                maybe_rollover_engine_session(mode)
+                current_session_key = f"{mode}:{_session_date(mode)}"
+
+                if state_applied_sessions.get(mode) != current_session_key:
+                    # 먼저 해당 시장의 거래일을 판단하고,
+                    # 그 다음 해당 시장 상태만 복원한다.
+                    maybe_rollover_engine_session(mode)
+                    apply_saved_engine_state(mode)
+                    state_applied_sessions[mode] = current_session_key
 
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
