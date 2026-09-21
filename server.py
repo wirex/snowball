@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.9-EQUITY-SESSION-BASELINE
+# Version: 9.20.10-EQUITY-MONITOR-GATE
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.9"
+VERSION = "9.20.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2682,6 +2682,45 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
     mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return {"mode":mode,"baseline":0.0,"current":0.0,"loss_pct":0.0,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
+    # ★ 9.20.10: Equity risk는 각 시장의 정규장 시간에만 감시한다.
+    # USA는 KST 오전(뉴욕 전일 저녁/장마감 후)에 계좌 조회를 반복하지 않는다.
+    # 정규장 시작 전에는 baseline도 만들지 않고, monitor 로그도 남기지 않는다.
+    if not force:
+        if mode == "KOR":
+            now_kor = datetime.now(ZoneInfo("Asia/Seoul"))
+            kor_sec = (
+                now_kor.hour * 3600
+                + now_kor.minute * 60
+                + now_kor.second
+            )
+            if not (9 * 3600 <= kor_sec <= 15 * 3600 + 30 * 60):
+                return {
+                    "mode": mode,
+                    "baseline": float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode, 0) or 0),
+                    "current": float((LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}).get(mode, 0) or 0),
+                    "loss_pct": float((LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}).get(mode, 0) or 0),
+                    "limit_pct": abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5)),
+                    "shutdown": TRADING_SHUTDOWN_TODAY,
+                    "monitor_closed": True,
+                }
+        elif mode == "USA":
+            now_ny = datetime.now(ZoneInfo("America/New_York"))
+            usa_sec = (
+                now_ny.hour * 3600
+                + now_ny.minute * 60
+                + now_ny.second
+            )
+            if not (9 * 3600 + 30 * 60 <= usa_sec <= 16 * 3600):
+                return {
+                    "mode": mode,
+                    "baseline": float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode, 0) or 0),
+                    "current": float((LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}).get(mode, 0) or 0),
+                    "loss_pct": float((LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}).get(mode, 0) or 0),
+                    "limit_pct": abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5) or 1.5)),
+                    "shutdown": TRADING_SHUTDOWN_TODAY,
+                    "monitor_closed": True,
+                }
+
     now_ts = time.time()
     last_map = LIVE_CONFIG.get("DAILY_EQUITY_LAST_SAMPLE_TS") or {}
     interval = max(10.0, float(LIVE_CONFIG.get("DAILY_EQUITY_SAMPLE_INTERVAL_SEC",30) or 30))
