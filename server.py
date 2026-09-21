@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.06-PREMARKET-SYMBOL-REFERENCE-FIX
+# Version: 9.21.07-PREMARKET-SELECTED-PCT-FIX
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.06"
+VERSION = "9.21.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10390,7 +10390,10 @@ def send_premarket_bias(market, stage="OPEN"):
                 LIVE_CONFIG.get(f"_PREMARKET_SESS_{symbol}") or ""
             ).strip()
 
-            judge_pct = ah_p if ah_p is not None else pct
+            # ★ 9.21.07: 함수가 선택한 상품별 기준가격의 pct를 그대로 판단에 사용.
+            # ah_p는 표시용(정규장 종가 대비 장전 변화)일 뿐, NQ/VIX 등의
+            # 선물/지수 기준값을 덮어쓰면 안 된다.
+            judge_pct = pct
             peer_changes[symbol] = float(judge_pct)
 
             if ah_p is not None:
@@ -10598,7 +10601,9 @@ def send_premarket_bias(market, stage="OPEN"):
                 LIVE_CONFIG.get(f"_PREMARKET_SESS_{symbol}") or ""
             )
 
-            judge_pct = ah_p if ah_p is not None else pct
+            # ★ 9.21.07: 상품별 reference_mode로 계산된 pct를 판단값으로 사용.
+            # 특히 NQ=F / ^VIX / ^TNX는 ah_p(주식 RTH 기준)를 사용하면 안 된다.
+            judge_pct = pct
 
             usa_data[symbol] = {
                 "price": price,
