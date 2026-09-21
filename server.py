@@ -1735,7 +1735,7 @@ def ensure_session_equity_baseline():
             capture_start = 8 * 3600 + 59 * 60 + 30
             late_cutoff = 9 * 3600 + 2 * 60
 
-            if capture_start <= kor_sec <= late_cutoff:
+            if capture_start <= kor_sec <= late_cutoff or kor_sec > late_cutoff:
                 reason = (
                     "KOR_OPEN_SESSION"
                     if kor_sec <= open_sec + 120
@@ -1766,7 +1766,7 @@ def ensure_session_equity_baseline():
             capture_start = 9 * 3600 + 29 * 60 + 30
             late_cutoff = 9 * 3600 + 32 * 60
 
-            if capture_start <= usa_sec <= late_cutoff:
+            if capture_start <= usa_sec <= late_cutoff or usa_sec > late_cutoff:
                 reason = (
                     "USA_OPEN_SESSION"
                     if usa_sec <= open_sec + 120
@@ -2657,7 +2657,10 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
             return 0.0
         baseline_map[mode] = total_eval
         session_map[mode] = session
+        reason_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_REASON") or {}
+        reason_map[mode] = str(reason or "SESSION")
         LIVE_CONFIG["DAILY_EQUITY_BASELINE"] = baseline_map
+        LIVE_CONFIG["DAILY_EQUITY_BASELINE_REASON"] = reason_map
         LIVE_CONFIG["DAILY_EQUITY_SESSION"] = session_map
         current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
         loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
@@ -2726,9 +2729,21 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
         if not was_shutdown:
             base_text=("₩" + format(baseline,",.0f")) if mode=="KOR" else ("$" + format(baseline,",.2f"))
             cur_text=("₩" + format(current,",.0f")) if mode=="KOR" else ("$" + format(current,",.2f"))
+            baseline_session = str(
+                (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get(mode, "") or ""
+            )
+            baseline_reason = str(
+                (LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_REASON") or {}).get(mode, "")
+                or ""
+            )
+            baseline_label = (
+                "장 시작 기준 Equity"
+                if baseline_reason in ("KOR_OPEN_SESSION", "USA_OPEN_SESSION")
+                else "자동매매 시작 기준 Equity"
+            )
             msg=("🚫 [EQUITY SHUTDOWN] 당일 자동매매 중단\n"
                  f"• 시장: {mode}\n"
-                 f"• 장 시작 기준 Equity: {base_text}\n"
+                 f"• {baseline_label}: {base_text}\n"
                  f"• 현재 Equity: {cur_text}\n"
                  f"• 실제 계좌 손실률: {loss:.2f}% ≥ {limit_pct:.2f}%\n"
                  "• 기준: KIS 실제 계좌 평가금액\n• 해제: /reset")
