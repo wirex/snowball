@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.16"
+VERSION = "9.21.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2982,6 +2982,8 @@ def _load_engine_state_document():
                         "ts": data.get("ts", 0),
                         "session_date": data.get("session_date", ""),
                         "TREND_DIRECTION": data.get("TREND_DIRECTION", "NEUTRAL"),
+                        "AI_TREND_DIRECTION": data.get("AI_TREND_DIRECTION", data.get("AI_FINAL_DIRECTION", "NEUTRAL")),
+                        "AI_FINAL_DIRECTION": data.get("AI_FINAL_DIRECTION", data.get("AI_TREND_DIRECTION", "NEUTRAL")),
                         "PENDING_SIGNAL": data.get("PENDING_SIGNAL"),
                         "PENDING_COUNT": data.get("PENDING_COUNT", 0),
                         "PENDING_BAR_KEY": data.get("PENDING_BAR_KEY"),
@@ -3025,6 +3027,12 @@ def save_engine_state():
             "session_date": session_date,
             "TREND_DIRECTION": _ai_norm_direction(
                 LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+            ),
+            "AI_TREND_DIRECTION": _ai_norm_direction(
+                LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
+            ),
+            "AI_FINAL_DIRECTION": _ai_norm_direction(
+                LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
             ),
             "PENDING_SIGNAL": LIVE_CONFIG.get("PENDING_SIGNAL"),
             "PENDING_COUNT": int(
@@ -3138,6 +3146,17 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
 
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
+
+        # Gemini 최종 방향도 같은 시장/같은 거래일이면 함께 복원한다.
+        saved_ai_direction = _ai_norm_direction(
+            saved.get(
+                "AI_TREND_DIRECTION",
+                saved.get("AI_FINAL_DIRECTION", "NEUTRAL"),
+            )
+        )
+        LIVE_CONFIG["AI_TREND_DIRECTION"] = saved_ai_direction
+        LIVE_CONFIG["AI_FINAL_DIRECTION"] = saved_ai_direction
+
         LIVE_CONFIG["PENDING_SIGNAL"] = saved.get("PENDING_SIGNAL")
         LIVE_CONFIG["PENDING_COUNT"] = int(
             saved.get("PENDING_COUNT", 0) or 0
