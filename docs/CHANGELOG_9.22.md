@@ -2,7 +2,7 @@
 
 **변경 기간:** 2026-09-22  
 **Production source:** `server.py`  
-**최종 버전:** `9.22.3`
+**최종 버전:** `9.22.4`
 
 ## 1. 9.22 계열 변경 개요
 
@@ -92,7 +92,19 @@ AI_BRAIN_REFRESH_SEC = 60
 4. **같은 방향이 지속되면 60초마다 Gemini 재평가**
 5. **Gemini 최종 방향을 실제 자동매매 판단에 사용**
 
-## 5. Quant 엔진은 무엇인가?
+## 5. 9.22.4 — Gemini 호출을 Quant 방향 전환 시로 제한
+
+9.22.3 운영에서 동일 방향 60초마다 Gemini를 재호출하는 빈도가 너무 높다고 판단하여, Gemini 호출 정책을 **Quant 실제 방향 전환 시 1회 호출**로 변경했다.
+
+- BULLISH → BULLISH: Gemini 호출 없음
+- BEARISH → BEARISH: Gemini 호출 없음
+- BULLISH → BEARISH: Gemini 즉시 호출
+- BEARISH → BULLISH: Gemini 즉시 호출
+- AI_BRAIN_REFRESH_SEC 기반 동일방향 주기 호출 제거
+- Quant의 약 10초 주기 판단 자체는 그대로 유지
+- Gemini 최종 방향, Risk Gate / Pre-flight / 체결 확인 구조는 유지
+
+## 6. Quant 엔진은 무엇인가?
 
 9.22에서도 기존 Quant 알고리즘의 중심은 **Supertrend**다.
 
@@ -122,7 +134,7 @@ AI_BRAIN_REFRESH_SEC = 60
 
 **Gemini = 외부시장상황/리스크를 반영한 최종판단**
 
-## 6. Gemini 최종판단 원칙
+## 7. Gemini 최종판단 원칙
 
 9.22의 AI 구조에서는 Gemini가 자동매매의 최종 방향 결정에 실제로 참여한다.
 
@@ -148,7 +160,7 @@ KIS 주문
 
 Gemini가 실패하면 Quant 단독으로 자동매매를 강행하지 않고 신규 자동매매를 보류하는 기존 안전정책을 유지한다.
 
-## 7. 자동매수 분할
+## 8. 자동매수 분할
 
 기존 분할매수 구조도 유지한다.
 
@@ -164,7 +176,7 @@ Gemini가 실패하면 Quant 단독으로 자동매매를 강행하지 않고 �
 
 2차 진입 시 AI 최종방향과 현재 방향 유효성을 다시 확인하도록 되어 있다.
 
-## 8. GEOPOLITICAL SHOCK와의 관계
+## 9. GEOPOLITICAL SHOCK와의 관계
 
 9.21.03에서 추가한 `GEOPOLITICAL SHOCK` Risk Gate는 9.22에서도 유지한다.
 
@@ -180,18 +192,18 @@ Risk Gate
 
 기존 포지션의 SELL / 손절 / 청산은 허용하고, 명시적 수동 주문은 기존 정책을 따른다.
 
-## 9. 주요 버전 / Commit
+## 10. 주요 버전 / Commit
 
 - 9.22.2: `c80155afcf3daed465ac8114747ebfa84fbcc228`
   - `/sw`를 관리 대상 LEV/INV 페어만 전환하도록 수정
 - 9.22.3: `7f0a12fd264cec96435f8663254667bc020f2c93`
-  - `AI_BRAIN_REFRESH_SEC = 60`
-  - Quant는 약 10초마다 계속 계산
-  - 방향 전환 시 Gemini 즉시 호출
-  - 같은 방향 지속 시 60초마다 Gemini 재확인
+  - Quant 약 10초 판단 + Gemini 최종판단 구조 도입
+- 9.22.4: `82b4c84b5a7c9f8fee60b852ed318528950d9e92`
+  - 동일 방향 60초 Gemini 재호출 제거
+  - Quant 실제 방향 전환 시에만 Gemini 호출
   - Gemini 최종판단을 실제 자동매매 방향으로 사용
 
-## 10. 운영상 주의
+## 11. 운영상 주의
 
 9.22.3에서 Gemini 호출 빈도는 줄였지만, **주문 자체가 60초마다 반복된다는 의미는 아니다.**
 
