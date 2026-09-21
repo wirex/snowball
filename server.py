@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.03-GEOPOLITICAL-SHOCK
+# Version: 9.21.05-PREMARKET-REFERENCE-FIX
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.04"
+VERSION = "9.21.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -7464,9 +7464,11 @@ def fetch_yahoo_last_change(
         LIVE_CONFIG[f"_PREMARKET_RTH_{symbol}"] = pct_rth
         LIVE_CONFIG[f"_PREMARKET_COMBO_{symbol}"] = pct_combo
 
+        # ★ 9.21.05: 기본 장전 등락률 기준은 가장 최근 정규장 종가
+        # combo(prev_rth)는 명시적으로 요청된 경우에만 사용한다.
         reference_price = last_rth
         pct = pct_ah
-        if str(LIVE_CONFIG.get("_PREMARKET_REF") or "combo") == "combo":
+        if str(LIVE_CONFIG.get("_PREMARKET_REF") or "last_rth") == "combo":
             reference_price = prev_rth or last_rth
             pct = pct_combo if pct_combo is not None else pct_ah
 
@@ -9714,6 +9716,10 @@ def collect_premarket_snapshot(market):
     }
 
     if market == "USA":
+        # ★ 9.21.05: 장전 스냅샷은 항상 최근 정규장 종가 기준
+        # 이전 combo 설정이 남아 장전 등락률이 과대 표시되는 것을 방지한다.
+        LIVE_CONFIG["_PREMARKET_REF"] = "last_rth"
+
         symbols = [
             ("NQ=F", "NQ"),
             ("SOXX", "SOXX"),
