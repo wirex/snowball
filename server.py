@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.09"
+VERSION = "9.21.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8633,30 +8633,70 @@ def _ai_default_result(quant_direction="NEUTRAL", reason="AI 미실행"):
 
 
 def _ai_extract_json(raw):
+    """Gemini JSON을 정상/부분 응답 모두에서 최대한 안전하게 복구한다."""
     if not raw:
         return None
 
     text = str(raw).strip()
-    text = re.sub(r"```json\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"```\s*$", "", text).strip()
+    text = re.sub(r'^\s*```json\s*', '', text, flags=re.IGNORECASE)
+    text = re.sub(r'```\s*$', '', text).strip()
 
+    # 1) 정상 JSON
     try:
         return json.loads(text)
     except Exception:
         pass
 
-    start = text.find("{")
-    end = text.rfind("}")
-
+    # 2) 설명이 앞/뒤에 붙은 JSON
+    start = text.find('{')
+    end = text.rfind('}')
     if start >= 0 and end > start:
         try:
             return json.loads(text[start:end + 1])
         except Exception:
             pass
 
+    # 3) JSON이 잘려도 핵심 필드를 개별 복구한다.
+    def _field(patterns, default=None):
+        for pattern in patterns:
+            m = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
+            if m:
+                return m.group(1).strip()
+        return default
+
+    direction = _field([
+        r'["\']direction["\']\s*:\s*["\'](BULLISH|BEARISH|NEUTRAL)["\']',
+        r'["\']bias["\']\s*:\s*["\'](BULLISH|BEARISH|NEUTRAL)["\']',
+        r'["\']방향["\']\s*:\s*["\'](상승|하락|중립)["\']',
+    ])
+    action = _field([
+        r'["\']action["\']\s*:\s*["\'](ENTRY|WAIT|REVERSE|EXIT|BUY|SELL|HOLD)["\']',
+        r'["\']매매["\']\s*:\s*["\'](ENTRY|WAIT|REVERSE|EXIT|BUY|SELL|HOLD|진입|대기|청산)["\']',
+    ])
+    confidence_raw = _field([
+        r'["\']confidence["\']\s*:\s*(-?\d+(?:\.\d+)?)',
+        r'["\']신뢰도["\']\s*:\s*(-?\d+(?:\.\d+)?)',
+    ])
+    risk = _field([
+        r'["\']risk["\']\s*:\s*["\'](LOW|MEDIUM|HIGH|낮음|보통|높음)["\']',
+        r'["\']위험도["\']\s*:\s*["\'](LOW|MEDIUM|HIGH|낮음|보통|높음)["\']',
+    ])
+    regime = _field([r'["\']regime["\']\s*:\s*["\']([A-Za-z_]+)["\']'])
+    event_raw = _field([r'["\']event_risk["\']\s*:\s*(true|false)'])
+    reason = _field([r'["\']reason["\']\s*:\s*["\']([^"\']{1,300})'])
+
+    if direction or action or confidence_raw or risk or regime or reason:
+        return {
+            'direction': direction,
+            'action': action,
+            'confidence': confidence_raw,
+            'risk': risk,
+            'regime': regime,
+            'event_risk': event_raw.lower() == 'true' if event_raw is not None else False,
+            'reason': reason or 'AI JSON 일부 손상 → 핵심 필드 복구',
+            '_partial_json': True,
+        }
     return None
-
-
 def _ai_num(value, default=0.0):
     try:
         return float(value)
@@ -9226,24 +9266,14 @@ def call_ai_brain_gemini(prompt, market_type):
                     parsed["_raw"] = raw
                     return parsed
 
-                # JSON 전체가 깨져도 direction은 복구
-                m = re.search(
-                    r'"direction"\s*:\s*"(BULLISH|BEARISH|NEUTRAL)"',
-                    raw,
-                    flags=re.IGNORECASE,
-                )
+                # _ai_extract_json()이 부분 응답의 핵심 필드를 복구한다.
+                # 과거처럼 임의 confidence=50을 넣어 AI 중립으로 오인시키지 않는다.
+                partial = _ai_extract_json(raw)
+                if isinstance(partial, dict):
+                    partial['_raw'] = raw
+                    partial['_partial_json'] = True
+                    return partial
 
-                if m:
-                    return {
-                        "direction": m.group(1).upper(),
-                        "confidence": 50,
-                        "risk": "MEDIUM",
-                        "regime": "SIDEWAYS",
-                        "quant_agreement": False,
-                        "event_risk": False,
-                        "reason": "AI JSON 일부 손상 → 방향만 복구",
-                        "_raw": raw,
-                    }
 
             except Exception as e:
                 last_error = e
@@ -9301,6 +9331,8 @@ def ai_market_analysis(market_type, quant_result, market_data):
         if action == "EXIT":
             action = "WAIT"
 
+        partial_json = bool(parsed.get("_partial_json", False))
+
         result = {
             "valid": True,
             "direction": direction,
@@ -9312,6 +9344,7 @@ def ai_market_analysis(market_type, quant_result, market_data):
             "event_risk": bool(parsed.get("event_risk", False)),
             "reason": str(parsed.get("reason", "AI 분석 완료")).strip()[:180],
             "raw": str(parsed.get("_raw", "")),
+            "partial_json": partial_json,
             "entry_quality_score": quality_score,
             "entry_quality_grade": str(quality.get("grade", "WAIT")),
             "ai_entry_quality_score": ai_quality_score,
@@ -9324,7 +9357,7 @@ def ai_market_analysis(market_type, quant_result, market_data):
             f"DIR={direction} ACTION={action} CONF={confidence}% "
             f"RISK={risk} REGIME={regime} "
             f"QQUALITY={quality_score:.1f} AIQUALITY={ai_quality_score:.1f} "
-            f"EVENT={result['event_risk']}"
+            f"EVENT={result['event_risk']} PARTIAL_JSON={partial_json}"
         )
 
         return result
