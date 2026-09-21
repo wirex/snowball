@@ -9660,23 +9660,22 @@ def ai_risk_gate(quant_result, ai_result):
 
 def final_judge(quant_result, ai_result):
     """
-    AI BRAIN V3 최종 판정.
+    AI BRAIN 최종 판정.
 
     핵심 원칙:
-      1) Quant와 Gemini가 모두 최종 판단에 참여한다.
-      2) BULLISH + BEARISH처럼 완전히 반대면 무조건 매매 차단한다.
-      3) 한쪽이 NEUTRAL이면 반대 의견이 아니므로 Quant 방향을
-         'CANDIDATE'로 인정한다. 단, 기본 위험/진입품질 조건은 통과해야 한다.
-      4) BULLISH + BULLISH / BEARISH + BEARISH는 SAME_DIRECTION으로 처리한다.
-      5) Gemini 호출 실패/무효 응답은 Quant 단독 fallback으로 매매하지 않는다.
-      6) Quant=NEUTRAL + Gemini 방향은 AI 단독 신규진입으로 사용하지 않는다.
+      1) Supertrend/Quant는 기술적 방향 후보를 만든다.
+      2) Gemini AI의 방향 판단을 최종 방향의 기준으로 사용한다.
+      3) AI=NEUTRAL이면 Quant가 BULLISH/BEARISH여도 최종은 항상 NEUTRAL.
+      4) AI=BULLISH/BEARISH이면 최종 방향은 AI 판단을 따른다.
+      5) AI 방향이 명확해도 risk/confidence/quality/action 안전필터는 유지한다.
+      6) AI 무효/실패는 자동매매하지 않는다.
+      7) Quant=NEUTRAL + AI 방향은 AI 방향을 최종 방향으로 표시하되 신규진입은 금지한다.
     """
     quant_direction = _ai_norm_direction(
         quant_result.get("TREND_DIRECTION", "NEUTRAL")
         if isinstance(quant_result, dict) else "NEUTRAL"
     )
 
-    # AI가 없으면 두 판단의 비교 자체가 불가능하므로 자동매매하지 않는다.
     if not isinstance(ai_result, dict) or not ai_result.get("valid", False):
         return {
             "direction": "NEUTRAL",
@@ -9687,7 +9686,7 @@ def final_judge(quant_result, ai_result):
             "risk": "UNKNOWN",
             "source": "AI_REQUIRED",
             "action": "WAIT",
-            "reason": "Gemini 무효/실패 → Quant 단독 매매 금지",
+            "reason": "Gemini 무효/실패 → 자동매매 금지",
             "entry_quality_score": 0.0,
         }
 
@@ -9697,20 +9696,11 @@ def final_judge(quant_result, ai_result):
     risk = _ai_norm_risk(ai_result.get("risk"))
     event_risk = bool(ai_result.get("event_risk", False))
     quality_score = _ai_num(ai_result.get("entry_quality_score"), 0.0)
-    ai_quality_score = _ai_num(
-        ai_result.get("ai_entry_quality_score"), quality_score
-    )
-    quality_grade = str(ai_result.get("entry_quality_grade", "WAIT"))
+    quality_grade = str(ai_result.get("entry_quality_grade", "WAIT") or "WAIT")
 
-    quality_enabled = bool(
-        LIVE_CONFIG.get("AI_BRAIN_ENTRY_QUALITY_ENABLED", True)
-    )
-    min_quality = float(
-        LIVE_CONFIG.get("AI_ENTRY_QUALITY_MIN", 45.0) or 45.0
-    )
-    strong_quality = float(
-        LIVE_CONFIG.get("AI_ENTRY_QUALITY_STRONG", 65.0) or 65.0
-    )
+    quality_enabled = bool(LIVE_CONFIG.get("AI_BRAIN_ENTRY_QUALITY_ENABLED", True))
+    min_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_MIN", 45.0) or 45.0)
+    strong_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_STRONG", 65.0) or 65.0)
     same_low_conf = int(
         LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY", 75) or 75
     )
@@ -9724,9 +9714,37 @@ def final_judge(quant_result, ai_result):
     block_high = bool(LIVE_CONFIG.get("AI_BRAIN_BLOCK_HIGH_RISK", True))
     gate = ai_risk_gate(quant_result, ai_result)
 
-    if event_risk or not bool(gate.get("allow_entry", True)):
+    # ================================================================
+    # ★ 핵심: AI NEUTRAL = 무조건 최종 NEUTRAL
+    # ================================================================
+    if ai_direction == "NEUTRAL":
+        neutral_reason = str(
+            ai_result.get("reason", "") or "AI 방향 근거 부족"
+        ).strip()[:180]
+
         return {
             "direction": "NEUTRAL",
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_NEUTRAL",
+            "action": "WAIT",
+            "reason": (
+                f"Quant={quant_direction} / AI=NEUTRAL "
+                f"→ AI 중립 유지, 신규매매 보류"
+                + (f" → {neutral_reason}" if neutral_reason else "")
+            ),
+            "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
+        }
+
+    # AI가 명확한 방향을 제시했지만 EVENT/HIGH RISK 등으로 신규진입이 막히는 경우:
+    # 최종 방향은 AI 방향을 유지하되 entry_allowed=False로 처리한다.
+    if event_risk or not bool(gate.get("allow_entry", True)):
+        return {
+            "direction": ai_direction,
             "entry_allowed": False,
             "candidate": False,
             "ai_used": True,
@@ -9736,27 +9754,14 @@ def final_judge(quant_result, ai_result):
             "action": "WAIT",
             "reason": str(gate.get("reason", "AI 위험조건 차단")),
             "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
         }
 
-    # 둘 다 중립이면 방향 자체가 없다.
-    if quant_direction == "NEUTRAL" and ai_direction == "NEUTRAL":
-        return {
-            "direction": "NEUTRAL",
-            "entry_allowed": False,
-            "candidate": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "NONE",
-            "action": "WAIT",
-            "reason": "Quant=NEUTRAL / AI=NEUTRAL",
-            "entry_quality_score": quality_score,
-        }
-
-    # Quant가 NEUTRAL이고 AI만 방향을 제시하면 AI 단독 진입 금지.
+    # Quant=NEUTRAL이면 AI 방향 자체는 최종 방향으로 채택하지만
+    # AI 단독 신규진입은 금지한다.
     if quant_direction == "NEUTRAL":
         return {
-            "direction": "NEUTRAL",
+            "direction": ai_direction,
             "entry_allowed": False,
             "candidate": False,
             "ai_used": True,
@@ -9764,146 +9769,123 @@ def final_judge(quant_result, ai_result):
             "risk": risk,
             "source": "AI_ONLY_BLOCK",
             "action": "WAIT",
-            "reason": "Quant=NEUTRAL → AI 단독 신규진입 금지",
+            "reason": (
+                f"AI={ai_direction} → 최종 방향은 AI를 따르되 "
+                f"Quant=NEUTRAL이므로 신규진입 금지"
+            ),
             "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
         }
 
     # ================================================================
-    # ★ 완전 반대 방향: 무조건 차단
+    # ★ AI 방향을 최종 방향으로 사용
+    # Quant와 AI가 반대여도 최종 방향은 AI를 따른다.
     # ================================================================
-    if ai_direction in ("BULLISH", "BEARISH") and ai_direction != quant_direction:
+    final_direction = ai_direction
+    direction_source = (
+        "AI_OVERRIDE"
+        if quant_direction != ai_direction
+        else "BOTH_AGREE"
+    )
+
+    # HIGH RISK는 신규진입 금지. 단, 최종 방향은 AI 방향을 유지한다.
+    if block_high and risk == "HIGH":
         return {
-            "direction": "NEUTRAL",
+            "direction": final_direction,
             "entry_allowed": False,
             "candidate": False,
             "ai_used": True,
             "ai_confidence": confidence,
             "risk": risk,
-            "source": "OPPOSITE_BLOCK",
+            "source": "AI_BLOCK",
             "action": "WAIT",
             "reason": (
-                f"Quant={quant_direction} / AI={ai_direction} "
-                f"→ 완전 반대 방향, 자동매매 차단"
+                f"AI={ai_direction} 최종 방향 유지 / HIGH RISK → 신규진입 차단"
             ),
             "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
         }
 
-    # ================================================================
-    # ★ 한쪽 NEUTRAL: 반대가 아니므로 Quant 방향을 CANDIDATE로 인정
-    # ================================================================
-    if ai_direction == "NEUTRAL":
-        if block_high and risk == "HIGH":
-            return {
-                "direction": "NEUTRAL",
-                "entry_allowed": False,
-                "candidate": False,
-                "ai_used": True,
-                "ai_confidence": confidence,
-                "risk": risk,
-                "source": "AI_BLOCK",
-                "action": "WAIT",
-                "reason": f"Quant={quant_direction} / AI=NEUTRAL + HIGH RISK → 차단",
-                "entry_quality_score": quality_score,
-            }
+    required_conf = (
+        same_high_conf if quality_score >= strong_quality
+        else same_low_conf
+    ) if bool(LIVE_CONFIG.get("AI_BRAIN_DYNAMIC_CONFIDENCE", True)) else int(
+        LIVE_CONFIG.get("AI_BRAIN_MIN_CONFIDENCE", 65) or 65
+    )
 
-        if quality_score < min_quality:
-            return {
-                "direction": "NEUTRAL",
-                "entry_allowed": False,
-                "candidate": False,
-                "ai_used": True,
-                "ai_confidence": confidence,
-                "risk": risk,
-                "source": "CANDIDATE_BLOCK",
-                "action": "WAIT",
-                "reason": (
-                    f"Quant={quant_direction} / AI=NEUTRAL → 후보이지만 "
-                    f"진입품질 {quality_score:.1f} < {min_quality:.1f}"
-                ),
-                "entry_quality_score": quality_score,
-            }
-
+    if quality_score < min_quality:
         return {
-            "direction": quant_direction,
-            "entry_allowed": True,
-            "candidate": True,
+            "direction": final_direction,
+            "entry_allowed": False,
+            "candidate": False,
             "ai_used": True,
             "ai_confidence": confidence,
             "risk": risk,
-            "source": "NEUTRAL_CANDIDATE",
-            "action": "ENTRY_CANDIDATE",
+            "source": "AI_BLOCK",
+            "action": "WAIT",
             "reason": (
-                f"Quant={quant_direction} / AI=NEUTRAL "
-                f"→ 반대 의견 없음, {quant_direction} 후보 인정 "
-                f"QUALITY={quality_score:.1f}"
+                f"AI={ai_direction} 최종 방향 / 진입품질 "
+                f"{quality_score:.1f} < {min_quality:.1f} → WAIT ({quality_grade})"
             ),
             "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
         }
 
-    # ================================================================
-    # ★ 같은 방향: 기존 진입품질 + confidence 필터 유지
-    # ================================================================
-    if quant_direction == ai_direction:
-        if block_high and risk == "HIGH":
-            return {
-                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
-                "ai_used": True, "ai_confidence": confidence, "risk": risk,
-                "source": "AI_BLOCK", "action": "WAIT",
-                "reason": "AI HIGH RISK", "entry_quality_score": quality_score,
-            }
-
-        required_conf = (
-            same_high_conf if quality_score >= strong_quality
-            else same_low_conf
-        ) if bool(LIVE_CONFIG.get("AI_BRAIN_DYNAMIC_CONFIDENCE", True)) else int(
-            LIVE_CONFIG.get("AI_BRAIN_MIN_CONFIDENCE", 65) or 65
-        )
-
-        if quality_score < min_quality:
-            return {
-                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
-                "ai_used": True, "ai_confidence": confidence, "risk": risk,
-                "source": "AI_BLOCK", "action": "WAIT",
-                "reason": f"진입품질 {quality_score:.1f} < {min_quality:.1f} → WAIT ({quality_grade})",
-                "entry_quality_score": quality_score,
-            }
-
-        if confidence < required_conf:
-            return {
-                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
-                "ai_used": True, "ai_confidence": confidence, "risk": risk,
-                "source": "AI_BLOCK", "action": "WAIT",
-                "reason": f"AI confidence {confidence}% < {required_conf}% (QUALITY={quality_score:.1f})",
-                "entry_quality_score": quality_score,
-            }
-
-        if ai_action == "WAIT":
-            return {
-                "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
-                "ai_used": True, "ai_confidence": confidence, "risk": risk,
-                "source": "AI_BLOCK", "action": "WAIT",
-                "reason": "AI action=WAIT", "entry_quality_score": quality_score,
-            }
-
+    if confidence < required_conf:
         return {
-            "direction": quant_direction, "entry_allowed": True, "candidate": True,
-            "ai_used": True, "ai_confidence": confidence, "risk": risk,
-            "source": "BOTH_AGREE", "action": "ENTRY",
+            "direction": final_direction,
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_BLOCK",
+            "action": "WAIT",
             "reason": (
-                f"Quant={quant_direction} / AI={ai_direction} "
-                f"CONF={confidence}% QUALITY={quality_score:.1f}"
+                f"AI={ai_direction} 최종 방향 / confidence "
+                f"{confidence}% < {required_conf}% (QUALITY={quality_score:.1f})"
             ),
             "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
         }
 
-    # 방어적 fallback
+    if ai_action == "WAIT":
+        return {
+            "direction": final_direction,
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_BLOCK",
+            "action": "WAIT",
+            "reason": f"AI={ai_direction} 이지만 action=WAIT",
+            "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
+        }
+
     return {
-        "direction": "NEUTRAL", "entry_allowed": False, "candidate": False,
-        "ai_used": True, "ai_confidence": confidence, "risk": risk,
-        "source": "AI_BLOCK", "action": "WAIT",
-        "reason": f"Quant={quant_direction} / AI={ai_direction} → 판단 불가",
+        "direction": final_direction,
+        "entry_allowed": True,
+        "candidate": True,
+        "ai_used": True,
+        "ai_confidence": confidence,
+        "risk": risk,
+        "source": direction_source,
+        "action": "ENTRY",
+        "reason": (
+            f"AI={ai_direction} 최종 방향"
+            + (
+                f" / Quant={quant_direction}"
+                if quant_direction != ai_direction
+                else " / Quant 동일 방향"
+            )
+            + f" / CONF={confidence}% QUALITY={quality_score:.1f}"
+        ),
         "entry_quality_score": quality_score,
+        "entry_quality_grade": quality_grade,
     }
+
 
 def run_ai_decision_pipeline(
     market_type,
