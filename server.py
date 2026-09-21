@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.03"
+VERSION = "9.21.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -377,6 +377,22 @@ LIVE_CONFIG = {
     "PREMARKET_AI_MINUTES_BEFORE": 10,
     "PREMARKET_HISTORY_MAX": 20,
     "USA_PREMARKET_HISTORY_MAX": 20,
+
+    # ==============================================================
+    # TELEGRAM 장전 뉴스 리포트 (KST)
+    # 19:00부터 10분 간격으로 신규 중요 뉴스만 검색/전송.
+    # 22:20에는 당일 누적 장전 뉴스 최종 요약을 1회 전송.
+    # 가격/엔진 신호용 장전 리포트와 완전히 독립적으로 동작한다.
+    # ==============================================================
+    "NEWS_REPORT_ENABLED": True,
+    "NEWS_REPORT_START_KST": "1900",
+    "NEWS_REPORT_END_KST": "2230",
+    "NEWS_REPORT_INTERVAL_SEC": 600,
+    "NEWS_REPORT_FINAL_KST": "2220",
+    "NEWS_REPORT_MAX_ITEMS": 5,
+    "NEWS_REPORT_FINAL_MAX_ITEMS": 8,
+    "NEWS_REPORT_MIN_IMPORTANCE": 3,
+
     "PREMARKET_FINAL_SIGNAL": "NEUTRAL",
     "PREMARKET_SIGNAL_STRENGTH": "NEUTRAL",
     "PREMARKET_AI_COMMENT": "",
@@ -424,6 +440,15 @@ USA_OPEN_NOTIFY_DONE = False
 PREMARKET_HISTORY = {"KOR": [], "USA": []}
 PREMARKET_LAST_SNAPSHOT_TS = {"KOR": 0.0, "USA": 0.0}
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
+
+# 텔레그램 장전 뉴스 리포트 상태
+PREMARKET_NEWS_STATE = {
+    "date": "",
+    "last_check_ts": 0.0,
+    "final_sent": False,
+    "seen_keys": set(),
+    "collected": [],
+}
 
 # 국장 개장 직후 K200 선물 ↔ KODEX 방향 괴리 감시 이력
 KOR_DIVERGENCE_HISTORY = []
@@ -9880,6 +9905,362 @@ def format_premarket_history(market):
     return "\n".join(lines)
 
 
+def fetch_premarket_news_items(queries, max_per_query=5):
+    """
+    Yahoo Finance 검색 API에서 장전 시장영향 뉴스 후보를 구조화해서 가져온다.
+    동일 제목/링크는 dedupe하고 중요도 점수를 부여한다.
+    """
+    items = []
+    seen = set()
+    tz = ZoneInfo("Asia/Seoul")
+
+    important_kw = {
+        "fed": 5, "fomc": 5, "powell": 5, "rate cut": 5,
+        "interest rate": 4, "inflation": 4, "cpi": 4, "ppi": 4,
+        "jobs": 3, "payroll": 3, "tariff": 5, "sanction": 5,
+        "export control": 5, "trade war": 5, "china": 4, "taiwan": 5,
+        "war": 5, "missile": 5, "ceasefire": 5, "invasion": 5,
+        "geopolitical": 5, "geopolit": 5, "middle east": 5,
+        "nvidia": 4, "nvda": 4, "micron": 5, "sandisk": 5,
+        "semiconductor": 4, "chip": 3, "ai": 3, "soxx": 3,
+        "earnings": 5, "guidance": 5, "forecast": 4, "revenue": 4,
+        "eps": 4, "profit": 4, "outlook": 4, "acquisition": 5,
+        "merger": 5, "lawsuit": 4, "sec": 4, "downgrade": 4,
+        "upgrade": 3, "recall": 3, "bankruptcy": 5,
+    }
+
+    for query in queries:
+        try:
+            url = "https://query1.finance.yahoo.com/v1/finance/search"
+            params = {
+                "q": query,
+                "newsCount": max_per_query,
+                "quotesCount": 0,
+                "enableFuzzyQuery": "false",
+            }
+            resp = requests.get(
+                url,
+                params=params,
+                timeout=5,
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            if resp.status_code != 200:
+                continue
+
+            data = resp.json() or {}
+            for n in data.get("news", []) or []:
+                title = str(n.get("title") or "").strip()
+                if not title:
+                    continue
+
+                link = str(n.get("link") or "").strip()
+                publisher = str(n.get("publisher") or "").strip()
+                key = (link or title).strip().lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+
+                pub_ts = n.get("providerPublishTime")
+                published_kst = None
+                age_minutes = 999999
+
+                if pub_ts:
+                    try:
+                        published_kst = datetime.fromtimestamp(
+                            float(pub_ts),
+                            tz=ZoneInfo("UTC"),
+                        ).astimezone(tz)
+                        age_minutes = max(
+                            0,
+                            int(
+                                (datetime.now(tz) - published_kst).total_seconds()
+                                / 60.0
+                            ),
+                        )
+                    except Exception:
+                        pass
+
+                low = title.lower()
+                score = 0
+                matched = []
+                for kw, weight in important_kw.items():
+                    if kw in low:
+                        score += weight
+                        matched.append(kw)
+
+                qlow = str(query).lower()
+                if any(x in qlow for x in (
+                    "nvidia", "nvda", "micron", "mu",
+                    "sandisk", "semiconductor", "soxx"
+                )):
+                    score += 1
+
+                if age_minutes > 36 * 60:
+                    continue
+
+                freshness = max(0, 6 - int(age_minutes / 60))
+                score += freshness
+
+                items.append({
+                    "key": key,
+                    "title": title,
+                    "publisher": publisher,
+                    "link": link,
+                    "published_ts": float(pub_ts) if pub_ts else 0.0,
+                    "published_kst": (
+                        published_kst.strftime("%m/%d %H:%M")
+                        if published_kst else "--/-- --:--"
+                    ),
+                    "age_minutes": age_minutes,
+                    "score": score,
+                    "matched": matched[:8],
+                    "query": query,
+                })
+
+        except Exception as e:
+            log_to_file(f"⚠️ [PREMARKET NEWS] {query} 조회 실패: {e}")
+
+        time.sleep(0.12)
+
+    items.sort(
+        key=lambda x: (
+            -int(x.get("score", 0)),
+            int(x.get("age_minutes", 999999)),
+        )
+    )
+    return items
+
+
+def _premarket_news_importance(item):
+    """뉴스 중요도 등급: 🔴 HIGH / 🟠 MEDIUM."""
+    score = int(item.get("score", 0) or 0)
+    matched = set(item.get("matched") or [])
+
+    if score >= 10 or matched.intersection({
+        "fed", "fomc", "powell", "tariff", "sanction",
+        "export control", "war", "missile", "invasion",
+        "geopolitical", "geopolit", "middle east",
+        "earnings", "guidance", "acquisition", "merger",
+        "bankruptcy", "micron", "sandisk",
+    }):
+        return "🔴 HIGH"
+
+    return "🟠 MEDIUM"
+
+
+def _premarket_news_queries():
+    """미국장 장전 판단과 직접 연결되는 핵심 검색어."""
+    return [
+        "NVIDIA NVDA",
+        "Micron MU",
+        "SanDisk SNDK",
+        "semiconductor SOXX",
+        "Nasdaq futures NQ",
+        "Federal Reserve Powell",
+        "US China Taiwan tariffs",
+        "geopolitical markets",
+    ]
+
+
+def send_premarket_news_report(force_final=False):
+    """
+    19:00~22:30 KST 장전 뉴스 리포트.
+
+    일반 회차:
+      - 10분마다 뉴스 검색
+      - 이전에 보낸 적 없는 중요 뉴스만 Telegram 전송
+      - 신규 중요 뉴스가 없으면 Telegram 미전송
+
+    최종 회차(22:20):
+      - 19:00 이후 누적된 중요 뉴스 중 핵심만 1회 종합 전송
+    """
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    hm = now.strftime("%H%M")
+    state = PREMARKET_NEWS_STATE
+    today = now.strftime("%Y-%m-%d")
+
+    if state.get("date") != today:
+        state["date"] = today
+        state["last_check_ts"] = 0.0
+        state["final_sent"] = False
+        state["seen_keys"] = set()
+        state["collected"] = []
+
+    start_hm = str(
+        LIVE_CONFIG.get("NEWS_REPORT_START_KST", "1900") or "1900"
+    )
+    end_hm = str(
+        LIVE_CONFIG.get("NEWS_REPORT_END_KST", "2230") or "2230"
+    )
+    interval = int(
+        LIVE_CONFIG.get("NEWS_REPORT_INTERVAL_SEC", 600) or 600
+    )
+
+    if force_final:
+        if state.get("final_sent"):
+            return False
+    else:
+        if not (start_hm <= hm < end_hm):
+            return False
+
+        if (
+            state.get("last_check_ts", 0.0)
+            and time.time() - float(state["last_check_ts"]) < interval
+        ):
+            return False
+
+    state["last_check_ts"] = time.time()
+
+    items = fetch_premarket_news_items(
+        _premarket_news_queries(),
+        max_per_query=4,
+    )
+
+    new_items = []
+    min_importance = int(
+        LIVE_CONFIG.get("NEWS_REPORT_MIN_IMPORTANCE", 3) or 3
+    )
+
+    for item in items:
+        key = item.get("key")
+        score = int(item.get("score", 0) or 0)
+
+        if score < min_importance:
+            continue
+        if not key or key in state["seen_keys"]:
+            continue
+
+        state["seen_keys"].add(key)
+        state["collected"].append(item)
+        new_items.append(item)
+
+    state["collected"] = state["collected"][-60:]
+
+    if len(state["seen_keys"]) > 500:
+        state["seen_keys"] = set(
+            x.get("key")
+            for x in state["collected"]
+            if x.get("key")
+        )
+
+    if force_final:
+        final_max = int(
+            LIVE_CONFIG.get("NEWS_REPORT_FINAL_MAX_ITEMS", 8) or 8
+        )
+        final_items = sorted(
+            state["collected"],
+            key=lambda x: (
+                -int(x.get("score", 0) or 0),
+                int(x.get("age_minutes", 999999)),
+            ),
+        )[:final_max]
+
+        lines = [
+            "📰 [미국장 장전 뉴스 최종 리포트]",
+            f"⏰ KST {now.strftime('%H:%M')}",
+            "📌 19:00 이후 누적된 신규 중요 뉴스 종합",
+        ]
+
+        if not final_items:
+            lines.append("• 중요 뉴스 없음")
+        else:
+            for idx, item in enumerate(final_items, 1):
+                level = _premarket_news_importance(item)
+                title = item.get("title", "").strip()
+                publisher = item.get("publisher", "").strip()
+                pub = item.get("published_kst", "--/-- --:--")
+                source = f" / {publisher}" if publisher else ""
+                lines.append(
+                    f"{idx}. {level} {title}\n"
+                    f"   └ {pub}{source}"
+                )
+                link = item.get("link")
+                if link:
+                    lines.append(f"   🔗 {link}")
+
+        lines.append(
+            "⚠️ 뉴스 리포트는 매매 신호가 아니며, 신규 중요 뉴스만 자동 전송됩니다."
+        )
+
+        msg = "\n".join(lines)
+        log_to_all(COL_SUMM, msg)
+        send_telegram_message(msg)
+        state["final_sent"] = True
+        return True
+
+    if not new_items:
+        log_to_file(
+            f"📰 [PREMARKET NEWS] KST {hm} 신규 중요 뉴스 없음 → Telegram 미전송"
+        )
+        return False
+
+    max_items = int(
+        LIVE_CONFIG.get("NEWS_REPORT_MAX_ITEMS", 5) or 5
+    )
+    new_items = sorted(
+        new_items,
+        key=lambda x: (
+            -int(x.get("score", 0) or 0),
+            int(x.get("age_minutes", 999999)),
+        ),
+    )[:max_items]
+
+    lines = [
+        "📰 [미국장 장전 뉴스]",
+        f"⏰ KST {now.strftime('%H:%M')}",
+        f"🆕 신규 중요 뉴스 {len(new_items)}건",
+    ]
+
+    for idx, item in enumerate(new_items, 1):
+        level = _premarket_news_importance(item)
+        title = item.get("title", "").strip()
+        publisher = item.get("publisher", "").strip()
+        pub = item.get("published_kst", "--/-- --:--")
+        source = f" / {publisher}" if publisher else ""
+        lines.append(
+            f"{idx}. {level} {title}\n"
+            f"   └ {pub}{source}"
+        )
+        link = item.get("link")
+        if link:
+            lines.append(f"   🔗 {link}")
+
+    lines.append("📌 다음 검색: 10분 후")
+
+    msg = "\n".join(lines)
+    log_to_all(COL_SUMM, msg)
+    send_telegram_message(msg)
+    return True
+
+
+def check_premarket_news_report():
+    """
+    장전 뉴스 전용 스케줄러.
+    시장 모드(KOR/USA/NONE), 자동매매 ON/OFF와 무관하게 동작한다.
+    """
+    if not bool(LIVE_CONFIG.get("NEWS_REPORT_ENABLED", True)):
+        return
+
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    hm = now.strftime("%H%M")
+    state = PREMARKET_NEWS_STATE
+
+    if state.get("date") != now.strftime("%Y-%m-%d"):
+        state["date"] = now.strftime("%Y-%m-%d")
+        state["last_check_ts"] = 0.0
+        state["final_sent"] = False
+        state["seen_keys"] = set()
+        state["collected"] = []
+
+    if "1900" <= hm < "2220":
+        send_premarket_news_report(force_final=False)
+        return
+
+    if "2220" <= hm < "2230" and not state.get("final_sent"):
+        send_premarket_news_report(force_final=True)
+
+
+
 def send_premarket_bias(market, stage="OPEN"):
     """
     장 시작 직전 방향성 판단.
@@ -11851,6 +12232,16 @@ def data_thread():
                 check_pre_market_time()
             except NameError:
                 pass
+
+            # ★ 9.21.04: 미국장 장전 뉴스 전용 리포트
+            # 19:00 KST부터 10분 간격으로 신규 중요 뉴스만 전송하고,
+            # 22:20 KST에 누적 최종 리포트를 1회 전송한다.
+            try:
+                check_premarket_news_report()
+            except Exception as news_e:
+                log_to_file(
+                    f"⚠️ [PREMARKET NEWS SCHEDULER] {type(news_e).__name__}: {news_e}"
+                )
 
             if not is_running or is_shutdown:
                 why = "셧다운" if is_shutdown else "엔진 정지"
