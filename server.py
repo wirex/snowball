@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.17"
+VERSION = "9.21.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1655,6 +1655,7 @@ def reset_engine_session(mode: str, reason: str):
         return
 
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+    LIVE_CONFIG["AI_TREND_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["PENDING_SIGNAL"] = None
     LIVE_CONFIG["PENDING_COUNT"] = 0
@@ -2209,10 +2210,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
                 new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
                 # D열 = Gemini 최종 방향
-                new_row_data[3] = LIVE_CONFIG.get(
-                    "AI_FINAL_DIRECTION",
-                    LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
-                )
+                new_row_data[3] = LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
                 # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
                 actual_market_mode = str(
@@ -2291,8 +2289,8 @@ def log_boot_to_sheet():
             boot_row[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
             boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
             boot_row[3] = LIVE_CONFIG.get(
-                "AI_FINAL_DIRECTION",
-                LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
+                "AI_TREND_DIRECTION",
+                "NEUTRAL"
             )
             boot_row[15] = f"🚀 [BOOT] {VERSION}"
             sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
@@ -8900,6 +8898,14 @@ def _ai_norm_direction(value):
         return "BEARISH"
     return "NEUTRAL"
 
+def _set_ai_final_direction(direction):
+    """Gemini 최종 판단을 표시용 AI 상태값에 동시에 기록한다."""
+    d = _ai_norm_direction(direction)
+    LIVE_CONFIG["AI_TREND_DIRECTION"] = d
+    LIVE_CONFIG["AI_FINAL_DIRECTION"] = d
+    return d
+
+
 
 def _ai_norm_risk(value):
     value = str(value or "").strip().upper()
@@ -10092,8 +10098,7 @@ def evaluate_ai_for_signal(df, mode, quant_result):
     ai_final_direction = _ai_norm_direction(
         final_result.get("direction", "NEUTRAL")
     )
-    LIVE_CONFIG["AI_TREND_DIRECTION"] = ai_final_direction
-    LIVE_CONFIG["AI_FINAL_DIRECTION"] = ai_final_direction
+    _set_ai_final_direction(ai_final_direction)
 
     log_ai_final_trace(mode, pipeline)
 
@@ -12933,7 +12938,8 @@ def data_thread():
                                 f"{last_exec_signal}→{requested_signal} remain={remain}s"
                             )
 
-                        LIVE_CONFIG["AI_FINAL_DIRECTION"] = decision_signal
+                        # AI_FINAL_DIRECTION은 Gemini 원판단을 유지한다.
+                        # cooldown은 실제 실행 decision만 NEUTRAL로 만든다.
 
                         final_action_text = signal_action_text(
                             decision_signal,
