@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.07-PREMARKET-SELECTED-PCT-FIX
+# Version: 9.21.08-PREMARKET-REFERENCE-CLEANUP
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.07"
+VERSION = "9.21.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9763,10 +9763,6 @@ def collect_premarket_snapshot(market):
     }
 
     if market == "USA":
-        # ★ 9.21.05: 장전 스냅샷은 항상 최근 정규장 종가 기준
-        # 이전 combo 설정이 남아 장전 등락률이 과대 표시되는 것을 방지한다.
-        LIVE_CONFIG["_PREMARKET_REF"] = "last_rth"
-
         symbols = [
             ("NQ=F", "NQ"),
             ("SOXX", "SOXX"),
