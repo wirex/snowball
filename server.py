@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.11-EQUITY-MONITOR-GATE-FIX
+# Version: 9.20.12-SIGNAL-CONFIRM-2
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.11"
+VERSION = "9.20.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -227,7 +227,7 @@ LIVE_CONFIG = {
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
     "SUPER_TREND_ATR_LOOKBACK": 20,
-    "SIGNAL_CONFIRM_COUNT": 3,         # KOR/공통 Supertrend: 서로 다른 1분 완료봉 3회 확인
+    "SIGNAL_CONFIRM_COUNT": 2,         # KOR/공통 Supertrend: 서로 다른 1분 완료봉 2회 확인
     "SUPER_TREND_COOLDOWN_SEC": 0,       # 확정 후 시간 쿨다운 없음
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
