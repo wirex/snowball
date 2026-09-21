@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.1
+# Version: 9.22.3
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.2"
+VERSION = "9.22.3"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -341,6 +341,9 @@ LIVE_CONFIG = {
     "AI_BRAIN_ALLOW_AI_ONLY_ENTRY": False,
 
     "AI_BRAIN_RETRY_SEC": 300,
+    # 퀀트는 매 루프(약 10초) 계속 계산하고, Gemini는 실제 최종 의사결정이
+    # 필요한 경우에만 호출한다. 방향 전환은 즉시, 같은 방향은 주기적으로 재확인한다.
+    "AI_BRAIN_REFRESH_SEC": 60,
     "AI_BRAIN_LAST_TS": 0.0,
     "AI_BRAIN_LAST_RESULT": None,
     "AI_BRAIN_BLOCKED_KEY": "",
@@ -351,7 +354,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.2-GEMINI-FINAL-SWITCH",
+    "AI_BRAIN_VERSION": "9.22.3-GEMINI-FINAL-SWITCH",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -12942,16 +12945,51 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
+
+            # ==========================================================
+            # 9.22.3: QUANT → GEMINI 최종의사결정 구조
+            #
+            # Quant는 현재처럼 매 루프(약 10초)마다 계속 판단한다.
+            # Gemini는 매 루프 호출하지 않고 다음 경우에만 호출한다.
+            #   1) Quant 방향이 실제로 전환된 경우 → 즉시
+            #   2) 같은 방향이라도 마지막 Gemini 판단 후
+            #      AI_BRAIN_REFRESH_SEC(기본 60초)가 지난 경우
+            #
+            # 따라서 "퀀트는 빠르게 / Gemini는 필요한 순간에" 동작한다.
+            # Gemini의 최종 방향이 실제 자동매매 방향을 결정한다.
+            # ==========================================================
+            ai_last_ts = float(
+                LIVE_CONFIG.get("AI_BRAIN_LAST_TS", 0.0) or 0.0
+            )
+            ai_refresh_sec = max(
+                10.0,
+                float(
+                    LIVE_CONFIG.get("AI_BRAIN_REFRESH_SEC", 60)
+                    or 60
+                ),
+            )
+            ai_refresh_due = (
+                new_signal in ("BULLISH", "BEARISH")
+                and not open_quiet
+                and "⏳" not in str(reason)
+                and "시초" not in str(reason)
+                and (
+                    real_flip
+                    or ai_last_ts <= 0
+                    or (time.time() - ai_last_ts) >= ai_refresh_sec
+                )
+            )
+
             usa_after = mode == "USA" and (
                 bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE"))
                 or str(LIVE_CONFIG.get("USA_SESSION", "")).upper() in ("AFTER", "EXT")
             )
             
-            if real_flip:
+            if ai_refresh_due:
                 # ==========================================================
-                # AI BRAIN V2:
-                # Quant는 1차 신호, AI가 최종 방향에 실제 참여한다.
-                # 강한 AI 반대 의견은 AI_OVERRIDE로 실제 주문 방향을 변경할 수 있다.
+                # AI BRAIN FINAL DECISION:
+                # Quant는 빠르게 계속 계산하고, Gemini가 최종 방향을 결정한다.
+                # 방향 전환은 즉시 Gemini 재평가, 같은 방향도 주기적으로 재평가한다.
                 # ==========================================================
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
