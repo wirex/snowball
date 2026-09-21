@@ -1725,7 +1725,8 @@ def ensure_session_equity_baseline():
             (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get("KOR", "") or ""
         )
 
-        if (str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper() == "KOR"\n                and kor_baseline <= 0 and kor_saved_session != kor_session):
+        if (str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper() == "KOR"
+                and kor_baseline <= 0 and kor_saved_session != kor_session):
             kor_sec = (
                 kor_now.hour * 3600
                 + kor_now.minute * 60
@@ -1756,7 +1757,8 @@ def ensure_session_equity_baseline():
             (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get("USA", "") or ""
         )
 
-        if (str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper() == "USA"\n                and usa_baseline <= 0 and usa_saved_session != usa_session):
+        if (str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper() == "USA"
+                and usa_baseline <= 0 and usa_saved_session != usa_session):
             usa_sec = (
                 ny_now.hour * 3600
                 + ny_now.minute * 60
