@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.01-SIGNAL-CONFIRM-2
+# Version: 9.21.02-AI-DISPLAY
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.01"
+VERSION = "9.21.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9482,6 +9482,17 @@ def format_ai_decision_message(
     market_type,
     pipeline,
 ):
+    """
+    사용자 표시용 AI 판단 메시지.
+
+    표시 원칙:
+      1) AI 의견을 가장 먼저 표시한다.
+      2) '방향'과 '매매 행동'을 분리한다.
+      3) FINAL=NEUTRAL / SOURCE=AI_BLOCK 같은 내부 판정 용어는 사용자 표시에서 제거한다.
+      4) AI가 BULLISH이면서 ACTION=WAIT인 경우:
+         '상승으로 보지만 지금은 매수하지 않음'으로 명확하게 표시한다.
+      5) 내부 pipeline/final 구조와 실제 자동매매 로직은 변경하지 않는다.
+    """
     q = pipeline.get("quant", {}) if isinstance(pipeline, dict) else {}
     a = pipeline.get("ai", {}) if isinstance(pipeline, dict) else {}
     f = pipeline.get("final", {}) if isinstance(pipeline, dict) else {}
@@ -9492,44 +9503,17 @@ def format_ai_decision_message(
     adir = _ai_norm_direction(
         a.get("direction", "NEUTRAL")
     )
-    fdir = _ai_norm_direction(
-        f.get("direction", "NEUTRAL")
-    )
 
-    confidence = int(
-        a.get("confidence", 0) or 0
-    )
+    confidence = int(a.get("confidence", 0) or 0)
+    risk = _ai_norm_risk(a.get("risk", "MEDIUM"))
+    regime = _ai_norm_regime(a.get("regime", "SIDEWAYS"))
 
-    risk = _ai_norm_risk(
-        a.get("risk", "MEDIUM")
-    )
+    ai_action = _ai_norm_action(a.get("action", "WAIT"))
+    final_allowed = bool(f.get("entry_allowed", False))
+    final_direction = _ai_norm_direction(f.get("direction", "NEUTRAL"))
 
-    regime = _ai_norm_regime(
-        a.get("regime", "SIDEWAYS")
-    )
+    qscore = q.get("SCORE", q.get("score", ""))
 
-    reason = str(
-        f.get(
-            "reason",
-            a.get("reason", ""),
-        )
-        or ""
-    ).strip()[:180]
-
-    source = str(
-        f.get(
-            "source",
-            "",
-        )
-        or ""
-    ).strip()
-
-    qscore = q.get(
-        "SCORE",
-        q.get("score", ""),
-    )
-
-    action = _ai_norm_action(a.get("action", "WAIT"))
     quality_score = _ai_num(
         f.get("entry_quality_score", a.get("entry_quality_score", 0)),
         0.0,
@@ -9538,23 +9522,74 @@ def format_ai_decision_message(
         f.get("entry_quality_grade", a.get("entry_quality_grade", "")) or ""
     )
 
-    return (
-        f"🧠 [AI BRAIN {AI_BRAIN_VERSION}]\n"
-        f"• 시장: {market_type}\n"
-        f"• Quant: {qdir}"
-        + (f" ({qscore})" if qscore != "" else "")
-        + "\n"
-        f"• AI: {adir} | 신뢰도 {confidence}% | ACTION={action}\n"
-        f"• Risk: {risk} | Regime: {regime}\n"
-        f"• Entry Quality: {quality_score:.1f}"
-        + (f" ({quality_grade})" if quality_grade else "")
-        + "\n"
-        f"• GEMINI 호출: {get_gemini_call_count_text()}\n"
-        f"• FINAL: {fdir}"
-        + (f" | SOURCE={source}" if source else "")
-        + "\n"
-        f"• 판단: {reason}"
-    )
+    ai_reason = str(
+        a.get("reason", "")
+        or f.get("reason", "")
+        or ""
+    ).strip()[:180]
+
+    # ----------------------------------------------------------
+    # 사용자용 '매매 행동' 문구
+    # ----------------------------------------------------------
+    if adir == "BULLISH":
+        if final_allowed and ai_action in ("ENTRY", "REVERSE"):
+            action_text = "🟢 매수"
+        else:
+            action_text = "⏸️ 매수 대기"
+    elif adir == "BEARISH":
+        if final_allowed and ai_action in ("ENTRY", "REVERSE"):
+            action_text = "🔴 인버스 매수"
+        else:
+            action_text = "⏸️ 인버스 매수 대기"
+    else:
+        action_text = "⏸️ 대기"
+
+    direction_text = {
+        "BULLISH": "🟢 상승",
+        "BEARISH": "🔴 하락",
+        "NEUTRAL": "⚪ 중립",
+    }.get(adir, "⚪ 중립")
+
+    risk_text = {
+        "LOW": "낮음",
+        "MEDIUM": "보통",
+        "HIGH": "높음",
+    }.get(risk, risk)
+
+    # AI가 상승/하락을 명확히 봤지만 WAIT인 경우,
+    # '방향은 유지 + 현재 진입은 대기'로 한 줄에 설명한다.
+    if adir in ("BULLISH", "BEARISH") and not final_allowed:
+        if ai_reason:
+            decision_text = (
+                f"{direction_text}이지만 현재는 진입하지 않음 → {ai_reason}"
+            )
+        else:
+            decision_text = f"{direction_text}이지만 현재는 진입하지 않음"
+    elif adir == "NEUTRAL":
+        decision_text = "⚪ 방향 근거 부족 → 매매 대기"
+        if ai_reason:
+            decision_text += f" → {ai_reason}"
+    else:
+        decision_text = f"{direction_text} → {action_text}"
+        if ai_reason:
+            decision_text += f" → {ai_reason}"
+
+    lines = [
+        f"🧠 [AI 판단] {market_type}",
+        f"• 의견: {direction_text}",
+        f"• 매매: {action_text}",
+        f"• 신뢰도: {confidence}%",
+        f"• 위험도: 🔴 높음" if risk == "HIGH" else f"• 위험도: {risk_text}",
+        f"• 판단: {decision_text}",
+        "",
+        "📊 [기술신호]",
+        f"• 방향: {'🟢 상승' if qdir == 'BULLISH' else '🔴 하락' if qdir == 'BEARISH' else '⚪ 중립'}"
+        + (f" ({qscore})" if qscore != "" else ""),
+        f"• 진입품질: {quality_score:.1f}" + (f" ({quality_grade})" if quality_grade else ""),
+        f"• Regime: {regime}",
+    ]
+
+    return "\n".join(lines)
 
 
 def evaluate_ai_for_signal(df, mode, quant_result):
