@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.10-EQUITY-MONITOR-GATE
+# Version: 9.20.11-EQUITY-MONITOR-GATE-FIX
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.10"
+VERSION = "9.20.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1725,7 +1725,7 @@ def ensure_session_equity_baseline():
             (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get("KOR", "") or ""
         )
 
-        if kor_baseline <= 0 and kor_saved_session != kor_session:
+        if (str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper() == "KOR"\n                and kor_baseline <= 0 and kor_saved_session != kor_session):
             kor_sec = (
                 kor_now.hour * 3600
                 + kor_now.minute * 60
@@ -1735,7 +1735,7 @@ def ensure_session_equity_baseline():
             capture_start = 8 * 3600 + 59 * 60 + 30
             late_cutoff = 9 * 3600 + 2 * 60
 
-            if capture_start <= kor_sec <= late_cutoff or kor_sec > late_cutoff:
+            if capture_start <= kor_sec <= late_cutoff:
                 reason = (
                     "KOR_OPEN_SESSION"
                     if kor_sec <= open_sec + 120
@@ -1756,7 +1756,7 @@ def ensure_session_equity_baseline():
             (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get("USA", "") or ""
         )
 
-        if usa_baseline <= 0 and usa_saved_session != usa_session:
+        if (str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper() == "USA"\n                and usa_baseline <= 0 and usa_saved_session != usa_session):
             usa_sec = (
                 ny_now.hour * 3600
                 + ny_now.minute * 60
@@ -1766,7 +1766,7 @@ def ensure_session_equity_baseline():
             capture_start = 9 * 3600 + 29 * 60 + 30
             late_cutoff = 9 * 3600 + 32 * 60
 
-            if capture_start <= usa_sec <= late_cutoff or usa_sec > late_cutoff:
+            if capture_start <= usa_sec <= late_cutoff:
                 reason = (
                     "USA_OPEN_SESSION"
                     if usa_sec <= open_sec + 120
