@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.0
+# Version: 9.22.1
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.0"
+VERSION = "9.22.1"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -351,7 +351,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.0-GEMINI-FINAL-SWITCH",
+    "AI_BRAIN_VERSION": "9.22.1-GEMINI-FINAL-SWITCH",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -11723,6 +11723,13 @@ def log_mode_keepalive(mode, raw_mode=None):
     # AUTO는 시트의 원시 설정값일 뿐, 실제 적용 시장을 표시할 때는
     # 절대로 AUTO를 노출하지 않는다.
     display_mode = str(mode or "NONE").upper()
+    if display_mode == "AUTO":
+        resolved = str(
+            LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+            or LIVE_CONFIG.get("CURRENT_MODE")
+            or "NONE"
+        ).upper()
+        display_mode = resolved if resolved in ("KOR", "USA", "NONE") else "NONE"
     log_to_file(f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})")
 
 
@@ -12230,8 +12237,16 @@ def handle_telegram_command(text, chat_id):
             else:
                 send_telegram_message("❌ 올바른 모드를 입력하세요 (예: /mode kor, /mode usa, /mode none, /mode auto)")
         else:
-            raw_m = LIVE_CONFIG.get("RAW_CURRENT_MODE", LIVE_CONFIG.get("CURRENT_MODE", "AUTO"))
-            send_telegram_message(f"ℹ️ 현재 실행 모드: {CURRENT_MODE}\n• 원본 설정 모드: {raw_m}")
+            raw_m = str(LIVE_CONFIG.get("RAW_CURRENT_MODE", LIVE_CONFIG.get("CURRENT_MODE", "NONE")) or "NONE").upper()
+            display_m = raw_m
+            if display_m == "AUTO":
+                resolved_m = str(
+                    LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+                    or LIVE_CONFIG.get("CURRENT_MODE")
+                    or "NONE"
+                ).upper()
+                display_m = resolved_m if resolved_m in ("KOR", "USA", "NONE") else "NONE"
+            send_telegram_message(f"ℹ️ 현재 실행 모드: {CURRENT_MODE}\n• 실제 적용 시장: {display_m}")
 
     elif cmd in ["/stop", "/중지"]:
         IS_ENGINE_RUNNING = False
