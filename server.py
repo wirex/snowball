@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.15"
+VERSION = "9.21.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -345,6 +345,9 @@ LIVE_CONFIG = {
     "AI_BRAIN_LAST_RESULT": None,
     "AI_BRAIN_BLOCKED_KEY": "",
     "AI_BRAIN_BLOCKED_UNTIL": 0.0,
+    # Gemini가 최종 결정한 방향의 단일 표시값.
+    # AI_TREND_DIRECTION = AI_FINAL_DIRECTION = BULLISH / BEARISH / NEUTRAL
+    "AI_TREND_DIRECTION": "NEUTRAL",
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
@@ -2205,7 +2208,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 new_row_data[0] = str(time_stamp)
                 new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
                 new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
-                new_row_data[3] = LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2)
+                # D열 = Gemini 최종 방향
+                new_row_data[3] = LIVE_CONFIG.get(
+                    "AI_FINAL_DIRECTION",
+                    LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
+                )
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
                 # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
                 actual_market_mode = str(
@@ -2274,9 +2281,19 @@ def log_boot_to_sheet():
             sheet.insert_row([""] * width, 2, value_input_option="USER_ENTERED")
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             boot_row = [""] * width
+            # TRADING 시트 D열 헤더를 Gemini 최종 방향으로 고정
+            try:
+                sheet.update_cell(1, 4, "AI_FINAL_DIRECTION")
+            except Exception as header_err:
+                log_to_file(f"⚠️ [TRADING_SHEET] D열 헤더 갱신 실패: {header_err}")
+
             boot_row[0] = now_str
             boot_row[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
             boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
+            boot_row[3] = LIVE_CONFIG.get(
+                "AI_FINAL_DIRECTION",
+                LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
+            )
             boot_row[15] = f"🚀 [BOOT] {VERSION}"
             sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
         except Exception as err:
@@ -10050,6 +10067,15 @@ def evaluate_ai_for_signal(df, mode, quant_result):
 
     LIVE_CONFIG["AI_BRAIN_LAST_TS"] = time.time()
     LIVE_CONFIG["AI_BRAIN_LAST_RESULT"] = pipeline
+
+    # ★ 9.21.16: Gemini 최종 방향을 별도 상태변수로 고정.
+    # Google Sheet D열과 최종 매매 표시에서는 이 값을 사용한다.
+    ai_final_direction = _ai_norm_direction(
+        final_result.get("direction", "NEUTRAL")
+    )
+    LIVE_CONFIG["AI_TREND_DIRECTION"] = ai_final_direction
+    LIVE_CONFIG["AI_FINAL_DIRECTION"] = ai_final_direction
+
     log_ai_final_trace(mode, pipeline)
 
     return pipeline, final_result
