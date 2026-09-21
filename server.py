@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.8-AUTO-OFF-STARTUP
+# Version: 9.20.9-EQUITY-SESSION-BASELINE
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.8"
+VERSION = "9.20.9"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1673,14 +1673,113 @@ def maybe_rollover_engine_session(mode: str):
 
     if same_day:
         LIVE_CONFIG["_ENGINE_SESSION"] = key
-        if not float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode,0) or 0):
-            capture_daily_equity_baseline(mode,force=True,reason="RESTART_SAME_DAY")
-        log_to_file(f"ℹ️ [SESSION] {mode} 장중 재시작 — 신호 유지 ({key})")
+        # ★ 9.20.9: 같은 거래일 재시작에서는 Equity 기준값을 절대 재캡처하지 않는다.
+        # 기준값이 없으면 main loop가 정규장 시작 시점에 1회 생성한다.
+        log_to_file(f"ℹ️ [SESSION] {mode} 장중 재시작 — 신호/Equity 기준 유지 ({key})")
         return
+
+    # 새 거래일에는 해당 시장의 Equity 기준값만 새로 준비한다.
+    # 실제 값 캡처는 KOR 09:00 / USA 09:30 정규장 시작 직전/직후에 1회 수행한다.
+    baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
+    current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
+    loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
+    session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
+    last_sample_map = LIVE_CONFIG.get("DAILY_EQUITY_LAST_SAMPLE_TS") or {}
+    baseline_map.pop(mode, None)
+    current_map.pop(mode, None)
+    loss_map.pop(mode, None)
+    session_map.pop(mode, None)
+    last_sample_map.pop(mode, None)
+    LIVE_CONFIG["DAILY_EQUITY_BASELINE"] = baseline_map
+    LIVE_CONFIG["DAILY_EQUITY_CURRENT"] = current_map
+    LIVE_CONFIG["DAILY_EQUITY_LOSS_PCT"] = loss_map
+    LIVE_CONFIG["DAILY_EQUITY_SESSION"] = session_map
+    LIVE_CONFIG["DAILY_EQUITY_LAST_SAMPLE_TS"] = last_sample_map
 
     reset_engine_session(mode, "거래일 변경")
     reset_daily_variables()
-    capture_daily_equity_baseline(mode,force=True,reason="NEW_TRADING_DAY")
+
+
+def ensure_session_equity_baseline():
+    """
+    정규장 시작 기준 Equity를 시장별로 1회만 캡처한다.
+
+    KOR:
+      - 정규장 09:00 직전/직후 캡처
+      - 서버가 늦게 시작한 경우 09:02 이후 첫 실행 시 현재 Equity를
+        늦은 시작 기준으로 1회 캡처한다.
+    USA:
+      - 뉴욕시간 09:30 정규장 직전/직후 캡처
+      - 서버가 늦게 시작한 경우 09:32 이후 첫 실행 시 현재 Equity를
+        늦은 시작 기준으로 1회 캡처한다.
+
+    ★ 절대 장중 재시작 때 기존 기준값을 다시 캡처하지 않는다.
+    """
+    try:
+        kor_now = datetime.now()
+        kor_session = f"KOR:{_session_date('KOR')}"
+        kor_baseline = float(
+            (LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get("KOR", 0) or 0
+        )
+        kor_saved_session = str(
+            (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get("KOR", "") or ""
+        )
+
+        if kor_baseline <= 0 and kor_saved_session != kor_session:
+            kor_sec = (
+                kor_now.hour * 3600
+                + kor_now.minute * 60
+                + kor_now.second
+            )
+            open_sec = 9 * 3600
+            capture_start = 8 * 3600 + 59 * 60 + 30
+            late_cutoff = 9 * 3600 + 2 * 60
+
+            if capture_start <= kor_sec <= late_cutoff:
+                reason = (
+                    "KOR_OPEN_SESSION"
+                    if kor_sec <= open_sec + 120
+                    else "KOR_LATE_START"
+                )
+                capture_daily_equity_baseline(
+                    "KOR",
+                    force=True,
+                    reason=reason,
+                )
+
+        ny_now = datetime.now(ZoneInfo("America/New_York"))
+        usa_session = f"USA:{_session_date('USA')}"
+        usa_baseline = float(
+            (LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get("USA", 0) or 0
+        )
+        usa_saved_session = str(
+            (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get("USA", "") or ""
+        )
+
+        if usa_baseline <= 0 and usa_saved_session != usa_session:
+            usa_sec = (
+                ny_now.hour * 3600
+                + ny_now.minute * 60
+                + ny_now.second
+            )
+            open_sec = 9 * 3600 + 30 * 60
+            capture_start = 9 * 3600 + 29 * 60 + 30
+            late_cutoff = 9 * 3600 + 32 * 60
+
+            if capture_start <= usa_sec <= late_cutoff:
+                reason = (
+                    "USA_OPEN_SESSION"
+                    if usa_sec <= open_sec + 120
+                    else "USA_LATE_START"
+                )
+                capture_daily_equity_baseline(
+                    "USA",
+                    force=True,
+                    reason=reason,
+                )
+
+    except Exception as e:
+        log_to_file(f"⚠️ [EQUITY BASELINE] 세션 시작 기준 캡처 예외: {e}")
 
 
 # ==============================================================================
@@ -2589,10 +2688,20 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
         loss=float((LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}).get(mode,0) or 0)
         return {"mode":mode,"baseline":baseline,"current":current,"loss_pct":loss,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
     baseline=float((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}).get(mode,0) or 0)
+    # ★ 9.20.9: 거래일/정규장 시작 전에는 AUTO_INIT으로 기준값을 만들지 않는다.
+    # 이전에는 00:31 또는 장중 재시작 직후의 현재 Equity가 기준값으로 잡혀
+    # 실제 장 시작 Equity보다 낮은 기준값으로 손실률을 계산하는 문제가 있었다.
+    # 기준값은 main loop의 세션 시작 캡처에서 1회만 생성한다.
     if baseline <= 0:
-        baseline=capture_daily_equity_baseline(mode, force=force, reason="AUTO_INIT")
-    if baseline <= 0:
-        return {"mode":mode,"baseline":0.0,"current":0.0,"loss_pct":0.0,"limit_pct":abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),"shutdown":TRADING_SHUTDOWN_TODAY}
+        return {
+            "mode": mode,
+            "baseline": 0.0,
+            "current": 0.0,
+            "loss_pct": 0.0,
+            "limit_pct": abs(float(LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT",1.5) or 1.5)),
+            "shutdown": TRADING_SHUTDOWN_TODAY,
+            "baseline_pending": True,
+        }
     try:
         total_eval, _, _ = account_balance(mode=mode, force=force)
         current=float(total_eval or 0)
@@ -12162,9 +12271,7 @@ if __name__ == "__main__":
 
             # 미국장 리셋: KST 17:00 이후 1회만
             # ★ 중요: 오전/낮 KOR 장중에는 USA 일일 변수를 절대 초기화하지 않음
-            # ★ 기존 NY 04:00 기준은 KST 오전 8시대에도 조건을 만족하여
-            #   KOR 신호/리스크 누적값을 reset_daily_variables()로 덮어쓸 수 있었음.
-            # ★ AUTO 세션 기준(17:00 KST → USA)과 동일하게 맞춤.
+            # ★ Equity 기준값은 USA 정규장 09:30 ET 직전/직후에 별도로 1회 캡처한다.
             kst_hm = now_kr.strftime("%H%M")
             if (kst_hm >= "1700"
                     and not us_reset_done_today):
@@ -12176,6 +12283,10 @@ if __name__ == "__main__":
                 maybe_rollover_engine_session("USA")
                 sync_sheet_settings()
                 us_reset_done_today = True
+
+            # ★ 9.20.9: Equity 기준값은 거래일 시작/재시작 시점이 아니라
+            # 각 시장의 정규장 시작 시점에 1회만 캡처한다.
+            ensure_session_equity_baseline()
 
         except Exception as e:
             log_to_file(f"❌ [MAIN LOOP ERROR] {e}")
