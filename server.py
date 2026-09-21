@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.1"
+VERSION = "9.22.2"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -351,7 +351,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.1-GEMINI-FINAL-SWITCH",
+    "AI_BRAIN_VERSION": "9.22.2-GEMINI-FINAL-SWITCH",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -11947,35 +11947,99 @@ def get_telegram_updates(offset=None):
 
 
 def run_switch(mode, buy_ticker, label, source="SWITCH"):
-    """전량 매도 후 buy_ticker 매수. /sw 수동 전환 공용."""
+    """전량 매도 후 buy_ticker 매수. /sw 수동 전환 공용.
+
+    ★ 9.22.2: 자동매매 대상 LEV/INV 두 종목만 전환한다.
+    계좌의 다른 보유종목(NVDA/AAPL/삼성전자 등)은 절대 매도하지 않는다.
+    """
     global STOP_LOSS_COOLDOWN_UNTIL, MANUAL_PROTECTED_TICKERS
 
     mode = mode if mode in ("KOR", "USA") else (
         CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
     )
+
+    target_lev = USA_LEV if mode == "USA" else KOR_LEV
+    target_inv = USA_INV if mode == "USA" else KOR_INV
+    managed_tickers = {str(target_lev).upper(), str(target_inv).upper()}
+
+    # 호출자가 다른 종목을 지정해도 현재 시장의 LEV/INV 외 종목은 차단한다.
+    requested_ticker = str(buy_ticker or "").strip().upper()
+    if requested_ticker not in managed_tickers:
+        log_to_file(
+            f"🛑 [{source}] 허용되지 않은 전환 대상 차단 | "
+            f"mode={mode} requested={requested_ticker} "
+            f"allowed={sorted(managed_tickers)}"
+        )
+        send_telegram_message(
+            f"🛑 [{source}] 전환 차단\n"
+            f"• 시장: {mode}\n"
+            f"• 허용 대상: {target_lev} / {target_inv}\n"
+            f"• 요청 종목: {requested_ticker or '-'}"
+        )
+        return False
+
+    # /sw 전환은 현재 시장에서 운용하는 LEV/INV 쌍만 청산한다.
     _, _, holdings = account_balance(mode=mode, force=True)
     holdings = holdings or {}
     STOP_LOSS_COOLDOWN_UNTIL = time.time() + 60
     send_telegram_message(f"🔄 [{source}] {mode} {label} 전환 중...")
 
     sold_any = False
-    for ticker, data in list(holdings.items()):
+    for ticker in (target_lev, target_inv):
+        data = holdings.get(ticker) or holdings.get(str(ticker).upper()) or {}
         raw_qty = float(data.get("qty", 0) or 0)
         sell_qty = int(raw_qty) if mode == "KOR" else raw_qty
         if sell_qty <= 0:
             continue
+
         order_price = fetch_current_price(ticker, mode=mode) if mode == "USA" else None
-        res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
-        log_to_file(f"💰 [{source}][{ticker}] 매도 {sell_qty}주 {'OK' if res else 'FAIL'}")
+        res = execute_order(
+            ticker,
+            "SELL",
+            sell_qty,
+            order_price=order_price,
+            is_manual=True,
+            mode=mode,
+        )
+        log_to_file(
+            f"💰 [{source}][{ticker}] 매도 {sell_qty}주 {'OK' if res else 'FAIL'}"
+        )
         if res:
-            order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
-            sold_any=True
-            sold_ok=wait_until_sold(ticker,mode,timeout=8.0 if not bool(order_result.get("fully_filled",False)) else 5.0,interval=0.5)
+            order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            sold_any = True
+            sold_ok = wait_until_sold(
+                ticker,
+                mode,
+                timeout=8.0 if not bool(order_result.get("fully_filled", False)) else 5.0,
+                interval=0.5,
+            )
             if not sold_ok:
-                send_telegram_message(f"🛑 [{source}] {ticker} 전량 매도 체결 확인 실패 → {buy_ticker} 신규 매수 금지")
+                send_telegram_message(
+                    f"🛑 [{source}] {ticker} 전량 매도 체결 확인 실패 "
+                    f"→ {buy_ticker} 신규 매수 금지"
+                )
                 return False
+
     if sold_any:
         time.sleep(0.35)
+
+    # 매도 체결 후 같은 LEV/INV 계열만 다시 확인한다.
+    _, _, post_holdings = account_balance(mode=mode, force=True)
+    post_holdings = post_holdings or {}
+    residuals = []
+    for ticker in (target_lev, target_inv):
+        info = post_holdings.get(ticker) or post_holdings.get(str(ticker).upper()) or {}
+        q = float(info.get("qty", 0) or 0)
+        if q > 0:
+            residuals.append(f"{ticker}:{q:g}")
+
+    if residuals:
+        send_telegram_message(
+            f"🛑 [{source}] 전환 중단\n"
+            f"• LEV/INV 잔량 확인: {', '.join(residuals)}\n"
+            f"• 목표 {buy_ticker} 신규 매수 금지"
+        )
+        return False
 
     res = execute_buy(buy_ticker, mode=mode, is_manual=True, fast=True)
     LIVE_CONFIG["HUMAN_ASK_AGAINST"] = True
@@ -11990,11 +12054,11 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             f"🛡️ 자동 손절 {protect_sec:.0f}초 보호 적용"
         )
         return True
+
     send_telegram_message(
         f"⚠️ [{source}] {buy_ticker} 매수 결과: 실패 또는 잔고 부족"
     )
     return False
-
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
