@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.02-AI-DISPLAY
+# Version: 9.21.03-GEOPOLITICAL-SHOCK
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.02"
+VERSION = "9.21.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -281,6 +281,15 @@ LIVE_CONFIG = {
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
     "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
+    # ==============================================================
+    # GEOPOLITICAL SHOCK - 지정학적 충격 수동 Risk Event
+    # /geo on  → 신규 자동 BUY 차단 / 기존 포지션 SELL 허용
+    # /geo off → 정상 복귀
+    # 수동 주문(is_manual=True)은 기존처럼 허용한다.
+    # ==============================================================
+    "GEOPOLITICAL_SHOCK_ENABLED": False,
+    "GEOPOLITICAL_SHOCK_REASON": "",
+    "GEOPOLITICAL_SHOCK_TS": 0.0,
 
     # ==============================================================
     # AI BRAIN V3 - QUANT+AI 공동 최종판정 / NEUTRAL 후보 처리
@@ -5200,6 +5209,35 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 # ==============================================================================
 # 11. Decision & Re-entry
 # ==============================================================================
+def is_geopolitical_shock_active():
+    """지정학적 충격 Risk Event 활성 여부."""
+    return bool(LIVE_CONFIG.get("GEOPOLITICAL_SHOCK_ENABLED", False))
+
+
+def geopolitical_shock_status_text():
+    """현재 지정학적 충격 상태를 사람이 읽기 쉬운 문자열로 반환한다."""
+    if not is_geopolitical_shock_active():
+        return "🟢 OFF (정상)"
+    reason = str(LIVE_CONFIG.get("GEOPOLITICAL_SHOCK_REASON", "") or "").strip()
+    ts = float(LIVE_CONFIG.get("GEOPOLITICAL_SHOCK_TS", 0.0) or 0.0)
+    if ts > 0:
+        when = datetime.fromtimestamp(ts, tz=ZoneInfo("Asia/Seoul")).strftime("%m/%d %H:%M")
+    else:
+        when = "-"
+    return f"🔴 ON | 신규 자동매수 차단 | {when}" + (f" | {reason}" if reason else "")
+
+
+def set_geopolitical_shock(enabled, reason=""):
+    """지정학적 충격 Risk Event를 수동으로 ON/OFF 한다."""
+    enabled = bool(enabled)
+    LIVE_CONFIG["GEOPOLITICAL_SHOCK_ENABLED"] = enabled
+    LIVE_CONFIG["GEOPOLITICAL_SHOCK_REASON"] = str(reason or "").strip()[:180] if enabled else ""
+    LIVE_CONFIG["GEOPOLITICAL_SHOCK_TS"] = time.time() if enabled else 0.0
+    status = geopolitical_shock_status_text()
+    log_to_file(f"🚨 [GEOPOLITICAL SHOCK] {status}")
+    return status
+
+
 def signal_action_text(signal: str, mode: str = "KOR") -> str:
     """
     BULLISH/BEARISH 신호를 사람이 바로 이해할 수 있는 '신규 진입 후보' 의미로 변환한다.
@@ -5563,6 +5601,13 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
             "TRADING_SHUTDOWN",
             not bool(TRADING_SHUTDOWN_TODAY) or bool(is_manual),
             f"shutdown={TRADING_SHUTDOWN_TODAY}",
+        )
+        check(
+            "GEOPOLITICAL_SHOCK",
+            not is_geopolitical_shock_active() or bool(is_manual),
+            "지정학적 충격 Risk Event 활성 → 신규 자동매수 차단"
+            if is_geopolitical_shock_active() and not is_manual
+            else "clear",
         )
 
         if not is_manual:
@@ -6289,6 +6334,15 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
+        return False
+
+    # GEOPOLITICAL SHOCK는 KIS 전송 전에 한 번 더 직접 차단한다.
+    # /geo on 상태에서도 SELL/청산은 허용하고 신규 자동 BUY만 차단한다.
+    # 수동 주문(is_manual=True)은 사용자의 명시적 override로 허용한다.
+    if side == "BUY" and is_geopolitical_shock_active() and not is_manual:
+        log_to_file(
+            f"🚨 [GEOPOLITICAL SHOCK] 자동 BUY 차단 → {mode} {ticker} {qty}주"
+        )
         return False
 
     # 주문 전 잔고 스냅샷. 오래된 캐시이면 1회 강제 동기화한다.
@@ -11098,8 +11152,40 @@ def handle_telegram_command(text, chat_id):
             "• /at on : /auto on 단축 명령\n"
             "• /auto off : 자동매매 OFF → 관망 모드\n"
             "• /auto : 현재 자동매매 상태 조회\n"
+            "• /geo on [사유] : GEOPOLITICAL SHOCK ON (신규 자동매수 차단, 매도 허용)\n"
+            "• /geo off : GEOPOLITICAL SHOCK OFF\n"
+            "• /geo : 현재 GEOPOLITICAL SHOCK 상태 조회\n"
         )
         send_telegram_message(msg)
+
+    elif cmd in ["/geo", "/geopolitical", "/지정학"]:
+        arg = parts[1].lower() if len(parts) >= 2 else ""
+        reason = " ".join(parts[2:]).strip() if len(parts) >= 3 else ""
+        if arg in ("on", "1", "true", "enable", "enabled", "발동"):
+            status = set_geopolitical_shock(True, reason=reason or "수동 Risk Event")
+            send_telegram_message(
+                "🚨 [GEOPOLITICAL SHOCK] ON\n"
+                "• 신규 자동매수: 🔴 차단\n"
+                "• 기존 포지션 매도/손절: 🟢 허용\n"
+                "• 수동 /buy /sw: 🟢 허용\n"
+                f"• 사유: {LIVE_CONFIG.get('GEOPOLITICAL_SHOCK_REASON', '') or '수동 Risk Event'}\n"
+                f"• 상태: {status}"
+            )
+        elif arg in ("off", "0", "false", "disable", "disabled", "해제"):
+            status = set_geopolitical_shock(False)
+            send_telegram_message(
+                "🟢 [GEOPOLITICAL SHOCK] OFF\n"
+                "• 신규 자동매수: 정상 허용\n"
+                f"• 상태: {status}"
+            )
+        else:
+            send_telegram_message(
+                "🚨 [GEOPOLITICAL SHOCK] 상태\n"
+                f"• {geopolitical_shock_status_text()}\n\n"
+                "사용법:\n"
+                "/geo on [사유]\n"
+                "/geo off"
+            )
 
     elif cmd in ["/re","/reset", "/리셋"]:
         reset_daily_variables()
@@ -11214,7 +11300,8 @@ def handle_telegram_command(text, chat_id):
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"
-            f"• 당일 셧다운: {'🔴 발동됨 (매매불가, /reset 으로 해제)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n\n"
+            f"• 당일 셧다운: {'🔴 발동됨 (매매불가, /reset 으로 해제)' if TRADING_SHUTDOWN_TODAY else '🟢 정상'}\n"
+            f"• GEOPOLITICAL SHOCK: {geopolitical_shock_status_text()}\n\n"
             f"🇰🇷 국내 (KOR)\n"
             f"• 총 평가금: ₩{k_tot:,.0f}\n"
             f"• 예수금: ₩{k_cash:,.0f} (예비금 ₩{float(LIVE_CONFIG.get('RESERVE_CASH', 0) or 0):,.0f} 제외하고 매수)\n"
