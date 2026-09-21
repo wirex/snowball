@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.20.7-PREFLIGHT-RISK-INTENT
+# Version: 9.20.8-AUTO-OFF-STARTUP
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.20.7"
+VERSION = "9.20.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -65,7 +65,9 @@ AI_TRADE_REVIEW_MAX = 100
 BUFFER_FILE = "usa_buffer.json"
 
 # 관망 모드 (실제 주문 차단, 신호만 텔레그램 알림)
-OBSERVATION_MODE = False
+OBSERVATION_MODE = True
+# 서버 시작 기본값: 엔진은 가동하지만 자동매매는 OFF(관망)로 시작한다.
+# /auto on 으로 신규 자동매매를 명시적으로 활성화한다.
 
 # 휴장일/장외 테스트용 강제 실행 모드
 # OFF = 실거래 시간 규칙 그대로
@@ -278,7 +280,7 @@ LIVE_CONFIG = {
     "KOR_CLEAR_FLIP_5M_PCT": 0.05,      # Legacy / Supertrend 미사용
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
-    "OBSERVATION_MODE": False,         # 레거시 호환용. 현재 관망모드는 사용하지 않음
+    "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
 
     # ==============================================================
     # AI BRAIN V3 - QUANT+AI 공동 최종판정 / NEUTRAL 후보 처리
@@ -762,12 +764,10 @@ def log_to_all(column, log_msgs):
 
 def is_observation_mode() -> bool:
     """
-    레거시 호환 함수. 현재 버전에서는 관망(Observation) 모드를 사용하지 않는다.
-    따라서 항상 False를 반환하여 실제 매매 제어가 이 함수에 의해 차단되지 않도록 한다.
-    FORCE_TEST_MARKET은 휴장/장외 테스트 여부만 제어한다.
+    현재 자동매매 관망 상태를 반환한다.
+    서버 시작 시에는 True(자동매매 OFF)이며 /auto on|off 로 전환한다.
     """
-    return False
-
+    return bool(OBSERVATION_MODE)
 
 
 # ==============================================================================
@@ -10962,11 +10962,13 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(f"⚠️ Gemini 수동 문의 실패: {e}")
 
     elif cmd in ["/auto", "/at", "/자동"]:
-        # 자동매매 상태의 단일 진입점
-        # 기본값은 AUTO OFF = OB(관망)
+        # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
+        global OBSERVATION_MODE
         arg = parts[1].lower() if len(parts) >= 2 else ""
 
         if arg in ("on", "true", "1", "auto", "자동"):
+            OBSERVATION_MODE = False
+            LIVE_CONFIG["OBSERVATION_MODE"] = False
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             send_telegram_message(
                 "🤖 자동매매 ON → AUTO 모드\n"
@@ -10974,6 +10976,8 @@ def handle_telegram_command(text, chat_id):
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
+            OBSERVATION_MODE = True
+            LIVE_CONFIG["OBSERVATION_MODE"] = True
             send_telegram_message(
                 "👁️ 자동매매 OFF → 관망 모드\n"
                 "신호는 계속 확인하지만 신규 자동 실주문은 차단합니다.\n"
@@ -11006,7 +11010,7 @@ def handle_telegram_command(text, chat_id):
         msg = (
             f"📊 WaveEngine 시스템 상태 보고\n\n"
             f"• 시장 모드: {CURRENT_MODE}\n"
-            f"• 자동매매: 🟢 ON (관망모드 없음)\n"
+            f"• 자동매매: {'🟢 ON' if not is_observation_mode() else '🔴 OFF (관망모드)'}\n"
             f"• 엔진 상태: {'🟢 가동 중' if IS_ENGINE_RUNNING else '🔴 일시 정지'}\n"
             f"• 매수 상태: {buy_status_str}\n"
             f"• 적용 엔진: {LIVE_CONFIG.get('CURRENT_RESOLVED_MARKET_TYPE', 'UNKNOWN')}\n"
