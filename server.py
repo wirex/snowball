@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.13"
+VERSION = "9.21.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -348,7 +348,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.20.7-PREFLIGHT-RISK-INTENT",
+    "AI_BRAIN_VERSION": "9.21.14-GEMINI-FINAL",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -9660,16 +9660,18 @@ def ai_risk_gate(quant_result, ai_result):
 
 def final_judge(quant_result, ai_result):
     """
-    AI BRAIN 최종 판정.
+    Gemini 최종판정.
 
-    핵심 원칙:
-      1) Supertrend/Quant는 기술적 방향 후보를 만든다.
-      2) Gemini AI의 방향 판단을 최종 방향의 기준으로 사용한다.
-      3) AI=NEUTRAL이면 Quant가 BULLISH/BEARISH여도 최종은 항상 NEUTRAL.
-      4) AI=BULLISH/BEARISH이면 최종 방향은 AI 판단을 따른다.
-      5) AI 방향이 명확해도 risk/confidence/quality/action 안전필터는 유지한다.
-      6) AI 무효/실패는 자동매매하지 않는다.
-      7) Quant=NEUTRAL + AI 방향은 AI 방향을 최종 방향으로 표시하되 신규진입은 금지한다.
+    원칙:
+      1) Quant는 1차 기술 신호를 만든다.
+      2) Quant 신호가 발생하면 Gemini에게 시장상황을 함께 전달한다.
+      3) Gemini의 direction이 최종 매매 방향이다.
+      4) Gemini=NEUTRAL 또는 action=WAIT이면 신규진입하지 않는다.
+      5) confidence / entry_quality / external agreement는 Python에서
+         별도 진입 필터로 다시 차단하지 않는다. Gemini가 종합 판단한다.
+      6) EVENT_RISK / HIGH_RISK 같은 명시적 위험 차단과
+         주문/계좌/손절 등 기계적 Risk Gate는 유지한다.
+      7) Gemini 호출 실패/무효이면 자동매매하지 않는다.
     """
     quant_direction = _ai_norm_direction(
         quant_result.get("TREND_DIRECTION", "NEUTRAL")
@@ -9688,6 +9690,7 @@ def final_judge(quant_result, ai_result):
             "action": "WAIT",
             "reason": "Gemini 무효/실패 → 자동매매 금지",
             "entry_quality_score": 0.0,
+            "entry_quality_grade": "WAIT",
         }
 
     ai_direction = _ai_norm_direction(ai_result.get("direction"))
@@ -9698,30 +9701,11 @@ def final_judge(quant_result, ai_result):
     quality_score = _ai_num(ai_result.get("entry_quality_score"), 0.0)
     quality_grade = str(ai_result.get("entry_quality_grade", "WAIT") or "WAIT")
 
-    quality_enabled = bool(LIVE_CONFIG.get("AI_BRAIN_ENTRY_QUALITY_ENABLED", True))
-    min_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_MIN", 45.0) or 45.0)
-    strong_quality = float(LIVE_CONFIG.get("AI_ENTRY_QUALITY_STRONG", 65.0) or 65.0)
-    same_low_conf = int(
-        LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY", 75) or 75
-    )
-    same_high_conf = int(
-        LIVE_CONFIG.get("AI_BRAIN_SAME_DIR_MIN_CONF_HIGH_QUALITY", 65) or 65
-    )
-    if not quality_enabled:
-        min_quality = 0.0
-        strong_quality = 100.0
-
-    block_high = bool(LIVE_CONFIG.get("AI_BRAIN_BLOCK_HIGH_RISK", True))
-    gate = ai_risk_gate(quant_result, ai_result)
-
-    # ================================================================
-    # ★ 핵심: AI NEUTRAL = 무조건 최종 NEUTRAL
-    # ================================================================
+    # Gemini NEUTRAL = 신규진입 금지
     if ai_direction == "NEUTRAL":
         neutral_reason = str(
             ai_result.get("reason", "") or "AI 방향 근거 부족"
         ).strip()[:180]
-
         return {
             "direction": "NEUTRAL",
             "entry_allowed": False,
@@ -9732,17 +9716,15 @@ def final_judge(quant_result, ai_result):
             "source": "AI_NEUTRAL",
             "action": "WAIT",
             "reason": (
-                f"Quant={quant_direction} / AI=NEUTRAL "
-                f"→ AI 중립 유지, 신규매매 보류"
+                f"Quant={quant_direction} / AI=NEUTRAL → AI 중립 유지, 신규매매 보류"
                 + (f" → {neutral_reason}" if neutral_reason else "")
             ),
             "entry_quality_score": quality_score,
             "entry_quality_grade": quality_grade,
         }
 
-    # AI가 명확한 방향을 제시했지만 EVENT/HIGH RISK 등으로 신규진입이 막히는 경우:
-    # 최종 방향은 AI 방향을 유지하되 entry_allowed=False로 처리한다.
-    if event_risk or not bool(gate.get("allow_entry", True)):
+    # 명시적인 위험 이벤트는 Gemini 방향과 무관하게 하드 차단
+    if event_risk:
         return {
             "direction": ai_direction,
             "entry_allowed": False,
@@ -9750,15 +9732,46 @@ def final_judge(quant_result, ai_result):
             "ai_used": True,
             "ai_confidence": confidence,
             "risk": risk,
-            "source": "AI_BLOCK",
+            "source": "AI_EVENT_RISK",
             "action": "WAIT",
-            "reason": str(gate.get("reason", "AI 위험조건 차단")),
+            "reason": f"Gemini={ai_direction} / EVENT_RISK → 신규진입 차단",
             "entry_quality_score": quality_score,
             "entry_quality_grade": quality_grade,
         }
 
-    # Quant=NEUTRAL이면 AI 방향 자체는 최종 방향으로 채택하지만
-    # AI 단독 신규진입은 금지한다.
+    if bool(LIVE_CONFIG.get("AI_BRAIN_BLOCK_HIGH_RISK", True)) and risk == "HIGH":
+        return {
+            "direction": ai_direction,
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_HIGH_RISK",
+            "action": "WAIT",
+            "reason": f"Gemini={ai_direction} / HIGH RISK → 신규진입 차단",
+            "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
+        }
+
+    # Gemini가 action=WAIT라고 판단하면 방향이 있어도 신규진입하지 않는다.
+    if ai_action == "WAIT":
+        return {
+            "direction": ai_direction,
+            "entry_allowed": False,
+            "candidate": False,
+            "ai_used": True,
+            "ai_confidence": confidence,
+            "risk": risk,
+            "source": "AI_WAIT",
+            "action": "WAIT",
+            "reason": f"Gemini={ai_direction} / action=WAIT",
+            "entry_quality_score": quality_score,
+            "entry_quality_grade": quality_grade,
+        }
+
+    # 이번 Gemini 호출은 Quant 신호에 의해 시작되므로 Quant=NEUTRAL이면
+    # AI 단독 신규진입은 허용하지 않는다.
     if quant_direction == "NEUTRAL":
         return {
             "direction": ai_direction,
@@ -9769,103 +9782,21 @@ def final_judge(quant_result, ai_result):
             "risk": risk,
             "source": "AI_ONLY_BLOCK",
             "action": "WAIT",
-            "reason": (
-                f"AI={ai_direction} → 최종 방향은 AI를 따르되 "
-                f"Quant=NEUTRAL이므로 신규진입 금지"
-            ),
+            "reason": f"Gemini={ai_direction}이지만 Quant=NEUTRAL → AI 단독 신규진입 금지",
             "entry_quality_score": quality_score,
             "entry_quality_grade": quality_grade,
         }
 
-    # ================================================================
-    # ★ AI 방향을 최종 방향으로 사용
-    # Quant와 AI가 반대여도 최종 방향은 AI를 따른다.
-    # ================================================================
-    final_direction = ai_direction
     direction_source = (
         "AI_OVERRIDE"
         if quant_direction != ai_direction
         else "BOTH_AGREE"
     )
 
-    # HIGH RISK는 신규진입 금지. 단, 최종 방향은 AI 방향을 유지한다.
-    if block_high and risk == "HIGH":
-        return {
-            "direction": final_direction,
-            "entry_allowed": False,
-            "candidate": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "AI_BLOCK",
-            "action": "WAIT",
-            "reason": (
-                f"AI={ai_direction} 최종 방향 유지 / HIGH RISK → 신규진입 차단"
-            ),
-            "entry_quality_score": quality_score,
-            "entry_quality_grade": quality_grade,
-        }
-
-    required_conf = (
-        same_high_conf if quality_score >= strong_quality
-        else same_low_conf
-    ) if bool(LIVE_CONFIG.get("AI_BRAIN_DYNAMIC_CONFIDENCE", True)) else int(
-        LIVE_CONFIG.get("AI_BRAIN_MIN_CONFIDENCE", 65) or 65
-    )
-
-    if quality_score < min_quality:
-        return {
-            "direction": final_direction,
-            "entry_allowed": False,
-            "candidate": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "AI_BLOCK",
-            "action": "WAIT",
-            "reason": (
-                f"AI={ai_direction} 최종 방향 / 진입품질 "
-                f"{quality_score:.1f} < {min_quality:.1f} → WAIT ({quality_grade})"
-            ),
-            "entry_quality_score": quality_score,
-            "entry_quality_grade": quality_grade,
-        }
-
-    if confidence < required_conf:
-        return {
-            "direction": final_direction,
-            "entry_allowed": False,
-            "candidate": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "AI_BLOCK",
-            "action": "WAIT",
-            "reason": (
-                f"AI={ai_direction} 최종 방향 / confidence "
-                f"{confidence}% < {required_conf}% (QUALITY={quality_score:.1f})"
-            ),
-            "entry_quality_score": quality_score,
-            "entry_quality_grade": quality_grade,
-        }
-
-    if ai_action == "WAIT":
-        return {
-            "direction": final_direction,
-            "entry_allowed": False,
-            "candidate": False,
-            "ai_used": True,
-            "ai_confidence": confidence,
-            "risk": risk,
-            "source": "AI_BLOCK",
-            "action": "WAIT",
-            "reason": f"AI={ai_direction} 이지만 action=WAIT",
-            "entry_quality_score": quality_score,
-            "entry_quality_grade": quality_grade,
-        }
-
+    # 핵심: confidence / entry_quality / external agreement는 여기서
+    # 다시 진입을 차단하지 않는다. Gemini가 이미 종합 판단한 결과를 따른다.
     return {
-        "direction": final_direction,
+        "direction": ai_direction,
         "entry_allowed": True,
         "candidate": True,
         "ai_used": True,
@@ -9874,13 +9805,13 @@ def final_judge(quant_result, ai_result):
         "source": direction_source,
         "action": "ENTRY",
         "reason": (
-            f"AI={ai_direction} 최종 방향"
+            f"Gemini={ai_direction} 최종 방향"
             + (
-                f" / Quant={quant_direction}"
+                f" / Quant={quant_direction} → Gemini 우선"
                 if quant_direction != ai_direction
                 else " / Quant 동일 방향"
             )
-            + f" / CONF={confidence}% QUALITY={quality_score:.1f}"
+            + f" / CONF={confidence}%"
         ),
         "entry_quality_score": quality_score,
         "entry_quality_grade": quality_grade,
@@ -12983,23 +12914,19 @@ def data_thread():
 
                     else:
 
-                        action_text = signal_action_text(new_signal, mode)
                         live_msg = (
                             f"🔄 [SIGNAL] "
                             f"{prev_signal} → {new_signal}\n"
                             f"📊 bars={len(df_lev)} | {reason}\n"
-                            f"• 🧠 AI 오류 → 기존 Quant 판단 유지\n"
-                            f"🚨 [최종 매매 의미] {action_text}"
+                            f"• 🧠 AI 오류 → Gemini 최종판단 확인불가\n"
+                            f"🎯 [최종 매매] WAIT / 신규매매 보류"
                         )
 
                         log_to_all(COL_SUMM, live_msg)
                         send_telegram_message(live_msg)
-                        execute_decision(
-                            new_signal,
-                            df=df_lev,
-                            quant_result=quant_result,
-                            initial_entry_signal=new_signal,
-                            initial_entry_allowed=True,
+                        log_to_file(
+                            f"⏸️ [AI REQUIRED] {mode} Gemini 실패 → "
+                            f"Quant 단독 자동매매 금지"
                         )
 
             else:
@@ -13155,12 +13082,31 @@ def data_thread():
                                         f"무포지션 → 1회 진입"
                                     )
 
+                                    ai_last_pipeline = LIVE_CONFIG.get("AI_BRAIN_LAST_RESULT") or {}
+                                    ai_last_final = (
+                                        ai_last_pipeline.get("final", {})
+                                        if isinstance(ai_last_pipeline, dict)
+                                        else {}
+                                    )
+                                    ai_entry_allowed = bool(
+                                        ai_last_final.get("entry_allowed", False)
+                                    )
+
+                                    if not ai_entry_allowed:
+                                        log_to_file(
+                                            f"⏸️ [SIGNAL_HOLD] Quant={new_signal} "
+                                            f"→ Gemini FINAL={decision_signal} "
+                                            f"entry_allowed=False → 신규진입 보류"
+                                        )
+                                        time.sleep(10)
+                                        continue
+
                                     if execute_decision(
                                         decision_signal,
                                         df=df_lev,
                                         quant_result=quant_result,
                                         initial_entry_signal=decision_signal,
-                                        initial_entry_allowed=True,
+                                        initial_entry_allowed=ai_entry_allowed,
                                     ):
                                         LIVE_CONFIG[
                                             "_LAST_FLAT_FILL"
