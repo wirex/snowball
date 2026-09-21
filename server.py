@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.21.09-USA-EQUITY-CASH-FALLBACK
+# Version: 9.22.0
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.20"
+VERSION = "9.22.0"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -351,7 +351,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.21.15-GEMINI-SWITCH",
+    "AI_BRAIN_VERSION": "9.22.0-GEMINI-FINAL-SWITCH",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
