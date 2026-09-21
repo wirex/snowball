@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.21.14"
+VERSION = "9.21.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -348,7 +348,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.21.14-GEMINI-FINAL",
+    "AI_BRAIN_VERSION": "9.21.15-GEMINI-SWITCH",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -6312,35 +6312,52 @@ def execute_decision(
         return True
 
     # ----------------------------------------------------------
-    # 4) 기존 대표 포지션이 있으면 먼저 전부 청산.
-    #    최초 AI FINAL이 WAIT/NEUTRAL이어도 이 단계는 수행한다.
+    # 4) 스위칭 매매:
+    #    Gemini가 최종 방향을 결정하면 반대 포지션을 먼저 매도하고,
+    #    매도 체결 확인 직후 목표 방향을 매수한다.
+    #
+    #    예:
+    #      Gemini=BULLISH
+    #      SOXS 보유 → SOXS 전량 매도 → 체결 확인 → SOXL 매수
+    #
+    #    기존 9.21.13의 '매도 후 별도 재판단' 방식은 사용하지 않는다.
+    #    최초 Gemini FINAL의 entry_allowed가 true인 경우에만 신규매수한다.
     # ----------------------------------------------------------
     positions = []
     if lev_qty > 0:
-        positions.append(
-            (target_lev, lev_info, lev_qty)
-        )
+        positions.append((target_lev, lev_info, lev_qty))
     if inv_qty > 0:
-        positions.append(
-            (target_inv, inv_info, inv_qty)
-        )
+        positions.append((target_inv, inv_info, inv_qty))
 
-    for sell_ticker, sell_info, sell_qty in positions:
-        avg_p = float(
-            sell_info.get("avg_price", 0) or 0
+    # 현재 최종 방향과 반대인 포지션을 먼저 청산한다.
+    # 양쪽 동시 보유 등 비정상 상태에서는 두 포지션 모두 청산한다.
+    if trigger_signal in ("BULLISH", "BEARISH"):
+        desired_ticker = (
+            target_lev if trigger_signal == "BULLISH" else target_inv
         )
-        cur_p = float(
-            sell_info.get("current_price", 0) or 0
-        )
-        order_qty = (
-            int(sell_qty)
-            if mode == "KOR"
-            else sell_qty
-        )
+        sell_positions = [
+            p for p in positions
+            if p[0] != desired_ticker
+        ]
+        if len(sell_positions) < len(positions):
+            # 정상적인 단일 보유라면 목표 포지션은 유지한다.
+            log_to_file(
+                f"ℹ️ [SWITCH] {mode} FINAL={trigger_signal} "
+                f"→ 목표 {desired_ticker} 유지 / 반대 포지션만 청산"
+            )
+        else:
+            sell_positions = positions
+    else:
+        sell_positions = positions
+
+    for sell_ticker, sell_info, sell_qty in sell_positions:
+        avg_p = float(sell_info.get("avg_price", 0) or 0)
+        cur_p = float(sell_info.get("current_price", 0) or 0)
+        order_qty = int(sell_qty) if mode == "KOR" else sell_qty
 
         log_to_file(
-            f"🧹 [CLOSE] {mode} 기존 포지션 청산: "
-            f"{sell_ticker} {order_qty}주"
+            f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
+            f"→ FINAL={trigger_signal}"
         )
 
         if not execute_order(
@@ -6351,11 +6368,11 @@ def execute_decision(
         ):
             log_to_all(
                 COL_DECI,
-                f"❌ [CLOSE FAIL] {mode} {sell_ticker} 매도 실패\n"
+                f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
                 f"→ 신규 매수 중단"
             )
             send_telegram_message(
-                f"❌ [CLOSE FAIL] {mode} {sell_ticker} 매도 실패\n"
+                f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
                 f"→ 신규 매수 중단"
             )
             return False
@@ -6364,7 +6381,7 @@ def execute_decision(
             sell_ticker,
             avg_p=avg_p,
             cur_p=cur_p,
-            source="CLOSE_REASSESS",
+            source="AI_SWITCH",
         )
         time.sleep(base_wait)
 
@@ -6375,58 +6392,118 @@ def execute_decision(
             interval=0.4,
         ):
             log_to_file(
-                f"⚠️ [CLOSE] {sell_ticker} 매도 확인 실패 "
+                f"⚠️ [SWITCH SELL] {sell_ticker} 매도 확인 실패 "
                 f"→ 신규 매수 중단"
             )
             send_telegram_message(
-                f"🛑 [CLOSE BLOCK] {mode} {sell_ticker} "
-                f"청산 확인 실패\n"
-                f"→ 신규 매수 중단"
+                f"🛑 [SWITCH BLOCK] {mode} {sell_ticker} "
+                f"청산 확인 실패\n→ 신규 매수 중단"
             )
             return False
 
         send_telegram_message(
-            f"🧹 [CLOSE] {mode} {sell_ticker} 매도 완료\n"
-            f"→ 현금화 후 재판단 시작"
+            f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
+            f"→ {trigger_signal} 방향 매수 진행"
         )
 
-        # 한 종목이라도 청산 결과로 당일 셧다운이 발동되면
-        # 재매수는 하지 않고 현금으로 끝낸다.
         if TRADING_SHUTDOWN_TODAY:
             log_to_file(
-                "🚫 [CLOSE→REASSESS] 청산으로 당일 셧다운 발동 "
-                "→ 재매수 없이 현금 유지"
+                "🚫 [SWITCH] 청산으로 당일 셧다운 발동 → 신규매수 중단"
             )
             LIVE_CONFIG["AI_FINAL_DIRECTION"] = "NEUTRAL"
-            LIVE_CONFIG["LAST_REENTRY_DECISION"] = {
-                "direction": "NEUTRAL",
-                "entry_allowed": False,
-                "source": "DAILY_SHUTDOWN_AFTER_CLOSE",
-                "reason": "청산 손실 한도 도달",
-            }
             return True
 
     # ----------------------------------------------------------
-    # 5) 청산 완료 후 최신 데이터로 독립 재평가.
+    # 5) 청산 체결 확인 후 즉시 Gemini FINAL 방향으로 신규매수.
+    #    여기서는 다시 Quant/Gemini를 호출하지 않는다.
     # ----------------------------------------------------------
+    if (
+        entry_allowed
+        and trigger_signal in ("BULLISH", "BEARISH")
+    ):
+        # 실제 잔고를 한 번 더 확인해 반대 포지션이 남아 있지 않은지 검증한다.
+        _, _, post_holdings = account_balance(mode=mode, force=True)
+        post_holdings = post_holdings or {}
+
+        post_lev_qty = float(
+            (post_holdings.get(target_lev) or {}).get("qty", 0) or 0
+        )
+        post_inv_qty = float(
+            (post_holdings.get(target_inv) or {}).get("qty", 0) or 0
+        )
+
+        # 목표 포지션이 이미 있으면 중복매수하지 않는다.
+        target_qty = (
+            post_lev_qty
+            if trigger_signal == "BULLISH"
+            else post_inv_qty
+        )
+        opposite_qty = (
+            post_inv_qty
+            if trigger_signal == "BULLISH"
+            else post_lev_qty
+        )
+
+        if opposite_qty > 0:
+            log_to_file(
+                f"🛑 [SWITCH BLOCK] {mode} 반대 포지션이 아직 "
+                f"남아 있음 → 신규매수 중단"
+            )
+            return False
+
+        if target_qty > 0:
+            log_to_file(
+                f"ℹ️ [SWITCH] {mode} 목표 포지션 {trigger_signal} "
+                f"이미 보유 → 추가매수하지 않음"
+            )
+            LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = trigger_signal
+            LIVE_CONFIG["AI_FINAL_DIRECTION"] = trigger_signal
+            LIVE_CONFIG["LAST_AI_SWITCH_TS"] = time.time()
+            return True
+
+        buy_ticker = (
+            target_lev if trigger_signal == "BULLISH" else target_inv
+        )
+
+        log_to_file(
+            f"🎯 [SWITCH BUY] {mode} {buy_ticker} 신규진입 "
+            f"| Gemini FINAL={trigger_signal}"
+        )
+
+        buy_ok = execute_buy(
+            buy_ticker,
+            mode=mode,
+        )
+
+        if buy_ok:
+            LIVE_CONFIG["LAST_AI_SWITCH_TS"] = time.time()
+            LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = trigger_signal
+            LIVE_CONFIG["AI_FINAL_DIRECTION"] = trigger_signal
+
+            send_telegram_message(
+                f"✅ [SWITCH COMPLETE] {mode}\n"
+                f"🎯 Gemini FINAL={trigger_signal}\n"
+                f"→ {buy_ticker} 매수 완료"
+            )
+            return True
+
+        log_to_all(
+            COL_SUMM,
+            f"❌ [SWITCH BUY FAIL] {mode} {buy_ticker} 매수 실패"
+        )
+        return False
+
+    # Gemini가 WAIT/NEUTRAL 또는 Risk Gate가 신규매수를 막은 경우:
+    # 기존 포지션은 이미 필요한 경우 청산했지만, 신규매수는 하지 않는다.
     log_to_file(
-        f"🔁 [CLOSE→REASSESS] {mode} 기존 포지션 청산 완료 "
-        f"→ 즉시 반대매수하지 않고 신규 진입 재판단"
+        f"⏸️ [SWITCH WAIT] {mode} FINAL={trigger_signal} "
+        f"entry_allowed={entry_allowed} → 신규매수 없음"
     )
-
-    result = _post_close_reassess_and_entry(
-        mode=mode,
-        fallback_df=df,
-        fallback_quant=quant_result,
+    LIVE_CONFIG["AI_FINAL_DIRECTION"] = (
+        trigger_signal if trigger_signal in ("BULLISH", "BEARISH") else "NEUTRAL"
     )
+    return True
 
-    # 재평가 경로에서 최신 결과를 기록해 다음 루프가
-    # 과거 AI FINAL을 재사용하지 않도록 한다.
-    if result:
-        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
-        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
-
-    return result
 
 def _extract_order_number(response_json):
     output=response_json.get("output") or response_json.get("output1") or {}
