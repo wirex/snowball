@@ -260,3 +260,12 @@ BULLISH / BEARISH
 - `BULLISH → 매수`, `BEARISH → 매도`, `NEUTRAL → 관망`으로 표시.
 - `entry_allowed=False` 또는 재진입 cooldown으로 실제 실행 판단이 `NEUTRAL`이 되어도, Gemini가 최초 판단한 방향은 `AI_ORIGINAL_DIRECTION`에 보존.
 - `server.py` 버전: **9.22.8**
+
+
+## 9.22.9 — Gemini NEUTRAL 5분 재평가
+
+- Quant가 BULLISH/BEARISH로 전환되면 기존대로 Gemini를 즉시 호출.
+- Gemini가 BULLISH/BEARISH를 판단한 경우 같은 방향 유지 중에는 5분 주기 재호출하지 않음.
+- Gemini가 NEUTRAL을 판단한 경우에만 마지막 호출 후 5분마다 재평가.
+- 최초 Gemini 판단이 필요한 경우에는 즉시 호출.
+- `server.py` 버전: **9.22.9**
