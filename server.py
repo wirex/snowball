@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.15
+# Version: 9.22.16
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.15"
+VERSION = "9.22.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -362,7 +362,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.15-QUANT-ONLY",
+    "AI_BRAIN_VERSION": "9.22.16-QUANT-ONLY",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -13063,13 +13063,7 @@ def data_thread():
             LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
             LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
 
-            if candle_exit_cooldown:
-                remain = max(0, int(candle_exit_until - now_ts))
-                log_to_file(
-                    f"⏸️ [4봉 반대색 청산] 재진입 쿨다운 {remain}초 | "
-                    f"Quant={new_signal}"
-                )
-            elif (
+            if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
