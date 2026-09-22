@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.57
+# Version: 9.22.58
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.57"
+VERSION = "9.22.58"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6959,6 +6959,7 @@ def fetch_yahoo_last_change(
         LIVE_CONFIG[f"_PREMARKET_AH_{symbol}"] = pct_ah
         LIVE_CONFIG[f"_PREMARKET_RTH_{symbol}"] = pct_rth
         LIVE_CONFIG[f"_PREMARKET_COMBO_{symbol}"] = pct_combo
+        LIVE_CONFIG[f"_PREMARKET_PREV_RTH_{symbol}"] = prev_rth
 
         # 9.22.57: 정규장에서는 latest_price == last_rth가 되므로
         # latest/last_rth로 계산한 pct_ah가 항상 0%가 되는 문제가 있었다.
@@ -9092,12 +9093,23 @@ def send_premarket_bias(market, stage="OPEN"):
                 if not item:
                     core_lines.append(f"{label}=데이터없음")
                     continue
-                core_lines.append(
-                    f"{label} 현재시세={float(item['price']):.2f} / "
-                    f"현재 세션 변화={float(item['pct']):+.3f}%"
-                    if item.get("price") is not None
-                    else f"{label} 현재시세=데이터없음"
-                )
+                # 정규장: 전일 정규장 종가 → 현재가 → 등락률
+                prev_close = usa_data.get(symbol, {}).get("prev_rth")
+                if prev_close is None:
+                    prev_close = LIVE_CONFIG.get(f"_PREMARKET_PREV_RTH_{symbol}")
+                current_price = item.get("price")
+                if current_price is not None and prev_close:
+                    change_pct = (float(current_price) / float(prev_close) - 1.0) * 100.0
+                    core_lines.append(
+                        f"{label} 전일 종가={float(prev_close):.2f} → "
+                        f"현재={float(current_price):.2f} ({change_pct:+.3f}%)"
+                    )
+                elif current_price is not None:
+                    core_lines.append(
+                        f"{label} 전일 종가=데이터없음 → 현재={float(current_price):.2f}"
+                    )
+                else:
+                    core_lines.append(f"{label} 현재시세=데이터없음")
 
             # 정규장에서는 NQ를 보조로 표시
             if nq_window.get("current") is not None:
