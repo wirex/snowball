@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.16
+# Version: 9.22.17
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.16"
+VERSION = "9.22.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -362,7 +362,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.16-QUANT-ONLY",
+    "AI_BRAIN_VERSION": "9.22.17-QUANT-ONLY",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -13080,10 +13080,10 @@ def data_thread():
                 if real_flip or not exec_ok:
                     action_text = signal_action_text(new_signal, mode)
                     live_msg = (
-                        f"🔄 [QUANT SIGNAL] {prev_signal} → {new_signal}\n"
+                        f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
                         f"📊 bars={len(df_lev)} | {reason}\n"
-                        f"🎯 [실제 매매 기준] {action_text}\n"
-                        f"🤖 Gemini 장중 호출: OFF\n"
+                        f"🎯 [FINAL EXEC] {new_signal}\n"
+                        f"🚨 [최종 매매 의미] {action_text}\n"
                         f"⚙️ 실행 결과: {'처리' if exec_ok else '보류/차단'}"
                     )
                     log_to_all(COL_SUMM, live_msg)
