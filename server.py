@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.41"
+VERSION = "9.22.42"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6537,9 +6537,14 @@ def stop_loss_thread():
                 time.sleep(10)
                 continue
 
-            if bal_mode == "USA" and not is_usa_regular_hours():
-                time.sleep(10)
-                continue
+            # USA 프리마켓도 실제 자동매매 세션이므로 보유 포지션의
+            # Hard/Soft Stop 및 Trend Exit 감시를 수행한다.
+            # 장외(CLOSED/AFTER)에서만 리스크 감시를 중단한다.
+            if bal_mode == "USA":
+                usa_session = get_usa_session()
+                if usa_session not in ("PREMARKET", "REGULAR"):
+                    time.sleep(10)
+                    continue
 
             _, _, holdings = account_balance(mode=bal_mode, force=False)
             if not holdings:
@@ -10961,8 +10966,10 @@ def data_thread():
                 time.sleep(10)
                 continue
 
-            # 미국: 프리마켓은 위에서 자동주문을 차단하고, 정규장(NY 09:30~16:00)만 Quant/자동주문을 실행한다.
-            # 강제 테스트 모드에서는 거래시간 체크와 프리마켓 가드를 우회한다.
+            # 미국 프리마켓(04:00~09:30 ET)도 정상 거래 세션으로 취급한다.
+            # check_market_time()이 PREMARKET에서 True를 반환하므로
+            # 프리마켓에서도 Quant/Supertrend → execute_decision → KIS 주문까지 진행한다.
+            # 정규장 시작 전까지도 실제 신호가 확정되면 자동매매한다.
             if not force_test_active and not check_market_time():
                 now_s = datetime.now().strftime("%H:%M:%S")
                 if mode == "KOR":
@@ -10984,19 +10991,18 @@ def data_thread():
                     log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)
                 continue
-            # 9.22.24: 미국 프리마켓은 시세/뉴스 확인 구간으로만 사용한다.
-            # 일반 Quant/execute_decision 자동주문은 NY 09:30 정규장부터 허용한다.
-            # FORCE_TEST_MARKET=USA는 기존 테스트 동작을 그대로 유지한다.
+            # 9.22.42: 미국 프리마켓도 실제 자동매매 세션으로 사용한다.
+            # 시세/뉴스 확인만 하고 대기하던 기존 가드는 제거했다.
+            # PREMARKET(04:00~09:30 ET)에서도 Quant/Supertrend 신호가 확정되면
+            # execute_decision()을 통해 실제 주문까지 진행한다.
             if mode == "USA" and not force_test_active:
                 usa_session = get_usa_session()
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 if usa_session == "PREMARKET":
                     log_event_keepalive(
-                        "USA_PREMARKET_WAIT",
-                        f"⏳ [USA 프리마켓] 자동매매 대기 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | 정규장 09:30부터 실행"
+                        "USA_PREMARKET_ACTIVE",
+                        f"🟢 [USA 프리마켓] 자동매매 활성 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | Quant/Supertrend 실행"
                     )
-                    time.sleep(10)
-                    continue
 
             # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
             if mode == "KOR":
