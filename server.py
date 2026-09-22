@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.18
+# Version: 9.22.34
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.33"
+VERSION = "9.22.34"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -474,30 +474,12 @@ def is_trading_day(mode="KOR"):
     return True, "정상 개장일"
 
 
-def is_usa_regular_hours(now_ny=None) -> bool:
-    """뉴욕 정규장 09:30~16:00 ET."""
-
-    now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
-    if now_ny.weekday() >= 5:
-        return False
-    hm = now_ny.strftime("%H%M")
-    return "0930" <= hm < "1600"
-
-
-def is_usa_premarket_hours(now_ny=None) -> bool:
-    """미국 프리마켓 04:00~09:30 ET. 현재 서머타임에는 KST 17:00~22:30."""
-    now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
-    if now_ny.weekday() >= 5:
-        return False
-    hm = now_ny.strftime("%H%M")
-    return "0400" <= hm < "0930"
-
-
 def get_usa_session(now_ny=None) -> str:
     """현재 미국 세션을 반환: PREMARKET / REGULAR / AFTER / CLOSED."""
     now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
     if now_ny.weekday() >= 5:
         return "CLOSED"
+
     hm = now_ny.strftime("%H%M")
     if "0400" <= hm < "0930":
         return "PREMARKET"
@@ -506,6 +488,16 @@ def get_usa_session(now_ny=None) -> str:
     if "1600" <= hm <= "2000":
         return "AFTER"
     return "CLOSED"
+
+
+def is_usa_regular_hours(now_ny=None) -> bool:
+    """미국 정규장 여부. 세션 판정은 get_usa_session()을 단일 기준으로 사용."""
+    return get_usa_session(now_ny) == "REGULAR"
+
+
+def is_usa_premarket_hours(now_ny=None) -> bool:
+    """미국 프리마켓 여부. 세션 판정은 get_usa_session()을 단일 기준으로 사용."""
+    return get_usa_session(now_ny) == "PREMARKET"
 
 def is_session_open_quiet(mode=None) -> bool:
     """장 시작 후 N분(기본 10분)은 자동 매매·신호 확정 없음. 수동 /sw 는 허용."""
@@ -9723,34 +9715,35 @@ def check_market_time():
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
 
     elif mode == "USA":
-        # 미국: 프리마켓 04:00~09:30 ET + 정규장 09:30~16:00 ET
-        # 현재 서머타임 기준 프리마켓은 KST 17:00~22:30.
+        # 미국 세션 시간은 get_usa_session()을 단일 기준으로 사용한다.
         now_ny = datetime.now(ZoneInfo("America/New_York"))
-        ny_str = now_ny.strftime("%H%M")
-        if now_ny.weekday() >= 5:
+        usa_session = get_usa_session(now_ny)
+        ny_hm = now_ny.strftime("%H%M")
+
+        if usa_session == "CLOSED" and now_ny.weekday() >= 5:
             if now_ny.second < 10:
                 log_to_file(f"🛑 [USA 주말] 뉴욕 {now_ny.strftime('%H:%M')}")
             return False
 
-        if "0400" <= ny_str < "0930":
-            LIVE_CONFIG["USA_SESSION"] = "PREMARKET"
+        if usa_session == "PREMARKET":
+            LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
-        if "0930" <= ny_str < "1545":
-            LIVE_CONFIG["USA_SESSION"] = "REGULAR"
+        if usa_session == "REGULAR":
+            if "1545" <= ny_hm <= "1600":
+                if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
+                    close_msg = (
+                        f"⏰ [장마감 청산] 미국 정규장 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
+                    )
+                    log_to_all(COL_SUMM, close_msg)
+                    send_telegram_message(close_msg)
+                    close_all_positions_at_market_close()
+                return False
+
+            LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
-
-        if "1545" <= ny_str <= "1600":
-            if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                close_msg = (
-                    f"⏰ [장마감 청산] 미국 정규장 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
-                )
-                log_to_all(COL_SUMM, close_msg)
-                send_telegram_message(close_msg)
-                close_all_positions_at_market_close()
-            return False
 
         if now_ny.second < 10:
             kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H:%M")
@@ -9784,7 +9777,7 @@ def resolve_session_mode():
     kst_t = now_kst.strftime("%H%M")
     if kst_wd < 5 and "0850" <= kst_t < "1530":
         return "AUTO", "KOR"
-    if is_usa_regular_hours(now_ny) or is_usa_premarket_hours(now_ny):
+    if get_usa_session(now_ny) in ("PREMARKET", "REGULAR"):
         return "AUTO", "USA"
     return "AUTO", "NONE"
 
