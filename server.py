@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.5
+# Version: 9.22.6
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
@@ -342,8 +342,8 @@ LIVE_CONFIG = {
 
     "AI_BRAIN_RETRY_SEC": 300,
     # 퀀트는 매 루프(약 10초) 계속 계산한다.
-    # Gemini는 Quant 방향이 실제로 전환될 때만 1회 호출한다.
-    # 같은 방향이 유지되는 동안에는 Gemini를 주기적으로 재호출하지 않는다.
+    # Gemini는 Quant 방향 전환 시 즉시 호출하고,
+    # 같은 방향이 유지되어도 마지막 호출 후 5분마다 재평가한다.
     "AI_BRAIN_LAST_TS": 0.0,
     "AI_BRAIN_LAST_RESULT": None,
     "AI_BRAIN_BLOCKED_KEY": "",
@@ -354,7 +354,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.5-GEMINI-FLIP-RECHECK-5M",
+    "AI_BRAIN_VERSION": "9.22.6-GEMINI-FLIP-5M",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -12947,31 +12947,38 @@ def data_thread():
             )
 
             # ==========================================================
-            # 9.22.5: QUANT → GEMINI 최종의사결정 구조
+            # 9.22.6: QUANT → GEMINI 최종의사결정 구조
             #
-            # 1) Quant 방향이 실제로 전환되면 Gemini 즉시 호출
-            # 2) Gemini가 "신규매매 보류"를 내리면 5분 후 같은 방향에서도 재평가
-            # 3) 재평가 후에도 보류면 다시 5분 후 재평가
-            # 4) 방향이 바뀌면 5분 타이머와 무관하게 즉시 Gemini 호출
+            # 1) Quant 방향이 BULLISH ↔ BEARISH로 전환되면 Gemini 즉시 호출
+            # 2) 같은 방향이 유지되어도 마지막 Gemini 호출 후 5분마다 재평가
+            # 3) 첫 유효 BULLISH/BEARISH 신호는 AI_BRAIN_LAST_TS=0이면 즉시 호출
+            # 4) 방향 전환은 5분 타이머와 무관하게 즉시 호출
+            #
+            # 중요:
+            # 9.22.5처럼 "Gemini가 신규매매를 보류했을 때만" 5분 재평가하지 않는다.
+            # Gemini가 허용했든 보류했든 같은 방향이면 5분마다 다시 확인한다.
             #
             # Quant 자체는 계속 약 10초마다 계산한다.
             # ==========================================================
-            retry_key = f"{mode}|{new_signal}"
-            retry_due = (
+            now_ts = time.time()
+            last_ai_ts = float(
+                LIVE_CONFIG.get("AI_BRAIN_LAST_TS", 0.0) or 0.0
+            )
+            refresh_sec = float(
+                LIVE_CONFIG.get("AI_BRAIN_RETRY_SEC", 300) or 300
+            )
+            periodic_due = (
                 new_signal in ("BULLISH", "BEARISH")
-                and not open_quiet
-                and "⏳" not in str(reason)
-                and "시초" not in str(reason)
-                and str(LIVE_CONFIG.get("AI_BRAIN_BLOCKED_KEY", "") or "") == retry_key
-                and time.time() >= float(
-                    LIVE_CONFIG.get("AI_BRAIN_BLOCKED_UNTIL", 0.0) or 0.0
+                and last_ai_ts <= 0.0
+                or (
+                    new_signal in ("BULLISH", "BEARISH")
+                    and now_ts - last_ai_ts >= max(60.0, refresh_sec)
                 )
             )
 
             ai_refresh_due = (
-                real_flip or retry_due
-            ) and (
-                new_signal in ("BULLISH", "BEARISH")
+                (real_flip or periodic_due)
+                and new_signal in ("BULLISH", "BEARISH")
                 and not open_quiet
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
@@ -12986,10 +12993,15 @@ def data_thread():
                 # ==========================================================
                 # AI BRAIN FINAL DECISION:
                 # - Quant 방향 전환 시 즉시 Gemini 재평가
-                # - "신규매매 보류" 상태는 5분 후 같은 방향에서도 재평가
-                # - 재평가 후에도 보류면 다시 5분 후 재평가
+                # - 같은 방향 지속 시 마지막 호출 후 5분마다 재평가
+                # - Gemini 허용/보류 여부와 관계없이 5분 타이머는 유지
                 # ==========================================================
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+
+                # Gemini 호출 시각은 성공/실패와 무관하게 즉시 기록한다.
+                # 그래야 API 오류나 JSON 오류가 발생해도 약 10초 루프에서
+                # Gemini가 연속 재호출되지 않고 다음 재평가까지 5분 대기한다.
+                LIVE_CONFIG["AI_BRAIN_LAST_TS"] = now_ts
 
                 try:
                     ai_pipeline, ai_final = evaluate_ai_for_signal(
