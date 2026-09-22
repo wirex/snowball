@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.54
+# Version: 9.22.55
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.54"
+VERSION = "9.22.55"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9058,54 +9058,59 @@ def send_premarket_bias(market, stage="OPEN"):
             else:
                 extra_lines.append(f"{label} ({detail_s})")
 
-        # 장전 핵심 데이터: NQ 최근 5/15/30분 변화율
+        # 9.22.55: /ai 장전 판단은 NQ 선물보다 실제 매매 대상/반도체
+        # 현재 시세를 우선 표시하고 판단에도 더 큰 비중을 둔다.
         nq_window = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30))
         LIVE_CONFIG["PREMARKET_NQ_WINDOW"] = nq_window
-        for mins in (5, 15, 30):
-            value = nq_window.get(f"change_{mins}m_pct")
-            if value is not None:
-                extra_lines.append(f"NQ {mins}분변화={float(value):+.3f}%")
-        if nq_window.get("current") is not None:
-            extra_lines.append(f"NQ 현재={float(nq_window['current']):.2f}")
 
-        # Gemini 장전 판단에는 핵심 데이터만 전달한다.
-        # NQ + 5/15/30분 변화, SOXX, NVDA, MU, VIX, QQQ, SOXL.
-        core_lines = ["[USA PREMARKET CORE]"]
-        if nq_window.get("current") is not None:
-            core_lines.append(f"NQ 선물 현재={float(nq_window['current']):.2f}")
-        for mins in (5, 15, 30):
-            value = nq_window.get(f"change_{mins}m_pct")
-            if value is not None:
-                core_lines.append(f"NQ 최근 {mins}분 변화={float(value):+.3f}%")
+        core_lines = ["[USA PREMARKET CORE | 현재 시세 우선]"]
 
-        for symbol, label in (("SOXX", "SOXX"), ("NVDA", "NVDA"), ("MU", "MU"), ("^VIX", "VIX"), ("QQQ", "QQQ"), ("SOXL", "SOXL")):
+        # 실제 매매/시장 판단의 핵심은 현재 시세를 먼저 보여준다.
+        for symbol, label in (
+            ("SOXL", "SOXL"),
+            ("SOXX", "SOXX"),
+            ("NVDA", "NVDA"),
+            ("MU", "MU"),
+            ("QQQ", "QQQ"),
+            ("^VIX", "VIX"),
+        ):
             item = usa_data.get(symbol)
             if not item:
                 core_lines.append(f"{label}=데이터없음")
                 continue
             core_lines.append(
-                f"{label} 현재={float(item['price']):.2f} / 장전변화={float(item['pct']):+.3f}%"
+                f"{label} 현재시세={float(item['price']):.2f} / "
+                f"최근 정규장 종가 대비={float(item['pct']):+.3f}%"
                 if item.get("price") is not None
-                else f"{label} 장전변화={float(item['pct']):+.3f}%"
+                else f"{label} 현재시세=데이터없음"
             )
+
+        # NQ는 보조지표로 뒤에 표시한다.
+        if nq_window.get("current") is not None:
+            core_lines.append(f"NQ 선물(보조) 현재={float(nq_window['current']):.2f}")
+        for mins in (5, 15, 30):
+            value = nq_window.get(f"change_{mins}m_pct")
+            if value is not None:
+                core_lines.append(f"NQ 선물(보조) 최근 {mins}분={float(value):+.3f}%")
 
         gemini_core_detail = "\n".join(core_lines)
 
+        # 9.22.55: 현재 시세 기반 종목 비중을 확대하고 NQ 선물은 보조로 낮춘다.
         weights = {
-            "NQ=F": 0.20,
-            "SOXL": 0.12,
-            "SOXX": 0.08,
-            "MU": 0.08,
+            "SOXL": 0.18,
+            "SOXX": 0.15,
+            "NVDA": 0.14,
+            "MU": 0.14,
+            "QQQ": 0.10,
+            "NQ=F": 0.08,
             "SKHY": 0.05,
-            "NVDA": 0.07,
-            "VIXY": 0.07,
-            "SMH": 0.06,
-            "AVGO": 0.06,
-            "CL=F": 0.06,
-            "GC=F": 0.05,
-            "TLT": 0.05,
-            "TSM": 0.03,
-            "QQQ": 0.02,
+            "VIXY": 0.05,
+            "SMH": 0.04,
+            "AVGO": 0.04,
+            "CL=F": 0.02,
+            "GC=F": 0.02,
+            "TLT": 0.02,
+            "TSM": 0.01,
         }
 
         weighted_score = 0.0
