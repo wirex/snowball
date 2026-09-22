@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.18"
+VERSION = "9.22.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12810,29 +12810,88 @@ def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
 
 
 def _get_four_candle_override_signal(df):
-    """최근 완료봉 4개가 같은 색이면 Quant/Supertrend 신호를 강제로 전환."""
+    """
+    최근 완료봉의 방향성을 2가지 방식으로 판단한다.
+
+    1) 기존 방식: 4개 연속 양봉/음봉
+       - close > open 4개 연속 → BULLISH
+       - close < open 4개 연속 → BEARISH
+
+    2) 추가 방식: 1분 종가의 연속 방향
+       - 최근 4개의 완료된 1분 변화가 모두 상승
+         (각 close > 바로 이전 1분 close) → BULLISH
+       - 최근 4개의 완료된 1분 변화가 모두 하락
+         (각 close < 바로 이전 1분 close) → BEARISH
+
+    즉, 캔들 몸통 색이 애매하거나 도지에 가까워도
+    1분 종가가 4번 연속 같은 방향으로 움직이면 강제전환한다.
+    """
     if not bool(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_ENABLED", True)):
         return None, ""
-    if df is None or len(df) < 6:
+    if df is None or len(df) < 7:
         return None, ""
+
     work = drop_forming_bar(df)
-    if work is None or len(work) < 4:
+    if work is None or len(work) < 5:
         return None, ""
+
     open_col = next((x for x in ("stck_oprc", "open") if x in work.columns), None)
     close_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
-    if not open_col or not close_col:
+    if not close_col:
         return None, ""
-    opens = pd.to_numeric(work[open_col], errors="coerce")
+
     closes = pd.to_numeric(work[close_col], errors="coerce")
-    valid = pd.DataFrame({"open": opens, "close": closes}).dropna()
-    if len(valid) < 4:
-        return None, ""
+
+    # ---------------------------------------------------------
+    # A. 기존 4봉 양봉/음봉 기준
+    # ---------------------------------------------------------
     count_need = max(2, int(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_COUNT", 4) or 4))
-    last = valid.tail(count_need)
-    if (last["close"] < last["open"]).all():
-        return "BEARISH", f"🕯️ [4봉 강제전환] 음봉 {count_need}개 연속 → BEARISH"
-    if (last["close"] > last["open"]).all():
-        return "BULLISH", f"🕯️ [4봉 강제전환] 양봉 {count_need}개 연속 → BULLISH"
+
+    if open_col:
+        opens = pd.to_numeric(work[open_col], errors="coerce")
+        valid_candle = pd.DataFrame({"open": opens, "close": closes}).dropna()
+
+        if len(valid_candle) >= count_need:
+            last_candle = valid_candle.tail(count_need)
+
+            if (last_candle["close"] < last_candle["open"]).all():
+                return "BEARISH", (
+                    f"🕯️ [4봉 강제전환] 음봉 {count_need}개 연속 → BEARISH"
+                )
+
+            if (last_candle["close"] > last_candle["open"]).all():
+                return "BULLISH", (
+                    f"🕯️ [4봉 강제전환] 양봉 {count_need}개 연속 → BULLISH"
+                )
+
+    # ---------------------------------------------------------
+    # B. 추가 기준: 1분 종가의 연속 방향
+    #
+    # 4번의 연속적인 close-to-close 변화가 필요하므로
+    # 최소 5개의 완료된 종가를 사용한다.
+    # 예: 100 → 101 → 102 → 103 → 104
+    #     = 상승 4회 → BULLISH
+    # ---------------------------------------------------------
+    valid_close = closes.dropna()
+
+    if len(valid_close) < count_need + 1:
+        return None, ""
+
+    last_close = valid_close.tail(count_need + 1)
+    close_diff = last_close.diff().iloc[1:]
+
+    if (close_diff > 0).all():
+        return "BULLISH", (
+            f"📈 [4봉 강제전환] 1분 종가 {count_need}회 연속 상승 "
+            f"→ BULLISH"
+        )
+
+    if (close_diff < 0).all():
+        return "BEARISH", (
+            f"📉 [4봉 강제전환] 1분 종가 {count_need}회 연속 하락 "
+            f"→ BEARISH"
+        )
+
     return None, ""
 
 def data_thread():
