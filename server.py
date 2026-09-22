@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.36
+# Version: 9.22.37
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.36"
+VERSION = "9.22.37"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -205,11 +205,6 @@ LIVE_CONFIG = {
     "EARLY_BEARISH_PEAK_DROP": 0.60,    # 최근 고점 대비 하락폭(%)
     "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
     "EARLY_BEARISH_CONFIRM_COUNT": 3,   # KOR 조기 하락도 서로 다른 1분 완성봉 3회 확인
-    "SWITCH_UP_PERCENT": 0.30,
-    "RAPID_RISE_PERCENT": 0.30,
-    "RAPID_DROP_PERCENT": 0.30,
-    "MIN_TREND_PERCENT": 0.10,         # Legacy / 현재 KOR Supertrend 미사용
-    "MIN_TREND_PERCENT_USA": 0.15,
     # KAIROS식 AUTO 지지/저항 보조
     "AUTO_SR_ENABLED": True,
     "AUTO_SR_LOOKBACK": 80,
@@ -1870,26 +1865,6 @@ def sync_sheet_settings():
                 LIVE_CONFIG["SOFT_STOP_HOLD_SEC"] = val
                 updated_keys.append(f"SoftHold={val}s")
 
-        # RAPID_DROP_PERCENT        if "RAPID_DROP_PERCENT" in row:
-            val = abs(parse_num(row["RAPID_DROP_PERCENT"], 0.15))
-            if LIVE_CONFIG.get("RAPID_DROP_PERCENT") != val:
-                LIVE_CONFIG["RAPID_DROP_PERCENT"] = val
-                updated_keys.append(f"RapidDrop={val}%")
-
-        # MIN_TREND_PERCENT
-        if "MIN_TREND_PERCENT" in row:
-            val = abs(parse_num(row["MIN_TREND_PERCENT"], 0.15))
-            if LIVE_CONFIG.get("MIN_TREND_PERCENT") != val:
-                LIVE_CONFIG["MIN_TREND_PERCENT"] = val
-                updated_keys.append(f"MinTrend={val}%")
-
-        # MIN_TREND_PERCENT_USA
-        if "MIN_TREND_PERCENT_USA" in row:
-            val = abs(parse_num(row["MIN_TREND_PERCENT_USA"], 0.2))
-            if LIVE_CONFIG.get("MIN_TREND_PERCENT_USA") != val:
-                LIVE_CONFIG["MIN_TREND_PERCENT_USA"] = val
-                updated_keys.append(f"MinTrendUSA={val}%")
-
         # MAX_DAILY_TRADES
         if "MAX_DAILY_TRADES" in row:
             val = int(parse_num(row["MAX_DAILY_TRADES"], 20))
@@ -1994,20 +1969,6 @@ def sync_sheet_settings():
             if LIVE_CONFIG.get("SUPER_TREND_MULT_LOW") != val:
                 LIVE_CONFIG["SUPER_TREND_MULT_LOW"] = val
                 updated_keys.append(f"STMultLow={val}")
-
-        # SWITCH_UP_PERCENT
-        if "SWITCH_UP_PERCENT" in row:
-            val = abs(parse_num(row["SWITCH_UP_PERCENT"], 0.30))
-            if LIVE_CONFIG.get("SWITCH_UP_PERCENT") != val:
-                LIVE_CONFIG["SWITCH_UP_PERCENT"] = val
-                updated_keys.append(f"SwitchUp={val}%")
-
-        # RAPID_RISE_PERCENT
-        if "RAPID_RISE_PERCENT" in row:
-            val = abs(parse_num(row["RAPID_RISE_PERCENT"], 0.30))
-            if LIVE_CONFIG.get("RAPID_RISE_PERCENT") != val:
-                LIVE_CONFIG["RAPID_RISE_PERCENT"] = val
-                updated_keys.append(f"RapidRise={val}%")
 
         if updated_keys:
             log_to_file(f"🔄 [SETTING] 시트 설정 변경 반영됨: {', '.join(updated_keys)}")
@@ -2127,8 +2088,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
                 new_row_data[5] = actual_hard_stop
-                new_row_data[6] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
-                new_row_data[7] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
                 new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
                 new_row_data[9] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
