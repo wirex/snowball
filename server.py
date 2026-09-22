@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.40
+# Version: 9.22.41
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.40"
+VERSION = "9.22.41"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4804,9 +4804,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     else:
         min_flip = float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.20) or 0.20)
     # ★ KOR 전환은 시간 쿨다운을 사용하지 않는다.
-    #    1봉 최소변화율 필터도 KOR에서는 0으로 두고, 서로 다른 완료봉 확인만으로 검증한다.
-    #    (설정값이 남아 있더라도 KOR에서는 강제로 시간 쿨다운을 비활성화한다.)
-    cooldown_sec = 0
+    #    1봉 최소변화율 필터와 서로 다른 완료봉 확인으로 전환을 검증한다.
 
     if prev_signal != "NEUTRAL" and raw_signal != prev_signal and not early_bearish and abs(change_1m) < min_flip:
         raw_signal = prev_signal
