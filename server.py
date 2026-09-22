@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.38
+# Version: 9.22.39
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.38"
+VERSION = "9.22.39"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -120,7 +120,6 @@ STOP_LOSS_COOLDOWN_DICT = {}
 MANUAL_PROTECTED_TICKERS = set()
 
 # 기타
-LAST_SHEET_LOAD_TIME = 0.0
 LAST_ORDER_TIMESTAMP = 0.0
 BALANCE_REFRESH_REQUESTED = True
 KIS_LAST_REQUEST_TIME = 0.0
@@ -1790,7 +1789,7 @@ def sheet_get_records(ws):
 
 def sync_sheet_settings():
     """구글 시트 SETTING 탭에서 실시간 파라미터 동기화"""
-    global LAST_SHEET_LOAD_TIME, LIVE_CONFIG
+    global LIVE_CONFIG
 
     default_timeout = socket.getdefaulttimeout()
     socket.setdefaulttimeout(3.0)
