@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.55
+# Version: 9.22.56
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.55"
+VERSION = "9.22.56"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9058,60 +9058,119 @@ def send_premarket_bias(market, stage="OPEN"):
             else:
                 extra_lines.append(f"{label} ({detail_s})")
 
-        # 9.22.55: /ai 장전 판단은 NQ 선물보다 실제 매매 대상/반도체
-        # 현재 시세를 우선 표시하고 판단에도 더 큰 비중을 둔다.
+        # 9.22.56: USA /ai를 장전과 정규장으로 분리한다.
+        # 장전: NQ 선물 중심 + 장전 반도체/ETF 보조
+        # 정규장: 실제 현재 시세(SOXL/SOXX/NVDA/MU/QQQ) 중심 + NQ 보조
         nq_window = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30))
         LIVE_CONFIG["PREMARKET_NQ_WINDOW"] = nq_window
 
-        core_lines = ["[USA PREMARKET CORE | 현재 시세 우선]"]
+        ny_now = datetime.now(ZoneInfo("America/New_York"))
+        usa_regular_open = is_usa_regular_hours(ny_now)
 
-        # 실제 매매/시장 판단의 핵심은 현재 시세를 먼저 보여준다.
-        for symbol, label in (
-            ("SOXL", "SOXL"),
-            ("SOXX", "SOXX"),
-            ("NVDA", "NVDA"),
-            ("MU", "MU"),
-            ("QQQ", "QQQ"),
-            ("^VIX", "VIX"),
-        ):
-            item = usa_data.get(symbol)
-            if not item:
-                core_lines.append(f"{label}=데이터없음")
-                continue
-            core_lines.append(
-                f"{label} 현재시세={float(item['price']):.2f} / "
-                f"최근 정규장 종가 대비={float(item['pct']):+.3f}%"
-                if item.get("price") is not None
-                else f"{label} 현재시세=데이터없음"
-            )
+        if usa_regular_open:
+            usa_ai_phase = "REGULAR"
+            core_lines = ["[USA REGULAR CORE | 현재 시세 우선]"]
 
-        # NQ는 보조지표로 뒤에 표시한다.
-        if nq_window.get("current") is not None:
-            core_lines.append(f"NQ 선물(보조) 현재={float(nq_window['current']):.2f}")
-        for mins in (5, 15, 30):
-            value = nq_window.get(f"change_{mins}m_pct")
-            if value is not None:
-                core_lines.append(f"NQ 선물(보조) 최근 {mins}분={float(value):+.3f}%")
+            for symbol, label in (
+                ("SOXL", "SOXL"),
+                ("SOXX", "SOXX"),
+                ("NVDA", "NVDA"),
+                ("MU", "MU"),
+                ("QQQ", "QQQ"),
+                ("^VIX", "VIX"),
+            ):
+                item = usa_data.get(symbol)
+                if not item:
+                    core_lines.append(f"{label}=데이터없음")
+                    continue
+                core_lines.append(
+                    f"{label} 현재시세={float(item['price']):.2f} / "
+                    f"현재 세션 변화={float(item['pct']):+.3f}%"
+                    if item.get("price") is not None
+                    else f"{label} 현재시세=데이터없음"
+                )
+
+            # 정규장에서는 NQ를 보조로 표시
+            if nq_window.get("current") is not None:
+                core_lines.append(
+                    f"NQ 선물(보조) 현재={float(nq_window['current']):.2f}"
+                )
+            for mins in (5, 15, 30):
+                value = nq_window.get(f"change_{mins}m_pct")
+                if value is not None:
+                    core_lines.append(
+                        f"NQ 선물(보조) 최근 {mins}분={float(value):+.3f}%"
+                    )
+
+            # 정규장에서는 실제 종목 가중치를 높인다.
+            weights = {
+                "SOXL": 0.22,
+                "SOXX": 0.18,
+                "NVDA": 0.16,
+                "MU": 0.16,
+                "QQQ": 0.10,
+                "NQ=F": 0.06,
+                "SKHY": 0.03,
+                "VIXY": 0.03,
+                "SMH": 0.02,
+                "AVGO": 0.02,
+                "TSM": 0.01,
+                "TLT": 0.01,
+            }
+        else:
+            usa_ai_phase = "PREMARKET"
+            core_lines = ["[USA PREMARKET CORE | NQ 선물 우선]"]
+
+            # 장전에서는 NQ가 선행지표이므로 가장 먼저 표시
+            if nq_window.get("current") is not None:
+                core_lines.append(
+                    f"NQ 선물 현재={float(nq_window['current']):.2f}"
+                )
+            for mins in (5, 15, 30):
+                value = nq_window.get(f"change_{mins}m_pct")
+                if value is not None:
+                    core_lines.append(
+                        f"NQ 선물 최근 {mins}분={float(value):+.3f}%"
+                    )
+
+            # 장전 실제 종목 시세는 NQ를 확인하는 보조자료
+            for symbol, label in (
+                ("SOXX", "SOXX"),
+                ("NVDA", "NVDA"),
+                ("MU", "MU"),
+                ("QQQ", "QQQ"),
+                ("SOXL", "SOXL"),
+                ("^VIX", "VIX"),
+            ):
+                item = usa_data.get(symbol)
+                if not item:
+                    core_lines.append(f"{label}=데이터없음")
+                    continue
+                core_lines.append(
+                    f"{label} 장전 현재={float(item['price']):.2f} / "
+                    f"장전 변화={float(item['pct']):+.3f}%"
+                    if item.get("price") is not None
+                    else f"{label} 장전 현재=데이터없음"
+                )
+
+            # 장전에서는 NQ 비중을 높인다.
+            weights = {
+                "NQ=F": 0.30,
+                "SOXX": 0.14,
+                "NVDA": 0.12,
+                "MU": 0.12,
+                "SOXL": 0.10,
+                "QQQ": 0.08,
+                "SKHY": 0.04,
+                "VIXY": 0.04,
+                "SMH": 0.03,
+                "AVGO": 0.02,
+                "CL=F": 0.01,
+            }
 
         gemini_core_detail = "\n".join(core_lines)
+        LIVE_CONFIG["USA_AI_PHASE"] = usa_ai_phase
 
-        # 9.22.55: 현재 시세 기반 종목 비중을 확대하고 NQ 선물은 보조로 낮춘다.
-        weights = {
-            "SOXL": 0.18,
-            "SOXX": 0.15,
-            "NVDA": 0.14,
-            "MU": 0.14,
-            "QQQ": 0.10,
-            "NQ=F": 0.08,
-            "SKHY": 0.05,
-            "VIXY": 0.05,
-            "SMH": 0.04,
-            "AVGO": 0.04,
-            "CL=F": 0.02,
-            "GC=F": 0.02,
-            "TLT": 0.02,
-            "TSM": 0.01,
-        }
 
         weighted_score = 0.0
         available_weight = 0.0
