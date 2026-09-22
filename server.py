@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.23.02
+# Version: 9.23.03
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.02"
+VERSION = "9.23.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8666,6 +8666,21 @@ def send_premarket_bias(market, stage="OPEN"):
         usa_data = {}
         extra_lines = []
 
+        # ★ 9.23.03: SOXX 구성종목 실시간 표시
+        soxx_component_symbols = [
+            ("INTC", "Intel"), ("AMD", "AMD"), ("MU", "Micron"),
+            ("NVDA", "NVIDIA"), ("AVGO", "Broadcom"), ("MRVL", "Marvell"),
+            ("QCOM", "Qualcomm"), ("ADI", "Analog Devices"), ("KLAC", "KLA"),
+            ("TXN", "Texas Instruments"), ("AMAT", "Applied Materials"),
+            ("LRCX", "Lam Research"), ("SKHY", "SK hynix ADR"),
+            ("MPWR", "Monolithic Power"), ("TSM", "TSMC"), ("TER", "Teradyne"),
+            ("NXPI", "NXP"), ("ALAB", "Astera Labs"), ("MCHP", "Microchip"),
+            ("CRDO", "Credo"), ("ASML", "ASML"), ("ON", "ON Semiconductor"),
+            ("TSEM", "Tower Semiconductor"), ("ENTG", "Entegris"),
+            ("CBRS", "Cerebras"), ("MTSI", "MACOM"), ("ASX", "ASE Technology"),
+            ("UMC", "UMC"), ("ARM", "Arm"), ("STM", "STMicroelectronics"),
+        ]
+
         for symbol, label in usa_symbols:
             ref_mode = "futures" if symbol.endswith("=F") else ("index" if symbol in ("^VIX", "^TNX") else "last_rth")
             price, ref, pct, ts = fetch_yahoo_last_change(
@@ -8718,6 +8733,22 @@ def send_premarket_bias(market, stage="OPEN"):
             else:
                 extra_lines.append(f"{label} ({detail_s})")
 
+        # ★ 9.23.03: SOXX 구성종목은 판단 가중치와 분리해 별도 조회한다.
+        soxx_component_data = {}
+        for symbol, label in soxx_component_symbols:
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode="last_rth",
+            )
+            if price is None:
+                continue
+            soxx_component_data[symbol] = {
+                "label": label,
+                "price": float(price),
+                "pct": float(pct) if pct is not None else None,
+            }
+        LIVE_CONFIG["SOXX_COMPONENT_DATA"] = soxx_component_data
+
         # 9.22.64: USA /ai를 주간거래/장전/정규장으로 분리한다.
         # 장전: NQ 선물 중심 + 장전 반도체/ETF 보조
         # 정규장: 실제 현재 시세(SOXL/SOXX/NVDA/MU/QQQ) 중심 + NQ 보조
@@ -8764,6 +8795,19 @@ def send_premarket_bias(market, stage="OPEN"):
                     )
                 else:
                     core_lines.append(f"{label} 현재시세=데이터없음")
+
+            # ★ 9.23.03: SOXX 구성종목 전체를 NVDA와 함께 표시
+            core_lines.append("[SOXX 구성종목 | 현재가 / 등락률]")
+            for symbol, label in soxx_component_symbols:
+                item = soxx_component_data.get(symbol)
+                if not item:
+                    core_lines.append(f"• {symbol} {label}: 데이터없음")
+                    continue
+                pct = item.get("pct")
+                pct_text = f"{pct:+.3f}%" if pct is not None else "등락률=데이터없음"
+                core_lines.append(
+                    f"• {symbol} {label} = \${float(item['price']):.2f} / {pct_text}"
+                )
 
             # 정규장에서는 NQ를 보조로 표시
             if nq_window.get("current") is not None:
@@ -8826,6 +8870,19 @@ def send_premarket_bias(market, stage="OPEN"):
                     f"장전 변화={float(item['pct']):+.3f}%"
                     if item.get("price") is not None
                     else f"{label} 장전 현재=데이터없음"
+                )
+
+            # ★ 9.23.03: 장전에도 SOXX 구성종목 전체를 현재가 + 장전 등락률로 표시
+            core_lines.append("[SOXX 구성종목 | 장전 현재가 / 등락률]")
+            for symbol, label in soxx_component_symbols:
+                item = soxx_component_data.get(symbol)
+                if not item:
+                    core_lines.append(f"• {symbol} {label}: 데이터없음")
+                    continue
+                pct = item.get("pct")
+                pct_text = f"{pct:+.3f}%" if pct is not None else "등락률=데이터없음"
+                core_lines.append(
+                    f"• {symbol} {label} = \${float(item['price']):.2f} / {pct_text}"
                 )
 
             # 장전에서는 NQ 비중을 높인다.
