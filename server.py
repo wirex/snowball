@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.6
+# Version: 9.22.8
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.6"
+VERSION = "9.22.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -346,6 +346,10 @@ LIVE_CONFIG = {
     # 같은 방향이 유지되어도 마지막 호출 후 5분마다 재평가한다.
     "AI_BRAIN_LAST_TS": 0.0,
     "AI_BRAIN_LAST_RESULT": None,
+    # Gemini가 실제로 판단한 원판단(BULLISH/BEARISH/NEUTRAL)을 보존한다.
+    # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
+    # Google Sheets E열에는 Gemini 원판단을 표시하기 위해 사용한다.
+    "AI_ORIGINAL_DIRECTION": "NEUTRAL",
     "AI_BRAIN_BLOCKED_KEY": "",
     "AI_BRAIN_BLOCKED_UNTIL": 0.0,
     # Gemini가 최종 결정한 방향의 단일 표시값.
@@ -354,7 +358,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.6-GEMINI-FLIP-5M",
+    "AI_BRAIN_VERSION": "9.22.8-GEMINI-RAW-DIRECTION",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -2236,10 +2240,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 # D열 = 실제 적용 엔진/시장 타입
                 new_row_data[3] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
 
-                # E열 = Gemini 매매 판단
+                # E열 = Gemini 원판단(실행 허용 여부와 분리)
                 # BULLISH → 매수 / BEARISH → 매도 / 그 외 → 관망
+                # entry_allowed=False 또는 재진입 cooldown으로 실행 decision이
+                # NEUTRAL이 되어도 Gemini의 원판단은 그대로 표시한다.
                 _gemini_direction = _ai_norm_direction(
-                    LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
+                    LIVE_CONFIG.get("AI_ORIGINAL_DIRECTION", "NEUTRAL")
                 )
                 new_row_data[4] = (
                     "매수" if _gemini_direction == "BULLISH"
@@ -13026,6 +13032,15 @@ def data_thread():
                         market_type=mode,
                         pipeline=ai_pipeline,
                     )
+
+                    # Gemini 원판단을 별도로 보존한다.
+                    # 이후 entry_allowed=False 또는 re-entry cooldown으로
+                    # ai_final["direction"]이 NEUTRAL로 바뀌더라도
+                    # E열에는 Gemini가 처음 판단한 매수/매도를 표시한다.
+                    gemini_original_direction = _ai_norm_direction(
+                        ai_final.get("direction", "NEUTRAL")
+                    )
+                    LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = gemini_original_direction
 
                     log_to_file(
                         ai_msg.replace("\n", " | ")
