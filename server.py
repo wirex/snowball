@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.08"
+VERSION = "9.23.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -253,11 +253,6 @@ LIVE_CONFIG = {
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
-    # 자동매수는 총 목표수량을 70%/30%로 단계 분할한다. 각 단계 내부에서는 기존 보충주문을 유지한다.
-    "AUTO_BUY_SPLIT_ENABLED": True,
-    "AUTO_BUY_SPLIT_FIRST_RATIO": 0.70,
-    "AUTO_BUY_SPLIT_CONFIRM_SEC": 20,
-    "AUTO_BUY_SPLIT_ATTEMPTS_PER_STAGE": 3,
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_POST_REVIEW": 0,
@@ -3738,261 +3733,75 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     # /buy, /sw 수동주문도 기존과 동일한 보충 매수 경로를 사용한다.
     split_enabled = False
 
-    if not split_enabled:
-        max_attempts = 6
-        qty_retries = 3 if fast else 4
-        qty_gap = 0.35 if fast else 0.5
-        pause = 0.8 if fast else 1.5
+    max_attempts = 6
+    qty_retries = 3 if fast else 4
+    qty_gap = 0.35 if fast else 0.5
+    pause = 0.8 if fast else 1.5
 
-        for attempt in range(1, max_attempts + 1):
-            try:
-                price = float(fetch_current_price(target_symbol, mode=mode) or 0)
-            except Exception:
-                price = 0.0
-
-            if price <= 0:
-                log_to_all(COL_SUMM, f"❌ [BUY] {target_symbol} 현재가 조회 실패 ({attempt}차) → 매수 중단")
-                break
-
-            order_price = price
-            try:
-                if mode == "USA":
-                    _, ask = fetch_usa_bid_ask(target_symbol)
-                else:
-                    _, ask = fetch_kor_bid_ask(target_symbol)
-                if ask and ask > 0:
-                    order_price = float(ask)
-            except Exception as e:
-                log_to_file(f"⚠️ [BUY] {target_symbol} 호가 조회 실패, 현재가 기준 사용: {e}")
-
-            try:
-                buy_qty = int(get_buy_qty_with_retry(
-                    target_symbol, order_price, mode=mode, reserve_cash=reserve_cash,
-                    retries=qty_retries, gap=qty_gap,
-                ) or 0)
-            except Exception as e:
-                log_to_file(f"❌ [BUY] 수량 계산 중 오류: {e}")
-                break
-
-            if buy_qty <= 0:
-                if attempt == 1:
-                    log_to_all(COL_DECI, f"⚠️ [BUY] {target_symbol} 매수 가능 수량이 0주 → 매수 불가")
-                else:
-                    log_to_all(
-                        COL_DECI,
-                        f"ℹ️ [BUY] {target_symbol} 잔여 소진 ({attempt-1}차, 누적 {accumulated_bought_qty}주)",
-                    )
-                break
-
-            log_to_all(
-                COL_DECI,
-                f"📈 [BUY {attempt}/{max_attempts}차] {target_symbol} {buy_qty}주 매수 실행 ({mode}) "
-                f"(누적 {accumulated_bought_qty}주)",
-            )
-
-            if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode):
-                order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
-                filled_now=float(order_result.get("filled_qty",0) or 0)
-                if filled_now<=0:
-                    log_to_all(COL_SUMM,f"⚠️ [BUY {attempt}차] {target_symbol} 실제 체결수량 확인 안 됨 → 추가주문 중단")
-                    break
-                bought_any=True
-                accumulated_bought_qty += filled_now
-                BALANCE_REFRESH_REQUESTED = True
-                try:
-                    account_balance(mode=mode, force=True)
-                except Exception:
-                    pass
-                time.sleep(pause)
-            else:
-                if not is_observation_mode():
-                    log_to_all(COL_SUMM, f"❌ [BUY {attempt}차] {target_symbol} 매수 주문 실패 → 추가 분할 매수 중단")
-                break
-
-        return bought_any
-
-    # ------------------------------------------------------------------
-    # 자동매수: 총 목표량 70% → 방향 확인 → 30%
-    # ------------------------------------------------------------------
-    first_ratio = float(LIVE_CONFIG.get("AUTO_BUY_SPLIT_FIRST_RATIO", 0.70) or 0.70)
-    first_ratio = max(0.10, min(0.90, first_ratio))
-    second_ratio = 1.0 - first_ratio
-    confirm_sec = max(0.0, float(LIVE_CONFIG.get("AUTO_BUY_SPLIT_CONFIRM_SEC", 20) or 20))
-    stage_max_attempts = int(LIVE_CONFIG.get("AUTO_BUY_SPLIT_ATTEMPTS_PER_STAGE", 3) or 3)
-    stage_max_attempts = max(1, min(stage_max_attempts, 5))
-
-    expected_signal = str(expected_signal or "").upper().strip()
-    if expected_signal not in ("BULLISH", "BEARISH"):
-        if target_symbol in (KOR_LEV, USA_LEV):
-            expected_signal = "BULLISH"
-        elif target_symbol in (KOR_INV, USA_INV):
-            expected_signal = "BEARISH"
-        else:
-            expected_signal = ""
-
-    def _direction_still_valid():
-        if not expected_signal:
-            return True
-
-        final_dir = str(LIVE_CONFIG.get("AI_FINAL_DIRECTION", "") or "").upper().strip()
+    for attempt in range(1, max_attempts + 1):
         try:
-            final_dir = _ai_norm_direction(final_dir)
+            price = float(fetch_current_price(target_symbol, mode=mode) or 0)
         except Exception:
-            pass
-        if final_dir in ("BULLISH", "BEARISH"):
-            return final_dir == expected_signal
+            price = 0.0
 
-        trend_dir = str(LIVE_CONFIG.get("TREND_DIRECTION", "") or "").upper().strip()
-        if trend_dir in ("BULLISH", "BEARISH"):
-            return trend_dir == expected_signal
+        if price <= 0:
+            log_to_all(COL_SUMM, f"❌ [BUY] {target_symbol} 현재가 조회 실패 ({attempt}차) → 매수 중단")
+            break
 
-        return False
-
-    # 전체 목표수량을 최초 1회 계산한다.
-    try:
-        price = float(fetch_current_price(target_symbol, mode=mode) or 0)
-    except Exception:
-        price = 0.0
-    if price <= 0:
-        log_to_all(COL_SUMM, f"❌ [BUY] {target_symbol} 현재가 조회 실패 → 분할매수 중단")
-        return False
-
-    order_price = price
-    try:
-        if mode == "USA":
-            _, ask = fetch_usa_bid_ask(target_symbol)
-        else:
-            _, ask = fetch_kor_bid_ask(target_symbol)
-        if ask and ask > 0:
-            order_price = float(ask)
-    except Exception as e:
-        log_to_file(f"⚠️ [BUY] {target_symbol} 초기 호가 조회 실패, 현재가 기준 사용: {e}")
-
-    try:
-        total_target_qty = int(get_buy_qty_with_retry(
-            target_symbol, order_price, mode=mode, reserve_cash=reserve_cash,
-            retries=3, gap=0.5,
-        ) or 0)
-    except Exception as e:
-        log_to_file(f"❌ [BUY] {target_symbol} 전체 목표수량 계산 오류: {e}")
-        return False
-
-    if total_target_qty <= 0:
-        log_to_all(COL_DECI, f"⚠️ [BUY] {target_symbol} 전체 매수 목표수량이 0주")
-        return False
-
-    first_target_qty = max(1, int(round(total_target_qty * first_ratio)))
-    first_target_qty = min(total_target_qty, first_target_qty)
-    second_target_qty = max(0, total_target_qty - first_target_qty)
-
-    log_to_all(
-        COL_DECI,
-        f"🧩 [AUTO BUY SPLIT] {target_symbol} 목표 {total_target_qty}주 "
-        f"→ 1차 {first_target_qty}주 ({first_ratio:.0%}) / "
-        f"2차 {second_target_qty}주 ({second_ratio:.0%})"
-    )
-
-    def _run_stage(stage_no, stage_target_qty):
-        nonlocal bought_any, accumulated_bought_qty
-        if stage_target_qty <= 0:
-            return 0
-
-        stage_submitted = 0
-        for local_attempt in range(1, stage_max_attempts + 1):
-            remaining_stage = stage_target_qty - stage_submitted
-            if remaining_stage <= 0:
-                break
-
-            try:
-                px = float(fetch_current_price(target_symbol, mode=mode) or 0)
-            except Exception:
-                px = 0.0
-            if px <= 0:
-                log_to_all(COL_SUMM, f"❌ [AUTO BUY {stage_no}/2] {target_symbol} 현재가 조회 실패")
-                break
-
-            opx = px
-            try:
-                if mode == "USA":
-                    _, a = fetch_usa_bid_ask(target_symbol)
-                else:
-                    _, a = fetch_kor_bid_ask(target_symbol)
-                if a and a > 0:
-                    opx = float(a)
-            except Exception as e:
-                log_to_file(f"⚠️ [AUTO BUY {stage_no}/2] {target_symbol} 호가 조회 실패: {e}")
-
-            try:
-                possible_now = int(get_buy_qty_with_retry(
-                    target_symbol, opx, mode=mode, reserve_cash=reserve_cash,
-                    retries=3, gap=0.5,
-                ) or 0)
-            except Exception as e:
-                log_to_file(f"❌ [AUTO BUY {stage_no}/2] {target_symbol} 가능수량 조회 오류: {e}")
-                possible_now = 0
-
-            buy_qty = min(remaining_stage, possible_now)
-            if buy_qty <= 0:
-                break
-
-            log_to_all(
-                COL_DECI,
-                f"📈 [AUTO BUY {stage_no}/2 | {local_attempt}/{stage_max_attempts}] "
-                f"{target_symbol} {buy_qty}주 주문 "
-                f"(단계 {stage_submitted + buy_qty}/{stage_target_qty}주, 전체 누적 {accumulated_bought_qty + buy_qty}주)"
-            )
-
-            if execute_order(target_symbol, "BUY", buy_qty, order_price=opx, is_manual=False, mode=mode):
-                order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
-                filled_now=float(order_result.get("filled_qty",0) or 0)
-                if filled_now<=0:
-                    log_to_all(COL_SUMM,f"⚠️ [AUTO BUY {stage_no}/2] {target_symbol} 실제 체결수량 확인 안 됨 → 단계 중단")
-                    break
-                bought_any=True
-                stage_submitted += filled_now
-                accumulated_bought_qty += filled_now
-                BALANCE_REFRESH_REQUESTED = True
-                try:
-                    account_balance(mode=mode, force=True)
-                except Exception:
-                    pass
-                time.sleep(1.5)
+        order_price = price
+        try:
+            if mode == "USA":
+                _, ask = fetch_usa_bid_ask(target_symbol)
             else:
-                log_to_all(COL_SUMM, f"❌ [AUTO BUY {stage_no}/2] {target_symbol} 주문 실패 → 해당 단계 중단")
+                _, ask = fetch_kor_bid_ask(target_symbol)
+            if ask and ask > 0:
+                order_price = float(ask)
+        except Exception as e:
+            log_to_file(f"⚠️ [BUY] {target_symbol} 호가 조회 실패, 현재가 기준 사용: {e}")
+
+        try:
+            buy_qty = int(get_buy_qty_with_retry(
+                target_symbol, order_price, mode=mode, reserve_cash=reserve_cash,
+                retries=qty_retries, gap=qty_gap,
+            ) or 0)
+        except Exception as e:
+            log_to_file(f"❌ [BUY] 수량 계산 중 오류: {e}")
+            break
+
+        if buy_qty <= 0:
+            if attempt == 1:
+                log_to_all(COL_DECI, f"⚠️ [BUY] {target_symbol} 매수 가능 수량이 0주 → 매수 불가")
+            else:
+                log_to_all(
+                    COL_DECI,
+                    f"ℹ️ [BUY] {target_symbol} 잔여 소진 ({attempt-1}차, 누적 {accumulated_bought_qty}주)",
+                )
+            break
+
+        log_to_all(
+            COL_DECI,
+            f"📈 [BUY {attempt}/{max_attempts}차] {target_symbol} {buy_qty}주 매수 실행 ({mode}) "
+            f"(누적 {accumulated_bought_qty}주)",
+        )
+
+        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode):
+            order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            filled_now=float(order_result.get("filled_qty",0) or 0)
+            if filled_now<=0:
+                log_to_all(COL_SUMM,f"⚠️ [BUY {attempt}차] {target_symbol} 실제 체결수량 확인 안 됨 → 추가주문 중단")
                 break
-
-        return stage_submitted
-
-    # 1차 70%: 기존 보충주문 구조를 단계 안에 그대로 유지
-    first_submitted = _run_stage(1, first_target_qty)
-    if first_submitted <= 0:
-        log_to_all(COL_SUMM, f"🛑 [AUTO BUY SPLIT] {target_symbol} 1차 매수 실패 → 2차 30%도 진행하지 않음")
-        return False
-
-    if second_target_qty <= 0:
-        return bought_any
-
-    # 1차 주문 후 짧은 확인구간
-    if confirm_sec > 0:
-        log_to_file(
-            f"⏳ [AUTO BUY SPLIT] {target_symbol} 1차 주문 완료/접수 "
-            f"→ {confirm_sec:.0f}초 방향 확인 후 2차 판단"
-        )
-        time.sleep(confirm_sec)
-
-    if _direction_still_valid():
-        log_to_all(
-            COL_DECI,
-            f"✅ [AUTO BUY SPLIT] {target_symbol} 방향 유지 확인 "
-            f"→ 2차 {second_target_qty}주 ({second_ratio:.0%}) 추가매수"
-        )
-        _run_stage(2, second_target_qty)
-    else:
-        log_to_all(
-            COL_DECI,
-            f"🛑 [AUTO BUY SPLIT] {target_symbol} 2차 매수 보류 "
-            f"→ {confirm_sec:.0f}초 후 방향 재확인 불일치"
-        )
+            bought_any=True
+            accumulated_bought_qty += filled_now
+            BALANCE_REFRESH_REQUESTED = True
+            try:
+                account_balance(mode=mode, force=True)
+            except Exception:
+                pass
+            time.sleep(pause)
+        else:
+            if not is_observation_mode():
+                log_to_all(COL_SUMM, f"❌ [BUY {attempt}차] {target_symbol} 매수 주문 실패 → 추가 분할 매수 중단")
+            break
 
     return bought_any
 
