@@ -2235,6 +2235,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 new_row_data[2] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
                 # D열 = 실제 적용 엔진/시장 타입
                 new_row_data[3] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
+
+                # E열 = Gemini 매매 판단
+                # BULLISH → 매수 / BEARISH → 매도 / 그 외 → 관망
+                _gemini_direction = _ai_norm_direction(
+                    LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
+                )
+                new_row_data[4] = (
+                    "매수" if _gemini_direction == "BULLISH"
+                    else "매도" if _gemini_direction == "BEARISH"
+                    else "관망"
+                )
+
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
                 # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
                 actual_market_mode = str(
