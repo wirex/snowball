@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.62
+# Version: 9.22.63
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.62"
+VERSION = "9.22.63"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -446,8 +446,18 @@ def is_trading_day(mode="KOR"):
 
 
 def get_usa_session(now_ny=None) -> str:
-    """현재 미국 세션을 반환: PREMARKET / REGULAR / AFTER / CLOSED."""
+    """미국주식 세션: DAY(주간거래) / PREMARKET / REGULAR / AFTER / CLOSED."""
     now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
+    now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
+
+    # 한국투자증권 미국주식 주간거래: KST 10:00~17:00(Summer) / 10:00~18:00(Winter)
+    # KST 기준으로 판정하므로 한국 월요일 주간거래도 정상 처리한다.
+    if now_kst.weekday() < 5:
+        kst_hm = now_kst.strftime("%H%M")
+        day_end = "1700" if bool(now_ny.dst()) else "1800"
+        if "1000" <= kst_hm < day_end:
+            return "DAY"
+
     if now_ny.weekday() >= 5:
         return "CLOSED"
 
@@ -459,6 +469,10 @@ def get_usa_session(now_ny=None) -> str:
     if "1600" <= hm <= "2000":
         return "AFTER"
     return "CLOSED"
+
+
+def is_usa_day_hours(now_ny=None) -> bool:
+    return get_usa_session(now_ny) == "DAY"
 
 
 def is_usa_regular_hours(now_ny=None) -> bool:
@@ -6570,7 +6584,7 @@ def stop_loss_thread():
             # 장외(CLOSED/AFTER)에서만 리스크 감시를 중단한다.
             if bal_mode == "USA":
                 usa_session = get_usa_session()
-                if usa_session not in ("PREMARKET", "REGULAR"):
+                if usa_session not in ("DAY", "PREMARKET", "REGULAR"):
                     time.sleep(10)
                     continue
 
@@ -9750,6 +9764,11 @@ def check_market_time():
                 log_to_file(f"🛑 [USA 주말] 뉴욕 {now_ny.strftime('%H:%M')}")
             return False
 
+        if usa_session == "DAY":
+            LIVE_CONFIG["USA_SESSION"] = usa_session
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+            return True
+
         if usa_session == "PREMARKET":
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
@@ -9802,7 +9821,7 @@ def resolve_session_mode():
     kst_t = now_kst.strftime("%H%M")
     if kst_wd < 5 and "0850" <= kst_t < "1530":
         return "AUTO", "KOR"
-    if get_usa_session(now_ny) in ("PREMARKET", "REGULAR"):
+    if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR"):
         return "AUTO", "USA"
     return "AUTO", "NONE"
 
@@ -9893,6 +9912,7 @@ def update_hybrid_market_mode():
                 usa_session = get_usa_session()
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 session_label = {
+                    "DAY": "USA 주간거래 (KST 10:00~17:00/18:00)",
                     "PREMARKET": "USA 프리마켓 (NY 04:00~09:30)",
                     "REGULAR": "USA 정규장 (NY 09:30~16:00)",
                     "AFTER": "USA 애프터마켓 (NY 16:00~20:00)",
@@ -9902,12 +9922,14 @@ def update_hybrid_market_mode():
                 # 9.22.54: USA 전환 로그에서 이전 CURRENT_MODE(KOR)를 붙이지 않는다.
                 # 실제로 어떤 미국 세션이 시작/전환되었는지만 표시한다.
                 session_label_short = {
+                    "DAY": "USA 주간거래",
                     "PREMARKET": "USA 프리마켓",
                     "REGULAR": "USA 정규장",
                     "AFTER": "USA 애프터마켓",
                 }.get(usa_session, usa_session)
 
                 session_time_label = {
+                    "DAY": "KST 10:00~17:00/18:00",
                     "PREMARKET": "NY 04:00~09:30",
                     "REGULAR": "NY 09:30~16:00",
                     "AFTER": "NY 16:00~20:00",
@@ -9917,8 +9939,9 @@ def update_hybrid_market_mode():
                     LIVE_CONFIG.get("LAST_USA_SESSION") or ""
                 ).upper()
 
-                if prev_usa_session in ("PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
+                if prev_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
                     prev_label = {
+                        "DAY": "USA 주간거래",
                         "PREMARKET": "USA 프리마켓",
                         "REGULAR": "USA 정규장",
                         "AFTER": "USA 애프터마켓",
