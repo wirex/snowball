@@ -13168,6 +13168,14 @@ def data_thread():
             )
             candle_exit_cooldown = now_ts < candle_exit_until
 
+            # 정규장 마감 후에는 자동매매를 실행하지 않는다.
+            # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
+            # usa_after 변수를 여기서 다시 명시적으로 계산한다.
+            usa_after = mode == "USA" and (
+                bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE"))
+                or str(LIVE_CONFIG.get("USA_SESSION", "")).upper().strip() in ("AFTER", "EXT")
+            )
+
             # Quant 결과를 AI_FINAL_DIRECTION 표시값에도 반영한다.
             # Gemini를 호출하지 않으며, 기존 컬럼 구조만 유지한다.
             _set_ai_final_direction(new_signal)
