@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.64
+# Version: 9.23.01
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.64"
+VERSION = "9.23.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -204,6 +204,7 @@ LIVE_CONFIG = {
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 10,          # 미장 장초반 자동매매 금지(분) / 국장 미사용
+    "EARLY_REVERSAL_MIN_MOVE_PCT": 0.30,  # 초기 반등/반락 최소 폭 (%)
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
     "EARLY_BEARISH_ENABLED": True,
     "EARLY_BEARISH_DROP_1M": 0.22,      # 1분 하락폭(%)
@@ -329,14 +330,14 @@ USA_OPEN_NOTIFY_DONE = False
 # 장전 1시간 관찰 이력 (Gemini 최종판단 시 추세로 전달)
 PREMARKET_HISTORY = {"KOR": [], "USA": []}
 PREMARKET_LAST_SNAPSHOT_TS = {"KOR": 0.0, "USA": 0.0}
-# 9.22.48: 4봉 반전 후보 상태
-# 후보는 단순 로그가 아니라 "서로 다른 완료봉" 기준으로 유지한다.
-# 단, 최종 방향은 Supertrend가 확인할 때만 확정한다.
-FOUR_CANDLE_CANDIDATE = {
+# 9.23.01: EARLY REVERSAL 후보 상태
+# 4봉 강제전환/후보 로직은 제거하고, 초기 반전 구조 자체를 확인한다.
+EARLY_REVERSAL_CANDIDATE = {
     "KOR": {"signal": None, "bar_key": None, "count": 0},
     "USA": {"signal": None, "bar_key": None, "count": 0},
 }
-FOUR_CANDLE_CANDIDATE_CONFIRM = 2
+EARLY_REVERSAL_CONFIRM_COUNT = 2
+EARLY_REVERSAL_MIN_MOVE_PCT = 0.30
 
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
 
@@ -10972,252 +10973,118 @@ def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
         return False
 
 
-def _detect_early_reversal(df, mode):
+def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"):
     """
-    9.22.60: 바닥/천장 초기 반전 패턴 감지.
-    단순 4봉 양봉보다 먼저 '저점 형성 → 반등 → higher-low → EMA 회복'
-    구조가 나타나는지 확인한다.
+    9.23.01: EARLY REVERSAL 초기 반전 감지.
+    - 반등/반락 최소 0.30%
+    - Higher-Low / Lower-High
+    - 종가 방향
+    - EMA3/EMA5 방향
+    - 최근 3봉 중 방향성 2봉 이상
 
-    반환:
-      signal: EARLY_BULLISH / EARLY_BEARISH / None
-      reason: 상세 로그
+    score=5 + ST/Quant 같은 방향이면 즉시 확정.
+    score=4 또는 ST/Quant가 반대이면 후보로 두고 다음 완료봉에서 재확인한다.
     """
     try:
         if df is None or len(df) < 12:
             return None, ""
-
-        work = drop_forming_bar(df)
-        if work is None or len(work) < 12:
+        work=drop_forming_bar(df)
+        if work is None or len(work)<12:
             return None, ""
 
-        close_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
-        high_col = next((x for x in ("stck_hgpr", "high") if x in work.columns), None)
-        low_col = next((x for x in ("stck_lwpr", "low") if x in work.columns), None)
-        open_col = next((x for x in ("stck_oprc", "open") if x in work.columns), None)
+        close_col=next((x for x in ("stck_prpr","close") if x in work.columns),None)
+        high_col=next((x for x in ("stck_hgpr","high") if x in work.columns),None)
+        low_col=next((x for x in ("stck_lwpr","low") if x in work.columns),None)
         if not close_col:
             return None, ""
 
-        close = pd.to_numeric(work[close_col], errors="coerce")
-        high = pd.to_numeric(work[high_col], errors="coerce") if high_col else close
-        low = pd.to_numeric(work[low_col], errors="coerce") if low_col else close
-        open_ = pd.to_numeric(work[open_col], errors="coerce") if open_col else None
-
-        valid = pd.DataFrame({"close": close, "high": high, "low": low}).dropna()
-        if len(valid) < 12:
+        close=pd.to_numeric(work[close_col],errors="coerce")
+        high=pd.to_numeric(work[high_col],errors="coerce") if high_col else close
+        low=pd.to_numeric(work[low_col],errors="coerce") if low_col else close
+        valid=pd.DataFrame({"close":close,"high":high,"low":low}).dropna()
+        if len(valid)<12:
             return None, ""
 
-        # 최근 8개 완료봉 안에서 최근 3봉보다 앞선 구간의 최저/최고를 찾는다.
-        recent = valid.tail(8)
-        pivot_zone = recent.iloc[:-3]
-        last3 = recent.tail(3)
-
-        pivot_low = float(pivot_zone["low"].min())
-        pivot_high = float(pivot_zone["high"].max())
-        last_close = float(last3["close"].iloc[-1])
-
-        if pivot_low <= 0 or pivot_high <= 0 or last_close <= 0:
+        recent=valid.tail(8)
+        pivot_zone=recent.iloc[:-3]
+        last3=recent.tail(3)
+        pivot_low=float(pivot_zone["low"].min())
+        pivot_high=float(pivot_zone["high"].max())
+        last_close=float(last3["close"].iloc[-1])
+        if pivot_low<=0 or pivot_high<=0 or last_close<=0:
             return None, ""
 
-        # 반전 확인에 필요한 최소 움직임.
-        market_mode = str(mode or CURRENT_MODE or "USA").upper()
-        rise_threshold = 0.20 if market_mode == "KOR" else 0.15
-        fall_threshold = 0.20 if market_mode == "KOR" else 0.15
+        market_mode=str(mode or CURRENT_MODE or "USA").upper()
+        min_move=float(LIVE_CONFIG.get("EARLY_REVERSAL_MIN_MOVE_PCT",EARLY_REVERSAL_MIN_MOVE_PCT) or EARLY_REVERSAL_MIN_MOVE_PCT)
+        rise_pct=(last_close/pivot_low-1.0)*100.0
+        fall_pct=(1.0-last_close/pivot_high)*100.0
 
-        # 저점/고점 이후 실제 반등/반락 크기.
-        rise_pct = (last_close / pivot_low - 1.0) * 100.0
-        fall_pct = (1.0 - last_close / pivot_high) * 100.0
+        l3=last3["low"].tolist()
+        h3=last3["high"].tolist()
+        c3=last3["close"].tolist()
+        higher_low=l3[-1]>l3[0] and l3[-1]>=l3[-2]
+        higher_close=c3[-1]>c3[0]
+        bullish_bars=sum(1 for i in range(1,len(c3)) if c3[i]>c3[i-1])
+        lower_high=h3[-1]<h3[0] and h3[-1]<=h3[-2]
+        lower_close=c3[-1]<c3[0]
+        bearish_bars=sum(1 for i in range(1,len(c3)) if c3[i]<c3[i-1])
 
-        # 최근 3봉 구조.
-        l3 = last3["low"].tolist()
-        h3 = last3["high"].tolist()
-        c3 = last3["close"].tolist()
+        ema3=close.ewm(span=3,adjust=False).mean()
+        ema5=close.ewm(span=5,adjust=False).mean()
+        ema3_now=float(ema3.iloc[-1])
+        ema5_now=float(ema5.iloc[-1])
+        ema3_prev=float(ema3.iloc[-2])
+        ema_bull=ema3_now>ema5_now and ema3_now>=ema3_prev
+        ema_bear=ema3_now<ema5_now and ema3_now<=ema3_prev
 
-        # Bullish: 마지막 2개 저점이 앞 저점보다 높고,
-        # 마지막 종가가 최근 3봉의 첫 종가보다 높다.
-        higher_low = l3[-1] > l3[0] and l3[-1] >= l3[-2]
-        higher_close = c3[-1] > c3[0]
-        bullish_bars = sum(1 for i in range(1, len(c3)) if c3[i] > c3[i-1])
+        bull_score=sum([rise_pct>=min_move,higher_low,higher_close,ema_bull,bullish_bars>=2])
+        bear_score=sum([fall_pct>=min_move,lower_high,lower_close,ema_bear,bearish_bars>=2])
 
-        # Bearish는 반대 구조.
-        lower_high = h3[-1] < h3[0] and h3[-1] <= h3[-2]
-        lower_close = c3[-1] < c3[0]
-        bearish_bars = sum(1 for i in range(1, len(c3)) if c3[i] < c3[i-1])
+        if bull_score>=4 and bull_score>bear_score:
+            signal="EARLY_BULLISH"; direction="BULLISH"; score=bull_score
+            move_text=f"저점={pivot_low:.2f} 반등=+{rise_pct:.2f}%"
+            structure_text=f"HL={'Y' if higher_low else 'N'} EMA3/5={'상향' if ema_bull else '미확인'}"
+        elif bear_score>=4 and bear_score>bull_score:
+            signal="EARLY_BEARISH"; direction="BEARISH"; score=bear_score
+            move_text=f"고점={pivot_high:.2f} 하락=-{fall_pct:.2f}%"
+            structure_text=f"LH={'Y' if lower_high else 'N'} EMA3/5={'하향' if ema_bear else '미확인'}"
+        else:
+            state=EARLY_REVERSAL_CANDIDATE.get(market_mode)
+            if state and state.get("signal") is not None:
+                state.update({"signal":None,"bar_key":None,"count":0})
+            return None,""
 
-        # EMA3/EMA5 회복/이탈.
-        ema3 = close.ewm(span=3, adjust=False).mean()
-        ema5 = close.ewm(span=5, adjust=False).mean()
-        ema3_now = float(ema3.iloc[-1])
-        ema5_now = float(ema5.iloc[-1])
-        ema3_prev = float(ema3.iloc[-2])
-        ema5_prev = float(ema5.iloc[-2])
+        state=EARLY_REVERSAL_CANDIDATE.setdefault(market_mode,{"signal":None,"bar_key":None,"count":0})
+        bar_key=_get_completed_bar_key(df)
+        same_st=st_signal==direction
+        same_quant=quant_signal==direction
 
-        ema_bull = ema3_now > ema5_now and ema3_now >= ema3_prev
-        ema_bear = ema3_now < ema5_now and ema3_now <= ema3_prev
+        if state["signal"]!=signal:
+            state.update({"signal":signal,"bar_key":bar_key,"count":1})
+            if score==5 and same_st and same_quant:
+                state.update({"signal":None,"bar_key":None,"count":0})
+                return signal,f"🔄 [EARLY REVERSAL] {market_mode} {move_text} {structure_text} score={score}/5 | ST={st_signal} | Quant={quant_signal} → 즉시확정"
+            log_to_file(f"🕯️ [EARLY REVERSAL 후보] {market_mode} {signal} | {move_text} {structure_text} score={score}/5 | ST={st_signal} Quant={quant_signal} → 추가 완료봉 확인")
+            return None,""
 
-        # 3개 중 2개 이상의 구조 확인을 요구해 단순 반등 노이즈를 줄인다.
-        bull_score = sum([
-            rise_pct >= rise_threshold,
-            higher_low,
-            higher_close,
-            ema_bull,
-            bullish_bars >= 2,
-        ])
-        bear_score = sum([
-            fall_pct >= fall_threshold,
-            lower_high,
-            lower_close,
-            ema_bear,
-            bearish_bars >= 2,
-        ])
+        if bar_key is None or bar_key==state["bar_key"]:
+            return None,""
 
-        if bull_score >= 4 and bull_score > bear_score:
-            return "EARLY_BULLISH", (
-                f"🔄 [EARLY REVERSAL] {market_mode} "
-                f"저점={pivot_low:.2f} 반등=+{rise_pct:.2f}% "
-                f"HL={'Y' if higher_low else 'N'} "
-                f"EMA3/5={'상향' if ema_bull else '미확인'} "
-                f"score={bull_score}/5"
-            )
+        state["bar_key"]=bar_key
+        state["count"]=int(state["count"] or 0)+1
 
-        if bear_score >= 4 and bear_score > bull_score:
-            return "EARLY_BEARISH", (
-                f"🔄 [EARLY REVERSAL] {market_mode} "
-                f"고점={pivot_high:.2f} 하락=-{fall_pct:.2f}% "
-                f"LH={'Y' if lower_high else 'N'} "
-                f"EMA3/5={'하향' if ema_bear else '미확인'} "
-                f"score={bear_score}/5"
-            )
+        if state["count"]>=EARLY_REVERSAL_CONFIRM_COUNT and score>=4 and same_st:
+            state.update({"signal":None,"bar_key":None,"count":0})
+            return signal,f"🔄 [EARLY REVERSAL] {market_mode} {move_text} {structure_text} score={score}/5 | ST={st_signal} | Quant={quant_signal} → 완료봉 {EARLY_REVERSAL_CONFIRM_COUNT}회 확인"
 
-        return None, ""
+        if not same_st:
+            log_to_file(f"🧹 [EARLY REVERSAL 후보 해제] {market_mode} {signal} | ST={st_signal} 반대")
+            state.update({"signal":None,"bar_key":None,"count":0})
+        return None,""
     except Exception as e:
         log_to_file(f"⚠️ [EARLY REVERSAL] 감지 오류: {type(e).__name__}: {e}")
-        return None, ""
+        return None,""
 
-
-def _get_four_candle_override_signal(df):
-    """
-    최근 완료봉의 방향성을 2가지 방식으로 판단한다.
-
-    1) 기존 방식: 4개 연속 양봉/음봉
-       - close > open 4개 연속 → BULLISH
-       - close < open 4개 연속 → BEARISH
-
-    2) 추가 방식: 1분 종가의 연속 방향
-       - 최근 4개의 완료된 1분 변화가 모두 상승
-         (각 close > 바로 이전 1분 close) → BULLISH
-       - 최근 4개의 완료된 1분 변화가 모두 하락
-         (각 close < 바로 이전 1분 close) → BEARISH
-
-    즉, 캔들 몸통 색이 애매하거나 도지에 가까워도
-    1분 종가가 4번 연속 같은 방향으로 움직이면 강제전환한다.
-    또한 최근 4개 완료봉 전체 변동률이 +1% 초과 또는 -1% 이하이면
-    연속 방향이 아니더라도 강제전환한다.
-    """
-    if not bool(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_ENABLED", True)):
-        return None, ""
-    if df is None or len(df) < 7:
-        return None, ""
-
-    work = drop_forming_bar(df)
-    if work is None or len(work) < 5:
-        return None, ""
-
-    open_col = next((x for x in ("stck_oprc", "open") if x in work.columns), None)
-    close_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
-    if not close_col:
-        return None, ""
-
-    closes = pd.to_numeric(work[close_col], errors="coerce")
-
-    # ---------------------------------------------------------
-    # A. 기존 4봉 양봉/음봉 기준
-    # ---------------------------------------------------------
-    count_need = max(2, int(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_COUNT", 4) or 4))
-
-    if open_col:
-        opens = pd.to_numeric(work[open_col], errors="coerce")
-        valid_candle = pd.DataFrame({"open": opens, "close": closes}).dropna()
-
-        if len(valid_candle) >= count_need:
-            last_candle = valid_candle.tail(count_need)
-
-            if (last_candle["close"] < last_candle["open"]).all():
-                return "BEARISH", (
-                    f"🕯️ [4봉 강제전환] 음봉 {count_need}개 연속 → BEARISH"
-                )
-
-            if (last_candle["close"] > last_candle["open"]).all():
-                return "BULLISH", (
-                    f"🕯️ [4봉 강제전환] 양봉 {count_need}개 연속 → BULLISH"
-                )
-
-    # ---------------------------------------------------------
-    # B. 추가 기준: 1분 종가의 연속 방향
-    #
-    # 4번의 연속적인 close-to-close 변화가 필요하므로
-    # 최소 5개의 완료된 종가를 사용한다.
-    # 예: 100 → 101 → 102 → 103 → 104
-    #     = 상승 4회 → BULLISH
-    # ---------------------------------------------------------
-    valid_close = closes.dropna()
-
-    if len(valid_close) < count_need + 1:
-        return None, ""
-
-    last_close = valid_close.tail(count_need + 1)
-    close_diff = last_close.diff().iloc[1:]
-
-    if (close_diff > 0).all():
-        return "BULLISH", (
-            f"📈 [4봉 강제전환] 1분 종가 {count_need}회 연속 상승 "
-            f"→ BULLISH"
-        )
-
-    if (close_diff < 0).all():
-        return "BEARISH", (
-            f"📉 [4봉 강제전환] 1분 종가 {count_need}회 연속 하락 "
-            f"→ BEARISH"
-        )
-
-    # ---------------------------------------------------------
-    # C. 추가 기준: 최근 4개 완료봉의 누적 상승/하락률
-    # 첫 봉 시가 → 마지막 봉 종가 기준으로 4봉 전체 움직임을 계산한다.
-    # +1% 초과 → BULLISH / -1% 이하 → BEARISH
-    # 캔들 색이 섞여 있어도 전체 4봉 변동폭이 충분히 크면 강제전환한다.
-    # ---------------------------------------------------------
-    if open_col:
-        valid_rate = pd.DataFrame({
-            "open": pd.to_numeric(work[open_col], errors="coerce"),
-            "close": pd.to_numeric(work[close_col], errors="coerce"),
-        }).dropna()
-
-        if len(valid_rate) >= count_need:
-            last_rate = valid_rate.tail(count_need)
-            first_open = float(last_rate.iloc[0]["open"])
-            last_close = float(last_rate.iloc[-1]["close"])
-
-            if first_open > 0:
-                cumulative_pct = ((last_close / first_open) - 1.0) * 100.0
-
-                # KOR: ±0.5% / USA: ±1.0%
-                market_mode = str(
-                    CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or "KOR"
-                ).upper().strip()
-                threshold_pct = 0.5 if market_mode == "KOR" else 1.0
-
-                if cumulative_pct > threshold_pct:
-                    return "BULLISH", (
-                        f"📈 [4봉 강제전환] {market_mode} 4봉 누적 상승률 "
-                        f"+{cumulative_pct:.2f}% > +{threshold_pct:.2f}% → BULLISH"
-                    )
-
-                if cumulative_pct <= -threshold_pct:
-                    return "BEARISH", (
-                        f"📉 [4봉 강제전환] {market_mode} 4봉 누적 하락률 "
-                        f"{cumulative_pct:.2f}% ≤ -{threshold_pct:.2f}% → BEARISH"
-                    )
-
-    return None, ""
 
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -11387,10 +11254,9 @@ def data_thread():
                     time.sleep(10)
                     continue
 
-            # 9.22.62: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
+            # 9.23.01: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
             # 직전 루프에서 확정한 FINAL 방향을 기준으로 한다.
-            # 이렇게 해야 EARLY REVERSAL/4봉 확인이 같은 완료봉 동안 반복 감지되어도
-            # BULLISH → BULLISH를 새로운 SIGNAL FLIP으로 잘못 처리하지 않는다.
+            # EARLY REVERSAL 후보는 완료봉 기준으로 별도 확인한다.
             prev_signal = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
             if prev_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
                 prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
@@ -11439,72 +11305,23 @@ def data_thread():
             # ==========================================================
             now_ts = time.time()
 
-            # 9.22.60: 4봉보다 앞선 초기 반전 패턴을 먼저 감지한다.
-            # EARLY REVERSAL이 확정되면 실제 매매 방향으로 사용할 수 있다.
-            early_signal, early_reason = _detect_early_reversal(df_lev, mode)
+            # 9.23.01: 4봉 강제전환/후보 로직 제거.
+            # EARLY REVERSAL은 작은 노이즈를 배제하고 초기 반전을 포착한다.
+            # Supertrend/Quant와 충돌하면 즉시 방향을 뒤집지 않고 완료봉으로 확인한다.
+            st_dir=int(quant_result.get("SUPER_TREND_DIR",0) or 0)
+            st_signal=("BULLISH" if st_dir==1 else "BEARISH" if st_dir==-1 else "NEUTRAL")
 
-            if early_signal in ("EARLY_BULLISH", "EARLY_BEARISH"):
-                early_direction = (
-                    "BULLISH" if early_signal == "EARLY_BULLISH"
-                    else "BEARISH"
-                )
-                # 초기 반전은 단순 로그가 아니라 실제 Quant 방향 후보로 사용한다.
-                # Supertrend와 반대여도 '초기 반전' 자체를 먼저 포착한다.
-                if new_signal != early_direction:
-                    log_to_file(
-                        f"🚀 [EARLY SIGNAL] {mode} {early_signal} "
-                        f"→ Quant={new_signal}에서 {early_direction} 초기전환 후보"
-                    )
-                    new_signal = early_direction
-                    reason = early_reason
-
-            # 9.22.48: 4봉 신호는 "후보"로 누적하고 Supertrend 확인 시에만 사용한다.
-            four_candle_signal, four_candle_reason = _get_four_candle_override_signal(df_lev)
-            st_dir = int(quant_result.get("SUPER_TREND_DIR", 0) or 0)
-            st_signal = (
-                "BULLISH" if st_dir == 1
-                else "BEARISH" if st_dir == -1
-                else "NEUTRAL"
+            early_signal,early_reason=_detect_early_reversal(
+                df_lev,mode,st_signal=st_signal,quant_signal=new_signal
             )
-
-            if four_candle_signal:
-                # 4봉 방향과 ST가 이미 일치하면 후보가 아니라 확인된 상태다.
-                if st_signal == four_candle_signal:
-                    candidate_status, candidate_count = _update_four_candle_candidate(
-                        mode, four_candle_signal, df_lev, st_signal
-                    )
-                    reason = (
-                        f"{four_candle_reason} | {mode} ST={st_signal} 일치 "
-                        f"→ 4봉 확인(count={candidate_count})"
-                    )
-                    log_to_file(
-                        f"🕯️ [{mode} 4봉 확인] {four_candle_signal} | "
-                        f"ST={st_signal} | candidate={candidate_status} "
-                        f"count={candidate_count} | Quant={new_signal}"
-                    )
-                    # ST가 이미 같은 방향이므로 new_signal 자체는 변경하지 않는다.
-                    if new_signal == four_candle_signal:
-                        _clear_four_candle_candidate(mode, "Supertrend가 후보 방향으로 확인됨")
-                else:
-                    # ST가 반대라면 후보를 누적한다. 이 단계에서는 절대로 방향을 뒤집지 않는다.
-                    candidate_status, candidate_count = _update_four_candle_candidate(
-                        mode, four_candle_signal, df_lev, st_signal
-                    )
-                    log_to_file(
-                        f"🕯️ [{mode} 4봉 후보] {four_candle_signal} | "
-                        f"ST={st_signal} | status={candidate_status} "
-                        f"count={candidate_count}/{FOUR_CANDLE_CANDIDATE_CONFIRM} | "
-                        f"Quant={new_signal} → 강제전환 금지"
-                    )
-                    reason = (
-                        f"🕯️ [{mode} 4봉 후보] {four_candle_signal} "
-                        f"| ST={st_signal} 반대 → "
-                        f"{candidate_count}/{FOUR_CANDLE_CANDIDATE_CONFIRM} 완료봉 대기 | "
-                        f"확정 보류 | {reason}"
-                    )
-            else:
-                # 4봉 패턴이 사라지면 후보도 폐기한다.
-                _clear_four_candle_candidate(mode, "4봉 패턴 종료")
+            if early_signal in ("EARLY_BULLISH","EARLY_BEARISH"):
+                early_direction=("BULLISH" if early_signal=="EARLY_BULLISH" else "BEARISH")
+                log_to_file(
+                    f"🚀 [EARLY SIGNAL] {mode} {early_signal} "
+                    f"→ Quant={new_signal}에서 {early_direction} 확정"
+                )
+                new_signal=early_direction
+                reason=early_reason
 
             # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
@@ -11581,71 +11398,22 @@ def data_thread():
             time.sleep(10)
 
 # ==============================================================================
-# 9.22.48: 4봉 반전 후보 상태 관리
-# ------------------------------------------------------------------------------
-# 목적:
-#   4봉 양봉/음봉은 단독으로 방향을 뒤집지 않는다.
-#   반대 Supertrend 상태에서 4봉 신호가 발생하면 후보로 저장하고,
-#   서로 다른 완료봉에서 같은 후보가 2회 유지된 뒤 Supertrend가 같은 방향으로
-#   확인할 때만 "후보→확인"으로 인정한다.
-#   Supertrend가 끝까지 반대면 후보는 매매 신호로 사용하지 않는다.
+# 9.23.01: 완료봉 식별 유틸리티
 # ==============================================================================
 def _get_completed_bar_key(df):
     """분봉 DataFrame에서 현재 마지막 완료봉을 식별하는 안정적인 키."""
     try:
         if df is None or df.empty:
             return None
-        row = df.iloc[-2] if len(df) >= 3 else df.iloc[-1]
-        for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp", "time"):
+        row=df.iloc[-2] if len(df)>=3 else df.iloc[-1]
+        for col in ("stck_cntg_hour","minute_key","datetime","timestamp","time"):
             if col in df.columns:
-                val = row.get(col)
+                val=row.get(col)
                 if val is not None and not pd.isna(val):
                     return str(val)
         return f"len:{len(df)}"
     except Exception:
         return f"len:{len(df) if df is not None else 0}"
-
-
-def _update_four_candle_candidate(mode, signal, df, st_signal):
-    """
-    4봉 후보를 완료봉 기준으로 누적한다.
-    반환:
-      status = NONE / NEW / HOLD / CONFIRMED / CANCELLED
-      count  = 현재 후보 확인 완료봉 수
-    """
-    mode = "USA" if str(mode).upper() == "USA" else "KOR"
-    state = FOUR_CANDLE_CANDIDATE[mode]
-    bar_key = _get_completed_bar_key(df)
-
-    if not signal:
-        state.update({"signal": None, "bar_key": None, "count": 0})
-        return "CANCELLED", 0
-
-    if state["signal"] != signal:
-        state.update({"signal": signal, "bar_key": bar_key, "count": 1})
-        return "NEW", 1
-
-    if bar_key is not None and bar_key != state["bar_key"]:
-        state["bar_key"] = bar_key
-        state["count"] = int(state["count"] or 0) + 1
-        if state["count"] >= FOUR_CANDLE_CANDIDATE_CONFIRM:
-            return "CONFIRMED", state["count"]
-        return "HOLD", state["count"]
-
-    if int(state["count"] or 0) >= FOUR_CANDLE_CANDIDATE_CONFIRM:
-        return "CONFIRMED", state["count"]
-    return "HOLD", int(state["count"] or 0)
-
-
-def _clear_four_candle_candidate(mode, reason=""):
-    mode = "USA" if str(mode).upper() == "USA" else "KOR"
-    state = FOUR_CANDLE_CANDIDATE[mode]
-    if state["signal"] is not None:
-        log_to_file(
-            f"🧹 [{mode} 4봉 후보 해제] signal={state['signal']} "
-            f"count={state['count']} {reason}"
-        )
-    state.update({"signal": None, "bar_key": None, "count": 0})
 
 
 # ==============================================================================
