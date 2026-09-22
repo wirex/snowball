@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.60"
+VERSION = "9.22.61"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -169,6 +169,9 @@ LIVE_CONFIG = {
     "DAILY_EQUITY_SESSION": {},
     "DAILY_EQUITY_SAMPLE_INTERVAL_SEC": 30,
     "ORDER_FILL_VERIFY_TIMEOUT_SEC": 2.5,
+    # 전환 매도는 KIS 주문 접수 직후 체결 반영 지연을 감안해 더 오래 확인한다.
+    # 동일 주문번호의 체결 상태만 재확인하고 중복 주문은 전송하지 않는다.
+    "ORDER_SELL_VERIFY_TIMEOUT_SEC": 6.0,
     "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
     "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
     "LAST_ORDER_RESULT": None,
@@ -5813,7 +5816,12 @@ def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapsh
     """주문 후 실제 체결 확인. 주문체결조회 실패 시 잔고 변화로 재확인한다."""
     ticker=str(ticker or "").upper().strip(); side=str(side or "").upper().strip(); mode=str(mode or "").upper().strip()
     requested_qty=float(requested_qty or 0); pre_snapshot=pre_snapshot or _get_position_snapshot(mode,ticker)
-    timeout=max(1.0,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_TIMEOUT_SEC",2.5) or 2.5))
+    # SELL은 전환 매매에서 특히 중요하다. KIS 주문 접수 후 체결조회 반영이
+    # 2~3초 늦어지는 경우를 고려해 동일 주문번호를 최대 6초까지 재확인한다.
+    if side == "SELL":
+        timeout=max(3.0,float(LIVE_CONFIG.get("ORDER_SELL_VERIFY_TIMEOUT_SEC",6.0) or 6.0))
+    else:
+        timeout=max(1.0,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_TIMEOUT_SEC",2.5) or 2.5))
     interval=max(0.3,float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_INTERVAL_SEC",0.8) or 0.8))
     deadline=time.time()+timeout; last={"status":"UNKNOWN","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no}
     while True:
@@ -6156,10 +6164,18 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
                     if status=="PENDING":
                         pending_odno = order_no or "-"
-                        log_to_all(
-                            COL_SUMM,
-                            f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={pending_odno} → 추가주문 중단"
-                        )
+                        if side == "SELL":
+                            log_to_all(
+                                COL_SUMM,
+                                f"⚠️ [ORDER_PENDING] {ticker} SELL {qty}주 주문은 정상 접수되었지만 "
+                                f"{float(LIVE_CONFIG.get('ORDER_SELL_VERIFY_TIMEOUT_SEC', 6.0) or 6.0):.1f}초 내 체결 확인이 안 됨 "
+                                f"| ODNO={pending_odno} → 동일 주문 중복전송 금지 / 전환 매수 보류"
+                            )
+                        else:
+                            log_to_all(
+                                COL_SUMM,
+                                f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={pending_odno} → 추가주문 중단"
+                            )
                         return False
                     TODAY_TRADE_COUNT += 1
                     LAST_ORDER_TIMESTAMP=time.time()
