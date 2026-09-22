@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.20"
+VERSION = "9.22.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12914,16 +12914,22 @@ def _get_four_candle_override_signal(df):
             if first_open > 0:
                 cumulative_pct = ((last_close / first_open) - 1.0) * 100.0
 
-                if cumulative_pct > 1.0:
+                # KOR: ±0.5% / USA: ±1.0%
+                market_mode = str(
+                    CURRENT_MODE or LIVE_CONFIG.get("CURRENT_MODE") or "KOR"
+                ).upper().strip()
+                threshold_pct = 0.5 if market_mode == "KOR" else 1.0
+
+                if cumulative_pct > threshold_pct:
                     return "BULLISH", (
-                        f"📈 [4봉 강제전환] 4봉 누적 상승률 "
-                        f"+{cumulative_pct:.2f}% > +1.00% → BULLISH"
+                        f"📈 [4봉 강제전환] {market_mode} 4봉 누적 상승률 "
+                        f"+{cumulative_pct:.2f}% > +{threshold_pct:.2f}% → BULLISH"
                     )
 
-                if cumulative_pct <= -1.0:
+                if cumulative_pct <= -threshold_pct:
                     return "BEARISH", (
-                        f"📉 [4봉 강제전환] 4봉 누적 하락률 "
-                        f"{cumulative_pct:.2f}% ≤ -1.00% → BEARISH"
+                        f"📉 [4봉 강제전환] {market_mode} 4봉 누적 하락률 "
+                        f"{cumulative_pct:.2f}% ≤ -{threshold_pct:.2f}% → BEARISH"
                     )
 
     return None, ""
