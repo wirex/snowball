@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.56
+# Version: 9.22.57
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.56"
+VERSION = "9.22.57"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6960,6 +6960,15 @@ def fetch_yahoo_last_change(
         LIVE_CONFIG[f"_PREMARKET_RTH_{symbol}"] = pct_rth
         LIVE_CONFIG[f"_PREMARKET_COMBO_{symbol}"] = pct_combo
 
+        # 9.22.57: 정규장에서는 latest_price == last_rth가 되므로
+        # latest/last_rth로 계산한 pct_ah가 항상 0%가 되는 문제가 있었다.
+        # 정규장: 현재가 vs 직전 정규장 종가(prev_rth)
+        # 장전/애프터: 현재가 vs 당일 최근 정규장 종가(last_rth)
+        if sess == "정규" and last_rth and prev_rth and prev_rth > 0:
+            pct_session = pct_combo
+        else:
+            pct_session = pct_ah
+
         # ★ 9.21.06: 상품 종류별 기준가격을 분리한다.
         #
         # 주식/ETF:
@@ -6977,7 +6986,7 @@ def fetch_yahoo_last_change(
         )
 
         reference_price = last_rth
-        pct = pct_ah
+        pct = pct_session
 
         if mode == "combo":
             reference_price = prev_rth or last_rth
