@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.60
+# Version: 9.22.62
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.61"
+VERSION = "9.22.62"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11360,9 +11360,14 @@ def data_thread():
                     time.sleep(10)
                     continue
 
-            # [핵심 수정 1] 이전 신호를 변수에 미리 백업
-            prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            
+            # 9.22.62: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
+            # 직전 루프에서 확정한 FINAL 방향을 기준으로 한다.
+            # 이렇게 해야 EARLY REVERSAL/4봉 확인이 같은 완료봉 동안 반복 감지되어도
+            # BULLISH → BULLISH를 새로운 SIGNAL FLIP으로 잘못 처리하지 않는다.
+            prev_signal = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            if prev_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
@@ -11532,6 +11537,13 @@ def data_thread():
                     send_telegram_message(live_msg)
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
+
+            # 9.22.62: 최종 확정 방향을 다음 루프의 기준 상태로 영속화한다.
+            # master_quant_engine()이 매 루프 TREND_DIRECTION을 Supertrend/Quant 원판단으로
+            # 갱신하더라도, 여기서는 실제 매매 판단에 사용한 FINAL 방향을 다시 저장한다.
+            if new_signal in ("BULLISH", "BEARISH", "NEUTRAL"):
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
+                LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
             # 상태 저장
             save_engine_state()
