@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.52
+# Version: 9.22.53
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.52"
+VERSION = "9.22.53"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9800,10 +9800,32 @@ def update_hybrid_market_mode():
                     "CLOSED": "USA 장외",
                 }.get(usa_session, "USA 장외")
 
-                msg = (
-                    f"🇺🇸 [MODE] {old_mode} → "
-                    f"{session_label}"
-                )
+                # 9.22.53: USA 진입 시 이전 "시장 모드"만 표시하면
+                # KOR → USA로 고정되어 PREMARKET → REGULAR 같은
+                # 실제 세션 전환 흐름이 사라진다.
+                prev_usa_session = str(
+                    LIVE_CONFIG.get("LAST_USA_SESSION") or ""
+                ).upper()
+
+                if prev_usa_session in ("PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
+                    prev_label = {
+                        "PREMARKET": "USA 프리마켓",
+                        "REGULAR": "USA 정규장",
+                        "AFTER": "USA 애프터마켓",
+                    }.get(prev_usa_session, prev_usa_session)
+                    curr_label = {
+                        "PREMARKET": "USA 프리마켓",
+                        "REGULAR": "USA 정규장",
+                        "AFTER": "USA 애프터마켓",
+                    }.get(usa_session, usa_session)
+                    msg = f"🇺🇸 [SESSION] {prev_label} → {curr_label}"
+                else:
+                    msg = (
+                        f"🇺🇸 [MODE] {old_mode} → "
+                        f"{session_label}"
+                    )
+
+                LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
 
                 log_to_all(COL_SUMM, msg)
                 send_telegram_message(msg)
