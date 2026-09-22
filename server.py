@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.59
+# Version: 9.22.60
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.59"
+VERSION = "9.22.60"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10929,6 +10929,128 @@ def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
         return False
 
 
+def _detect_early_reversal(df, mode):
+    """
+    9.22.60: 바닥/천장 초기 반전 패턴 감지.
+    단순 4봉 양봉보다 먼저 '저점 형성 → 반등 → higher-low → EMA 회복'
+    구조가 나타나는지 확인한다.
+
+    반환:
+      signal: EARLY_BULLISH / EARLY_BEARISH / None
+      reason: 상세 로그
+    """
+    try:
+        if df is None or len(df) < 12:
+            return None, ""
+
+        work = drop_forming_bar(df)
+        if work is None or len(work) < 12:
+            return None, ""
+
+        close_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
+        high_col = next((x for x in ("stck_hgpr", "high") if x in work.columns), None)
+        low_col = next((x for x in ("stck_lwpr", "low") if x in work.columns), None)
+        open_col = next((x for x in ("stck_oprc", "open") if x in work.columns), None)
+        if not close_col:
+            return None, ""
+
+        close = pd.to_numeric(work[close_col], errors="coerce")
+        high = pd.to_numeric(work[high_col], errors="coerce") if high_col else close
+        low = pd.to_numeric(work[low_col], errors="coerce") if low_col else close
+        open_ = pd.to_numeric(work[open_col], errors="coerce") if open_col else None
+
+        valid = pd.DataFrame({"close": close, "high": high, "low": low}).dropna()
+        if len(valid) < 12:
+            return None, ""
+
+        # 최근 8개 완료봉 안에서 최근 3봉보다 앞선 구간의 최저/최고를 찾는다.
+        recent = valid.tail(8)
+        pivot_zone = recent.iloc[:-3]
+        last3 = recent.tail(3)
+
+        pivot_low = float(pivot_zone["low"].min())
+        pivot_high = float(pivot_zone["high"].max())
+        last_close = float(last3["close"].iloc[-1])
+
+        if pivot_low <= 0 or pivot_high <= 0 or last_close <= 0:
+            return None, ""
+
+        # 반전 확인에 필요한 최소 움직임.
+        market_mode = str(mode or CURRENT_MODE or "USA").upper()
+        rise_threshold = 0.20 if market_mode == "KOR" else 0.15
+        fall_threshold = 0.20 if market_mode == "KOR" else 0.15
+
+        # 저점/고점 이후 실제 반등/반락 크기.
+        rise_pct = (last_close / pivot_low - 1.0) * 100.0
+        fall_pct = (1.0 - last_close / pivot_high) * 100.0
+
+        # 최근 3봉 구조.
+        l3 = last3["low"].tolist()
+        h3 = last3["high"].tolist()
+        c3 = last3["close"].tolist()
+
+        # Bullish: 마지막 2개 저점이 앞 저점보다 높고,
+        # 마지막 종가가 최근 3봉의 첫 종가보다 높다.
+        higher_low = l3[-1] > l3[0] and l3[-1] >= l3[-2]
+        higher_close = c3[-1] > c3[0]
+        bullish_bars = sum(1 for i in range(1, len(c3)) if c3[i] > c3[i-1])
+
+        # Bearish는 반대 구조.
+        lower_high = h3[-1] < h3[0] and h3[-1] <= h3[-2]
+        lower_close = c3[-1] < c3[0]
+        bearish_bars = sum(1 for i in range(1, len(c3)) if c3[i] < c3[i-1])
+
+        # EMA3/EMA5 회복/이탈.
+        ema3 = close.ewm(span=3, adjust=False).mean()
+        ema5 = close.ewm(span=5, adjust=False).mean()
+        ema3_now = float(ema3.iloc[-1])
+        ema5_now = float(ema5.iloc[-1])
+        ema3_prev = float(ema3.iloc[-2])
+        ema5_prev = float(ema5.iloc[-2])
+
+        ema_bull = ema3_now > ema5_now and ema3_now >= ema3_prev
+        ema_bear = ema3_now < ema5_now and ema3_now <= ema3_prev
+
+        # 3개 중 2개 이상의 구조 확인을 요구해 단순 반등 노이즈를 줄인다.
+        bull_score = sum([
+            rise_pct >= rise_threshold,
+            higher_low,
+            higher_close,
+            ema_bull,
+            bullish_bars >= 2,
+        ])
+        bear_score = sum([
+            fall_pct >= fall_threshold,
+            lower_high,
+            lower_close,
+            ema_bear,
+            bearish_bars >= 2,
+        ])
+
+        if bull_score >= 4 and bull_score > bear_score:
+            return "EARLY_BULLISH", (
+                f"🔄 [EARLY REVERSAL] {market_mode} "
+                f"저점={pivot_low:.2f} 반등=+{rise_pct:.2f}% "
+                f"HL={'Y' if higher_low else 'N'} "
+                f"EMA3/5={'상향' if ema_bull else '미확인'} "
+                f"score={bull_score}/5"
+            )
+
+        if bear_score >= 4 and bear_score > bull_score:
+            return "EARLY_BEARISH", (
+                f"🔄 [EARLY REVERSAL] {market_mode} "
+                f"고점={pivot_high:.2f} 하락=-{fall_pct:.2f}% "
+                f"LH={'Y' if lower_high else 'N'} "
+                f"EMA3/5={'하향' if ema_bear else '미확인'} "
+                f"score={bear_score}/5"
+            )
+
+        return None, ""
+    except Exception as e:
+        log_to_file(f"⚠️ [EARLY REVERSAL] 감지 오류: {type(e).__name__}: {e}")
+        return None, ""
+
+
 def _get_four_candle_override_signal(df):
     """
     최근 완료봉의 방향성을 2가지 방식으로 판단한다.
@@ -11268,6 +11390,25 @@ def data_thread():
             # 실제 장중 매매 방향을 Quant와 동일하게 기록한다.
             # ==========================================================
             now_ts = time.time()
+
+            # 9.22.60: 4봉보다 앞선 초기 반전 패턴을 먼저 감지한다.
+            # EARLY REVERSAL이 확정되면 실제 매매 방향으로 사용할 수 있다.
+            early_signal, early_reason = _detect_early_reversal(df_lev, mode)
+
+            if early_signal in ("EARLY_BULLISH", "EARLY_BEARISH"):
+                early_direction = (
+                    "BULLISH" if early_signal == "EARLY_BULLISH"
+                    else "BEARISH"
+                )
+                # 초기 반전은 단순 로그가 아니라 실제 Quant 방향 후보로 사용한다.
+                # Supertrend와 반대여도 '초기 반전' 자체를 먼저 포착한다.
+                if new_signal != early_direction:
+                    log_to_file(
+                        f"🚀 [EARLY SIGNAL] {mode} {early_signal} "
+                        f"→ Quant={new_signal}에서 {early_direction} 초기전환 후보"
+                    )
+                    new_signal = early_direction
+                    reason = early_reason
 
             # 9.22.48: 4봉 신호는 "후보"로 누적하고 Supertrend 확인 시에만 사용한다.
             four_candle_signal, four_candle_reason = _get_four_candle_override_signal(df_lev)
