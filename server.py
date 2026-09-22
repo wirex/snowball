@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.8
+# Version: 9.22.9
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.8"
+VERSION = "9.22.9"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -358,7 +358,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.8-GEMINI-RAW-DIRECTION",
+    "AI_BRAIN_VERSION": "9.22.9-GEMINI-NEUTRAL-5M",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -12985,17 +12985,26 @@ def data_thread():
             refresh_sec = float(
                 LIVE_CONFIG.get("AI_BRAIN_RETRY_SEC", 300) or 300
             )
+            # 5분 주기 Gemini 재평가는 "AI가 NEUTRAL로 판단한 경우"에만 수행한다.
+            # - Quant BULLISH/BEARISH 전환 → real_flip으로 즉시 호출
+            # - Gemini BULLISH/BEARISH 유지 → 반복 호출하지 않음
+            # - Gemini NEUTRAL → 마지막 Gemini 판단 후 5분마다 재호출
+            # - 최초 Gemini 호출은 AI_ORIGINAL_DIRECTION이 없거나 NEUTRAL이면 허용
+            ai_original_direction = _ai_norm_direction(
+                LIVE_CONFIG.get("AI_ORIGINAL_DIRECTION", "NEUTRAL")
+            )
             periodic_due = (
-                new_signal in ("BULLISH", "BEARISH")
+                ai_original_direction == "NEUTRAL"
+                and last_ai_ts > 0.0
+                and now_ts - last_ai_ts >= max(60.0, refresh_sec)
+            )
+            first_ai_due = (
+                ai_original_direction == "NEUTRAL"
                 and last_ai_ts <= 0.0
-                or (
-                    new_signal in ("BULLISH", "BEARISH")
-                    and now_ts - last_ai_ts >= max(60.0, refresh_sec)
-                )
             )
 
             ai_refresh_due = (
-                (real_flip or periodic_due)
+                (real_flip or periodic_due or first_ai_due)
                 and new_signal in ("BULLISH", "BEARISH")
                 and not open_quiet
                 and "⏳" not in str(reason)
