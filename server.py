@@ -3702,7 +3702,6 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
 
     자동/수동 모두 전체 목표수량을 먼저 계산한 후 실제 체결수량과
     잔여 예수금을 다시 확인하면서 최대 6회까지 보충 매수한다.
-    70% → 30% 방향확인 분할매수는 사용하지 않는다.
     """
     global BALANCE_REFRESH_REQUESTED
 
@@ -3727,11 +3726,9 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     bought_any = False
     accumulated_bought_qty = 0
 
-    # 9.22.59: 자동매수도 70/30 분할하지 않는다.
     # 전체 목표수량을 계산한 뒤, 잔여 예수금/실제 체결수량을 다시 확인하면서
     # 최대 6회까지 반복 주문하여 가능한 한 100% 목표수량을 채운다.
-    # /buy, /sw 수동주문도 기존과 동일한 보충 매수 경로를 사용한다.
-    split_enabled = False
+    # /buy, /sw 수동주문도 동일한 보충 매수 경로를 사용한다.
 
     max_attempts = 6
     qty_retries = 3 if fast else 4
