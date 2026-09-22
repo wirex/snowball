@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.12
+# Version: 9.22.13
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.12"
+VERSION = "9.22.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -159,6 +159,10 @@ LIVE_CONFIG = {
     "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
     "TREND_EXIT_ENABLED": True,          # ST 반전 시 별도 추세 청산
     "TREND_EXIT_CONFIRM_COUNT": 2,       # 완료봉/감시주기 2회 확인
+    # 보유 포지션 반대색 완료봉이 연속 4개 나오면 전량 청산
+    "OPPOSITE_CANDLE_EXIT_ENABLED": True,
+    "OPPOSITE_CANDLE_EXIT_COUNT": 4,
+    "OPPOSITE_CANDLE_EXIT_COOLDOWN_SEC": 60,
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -358,7 +362,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.11-SHEET-ACTION",
+    "AI_BRAIN_VERSION": "9.22.13-QUANT-ONLY",
     # Google Sheets TRADING E열: Gemini 방향이 아니라 실제 현재 매매 행동을 표시
     # 예: BEARISH + entry_allowed=False → "인버스 매수 대기"
     "AI_SHEET_ACTION": "관망",
@@ -6228,9 +6232,9 @@ def execute_decision(
     핵심 원칙:
         1) 기존 대표 포지션이 현재 최종/후보 방향과 맞지 않으면 먼저 청산한다.
         2) 절대로 기존 A를 매도한 직후 B를 즉시 매수하지 않는다.
-        3) A 청산 후 현금화가 확인되면 최신 분봉으로 Quant + AI를 다시 판단한다.
+        3) A 청산 후 현금화가 확인되면 최신 분봉으로 Quant를 다시 판단한다.
         4) 재판단 결과에 따라 A 재매수 / B 매수 / WAIT 중 하나를 실행한다.
-        5) AI가 최초 판단에서 WAIT라고 해도, '보유 포지션 청산' 자체는 막지 않는다.
+        5) Quant 판단이 WAIT여도, '보유 포지션 청산' 자체는 막지 않는다.
            청산 후 현금 상태에서 다시 독립적으로 판단한다.
         6) 현재 무포지션이면 최초 AI FINAL이 허용한 경우에만 1회 신규진입한다.
 
@@ -6443,7 +6447,7 @@ def execute_decision(
 
     # ----------------------------------------------------------
     # 4) 스위칭 매매:
-    #    Gemini가 최종 방향을 결정하면 반대 포지션을 먼저 매도하고,
+    #    Quant가 최종 방향을 결정하면 반대 포지션을 먼저 매도하고,
     #    매도 체결 확인 직후 목표 방향을 매수한다.
     #
     #    예:
@@ -6451,7 +6455,7 @@ def execute_decision(
     #      SOXS 보유 → SOXS 전량 매도 → 체결 확인 → SOXL 매수
     #
     #    기존 9.21.13의 '매도 후 별도 재판단' 방식은 사용하지 않는다.
-    #    최초 Gemini FINAL의 entry_allowed가 true인 경우에만 신규매수한다.
+    #    최초 Quant 방향의 entry_allowed가 true인 경우에만 신규매수한다.
     # ----------------------------------------------------------
     positions = []
     if lev_qty > 0:
@@ -6459,7 +6463,7 @@ def execute_decision(
     if inv_qty > 0:
         positions.append((target_inv, inv_info, inv_qty))
 
-    # 현재 최종 방향과 반대인 포지션을 먼저 청산한다.
+    # 현재 Quant 방향과 반대인 포지션을 먼저 청산한다.
     # 양쪽 동시 보유 등 비정상 상태에서는 두 포지션 모두 청산한다.
     if trigger_signal in ("BULLISH", "BEARISH"):
         desired_ticker = (
@@ -12089,9 +12093,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
     return False
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
-    Telegram /ai 수동 호출:
-    장중 자동 AI BRAIN(Quant → Gemini → 최종판정 → 실행)과 동일한
-    판단/상태 갱신을 즉시 1회 수행한다.
+    /ai 수동 명령은 더 이상 Gemini를 호출하지 않는다.
+    현재 Quant/Supertrend 상태만 즉시 재계산하고 표시한다.
+    장전 Gemini 호출은 별도의 premarket 경로에서만 유지한다.
     """
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
@@ -12101,124 +12105,43 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
 
     try:
         df_lev = fetch_market_dataframe(target_lev, mode=market)
-    except Exception as e:
-        log_to_file(f"⚠️ [/ai] {market} 시세 조회 실패: {type(e).__name__}: {e}")
-        send_telegram_message(f"⚠️ /ai {market} 시세 조회 실패: {e}")
-        return False
+        if df_lev is None or df_lev.empty or len(df_lev) < 2:
+            send_telegram_message(f"⚠️ /ai {market}: 분봉 데이터 부족")
+            return False
 
-    if df_lev is None or df_lev.empty or len(df_lev) < 2:
-        n = 0 if df_lev is None or df_lev.empty else len(df_lev)
-        send_telegram_message(f"⚠️ /ai {market} 분봉 데이터 부족 (n={n})")
-        return False
-
-    try:
         quant_result = master_quant_engine(df_lev)
         quant_signal = _ai_norm_direction(
             quant_result.get("TREND_DIRECTION", "NEUTRAL")
         )
-        reason = quant_result.get("REASON", "사유 없음")
+        reason = str(quant_result.get("REASON", "사유 없음"))
 
-        if quant_signal not in ("BULLISH", "BEARISH"):
-            msg = (
-                f"🧠 [/ai] {market}\n"
-                f"📊 기술신호: ⚪ 중립\n"
-                f"• {reason}\n"
-                f"⏸️ Gemini 호출/신규매매: 없음"
-            )
-            log_to_file(msg.replace("\n", " | "))
-            send_telegram_message(msg)
-            return False
-
-        now_ts = time.time()
-
-        # 5분 자동 호출과 동일하게 호출 시각을 먼저 기록한다.
-        LIVE_CONFIG["TREND_DIRECTION"] = quant_signal
-        LIVE_CONFIG["AI_BRAIN_LAST_TS"] = now_ts
-
-        ai_pipeline, ai_final = evaluate_ai_for_signal(
-            df=df_lev,
-            mode=market,
-            quant_result=quant_result,
+        _set_ai_final_direction(quant_signal)
+        LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = quant_signal
+        LIVE_CONFIG["AI_SHEET_ACTION"] = (
+            "레버리지 매수" if quant_signal == "BULLISH"
+            else "인버스 매수" if quant_signal == "BEARISH"
+            else "관망"
         )
 
-        ai_msg = format_ai_decision_message(
-            market_type=market,
-            pipeline=ai_pipeline,
+        action = signal_action_text(quant_signal, market)
+        msg = (
+            f"🔎 [/ai 수동 Quant 재평가] {market}\n"
+            f"📊 Quant/Supertrend: {quant_signal}\n"
+            f"🎯 실제 매매 기준: {action}\n"
+            f"• {reason}\n"
+            f"• Gemini: 장중 매매 호출 안 함\n"
+            f"• 장전 Gemini: 기존대로 유지"
         )
-
-        gemini_original_direction = _ai_norm_direction(
-            ai_final.get("direction", "NEUTRAL")
-        )
-        LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = gemini_original_direction
-
-        entry_allowed = bool(ai_final.get("entry_allowed", False))
-        retry_sec = float(
-            LIVE_CONFIG.get("AI_BRAIN_RETRY_SEC", 300) or 300
-        )
-
-        if not entry_allowed:
-            LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = f"{market}|{quant_signal}"
-            LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = (
-                time.time() + max(60.0, retry_sec)
-            )
-        else:
-            LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
-            LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
-
-        decision_signal = _ai_norm_direction(
-            ai_final.get("direction", "NEUTRAL")
-        )
-        final_exec_signal = (
-            decision_signal
-            if decision_signal in ("BULLISH", "BEARISH")
-            else quant_signal
-        )
-
-        auto_on = not is_observation_mode()
-        kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        ny = datetime.now(ZoneInfo("America/New_York"))
-        market_open = (
-            (market == "KOR" and 9 <= kst.hour < 15)
-            or (market == "USA" and is_usa_regular_hours(ny))
-        )
-
-        trade_result = None
-        if auto_on and market_open and not TRADING_SHUTDOWN_TODAY:
-            trade_result = execute_decision(
-                final_exec_signal,
-                df=df_lev,
-                quant_result=quant_result,
-                initial_entry_signal=decision_signal,
-                initial_entry_allowed=entry_allowed,
-            )
-
-        if auto_on and market_open:
-            status = (
-                f"🤖 자동매매 실행 결과: "
-                f"{'실행/처리' if trade_result else '보류/차단'}"
-            )
-        else:
-            status = "👁️ 분석만 수행 (장외/장전 또는 자동매매 OFF)"
-
-        manual_msg = (
-            f"🔎 [/ai 수동 재평가] {market}\n"
-            f"📊 Quant: {'🟢 상승' if quant_signal == 'BULLISH' else '🔴 하락'}\n"
-            f"{ai_msg}\n"
-            f"🎯 최종 실행 후보: {final_exec_signal}\n"
-            f"• {status}\n"
-            f"• 다음 자동 Gemini: "
-            f"{'NEUTRAL이면 5분 후 재평가' if gemini_original_direction == 'NEUTRAL' else '동일 방향 유지 시 5분 재호출 없음'}"
-        )
-        log_to_file(manual_msg.replace("\n", " | "))
-        send_telegram_message(manual_msg)
+        log_to_file(msg.replace("\n", " | "))
+        send_telegram_message(msg)
         return True
 
     except Exception as e:
         log_to_file(
-            f"⚠️ [/ai] {market} AI BRAIN 수동 재평가 실패: "
+            f"⚠️ [/ai] {market} Quant 재평가 실패: "
             f"{type(e).__name__}: {e}"
         )
-        send_telegram_message(f"⚠️ /ai {market} Gemini 재평가 실패: {e}")
+        send_telegram_message(f"⚠️ /ai {market} Quant 재평가 실패: {e}")
         return False
 
 
@@ -12913,6 +12836,116 @@ def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
         return False
 
 
+def _check_opposite_candle_exit(mode: str, df) -> bool:
+    """
+    보유 포지션의 반대색 완료봉이 연속 4개면 전량 청산한다.
+
+    - 레버리지(BULLISH) 보유 → 음봉 4개 연속 → 레버리지 전량 매도
+    - 인버스(BEARISH) 보유 → 양봉 4개 연속 → 인버스 전량 매도
+    - 마지막 진행 중 봉은 제외하고 완료봉만 검사한다.
+    - 청산 직후 같은 신호로 즉시 재진입하지 않도록 짧은 쿨다운을 둔다.
+    """
+    if not bool(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_ENABLED", True)):
+        return False
+
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA") or df is None or len(df) < 6:
+        return False
+
+    work = drop_forming_bar(df)
+    if work is None or len(work) < 4:
+        return False
+
+    open_col = next((x for x in ("stck_oprc", "open") if x in work.columns), None)
+    close_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
+    if not open_col or not close_col:
+        return False
+
+    opens = pd.to_numeric(work[open_col], errors="coerce")
+    closes = pd.to_numeric(work[close_col], errors="coerce")
+    valid = pd.DataFrame({"open": opens, "close": closes}).dropna()
+    if len(valid) < 4:
+        return False
+
+    count_need = max(2, int(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_COUNT", 4) or 4))
+    last = valid.tail(count_need)
+    bearish_count = int((last["close"] < last["open"]).sum())
+    bullish_count = int((last["close"] > last["open"]).sum())
+
+    # 현재 보유 포지션 확인
+    _, _, holdings = account_balance(mode=mode, force=True)
+    holdings = holdings or {}
+
+    lev = USA_LEV if mode == "USA" else KOR_LEV
+    inv = USA_INV if mode == "USA" else KOR_INV
+    lev_info = holdings.get(lev) or {}
+    inv_info = holdings.get(inv) or {}
+    lev_qty = float(lev_info.get("qty", 0) or 0)
+    inv_qty = float(inv_info.get("qty", 0) or 0)
+
+    sell_ticker = None
+    sell_info = None
+    sell_qty = 0.0
+    if lev_qty > 0 and inv_qty <= 0 and bearish_count >= count_need:
+        sell_ticker, sell_info, sell_qty = lev, lev_info, lev_qty
+        candle_desc = f"음봉 {bearish_count}개 연속"
+        position_desc = "레버리지"
+    elif inv_qty > 0 and lev_qty <= 0 and bullish_count >= count_need:
+        sell_ticker, sell_info, sell_qty = inv, inv_info, inv_qty
+        candle_desc = f"양봉 {bullish_count}개 연속"
+        position_desc = "인버스"
+    else:
+        return False
+
+    order_qty = int(sell_qty) if mode == "KOR" else sell_qty
+    log_to_file(
+        f"🕯️ [4봉 반대색 청산] {mode} {sell_ticker} "
+        f"{position_desc} → {candle_desc} | 전량매도"
+    )
+
+    ok = execute_order(sell_ticker, "SELL", order_qty, mode=mode)
+    if not ok:
+        send_telegram_message(
+            f"❌ [4봉 반대색 청산 실패] {mode} {sell_ticker} "
+            f"| {candle_desc}"
+        )
+        return False
+
+    avg_p = float(sell_info.get("avg_price", 0) or 0)
+    cur_p = float(sell_info.get("current_price", 0) or 0)
+    record_full_sell_pnl(
+        sell_ticker,
+        avg_p=avg_p,
+        cur_p=cur_p,
+        source="OPPOSITE_CANDLE_EXIT",
+    )
+
+    try:
+        if not wait_until_sold(sell_ticker, mode, timeout=5.0, interval=0.4):
+            log_to_file(
+                f"⚠️ [4봉 반대색 청산] {sell_ticker} 체결 확인 실패"
+            )
+    except Exception as e:
+        log_to_file(f"⚠️ [4봉 반대색 청산] 체결 확인 예외: {e}")
+
+    LIVE_CONFIG["OPPOSITE_CANDLE_EXIT_UNTIL"] = (
+        time.time()
+        + float(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_COOLDOWN_SEC", 60) or 60)
+    )
+    LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = "NEUTRAL"
+    _set_ai_final_direction("NEUTRAL")
+    LIVE_CONFIG["AI_SHEET_ACTION"] = "관망"
+
+    send_telegram_message(
+        f"🕯️ [4봉 연속 반대색 청산] {mode}\n"
+        f"• 보유: {position_desc} ({sell_ticker})\n"
+        f"• 조건: {candle_desc}\n"
+        f"• 결과: 전량 매도 완료\n"
+        f"• {int(LIVE_CONFIG.get('OPPOSITE_CANDLE_EXIT_COOLDOWN_SEC', 60) or 60)}초 재진입 대기"
+    )
+    return True
+
+
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     log_boot_to_sheet()
@@ -13104,520 +13137,82 @@ def data_thread():
             )
 
             # ==========================================================
-            # 9.22.6: QUANT → GEMINI 최종의사결정 구조
+            # 9.22.13: QUANT-ONLY 실시간 매매
             #
-            # 1) Quant 방향이 BULLISH ↔ BEARISH로 전환되면 Gemini 즉시 호출
-            # 2) 같은 방향이 유지되어도 마지막 Gemini 호출 후 5분마다 재평가
-            # 3) 첫 유효 BULLISH/BEARISH 신호는 AI_BRAIN_LAST_TS=0이면 즉시 호출
-            # 4) 방향 전환은 5분 타이머와 무관하게 즉시 호출
-            #
-            # 중요:
-            # 9.22.5처럼 "Gemini가 신규매매를 보류했을 때만" 5분 재평가하지 않는다.
-            # Gemini가 허용했든 보류했든 같은 방향이면 5분마다 다시 확인한다.
-            #
-            # Quant 자체는 계속 약 10초마다 계산한다.
+            # 장중 자동매매에서는 Gemini를 호출하지 않는다.
+            # Quant/Supertrend가 실제 매매 방향을 결정한다.
+            # 장전 KOR/USA Gemini는 별도 premarket 경로에서만 유지한다.
+            # AI_FINAL_DIRECTION / Google Sheet 컬럼은 기존 구조를 유지하되
+            # 실제 장중 매매 방향을 Quant와 동일하게 기록한다.
             # ==========================================================
             now_ts = time.time()
-            last_ai_ts = float(
-                LIVE_CONFIG.get("AI_BRAIN_LAST_TS", 0.0) or 0.0
-            )
-            refresh_sec = float(
-                LIVE_CONFIG.get("AI_BRAIN_RETRY_SEC", 300) or 300
-            )
-            # 5분 주기 Gemini 재평가는 "AI가 NEUTRAL로 판단한 경우"에만 수행한다.
-            # - Quant BULLISH/BEARISH 전환 → real_flip으로 즉시 호출
-            # - Gemini BULLISH/BEARISH 유지 → 반복 호출하지 않음
-            # - Gemini NEUTRAL → 마지막 Gemini 판단 후 5분마다 재호출
-            # - 최초 Gemini 호출은 AI_ORIGINAL_DIRECTION이 없거나 NEUTRAL이면 허용
-            ai_original_direction = _ai_norm_direction(
-                LIVE_CONFIG.get("AI_ORIGINAL_DIRECTION", "NEUTRAL")
-            )
-            periodic_due = (
-                ai_original_direction == "NEUTRAL"
-                and last_ai_ts > 0.0
-                and now_ts - last_ai_ts >= max(60.0, refresh_sec)
-            )
-            first_ai_due = (
-                ai_original_direction == "NEUTRAL"
-                and last_ai_ts <= 0.0
-            )
 
-            ai_refresh_due = (
-                (real_flip or periodic_due or first_ai_due)
+            # 4봉 연속 반대색 완료봉이면 보유 포지션 전량 청산.
+            # 청산 후 같은 루프에서 Quant 신호로 즉시 재진입하지 않는다.
+            try:
+                candle_exit_done = _check_opposite_candle_exit(mode, df_lev)
+            except Exception as candle_e:
+                candle_exit_done = False
+                log_to_file(
+                    f"⚠️ [4봉 반대색 청산] 검사 실패: "
+                    f"{type(candle_e).__name__}: {candle_e}"
+                )
+
+            if candle_exit_done:
+                save_engine_state()
+                time.sleep(10)
+                continue
+
+            candle_exit_until = float(
+                LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_UNTIL", 0.0) or 0.0
+            )
+            candle_exit_cooldown = now_ts < candle_exit_until
+
+            # Quant 결과를 AI_FINAL_DIRECTION 표시값에도 반영한다.
+            # Gemini를 호출하지 않으며, 기존 컬럼 구조만 유지한다.
+            _set_ai_final_direction(new_signal)
+            LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = new_signal
+            LIVE_CONFIG["AI_SHEET_ACTION"] = (
+                "레버리지 매수" if new_signal == "BULLISH"
+                else "인버스 매수" if new_signal == "BEARISH"
+                else "관망"
+            )
+            LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+            LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
+
+            if candle_exit_cooldown:
+                remain = max(0, int(candle_exit_until - now_ts))
+                log_to_file(
+                    f"⏸️ [4봉 반대색 청산] 재진입 쿨다운 {remain}초 | "
+                    f"Quant={new_signal}"
+                )
+            elif (
+                not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
-                and not open_quiet
                 and "⏳" not in str(reason)
-                and "시초" not in str(reason)
-            )
+                and not usa_after
+            ):
+                exec_ok = execute_decision(
+                    new_signal,
+                    df=df_lev,
+                    quant_result=quant_result,
+                    initial_entry_signal=new_signal,
+                    initial_entry_allowed=True,
+                )
 
-            usa_after = mode == "USA" and (
-                bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE"))
-                or str(LIVE_CONFIG.get("USA_SESSION", "")).upper() in ("AFTER", "EXT")
-            )
-            
-            if ai_refresh_due:
-                # ==========================================================
-                # AI BRAIN FINAL DECISION:
-                # - Quant 방향 전환 시 즉시 Gemini 재평가
-                # - 같은 방향 지속 시 마지막 호출 후 5분마다 재평가
-                # - Gemini 허용/보류 여부와 관계없이 5분 타이머는 유지
-                # ==========================================================
-                LIVE_CONFIG["TREND_DIRECTION"] = new_signal
-
-                # Gemini 호출 시각은 성공/실패와 무관하게 즉시 기록한다.
-                # 그래야 API 오류나 JSON 오류가 발생해도 약 10초 루프에서
-                # Gemini가 연속 재호출되지 않고 다음 재평가까지 5분 대기한다.
-                LIVE_CONFIG["AI_BRAIN_LAST_TS"] = now_ts
-
-                try:
-                    ai_pipeline, ai_final = evaluate_ai_for_signal(
-                        df=df_lev,
-                        mode=mode,
-                        quant_result=quant_result,
+                if real_flip or not exec_ok:
+                    action_text = signal_action_text(new_signal, mode)
+                    live_msg = (
+                        f"🔄 [QUANT SIGNAL] {prev_signal} → {new_signal}\n"
+                        f"📊 bars={len(df_lev)} | {reason}\n"
+                        f"🎯 [실제 매매 기준] {action_text}\n"
+                        f"🤖 Gemini 장중 호출: OFF\n"
+                        f"⚙️ 실행 결과: {'처리' if exec_ok else '보류/차단'}"
                     )
+                    log_to_all(COL_SUMM, live_msg)
+                    send_telegram_message(live_msg)
 
-                    ai_msg = format_ai_decision_message(
-                        market_type=mode,
-                        pipeline=ai_pipeline,
-                    )
-
-                    # Gemini 원판단을 별도로 보존한다.
-                    # 이후 entry_allowed=False 또는 re-entry cooldown으로
-                    # ai_final["direction"]이 NEUTRAL로 바뀌더라도
-                    # E열에는 Gemini가 처음 판단한 매수/매도를 표시한다.
-                    gemini_original_direction = _ai_norm_direction(
-                        ai_final.get("direction", "NEUTRAL")
-                    )
-                    LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = gemini_original_direction
-
-                    log_to_file(
-                        ai_msg.replace("\n", " | ")
-                    )
-
-                    if not ai_final.get("entry_allowed", False):
-                        block_key = f"{mode}|{new_signal}"
-                        retry_sec = float(
-                            LIVE_CONFIG.get(
-                                "AI_BRAIN_RETRY_SEC",
-                                300,
-                            )
-                            or 300
-                        )
-
-                        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = block_key
-                        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = (
-                            time.time() + max(60.0, retry_sec)
-                        )
-                    else:
-                        LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
-                        LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
-
-                    if usa_after and not is_observation_mode():
-
-                        log_to_file(
-                            f"🌙 [AFTER] 정규장 마감 후 자동매매 차단 | "
-                            f"{prev_signal} → {new_signal} | {reason}"
-                        )
-
-                    elif is_observation_mode():
-
-                        decision_signal = _ai_norm_direction(
-                            ai_final.get(
-                                "direction",
-                                "NEUTRAL",
-                            )
-                        )
-
-                        hint_signal = (
-                            decision_signal
-                            if decision_signal
-                            in (
-                                "BULLISH",
-                                "BEARISH",
-                            )
-                            else new_signal
-                        )
-
-                        quant_action_text = signal_action_text(new_signal, mode)
-                        final_action_text = signal_action_text(
-                            decision_signal if decision_signal in ("BULLISH", "BEARISH") else "NEUTRAL",
-                            mode,
-                        )
-
-                        manual_hint = (
-                            "/sw lev  (또는 /sw)"
-                            if hint_signal == "BULLISH"
-                            else "/sw inv  (또는 /sw)"
-                            if hint_signal == "BEARISH"
-                            else "/sw  (관망 유지)"
-                        )
-
-                        obs_msg = (
-                            f"📌 [Quant 신호] "
-                            f"{prev_signal} → {new_signal}\n"
-                            f"🚨 [Quant 후보 의미] {quant_action_text}\n"
-                            f"🎯 [AI 최종 방향] {decision_signal}\n"
-                            f"⏸️ [최종 매매] "
-                            f"{'매수/레버리지 진입 허용' if decision_signal == 'BULLISH' and ai_final.get('entry_allowed', False) else '매도/인버스 진입 허용' if decision_signal == 'BEARISH' and ai_final.get('entry_allowed', False) else 'WAIT / 신규매매 보류'}\n"
-                            f"• 시장: {mode} | {reason}\n"
-                            f"{ai_msg}\n"
-                            f"• 수동 참고: {manual_hint}"
-                        )
-
-                        log_to_all(COL_SUMM, obs_msg)
-                        send_telegram_message(obs_msg)
-
-                    else:
-
-                        # AI가 최종으로 선택한 방향을 실제 주문에 사용한다.
-                        decision_signal = _ai_norm_direction(
-                            ai_final.get(                                "direction",
-                                new_signal,
-                            )
-                        )
-
-                        # 최근 실제 스위칭 직후의 재반전은 추가로 억제한다.
-                        last_exec_signal = _ai_norm_direction(
-                            LIVE_CONFIG.get("LAST_EXECUTED_SIGNAL", "NEUTRAL")
-                        )
-                        last_switch_ts = float(
-                            LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0
-                        )
-                        switch_cooldown = float(
-                            LIVE_CONFIG.get("AI_FINAL_SWITCH_COOLDOWN_SEC", 300)
-                            or 300
-                        )
-                        cooldown_active = (
-                            decision_signal in ("BULLISH", "BEARISH")
-                            and last_exec_signal in ("BULLISH", "BEARISH")
-                            and decision_signal != last_exec_signal
-                            and last_switch_ts > 0
-                            and (time.time() - last_switch_ts) < switch_cooldown
-                        )
-
-                        if cooldown_active:
-                            requested_signal = decision_signal
-                            remain = int(
-                                max(0, switch_cooldown - (time.time() - last_switch_ts))
-                            )
-                            ai_final["entry_allowed"] = False
-                            ai_final["direction"] = "NEUTRAL"
-                            decision_signal = "NEUTRAL"
-                            ai_final["action"] = "WAIT"
-                            ai_final["reason"] = (
-                                f"AI re-entry cooldown {remain}s → "
-                                f"급격한 재반전 방지"
-                            )
-                            log_to_file(
-                                f"⏸️ [AI HYSTERESIS] {mode} 재반전 차단 "
-                                f"{last_exec_signal}→{requested_signal} remain={remain}s"
-                            )
-
-                        # AI_FINAL_DIRECTION은 Gemini 원판단을 유지한다.
-                        # cooldown은 실제 실행 decision만 NEUTRAL로 만든다.
-
-                        final_action_text = signal_action_text(
-                            decision_signal,
-                            mode,
-                        )
-
-                        live_msg = (
-                            f"🔄 [SIGNAL] "
-                            f"{prev_signal} → {new_signal}\n"
-                            f"📊 bars={len(df_lev)} | {reason}\n"
-                            f"{ai_msg}\n"
-                            f"🎯 [FINAL EXEC] "
-                            f"{decision_signal}\n"
-                            f"🚨 [최종 매매 의미] {final_action_text}"
-                        )
-
-                        log_to_all(
-                            COL_SUMM,
-                            live_msg,
-                        )
-                        send_telegram_message(
-                            live_msg
-                        )
-
-                        # --------------------------------------------------
-                        # 핵심 변경:
-                        # AI가 최초 진입을 WAIT로 막았더라도 기존 포지션이
-                        # 반대편에 있으면 먼저 청산한다.
-                        #
-                        # FINAL이 방향성이면 그 방향을 '현재 최종 후보'로 쓰고,
-                        # FINAL이 NEUTRAL이면 Quant의 실제 flip을 청산 트리거로 쓴다.
-                        # 단, re-entry cooldown이 활성화된 경우에는
-                        # 청산/재진입 모두 멈춘다.
-                        #
-                        # 청산 후에는 execute_decision 내부에서 최신 데이터로
-                        # Quant + AI를 다시 계산한다.
-                        # --------------------------------------------------
-                        if cooldown_active:
-                            log_to_file(
-                                f"⏸️ [AI FINAL] {mode} 재반전 cooldown 유지 "
-                                f"→ 청산/재진입 모두 보류"
-                            )
-                        else:
-                            effective_signal = (
-                                decision_signal
-                                if decision_signal in ("BULLISH", "BEARISH")
-                                else new_signal
-                            )
-
-                            exec_ok = execute_decision(
-                                effective_signal,
-                                df=df_lev,
-                                quant_result=quant_result,
-                                initial_entry_signal=decision_signal,
-                                initial_entry_allowed=bool(
-                                    ai_final.get("entry_allowed", False)
-                                ),
-                            )
-
-                            if not exec_ok:
-                                log_to_file(
-                                    f"⏸️ [AI FINAL] {mode} "
-                                    f"Quant={new_signal} → FINAL={decision_signal} "
-                                    f"| 실행 결과={exec_ok} "
-                                    f"| {ai_final.get('reason', '')}"
-                                )
-
-                except Exception as ai_e:
-                    log_to_file(
-                        f"⚠️ [AI BRAIN] 실시간 판단 오류 → "
-                        f"기존 Quant 유지 | "
-                        f"{type(ai_e).__name__}: {ai_e}"
-                    )
-
-                    if usa_after and not is_observation_mode():
-                        pass
-
-                    elif is_observation_mode():
-
-                        action_text = signal_action_text(new_signal, mode)
-                        manual_hint = (
-                            "/sw lev  (또는 /sw)"
-                            if new_signal == "BULLISH"
-                            else "/sw inv  (또는 /sw)"
-                        )
-
-                        obs_msg = (
-                            f"📌 [Quant 신호] "
-                            f"{prev_signal} → {new_signal}\n"
-                            f"🚨 [Quant 후보 의미] {action_text}\n"
-                            f"🎯 [AI 최종 방향] 확인불가\n"
-                            f"⏸️ [최종 매매] WAIT / 신규매매 보류\n"
-                            f"• 시장: {mode} | {reason}\n"
-                            f"• 🧠 AI 오류 → 자동매매 보류\n"
-                            f"• 수동 참고: {manual_hint}"
-                        )
-
-                        log_to_all(COL_SUMM, obs_msg)
-                        send_telegram_message(obs_msg)
-
-                    else:
-
-                        live_msg = (
-                            f"🔄 [SIGNAL] "
-                            f"{prev_signal} → {new_signal}\n"
-                            f"📊 bars={len(df_lev)} | {reason}\n"
-                            f"• 🧠 AI 오류 → Gemini 최종판단 확인불가\n"
-                            f"🎯 [최종 매매] WAIT / 신규매매 보류"
-                        )
-
-                        log_to_all(COL_SUMM, live_msg)
-                        send_telegram_message(live_msg)
-                        log_to_file(
-                            f"⏸️ [AI REQUIRED] {mode} Gemini 실패 → "
-                            f"Quant 단독 자동매매 금지"
-                        )
-
-            else:
-                # 관망: 같은 신호 반복 진입 없음
-                # 실전: 무포지션이면 해당 신호당 1회만 보완 진입
-                if (not is_observation_mode()) and (not usa_after) and (not open_quiet) and new_signal in ("BULLISH", "BEARISH"):
-                    try:
-                        # AI Gate가 직전 신호를 차단했다면 재평가 전까지 진입하지 않는다.
-                        ai_block_key = str(
-                            LIVE_CONFIG.get(
-                                "AI_BRAIN_BLOCKED_KEY",
-                                "",
-                            )
-                            or ""
-                        )
-                        ai_block_until = float(
-                            LIVE_CONFIG.get(
-                                "AI_BRAIN_BLOCKED_UNTIL",
-                                0,
-                            )
-                            or 0
-                        )
-                        current_ai_key = f"{mode}|{new_signal}"
-
-                        if (
-                            ai_block_key == current_ai_key
-                            and time.time() < ai_block_until
-                        ):
-                            log_to_file(
-                                f"⏸️ [AI GATE] {current_ai_key} 차단 유지 "
-                                f"(재평가까지 "
-                                f"{max(0, int(ai_block_until - time.time()))}초)"
-                            )
-                            time.sleep(10)
-                            continue
-
-                        # 차단 시간이 지나면 동일 신호도 AI 재평가
-                        if (
-                            ai_block_key == current_ai_key
-                            and time.time() >= ai_block_until
-                        ):
-                            try:
-                                ai_pipeline, ai_final = evaluate_ai_for_signal(
-                                    df=df_lev,
-                                    mode=mode,
-                                    quant_result=quant_result,
-                                )
-
-                                ai_msg = format_ai_decision_message(
-                                    market_type=mode,
-                                    pipeline=ai_pipeline,
-                                )
-
-                                decision_signal = _ai_norm_direction(
-                                    ai_final.get(
-                                        "direction",
-                                        new_signal,
-                                    )
-                                )
-
-                                LIVE_CONFIG[
-                                    "AI_FINAL_DIRECTION"
-                                ] = decision_signal
-
-                                log_to_file(
-                                    ai_msg.replace("\n", " | ")
-                                    + f" | FINAL_EXEC={decision_signal}"
-                                )
-
-                                if not ai_final.get(
-                                    "entry_allowed",
-                                    False,
-                                ):
-                                    retry_sec = float(
-                                        LIVE_CONFIG.get(
-                                            "AI_BRAIN_RETRY_SEC",
-                                            300,
-                                        )
-                                        or 300
-                                    )
-
-                                    LIVE_CONFIG[
-                                        "AI_BRAIN_BLOCKED_UNTIL"
-                                    ] = (
-                                        time.time()
-                                        + max(60.0, retry_sec)
-                                    )
-
-                                    log_to_all(
-                                        COL_SUMM,
-                                        ai_msg + "\n⏸️ AI Gate 재차단",
-                                    )
-                                    send_telegram_message(
-                                        ai_msg + "\n⏸️ AI Gate 재차단"
-                                    )
-
-                                    time.sleep(10)
-                                    continue
-
-                                LIVE_CONFIG[
-                                    "AI_BRAIN_BLOCKED_KEY"
-                                ] = ""
-
-                                LIVE_CONFIG[
-                                    "AI_BRAIN_BLOCKED_UNTIL"
-                                ] = 0.0
-
-                            except Exception as retry_ai_e:
-                                log_to_file(
-                                    f"⚠️ [AI GATE] 재평가 실패 → "
-                                    f"이번 진입 대기: {retry_ai_e}"
-                                )
-                                time.sleep(10)
-                                continue
-
-                        target_mode = mode if mode in ("KOR", "USA") else "USA"
-                        fill_key = f"{new_signal}|{target_mode}"
-                        if LIVE_CONFIG.get("_LAST_FLAT_FILL") == fill_key:
-                            pass
-                        else:
-                            cache = BALANCE_CACHE.get(target_mode) or {}
-                            holdings = cache.get("holdings") or {}
-                            cache_age = time.time() - float(cache.get("timestamp", 0) or 0)
-                            if cache_age > 45 or not holdings:
-                                _, _, holdings = account_balance(mode=target_mode, force=False)
-                            lev = USA_LEV if target_mode == "USA" else KOR_LEV
-                            inv = USA_INV if target_mode == "USA" else KOR_INV
-                            lev_q = float((holdings.get(lev) or {}).get("qty", 0) or 0)
-                            inv_q = float((holdings.get(inv) or {}).get("qty", 0) or 0)
-                            if lev_q <= 0 and inv_q <= 0:
-                                decision_signal = _ai_norm_direction(
-                                    LIVE_CONFIG.get(
-                                        "AI_FINAL_DIRECTION",
-                                        new_signal,
-                                    )
-                                )
-
-                                if decision_signal not in (
-                                    "BULLISH",
-                                    "BEARISH",
-                                ):
-                                    log_to_file(
-                                        f"⏸️ [SIGNAL_HOLD] "
-                                        f"Quant={new_signal} → "
-                                        f"FINAL={decision_signal} "
-                                        f"무포지션 진입 생략"
-                                    )
-                                else:
-                                    log_to_file(
-                                        f"ℹ️ [SIGNAL_HOLD] "
-                                        f"Quant={new_signal} → "
-                                        f"FINAL={decision_signal} "
-                                        f"무포지션 → 1회 진입"
-                                    )
-
-                                    ai_last_pipeline = LIVE_CONFIG.get("AI_BRAIN_LAST_RESULT") or {}
-                                    ai_last_final = (
-                                        ai_last_pipeline.get("final", {})
-                                        if isinstance(ai_last_pipeline, dict)
-                                        else {}
-                                    )
-                                    ai_entry_allowed = bool(
-                                        ai_last_final.get("entry_allowed", False)
-                                    )
-
-                                    if not ai_entry_allowed:
-                                        log_to_file(
-                                            f"⏸️ [SIGNAL_HOLD] Quant={new_signal} "
-                                            f"→ Gemini FINAL={decision_signal} "
-                                            f"entry_allowed=False → 신규진입 보류"
-                                        )
-                                        time.sleep(10)
-                                        continue
-
-                                    if execute_decision(
-                                        decision_signal,
-                                        df=df_lev,
-                                        quant_result=quant_result,
-                                        initial_entry_signal=decision_signal,
-                                        initial_entry_allowed=ai_entry_allowed,
-                                    ):
-                                        LIVE_CONFIG[
-                                            "_LAST_FLAT_FILL"
-                                        ] = (
-                                            f"{decision_signal}|{target_mode}"
-                                        )
-                    except Exception as hold_e:
-                        log_to_file(f"⚠️ [SIGNAL_HOLD] 잔고 확인 실패: {hold_e}")
+            # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
             # 상태 저장
             save_engine_state()
