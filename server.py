@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.47
+# Version: 9.22.48
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.47"
+VERSION = "9.22.48"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -321,6 +321,15 @@ USA_OPEN_NOTIFY_DONE = False
 # 장전 1시간 관찰 이력 (Gemini 최종판단 시 추세로 전달)
 PREMARKET_HISTORY = {"KOR": [], "USA": []}
 PREMARKET_LAST_SNAPSHOT_TS = {"KOR": 0.0, "USA": 0.0}
+# 9.22.48: 4봉 반전 후보 상태
+# 후보는 단순 로그가 아니라 "서로 다른 완료봉" 기준으로 유지한다.
+# 단, 최종 방향은 Supertrend가 확인할 때만 확정한다.
+FOUR_CANDLE_CANDIDATE = {
+    "KOR": {"signal": None, "bar_key": None, "count": 0},
+    "USA": {"signal": None, "bar_key": None, "count": 0},
+}
+FOUR_CANDLE_CANDIDATE_CONFIRM = 2
+
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
 
 # 텔레그램 장전 뉴스 리포트 상태
@@ -11083,57 +11092,53 @@ def data_thread():
             # ==========================================================
             now_ts = time.time()
 
-            # 9.22.46: 4봉 신호는 더 이상 USA Supertrend를 강제로 뒤집지 않는다.
-            # 최근 4개 완료봉이 같은 색이어도, USA 주 엔진(Supertrend)이 반대 방향이면
-            # "후보"로만 기록하고 최종 TREND_DIRECTION은 유지한다.
-            # 예: 4봉 양봉 + USA ST 하락유지 → BULLISH 확정 금지.
-            #     4봉 음봉 + USA ST 상승유지 → BEARISH 확정 금지.
-            # 이렇게 해야 BEARISH → BULLISH → BEARISH 같은 단기 휩쏘를 줄일 수 있다.
+            # 9.22.48: 4봉 신호는 "후보"로 누적하고 Supertrend 확인 시에만 사용한다.
             four_candle_signal, four_candle_reason = _get_four_candle_override_signal(df_lev)
+            st_dir = int(quant_result.get("SUPER_TREND_DIR", 0) or 0)
+            st_signal = (
+                "BULLISH" if st_dir == 1
+                else "BEARISH" if st_dir == -1
+                else "NEUTRAL"
+            )
+
             if four_candle_signal:
-                if mode == "USA":
-                    st_dir = int(quant_result.get("SUPER_TREND_DIR", 0) or 0)
-                    st_signal = (
-                        "BULLISH" if st_dir == 1
-                        else "BEARISH" if st_dir == -1
-                        else "NEUTRAL"
+                # 4봉 방향과 ST가 이미 일치하면 후보가 아니라 확인된 상태다.
+                if st_signal == four_candle_signal:
+                    candidate_status, candidate_count = _update_four_candle_candidate(
+                        mode, four_candle_signal, df_lev, st_signal
                     )
-
-                    if st_signal == four_candle_signal:
-                        # ST와 4봉 방향이 이미 일치하므로 신호를 유지한다.
-                        # 4봉 자체가 반대 방향을 강제로 덮어쓰지는 않는다.
-                        reason = f"{four_candle_reason} | USA ST={st_signal} 일치 → 확인"
-                    else:
-                        # ST가 반대면 4봉은 후보일 뿐이다. 최종 신호는 ST 확인값을 유지한다.
-                        log_to_file(
-                            f"🕯️ [USA 4봉 후보] {four_candle_signal} | "
-                            f"ST={st_signal} → 강제전환 금지 | Quant={new_signal}"
-                        )
-                        reason = (
-                            f"🕯️ [USA 4봉 후보] {four_candle_signal} "
-                            f"| ST={st_signal} 반대 → 확정 보류 | {reason}"
-                        )
+                    reason = (
+                        f"{four_candle_reason} | {mode} ST={st_signal} 일치 "
+                        f"→ 4봉 확인(count={candidate_count})"
+                    )
+                    log_to_file(
+                        f"🕯️ [{mode} 4봉 확인] {four_candle_signal} | "
+                        f"ST={st_signal} | candidate={candidate_status} "
+                        f"count={candidate_count} | Quant={new_signal}"
+                    )
+                    # ST가 이미 같은 방향이므로 new_signal 자체는 변경하지 않는다.
+                    if new_signal == four_candle_signal:
+                        _clear_four_candle_candidate(mode, "Supertrend가 후보 방향으로 확인됨")
                 else:
-                    # 9.22.47: KOR도 4봉 신호를 "후보"로만 사용한다.
-                    # Supertrend가 반대 방향이면 4봉만으로 강제전환하지 않는다.
-                    st_dir = int(quant_result.get("SUPER_TREND_DIR", 0) or 0)
-                    st_signal = (
-                        "BULLISH" if st_dir == 1
-                        else "BEARISH" if st_dir == -1
-                        else "NEUTRAL"
+                    # ST가 반대라면 후보를 누적한다. 이 단계에서는 절대로 방향을 뒤집지 않는다.
+                    candidate_status, candidate_count = _update_four_candle_candidate(
+                        mode, four_candle_signal, df_lev, st_signal
                     )
-
-                    if st_signal == four_candle_signal:
-                        reason = f"{four_candle_reason} | KOR ST={st_signal} 일치 → 확인"
-                    else:
-                        log_to_file(
-                            f"🕯️ [KOR 4봉 후보] {four_candle_signal} | "
-                            f"ST={st_signal} → 강제전환 금지 | Quant={new_signal}"
-                        )
-                        reason = (
-                            f"🕯️ [KOR 4봉 후보] {four_candle_signal} "
-                            f"| ST={st_signal} 반대 → 확정 보류 | {reason}"
-                        )
+                    log_to_file(
+                        f"🕯️ [{mode} 4봉 후보] {four_candle_signal} | "
+                        f"ST={st_signal} | status={candidate_status} "
+                        f"count={candidate_count}/{FOUR_CANDLE_CANDIDATE_CONFIRM} | "
+                        f"Quant={new_signal} → 강제전환 금지"
+                    )
+                    reason = (
+                        f"🕯️ [{mode} 4봉 후보] {four_candle_signal} "
+                        f"| ST={st_signal} 반대 → "
+                        f"{candidate_count}/{FOUR_CANDLE_CANDIDATE_CONFIRM} 완료봉 대기 | "
+                        f"확정 보류 | {reason}"
+                    )
+            else:
+                # 4봉 패턴이 사라지면 후보도 폐기한다.
+                _clear_four_candle_candidate(mode, "4봉 패턴 종료")
 
             # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
@@ -11198,6 +11203,74 @@ def data_thread():
         except Exception as e:
             log_to_file(f"❌ [DATA_THREAD] 메인 루프 예외: {e}\n{traceback.format_exc()}")
             time.sleep(10)
+
+# ==============================================================================
+# 9.22.48: 4봉 반전 후보 상태 관리
+# ------------------------------------------------------------------------------
+# 목적:
+#   4봉 양봉/음봉은 단독으로 방향을 뒤집지 않는다.
+#   반대 Supertrend 상태에서 4봉 신호가 발생하면 후보로 저장하고,
+#   서로 다른 완료봉에서 같은 후보가 2회 유지된 뒤 Supertrend가 같은 방향으로
+#   확인할 때만 "후보→확인"으로 인정한다.
+#   Supertrend가 끝까지 반대면 후보는 매매 신호로 사용하지 않는다.
+# ==============================================================================
+def _get_completed_bar_key(df):
+    """분봉 DataFrame에서 현재 마지막 완료봉을 식별하는 안정적인 키."""
+    try:
+        if df is None or df.empty:
+            return None
+        row = df.iloc[-2] if len(df) >= 3 else df.iloc[-1]
+        for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp", "time"):
+            if col in df.columns:
+                val = row.get(col)
+                if val is not None and not pd.isna(val):
+                    return str(val)
+        return f"len:{len(df)}"
+    except Exception:
+        return f"len:{len(df) if df is not None else 0}"
+
+
+def _update_four_candle_candidate(mode, signal, df, st_signal):
+    """
+    4봉 후보를 완료봉 기준으로 누적한다.
+    반환:
+      status = NONE / NEW / HOLD / CONFIRMED / CANCELLED
+      count  = 현재 후보 확인 완료봉 수
+    """
+    mode = "USA" if str(mode).upper() == "USA" else "KOR"
+    state = FOUR_CANDLE_CANDIDATE[mode]
+    bar_key = _get_completed_bar_key(df)
+
+    if not signal:
+        state.update({"signal": None, "bar_key": None, "count": 0})
+        return "CANCELLED", 0
+
+    if state["signal"] != signal:
+        state.update({"signal": signal, "bar_key": bar_key, "count": 1})
+        return "NEW", 1
+
+    if bar_key is not None and bar_key != state["bar_key"]:
+        state["bar_key"] = bar_key
+        state["count"] = int(state["count"] or 0) + 1
+        if state["count"] >= FOUR_CANDLE_CANDIDATE_CONFIRM:
+            return "CONFIRMED", state["count"]
+        return "HOLD", state["count"]
+
+    if int(state["count"] or 0) >= FOUR_CANDLE_CANDIDATE_CONFIRM:
+        return "CONFIRMED", state["count"]
+    return "HOLD", int(state["count"] or 0)
+
+
+def _clear_four_candle_candidate(mode, reason=""):
+    mode = "USA" if str(mode).upper() == "USA" else "KOR"
+    state = FOUR_CANDLE_CANDIDATE[mode]
+    if state["signal"] is not None:
+        log_to_file(
+            f"🧹 [{mode} 4봉 후보 해제] signal={state['signal']} "
+            f"count={state['count']} {reason}"
+        )
+    state.update({"signal": None, "bar_key": None, "count": 0})
+
 
 # ==============================================================================
 # 16. Main Entry Point
