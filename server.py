@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.35
+# Version: 9.22.36
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.35"
+VERSION = "9.22.36"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -237,42 +237,10 @@ LIVE_CONFIG = {
     "GEOPOLITICAL_SHOCK_TS": 0.0,
 
     # ==============================================================
-    # AI BRAIN V3 - QUANT+AI 공동 최종판정 / NEUTRAL 후보 처리
+    # AI / Gemini 표시 상태
+    # 장중 매매 결정은 Quant/Supertrend가 담당하고,
+    # Gemini는 장전·수동·사후복기 경로에서만 사용한다.
     # ==============================================================
-    "AI_ENTRY_ST_GAP_MIN_PCT_USA": 0.30,
-    "AI_ENTRY_ST_GAP_MIN_PCT_KOR": 0.10,
-    "AI_ENTRY_RSI_HIGH_USA": 90.0,
-    "AI_ENTRY_RSI_LOW_USA": 10.0,
-    "AI_ENTRY_EXTERNAL_MIN_AGREE": 2,
-
-    # ==============================================================
-    # AI BRAIN CALL COUNTER (9.18.03)
-    # Quant 결과를 AI가 검증하고 신규 진입 위험을 차단한다.
-    # ==============================================================
-
-    # ==========================================================
-    # AI BRAIN FINAL DECISION MODE
-    # ----------------------------------------------------------
-    # Quant = 기술적 방향 판단
-    # AI    = 시장상황/외부지표/리스크를 반영한 독립 방향 판단
-    #
-    # 같은 방향:
-    #   AI confidence는 진입품질에 따라 65~75 이상 요구
-    #
-    # 반대 방향:
-    #   무조건 매매 차단
-    #
-    # 한쪽 NEUTRAL:
-    #   반대 의견이 아니므로 Quant 방향을 CANDIDATE로 인정
-    #
-    # 같은 방향:
-    #   기존 confidence / 진입품질 조건을 적용
-    # ==========================================================
-
-    # 퀀트는 매 루프(약 10초) 계속 계산한다.
-    # Gemini는 Quant 방향 전환 시 즉시 호출하고,
-    # 같은 방향이 유지되어도 마지막 호출 후 5분마다 재평가한다.
-    # Gemini가 실제로 판단한 원판단(BULLISH/BEARISH/NEUTRAL)을 보존한다.
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
     # Google Sheets에는 AI 원판단을 별도 컬럼으로 기록하지 않는다.
     "AI_ORIGINAL_DIRECTION": "NEUTRAL",
