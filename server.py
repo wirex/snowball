@@ -358,7 +358,10 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.9-GEMINI-NEUTRAL-5M",
+    "AI_BRAIN_VERSION": "9.22.11-SHEET-ACTION",
+    # Google Sheets TRADING E열: Gemini 방향이 아니라 실제 현재 매매 행동을 표시
+    # 예: BEARISH + entry_allowed=False → "인버스 매수 대기"
+    "AI_SHEET_ACTION": "관망",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -2240,17 +2243,16 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 # D열 = 실제 적용 엔진/시장 타입
                 new_row_data[3] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
 
-                # E열 = Gemini 원판단(실행 허용 여부와 분리)
-                # BULLISH → 매수 / BEARISH → 매도 / 그 외 → 관망
-                # entry_allowed=False 또는 재진입 cooldown으로 실행 decision이
-                # NEUTRAL이 되어도 Gemini의 원판단은 그대로 표시한다.
-                _gemini_direction = _ai_norm_direction(
-                    LIVE_CONFIG.get("AI_ORIGINAL_DIRECTION", "NEUTRAL")
-                )
-                new_row_data[4] = (
-                    "매수" if _gemini_direction == "BULLISH"
-                    else "매도" if _gemini_direction == "BEARISH"
-                    else "관망"
+                # E열 = 현재 Gemini 판단의 실제 매매 행동
+                # 방향만 보고 "매수/매도"라고 표시하지 않는다.
+                # BULLISH + 진입 허용 → 레버리지 매수
+                # BULLISH + 진입 차단 → 레버리지 매수 대기
+                # BEARISH + 진입 허용 → 인버스 매수
+                # BEARISH + 진입 차단 → 인버스 매수 대기
+                # NEUTRAL → 관망
+                new_row_data[4] = str(
+                    LIVE_CONFIG.get("AI_SHEET_ACTION", "관망")
+                    or "관망"
                 )
 
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
@@ -10108,6 +10110,8 @@ def format_ai_decision_message(
     # ----------------------------------------------------------
     # 사용자용 '매매 행동' 문구
     # ----------------------------------------------------------
+    # Google Sheets E열도 이와 동일한 "실제 매매 행동"을 표시한다.
+    # 방향(BULLISH/BEARISH)만으로 매수/매도를 표시하지 않는다.
     if adir == "BULLISH":
         if final_allowed and ai_action in ("ENTRY", "REVERSE"):
             action_text = "🟢 매수"
@@ -10126,6 +10130,9 @@ def format_ai_decision_message(
         "BEARISH": "🔴 하락",
         "NEUTRAL": "⚪ 중립",
     }.get(adir, "⚪ 중립")
+
+    # E열용 행동 상태를 Telegram의 "매매" 항목과 동일하게 유지한다.
+    LIVE_CONFIG["AI_SHEET_ACTION"] = action_text.replace("🟢 ", "").replace("🔴 ", "").replace("⏸️ ", "")
 
     risk_text = {
         "LOW": "낮음",
