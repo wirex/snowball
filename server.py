@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.46
+# Version: 9.22.47
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.46"
+VERSION = "9.22.47"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11114,18 +11114,26 @@ def data_thread():
                             f"| ST={st_signal} 반대 → 확정 보류 | {reason}"
                         )
                 else:
-                    # KOR 기존 동작은 유지: 4봉 연속 신호가 Supertrend보다 우선한다.
-                    if new_signal != four_candle_signal:
-                        log_to_file(
-                            f"{four_candle_reason} | Quant={new_signal} → 강제={four_candle_signal}"
-                        )
-                    new_signal = four_candle_signal
-                    reason = f"{four_candle_reason} | {reason}"
+                    # 9.22.47: KOR도 4봉 신호를 "후보"로만 사용한다.
+                    # Supertrend가 반대 방향이면 4봉만으로 강제전환하지 않는다.
+                    st_dir = int(quant_result.get("SUPER_TREND_DIR", 0) or 0)
+                    st_signal = (
+                        "BULLISH" if st_dir == 1
+                        else "BEARISH" if st_dir == -1
+                        else "NEUTRAL"
+                    )
 
-                    LIVE_CONFIG["TREND_DIRECTION"] = new_signal
-                    LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
-                    quant_result["TREND_DIRECTION"] = new_signal
-                    quant_result["REASON"] = reason
+                    if st_signal == four_candle_signal:
+                        reason = f"{four_candle_reason} | KOR ST={st_signal} 일치 → 확인"
+                    else:
+                        log_to_file(
+                            f"🕯️ [KOR 4봉 후보] {four_candle_signal} | "
+                            f"ST={st_signal} → 강제전환 금지 | Quant={new_signal}"
+                        )
+                        reason = (
+                            f"🕯️ [KOR 4봉 후보] {four_candle_signal} "
+                            f"| ST={st_signal} 반대 → 확정 보류 | {reason}"
+                        )
 
             # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
