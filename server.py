@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.9
+# Version: 9.22.12
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.9"
+VERSION = "9.22.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12087,6 +12087,141 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         f"⚠️ [{source}] {buy_ticker} 매수 결과: 실패 또는 잔고 부족"
     )
     return False
+def run_manual_ai_brain(market: str, chat_id=None) -> bool:
+    """
+    Telegram /ai 수동 호출:
+    장중 자동 AI BRAIN(Quant → Gemini → 최종판정 → 실행)과 동일한
+    판단/상태 갱신을 즉시 1회 수행한다.
+    """
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    target_lev = USA_LEV if market == "USA" else KOR_LEV
+
+    try:
+        df_lev = fetch_market_dataframe(target_lev, mode=market)
+    except Exception as e:
+        log_to_file(f"⚠️ [/ai] {market} 시세 조회 실패: {type(e).__name__}: {e}")
+        send_telegram_message(f"⚠️ /ai {market} 시세 조회 실패: {e}")
+        return False
+
+    if df_lev is None or df_lev.empty or len(df_lev) < 2:
+        n = 0 if df_lev is None or df_lev.empty else len(df_lev)
+        send_telegram_message(f"⚠️ /ai {market} 분봉 데이터 부족 (n={n})")
+        return False
+
+    try:
+        quant_result = master_quant_engine(df_lev)
+        quant_signal = _ai_norm_direction(
+            quant_result.get("TREND_DIRECTION", "NEUTRAL")
+        )
+        reason = quant_result.get("REASON", "사유 없음")
+
+        if quant_signal not in ("BULLISH", "BEARISH"):
+            msg = (
+                f"🧠 [/ai] {market}\n"
+                f"📊 기술신호: ⚪ 중립\n"
+                f"• {reason}\n"
+                f"⏸️ Gemini 호출/신규매매: 없음"
+            )
+            log_to_file(msg.replace("\n", " | "))
+            send_telegram_message(msg)
+            return False
+
+        now_ts = time.time()
+
+        # 5분 자동 호출과 동일하게 호출 시각을 먼저 기록한다.
+        LIVE_CONFIG["TREND_DIRECTION"] = quant_signal
+        LIVE_CONFIG["AI_BRAIN_LAST_TS"] = now_ts
+
+        ai_pipeline, ai_final = evaluate_ai_for_signal(
+            df=df_lev,
+            mode=market,
+            quant_result=quant_result,
+        )
+
+        ai_msg = format_ai_decision_message(
+            market_type=market,
+            pipeline=ai_pipeline,
+        )
+
+        gemini_original_direction = _ai_norm_direction(
+            ai_final.get("direction", "NEUTRAL")
+        )
+        LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = gemini_original_direction
+
+        entry_allowed = bool(ai_final.get("entry_allowed", False))
+        retry_sec = float(
+            LIVE_CONFIG.get("AI_BRAIN_RETRY_SEC", 300) or 300
+        )
+
+        if not entry_allowed:
+            LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = f"{market}|{quant_signal}"
+            LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = (
+                time.time() + max(60.0, retry_sec)
+            )
+        else:
+            LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
+            LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
+
+        decision_signal = _ai_norm_direction(
+            ai_final.get("direction", "NEUTRAL")
+        )
+        final_exec_signal = (
+            decision_signal
+            if decision_signal in ("BULLISH", "BEARISH")
+            else quant_signal
+        )
+
+        auto_on = not is_observation_mode()
+        kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        ny = datetime.now(ZoneInfo("America/New_York"))
+        market_open = (
+            (market == "KOR" and 9 <= kst.hour < 15)
+            or (market == "USA" and is_usa_regular_hours(ny))
+        )
+
+        trade_result = None
+        if auto_on and market_open and not TRADING_SHUTDOWN_TODAY:
+            trade_result = execute_decision(
+                final_exec_signal,
+                df=df_lev,
+                quant_result=quant_result,
+                initial_entry_signal=decision_signal,
+                initial_entry_allowed=entry_allowed,
+            )
+
+        if auto_on and market_open:
+            status = (
+                f"🤖 자동매매 실행 결과: "
+                f"{'실행/처리' if trade_result else '보류/차단'}"
+            )
+        else:
+            status = "👁️ 분석만 수행 (장외/장전 또는 자동매매 OFF)"
+
+        manual_msg = (
+            f"🔎 [/ai 수동 재평가] {market}\n"
+            f"📊 Quant: {'🟢 상승' if quant_signal == 'BULLISH' else '🔴 하락'}\n"
+            f"{ai_msg}\n"
+            f"🎯 최종 실행 후보: {final_exec_signal}\n"
+            f"• {status}\n"
+            f"• 다음 자동 Gemini: "
+            f"{'NEUTRAL이면 5분 후 재평가' if gemini_original_direction == 'NEUTRAL' else '동일 방향 유지 시 5분 재호출 없음'}"
+        )
+        log_to_file(manual_msg.replace("\n", " | "))
+        send_telegram_message(manual_msg)
+        return True
+
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [/ai] {market} AI BRAIN 수동 재평가 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+        send_telegram_message(f"⚠️ /ai {market} Gemini 재평가 실패: {e}")
+        return False
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -12206,11 +12341,12 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
     elif cmd in ["/ai","/ge","/gem", "/gemini"]:
-        # 국장 중=KOR, 15:30~미장정규=USA, 미장 종료(NY 16:00 / 한국 새벽)~국장 전=KOR
+        # /ai는 장전 리포트가 아니라 장중 AI BRAIN 수동 재평가다.
         arg = parts[1].lower() if len(parts) >= 2 else ""
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         hhmm = now_kst.strftime("%H%M")
+
         if arg in ("usa", "us", "미장", "soxl"):
             market = "USA"
         elif arg in ("kor", "kr", "국장"):
@@ -12222,14 +12358,10 @@ def handle_telegram_command(text, chat_id):
         else:
             market = "KOR"
 
-        try:
-            send_telegram_message(
-                f"🧠 Gemini 분석 중 | {market} | KST {now_kst.strftime('%H:%M')}"
-            )
-            send_premarket_bias(market, stage="MANUAL")
-        except Exception as e:
-            log_to_file(f"⚠️ [GEM/MANUAL] 호출 실패: {e}")
-            send_telegram_message(f"⚠️ Gemini 수동 문의 실패: {e}")
+        send_telegram_message(
+            f"🧠 /ai 즉시 재평가 | {market} | KST {now_kst.strftime('%H:%M')}"
+        )
+        run_manual_ai_brain(market, chat_id=chat_id)
 
     elif cmd in ["/auto", "/at", "/자동"]:
         # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
