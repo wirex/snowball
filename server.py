@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.4
+# Version: 9.22.5
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.4"
+VERSION = "9.22.5"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -354,7 +354,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.4-GEMINI-FLIP-ONLY",
+    "AI_BRAIN_VERSION": "9.22.5-GEMINI-FLIP-RECHECK-5M",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -12947,15 +12947,31 @@ def data_thread():
             )
 
             # ==========================================================
-            # 9.22.4: QUANT → GEMINI 최종의사결정 구조
+            # 9.22.5: QUANT → GEMINI 최종의사결정 구조
             #
-            # Quant는 현재처럼 매 루프(약 10초)마다 계속 판단한다.
-            # Gemini는 Quant 방향이 실제로 전환(real_flip)될 때만 호출한다.
-            # 같은 방향이 유지되는 동안에는 Gemini를 재호출하지 않는다.
+            # 1) Quant 방향이 실제로 전환되면 Gemini 즉시 호출
+            # 2) Gemini가 "신규매매 보류"를 내리면 5분 후 같은 방향에서도 재평가
+            # 3) 재평가 후에도 보류면 다시 5분 후 재평가
+            # 4) 방향이 바뀌면 5분 타이머와 무관하게 즉시 Gemini 호출
+            #
+            # Quant 자체는 계속 약 10초마다 계산한다.
             # ==========================================================
+            retry_key = f"{mode}|{new_signal}"
+            retry_due = (
+                new_signal in ("BULLISH", "BEARISH")
+                and not open_quiet
+                and "⏳" not in str(reason)
+                and "시초" not in str(reason)
+                and str(LIVE_CONFIG.get("AI_BRAIN_BLOCKED_KEY", "") or "") == retry_key
+                and time.time() >= float(
+                    LIVE_CONFIG.get("AI_BRAIN_BLOCKED_UNTIL", 0.0) or 0.0
+                )
+            )
+
             ai_refresh_due = (
-                real_flip
-                and new_signal in ("BULLISH", "BEARISH")
+                real_flip or retry_due
+            ) and (
+                new_signal in ("BULLISH", "BEARISH")
                 and not open_quiet
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
@@ -12969,8 +12985,9 @@ def data_thread():
             if ai_refresh_due:
                 # ==========================================================
                 # AI BRAIN FINAL DECISION:
-                # Quant 방향 전환 시에만 Gemini가 최종 방향을 재평가한다.
-                # 같은 방향 유지 중에는 Gemini를 호출하지 않는다.
+                # - Quant 방향 전환 시 즉시 Gemini 재평가
+                # - "신규매매 보류" 상태는 5분 후 같은 방향에서도 재평가
+                # - 재평가 후에도 보류면 다시 5분 후 재평가
                 # ==========================================================
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
