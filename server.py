@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.44
+# Version: 9.22.45
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.44"
+VERSION = "9.22.45"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11140,12 +11140,19 @@ def data_thread():
 
                 if real_flip or not exec_ok:
                     action_text = signal_action_text(new_signal, mode)
+                    if is_observation_mode():
+                        exec_result_text = "👁️ 관망모드 → 실제 주문 미실행"
+                    elif exec_ok:
+                        exec_result_text = "✅ 자동매매 로직 정상 처리"
+                    else:
+                        exec_result_text = "🛑 매매 처리 보류/차단"
+
                     live_msg = (
                         f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
                         f"📊 bars={len(df_lev)} | {reason}\n"
                         f"🎯 [FINAL EXEC] {new_signal}\n"
                         f"🚨 [최종 매매 의미] {action_text}\n"
-                        f"⚙️ 실행 결과: {'처리' if exec_ok else '보류/차단'}"
+                        f"⚙️ 실행 결과: {exec_result_text}"
                     )
                     log_to_all(COL_SUMM, live_msg)
                     send_telegram_message(live_msg)
