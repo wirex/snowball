@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.39
+# Version: 9.22.40
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.39"
+VERSION = "9.22.40"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9325,7 +9325,6 @@ def send_premarket_interval_report(market, snapshot=None):
     snap = snapshot or history[-1]
     data = snap.get("data", {}) or {}
     kst = snap.get("kst", "--:--")
-    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     now_ny = datetime.now(ZoneInfo("America/New_York"))
 
     def _pct(label):
@@ -9602,7 +9601,6 @@ def check_market_time():
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     kst_str = now_kst.strftime("%H%M")
     now_ny = datetime.now(ZoneInfo("America/New_York"))
-    ny_str = now_ny.strftime("%H%M")
 
     if mode == "KOR":
         if "1520" <= kst_str <= "1530":
