@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.13
+# Version: 9.22.14
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.13"
+VERSION = "9.22.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -84,7 +84,7 @@ KOR_LEV, KOR_INV = "069500", "114800"
 USA_LEV, USA_INV = "SOXL", "SOXS"
 
 # 컬럼 인덱스 (구글 시트)
-COL_DECI, COL_SUMM = 15, 16
+COL_DECI, COL_SUMM = 13, 14
 
 # KIS API 호출 간격 (초)
 KIS_MIN_REQUEST_INTERVAL = 0.5
@@ -352,7 +352,7 @@ LIVE_CONFIG = {
     "AI_BRAIN_LAST_RESULT": None,
     # Gemini가 실제로 판단한 원판단(BULLISH/BEARISH/NEUTRAL)을 보존한다.
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
-    # Google Sheets E열에는 Gemini 원판단을 표시하기 위해 사용한다.
+    # Google Sheets에는 AI 원판단을 별도 컬럼으로 기록하지 않는다.
     "AI_ORIGINAL_DIRECTION": "NEUTRAL",
     "AI_BRAIN_BLOCKED_KEY": "",
     "AI_BRAIN_BLOCKED_UNTIL": 0.0,
@@ -362,10 +362,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.13-QUANT-ONLY",
-    # Google Sheets TRADING E열: Gemini 방향이 아니라 실제 현재 매매 행동을 표시
-    # 예: BEARISH + entry_allowed=False → "인버스 매수 대기"
-    "AI_SHEET_ACTION": "관망",
+    "AI_BRAIN_VERSION": "9.22.14-QUANT-ONLY",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -2233,31 +2230,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
             # 여러 비동기 로그가 동시에 들어와도 insert 순서를 보호
             with SHEET_LOG_INSERT_LOCK:
                 existing_row_2 = sheet.row_values(2) or []
-                max_len = max(target_col_idx, len(existing_row_2), 16)
+                max_len = max(target_col_idx, len(existing_row_2), 14)
                 new_row_data = [""] * max_len
 
                 for idx, val in enumerate(existing_row_2):
                     new_row_data[idx] = val
 
                 new_row_data[0] = str(time_stamp)
-                # B열 = Gemini 최종 방향
-                new_row_data[1] = LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
-                # C열 = Quant 추세 방향
-                new_row_data[2] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-                # D열 = 실제 적용 엔진/시장 타입
-                new_row_data[3] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
-
-                # E열 = 현재 Gemini 판단의 실제 매매 행동
-                # 방향만 보고 "매수/매도"라고 표시하지 않는다.
-                # BULLISH + 진입 허용 → 레버리지 매수
-                # BULLISH + 진입 차단 → 레버리지 매수 대기
-                # BEARISH + 진입 허용 → 인버스 매수
-                # BEARISH + 진입 차단 → 인버스 매수 대기
-                # NEUTRAL → 관망
-                new_row_data[4] = str(
-                    LIVE_CONFIG.get("AI_SHEET_ACTION", "관망")
-                    or "관망"
-                )
+                # B열 = Quant 추세 방향
+                new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+                # C열 = 실제 적용 엔진/시장 타입
+                new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
+                # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
                 # 실제 현재 거래시장(CURRENT_MODE)을 기준으로 표시한다.
@@ -2269,15 +2253,15 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 else:
                     actual_hard_stop = LIVE_CONFIG.get("HARD_STOP_PERCENT", 0.40)
 
-                # TRADING 시트의 기존 컬럼 구조는 변경하지 않는다.
-                new_row_data[7] = actual_hard_stop
-                new_row_data[8] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
-                new_row_data[9] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
-                new_row_data[10] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
-                new_row_data[11] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
-                new_row_data[12] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
-                new_row_data[13] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
-                new_row_data[14] = ""
+                # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
+                new_row_data[5] = actual_hard_stop
+                new_row_data[6] = LIVE_CONFIG.get("MIN_TREND_PERCENT", 1.0)
+                new_row_data[7] = LIVE_CONFIG.get("MIN_TREND_PERCENT_USA", 2.0)
+                new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
+                new_row_data[9] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
+                new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
+                new_row_data[11] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
+                new_row_data[12] = ""
                 new_row_data[target_col_idx - 1] = str(log_msg)
 
                 sheet.insert_row(
@@ -2323,24 +2307,22 @@ def log_boot_to_sheet():
             if not client:
                 return
             sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
-            width = max(len(sheet.row_values(2) or []), 16)
+            width = max(len(sheet.row_values(2) or []), 14)
             sheet.insert_row([""] * width, 2, value_input_option="USER_ENTERED")
             now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             boot_row = [""] * width
-            # TRADING 시트 B/C/D 헤더 순서를 고정
-            # B = AI_FINAL_DIRECTION / C = TREND_DIRECTION / D = MARKET_TYPE
+            # 9.22.14: AI_FINAL_DIRECTION(B) / AI DECISION(E) 컬럼 제거
+            # B=TREND_DIRECTION / C=MARKET_TYPE
             try:
-                sheet.update_cell(1, 2, "AI_FINAL_DIRECTION")
-                sheet.update_cell(1, 3, "TREND_DIRECTION")
-                sheet.update_cell(1, 4, "MARKET_TYPE")
+                sheet.update_cell(1, 2, "TREND_DIRECTION")
+                sheet.update_cell(1, 3, "MARKET_TYPE")
             except Exception as header_err:
-                log_to_file(f"⚠️ [TRADING_SHEET] B/C/D 헤더 갱신 실패: {header_err}")
+                log_to_file(f"⚠️ [TRADING_SHEET] B/C 헤더 갱신 실패: {header_err}")
 
             boot_row[0] = now_str
-            boot_row[1] = LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
-            boot_row[2] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            boot_row[3] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
-            boot_row[15] = f"🚀 [BOOT] {VERSION}"
+            boot_row[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+            boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
+            boot_row[13] = f"🚀 [BOOT] {VERSION}"
             sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
         except Exception as err:
             log_to_file(f"❌ [TRADING_SHEET] BOOT 저장 에러: {err}")
@@ -10114,7 +10096,6 @@ def format_ai_decision_message(
     # ----------------------------------------------------------
     # 사용자용 '매매 행동' 문구
     # ----------------------------------------------------------
-    # Google Sheets E열도 이와 동일한 "실제 매매 행동"을 표시한다.
     # 방향(BULLISH/BEARISH)만으로 매수/매도를 표시하지 않는다.
     if adir == "BULLISH":
         if final_allowed and ai_action in ("ENTRY", "REVERSE"):
@@ -10134,9 +10115,6 @@ def format_ai_decision_message(
         "BEARISH": "🔴 하락",
         "NEUTRAL": "⚪ 중립",
     }.get(adir, "⚪ 중립")
-
-    # E열용 행동 상태를 Telegram의 "매매" 항목과 동일하게 유지한다.
-    LIVE_CONFIG["AI_SHEET_ACTION"] = action_text.replace("🟢 ", "").replace("🔴 ", "").replace("⏸️ ", "")
 
     risk_text = {
         "LOW": "낮음",
@@ -12117,11 +12095,6 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
 
         _set_ai_final_direction(quant_signal)
         LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = quant_signal
-        LIVE_CONFIG["AI_SHEET_ACTION"] = (
-            "레버리지 매수" if quant_signal == "BULLISH"
-            else "인버스 매수" if quant_signal == "BEARISH"
-            else "관망"
-        )
 
         action = signal_action_text(quant_signal, market)
         msg = (
@@ -12934,7 +12907,6 @@ def _check_opposite_candle_exit(mode: str, df) -> bool:
     )
     LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = "NEUTRAL"
     _set_ai_final_direction("NEUTRAL")
-    LIVE_CONFIG["AI_SHEET_ACTION"] = "관망"
 
     send_telegram_message(
         f"🕯️ [4봉 연속 반대색 청산] {mode}\n"
@@ -13176,15 +13148,10 @@ def data_thread():
                 or str(LIVE_CONFIG.get("USA_SESSION", "")).upper().strip() in ("AFTER", "EXT")
             )
 
-            # Quant 결과를 AI_FINAL_DIRECTION 표시값에도 반영한다.
-            # Gemini를 호출하지 않으며, 기존 컬럼 구조만 유지한다.
+            # 내부 상태 호환을 위해 AI_FINAL_DIRECTION은 유지하지만,
+            # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
             LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = new_signal
-            LIVE_CONFIG["AI_SHEET_ACTION"] = (
-                "레버리지 매수" if new_signal == "BULLISH"
-                else "인버스 매수" if new_signal == "BEARISH"
-                else "관망"
-            )
             LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
             LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
 
