@@ -2,7 +2,7 @@
 
 **변경 기간:** 2026-09-22  
 **Production source:** `server.py`  
-**최종 문서 버전:** `9.22.11`
+**최종 문서 버전:** `9.22.12`
 
 ## 1. 9.22 계열 변경 개요
 
@@ -346,3 +346,29 @@ Quant 방향 재전환
 ### 9.22.11 Commit
 
 `d313252d8af5cbd6ab9cba91738ac5c2db7e2d0d`
+
+
+## 16. 9.22.12 — /ai 수동 명령을 장중 5분 Gemini 재평가와 동일하게 통합
+
+기존 /ai는 장전 Gemini 리포트(send_premarket_bias)를 호출했다.
+
+9.22.12부터 /ai는 현재 Quant 기술신호를 먼저 계산한 뒤 Gemini AI BRAIN을 즉시 1회 재평가한다.
+
+### 동작
+
+- /ai → 현재 시장의 Quant → Gemini 즉시 재평가
+- /ai kor → KOR 강제 재평가
+- /ai usa → USA 강제 재평가
+- 자동 5분 주기를 기다리지 않고 명령 즉시 Gemini 호출
+- AI_BRAIN_LAST_TS를 즉시 갱신하여 중복 호출 방지
+- Gemini NEUTRAL → 기존 정책대로 다음 5분 재평가 대상
+- Gemini BULLISH/BEARISH → 기존 정책대로 같은 방향 유지 중 자동 5분 재호출 없음
+- Gemini 결과의 entry_allowed, Risk Gate, Pre-flight 등 기존 실행 경로를 그대로 사용
+- 자동매매 ON + 정규장이면 /ai 결과도 execute_decision()을 통해 실제 자동매매 판단에 반영
+- 장외/장전 또는 자동매매 OFF에서는 분석만 수행하며 신규 실주문은 실행하지 않음
+
+즉 /ai는 별도의 다른 Gemini 질문이 아니라 장중 자동 AI BRAIN을 사용자가 즉시 수동 호출하는 명령으로 통일된다.
+
+### Commit
+
+server.py 9.22.12: f4ad172a4705976759090044e4c3a643e46df7f1
