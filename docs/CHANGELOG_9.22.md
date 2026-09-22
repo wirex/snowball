@@ -252,3 +252,11 @@ BULLISH / BEARISH
 ### 9.22.6 Commit
 
 `debd4684700cc8aa222f0a1c672859e3b7a67475`
+
+
+## 9.22.8 — Gemini 원판단과 실제 실행판단 분리
+
+- Google Sheets `TRADING` E열을 **Gemini 원판단** 기준으로 표시하도록 수정.
+- `BULLISH → 매수`, `BEARISH → 매도`, `NEUTRAL → 관망`으로 표시.
+- `entry_allowed=False` 또는 재진입 cooldown으로 실제 실행 판단이 `NEUTRAL`이 되어도, Gemini가 최초 판단한 방향은 `AI_ORIGINAL_DIRECTION`에 보존.
+- `server.py` 버전: **9.22.8**
