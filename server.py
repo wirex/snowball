@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.63
+# Version: 9.22.64
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.63"
+VERSION = "9.22.64"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9096,18 +9096,22 @@ def send_premarket_bias(market, stage="OPEN"):
             else:
                 extra_lines.append(f"{label} ({detail_s})")
 
-        # 9.22.56: USA /ai를 장전과 정규장으로 분리한다.
+        # 9.22.64: USA /ai를 주간거래/장전/정규장으로 분리한다.
         # 장전: NQ 선물 중심 + 장전 반도체/ETF 보조
         # 정규장: 실제 현재 시세(SOXL/SOXX/NVDA/MU/QQQ) 중심 + NQ 보조
         nq_window = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30))
         LIVE_CONFIG["PREMARKET_NQ_WINDOW"] = nq_window
 
         ny_now = datetime.now(ZoneInfo("America/New_York"))
+        usa_day_open = is_usa_day_hours(ny_now)
         usa_regular_open = is_usa_regular_hours(ny_now)
 
-        if usa_regular_open:
-            usa_ai_phase = "REGULAR"
-            core_lines = ["[USA REGULAR CORE | 현재 시세 우선]"]
+        if usa_day_open or usa_regular_open:
+            usa_ai_phase = "DAY" if usa_day_open else "REGULAR"
+            core_lines = [
+                "[USA DAY CORE | 주간거래 현재 시세 우선]" if usa_day_open
+                else "[USA REGULAR CORE | 현재 시세 우선]"
+            ]
 
             for symbol, label in (
                 ("SOXL", "SOXL"),
