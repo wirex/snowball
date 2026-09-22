@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.07"
+VERSION = "9.23.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3739,7 +3739,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     split_enabled = False
 
     if not split_enabled:
-        max_attempts = 4 if fast else 6
+        max_attempts = 6
         qty_retries = 3 if fast else 4
         qty_gap = 0.35 if fast else 0.5
         pause = 0.8 if fast else 1.5
