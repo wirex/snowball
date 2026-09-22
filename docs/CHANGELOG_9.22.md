@@ -2,7 +2,7 @@
 
 **변경 기간:** 2026-09-22  
 **Production source:** `server.py`  
-**최종 버전:** `9.22.5`
+**최종 버전:** `9.22.6`
 
 ## 1. 9.22 계열 변경 개요
 
@@ -222,3 +222,33 @@ Gemini의 주기적 재평가는 최종 방향을 최신 상태로 갱신하기 
 - 5분 재평가는 신규 진입 Gate 해제를 위한 재판단이며, 주문을 5분마다 반복 실행하는 기능이 아니다.
 
 Commit: `20c4a1d2eda15759c7f0dd885ee7801f82a2b065`
+
+
+## 13. 9.22.6 — 동일 방향에서도 5분마다 Gemini 재평가
+
+9.22.5의 문제는 5분 재평가가 이전 Gemini가 신규매매를 보류한 경우에만 동작한다는 점이었다. 따라서 Quant가 계속 BULLISH 또는 BEARISH를 유지해도 Gemini 호출 자체가 발생하지 않는 상황이 생길 수 있었다.
+
+9.22.6에서는 Gemini 호출 기준을 AI_BRAIN_BLOCKED_KEY가 아니라 AI_BRAIN_LAST_TS 기반 시간 간격으로 변경했다.
+
+- Quant 방향 전환(BULLISH ↔ BEARISH) → Gemini **즉시 호출**
+- 동일 방향 지속 → 마지막 Gemini 호출 후 **5분마다 재평가**
+- 첫 유효 BULLISH/BEARISH 신호이고 Gemini 호출 이력이 없으면 → **즉시 호출**
+- 이전 Gemini가 신규매매를 허용했는지 보류했는지와 관계없이 5분 타이머 적용
+- Gemini API 오류/JSON 오류가 발생해도 호출 시각을 기록하여 약 10초 Quant 루프에서 연속 재호출하지 않음
+- 시초 관망(`open_quiet`) 및 유효하지 않은 신호에서는 Gemini 호출하지 않음
+
+즉 최종 구조는 다음과 같다.
+
+```text
+Quant 약 10초
+    ↓
+BULLISH / BEARISH
+    ├─ 방향 전환 → Gemini 즉시
+    └─ 같은 방향 → 마지막 Gemini + 5분 → Gemini 재평가
+                         ↓
+                    다시 5분 후 반복
+```
+
+### 9.22.6 Commit
+
+`debd4684700cc8aa222f0a1c672859e3b7a67475`
