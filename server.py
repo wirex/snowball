@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.58
+# Version: 9.22.59
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.58"
+VERSION = "9.22.59"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3710,10 +3710,9 @@ def get_buy_qty_with_retry(ticker, price, mode, reserve_cash, retries=3, gap=0.4
 def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None):
     """매수 실행.
 
-    자동매수는 총 목표수량을 먼저 계산한 후 1차 70% → 방향 유지 확인 → 2차 30%로 나눈다.
-    각 단계 안에서는 KIS의 실제 체결/매수가능수량 변화에 맞춰 최대 3회까지 보충 주문한다.
-
-    수동 /buy, /sw(fast=True)는 기존 잔여 예수금 분할 방식을 유지한다.
+    자동/수동 모두 전체 목표수량을 먼저 계산한 후 실제 체결수량과
+    잔여 예수금을 다시 확인하면서 최대 6회까지 보충 매수한다.
+    70% → 30% 방향확인 분할매수는 사용하지 않는다.
     """
     global BALANCE_REFRESH_REQUESTED
 
@@ -3738,12 +3737,11 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     bought_any = False
     accumulated_bought_qty = 0
 
-    # 수동 주문은 기존 경로를 그대로 유지한다.
-    split_enabled = (
-        (not is_manual)
-        and (not fast)
-        and bool(LIVE_CONFIG.get("AUTO_BUY_SPLIT_ENABLED", True))
-    )
+    # 9.22.59: 자동매수도 70/30 분할하지 않는다.
+    # 전체 목표수량을 계산한 뒤, 잔여 예수금/실제 체결수량을 다시 확인하면서
+    # 최대 6회까지 반복 주문하여 가능한 한 100% 목표수량을 채운다.
+    # /buy, /sw 수동주문도 기존과 동일한 보충 매수 경로를 사용한다.
+    split_enabled = False
 
     if not split_enabled:
         max_attempts = 4 if fast else 6
