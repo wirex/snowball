@@ -11235,7 +11235,7 @@ def data_thread():
                 if real_flip or not exec_ok:
                     action_text = signal_action_text(new_signal, mode)
                     if is_observation_mode():
-                        exec_result_text = "👁️ 관망모드 → 실제 주문 미실행"
+                        exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행\nℹ️ 수동 주문(/sw, /bu, /sell)은 관망모드에서도 허용"
                     elif exec_ok:
                         exec_result_text = "✅ 자동매매 로직 정상 처리"
                     else:
