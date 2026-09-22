@@ -2,7 +2,7 @@
 
 **변경 기간:** 2026-09-22  
 **Production source:** `server.py`  
-**최종 버전:** `9.22.6`
+**최종 문서 버전:** `9.22.10`
 
 ## 1. 9.22 계열 변경 개요
 
@@ -14,8 +14,9 @@
 - Quant는 데이터 루프에서 약 10초 단위로 계속 판단한다.
 - Gemini는 매 루프 호출하지 않고 **실제 최종 의사결정이 필요한 시점에만 호출**한다.
 - Quant 방향이 실제로 전환되면 Gemini를 즉시 호출한다.
-- Gemini가 신규매매를 보류하면 같은 Quant 방향이 유지되어도 기본 5분 후 다시 Gemini로 재평가한다.
-- Gemini의 최종 방향이 자동매매의 최종 방향으로 사용된다.
+- Gemini의 최종 방향과 실행 조건은 분리하여 관리한다.
+- Gemini가 NEUTRAL이면 5분 후 재평가한다.
+- Gemini가 BULLISH/BEARISH이면 같은 Quant 방향이 유지되는 동안 5분 주기 재호출하지 않는다.
 - 기존 Risk Gate / Pre-flight / 체결 확인 구조는 유지한다.
 
 ## 2. 9.22.1 — 기존 시스템 상태 및 최종판단 표시 정리
@@ -202,70 +203,117 @@ Risk Gate
   - 동일 방향 60초 Gemini 재호출 제거
   - Quant 실제 방향 전환 시에만 Gemini 호출
   - Gemini 최종판단을 실제 자동매매 방향으로 사용
+- 9.22.5: `20c4a1d2eda15759c7f0dd885ee7801f82a2b065`
+  - Gemini 신규매매 보류 시 5분 후 재평가
+- 9.22.6: `debd4684700cc8aa222f0a1c672859e3b7a67475`
+  - 동일 방향에서도 5분 Gemini 재평가 구조
+- 9.22.8: `7e4d7091f955cb1142beaae9898f266a5d36d3bb`
+  - Gemini 원판단과 실제 실행판단 분리
+- 9.22.9: `d38d8489b205939dd904fc0a22d220aa1d0b9f71`
+  - Gemini NEUTRAL일 때만 5분 재평가
 
-## 11. 운영상 주의
-
-9.22.3에서 Gemini 호출 빈도는 줄였지만, **주문 자체가 60초마다 반복된다는 의미는 아니다.**
-
-Gemini의 주기적 재평가는 최종 방향을 최신 상태로 갱신하기 위한 것이며, 실제 주문은 기존 포지션/신호/쿨다운/Risk Gate/체결확인 로직에 의해 별도로 통제된다.
-
-
-## 12. 9.22.5 — 신규매매 보류 5분 후 Gemini 재평가
-
-9.22.4의 방향 전환 즉시 호출 정책을 유지하면서, Gemini가 **신규매매 보류**를 결정한 경우 같은 방향이 계속 유지되어도 5분 후 재평가하도록 수정했다.
-
-- BULLISH → Gemini → 신규매매 보류 → 5분 후 재평가
-- BEARISH → Gemini → 신규매매 보류 → 5분 후 재평가
-- 재평가에서도 보류하면 다시 5분 후 재평가
-- Quant 방향이 BULLISH ↔ BEARISH로 바뀌면 5분을 기다리지 않고 즉시 Gemini 호출
-- Quant 자체는 약 10초마다 계속 계산
-- 5분 재평가는 신규 진입 Gate 해제를 위한 재판단이며, 주문을 5분마다 반복 실행하는 기능이 아니다.
-
-Commit: `20c4a1d2eda15759c7f0dd885ee7801f82a2b065`
-
-
-## 13. 9.22.6 — 동일 방향에서도 5분마다 Gemini 재평가
-
-9.22.5의 문제는 5분 재평가가 이전 Gemini가 신규매매를 보류한 경우에만 동작한다는 점이었다. 따라서 Quant가 계속 BULLISH 또는 BEARISH를 유지해도 Gemini 호출 자체가 발생하지 않는 상황이 생길 수 있었다.
-
-9.22.6에서는 Gemini 호출 기준을 AI_BRAIN_BLOCKED_KEY가 아니라 AI_BRAIN_LAST_TS 기반 시간 간격으로 변경했다.
-
-- Quant 방향 전환(BULLISH ↔ BEARISH) → Gemini **즉시 호출**
-- 동일 방향 지속 → 마지막 Gemini 호출 후 **5분마다 재평가**
-- 첫 유효 BULLISH/BEARISH 신호이고 Gemini 호출 이력이 없으면 → **즉시 호출**
-- 이전 Gemini가 신규매매를 허용했는지 보류했는지와 관계없이 5분 타이머 적용
-- Gemini API 오류/JSON 오류가 발생해도 호출 시각을 기록하여 약 10초 Quant 루프에서 연속 재호출하지 않음
-- 시초 관망(`open_quiet`) 및 유효하지 않은 신호에서는 Gemini 호출하지 않음
-
-즉 최종 구조는 다음과 같다.
-
-```text
-Quant 약 10초
-    ↓
-BULLISH / BEARISH
-    ├─ 방향 전환 → Gemini 즉시
-    └─ 같은 방향 → 마지막 Gemini + 5분 → Gemini 재평가
-                         ↓
-                    다시 5분 후 반복
-```
-
-### 9.22.6 Commit
-
-`debd4684700cc8aa222f0a1c672859e3b7a67475`
-
-
-## 9.22.8 — Gemini 원판단과 실제 실행판단 분리
+## 11. 9.22.8 — Gemini 원판단과 실제 실행판단 분리
 
 - Google Sheets `TRADING` E열을 **Gemini 원판단** 기준으로 표시하도록 수정.
 - `BULLISH → 매수`, `BEARISH → 매도`, `NEUTRAL → 관망`으로 표시.
 - `entry_allowed=False` 또는 재진입 cooldown으로 실제 실행 판단이 `NEUTRAL`이 되어도, Gemini가 최초 판단한 방향은 `AI_ORIGINAL_DIRECTION`에 보존.
-- `server.py` 버전: **9.22.8**
 
-
-## 9.22.9 — Gemini NEUTRAL 5분 재평가
+## 12. 9.22.9 — Gemini NEUTRAL 5분 재평가
 
 - Quant가 BULLISH/BEARISH로 전환되면 기존대로 Gemini를 즉시 호출.
 - Gemini가 BULLISH/BEARISH를 판단한 경우 같은 방향 유지 중에는 5분 주기 재호출하지 않음.
 - Gemini가 NEUTRAL을 판단한 경우에만 마지막 호출 후 5분마다 재평가.
 - 최초 Gemini 판단이 필요한 경우에는 즉시 호출.
 - `server.py` 버전: **9.22.9**
+
+## 13. 9.22.10 — KOR / USA 장중 Gemini 호출 정책 명확화
+
+9.22.9의 실제 운용 구조를 문서로 명확히 기록한다.
+
+### 공통 원칙
+
+**기술신호(Quant)가 먼저 판단하고, Gemini가 그 신호를 확인하는 구조**다.
+
+```
+기술 데이터
+   ↓
+Quant / Supertrend
+   ↓
+📊 기술신호
+   ↓
+Gemini
+   ↓
+AI 최종판단
+   ↓
+매매 조건 / Risk Gate
+```
+
+따라서 Telegram의 다음 메시지:
+
+```
+📊 [기술신호]
+• 방향: 🟢 상승
+• 진입품질: 64.9 (OK)
+• Regime: TRENDING_DOWN
+```
+
+에서 **방향: 상승은 Gemini 도움 없이 기술 엔진이 산출한 1차 신호**다.
+
+### 🇰🇷 KOR 장중
+
+- 국내시장 장중 Quant가 BULLISH/BEARISH 방향을 판단한다.
+- Quant 방향이 실제로 BULLISH ↔ BEARISH 전환되면 Gemini를 즉시 호출한다.
+- Gemini가 BULLISH 또는 BEARISH를 판단하면 같은 방향이 유지되는 동안 5분 주기 재호출하지 않는다.
+- Gemini가 NEUTRAL이면 5분 후 다시 Gemini에 재평가를 요청한다.
+- Quant 방향이 다시 전환되면 5분 타이머와 관계없이 즉시 Gemini를 호출한다.
+
+### 🇺🇸 USA 장중
+
+- 미국시장 장중 Quant가 BULLISH/BEARISH 방향을 판단한다.
+- Quant 방향이 실제로 BULLISH ↔ BEARISH 전환되면 Gemini를 즉시 호출한다.
+- Gemini가 BULLISH 또는 BEARISH를 판단하면 같은 방향이 유지되는 동안 5분 주기 재호출하지 않는다.
+- Gemini가 NEUTRAL이면 5분 후 다시 Gemini에 재평가를 요청한다.
+- Quant 방향이 다시 전환되면 5분 타이머와 관계없이 즉시 Gemini를 호출한다.
+
+### 장전과 장중의 구분
+
+장전 Gemini 판단 로직은 장중 Gemini 호출과 별도의 정책이다.
+
+- **장중:** Quant 기술신호를 기반으로 필요 시 Gemini 확인
+- **장전:** 별도의 장전 Gemini 판단 스케줄에 따라 호출
+- 장전 호출이 있다고 해서 장중 Gemini가 계속 주기적으로 호출되는 것은 아니다.
+
+### 최종 정리
+
+```
+[KOR 장중] ─┐
+             ├─ Quant 기술신호 → Gemini → AI 판단
+[USA 장중] ─┘
+
+Quant 방향 전환
+      ↓
+Gemini 즉시
+
+Gemini = BULLISH / BEARISH
+      ↓
+같은 방향 유지 → 추가 5분 호출 없음
+
+Gemini = NEUTRAL
+      ↓
+5분 후 Gemini 재평가
+
+Quant 방향 재전환
+      ↓
+5분 대기 없이 Gemini 즉시
+```
+
+**핵심:** KOR과 USA 모두 장중에는 **Quant가 먼저 기술적 방향을 만들고, Gemini는 그 방향을 확인/판단하는 역할**을 한다.
+
+---
+
+## 14. 운영상 주의
+
+- Gemini 호출은 Quant 약 10초 판단 루프와 동일한 빈도로 실행되는 기능이 아니다.
+- Gemini BULLISH/BEARISH 상태에서는 같은 방향이 유지되는 한 5분 주기 호출을 하지 않는다.
+- Gemini NEUTRAL 상태에서만 5분 재평가가 발생한다.
+- 실제 주문은 Gemini 판단만으로 즉시 실행되는 것이 아니라 기존 포지션/신호/쿨다운/Risk Gate/Pre-flight/체결확인 로직에 의해 별도로 통제된다.
