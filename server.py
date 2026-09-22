@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.23.03
+# Version: 9.23.04
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.03"
+VERSION = "9.23.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8428,6 +8428,49 @@ def send_premarket_bias(market, stage="OPEN"):
 
         name = "KOSPI200"
         when = "국장 09:00 직전"
+
+        # ★ 9.23.04: 국장 장전 리포트에도 SOXX 구성종목 30종목을 포함한다.
+        # 미국 반도체 breadth 확인용이며 KOR 통계 가중치에는 직접 반영하지 않는다.
+        soxx_component_data = {}
+        soxx_component_symbols = [
+            ("INTC", "Intel"), ("AMD", "AMD"), ("MU", "Micron"),
+            ("NVDA", "NVIDIA"), ("AVGO", "Broadcom"), ("MRVL", "Marvell"),
+            ("QCOM", "Qualcomm"), ("ADI", "Analog Devices"), ("KLAC", "KLA"),
+            ("TXN", "Texas Instruments"), ("AMAT", "Applied Materials"),
+            ("LRCX", "Lam Research"), ("SKHY", "SK hynix ADR"),
+            ("MPWR", "Monolithic Power"), ("TSM", "TSMC"), ("TER", "Teradyne"),
+            ("NXPI", "NXP"), ("ALAB", "Astera Labs"), ("MCHP", "Microchip"),
+            ("CRDO", "Credo"), ("ASML", "ASML"), ("ON", "ON Semiconductor"),
+            ("TSEM", "Tower Semiconductor"), ("ENTG", "Entegris"),
+            ("CBRS", "Cerebras"), ("MTSI", "MACOM"), ("ASX", "ASE Technology"),
+            ("UMC", "UMC"), ("ARM", "Arm"), ("STM", "STMicroelectronics"),
+        ]
+
+        for symbol, label in soxx_component_symbols:
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode="last_rth",
+            )
+            if price is None:
+                continue
+            soxx_component_data[symbol] = {
+                "label": label,
+                "price": float(price),
+                "pct": float(pct) if pct is not None else None,
+            }
+
+        # 장전 국장 리포트의 extra에 SOXX 구성종목을 추가한다.
+        extra.append("[SOXX 구성종목 | 미국 반도체 현재가 / 등락률]")
+        for symbol, label in soxx_component_symbols:
+            item = soxx_component_data.get(symbol)
+            if not item:
+                extra.append(f"{symbol} {label}: 데이터없음")
+                continue
+            pct = item.get("pct")
+            pct_text = f"{pct:+.3f}%" if pct is not None else "등락률=데이터없음"
+            extra.append(
+                f"{symbol} {label} {float(item['price']):.2f} / {pct_text}"
+            )
 
         peer_symbols = {
             "MU": "마이크론",
