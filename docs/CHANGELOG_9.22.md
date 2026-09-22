@@ -4,6 +4,27 @@
 **Production source:** `server.py`  
 **최종 문서 버전:** `9.22.12`
 
+## 9.22.13 — QUANT-ONLY 장중 매매 / 4봉 반대색 청산
+
+- 장중 자동매매에서 Gemini 호출 제거
+  - Quant 방향 전환 시 Gemini 즉시 호출 제거
+  - 5분 주기 Gemini 재평가 제거
+  - 장중 `/ai`도 Gemini를 호출하지 않고 Quant/Supertrend만 즉시 재평가
+- **KOR/USA 장전 Gemini 호출은 유지**
+- `AI_FINAL_DIRECTION`, 기존 Google Sheets 컬럼 구조는 유지
+  - 장중 실제 매매 방향은 Quant 방향을 표시
+  - D열의 기존 엔진/시장 타입 표시도 그대로 유지
+- 실제 장중 매매는 Quant/Supertrend 기준으로 복귀
+  - BULLISH → 레버리지
+  - BEARISH → 인버스
+  - 기존 Pre-flight / Risk Gate / 체결확인 / 일일손실 제한 등 안전장치는 유지
+- Supertrend 보유 포지션 보호용 **반대색 4봉 연속 전량청산** 추가
+  - 레버리지 보유 + 음봉 4개 연속 → 레버리지 전량 매도
+  - 인버스 보유 + 양봉 4개 연속 → 인버스 전량 매도
+  - 진행 중 봉은 제외하고 완료봉만 검사
+  - 청산 후 60초 재진입 쿨다운
+- 기존 장전 전략 및 장전 뉴스 리포트는 변경하지 않음.
+
 ## 1. 9.22 계열 변경 개요
 
 9.22 계열에서는 기존 Supertrend 중심 Quant 엔진을 유지하면서, Telegram 명령 및 AI 최종판단 구조를 정리했다.
