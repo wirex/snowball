@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.26"
+VERSION = "9.22.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1323,26 +1323,6 @@ def log_ai_review_input_trace(market_type, snapshot):
     else:
         log_to_file(f"ℹ️ [AI REVIEW INPUT] {market_type} 전달할 최근 복기 없음")
     return trace
-
-
-def log_ai_final_trace(market_type, pipeline):
-    """AI BRAIN의 최종 판단을 Quant/AI/Final 한 줄로 추적한다."""
-    market_type = str(market_type or "").upper().strip()
-    pipeline = pipeline if isinstance(pipeline, dict) else {}
-    quant = pipeline.get("quant") or {}
-    ai = pipeline.get("ai") or {}
-    final = pipeline.get("final") or {}
-    log_to_file(
-        f"🎯 [AI FINAL TRACE] {market_type} "
-        f"Q={_ai_norm_direction(quant.get('direction', quant.get('TREND_DIRECTION', 'NEUTRAL')))} "
-        f"AI={_ai_norm_direction(ai.get('direction', ai.get('AI_DIRECTION', 'NEUTRAL')))} "
-        f"CONF={_ai_num(ai.get('confidence', ai.get('AI_CONFIDENCE', 0)), 0):.0f} "
-        f"FINAL={_ai_norm_direction(final.get('direction', final.get('final_direction', 'NEUTRAL')))} "
-        f"SOURCE={str(final.get('source', final.get('final_source', '')) or '-')} "
-        f"ALLOWED={bool(final.get('entry_allowed', False))} "
-        f"REASON={str(final.get('reason', final.get('final_reason', '')) or '-')[:220]}"
-    )
-    return final
 
 
 def _schedule_post_close_ai_review(mode, delay_sec=5.0):
@@ -8669,87 +8649,6 @@ def calculate_entry_quality(snapshot, candidate_direction, market_type):
     }
 
 
-def build_ai_market_snapshot(df, market_type, quant_result):
-    """실시간 분봉 + 현재 외부지표 + 진입품질을 AI 입력으로 구성한다."""
-    market_type = str(market_type or LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper()
-    quant_result = quant_result if isinstance(quant_result, dict) else {}
-
-    snapshot = {
-        "market_type": market_type,
-        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "quant_direction": _ai_norm_direction(
-            quant_result.get("TREND_DIRECTION", quant_result.get("direction", "NEUTRAL"))
-        ),
-        "quant_reason": str(quant_result.get("REASON", ""))[:300],
-        "quant_state": str(quant_result.get("MARKET_STATE", ""))[:100],
-    }
-
-    try:
-        if df is not None and not df.empty:
-            work = drop_forming_bar(df.copy())
-            if work is None or work.empty:
-                work = df.copy()
-            price_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
-            if price_col:
-                closes = pd.to_numeric(work[price_col], errors="coerce").dropna()
-                if len(closes) >= 2:
-                    current = float(closes.iloc[-1])
-                    snapshot["price"] = current
-                    snapshot["change_1m_pct"] = (current / float(closes.iloc[-2]) - 1.0) * 100.0
-                if len(closes) >= 6:
-                    snapshot["change_5m_pct"] = (float(closes.iloc[-1]) / float(closes.iloc[-6]) - 1.0) * 100.0
-                if len(closes) >= 16:
-                    snapshot["change_15m_pct"] = (float(closes.iloc[-1]) / float(closes.iloc[-16]) - 1.0) * 100.0
-                if len(closes) >= 20:
-                    current = float(closes.iloc[-1])
-                    ma20 = float(closes.iloc[-20:].mean())
-                    snapshot["ma20"] = ma20
-                    snapshot["price_vs_ma20_pct"] = (current / ma20 - 1.0) * 100.0 if ma20 else 0.0
-    except Exception as e:
-        log_to_file(f"⚠️ [AI BRAIN] 분봉 snapshot 생성 실패: {e}")
-
-    snapshot["supertrend_direction"] = str(LIVE_CONFIG.get("SUPER_TREND_DIR", ""))
-    snapshot["supertrend_value"] = _ai_num(LIVE_CONFIG.get("SUPER_TREND_VALUE", 0))
-    snapshot["trend_direction"] = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"))
-    if market_type == "KOR":
-        snapshot["rsi2"] = LIVE_CONFIG.get("RSI2_VALUE_KOR")
-        snapshot["rsi2_prev"] = LIVE_CONFIG.get("RSI2_PREV_KOR")
-    else:
-        snapshot["rsi2"] = LIVE_CONFIG.get("USA_RSI2_VALUE", LIVE_CONFIG.get("RSI2_VALUE_USA"))
-        snapshot["rsi2_prev"] = LIVE_CONFIG.get("USA_RSI2_PREV")
-    snapshot["atr_ratio"] = _ai_num(LIVE_CONFIG.get("SUPER_TREND_ATR_RATIO", 1.0), 1.0)
-
-    # 과거 장전 캐시가 아니라 현재 1분 외부데이터를 사용한다.
-    if market_type in ("KOR", "USA"):
-        snapshot["external_context"] = _ai_external_context(market_type)
-    else:
-        snapshot["external_context"] = {}
-
-    # 과거 실제 체결 결과를 AI가 참고할 수 있도록 최근 저널을 함께 제공한다.
-    snapshot["trade_journal"] = get_trade_journal_context(market_type, limit=8)
-    snapshot["trade_review"] = get_ai_trade_review_context(market_type, limit=2)
-    log_ai_review_input_trace(market_type, snapshot)
-
-    candidate = snapshot["quant_direction"]
-    quality = calculate_entry_quality(snapshot, candidate, market_type)
-    snapshot["entry_quality"] = quality
-
-    log_to_file(
-        f"📐 [ENTRY QUALITY] {market_type} candidate={candidate} "
-        f"score={quality.get('score', 0):.1f} "
-        f"grade={quality.get('grade', 'WAIT')} "
-        f"external={quality.get('external_agree', 0)}/{quality.get('external_total', 0)} "
-        f"reason={' / '.join(quality.get('reasons', [])[:3]) or '정렬 양호'}"
-    )
-
-    # 실제 마지막 매매/반전 이후 경과시간도 AI가 참고한다.
-    last_switch = float(LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0)
-    snapshot["seconds_since_last_switch"] = (
-        max(0.0, time.time() - last_switch) if last_switch > 0 else None
-    )
-
-    return snapshot
-
 def build_ai_brain_prompt(snapshot):
     return f"""당신은 WaveEngine 자동매매의 '최종 진입 판단 AI'다.
 
@@ -9223,30 +9122,6 @@ def final_judge(quant_result, ai_result):
         ),
         "entry_quality_score": quality_score,
         "entry_quality_grade": quality_grade,
-    }
-
-
-def run_ai_decision_pipeline(
-    market_type,
-    quant_result,
-    market_data,
-):
-    ai_result = ai_market_analysis(
-        market_type=market_type,
-        quant_result=quant_result,
-        market_data=market_data,
-    )
-
-    final_result = final_judge(
-        quant_result=quant_result,
-        ai_result=ai_result,
-    )
-
-    return {
-        "version": AI_BRAIN_VERSION,
-        "quant": quant_result,
-        "ai": ai_result,
-        "final": final_result,
     }
 
 
