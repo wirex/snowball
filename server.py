@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.28"
+VERSION = "9.22.29"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -162,7 +162,6 @@ LIVE_CONFIG = {
     # 보유 포지션 반대색 완료봉이 연속 4개 나오면 전량 청산
     "OPPOSITE_CANDLE_EXIT_ENABLED": True,
     "OPPOSITE_CANDLE_EXIT_COUNT": 4,
-    "OPPOSITE_CANDLE_EXIT_COOLDOWN_SEC": 60,
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -179,21 +178,14 @@ LIVE_CONFIG = {
     "ORDER_FILL_VERIFY_INTERVAL_SEC": 0.8,
     "ORDER_VERIFY_PREFETCH_MAX_AGE_SEC": 15,
     "LAST_ORDER_RESULT": None,
-    "DECISION": "",
-    "SUMMARY": "",
     "CURRENT_POSITION": "NEUTRAL",
     "CURRENT_MODE": "KOR",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
     "RESOLVED_ENGINE": "SUPERTREND",
-    "ENGINE_TYPE": "SUPERTREND",        # KOR 기본 엔진
-    "USA_ENGINE_TYPE": "SUPERTREND",     # ★ USA 주 엔진: Supertrend / RSI2는 보조엔진
     "USA_SUPER_TREND_PERIOD": 12,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
-    "USA_SUPER_TREND_MULT_HIGH": 3.5,
-    "USA_SUPER_TREND_MULT_LOW": 3.0,
-    "USA_SUPER_TREND_ATR_LOOKBACK": 20,
     "USA_SUPER_TREND_CONFIRM": 3,          # USA ST 전환 3개 완료봉 확인
     "KOR_RSI2_FILTER_ENABLED": True,
     "KOR_RSI2_LENGTH": 2,
@@ -204,48 +196,18 @@ LIVE_CONFIG = {
     "USA_RSI2_FILTER_ENABLED": True,
     "USA_RSI2_FILTER_OVERSOLD": 20.0,
     "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
-    "USA_RSI2_LENGTH": 2,
-    "USA_RSI2_OVERSOLD": 20.0,
-    "USA_RSI2_OVERBOUGHT": 80.0,
-    "USA_RSI2_EXIT": 45.0,
-    "USA_RSI2_ATR_LENGTH": 10,
-    "USA_RSI2_STOP_ATR": 2.0,
-    "USA_RSI2_MAX_HOLD_MIN": 30,
-    "USA_RSI2_CONFIRM": 2,              # ★ USA RSI2: 반대방향 전환은 서로 다른 완료 5분봉 2개 확인
-    "USA_RSI2_BLOCK_HELD_SIDE_BOUNCE": True,  # ★ 보유방향 반대쪽 단순 RSI 반등/하락은 즉시 뒤집지 않음
-    "USA_RSI2_PAIR_REFRESH_SEC": 30,
     "SUPER_TREND_PERIOD": 10,
     # ★ KOR Supertrend 주 엔진 / USA RSI2 전용 엔진
     # KOR 실데이터 검증값: KAMA15 + ADX14/20
-    "KAMA_PERIOD": 15,
-    "KAMA_FAST": 2,
-    "KAMA_SLOW": 30,
-    "ADX_PERIOD": 14,
-    "ADX_THRESHOLD": 20.0,
     # USA 실데이터(2026-08-27~2026-09-15) 기반 현재 적용값
     # KAMA20 + ADX14 / threshold 22
-    "KAMA_PERIOD_USA": 20,
-    "ADX_PERIOD_USA": 14,
-    "ADX_THRESHOLD_USA": 22.0,
-    "SUPER_TREND_MULTIPLIER": 3.0,
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
     "SUPER_TREND_ATR_LOOKBACK": 20,
     "SIGNAL_CONFIRM_COUNT": 2,         # KOR/공통 Supertrend: 서로 다른 1분 완료봉 2회 확인
-    "SUPER_TREND_COOLDOWN_SEC": 0,       # 확정 후 시간 쿨다운 없음
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
-    "ST_HUG_PCT": 0.35,                # 국장 ST 밀착
-    "ST_HUG_PCT_USA": 0.50,            # 미장 ST 밀착(SOXL 변동 큼)
-    "SIGNAL_CONFIRM_USA": 3,           # 미장 확인 봉수
-    "HUMAN_ASK_COOLDOWN_USA_SEC": 900, # 미장 참고 재알림 간격
-    "HUMAN_ASK_COOLDOWN_KOR_SEC": 600, # 국장 참고 재알림 간격
-    "MA20_PRICE_MARGIN_PCT_USA": 0.80, # 미장 MA20 거리
-    "MA20_SLOPE_MARGIN_PCT_USA": 0.25, # 미장 MA20 기울기
-    "MA20_PEAK_DROP_PCT_USA": 1.20,    # 미장 고점 대비
-    "MA20_EARLY_5M_USA": 0.50,         # 미장 MA20 선행에 필요한 5분 하락
-    "SIGNAL_CONFIRM_KOR_OPEN": 3,      # 국장 시초 확인 봉수 (시간 가드와 별개)
     "OPEN_QUIET_MINUTES": 10,          # 미장 장초반 자동매매 금지(분) / 국장 미사용
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
     "EARLY_BEARISH_ENABLED": True,
@@ -255,17 +217,9 @@ LIVE_CONFIG = {
     "EARLY_BEARISH_PEAK_DROP": 0.60,    # 최근 고점 대비 하락폭(%)
     "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
     "EARLY_BEARISH_CONFIRM_COUNT": 3,   # KOR 조기 하락도 서로 다른 1분 완성봉 3회 확인
-    "EARLY_BULL_HOLD_LOW_PCT": 1.20,    # 저점 대비 이 % 이상 반등 중이면 EARLY BEARISH 무시
-    "MA20_FILTER_ENABLED": True,        # MA20+마진으로 ST보다 먼저 꺾기
-    "MA20_PERIOD": 20,
-    "MA20_PRICE_MARGIN_PCT": 0.20,      # 국장 가격이 MA20에서 이 % 이상 벌어져야
-    "MA20_SLOPE_MARGIN_PCT": 0.12,      # 국장 5봉 MA20 기울기
-    "MA20_PEAK_DROP_PCT": 0.80,         # 국장 당일 고점 대비 (오후 눌림 오인 방지)
     "SWITCH_UP_PERCENT": 0.30,
     "RAPID_RISE_PERCENT": 0.30,
     "RAPID_DROP_PERCENT": 0.30,
-    "RAPID_DROP_PERCENT_KOR": 0.30,
-    "RAPID_RISE_PERCENT_KOR": 0.30,
     "MIN_TREND_PERCENT": 0.10,         # Legacy / 현재 KOR Supertrend 미사용
     "MIN_TREND_PERCENT_USA": 0.15,
     # KAIROS식 AUTO 지지/저항 보조
@@ -279,9 +233,6 @@ LIVE_CONFIG = {
     "AUTO_SR_BLOCK_PCT": 0.12,
     # ★ KOR CLEAR 전환 필터: 약한 4봉 반전을 줄이기 위해 KAMA 이격을 0.18%로 상향
     # STRONG(3봉)은 기존 조건을 그대로 유지한다.
-    "KOR_CLEAR_FLIP_GAP_PCT": 0.18,      # Legacy / Supertrend 미사용
-    "KOR_CLEAR_FLIP_MA20_PCT": 0.05,    # Legacy / Supertrend 미사용
-    "KOR_CLEAR_FLIP_5M_PCT": 0.05,      # Legacy / Supertrend 미사용
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
     "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
@@ -298,27 +249,16 @@ LIVE_CONFIG = {
     # ==============================================================
     # AI BRAIN V3 - QUANT+AI 공동 최종판정 / NEUTRAL 후보 처리
     # ==============================================================
-    "AI_BRAIN_DYNAMIC_CONFIDENCE": True,
-    "AI_BRAIN_SAME_DIR_MIN_CONF_LOW_QUALITY": 75,
-    "AI_BRAIN_SAME_DIR_MIN_CONF_HIGH_QUALITY": 65,
-    "AI_BRAIN_ENTRY_QUALITY_ENABLED": True,
-    "AI_ENTRY_QUALITY_MIN": 45,
-    "AI_ENTRY_QUALITY_STRONG": 65,
     "AI_ENTRY_ST_GAP_MIN_PCT_USA": 0.30,
     "AI_ENTRY_ST_GAP_MIN_PCT_KOR": 0.10,
-    "AI_ENTRY_MA20_MIN_PCT_USA": 0.30,
-    "AI_ENTRY_MA20_MIN_PCT_KOR": 0.10,
     "AI_ENTRY_RSI_HIGH_USA": 90.0,
     "AI_ENTRY_RSI_LOW_USA": 10.0,
     "AI_ENTRY_EXTERNAL_MIN_AGREE": 2,
-    "AI_FINAL_SWITCH_COOLDOWN_SEC": 300,
-    "CLOSE_REASSESS_WAIT_SEC": 2.0,       # 기존 포지션 매도 체결 후 재판단 대기
 
     # ==============================================================
     # AI BRAIN CALL COUNTER (9.18.03)
     # Quant 결과를 AI가 검증하고 신규 진입 위험을 차단한다.
     # ==============================================================
-    "AI_BRAIN_ENABLED": True,
 
     # ==========================================================
     # AI BRAIN FINAL DECISION MODE
@@ -338,17 +278,10 @@ LIVE_CONFIG = {
     # 같은 방향:
     #   기존 confidence / 진입품질 조건을 적용
     # ==========================================================
-    "AI_BRAIN_MIN_CONFIDENCE": 65,
-    "AI_BRAIN_OVERRIDE_MIN_CONFIDENCE": 85,
-    "AI_BRAIN_BLOCK_HIGH_RISK": True,
-    "AI_BRAIN_ALLOW_OVERRIDE_HIGH_RISK": False,
-    "AI_BRAIN_ALLOW_AI_ONLY_ENTRY": False,
 
-    "AI_BRAIN_RETRY_SEC": 300,
     # 퀀트는 매 루프(약 10초) 계속 계산한다.
     # Gemini는 Quant 방향 전환 시 즉시 호출하고,
     # 같은 방향이 유지되어도 마지막 호출 후 5분마다 재평가한다.
-    "AI_BRAIN_LAST_TS": 0.0,
     "AI_BRAIN_LAST_RESULT": None,
     # Gemini가 실제로 판단한 원판단(BULLISH/BEARISH/NEUTRAL)을 보존한다.
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
@@ -362,7 +295,6 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.18-QUANT-ONLY",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -375,20 +307,14 @@ LIVE_CONFIG = {
     "GEMINI_CALL_AI_BRAIN": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_POST_REVIEW": 0,
-    "GEMINI_CALL_KOR": 0,
-    "GEMINI_CALL_USA": 0,
     # 장전 1회 진입 전략
     # KOR: 장 시작 60분 전부터 5분 간격 관찰 → 장 시작 30분 전부터 10분 간격 Telegram 리포트
     # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Gemini 1회
-    "PREMARKET_OBSERVE_MINUTES": 60,
     # KOR 장전 데이터는 1시간 누적 유지. Telegram 리포트는 개장 30분 전부터 10분 간격.
     "PREMARKET_SNAPSHOT_INTERVAL_SEC": 300,
-    "KOR_PREMARKET_REPORT_MINUTES_BEFORE": 30,
     "KOR_PREMARKET_REPORT_INTERVAL_SEC": 600,
     "USA_PREMARKET_OBSERVE_MINUTES": 120,
     "USA_PREMARKET_SNAPSHOT_INTERVAL_SEC": 600,
-    "USA_PREMARKET_REPORT_INTERVAL_SEC": 600,
-    "PREMARKET_AI_MINUTES_BEFORE": 10,
     "PREMARKET_HISTORY_MAX": 20,
     "USA_PREMARKET_HISTORY_MAX": 20,
 
@@ -402,7 +328,6 @@ LIVE_CONFIG = {
     "NEWS_REPORT_START_KST": "1900",
     "NEWS_REPORT_END_KST": "2230",
     "NEWS_REPORT_INTERVAL_SEC": 600,
-    "NEWS_REPORT_FINAL_KST": "2220",
     "NEWS_REPORT_MAX_ITEMS": 5,
     "NEWS_REPORT_FINAL_MAX_ITEMS": 8,
     "NEWS_REPORT_MIN_IMPORTANCE": 3,
@@ -436,7 +361,6 @@ LIVE_CONFIG = {
     "KOR_DIVERGENCE_RISK_ACTIVE": False,
     "KOR_DIVERGENCE_LAST_ALERT_TS": 0.0,
     "KOR_DIVERGENCE_ACTIVE": "",
-    "KOR_DIVERGENCE_HISTORY": [],
 }
 
 # 잔고 캐시
