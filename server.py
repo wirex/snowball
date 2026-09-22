@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.34
+# Version: 9.22.35
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.34"
+VERSION = "9.22.35"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -272,13 +272,10 @@ LIVE_CONFIG = {
     # 퀀트는 매 루프(약 10초) 계속 계산한다.
     # Gemini는 Quant 방향 전환 시 즉시 호출하고,
     # 같은 방향이 유지되어도 마지막 호출 후 5분마다 재평가한다.
-    "AI_BRAIN_LAST_RESULT": None,
     # Gemini가 실제로 판단한 원판단(BULLISH/BEARISH/NEUTRAL)을 보존한다.
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
     # Google Sheets에는 AI 원판단을 별도 컬럼으로 기록하지 않는다.
     "AI_ORIGINAL_DIRECTION": "NEUTRAL",
-    "AI_BRAIN_BLOCKED_KEY": "",
-    "AI_BRAIN_BLOCKED_UNTIL": 0.0,
     # Gemini가 최종 결정한 방향의 단일 표시값.
     # AI_TREND_DIRECTION = AI_FINAL_DIRECTION = BULLISH / BEARISH / NEUTRAL
     "AI_TREND_DIRECTION": "NEUTRAL",
@@ -294,7 +291,6 @@ LIVE_CONFIG = {
     "AUTO_BUY_SPLIT_CONFIRM_SEC": 20,
     "AUTO_BUY_SPLIT_ATTEMPTS_PER_STAGE": 3,
     "GEMINI_CALL_TOTAL": 0,
-    "GEMINI_CALL_AI_BRAIN": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_POST_REVIEW": 0,
     # 장전 1회 진입 전략
@@ -818,24 +814,25 @@ def _trade_journal_save(data):
 
 def _trade_journal_context_from_live():
     """진입 당시의 Quant/AI 판단을 보존한다. 수동 주문이면 참고 정보로만 저장한다."""
-    pipeline = LIVE_CONFIG.get("AI_BRAIN_LAST_RESULT")
-    q = pipeline.get("quant", {}) if isinstance(pipeline, dict) else {}
-    a = pipeline.get("ai", {}) if isinstance(pipeline, dict) else {}
-    f = pipeline.get("final", {}) if isinstance(pipeline, dict) else {}
-
     return {
-        "quant_direction": _ai_norm_direction(q.get("TREND_DIRECTION", "NEUTRAL")),
-        "quant_state": str(q.get("MARKET_STATE", ""))[:80],
-        "ai_direction": _ai_norm_direction(a.get("direction", "NEUTRAL")),
-        "ai_action": _ai_norm_action(a.get("action", "WAIT")),
-        "ai_confidence": int(_ai_num(a.get("confidence", 0), 0)),
-        "ai_risk": _ai_norm_risk(a.get("risk", "MEDIUM")),
-        "final_direction": _ai_norm_direction(f.get("direction", "NEUTRAL")),
-        "final_source": str(f.get("source", ""))[:60],
-        "final_reason": str(f.get("reason", "") or a.get("reason", ""))[:180],
-        "premarket_signal": str(LIVE_CONFIG.get("PREMARKET_FINAL_SIGNAL", ""))[:20],
-        "premarket_strength": str(LIVE_CONFIG.get("PREMARKET_SIGNAL_STRENGTH", ""))[:20],
-        "premarket_comment": str(LIVE_CONFIG.get("PREMARKET_AI_COMMENT", ""))[:180],
+        "quant_direction": _ai_norm_direction(
+            LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+        ),
+        "quant_state": str(
+            LIVE_CONFIG.get("MARKET_STATE", "")
+        )[:80],
+        "final_direction": _ai_norm_direction(
+            LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
+        ),
+        "premarket_signal": str(
+            LIVE_CONFIG.get("PREMARKET_FINAL_SIGNAL", "")
+        )[:20],
+        "premarket_strength": str(
+            LIVE_CONFIG.get("PREMARKET_SIGNAL_STRENGTH", "")
+        )[:20],
+        "premarket_comment": str(
+            LIVE_CONFIG.get("PREMARKET_AI_COMMENT", "")
+        )[:180],
     }
 
 
@@ -8073,16 +8070,11 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 
 
 # ==============================================================================
-# 12-1. AI BRAIN V2 — Quant 후보 + 진입품질 + 외부지표 + AI 최종판정
+# 12-1. 장전/수동 Gemini 분석 유틸리티
 # ==============================================================================
-# Quant = 기술적 후보 방향
-# Quality = 가격/MA20/SuperTrend/RSI2/NQ/SOXX/NVDA/MU 진입 품질
-# AI = 시장 맥락/리스크/반전 판단
-# Final = 실제 신규진입 방향 또는 WAIT
-# AI 실패 시 기존 Quant fallback을 유지한다.
+# 장중 자동매매는 Quant/Supertrend가 결정한다.
+# Gemini는 현재 장전 최종판단, 수동 분석, 사후 복기 경로에서만 사용한다.
 # ==============================================================================
-
-AI_BRAIN_VERSION = "9.21.20-GEMINI-FINAL-SWITCH"
 
 
 def _ai_norm_direction(value):
@@ -8212,9 +8204,7 @@ def _gemini_call_counter(kind, market_type):
         total = int(LIVE_CONFIG.get("GEMINI_CALL_TOTAL", 0) or 0) + 1
         LIVE_CONFIG["GEMINI_CALL_TOTAL"] = total
 
-        if kind == "AI_BRAIN":
-            key = "GEMINI_CALL_AI_BRAIN"
-        elif kind == "PREMARKET":
+        if kind == "PREMARKET":
             key = "GEMINI_CALL_PREMARKET"
         elif kind == "POST_REVIEW":
             key = "GEMINI_CALL_POST_REVIEW"
@@ -11211,8 +11201,6 @@ def data_thread():
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
             LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = new_signal
-            LIVE_CONFIG["AI_BRAIN_BLOCKED_KEY"] = ""
-            LIVE_CONFIG["AI_BRAIN_BLOCKED_UNTIL"] = 0.0
 
             if (
                 not open_quiet
