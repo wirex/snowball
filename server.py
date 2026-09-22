@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.43
+# Version: 9.22.44
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.43"
+VERSION = "9.22.44"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11088,27 +11088,6 @@ def data_thread():
             # 보유 포지션이 없어도 TREND_DIRECTION 자체를 강제 전환한다.
             four_candle_signal, four_candle_reason = _get_four_candle_override_signal(df_lev)
             if four_candle_signal:
-                # 9.22.43:
-                # 4봉 강제전환은 현재 Supertrend/주 추세와 반대 방향으로 해석한다.
-                # 예: 양봉 4개 연속으로 BULLISH가 감지되어도
-                # USA ST가 하락유지인 상황에서는 최종 신호를 BEARISH로 표시/실행한다.
-                # 즉 "4봉 강제전환" 자체의 방향을 그대로 매매 방향으로 사용하지 않고
-                # 반대 방향을 최종 신호로 채택한다.
-                original_four_candle_signal = four_candle_signal
-                inverted_four_candle_signal = (
-                    "BEARISH" if four_candle_signal == "BULLISH"
-                    else "BULLISH" if four_candle_signal == "BEARISH"
-                    else four_candle_signal
-                )
-                inverted_reason = four_candle_reason
-                if original_four_candle_signal == "BULLISH":
-                    inverted_reason = four_candle_reason.replace("→ BULLISH", "→ BEARISH")
-                elif original_four_candle_signal == "BEARISH":
-                    inverted_reason = four_candle_reason.replace("→ BEARISH", "→ BULLISH")
-
-                four_candle_signal = inverted_four_candle_signal
-                four_candle_reason = inverted_reason
-
                 if new_signal != four_candle_signal:
                     log_to_file(
                         f"{four_candle_reason} | Quant={new_signal} → 강제={four_candle_signal}"
