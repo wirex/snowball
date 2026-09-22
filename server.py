@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.30"
+VERSION = "9.22.31"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -48,12 +48,9 @@ print(f"🧪 [TEST] FORCE_TEST_MARKET={FORCE_TEST_MARKET} (기본 OFF)")
 SYS_DIR = "/Users/wirex/src/trading"
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
-STATE_TTL_SEC = 600  # unused: 세션(같은 날·같은 시장) 기준으로 복원
 # 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
 LOG_DIR = os.path.join(SYS_DIR, "logs")
-LOG_FILE = os.path.join(LOG_DIR, "server.log")  # 호환용: 실제 기록은 날짜별 파일
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
-DB_PATH = os.path.join(SYS_DIR, "trading_history.db")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 AI_TRADE_REVIEW_PATH = os.path.join(SYS_DIR, "ai_trade_review.json")
@@ -71,7 +68,6 @@ OBSERVATION_MODE = True
 # USA = 휴장일에도 USA 엔진을 강제 실행(데이터가 제공되는 경우)
 # ※ 평소에는 OFF. KOR/USA 지정 시 휴장/장외 테스트를 강제합니다.
 # 실제 주문 차단 여부는 기존 매매 제어 로직을 따르며, 관망모드는 사용하지 않습니다.
-FORCE_TEST_MARKET = "OFF"
 # FORCE_TEST_MARKET = "USA"
 # FORCE_TEST_MARKET = "KOR"
 
@@ -96,8 +92,6 @@ CURRENT_MODE = "KOR"          # "KOR" | "USA" | "NONE"
 CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
 
 # USA RSI2 pair-data cache: SOXS API 조회를 매 루프마다 하지 않도록 30초 캐시
-USA_RSI2_PAIR_DF = None
-USA_RSI2_PAIR_TS = 0.0
 
 ACCESS_TOKEN = ""
 TOKEN_EXPIRE_TIME = 0
@@ -140,7 +134,6 @@ KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
 KIS_TOKEN_COOLDOWN_SEC = 60.0
 ORDER_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
-MARKET_CLOSE_LOCK = threading.Lock()
 
 # 미국 분봉 버퍼
 USA_PRICE_BUFFER = {}
