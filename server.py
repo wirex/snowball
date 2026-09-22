@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.23.04
+# Version: 9.23.05
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.04"
+VERSION = "9.23.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3671,12 +3671,9 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             original_qty = int(float(out.get("max_ord_psbl_qty") or 0))
             qty_field = "max_ord_psbl_qty"
 
+        # USA 매수에서는 KOR 원화 예비금을 차감하지 않는다.
+        # 시장/통화가 다르므로 USA는 USA 전용 예비금만 적용한다.
         reserve_usd = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0))
-        fx = float(LIVE_CONFIG.get("EXCHANGE_RATE", 1420) or 1420)
-        if fx <= 0:
-            fx = 1420.0
-        reserve_krw = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
-        reserve_usd += reserve_krw / fx
         usable = max(0.0, original_qty * float(current_price) - reserve_usd)
         final_qty = int(usable // current_price) if current_price > 0 else 0
 
@@ -9515,6 +9512,11 @@ def check_market_time():
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
+        if usa_session == "AFTER":
+            LIVE_CONFIG["USA_SESSION"] = usa_session
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+            return True
+
         if now_ny.second < 10:
             kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H:%M")
             log_to_file(
@@ -9547,7 +9549,7 @@ def resolve_session_mode():
     kst_t = now_kst.strftime("%H%M")
     if kst_wd < 5 and "0850" <= kst_t < "1530":
         return "AUTO", "KOR"
-    if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR"):
+    if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
         return "AUTO", "USA"
     return "AUTO", "NONE"
 
@@ -10703,7 +10705,8 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
     - EMA3/EMA5 방향
     - 최근 3봉 중 방향성 2봉 이상
 
-    score=5 + ST/Quant 같은 방향이면 즉시 확정.
+    score=5 + ST/Quant 같은 방향이면 무포지션 최초 진입은 즉시 확정.
+    보유 중 방향전환은 2개 완료봉 확인 후 확정한다.
     score=4 또는 ST/Quant가 반대이면 후보로 두고 다음 완료봉에서 재확인한다.
     """
     try:
@@ -10778,13 +10781,33 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         state=EARLY_REVERSAL_CANDIDATE.setdefault(market_mode,{"signal":None,"bar_key":None,"count":0})
         bar_key=_get_completed_bar_key(df)
         same_st=st_signal==direction
+
+        # ★ 9.23.05: 보유 중 방향전환은 즉시 뒤집지 않는다.
+        # 무포지션 최초 진입은 기존의 score=5 + ST/Quant 일치 즉시확정을 유지한다.
+        # 이미 LEV/INV 중 하나를 보유하면 반대 EARLY REVERSAL은
+        # 최소 2개 완료봉 확인을 거친 뒤 전환한다.
+        try:
+            cached_holdings = (BALANCE_CACHE.get(market_mode) or {}).get("holdings") or {}
+            lev_ticker = USA_LEV if market_mode == "USA" else KOR_LEV
+            inv_ticker = USA_INV if market_mode == "USA" else KOR_INV
+            has_position = (
+                float((cached_holdings.get(lev_ticker) or {}).get("qty", 0) or 0) > 0
+                or float((cached_holdings.get(inv_ticker) or {}).get("qty", 0) or 0) > 0
+            )
+        except Exception:
+            has_position = False
         same_quant=quant_signal==direction
 
         if state["signal"]!=signal:
             state.update({"signal":signal,"bar_key":bar_key,"count":1})
-            if score==5 and same_st and same_quant:
+            if score==5 and same_st and same_quant and not has_position:
                 state.update({"signal":None,"bar_key":None,"count":0})
                 return signal,f"🔄 [EARLY REVERSAL] {market_mode} {move_text} {structure_text} score={score}/5 | ST={st_signal} | Quant={quant_signal} → 즉시확정"
+            if score==5 and same_st and same_quant and has_position:
+                log_to_file(
+                    f"🛡️ [EARLY REVERSAL 보호] {market_mode} {signal} | "
+                    f"보유 포지션 존재 → 즉시전환 금지, 2개 완료봉 확인"
+                )
             log_to_file(f"🕯️ [EARLY REVERSAL 후보] {market_mode} {signal} | {move_text} {structure_text} score={score}/5 | ST={st_signal} Quant={quant_signal} → 추가 완료봉 확인")
             return None,""
 
