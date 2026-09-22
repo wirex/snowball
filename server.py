@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.17
+# Version: 9.22.18
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.17"
+VERSION = "9.22.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -362,7 +362,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.17-QUANT-ONLY",
+    "AI_BRAIN_VERSION": "9.22.18-QUANT-ONLY",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -13047,6 +13047,23 @@ def data_thread():
                     )
                 new_signal = four_candle_signal
                 reason = f"{four_candle_reason} | {reason}"
+
+                # 4봉 강제전환은 실제 매매뿐 아니라 전역 추세 상태에도 즉시 반영한다.
+                # 그렇지 않으면 Quant 내부 상태는 BULLISH로 남고,
+                # Google Sheets B열/다음 루프의 prev_signal도 계속 BULLISH로 표시된다.
+                LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
+                quant_result["TREND_DIRECTION"] = new_signal
+                quant_result["REASON"] = reason
+
+            # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
+            real_flip = (
+                new_signal != prev_signal
+                and new_signal in ("BULLISH", "BEARISH")
+                and not open_quiet
+                and "⏳" not in str(reason)
+                and "시초" not in str(reason)
+            )
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
