@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.48
+# Version: 9.22.49
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.48"
+VERSION = "9.22.49"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10333,8 +10333,12 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message("▶️ 자동 매매 엔진 재개, 신규 매수 허용 및 당일 셧다운 상태가 해제되었습니다.")
 
     elif cmd in ["/bu", "/buy"]:
-        STOP_LOSS_COOLDOWN_UNTIL = time.time() + 60
-        log_to_file("🛡️ [TELEGRAM] 수동 지정가 매수 명령 수신 — 손절 스레드 60초간 유예")
+        # 9.22.49: 수동 /bu는 손절 글로벌 쿨다운을 설정하지 않는다.
+        # 수동 주문 자체는 risk_gate/execute_order에서 is_manual=True로
+        # 손절 글로벌/종목 쿨다운을 우회하므로, 별도로 자동매매를 60초 막을 이유가 없다.
+        # 기존 코드는 /bu 수신 즉시 STOP_LOSS_COOLDOWN_UNTIL을 +60초로 설정하여
+        # 사용자가 직접 주문하는 순간 백그라운드 자동매매까지 60초 차단하는 문제가 있었다.
+        log_to_file("🛡️ [TELEGRAM] 수동 지정가 매수 명령 수신 — 손절 쿨다운은 수동 주문에 적용하지 않음")
 
         # 신규 수동 매수 문법:
         # /buy lev [가격]
