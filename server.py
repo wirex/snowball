@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.14
+# Version: 9.22.15
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.14"
+VERSION = "9.22.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -362,7 +362,7 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
-    "AI_BRAIN_VERSION": "9.22.14-QUANT-ONLY",
+    "AI_BRAIN_VERSION": "9.22.15-QUANT-ONLY",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -12809,114 +12809,31 @@ def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
         return False
 
 
-def _check_opposite_candle_exit(mode: str, df) -> bool:
-    """
-    보유 포지션의 반대색 완료봉이 연속 4개면 전량 청산한다.
-
-    - 레버리지(BULLISH) 보유 → 음봉 4개 연속 → 레버리지 전량 매도
-    - 인버스(BEARISH) 보유 → 양봉 4개 연속 → 인버스 전량 매도
-    - 마지막 진행 중 봉은 제외하고 완료봉만 검사한다.
-    - 청산 직후 같은 신호로 즉시 재진입하지 않도록 짧은 쿨다운을 둔다.
-    """
+def _get_four_candle_override_signal(df):
+    """최근 완료봉 4개가 같은 색이면 Quant/Supertrend 신호를 강제로 전환."""
     if not bool(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_ENABLED", True)):
-        return False
-
-    mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA") or df is None or len(df) < 6:
-        return False
-
+        return None, ""
+    if df is None or len(df) < 6:
+        return None, ""
     work = drop_forming_bar(df)
     if work is None or len(work) < 4:
-        return False
-
+        return None, ""
     open_col = next((x for x in ("stck_oprc", "open") if x in work.columns), None)
     close_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
     if not open_col or not close_col:
-        return False
-
+        return None, ""
     opens = pd.to_numeric(work[open_col], errors="coerce")
     closes = pd.to_numeric(work[close_col], errors="coerce")
     valid = pd.DataFrame({"open": opens, "close": closes}).dropna()
     if len(valid) < 4:
-        return False
-
+        return None, ""
     count_need = max(2, int(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_COUNT", 4) or 4))
     last = valid.tail(count_need)
-    bearish_count = int((last["close"] < last["open"]).sum())
-    bullish_count = int((last["close"] > last["open"]).sum())
-
-    # 현재 보유 포지션 확인
-    _, _, holdings = account_balance(mode=mode, force=True)
-    holdings = holdings or {}
-
-    lev = USA_LEV if mode == "USA" else KOR_LEV
-    inv = USA_INV if mode == "USA" else KOR_INV
-    lev_info = holdings.get(lev) or {}
-    inv_info = holdings.get(inv) or {}
-    lev_qty = float(lev_info.get("qty", 0) or 0)
-    inv_qty = float(inv_info.get("qty", 0) or 0)
-
-    sell_ticker = None
-    sell_info = None
-    sell_qty = 0.0
-    if lev_qty > 0 and inv_qty <= 0 and bearish_count >= count_need:
-        sell_ticker, sell_info, sell_qty = lev, lev_info, lev_qty
-        candle_desc = f"음봉 {bearish_count}개 연속"
-        position_desc = "레버리지"
-    elif inv_qty > 0 and lev_qty <= 0 and bullish_count >= count_need:
-        sell_ticker, sell_info, sell_qty = inv, inv_info, inv_qty
-        candle_desc = f"양봉 {bullish_count}개 연속"
-        position_desc = "인버스"
-    else:
-        return False
-
-    order_qty = int(sell_qty) if mode == "KOR" else sell_qty
-    log_to_file(
-        f"🕯️ [4봉 반대색 청산] {mode} {sell_ticker} "
-        f"{position_desc} → {candle_desc} | 전량매도"
-    )
-
-    ok = execute_order(sell_ticker, "SELL", order_qty, mode=mode)
-    if not ok:
-        send_telegram_message(
-            f"❌ [4봉 반대색 청산 실패] {mode} {sell_ticker} "
-            f"| {candle_desc}"
-        )
-        return False
-
-    avg_p = float(sell_info.get("avg_price", 0) or 0)
-    cur_p = float(sell_info.get("current_price", 0) or 0)
-    record_full_sell_pnl(
-        sell_ticker,
-        avg_p=avg_p,
-        cur_p=cur_p,
-        source="OPPOSITE_CANDLE_EXIT",
-    )
-
-    try:
-        if not wait_until_sold(sell_ticker, mode, timeout=5.0, interval=0.4):
-            log_to_file(
-                f"⚠️ [4봉 반대색 청산] {sell_ticker} 체결 확인 실패"
-            )
-    except Exception as e:
-        log_to_file(f"⚠️ [4봉 반대색 청산] 체결 확인 예외: {e}")
-
-    LIVE_CONFIG["OPPOSITE_CANDLE_EXIT_UNTIL"] = (
-        time.time()
-        + float(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_COOLDOWN_SEC", 60) or 60)
-    )
-    LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = "NEUTRAL"
-    _set_ai_final_direction("NEUTRAL")
-
-    send_telegram_message(
-        f"🕯️ [4봉 연속 반대색 청산] {mode}\n"
-        f"• 보유: {position_desc} ({sell_ticker})\n"
-        f"• 조건: {candle_desc}\n"
-        f"• 결과: 전량 매도 완료\n"
-        f"• {int(LIVE_CONFIG.get('OPPOSITE_CANDLE_EXIT_COOLDOWN_SEC', 60) or 60)}초 재진입 대기"
-    )
-    return True
-
+    if (last["close"] < last["open"]).all():
+        return "BEARISH", f"🕯️ [4봉 강제전환] 음봉 {count_need}개 연속 → BEARISH"
+    if (last["close"] > last["open"]).all():
+        return "BULLISH", f"🕯️ [4봉 강제전환] 양봉 {count_need}개 연속 → BULLISH"
+    return None, ""
 
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -13119,26 +13036,17 @@ def data_thread():
             # ==========================================================
             now_ts = time.time()
 
-            # 4봉 연속 반대색 완료봉이면 보유 포지션 전량 청산.
-            # 청산 후 같은 루프에서 Quant 신호로 즉시 재진입하지 않는다.
-            try:
-                candle_exit_done = _check_opposite_candle_exit(mode, df_lev)
-            except Exception as candle_e:
-                candle_exit_done = False
-                log_to_file(
-                    f"⚠️ [4봉 반대색 청산] 검사 실패: "
-                    f"{type(candle_e).__name__}: {candle_e}"
-                )
-
-            if candle_exit_done:
-                save_engine_state()
-                time.sleep(10)
-                continue
-
-            candle_exit_until = float(
-                LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_UNTIL", 0.0) or 0.0
-            )
-            candle_exit_cooldown = now_ts < candle_exit_until
+            # 4봉 연속 같은 색 완료봉은 Quant/Supertrend 방향보다 우선한다.
+            # 음봉 4개 → BEARISH / 양봉 4개 → BULLISH.
+            # 보유 포지션이 없어도 TREND_DIRECTION 자체를 강제 전환한다.
+            four_candle_signal, four_candle_reason = _get_four_candle_override_signal(df_lev)
+            if four_candle_signal:
+                if new_signal != four_candle_signal:
+                    log_to_file(
+                        f"{four_candle_reason} | Quant={new_signal} → 강제={four_candle_signal}"
+                    )
+                new_signal = four_candle_signal
+                reason = f"{four_candle_reason} | {reason}"
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
