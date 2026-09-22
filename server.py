@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.23"
+VERSION = "9.22.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -579,6 +579,20 @@ def is_usa_premarket_hours(now_ny=None) -> bool:
     hm = now_ny.strftime("%H%M")
     return "0400" <= hm < "0930"
 
+
+def get_usa_session(now_ny=None) -> str:
+    """현재 미국 세션을 반환: PREMARKET / REGULAR / AFTER / CLOSED."""
+    now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
+    if now_ny.weekday() >= 5:
+        return "CLOSED"
+    hm = now_ny.strftime("%H%M")
+    if "0400" <= hm < "0930":
+        return "PREMARKET"
+    if "0930" <= hm < "1600":
+        return "REGULAR"
+    if "1600" <= hm <= "2000":
+        return "AFTER"
+    return "CLOSED"
 
 def is_session_open_quiet(mode=None) -> bool:
     """장 시작 후 N분(기본 10분)은 자동 매매·신호 확정 없음. 수동 /sw 는 허용."""
@@ -11824,9 +11838,18 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = "NEUTRAL"
                 LIVE_CONFIG["LAST_AI_SWITCH_TS"] = 0.0
 
+                usa_session = get_usa_session()
+                LIVE_CONFIG["USA_SESSION"] = usa_session
+                session_label = {
+                    "PREMARKET": "USA 프리마켓 (NY 04:00~09:30)",
+                    "REGULAR": "USA 정규장 (NY 09:30~16:00)",
+                    "AFTER": "USA 애프터마켓 (NY 16:00~20:00)",
+                    "CLOSED": "USA 장외",
+                }.get(usa_session, "USA 장외")
+
                 msg = (
                     f"🇺🇸 [MODE] {old_mode} → "
-                    f"USA 정규장 (NY 09:30~16:00)"
+                    f"{session_label}"
                 )
 
                 log_to_all(COL_SUMM, msg)
@@ -13034,8 +13057,8 @@ def data_thread():
                 time.sleep(10)
                 continue
 
-            # 미국: 정규장(NY 09:30~16:00)만. 프리/애프터 없음
-            # 강제 테스트 모드에서는 거래시간 체크도 우회한다.
+            # 미국: 프리마켓은 위에서 자동주문을 차단하고, 정규장(NY 09:30~16:00)만 Quant/자동주문을 실행한다.
+            # 강제 테스트 모드에서는 거래시간 체크와 프리마켓 가드를 우회한다.
             if not force_test_active and not check_market_time():
                 now_s = datetime.now().strftime("%H:%M:%S")
                 if mode == "KOR":
@@ -13057,6 +13080,19 @@ def data_thread():
                     log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)
                 continue
+            # 9.22.24: 미국 프리마켓은 시세/뉴스 확인 구간으로만 사용한다.
+            # 일반 Quant/execute_decision 자동주문은 NY 09:30 정규장부터 허용한다.
+            # FORCE_TEST_MARKET=USA는 기존 테스트 동작을 그대로 유지한다.
+            if mode == "USA" and not force_test_active:
+                usa_session = get_usa_session()
+                LIVE_CONFIG["USA_SESSION"] = usa_session
+                if usa_session == "PREMARKET":
+                    log_event_keepalive(
+                        "USA_PREMARKET_WAIT",
+                        f"⏳ [USA 프리마켓] 자동매매 대기 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | 정규장 09:30부터 실행"
+                    )
+                    time.sleep(10)
+                    continue
 
             # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
             if mode == "KOR":
