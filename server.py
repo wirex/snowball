@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.53
+# Version: 9.22.54
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.53"
+VERSION = "9.22.54"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9800,9 +9800,20 @@ def update_hybrid_market_mode():
                     "CLOSED": "USA 장외",
                 }.get(usa_session, "USA 장외")
 
-                # 9.22.53: USA 진입 시 이전 "시장 모드"만 표시하면
-                # KOR → USA로 고정되어 PREMARKET → REGULAR 같은
-                # 실제 세션 전환 흐름이 사라진다.
+                # 9.22.54: USA 전환 로그에서 이전 CURRENT_MODE(KOR)를 붙이지 않는다.
+                # 실제로 어떤 미국 세션이 시작/전환되었는지만 표시한다.
+                session_label_short = {
+                    "PREMARKET": "USA 프리마켓",
+                    "REGULAR": "USA 정규장",
+                    "AFTER": "USA 애프터마켓",
+                }.get(usa_session, usa_session)
+
+                session_time_label = {
+                    "PREMARKET": "NY 04:00~09:30",
+                    "REGULAR": "NY 09:30~16:00",
+                    "AFTER": "NY 16:00~20:00",
+                }.get(usa_session, "")
+
                 prev_usa_session = str(
                     LIVE_CONFIG.get("LAST_USA_SESSION") or ""
                 ).upper()
@@ -9813,16 +9824,15 @@ def update_hybrid_market_mode():
                         "REGULAR": "USA 정규장",
                         "AFTER": "USA 애프터마켓",
                     }.get(prev_usa_session, prev_usa_session)
-                    curr_label = {
-                        "PREMARKET": "USA 프리마켓",
-                        "REGULAR": "USA 정규장",
-                        "AFTER": "USA 애프터마켓",
-                    }.get(usa_session, usa_session)
-                    msg = f"🇺🇸 [SESSION] {prev_label} → {curr_label}"
+                    msg = (
+                        f"🇺🇸 [SESSION] {prev_label} → "
+                        f"{session_label_short}"
+                        f"{f' ({session_time_label})' if session_time_label else ''}"
+                    )
                 else:
                     msg = (
-                        f"🇺🇸 [MODE] {old_mode} → "
-                        f"{session_label}"
+                        f"🇺🇸 [SESSION] {session_label_short} 시작"
+                        f"{f' ({session_time_label})' if session_time_label else ''}"
                     )
 
                 LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
