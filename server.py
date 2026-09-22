@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.19"
+VERSION = "9.22.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12825,6 +12825,8 @@ def _get_four_candle_override_signal(df):
 
     즉, 캔들 몸통 색이 애매하거나 도지에 가까워도
     1분 종가가 4번 연속 같은 방향으로 움직이면 강제전환한다.
+    또한 최근 4개 완료봉 전체 변동률이 +1% 초과 또는 -1% 이하이면
+    연속 방향이 아니더라도 강제전환한다.
     """
     if not bool(LIVE_CONFIG.get("OPPOSITE_CANDLE_EXIT_ENABLED", True)):
         return None, ""
@@ -12891,6 +12893,38 @@ def _get_four_candle_override_signal(df):
             f"📉 [4봉 강제전환] 1분 종가 {count_need}회 연속 하락 "
             f"→ BEARISH"
         )
+
+    # ---------------------------------------------------------
+    # C. 추가 기준: 최근 4개 완료봉의 누적 상승/하락률
+    # 첫 봉 시가 → 마지막 봉 종가 기준으로 4봉 전체 움직임을 계산한다.
+    # +1% 초과 → BULLISH / -1% 이하 → BEARISH
+    # 캔들 색이 섞여 있어도 전체 4봉 변동폭이 충분히 크면 강제전환한다.
+    # ---------------------------------------------------------
+    if open_col:
+        valid_rate = pd.DataFrame({
+            "open": pd.to_numeric(work[open_col], errors="coerce"),
+            "close": pd.to_numeric(work[close_col], errors="coerce"),
+        }).dropna()
+
+        if len(valid_rate) >= count_need:
+            last_rate = valid_rate.tail(count_need)
+            first_open = float(last_rate.iloc[0]["open"])
+            last_close = float(last_rate.iloc[-1]["close"])
+
+            if first_open > 0:
+                cumulative_pct = ((last_close / first_open) - 1.0) * 100.0
+
+                if cumulative_pct > 1.0:
+                    return "BULLISH", (
+                        f"📈 [4봉 강제전환] 4봉 누적 상승률 "
+                        f"+{cumulative_pct:.2f}% > +1.00% → BULLISH"
+                    )
+
+                if cumulative_pct <= -1.0:
+                    return "BEARISH", (
+                        f"📉 [4봉 강제전환] 4봉 누적 하락률 "
+                        f"{cumulative_pct:.2f}% ≤ -1.00% → BEARISH"
+                    )
 
     return None, ""
 
