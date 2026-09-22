@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.49
+# Version: 9.22.50
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.49"
+VERSION = "9.22.50"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10340,16 +10340,69 @@ def handle_telegram_command(text, chat_id):
         # 사용자가 직접 주문하는 순간 백그라운드 자동매매까지 60초 차단하는 문제가 있었다.
         log_to_file("🛡️ [TELEGRAM] 수동 지정가 매수 명령 수신 — 손절 쿨다운은 수동 주문에 적용하지 않음")
 
-        # 신규 수동 매수 문법:
-        # /buy lev [가격]
-        # /buy inv [가격]
-        # 수량은 지정하지 않고, 해당 가격으로 잔여 예수금 범위 내 최대 수량을 계산한다.
+        # 수동 매수 문법
+        # 1) /bu inv              → 현재 호가의 최우선 매도호가(ASK)로 즉시 주문
+        # 2) /bu inv [가격]       → 지정 가격으로 지정가 주문
+        # 3) /bu lev /buy lev ... 도 동일하게 동작
+        #
+        # 가격을 생략하면 execute_buy()가 현재가 + 최우선 ASK를 조회하여
+        # 잔여 예수금 범위 내 최대수량을 계산하고 주문한다.
+        if len(parts) == 2:
+            symbol_arg = parts[1].lower()
+            if symbol_arg in ("lev", "leverage", "레버리지"):
+                ticker = target_lev
+                label = "레버리지"
+            elif symbol_arg in ("inv", "inverse", "인버스"):
+                ticker = target_inv
+                label = "인버스"
+            else:
+                send_telegram_message(
+                    "❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\n"
+                    "예) /bu inv"
+                )
+                return
+
+            log_to_file(
+                f"🎯 [TELEGRAM BUY] 가격 생략 → 최우선 ASK 즉시매수 경로 "
+                f"{ticker} ({mode})"
+            )
+            send_telegram_message(
+                f"🛒 [{ticker}] {label} 즉시 매수\n"
+                f"• 가격: 현재 최우선 매도호가(ASK)\n"
+                f"• 수량: 잔여 예수금 기준 최대\n"
+                f"• /bu {symbol_arg} = 가격 없이 즉시 주문"
+            )
+
+            reserve_cash = (
+                float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0)
+                if mode == "USA"
+                else float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0)
+            )
+            res = execute_buy(
+                ticker,
+                mode=mode,
+                reserve_cash=reserve_cash,
+                is_manual=True,
+                fast=True,
+            )
+            if res:
+                MANUAL_PROTECTED_TICKERS.add(ticker)
+                send_telegram_message(
+                    f"✅ [{ticker}] 즉시 매수 주문 완료\n"
+                    f"• 최우선 ASK 기준\n"
+                    f"🛡️ 자동 손절 보호 적용"
+                )
+            else:
+                send_telegram_message(f"❌ [{ticker}] 즉시 매수 주문 실패")
+            return
+
         if len(parts) != 3:
             send_telegram_message(
-                "❌ 사용법: /buy [lev/inv] [가격]\n"
-                "예) /buy lev 12000\n"
-                "예) /buy inv 35000\n"
-                "※ 지정가 주문이며 시장가 주문이 아닙니다."
+                "❌ 사용법:\n"
+                "/buy [lev/inv]              ← 현재 최우선 ASK로 즉시 매수\n"
+                "/buy [lev/inv] [가격]       ← 지정가 매수\n"
+                "예) /bu inv\n"
+                "예) /bu lev 12000"
             )
             return
 
