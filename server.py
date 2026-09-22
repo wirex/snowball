@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.50
+# Version: 9.22.51
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.50"
+VERSION = "9.22.51"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -122,6 +122,14 @@ MANUAL_PROTECTED_TICKERS = set()
 # 기타
 LAST_ORDER_TIMESTAMP = 0.0
 BALANCE_REFRESH_REQUESTED = True
+
+# 9.22.51: 동일 방향 자동매매 의사결정 반복 호출 방지
+# 10초 루프마다 execute_decision()을 호출하면 KIS 잔고/주문가능수량 조회가 반복되어
+# EGW00215(초당 거래건수 초과) 위험이 커진다. 신호 전환은 즉시 허용하고,
+# 동일 신호는 최소 60초 간격으로만 자동 의사결정을 재평가한다.
+AUTO_DECISION_RETRY_SEC = 60.0
+LAST_AUTO_DECISION_SIGNAL = ""
+LAST_AUTO_DECISION_TS = 0.0
 KIS_LAST_REQUEST_TIME = 0.0
 KIS_REQUEST_COUNT = 0
 KIS_LAST_REQUEST_TS = 0.0
@@ -11224,32 +11232,53 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and not usa_after
             ):
-                exec_ok = execute_decision(
-                    new_signal,
-                    df=df_lev,
-                    quant_result=quant_result,
-                    initial_entry_signal=new_signal,
-                    initial_entry_allowed=True,
+                # 9.22.51: 10초 데이터 루프에서 동일 신호의 execute_decision()을
+                # 매번 호출하지 않는다. 신호가 실제로 바뀌면 즉시 실행하고,
+                # 동일 신호는 최소 60초 후에만 재평가한다.
+                # 목적: KIS 잔고/주문가능수량 반복 조회 및 EGW00215 방지.
+                global LAST_AUTO_DECISION_SIGNAL, LAST_AUTO_DECISION_TS
+                now_decision_ts = time.time()
+                same_signal_recent = (
+                    LAST_AUTO_DECISION_SIGNAL == new_signal
+                    and (now_decision_ts - LAST_AUTO_DECISION_TS) < AUTO_DECISION_RETRY_SEC
                 )
+                should_run_decision = real_flip or not same_signal_recent
 
-                if real_flip or not exec_ok:
-                    action_text = signal_action_text(new_signal, mode)
-                    if is_observation_mode():
-                        exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행\nℹ️ 수동 주문(/sw, /bu, /sell)은 관망모드에서도 허용"
-                    elif exec_ok:
-                        exec_result_text = "✅ 자동매매 로직 정상 처리"
-                    else:
-                        exec_result_text = "🛑 매매 처리 보류/차단"
-
-                    live_msg = (
-                        f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
-                        f"📊 bars={len(df_lev)} | {reason}\n"
-                        f"🎯 [FINAL EXEC] {new_signal}\n"
-                        f"🚨 [최종 매매 의미] {action_text}\n"
-                        f"⚙️ 실행 결과: {exec_result_text}"
+                if should_run_decision:
+                    exec_ok = execute_decision(
+                        new_signal,
+                        df=df_lev,
+                        quant_result=quant_result,
+                        initial_entry_signal=new_signal,
+                        initial_entry_allowed=True,
                     )
-                    log_to_all(COL_SUMM, live_msg)
-                    send_telegram_message(live_msg)
+                    LAST_AUTO_DECISION_SIGNAL = new_signal
+                    LAST_AUTO_DECISION_TS = now_decision_ts
+
+                    if real_flip or not exec_ok:
+                        action_text = signal_action_text(new_signal, mode)
+                        if is_observation_mode():
+                            exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행\nℹ️ 수동 주문(/sw, /bu, /sell)은 관망모드에서도 허용"
+                        elif exec_ok:
+                            exec_result_text = "✅ 자동매매 로직 정상 처리"
+                        else:
+                            exec_result_text = "🛑 매매 처리 보류/차단"
+
+                        live_msg = (
+                            f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
+                            f"📊 bars={len(df_lev)} | {reason}\n"
+                            f"🎯 [FINAL EXEC] {new_signal}\n"
+                            f"🚨 [최종 매매 의미] {action_text}\n"
+                            f"⚙️ 실행 결과: {exec_result_text}"
+                        )
+                        log_to_all(COL_SUMM, live_msg)
+                        send_telegram_message(live_msg)
+                else:
+                    log_to_file(
+                        f"⏱️ [DECISION THROTTLE] {mode} {new_signal} 동일 신호 유지 "
+                        f"→ execute_decision 재호출 생략 "
+                        f"(다음 재평가까지 {max(0, int(AUTO_DECISION_RETRY_SEC - (now_decision_ts - LAST_AUTO_DECISION_TS)))}초)"
+                    )
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
