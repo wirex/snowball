@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.37
+# Version: 9.22.38
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.37"
+VERSION = "9.22.38"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -236,7 +236,6 @@ LIVE_CONFIG = {
     # ==============================================================
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
     # Google Sheets에는 AI 원판단을 별도 컬럼으로 기록하지 않는다.
-    "AI_ORIGINAL_DIRECTION": "NEUTRAL",
     # Gemini가 최종 결정한 방향의 단일 표시값.
     # AI_TREND_DIRECTION = AI_FINAL_DIRECTION = BULLISH / BEARISH / NEUTRAL
     "AI_TREND_DIRECTION": "NEUTRAL",
@@ -282,7 +281,6 @@ LIVE_CONFIG = {
     "PREMARKET_FINAL_SIGNAL": "NEUTRAL",
     "PREMARKET_SIGNAL_STRENGTH": "NEUTRAL",
     "PREMARKET_AI_COMMENT": "",
-    "PREMARKET_DECISION_TS": 0.0,
     "PREMARKET_ENTRY_ATTEMPTED": False,
     "PREMARKET_HOLD_ACTIVE": False,
     "PREMARKET_SESSION_DATE": "",
@@ -9232,7 +9230,6 @@ def send_premarket_bias(market, stage="OPEN"):
 
     LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = premarket_signal
     LIVE_CONFIG["PREMARKET_AI_COMMENT"] = ai_comment
-    LIVE_CONFIG["PREMARKET_DECISION_TS"] = time.time()
     LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = (
         str(market).upper() == "USA" and premarket_signal in (
             "STRONG_BULLISH", "STRONG_BEARISH"
@@ -11125,7 +11122,6 @@ def data_thread():
             # 내부 상태 호환을 위해 AI_FINAL_DIRECTION은 유지하지만,
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
-            LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = new_signal
 
             if (
                 not open_quiet
