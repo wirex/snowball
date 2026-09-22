@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.31"
+VERSION = "9.22.32"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -108,7 +108,6 @@ CONSECUTIVE_LOSS_COUNT = 0
 # 엔진 제어
 IS_ENGINE_RUNNING = True
 BUY_DISABLED = False
-trading_shutdown_flag = True
 
 # 손절 / 쿨다운
 STOP_LOSS_IN_PROGRESS = False
@@ -386,7 +385,6 @@ KOR_DIVERGENCE_RISK_LAST_ALERT_TS = 0.0
 KOR_DIVERGENCE_RISK_ACTIVE = False
 
 
-spreadsheet = None
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
 EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
 _LAST_MODE_KEEPALIVE_LOG = {}
@@ -2793,9 +2791,6 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
         if not was_shutdown:
             base_text=("₩" + format(baseline,",.0f")) if mode=="KOR" else ("$" + format(baseline,",.2f"))
             cur_text=("₩" + format(current,",.0f")) if mode=="KOR" else ("$" + format(current,",.2f"))
-            baseline_session = str(
-                (LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}).get(mode, "") or ""
-            )
             baseline_reason = str(
                 (LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_REASON") or {}).get(mode, "")
                 or ""
@@ -4691,7 +4686,6 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
       - USA RSI2: 보조 확인 엔진
     """
     market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
-    engine_type = resolve_engine_type(market_mode)
     sync_resolved_engine_display(market_mode)
 
     # USA도 Supertrend를 주 엔진으로 사용한다. RSI2는 보조 확인만 수행한다.
@@ -4910,7 +4904,6 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     #    1봉 최소변화율 필터도 KOR에서는 0으로 두고, 서로 다른 완료봉 확인만으로 검증한다.
     #    (설정값이 남아 있더라도 KOR에서는 강제로 시간 쿨다운을 비활성화한다.)
     cooldown_sec = 0
-    in_cooldown = False
 
     if prev_signal != "NEUTRAL" and raw_signal != prev_signal and not early_bearish and abs(change_1m) < min_flip:
         raw_signal = prev_signal
@@ -7297,7 +7290,6 @@ def fetch_k200_futures_quote():
     - 장 마감 후 15:45~18:00: 야간 개장 전 상태.
 
     KIS 국내선물옵션 현재가 API:
-        TR_ID = FHMIF10000000
         GET /uapi/domestic-futureoption/v1/quotations/inquire-price
 
     반환:
