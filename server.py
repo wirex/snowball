@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.21"
+VERSION = "9.22.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12071,50 +12071,33 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
     return False
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
-    /ai 수동 명령은 더 이상 Gemini를 호출하지 않는다.
-    현재 Quant/Supertrend 상태만 즉시 재계산하고 표시한다.
-    장전 Gemini 호출은 별도의 premarket 경로에서만 유지한다.
+    /ai 수동 명령은 예전 장전 Gemini 분석 구조로 동작한다.
+
+    - /ai KOR → KOR 장전 통계 + 최신 세션/K200 선물 + Gemini 최종판단
+    - /ai USA → USA 장전 통계 + NQ/반도체/리스크 지표 + Gemini 최종판단
+    - 판단시점은 MANUAL로 표시한다.
+    - 실제 장중 자동매매 신호를 변경하지 않는다.
     """
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
         market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-    target_lev = USA_LEV if market == "USA" else KOR_LEV
-
     try:
-        df_lev = fetch_market_dataframe(target_lev, mode=market)
-        if df_lev is None or df_lev.empty or len(df_lev) < 2:
-            send_telegram_message(f"⚠️ /ai {market}: 분봉 데이터 부족")
-            return False
-
-        quant_result = master_quant_engine(df_lev)
-        quant_signal = _ai_norm_direction(
-            quant_result.get("TREND_DIRECTION", "NEUTRAL")
-        )
-        reason = str(quant_result.get("REASON", "사유 없음"))
-
-        _set_ai_final_direction(quant_signal)
-        LIVE_CONFIG["AI_ORIGINAL_DIRECTION"] = quant_signal
-
-        action = signal_action_text(quant_signal, market)
-        msg = (
-            f"🔎 [/ai 수동 Quant 재평가] {market}\n"
-            f"📊 Quant/Supertrend: {quant_signal}\n"
-            f"🎯 실제 매매 기준: {action}\n"
-            f"• {reason}\n"
-            f"• Gemini: 장중 매매 호출 안 함\n"
-            f"• 장전 Gemini: 기존대로 유지"
-        )
-        log_to_file(msg.replace("\n", " | "))
-        send_telegram_message(msg)
+        # 예전 /ai와 동일하게 send_premarket_bias()가
+        # 최신 장전 데이터 수집 → 통계판단 → Gemini 판단 → Telegram 최종 리포트를
+        # 한 번에 생성한다.
+        # stage="MANUAL"을 전달하면 Telegram에 판단시점=MANUAL로 표시된다.
+        send_premarket_bias(market, stage="MANUAL")
         return True
 
     except Exception as e:
         log_to_file(
-            f"⚠️ [/ai] {market} Quant 재평가 실패: "
+            f"⚠️ [/ai] {market} 장전 Gemini 수동분석 실패: "
             f"{type(e).__name__}: {e}"
         )
-        send_telegram_message(f"⚠️ /ai {market} Quant 재평가 실패: {e}")
+        send_telegram_message(
+            f"⚠️ /ai {market} 장전 Gemini 분석 실패: {e}"
+        )
         return False
 
 
