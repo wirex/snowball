@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.23.05
+# Version: 9.23.06
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.05"
+VERSION = "9.23.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -158,7 +158,7 @@ LIVE_CONFIG = {
     "OPPOSITE_CANDLE_EXIT_COUNT": 4,
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
-    "RESERVE_CASH_USD": 10.0,
+    "RESERVE_CASH_USD": 0.0,
     "MAX_CONSECUTIVE_LOSS": 3,
     "STOP_LOSS_COOLDOWN_SEC": 180,
     "MAX_DAILY_LOSS_PERCENT": 1.5,
@@ -1887,7 +1887,7 @@ def sync_sheet_settings():
 
         # RESERVE_CASH_USD
         if "RESERVE_CASH_USD" in row:
-            val = parse_num(row["RESERVE_CASH_USD"], 10.0)
+            val = parse_num(row["RESERVE_CASH_USD"], 0.0)
             if LIVE_CONFIG.get("RESERVE_CASH_USD") != val:
                 LIVE_CONFIG["RESERVE_CASH_USD"] = val
                 updated_keys.append(f"ReserveUSD=${val}")
@@ -6559,7 +6559,7 @@ def stop_loss_thread():
             # 장외(CLOSED/AFTER)에서만 리스크 감시를 중단한다.
             if bal_mode == "USA":
                 usa_session = get_usa_session()
-                if usa_session not in ("DAY", "PREMARKET", "REGULAR"):
+                if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
                     time.sleep(10)
                     continue
 
@@ -9498,21 +9498,21 @@ def check_market_time():
             return True
 
         if usa_session == "REGULAR":
-            if "1545" <= ny_hm <= "1600":
-                if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                    close_msg = (
-                        f"⏰ [장마감 청산] 미국 정규장 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
-                    )
-                    log_to_all(COL_SUMM, close_msg)
-                    send_telegram_message(close_msg)
-                    close_all_positions_at_market_close()
-                return False
-
+            # AFTER 세션을 연속 운용하므로 정규장 15:45 강제청산을 하지 않는다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
         if usa_session == "AFTER":
+            if "1955" <= ny_hm <= "2000":
+                if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
+                    close_msg = (
+                        f"⏰ [장마감 청산] 미국 AFTER 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
+                    )
+                    log_to_all(COL_SUMM, close_msg)
+                    send_telegram_message(close_msg)
+                    close_all_positions_at_market_close()
+                return False
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
