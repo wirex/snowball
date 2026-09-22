@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.22.45
+# Version: 9.22.46
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.22.45"
+VERSION = "9.22.46"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11083,25 +11083,49 @@ def data_thread():
             # ==========================================================
             now_ts = time.time()
 
-            # 4봉 연속 같은 색 완료봉은 Quant/Supertrend 방향보다 우선한다.
-            # 음봉 4개 → BEARISH / 양봉 4개 → BULLISH.
-            # 보유 포지션이 없어도 TREND_DIRECTION 자체를 강제 전환한다.
+            # 9.22.46: 4봉 신호는 더 이상 USA Supertrend를 강제로 뒤집지 않는다.
+            # 최근 4개 완료봉이 같은 색이어도, USA 주 엔진(Supertrend)이 반대 방향이면
+            # "후보"로만 기록하고 최종 TREND_DIRECTION은 유지한다.
+            # 예: 4봉 양봉 + USA ST 하락유지 → BULLISH 확정 금지.
+            #     4봉 음봉 + USA ST 상승유지 → BEARISH 확정 금지.
+            # 이렇게 해야 BEARISH → BULLISH → BEARISH 같은 단기 휩쏘를 줄일 수 있다.
             four_candle_signal, four_candle_reason = _get_four_candle_override_signal(df_lev)
             if four_candle_signal:
-                if new_signal != four_candle_signal:
-                    log_to_file(
-                        f"{four_candle_reason} | Quant={new_signal} → 강제={four_candle_signal}"
+                if mode == "USA":
+                    st_dir = int(quant_result.get("SUPER_TREND_DIR", 0) or 0)
+                    st_signal = (
+                        "BULLISH" if st_dir == 1
+                        else "BEARISH" if st_dir == -1
+                        else "NEUTRAL"
                     )
-                new_signal = four_candle_signal
-                reason = f"{four_candle_reason} | {reason}"
 
-                # 4봉 강제전환은 실제 매매뿐 아니라 전역 추세 상태에도 즉시 반영한다.
-                # 그렇지 않으면 Quant 내부 상태는 BULLISH로 남고,
-                # Google Sheets B열/다음 루프의 prev_signal도 계속 BULLISH로 표시된다.
-                LIVE_CONFIG["TREND_DIRECTION"] = new_signal
-                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
-                quant_result["TREND_DIRECTION"] = new_signal
-                quant_result["REASON"] = reason
+                    if st_signal == four_candle_signal:
+                        # ST와 4봉 방향이 이미 일치하므로 신호를 유지한다.
+                        # 4봉 자체가 반대 방향을 강제로 덮어쓰지는 않는다.
+                        reason = f"{four_candle_reason} | USA ST={st_signal} 일치 → 확인"
+                    else:
+                        # ST가 반대면 4봉은 후보일 뿐이다. 최종 신호는 ST 확인값을 유지한다.
+                        log_to_file(
+                            f"🕯️ [USA 4봉 후보] {four_candle_signal} | "
+                            f"ST={st_signal} → 강제전환 금지 | Quant={new_signal}"
+                        )
+                        reason = (
+                            f"🕯️ [USA 4봉 후보] {four_candle_signal} "
+                            f"| ST={st_signal} 반대 → 확정 보류 | {reason}"
+                        )
+                else:
+                    # KOR 기존 동작은 유지: 4봉 연속 신호가 Supertrend보다 우선한다.
+                    if new_signal != four_candle_signal:
+                        log_to_file(
+                            f"{four_candle_reason} | Quant={new_signal} → 강제={four_candle_signal}"
+                        )
+                    new_signal = four_candle_signal
+                    reason = f"{four_candle_reason} | {reason}"
+
+                    LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+                    LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["REASON"] = reason
 
             # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
