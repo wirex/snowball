@@ -247,7 +247,8 @@ LIVE_CONFIG = {
     "USA_SIDEWAYS_MAX_RANGE_PCT": 1.50,
     "USA_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,
     "USA_SIDEWAYS_MAX_EFFICIENCY": 0.35,
-    "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,\n    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
+    "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
+    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
