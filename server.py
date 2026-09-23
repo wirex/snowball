@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.26"
+VERSION = "9.23.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -85,6 +85,23 @@ SOXX_TOP10_COMPONENTS = [
     ("TSM", "TSMC"), ("AMAT", "Applied Materials"),
     ("LRCX", "Lam Research"), ("KLAC", "KLA"),
 ]
+
+# SOXL 기초지수(ICE Semiconductor Index) 상위 10개 종목의 실제 지수 비중.
+# 2026-09-23 Direxion 공식 SOXL 페이지 기준.
+# 동일가중(1:1)이 아니라 각 종목의 실제 지수 비중으로 SOXX_COMPONENTS 점수를 계산한다.
+# 지수 비중은 정기적으로 변동하므로 추후 공식 데이터 갱신 시 이 표를 업데이트한다.
+SOXL_INDEX_TOP10_WEIGHTS = {
+    "MU": 0.0855,    # Micron Technology
+    "AMD": 0.0810,   # Advanced Micro Devices
+    "NVDA": 0.0682,  # NVIDIA
+    "INTC": 0.0634,  # Intel
+    "AVGO": 0.0608,  # Broadcom
+    "AMAT": 0.0578,  # Applied Materials
+    "KLAC": 0.0565,  # KLA
+    "MRVL": 0.0523,  # Marvell Technology
+    "LRCX": 0.0490,  # Lam Research
+    "TSM": 0.0427,   # Taiwan Semiconductor Manufacturing
+}
 
 # 컬럼 인덱스 (구글 시트)
 COL_DECI, COL_SUMM = 13, 14
