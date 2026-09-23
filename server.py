@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.27"
+VERSION = "9.23.28"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -86,11 +86,11 @@ SOXX_TOP10_COMPONENTS = [
     ("LRCX", "Lam Research"), ("KLAC", "KLA"),
 ]
 
-# SOXL 기초지수(ICE Semiconductor Index) 상위 10개 종목의 실제 지수 비중.
-# 2026-09-23 Direxion 공식 SOXL 페이지 기준.
-# 동일가중(1:1)이 아니라 각 종목의 실제 지수 비중으로 SOXX_COMPONENTS 점수를 계산한다.
-# 지수 비중은 정기적으로 변동하므로 추후 공식 데이터 갱신 시 이 표를 업데이트한다.
-SOXL_INDEX_TOP10_WEIGHTS = {
+# NYSE Semiconductor Index (ICESEMIT) 상위 10개 종목의 실제 지수 비중.
+# SOXX와 SOXL이 공통으로 추종하는 기초지수의 상위 10개 비중이다.
+# 동일가중(1:1)이 아니라 실제 지수 비중으로 SOXX_COMPONENTS 방향을 계산한다.
+# 지수 비중은 정기적으로 변동하므로 공식 데이터 갱신 시 이 표를 업데이트한다.
+SEMICONDUCTOR_INDEX_TOP10_WEIGHTS = {
     "MU": 0.0855,    # Micron Technology
     "AMD": 0.0810,   # Advanced Micro Devices
     "NVDA": 0.0682,  # NVIDIA
@@ -8743,11 +8743,10 @@ def send_premarket_bias(market, stage="OPEN"):
                         f"NQ 선물(보조) 최근 {mins}분={float(value):+.3f}%"
                     )
 
-            # 정규장에서는 실제 종목 가중치를 높인다.
+            # 정규장도 반도체 ETF(SOXX/SOXL)를 별도 입력으로 중복 사용하지 않는다.
+            # 반도체 방향은 동일 기초지수의 상위 10개 구성종목으로만 계산한다.
             weights = {
-                "SOXL": 0.22,
-                "SOXX": 0.18,
-                "SOXX_COMPONENTS": 0.35,
+                "SEMICONDUCTOR_COMPONENTS": 0.75,
                 "QQQ": 0.10,
                 "NQ=F": 0.06,
                 "SKHY": 0.03,
@@ -8804,12 +8803,13 @@ def send_premarket_bias(market, stage="OPEN"):
                     f"• {symbol} {label} = \${float(item['price']):.2f} / {pct_text}"
                 )
 
-            # 장전에서는 NQ 비중을 높인다.
+            # 장전에서는 NQ를 선행지표로 사용하고,
+            # 반도체 방향은 공통 기초지수 상위 10개 종목만으로 계산한다.
+            # SOXX/SOXL은 동일한 NYSE Semiconductor Index를 기반으로 하므로
+            # ETF 자체를 별도 가중치로 넣어 동일 신호를 중복 집계하지 않는다.
             weights = {
                 "NQ=F": 0.30,
-                "SOXX": 0.14,
-                "SOXX_COMPONENTS": 0.26,
-                "SOXL": 0.10,
+                "SEMICONDUCTOR_COMPONENTS": 0.50,
                 "QQQ": 0.08,
                 "SKHY": 0.04,
                 "VIXY": 0.04,
@@ -8825,12 +8825,12 @@ def send_premarket_bias(market, stage="OPEN"):
         available_weight = 0.0
 
         for symbol, weight in weights.items():
-            # SOXL 기초지수 상위 10종목은 실제 지수 비중으로 종합한다.
-            if symbol == "SOXX_COMPONENTS":
+            # NYSE Semiconductor Index 상위 10종목은 실제 지수 비중으로 종합한다.
+            if symbol == "SEMICONDUCTOR_COMPONENTS":
                 component_score = 0.0
                 component_weight_available = 0.0
 
-                for component_symbol, index_weight in SOXL_INDEX_TOP10_WEIGHTS.items():
+                for component_symbol, index_weight in SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.items():
                     item = soxx_component_data.get(component_symbol)
                     if not item:
                         continue
