@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.28"
+VERSION = "9.23.29"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -345,6 +345,24 @@ EARLY_REVERSAL_CONFIRM_COUNT = 2
 EARLY_REVERSAL_MIN_MOVE_PCT = 0.30
 
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
+
+# 9.23.29: EARLY REVERSAL 2.0용 반도체 Breadth 캐시.
+# 매 10초 루프마다 10종목을 재조회하지 않고 짧게 캐시해 전환 감도와 API 부담을 함께 관리한다.
+SEMICON_REVERSAL_CACHE = {
+    "ts": 0.0,
+    "components": {},
+    "breadth_bull": 0.0,
+    "breadth_bear": 0.0,
+    "weighted_direction": 0.0,
+    "nq_pct": None,
+}
+SEMICON_REVERSAL_CACHE_TTL_SEC = 30.0
+SEMICON_REVERSAL_MIN_COMPONENTS = 6
+SEMICON_REVERSAL_BREADTH_THRESHOLD = 0.60
+SEMICON_REVERSAL_WEIGHTED_THRESHOLD = 0.20
+SEMICON_REVERSAL_NQ_CONFIRM_PCT = 0.15
+
+
 
 # 국장 개장 직후 K200 선물 ↔ KODEX 방향 괴리 감시 이력
 KOR_DIVERGENCE_HISTORY = []
@@ -10543,17 +10561,99 @@ def _run_premarket_one_shot_entry(mode: str, df=None) -> bool:
         return False
 
 
+def _get_semiconductor_reversal_context(force_refresh=False):
+    """
+    EARLY REVERSAL 2.0:
+    - 기초지수 상위 10개 구성종목의 동시 방향(Breadth)
+    - 실제 지수 비중을 반영한 weighted direction
+    - NQ 선물의 현재 방향을 보조 확인
+    30초 캐시로 10초 메인 루프의 반복 조회를 방지한다.
+    """
+    global SEMICON_REVERSAL_CACHE
+    try:
+        now = time.time()
+        if (
+            not force_refresh
+            and SEMICON_REVERSAL_CACHE.get("components")
+            and now - float(SEMICON_REVERSAL_CACHE.get("ts", 0.0)) < SEMICON_REVERSAL_CACHE_TTL_SEC
+        ):
+            return SEMICON_REVERSAL_CACHE
+
+        components = {}
+        bull_weight = 0.0
+        bear_weight = 0.0
+        total_weight = 0.0
+        weighted_direction = 0.0
+
+        for symbol, _label in SOXX_TOP10_COMPONENTS:
+            try:
+                price, _ref, pct, _ts = fetch_yahoo_last_change(
+                    symbol,
+                    reference_mode="last_rth",
+                )
+            except Exception:
+                continue
+
+            if price is None or pct is None:
+                continue
+
+            pct = float(pct)
+            components[symbol] = pct
+            w = float(SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.get(symbol, 0.0))
+            if w <= 0:
+                continue
+
+            total_weight += w
+            if pct >= 0.20:
+                bull_weight += w
+            elif pct <= -0.20:
+                bear_weight += w
+
+            if pct >= 0.20:
+                d = min(pct / 0.50, 1.0)
+            elif pct <= -0.20:
+                d = max(pct / 0.50, -1.0)
+            else:
+                d = 0.0
+            weighted_direction += d * w
+
+        breadth_bull = bull_weight / total_weight if total_weight else 0.0
+        breadth_bear = bear_weight / total_weight if total_weight else 0.0
+        weighted_direction = weighted_direction / total_weight if total_weight else 0.0
+
+        nq_pct = None
+        try:
+            _price, _ref, nq_change, _ts = fetch_yahoo_last_change(
+                "NQ=F",
+                reference_mode="last_rth",
+            )
+            if nq_change is not None:
+                nq_pct = float(nq_change)
+        except Exception:
+            nq_pct = None
+
+        SEMICON_REVERSAL_CACHE = {
+            "ts": now,
+            "components": components,
+            "breadth_bull": breadth_bull,
+            "breadth_bear": breadth_bear,
+            "weighted_direction": weighted_direction,
+            "nq_pct": nq_pct,
+        }
+        return SEMICON_REVERSAL_CACHE
+    except Exception as e:
+        log_to_file(f"⚠️ [EARLY REVERSAL 2.0] 반도체 컨텍스트 오류: {type(e).__name__}: {e}")
+        return SEMICON_REVERSAL_CACHE
+
+
 def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"):
     """
-    9.23.01: EARLY REVERSAL 초기 반전 감지.
-    - 반등/반락 최소 0.30%
-    - Higher-Low / Lower-High
-    - 종가 방향
-    - EMA3/EMA5 방향
-    - 최근 3봉 중 방향성 2봉 이상
-
-    score=5 + ST/Quant 같은 방향이면 즉시 확정.
-    score=4 또는 ST/Quant가 반대이면 후보로 두고 다음 완료봉에서 재확인한다.
+    9.23.29: EARLY REVERSAL 2.0.
+    - 기존 가격/구조/EMA 5개 조건 유지
+    - 상위 10개 반도체 종목의 Breadth 동시성 확인
+    - 실제 지수 비중 weighted direction 확인
+    - NQ 방향을 선행 보조 신호로 사용
+    - 빠른 후보 감지 후 완료봉으로 확정하여 속도와 오탐을 균형화한다.
     """
     try:
         if df is None or len(df) < 12:
@@ -10624,17 +10724,56 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 state.update({"signal":None,"bar_key":None,"count":0})
             return None,""
 
-        state=EARLY_REVERSAL_CANDIDATE.setdefault(market_mode,{"signal":None,"bar_key":None,"count":0})
-        bar_key=_get_completed_bar_key(df)
+        # ==========================================================
+        # EARLY REVERSAL 2.0: 반도체 Breadth + 지수비중 + NQ 확인
+        # ==========================================================
+        reversal_ctx = _get_semiconductor_reversal_context()
+        component_count = len(reversal_ctx.get("components", {}))
+        breadth = (
+            float(reversal_ctx.get("breadth_bull", 0.0))
+            if direction == "BULLISH"
+            else float(reversal_ctx.get("breadth_bear", 0.0))
+        )
+        weighted_direction = float(reversal_ctx.get("weighted_direction", 0.0))
+        nq_pct = reversal_ctx.get("nq_pct")
+        breadth_ok = (
+            component_count >= SEMICON_REVERSAL_MIN_COMPONENTS
+            and breadth >= SEMICON_REVERSAL_BREADTH_THRESHOLD
+        )
+        weighted_ok = (
+            weighted_direction >= SEMICON_REVERSAL_WEIGHTED_THRESHOLD
+            if direction == "BULLISH"
+            else weighted_direction <= -SEMICON_REVERSAL_WEIGHTED_THRESHOLD
+        )
+        nq_ok = (
+            nq_pct is None
+            or (float(nq_pct) >= SEMICON_REVERSAL_NQ_CONFIRM_PCT if direction == "BULLISH"
+                else float(nq_pct) <= -SEMICON_REVERSAL_NQ_CONFIRM_PCT)
+        )
+        reversal_context_score = int(breadth_ok) + int(weighted_ok) + int(nq_ok)
+
+        # 반도체 동시성이 부족하면 단일 종목 급등락을 전체 방향전환으로 오인하지 않는다.
+        # 단, 기존 구조점수 5/5 + ST/Quant 동조는 기존 즉시확정 경로를 유지한다.
+        strong_context = breadth_ok and weighted_ok and nq_ok
         same_st=st_signal==direction
         same_quant=quant_signal==direction
 
+        state=EARLY_REVERSAL_CANDIDATE.setdefault(market_mode,{"signal":None,"bar_key":None,"count":0})
+        bar_key=_get_completed_bar_key(df)
+
         if state["signal"]!=signal:
             state.update({"signal":signal,"bar_key":bar_key,"count":1})
-            if score==5 and same_st and same_quant:
+            if score==5 and same_st and same_quant and strong_context:
                 state.update({"signal":None,"bar_key":None,"count":0})
-                return signal,f"🔄 [EARLY REVERSAL] {market_mode} {move_text} {structure_text} score={score}/5 | ST={st_signal} | Quant={quant_signal} → 즉시확정"
-            log_to_file(f"🕯️ [EARLY REVERSAL 후보] {market_mode} {signal} | {move_text} {structure_text} score={score}/5 | ST={st_signal} Quant={quant_signal} → 추가 완료봉 확인")
+                return signal,f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} score={score}/5 | Breadth={breadth:.0%} W={weighted_direction:+.2f} NQ={nq_pct:+.2f}% if nq_pct is not None else 'NQ=NA' | ST={st_signal} | Quant={quant_signal} → 즉시확정"
+            log_to_file(
+                f"🕯️ [EARLY REVERSAL 2.0 후보] {market_mode} {signal} | "
+                f"{move_text} {structure_text} score={score}/5 | "
+                f"Breadth={breadth:.0%} W={weighted_direction:+.2f} "
+                f"NQ={(f'{float(nq_pct):+.2f}%' if nq_pct is not None else 'NA')} | "
+                f"Context={reversal_context_score}/3 | ST={st_signal} Quant={quant_signal} "
+                f"→ 추가 완료봉 확인"
+            )
             return None,""
 
         if bar_key is None or bar_key==state["bar_key"]:
@@ -10643,9 +10782,15 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         state["bar_key"]=bar_key
         state["count"]=int(state["count"] or 0)+1
 
-        if state["count"]>=EARLY_REVERSAL_CONFIRM_COUNT and score>=4 and same_st:
+        if state["count"]>=EARLY_REVERSAL_CONFIRM_COUNT and score>=4 and same_st and (strong_context or reversal_context_score>=2):
             state.update({"signal":None,"bar_key":None,"count":0})
-            return signal,f"🔄 [EARLY REVERSAL] {market_mode} {move_text} {structure_text} score={score}/5 | ST={st_signal} | Quant={quant_signal} → 완료봉 {EARLY_REVERSAL_CONFIRM_COUNT}회 확인"
+            return signal,(
+                f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} "
+                f"score={score}/5 | Breadth={breadth:.0%} W={weighted_direction:+.2f} "
+                f"NQ={(f'{float(nq_pct):+.2f}%' if nq_pct is not None else 'NA')} | "
+                f"Context={reversal_context_score}/3 | ST={st_signal} | Quant={quant_signal} "
+                f"→ 완료봉 {EARLY_REVERSAL_CONFIRM_COUNT}회 확인"
+            )
 
         if not same_st:
             log_to_file(f"🧹 [EARLY REVERSAL 후보 해제] {market_mode} {signal} | ST={st_signal} 반대")
