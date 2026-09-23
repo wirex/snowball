@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.22"
+VERSION = "9.23.23"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8552,7 +8552,7 @@ def send_premarket_bias(market, stage="OPEN"):
         name = "SOXL"
 
         if str(stage).upper() == "MANUAL":
-            when = "수동 /ai(/ge,/gem) · 미장 장전만"
+            when = "수동 /ai(/ge) · 미장 장전만"
         else:
             when = "뉴욕 09:30 직전 (섬머타임이면 한국 22:30)"
 
@@ -9919,8 +9919,8 @@ def handle_telegram_command(text, chat_id):
             "• /sell inv 가격 : 인버스 지정가 매도\\n"
             "• /se lev 가격 : 지정가 매도 / 같은 종목 재입력 시 기존 대기주문 교체\\n"
             "• /se inv 가격 : 지정가 매도 / 같은 종목 재입력 시 기존 대기주문 교체\\n"
-            "• /exit : 신규 매수만 중지 / 기존 포지션 매도·손절은 계속\\n"
-            "• /exit = /퇴장 = /마감\\n"
+            "• /exit 또는 /ex : 신규 매수만 중지 / 기존 포지션 매도·손절은 계속\\n"
+            "• /exit = /ex = /퇴장 = /마감\\n"
             "\\n"
             "🔄 포지션 전환\\n"
             "• /sw : 현재 보유 포지션을 반대 방향으로 전환\\n"
@@ -9975,7 +9975,7 @@ def handle_telegram_command(text, chat_id):
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
-    elif cmd in ["/ai","/ge","/gem", "/gemini"]:
+    elif cmd in ["/ai","/ge"]:
         # /ai는 장전 리포트가 아니라 장중 AI BRAIN 수동 재평가다.
         arg = parts[1].lower() if len(parts) >= 2 else ""
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -10224,7 +10224,7 @@ def handle_telegram_command(text, chat_id):
         else:
             send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
 
-    elif cmd in ["/exit", "/퇴장", "/마감"]:
+    elif cmd in ["/exit", "/ex", "/퇴장", "/마감"]:
         # /exit = 기존 /stop2 동작으로 통일:
         # 신규 매수만 중지하고, 기존 보유 포지션의 익절/손절/스케줄 매도는 계속한다.
         BUY_DISABLED = True
