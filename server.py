@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.43"
+VERSION = "9.23.44"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -240,7 +240,7 @@ LIVE_CONFIG = {
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
-    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
+    # USA 횡보/휩소 필터: 추세가 없는 좁은 박스에서 ST 전환과 EARLY REVERSAL을 잠시 무시한다.\n    # KOR에는 적용하지 않으며, 기존 6회 분할매수 로직과 무관한 신호 전환부 전용 필터다.\n    "USA_SIDEWAYS_FILTER_ENABLED": True,\n    "USA_SIDEWAYS_LOOKBACK": 15,\n    "USA_SIDEWAYS_MAX_RANGE_PCT": 1.50,\n    "USA_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,\n    "USA_SIDEWAYS_MAX_EFFICIENCY": 0.35,\n    "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,\n    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
@@ -375,6 +375,86 @@ def get_effective_early_reversal_confirm_count(mode=None):
         key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
         return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
     return max(2, int(EARLY_REVERSAL_CONFIRM_COUNT or 2))
+
+
+def _calculate_usa_sideways_filter(df, st_line=None):
+    """
+    USA 횡보/휩소 필터.
+    - 최근 N개 완료봉의 가격 범위가 좁고
+    - 순방향 이동이 작으며
+    - 이동 효율(Efficiency Ratio)이 낮고
+    - Supertrend 기울기도 크지 않을 때 횡보로 판정한다.
+    이 상태에서는 BULLISH/BEARISH 전환과 EARLY REVERSAL을 확정하지 않는다.
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("USA_SIDEWAYS_FILTER_ENABLED", True)):
+            return {"active": False, "reason": "OFF"}
+
+        work = drop_forming_bar(df.copy()) if df is not None else None
+        if work is None or work.empty:
+            return {"active": False, "reason": "DATA"}
+
+        price_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+        if not price_col:
+            return {"active": False, "reason": "PRICE"}
+
+        closes = pd.to_numeric(work[price_col], errors="coerce").dropna()
+        lookback = max(8, int(LIVE_CONFIG.get("USA_SIDEWAYS_LOOKBACK", 15) or 15))
+        if len(closes) < lookback + 2:
+            return {"active": False, "reason": f"DATA<{lookback+2}"}
+
+        s = closes.tail(lookback)
+        first = float(s.iloc[0])
+        last = float(s.iloc[-1])
+        if first <= 0 or last <= 0:
+            return {"active": False, "reason": "PRICE"}
+
+        range_pct = (float(s.max()) - float(s.min())) / last * 100.0
+        net_move_pct = abs(last / first - 1.0) * 100.0
+
+        step_pct = s.pct_change().dropna().abs()
+        path_pct = float(step_pct.sum())
+        efficiency = (net_move_pct / path_pct) if path_pct > 0 else 0.0
+
+        st_slope_pct = 0.0
+        if st_line is not None:
+            try:
+                st_valid = pd.to_numeric(st_line, errors="coerce").dropna()
+                slope_n = min(5, len(st_valid) - 1)
+                if slope_n >= 2:
+                    st_first = float(st_valid.iloc[-1 - slope_n])
+                    st_last = float(st_valid.iloc[-1])
+                    if st_first != 0:
+                        st_slope_pct = abs(st_last / st_first - 1.0) * 100.0
+            except Exception:
+                st_slope_pct = 0.0
+
+        max_range = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_RANGE_PCT", 1.50) or 1.50))
+        max_net = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_NET_MOVE_PCT", 0.60) or 0.60))
+        max_eff = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_EFFICIENCY", 0.35) or 0.35))
+        max_st_slope = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_ST_SLOPE_PCT", 0.20) or 0.20))
+
+        active = (
+            range_pct <= max_range
+            and net_move_pct <= max_net
+            and efficiency <= max_eff
+            and st_slope_pct <= max_st_slope
+        )
+
+        return {
+            "active": bool(active),
+            "range_pct": range_pct,
+            "net_move_pct": net_move_pct,
+            "efficiency": efficiency,
+            "st_slope_pct": st_slope_pct,
+            "reason": (
+                f"range={range_pct:.2f}% net={net_move_pct:.2f}% "
+                f"ER={efficiency:.2f} STslope={st_slope_pct:.2f}%"
+            ),
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [USA SIDEWAYS] 계산 오류: {type(e).__name__}: {e}")
+        return {"active": False, "reason": "ERROR"}
 
 
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
@@ -4492,7 +4572,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
     st_gap = c_now - st_val
     change_1bar = ((c_now - c_prev) / c_prev) * 100.0 if c_prev else 0.0
-
+\n    # 9.23.44: 횡보/휩소 필터. KOR에는 적용하지 않는다.\n    sideways_ctx = _calculate_usa_sideways_filter(work, st_line=st_line)\n    usa_sideways = bool(sideways_ctx.get("active", False))\n    LIVE_CONFIG["USA_SIDEWAYS_FILTER_ACTIVE"] = usa_sideways\n    LIVE_CONFIG["USA_SIDEWAYS_FILTER_REASON"] = str(sideways_ctx.get("reason", ""))\n
     # RSI2 보조엔진: 같은 완료봉 데이터로 계산한다.
     rsi2 = _rsi_wilder(valid.reset_index(drop=True), 2)
     rsi_now = float(rsi2.iloc[-1]) if len(rsi2) and pd.notna(rsi2.iloc[-1]) else np.nan
@@ -4515,6 +4595,15 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         state = "NEUTRAL"
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
+
+    # 9.23.44: 횡보구간에서는 방향 전환을 잠시 보류한다.
+    # 현재 방향은 유지하고 후보/카운트도 리셋하여 횡보 중 반복 전환을 막는다.
+    if usa_sideways:
+        raw_direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+        LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
+        LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+
     confirm_bars = max(2, int(LIVE_CONFIG.get("USA_SUPER_TREND_CONFIRM", 2) or 2))
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
@@ -4567,7 +4656,13 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
     LIVE_CONFIG["USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
 
-    if raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
+    if usa_sideways:
+        reason = (
+            f"⏸️ [USA 횡보구간 필터] 방향 유지 | {sideways_ctx.get('reason', '')} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f} "
+            f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}"
+        )
+    elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
         reason = (
             f"USA ST 전환 후보 {candidate_count}/{confirm_bars}봉 "
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
@@ -11100,6 +11195,12 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
     - 빠른 후보 감지 후 완료봉으로 확정하여 속도와 오탐을 균형화한다.
     """
     try:
+        # 9.23.44: USA 횡보구간에서는 EARLY REVERSAL도 잠시 중지한다.
+        # Supertrend 필터를 우회하여 다시 휩소를 만드는 것을 방지한다.
+        if str(mode or CURRENT_MODE or "").upper() == "USA" and bool(
+            LIVE_CONFIG.get("USA_SIDEWAYS_FILTER_ACTIVE", False)
+        ):
+            return None, ""
         if df is None or len(df) < 12:
             return None, ""
         work=drop_forming_bar(df)
