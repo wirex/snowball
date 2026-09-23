@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.15"
+VERSION = "9.23.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -118,6 +118,9 @@ STOP_LOSS_COOLDOWN_DICT = {}
 
 # 수동 매수 보호 종목
 MANUAL_PROTECTED_TICKERS = set()
+
+# 수동 지정가 매도 정정용 미체결 주문
+MANUAL_PENDING_SELL_ORDERS = {}
 
 # 기타
 LAST_ORDER_TIMESTAMP = 0.0
@@ -9874,6 +9877,43 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
         return False
 
 
+def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
+    """수동 지정가 매도 미체결 주문을 취소한다. 정정 주문 전에 기존 주문을 제거한다."""
+    ticker = str(ticker or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    pending = MANUAL_PENDING_SELL_ORDERS.get(ticker)
+    if not pending:
+        return True
+    order_no = str(pending.get("order_no") or "").strip()
+    order_orgno = str(pending.get("order_orgno") or "").strip()
+    if not order_no:
+        MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
+        return True
+    try:
+        if mode == "USA":
+            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order-rvsecncl"
+            tr_id = "TTTT1004U"
+            exchange = "AMEX" if ticker in (USA_LEV, USA_INV) else "NASD"
+            data = {"CANO": CONFIG.get("CANO"), "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"), "OVRS_EXCG_CD": exchange, "PDNO": ticker, "ORGN_ODNO": order_no, "RVSE_CNCL_DVSN_CD": "02", "ORD_QTY": "0", "OVRS_ORD_UNPR": "0", "ORD_SVR_DVSN_CD": "0"}
+        else:
+            url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-rvsecncl"
+            tr_id = "TTTC0803U"
+            data = {"CANO": CONFIG.get("CANO"), "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"), "KRX_FWDG_ORD_ORGNO": order_orgno or "", "ORGN_ODNO": order_no, "ORD_DVSN": "00", "RVSE_CNCL_DVSN_CD": "02", "ORD_QTY": "0", "ORD_UNPR": "0", "QTY_ALL_ORD_YN": "Y"}
+        res = kis_request("POST", url, headers=build_headers(tr_id), json=data, timeout=10).json()
+        if str(res.get("rt_cd")) == "0":
+            log_to_file(f"🔄 [MANUAL SELL REPLACE] 기존 주문 취소 성공 | {mode} {ticker} ODNO={order_no}")
+            MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
+            return True
+        msg = str(res.get("msg1") or res.get("msg_cd") or "취소 실패")
+        log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 실패 | {mode} {ticker} ODNO={order_no} | {msg}")
+        send_telegram_message(f"⚠️ [{ticker}] 기존 지정가 매도 주문 취소 실패\\n• 기존 주문번호: {order_no}\\n• 사유: {msg}")
+        return False
+    except Exception as e:
+        log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 예외 | {mode} {ticker}: {type(e).__name__}: {e}")
+        send_telegram_message(f"⚠️ [{ticker}] 기존 지정가 매도 주문 취소 중 오류: {e}")
+        return False
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -10165,64 +10205,6 @@ def handle_telegram_command(text, chat_id):
         # 잔여 예수금 범위 내 최대수량을 계산하고 주문한다.
         if len(parts) == 2:
             symbol_arg = parts[1].lower()
-            if symbol_arg in ("lev", "leverage", "레버리지"):
-                ticker = target_lev
-                label = "레버리지"
-            elif symbol_arg in ("inv", "inverse", "인버스"):
-                ticker = target_inv
-                label = "인버스"
-            else:
-                send_telegram_message(
-                    "❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\n"
-                    "예) /bu inv"
-                )
-                return
-
-            log_to_file(
-                f"🎯 [TELEGRAM BUY] 가격 생략 → 최우선 ASK 즉시매수 경로 "
-                f"{ticker} ({mode})"
-            )
-            send_telegram_message(
-                f"🛒 [{ticker}] {label} 즉시 매수\n"
-                f"• 가격: 현재 최우선 매도호가(ASK)\n"
-                f"• 수량: 잔여 예수금 기준 최대\n"
-                f"• /bu {symbol_arg} = 가격 없이 즉시 주문"
-            )
-
-            reserve_cash = (
-                float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0)
-                if mode == "USA"
-                else float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0)
-            )
-            res = execute_buy(
-                ticker,
-                mode=mode,
-                reserve_cash=reserve_cash,
-                is_manual=True,
-                fast=True,
-            )
-            if res:
-                MANUAL_PROTECTED_TICKERS.add(ticker)
-                send_telegram_message(
-                    f"✅ [{ticker}] 즉시 매수 주문 완료\n"
-                    f"• 최우선 ASK 기준\n"
-                    f"🛡️ 자동 손절 보호 적용"
-                )
-            else:
-                send_telegram_message(f"❌ [{ticker}] 즉시 매수 주문 실패")
-            return
-
-        if len(parts) != 3:
-            send_telegram_message(
-                "❌ 사용법:\n"
-                "/buy [lev/inv]              ← 현재 최우선 ASK로 즉시 매수\n"
-                "/buy [lev/inv] [가격]       ← 지정가 매수\n"
-                "예) /bu inv\n"
-                "예) /bu lev 12000"
-            )
-            return
-
-        symbol_arg = parts[1].lower()
         if symbol_arg in ("lev", "leverage", "레버리지"):
             ticker = target_lev
             label = "레버리지"
@@ -10230,8 +10212,13 @@ def handle_telegram_command(text, chat_id):
             ticker = target_inv
             label = "인버스"
         else:
-            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\n예) /buy lev 12000")
+            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\\n예) /sell lev 12500")
             return
+
+        # 같은 종목의 미체결 수동 지정가 주문이 있으면 먼저 취소하여 가격을 정정한다.
+        if ticker in MANUAL_PENDING_SELL_ORDERS:
+            if not _cancel_pending_manual_sell(ticker, mode):
+                return
 
         try:
             limit_price = float(str(parts[2]).replace(",", "").strip())
@@ -10323,76 +10310,6 @@ def handle_telegram_command(text, chat_id):
                     price = fetch_current_price(ticker, mode=mode)
                     order_price = price if mode == "USA" else None
                     res = execute_order(
-                        ticker,
-                        "SELL",
-                        sell_qty,
-                        order_price=order_price,
-                        is_manual=True,
-                        mode=mode,
-                    )
-                    send_telegram_message(
-                        f"💰 [{ticker}] {sell_qty}주 매도: {'✅ 성공' if res else '❌ 실패'}"
-                    )
-            return
-
-        # 신규 수동 지정가 매도 문법:
-        # /sell lev [가격]
-        # /sell inv [가격]
-        # 수량은 보유수량 전량으로 처리한다.
-        if len(parts) != 3:
-            send_telegram_message(
-                "❌ 사용법: /sell [lev/inv] [가격]\n"
-                "예) /sell lev 12500\n"
-                "예) /sell inv 34500\n"
-                "※ 지정가 주문이며 시장가 주문이 아닙니다."
-            )
-            return
-
-        symbol_arg = parts[1].lower()
-        if symbol_arg in ("lev", "leverage", "레버리지"):
-            ticker = target_lev
-            label = "레버리지"
-        elif symbol_arg in ("inv", "inverse", "인버스"):
-            ticker = target_inv
-            label = "인버스"
-        else:
-            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\n예) /sell lev 12500")
-            return
-
-        try:
-            limit_price = float(str(parts[2]).replace(",", "").strip())
-        except (TypeError, ValueError):
-            send_telegram_message(f"❌ 지정가가 올바르지 않습니다: {parts[2]}")
-            return
-
-        if limit_price <= 0:
-            send_telegram_message("❌ 지정가는 0보다 커야 합니다.")
-            return
-
-        if mode == "KOR":
-            limit_price = int(round(limit_price))
-        else:
-            limit_price = round(limit_price, 2)
-
-        holding_qty = float(holdings.get(ticker, {}).get("qty", 0) or 0)
-        if holding_qty <= 0:
-            send_telegram_message(f"⚠️ [{ticker}] 보유 중인 잔고가 없습니다.")
-            return
-
-        sell_qty = int(holding_qty) if mode == "KOR" else int(holding_qty)
-        if sell_qty <= 0:
-            send_telegram_message(f"⚠️ [{ticker}] 매도 가능한 보유수량이 없습니다.")
-            return
-
-        price_text = f"₩{limit_price:,.0f}" if mode == "KOR" else f"${limit_price:,.2f}"
-        send_telegram_message(
-            f"💰 [{ticker}] {label} 지정가 매도 주문\n"
-            f"• 가격: {price_text}\n"
-            f"• 수량: {sell_qty}주\n"
-            f"• 시장가 아님 / 보유수량 전량"
-        )
-
-        res = execute_order(
             ticker,
             "SELL",
             sell_qty,
@@ -10401,10 +10318,30 @@ def handle_telegram_command(text, chat_id):
             mode=mode,
         )
 
-        send_telegram_message(
-            f"{'✅' if res else '❌'} [{ticker}] 지정가 매도 주문 {'성공' if res else '실패'}\n"
-            f"• {price_text} × {sell_qty}주"
-        )
+        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        order_status = str(order_result.get("status") or "").upper()
+        if order_status == "PENDING" and order_result.get("order_no"):
+            MANUAL_PENDING_SELL_ORDERS[ticker] = {
+                "order_no": str(order_result.get("order_no") or ""),
+                "order_orgno": str(order_result.get("order_orgno") or ""),
+                "mode": mode,
+                "qty": sell_qty,
+                "price": float(limit_price),
+                "ts": time.time(),
+            }
+            send_telegram_message(
+                f"✅ [{ticker}] 지정가 매도 주문 접수됨 (미체결 대기)\\n"
+                f"• {price_text} × {sell_qty}주\\n"
+                f"• 주문번호: {order_result.get('order_no')}\\n"
+                f"💡 다시 /se {parts[1]} 새가격 을 입력하면 기존 주문을 취소하고 가격을 정정합니다."
+            )
+        else:
+            MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
+            send_telegram_message(
+                f"{'✅' if res else '❌'} [{ticker}] 지정가 매도 주문 {'성공' if res else '실패'}\\n"
+                f"• {price_text} × {sell_qty}주"
+            )
+
 
     # --------------------------------------------------------------------------
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
