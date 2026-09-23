@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.23"
+VERSION = "9.23.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8552,7 +8552,7 @@ def send_premarket_bias(market, stage="OPEN"):
         name = "SOXL"
 
         if str(stage).upper() == "MANUAL":
-            when = "수동 /ai(/ge) · 미장 장전만"
+            when = "수동 /ai · 미장 장전만"
         else:
             when = "뉴욕 09:30 직전 (섬머타임이면 한국 22:30)"
 
@@ -9975,7 +9975,7 @@ def handle_telegram_command(text, chat_id):
         except Exception as e:
             send_telegram_message(f"❌ 구글 시트 동기화 실패:\n<code>{e}</code>")
 
-    elif cmd in ["/ai","/ge"]:
+    elif cmd in ["/ai"]:
         # /ai는 장전 리포트가 아니라 장중 AI BRAIN 수동 재평가다.
         arg = parts[1].lower() if len(parts) >= 2 else ""
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
