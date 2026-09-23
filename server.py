@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.33"
+VERSION = "9.23.34"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9899,12 +9899,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
                 f"| ODNO={order_result.get('order_no')} | 최대 30초"
             )
             send_telegram_message(
-                f"⏳ [{source}] {ticker} 매도 주문 접수됨
-"
-                f"• 주문번호: {order_result.get('order_no')}
-"
-                f"• 기존 주문을 유지하며 최대 30초 체결 확인 중
-"
+                f"⏳ [{source}] {ticker} 매도 주문 접수됨\\n"
+                f"• 주문번호: {order_result.get('order_no')}\\n"
+                f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\\n"
                 f"• 체결 전에는 {buy_ticker} 매수를 하지 않습니다."
             )
             sold_ok = wait_until_sold(
