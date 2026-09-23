@@ -8818,6 +8818,38 @@ def send_premarket_bias(market, stage="OPEN"):
         available_weight = 0.0
 
         for symbol, weight in weights.items():
+            # SOXL 기초지수 상위 10종목은 실제 지수 비중으로 종합한다.
+            if symbol == "SOXX_COMPONENTS":
+                component_score = 0.0
+                component_weight_available = 0.0
+
+                for component_symbol, index_weight in SOXL_INDEX_TOP10_WEIGHTS.items():
+                    item = soxx_component_data.get(component_symbol)
+                    if not item:
+                        continue
+
+                    pct = item.get("pct")
+                    if pct is None:
+                        continue
+
+                    pct = float(pct)
+
+                    if pct >= 0.20:
+                        component_direction = min(pct / 0.50, 1.0)
+                    elif pct <= -0.20:
+                        component_direction = max(pct / 0.50, -1.0)
+                    else:
+                        component_direction = (pct / 0.20) * 0.25
+
+                    component_score += component_direction * index_weight
+                    component_weight_available += index_weight
+
+                if component_weight_available > 0:
+                    component_score /= component_weight_available
+                    weighted_score += component_score * weight
+                    available_weight += weight
+                continue
+
             item = usa_data.get(symbol)
             if not item:
                 continue
