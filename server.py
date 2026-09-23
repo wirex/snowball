@@ -211,7 +211,7 @@ LIVE_CONFIG = {
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
-    "OPEN_QUIET_MINUTES": 10,          # 미장 장초반 자동매매 금지(분) / 국장 미사용
+    "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
     "EARLY_REVERSAL_MIN_MOVE_PCT": 0.30,  # 초기 반등/반락 최소 폭 (%)
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
     "EARLY_BEARISH_ENABLED": True,
@@ -472,10 +472,11 @@ def is_session_open_quiet(mode=None) -> bool:
     #       KOR Supertrend는 시간 가드 없이 완료봉 확인만 사용한다.
     if mode == "KOR":
         return False
+    # USA도 장초반 관망을 사용하지 않는다.
+    # 프리마켓에서 이미 자동매매가 가능하므로 정규장 09:30 ET 전환 시에도
+    # 동일한 Quant/Supertrend 실행 흐름을 그대로 이어간다.
     if mode == "USA":
-        now = datetime.now(ZoneInfo("America/New_York"))
-        start = now.replace(hour=9, minute=30, second=0, microsecond=0)
-        return start <= now < start + timedelta(minutes=minutes)
+        return False
     return False
 
 
