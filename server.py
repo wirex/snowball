@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.04"
+VERSION = "9.24.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4420,7 +4420,7 @@ def resolve_supertrend_multiplier(df: pd.DataFrame, period: int = 10) -> tuple:
     return chosen, ratio
 
 
-def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float = 3.0):
+def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float = 3.0, initial_trend: int | None = None):
     """
     OHLC Supertrend
     True Range = max(H-L, |H-prevC|, |L-prevC|)
@@ -4472,7 +4472,13 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
     if start >= n:
         return None, None
 
-    trend.iloc[start] = 1 if c.iloc[start] >= hl2.iloc[start] else -1
+    # 9.24.05: 첫 계산봉의 close/hl2 하나만으로 방향을 초기화하지 않는다.
+    # 호출부가 이미 확정된 방향을 전달하면 그 방향을 초기 시드로 사용한다.
+    # NEUTRAL일 때만 기존 close/hl2 기준으로 초기 방향을 결정한다.
+    if initial_trend in (1, -1):
+        trend.iloc[start] = int(initial_trend)
+    else:
+        trend.iloc[start] = 1 if c.iloc[start] >= hl2.iloc[start] else -1
     st.iloc[start] = basic_lb.iloc[start] if trend.iloc[start] == 1 else basic_ub.iloc[start]
     final_ub.iloc[start] = basic_ub.iloc[start]
     final_lb.iloc[start] = basic_lb.iloc[start]
@@ -4572,7 +4578,20 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             "REASON": f"⚠️ USA Supertrend 완료봉 부족 ({len(valid)}/{period + 2})",
         }
 
-    st_line, trend = calculate_supertrend(work, period=period, multiplier=multiplier)
+    # 9.24.05: 이미 확정된 방향을 Supertrend 초기 시드로 사용한다.
+    # period+2 봉이 처음 확보된 시점의 close/hl2 하나만으로
+    # BULLISH 전환이 발생하는 문제를 방지한다.
+    state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
+    if state not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        state = "NEUTRAL"
+    initial_trend = 1 if state == "BULLISH" else -1 if state == "BEARISH" else None
+
+    st_line, trend = calculate_supertrend(
+        work,
+        period=period,
+        multiplier=multiplier,
+        initial_trend=initial_trend,
+    )
     if st_line is None or trend is None:
         return {
             "MARKET_STATE": "SUPERTREND",
@@ -4680,7 +4699,9 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
 
-    confirm_bars = max(2, int(LIVE_CONFIG.get("USA_SUPER_TREND_CONFIRM", 2) or 2))
+    # 9.24.05: USA 프리마켓/정규장별 확인횟수 설정을 실제 적용한다.
+    # PREMARKET=3봉, REGULAR=2봉.
+    confirm_bars = get_effective_signal_confirm_count("USA")
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
     current_bar_key = None
