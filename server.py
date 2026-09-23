@@ -8318,12 +8318,7 @@ def send_premarket_bias(market, stage="OPEN"):
         # 현재 SOXX 상위 핵심 종목: NVDA, MU, AMD, AVGO, INTC,
         # AMAT, TSM, MRVL, KLAC, LRCX.
         soxx_component_data = {}
-        soxx_component_symbols = [
-            ("NVDA", "NVIDIA"), ("MU", "Micron"), ("AMD", "AMD"),
-            ("AVGO", "Broadcom"), ("INTC", "Intel"),
-            ("AMAT", "Applied Materials"), ("TSM", "TSMC"),
-            ("MRVL", "Marvell"), ("KLAC", "KLA"), ("LRCX", "Lam Research"),
-        ]
+        soxx_component_symbols = SOXX_TOP10_COMPONENTS
 
         for symbol, label in soxx_component_symbols:
             price, ref, pct, ts = fetch_yahoo_last_change(
@@ -8735,15 +8730,12 @@ def send_premarket_bias(market, stage="OPEN"):
             weights = {
                 "SOXL": 0.22,
                 "SOXX": 0.18,
-                "NVDA": 0.16,
-                "MU": 0.16,
+                "SOXX_COMPONENTS": 0.35,
                 "QQQ": 0.10,
                 "NQ=F": 0.06,
                 "SKHY": 0.03,
                 "VIXY": 0.03,
                 "SMH": 0.02,
-                "AVGO": 0.02,
-                "TSM": 0.01,
                 "TLT": 0.01,
             }
         else:
@@ -8799,14 +8791,12 @@ def send_premarket_bias(market, stage="OPEN"):
             weights = {
                 "NQ=F": 0.30,
                 "SOXX": 0.14,
-                "NVDA": 0.12,
-                "MU": 0.12,
+                "SOXX_COMPONENTS": 0.26,
                 "SOXL": 0.10,
                 "QQQ": 0.08,
                 "SKHY": 0.04,
                 "VIXY": 0.04,
                 "SMH": 0.03,
-                "AVGO": 0.02,
                 "CL=F": 0.01,
             }
 
