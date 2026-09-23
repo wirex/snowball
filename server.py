@@ -9884,14 +9884,14 @@ def handle_telegram_command(text, chat_id):
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
 
-    if cmd in ["/help", "/도움말"]:
+    if cmd in ["/help"]:
         msg = (
             "🤖 WaveEngine 텔레그램 명령어 전체 안내\n\n"
             "📊 상태/설정\n"
-            "• /help 또는 /도움말 : 전체 명령어 안내\n"
-            "• /status 또는 /st 또는 /상태 : 시스템 상태/잔고/포지션 조회\n"
-            "• /sync 또는 /싱크 : 구글 시트 설정 즉시 동기화\n"
-            "• /reset 또는 /리셋 : 당일 셧다운/손절횟수/보호상태 초기화\n"
+            "• /help : 전체 명령어 안내\n"
+            "• /status 또는 /st : 시스템 상태/잔고/포지션 조회\n"
+            "• /sync : 구글 시트 설정 즉시 동기화\n"
+            "• /reset : 당일 셧다운/손절횟수/보호상태 초기화\n"
             "\n"
             "⚙️ 자동매매 제어\n"
             "• /auto : 현재 자동매매 상태 조회\n"
@@ -9920,7 +9920,7 @@ def handle_telegram_command(text, chat_id):
             "• /se lev 가격 : 지정가 매도 / 같은 종목 재입력 시 기존 대기주문 교체\n"
             "• /se inv 가격 : 지정가 매도 / 같은 종목 재입력 시 기존 대기주문 교체\n"
             "• /exit 또는 /ex : 신규 매수만 중지 / 기존 포지션 매도·손절은 계속\n"
-            "• /exit = /ex = /퇴장 = /마감\n"
+            "• /exit = /ex\n"
             "\n"
             "🔄 포지션 전환\n"
             "• /sw : 현재 보유 포지션을 반대 방향으로 전환\n"
@@ -9941,7 +9941,7 @@ def handle_telegram_command(text, chat_id):
         )
         send_telegram_message(msg)
 
-    elif cmd in ["/re","/reset", "/리셋"]:
+    elif cmd in ["/re","/reset"]:
         reset_daily_variables()
         BUY_DISABLED = False
         STOP_LOSS_COOLDOWN_UNTIL = 0
@@ -9967,7 +9967,7 @@ def handle_telegram_command(text, chat_id):
             "• 손절 쿨다운·보호종목: 초기화"
         )
 
-    elif cmd in ["/sy","/sync", "/싱크", "/sheet"]:
+    elif cmd in ["/sy","/sync", "/sheet"]:
         send_telegram_message("🔄 구글 시트 설정 동기화를 시작합니다...")
         try:
             sync_sheet_settings()
@@ -9998,7 +9998,7 @@ def handle_telegram_command(text, chat_id):
         )
         run_manual_ai_brain(market, chat_id=chat_id)
 
-    elif cmd in ["/auto", "/at", "/자동"]:
+    elif cmd in ["/auto", "/at"]:
         # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
         global OBSERVATION_MODE
         arg = parts[1].lower() if len(parts) >= 2 else ""
@@ -10028,7 +10028,7 @@ def handle_telegram_command(text, chat_id):
                 "• 변경: /auto on 또는 /auto off"
             )
 
-    elif cmd in ["/st","/status", "/상태"]:
+    elif cmd in ["/st","/status"]:
         k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(mode="ALL", force=True)
 
         def _fmt_holdings(holdings, currency_prefix=""):
@@ -10109,12 +10109,12 @@ def handle_telegram_command(text, chat_id):
                 display_m = resolved_m if resolved_m in ("KOR", "USA", "NONE") else "NONE"
             send_telegram_message(f"ℹ️ 현재 실행 모드: {CURRENT_MODE}\n• 실제 적용 시장: {display_m}")
 
-    elif cmd in ["/stop", "/중지"]:
+    elif cmd in ["/stop"]:
         IS_ENGINE_RUNNING = False
         log_to_file("⛔ [ENGINE] 텔레그램 명령으로 자동 매매 엔진 일시 정지")
         send_telegram_message("⛔ 자동 매매 엔진이 일시 정지되었습니다. (매수/매도 전체 중지)")
 
-    elif cmd in ["/start", "/시작"]:
+    elif cmd in ["/start"]:
         IS_ENGINE_RUNNING = True
         BUY_DISABLED = False
         TRADING_SHUTDOWN_TODAY = False
@@ -10224,7 +10224,7 @@ def handle_telegram_command(text, chat_id):
         else:
             send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
 
-    elif cmd in ["/exit", "/ex", "/퇴장", "/마감"]:
+    elif cmd in ["/exit", "/ex"]:
         # /exit = 기존 /stop2 동작으로 통일:
         # 신규 매수만 중지하고, 기존 보유 포지션의 익절/손절/스케줄 매도는 계속한다.
         BUY_DISABLED = True
@@ -10290,7 +10290,7 @@ def handle_telegram_command(text, chat_id):
     # --------------------------------------------------------------------------
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
     # --------------------------------------------------------------------------
-    elif cmd in ["/sw", "/switch", "/swich", "/스위칭"]:
+    elif cmd in ["/sw", "/switch", "/swich"]:
         _, _, holdings = account_balance(mode=mode, force=True)
         holdings = holdings or {}
         lev_qty = float((holdings.get(target_lev) or {}).get("qty", 0) or 0)
@@ -10332,7 +10332,7 @@ def handle_telegram_command(text, chat_id):
         if cmd.startswith("/"):
             send_telegram_message(
                 f"❌ 알 수 없는 명령어입니다: <code>{cmd}</code>\n\n"
-                f"💡 사용 가능한 명령어를 확인하려면 /help 또는 /도움말을 입력하세요."
+                f"💡 사용 가능한 명령어를 확인하려면 /help을 입력하세요."
             )
 
 
