@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.02"
+VERSION = "9.24.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -240,7 +240,14 @@ LIVE_CONFIG = {
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
-    # USA 횡보/휩소 필터: 추세가 없는 좁은 박스에서 ST 전환과 EARLY REVERSAL을 잠시 무시한다.\n    # KOR에는 적용하지 않으며, 기존 6회 분할매수 로직과 무관한 신호 전환부 전용 필터다.\n    "USA_SIDEWAYS_FILTER_ENABLED": True,\n    "USA_SIDEWAYS_LOOKBACK": 15,\n    "USA_SIDEWAYS_MAX_RANGE_PCT": 1.50,\n    "USA_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,\n    "USA_SIDEWAYS_MAX_EFFICIENCY": 0.35,\n    "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,\n    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
+    # USA 횡보/휩소 필터: 추세가 없는 좁은 박스에서 ST 전환과 EARLY REVERSAL을 잠시 무시한다.
+    # KOR에는 적용하지 않으며, 기존 6회 분할매수 로직과 무관한 신호 전환부 전용 필터다.
+    "USA_SIDEWAYS_FILTER_ENABLED": True,
+    "USA_SIDEWAYS_LOOKBACK": 15,
+    "USA_SIDEWAYS_MAX_RANGE_PCT": 1.50,
+    "USA_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,
+    "USA_SIDEWAYS_MAX_EFFICIENCY": 0.35,
+    "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,\n    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
