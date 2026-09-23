@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.11"
+VERSION = "9.23.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -177,7 +177,7 @@ LIVE_CONFIG = {
     "LAST_ORDER_RESULT": None,
     "CURRENT_POSITION": "NEUTRAL",
     "CURRENT_MODE": "KOR",
-    "MARKET_TYPE": "AUTO",
+    # Telegram /mode로 지정한 수동 시장. AUTO로 해제한다.\n    "MANUAL_MODE_OVERRIDE": "",\n    "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
     "RESOLVED_ENGINE": "SUPERTREND",
@@ -1992,27 +1992,25 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: AUTO면 국장→NONE→미장정규. 시트 KOR/USA/NONE은 고정
-        if "CURRENT_MODE" in row:
-            m = str(row["CURRENT_MODE"]).strip().upper()
-            if m in ("KOR", "USA"):
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = m
-                LIVE_CONFIG["MarketType"] = m
-            elif m in ("NONE", "WAIT"):
-                # NONE이 표준 표기. WAIT는 구버전 입력 호환용으로만 허용하고 NONE으로 정규화
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = "NONE"
-                LIVE_CONFIG["MarketType"] = "NONE"
-            else:
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
-                LIVE_CONFIG["MarketType"] = "AUTO"
+        # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.\n        if "CURRENT_MODE" in row:\n            manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()\n            if manual_override in ("KOR", "USA", "NONE"):\n                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.\n                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()\n            else:\n                m = str(row["CURRENT_MODE"]).strip().upper()
+                if m in ("KOR", "USA"):
+                    LIVE_CONFIG["RAW_CURRENT_MODE"] = m
+                    LIVE_CONFIG["MarketType"] = m
+                elif m in ("NONE", "WAIT"):
+                    # NONE이 표준 표기. WAIT는 구버전 입력 호환용으로만 허용하고 NONE으로 정규화
+                    LIVE_CONFIG["RAW_CURRENT_MODE"] = "NONE"
+                    LIVE_CONFIG["MarketType"] = "NONE"
+                else:
+                    LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
+                    LIVE_CONFIG["MarketType"] = "AUTO"
 
-            active_mode = LIVE_CONFIG.get("CURRENT_MODE")
-            if active_mode == "USA":
-                LIVE_CONFIG["CURRENT_LEV"] = "SOXL"
-                LIVE_CONFIG["CURRENT_INV"] = "SOXS"
-            elif active_mode == "KOR":
-                LIVE_CONFIG["CURRENT_LEV"] = "069500"
-                LIVE_CONFIG["CURRENT_INV"] = "114800"
+                active_mode = LIVE_CONFIG.get("CURRENT_MODE")
+                if active_mode == "USA":
+                    LIVE_CONFIG["CURRENT_LEV"] = "SOXL"
+                    LIVE_CONFIG["CURRENT_INV"] = "SOXS"
+                elif active_mode == "KOR":
+                    LIVE_CONFIG["CURRENT_LEV"] = "069500"
+                    LIVE_CONFIG["CURRENT_INV"] = "114800"
 
         # MARKET_TYPE
         if "MARKET_TYPE" in row:
@@ -9407,7 +9405,7 @@ def check_market_time():
 
 def resolve_session_mode():
     """AUTO: 국장 08:50~15:30 KST → NONE → USA 프리마켓/정규장. 시트 KOR/USA/NONE은 고정."""
-    raw = str(
+    # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.\n    # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.\n    manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()\n    if manual_override in ("KOR", "USA", "NONE"):\n        return manual_override, manual_override\n\n    raw = str(
         LIVE_CONFIG.get("RAW_CURRENT_MODE")
         or LIVE_CONFIG.get("MarketType")
         or "AUTO"
@@ -10041,6 +10039,7 @@ def handle_telegram_command(text, chat_id):
             target_mode = parts[1].upper()
             if target_mode in ["KOR", "USA", "NONE", "WAIT"]:
                 target_mode = "NONE" if target_mode == "WAIT" else target_mode
+                LIVE_CONFIG["MANUAL_MODE_OVERRIDE"] = target_mode
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = target_mode
                 LIVE_CONFIG["CURRENT_MODE"] = target_mode
                 update_hybrid_market_mode()
@@ -10051,7 +10050,9 @@ def handle_telegram_command(text, chat_id):
                     f"• Target INV: {CURRENT_INV}"
                 )
             elif target_mode == "AUTO":
+                LIVE_CONFIG["MANUAL_MODE_OVERRIDE"] = ""
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
+                LIVE_CONFIG["CURRENT_MODE"] = "AUTO"
                 update_hybrid_market_mode()
                 log_to_file(f"🔄 [MODE] 사용자 명령어에 의해 매매 모드가 AUTO로 전환됨")
                 send_telegram_message(
