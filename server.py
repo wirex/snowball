@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.40"
+VERSION = "9.23.41"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -199,6 +199,7 @@ LIVE_CONFIG = {
     "DAILY_EQUITY_CURRENT": {},
     "DAILY_EQUITY_LOSS_PCT": {},
     "DAILY_EQUITY_SESSION": {},
+    "DAILY_EQUITY_BASELINE_TS": {},
     "DAILY_EQUITY_SAMPLE_INTERVAL_SEC": 30,
     "ORDER_FILL_VERIFY_TIMEOUT_SEC": 2.5,
     # 전환 매도는 KIS 주문 접수 직후 체결 반영 지연을 감안해 더 오래 확인한다.
@@ -2749,8 +2750,11 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
         session_map[mode] = session
         reason_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_REASON") or {}
         reason_map[mode] = str(reason or "SESSION")
+        baseline_ts_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_TS") or {}
+        baseline_ts_map[mode] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
         LIVE_CONFIG["DAILY_EQUITY_BASELINE"] = baseline_map
         LIVE_CONFIG["DAILY_EQUITY_BASELINE_REASON"] = reason_map
+        LIVE_CONFIG["DAILY_EQUITY_BASELINE_TS"] = baseline_ts_map
         LIVE_CONFIG["DAILY_EQUITY_SESSION"] = session_map
         current_map = LIVE_CONFIG.get("DAILY_EQUITY_CURRENT") or {}
         loss_map = LIVE_CONFIG.get("DAILY_EQUITY_LOSS_PCT") or {}
@@ -2867,15 +2871,59 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
                 if baseline_reason in ("KOR_OPEN_SESSION", "USA_OPEN_SESSION")
                 else "자동매매 시작 기준 Equity"
             )
-            msg=("🚫 [EQUITY SHUTDOWN] 당일 자동매매 중단\n"
-                 f"• 시장: {mode}\n"
-                 f"• {baseline_label}: {base_text}\n"
-                 f"• 현재 Equity: {cur_text}\n"
-                 f"• 실제 계좌 손실률: {loss:.2f}% ≥ {limit_pct:.2f}%\n"
-                 "• 기준: KIS 실제 계좌 평가금액\n• 해제: /reset")
-            log_to_all(COL_SUMM,msg)
-            try: send_telegram_message(msg)
-            except Exception: pass
+            try:
+                _, cash_now, holdings_now = account_balance(mode=mode, force=False)
+            except Exception:
+                cash_now, holdings_now = 0.0, {}
+            holdings_market_value = 0.0
+            holdings_unrealized_pnl = 0.0
+            holding_lines = []
+            for _ticker, _item in (holdings_now or {}).items():
+                try:
+                    _qty = float(_item.get("qty", 0) or 0)
+                    _avg = float(_item.get("avg_price", 0) or 0)
+                    _px = float(_item.get("current_price", 0) or 0)
+                    _mv = _qty * _px if _qty > 0 and _px > 0 else 0.0
+                    _pnl = (_px - _avg) * _qty if _qty > 0 and _avg > 0 and _px > 0 else 0.0
+                    holdings_market_value += _mv
+                    holdings_unrealized_pnl += _pnl
+                    if _qty > 0:
+                        _sign = "+" if _pnl >= 0 else ""
+                        _unit = "$" if mode == "USA" else "₩"
+                        holding_lines.append(f"  - {_ticker}: {_qty:g}주 | 현재 {_unit}{_px:,.2f} | 평가손익 {_sign}{_unit}{_pnl:,.2f}")
+                except Exception:
+                    continue
+            diff = current - baseline
+            unit = "$" if mode == "USA" else "₩"
+            fmt = ",.2f" if mode == "USA" else ",.0f"
+            diff_text = unit + format(diff, fmt)
+            cash_text = unit + format(float(cash_now or 0), fmt)
+            mv_text = unit + format(holdings_market_value, fmt)
+            pnl_text = unit + format(holdings_unrealized_pnl, fmt)
+            baseline_ts = str((LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_TS") or {}).get(mode, "") or "")
+            trade_count = int(TODAY_TRADE_COUNT or 0)
+            reason_detail = "보유종목 평가금액 변동 가능성" if holdings_now else "현금/계좌 평가금액 변동 확인 필요"
+            msg = (
+                "🚫 [EQUITY SHUTDOWN] 당일 자동매매 중단\n"
+                f"• 시장: {mode}\n"
+                f"• {baseline_label}: {base_text}\n"
+                f"• 현재 Equity: {cur_text}\n"
+                f"• Equity 변화: {diff_text}\n"
+                f"• 계좌 평가손실률: {loss:.2f}% ≥ {limit_pct:.2f}%\n"
+                f"• 현금: {cash_text} | 보유 평가액: {mv_text}\n"
+                f"• 보유종목 평가손익: {pnl_text}\n"
+                f"• 당일 매매 횟수: {trade_count}회\n"
+                f"• 기준 시각: {baseline_ts or '미기록'}\n"
+                f"• 진단: {reason_detail}\n"
+                + ("• 보유내역:\n" + "\n".join(holding_lines) + "\n" if holding_lines else "")
+                + "• 기준: KIS 실제 계좌 평가금액\n"
+                + "• 해제: /reset"
+            )
+            log_to_all(COL_SUMM, msg)
+            try:
+                send_telegram_message(msg)
+            except Exception:
+                pass
     if loss > 0:
         last_log=LIVE_CONFIG.get("_LAST_EQUITY_LOG_PCT") or {}
         if force or last_log.get(mode) is None or abs(loss-float(last_log.get(mode,0) or 0)) >= 0.10:
