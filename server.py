@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.18"
+VERSION = "9.23.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10039,10 +10039,6 @@ def handle_telegram_command(text, chat_id):
             "• /sw inv : 전량 매도 후 인버스 전환\\n"
             "• /switch lev / /switch inv : /sw와 동일\\n"
             "\\n"
-            "🛡️ 리스크/지정학\\n"
-            "• /geo : GEOPOLITICAL SHOCK 상태 조회\\n"
-            "• /geo on [사유] : 신규 자동매수 차단 / 기존 매도 허용\\n"
-            "• /geo off : GEOPOLITICAL SHOCK 해제\\n"
             "\\n"
             "🤖 AI/Gemini\\n"
             "• /ai : 현재 시간/시장에 맞는 AI 분석 실행\\n"
