@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.09"
+VERSION = "9.23.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8235,21 +8235,16 @@ def send_premarket_bias(market, stage="OPEN"):
         name = "KOSPI200"
         when = "국장 09:00 직전"
 
-        # ★ 9.23.04: 국장 장전 리포트에도 SOXX 구성종목 30종목을 포함한다.
-        # 미국 반도체 breadth 확인용이며 KOR 통계 가중치에는 직접 반영하지 않는다.
+        # ★ 9.23.10: SOXX 구성종목 표시를 핵심 10종목으로 축소한다.
+        # 장전 Telegram 리포트의 가독성을 높이고 불필요한 시세 API 호출도 줄인다.
+        # 현재 SOXX 상위 핵심 종목: NVDA, MU, AMD, AVGO, INTC,
+        # AMAT, TSM, MRVL, KLAC, LRCX.
         soxx_component_data = {}
         soxx_component_symbols = [
-            ("INTC", "Intel"), ("AMD", "AMD"), ("MU", "Micron"),
-            ("NVDA", "NVIDIA"), ("AVGO", "Broadcom"), ("MRVL", "Marvell"),
-            ("QCOM", "Qualcomm"), ("ADI", "Analog Devices"), ("KLAC", "KLA"),
-            ("TXN", "Texas Instruments"), ("AMAT", "Applied Materials"),
-            ("LRCX", "Lam Research"), ("SKHY", "SK hynix ADR"),
-            ("MPWR", "Monolithic Power"), ("TSM", "TSMC"), ("TER", "Teradyne"),
-            ("NXPI", "NXP"), ("ALAB", "Astera Labs"), ("MCHP", "Microchip"),
-            ("CRDO", "Credo"), ("ASML", "ASML"), ("ON", "ON Semiconductor"),
-            ("TSEM", "Tower Semiconductor"), ("ENTG", "Entegris"),
-            ("CBRS", "Cerebras"), ("MTSI", "MACOM"), ("ASX", "ASE Technology"),
-            ("UMC", "UMC"), ("ARM", "Arm"), ("STM", "STMicroelectronics"),
+            ("NVDA", "NVIDIA"), ("MU", "Micron"), ("AMD", "AMD"),
+            ("AVGO", "Broadcom"), ("INTC", "Intel"),
+            ("AMAT", "Applied Materials"), ("TSM", "TSMC"),
+            ("MRVL", "Marvell"), ("KLAC", "KLA"), ("LRCX", "Lam Research"),
         ]
 
         for symbol, label in soxx_component_symbols:
@@ -8645,7 +8640,7 @@ def send_premarket_bias(market, stage="OPEN"):
                 else:
                     core_lines.append(f"{label} 현재시세=데이터없음")
 
-            # ★ 9.23.03: SOXX 구성종목 전체를 NVDA와 함께 표시
+            # ★ 9.23.10: SOXX 핵심 10종목만 NVDA와 함께 표시
             core_lines.append("[SOXX 구성종목 | 현재가 / 등락률]")
             for symbol, label in soxx_component_symbols:
                 item = soxx_component_data.get(symbol)
@@ -8721,7 +8716,7 @@ def send_premarket_bias(market, stage="OPEN"):
                     else f"{label} 장전 현재=데이터없음"
                 )
 
-            # ★ 9.23.03: 장전에도 SOXX 구성종목 전체를 현재가 + 장전 등락률로 표시
+            # ★ 9.23.10: 장전에도 SOXX 핵심 10종목만 현재가 + 장전 등락률로 표시
             core_lines.append("[SOXX 구성종목 | 장전 현재가 / 등락률]")
             for symbol, label in soxx_component_symbols:
                 item = soxx_component_data.get(symbol)
