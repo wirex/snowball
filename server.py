@@ -8157,6 +8157,22 @@ def collect_premarket_snapshot(market):
         except Exception as e:
             log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA NQ window 실패: {e}")
 
+        # 9.23.31: 장전 리포트용 반도체 TOP10 snapshot
+        for symbol, label in SOXX_TOP10_COMPONENTS:
+            try:
+                price, ref, pct, ts = fetch_yahoo_last_change(
+                    symbol,
+                    reference_mode="last_rth",
+                )
+                if pct is not None:
+                    snapshot["data"][f"SEMICON_{symbol}"] = {
+                        "price": float(price) if price is not None else None,
+                        "pct": float(pct),
+                        "label": label,
+                    }
+            except Exception as e:
+                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
+
     else:
         symbols = [
             ("SOXX", "SOXX"),
