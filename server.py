@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.35"
+VERSION = "9.23.36"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9300,19 +9300,11 @@ def send_premarket_interval_report(market, snapshot=None):
         sem_trend = "데이터부족"
         sem_trend_icon = "⚪"
 
-    # SOXX를 최우선으로 하고 TOP10 방향으로 교차 확인한다.
-    if soxx_trend == "하락" and sem_trend == "하락":
-        overall_trend = "하락"
-        overall_icon = "🔴"
-    elif soxx_trend == "상승" and sem_trend == "상승":
-        overall_trend = "상승"
-        overall_icon = "🟢"
-    elif soxx_trend in ("하락", "상승") and sem_trend in ("하락", "상승"):
-        overall_trend = "혼조"
-        overall_icon = "🟡"
-    else:
-        overall_trend = soxx_trend
-        overall_icon = soxx_trend_icon
+    # SOXX 자체가 반도체 시장의 대표 ETF이므로,
+    # 장전 "반도체 추세"는 SOXX 단기 모멘텀을 기준으로 판정한다.
+    # TOP10은 반도체 추세를 구성하는 내부 확인자료로만 표시한다.
+    overall_trend = soxx_trend
+    overall_icon = soxx_trend_icon
 
     divergence = ""
     if nq_pct is not None and sem_items:
@@ -9340,7 +9332,7 @@ def send_premarket_interval_report(market, snapshot=None):
         "📡 [USA 장전 리포트]",
         f"⏰ NY {now_ny.strftime('%H:%M')} / KST {kst}",
         f"📊 장전 관찰: {progress}분 경과 / 약 {remain}분 후 정규장",
-        f"{overall_icon} [장전 추세] {overall_trend} | SOXX {soxx_trend_icon} {soxx_trend} | 반도체 {sem_trend_icon} {sem_trend}",
+        f"{overall_icon} [반도체 장전 추세] {overall_trend} | SOXX 5/15/30분 기준",
         "",
         "🎯 [SOXX / 반도체 핵심]",
     ]
@@ -9356,7 +9348,7 @@ def send_premarket_interval_report(market, snapshot=None):
         lines.append("  └ SOXX 모멘텀: " + " | ".join(soxx_parts))
 
     lines.append(
-        f"• 반도체 TOP10: {sem_up}상승 / {sem_down}하락 / {sem_flat}보합 "
+        f"• TOP10 내부 확인: {sem_up}상승 / {sem_down}하락 / {sem_flat}보합 "
         f"| 실제 지수비중 방향 {sem_weighted:+.2f} ({sem_bias})"
     )
     if sem_top_text:
