@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.01"
+VERSION = "9.24.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4572,7 +4572,13 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
     st_gap = c_now - st_val
     change_1bar = ((c_now - c_prev) / c_prev) * 100.0 if c_prev else 0.0
-\n    # 9.23.44: 횡보/휩소 필터. KOR에는 적용하지 않는다.\n    sideways_ctx = _calculate_usa_sideways_filter(work, st_line=st_line)\n    usa_sideways = bool(sideways_ctx.get("active", False))\n    LIVE_CONFIG["USA_SIDEWAYS_FILTER_ACTIVE"] = usa_sideways\n    LIVE_CONFIG["USA_SIDEWAYS_FILTER_REASON"] = str(sideways_ctx.get("reason", ""))\n
+
+    # 9.23.44: 횡보/휩소 필터. KOR에는 적용하지 않는다.
+    sideways_ctx = _calculate_usa_sideways_filter(work, st_line=st_line)
+    usa_sideways = bool(sideways_ctx.get("active", False))
+    LIVE_CONFIG["USA_SIDEWAYS_FILTER_ACTIVE"] = usa_sideways
+    LIVE_CONFIG["USA_SIDEWAYS_FILTER_REASON"] = str(sideways_ctx.get("reason", ""))
+
     # RSI2 보조엔진: 같은 완료봉 데이터로 계산한다.
     rsi2 = _rsi_wilder(valid.reset_index(drop=True), 2)
     rsi_now = float(rsi2.iloc[-1]) if len(rsi2) and pd.notna(rsi2.iloc[-1]) else np.nan
