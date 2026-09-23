@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.05"
+VERSION = "9.24.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9955,10 +9955,20 @@ def check_market_time():
             return True
 
         if usa_session == "REGULAR":
-            if "1545" <= ny_hm <= "1600":
+            # 9.24.06: 한투 미국주식 AFTER까지 연속 대응.
+            # 정규장 16:00 ET 종료 직전에 강제청산하지 않고
+            # AFTER(16:00~20:00 ET)에서도 동일한 자동매매 엔진을 계속 실행한다.
+            LIVE_CONFIG["USA_SESSION"] = usa_session
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+            return True
+
+        if usa_session == "AFTER":
+            # 9.24.06: 한투 애프터마켓 연장거래까지 활성 세션으로 처리한다.
+            # 마지막 10분은 당일 종료 전 전량청산 구간으로 사용한다.
+            if "1950" <= ny_hm <= "2000":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
-                        f"⏰ [장마감 청산] 미국 정규장 마감 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
+                        f"⏰ [장마감 청산] 미국 애프터마켓 종료 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
                     )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
@@ -10007,7 +10017,7 @@ def resolve_session_mode():
     kst_t = now_kst.strftime("%H%M")
     if kst_wd < 5 and "0850" <= kst_t < "1530":
         return "AUTO", "KOR"
-    if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR"):
+    if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
         return "AUTO", "USA"
     return "AUTO", "NONE"
 
@@ -10161,6 +10171,30 @@ def update_hybrid_market_mode():
                 log_to_file(msg)
 
         else:
+            # 9.24.06: CURRENT_MODE가 USA로 유지되는 동안에도
+            # DAY → PREMARKET → REGULAR → AFTER 세션 전환을 추적한다.
+            if target_mode == "USA":
+                usa_session = get_usa_session()
+                prev_usa_session = str(LIVE_CONFIG.get("LAST_USA_SESSION") or "").upper()
+                if usa_session != prev_usa_session:
+                    session_label = {
+                        "DAY": "USA 주간거래",
+                        "PREMARKET": "USA 프리마켓",
+                        "REGULAR": "USA 정규장",
+                        "AFTER": "USA 애프터마켓",
+                        "CLOSED": "USA 장외",
+                    }.get(usa_session, usa_session)
+                    prev_label = {
+                        "DAY": "USA 주간거래",
+                        "PREMARKET": "USA 프리마켓",
+                        "REGULAR": "USA 정규장",
+                        "AFTER": "USA 애프터마켓",
+                    }.get(prev_usa_session, prev_usa_session)
+                    msg = f"🇺🇸 [SESSION] {prev_label} → {session_label}" if prev_label else f"🇺🇸 [SESSION] {session_label} 시작"
+                    log_to_all(COL_SUMM, msg)
+                    send_telegram_message(msg)
+                    LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
+                LIVE_CONFIG["USA_SESSION"] = usa_session
             log_mode_keepalive(CURRENT_MODE, raw_mode)
 
     except Exception as e:
@@ -11726,10 +11760,8 @@ def data_thread():
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
             # usa_after 변수를 여기서 다시 명시적으로 계산한다.
-            usa_after = mode == "USA" and (
-                bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE"))
-                or str(LIVE_CONFIG.get("USA_SESSION", "")).upper().strip() in ("AFTER", "EXT")
-            )
+            # 9.24.06: DAY/PREMARKET/REGULAR/AFTER 전체 세션을 자동매매 대상으로 사용한다.
+            usa_after = mode == "USA" and bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE"))
 
             # 내부 상태 호환을 위해 AI_FINAL_DIRECTION은 유지하지만,
             # Google Sheets에는 더 이상 기록하지 않는다.
