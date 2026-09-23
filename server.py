@@ -10765,7 +10765,12 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
             state.update({"signal":signal,"bar_key":bar_key,"count":1})
             if score==5 and same_st and same_quant and strong_context:
                 state.update({"signal":None,"bar_key":None,"count":0})
-                return signal,f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} score={score}/5 | Breadth={breadth:.0%} W={weighted_direction:+.2f} NQ={nq_pct:+.2f}% if nq_pct is not None else 'NQ=NA' | ST={st_signal} | Quant={quant_signal} → 즉시확정"
+                return signal,(
+                    f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} "
+                    f"score={score}/5 | Breadth={breadth:.0%} W={weighted_direction:+.2f} "
+                    f"NQ={(f'{float(nq_pct):+.2f}%' if nq_pct is not None else 'NA')} | "
+                    f"ST={st_signal} | Quant={quant_signal} → 즉시확정"
+                )
             log_to_file(
                 f"🕯️ [EARLY REVERSAL 2.0 후보] {market_mode} {signal} | "
                 f"{move_text} {structure_text} score={score}/5 | "
