@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.30"
+VERSION = "9.23.31"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8148,7 +8148,7 @@ def collect_premarket_snapshot(market):
                 log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
 
         try:
-            nq = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30))
+            nq = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30, 60, 120))
             if nq:
                 snapshot["data"]["NQ_WINDOW"] = {
                     k: float(v) for k, v in nq.items()
@@ -9185,6 +9185,60 @@ def send_premarket_interval_report(market, snapshot=None):
 
     # USA
     nq_window, nq_parts = _window_line("NQ", (5, 15, 30, 60, 120))
+
+    # 9.23.31: NQ + 반도체 TOP10 구조를 장전 리포트에 표시한다.
+    sem_items = []
+    for symbol, label in SOXX_TOP10_COMPONENTS:
+        item = data.get(f"SEMICON_{symbol}", {}) or {}
+        pct = item.get("pct")
+        if pct is not None:
+            try:
+                sem_items.append((symbol, float(pct)))
+            except Exception:
+                pass
+
+    sem_up = sum(1 for _, pct in sem_items if pct > 0.20)
+    sem_down = sum(1 for _, pct in sem_items if pct < -0.20)
+    sem_flat = max(0, len(sem_items) - sem_up - sem_down)
+
+    weighted_sum = 0.0
+    weight_sum = 0.0
+    for symbol, index_weight in SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.items():
+        pct = next((p for s, p in sem_items if s == symbol), None)
+        if pct is None:
+            continue
+        if pct >= 0.20:
+            direction_score = min(pct / 0.50, 1.0)
+        elif pct <= -0.20:
+            direction_score = max(pct / 0.50, -1.0)
+        else:
+            direction_score = (pct / 0.20) * 0.25
+        weighted_sum += direction_score * index_weight
+        weight_sum += index_weight
+
+    sem_weighted = weighted_sum / weight_sum if weight_sum > 0 else 0.0
+    sem_bias = (
+        "상승" if sem_weighted >= 0.20 else
+        "하락" if sem_weighted <= -0.20 else
+        "혼조" if len(sem_items) >= 6 else
+        "데이터부족"
+    )
+    sem_top = sorted(sem_items, key=lambda x: abs(x[1]), reverse=True)[:3]
+    sem_top_text = " | ".join(f"{s} {p:+.2f}%" for s, p in sem_top)
+
+    nq_pct = _pct("NQ")
+    nq_price = _price("NQ")
+    qqq_now = _pct("QQQ")
+    vix_now = _pct("VIX")
+    soxl_now = _pct("SOXL")
+
+    divergence = ""
+    if nq_pct is not None and sem_items:
+        if nq_pct >= 0.30 and sem_weighted <= -0.20:
+            divergence = "⚠️ NQ↑ / 반도체↓ 괴리"
+        elif nq_pct <= -0.30 and sem_weighted >= 0.20:
+            divergence = "⚠️ NQ↓ / 반도체↑ 괴리"
+
     elapsed_minutes = 0
     if history:
         try:
@@ -9204,16 +9258,34 @@ def send_premarket_interval_report(market, snapshot=None):
         "📡 [USA 장전 리포트]",
         f"⏰ NY {now_ny.strftime('%H:%M')} / KST {kst}",
         f"📊 장전 관찰: {progress}분 경과 / 약 {remain}분 후 정규장",
+        "",
+        "🎯 [시장 구조]",
     ]
 
-    nq_pct = _pct("NQ")
-    nq_price = _price("NQ")
     if nq_pct is None:
         lines.append("• NQ 선물: N/A")
     elif nq_price is None:
-        lines.append(f"• NQ 선물: {nq_pct:+.2f}%")
+        lines.append(f"• NQ 선물: 전일 기준 {nq_pct:+.2f}%")
     else:
-        lines.append(f"• NQ 선물: {nq_pct:+.2f}% ({nq_price:.2f})")
+        lines.append(f"• NQ 선물: 전일 기준 {nq_pct:+.2f}% ({nq_price:.2f})")
+
+    lines.append(
+        f"• 반도체 TOP10: {sem_up}상승 / {sem_down}하락 / {sem_flat}보합 "
+        f"| 가중 방향 {sem_weighted:+.2f} ({sem_bias})"
+    )
+    if sem_top_text:
+        lines.append(f"  └ 변동 큰 종목: {sem_top_text}")
+    context_bits=[]
+    if qqq_now is not None:
+        context_bits.append(f"QQQ {qqq_now:+.2f}%")
+    if vix_now is not None:
+        context_bits.append(f"VIX {vix_now:+.2f}%")
+    if soxl_now is not None:
+        context_bits.append(f"SOXL {soxl_now:+.2f}%")
+    if context_bits:
+        lines.append("• 보조: " + " | ".join(context_bits))
+    if divergence:
+        lines.append(f"• {divergence}")
 
     for mins in (5, 15, 30, 60, 120):
         value = nq_window.get(f"change_{mins}m_pct")
