@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.38"
+VERSION = "9.23.39"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9104,24 +9104,108 @@ def send_premarket_bias(market, stage="OPEN"):
             f"최신 장전·애프터 세션을 우선 반영. 엔진 신호 아님"
         )
 
-    # 최종 Telegram에는 장전 관찰을 했다는 사실과 핵심 추세만 간단히 표시한다.
+    # 장전 리포트는 "현재 위치"와 "장전 진행 추세"를 분리한다.
+    # 현재 위치 = 전일 정규장 종가 대비 현재가.
+    # 진행 추세 = 장전 관찰 시작값 → 현재값 + 최근 단기 모멘텀.
     history = PREMARKET_HISTORY.get(str(market).upper(), [])
     if history:
         first = history[0].get("data", {})
         last = history[-1].get("data", {})
+
         if str(market).upper() == "USA":
             trend_labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "SOXL"]
         else:
             trend_labels = ["K200F", "SOXX", "NVDA", "MU", "SKHY", "SOXL"]
+
         trend_bits = []
         for label in trend_labels:
             a = first.get(label, {}).get("pct")
             b = last.get(label, {}).get("pct")
             if a is not None and b is not None:
                 trend_bits.append(f"{label} {float(a):+.2f}%→{float(b):+.2f}%")
+
         if trend_bits:
             observe_label = "120분" if str(market).upper() == "USA" else "60분"
-        msg += f"\n• 장전 {observe_label} 추세: " + " | ".join(trend_bits)
+            msg += f"\n• 장전 관찰 변화({observe_label}): " + " | ".join(trend_bits)
+
+        if str(market).upper() == "USA":
+            soxx_first = first.get("SOXX", {}).get("pct")
+            soxx_last = last.get("SOXX", {}).get("pct")
+            soxx_change = None
+            try:
+                if soxx_first is not None and soxx_last is not None:
+                    soxx_change = float(soxx_last) - float(soxx_first)
+            except Exception:
+                soxx_change = None
+
+            # 현재 위치와 방향을 명확히 분리한다.
+            # SOXX 현재값은 전일 정규장 종가 대비 위치,
+            # 장전 추세는 관찰 시작 이후의 변화로 판정한다.
+            if soxx_last is not None:
+                position = (
+                    "정규장 종가 대비 상승" if float(soxx_last) > 0.03
+                    else "정규장 종가 대비 하락" if float(soxx_last) < -0.03
+                    else "정규장 종가 부근"
+                )
+            else:
+                position = "현재 위치 데이터부족"
+
+            soxx_window_5 = _premarket_window_changes("USA", "SOXX", (5, 15, 30))
+            m5 = soxx_window_5.get("change_5m_pct")
+            m15 = soxx_window_5.get("change_15m_pct")
+            m30 = soxx_window_5.get("change_30m_pct")
+
+            try:
+                recent_score = sum(
+                    v * w for v, w in (
+                        (float(m5), 0.50),
+                        (float(m15), 0.30),
+                        (float(m30), 0.20),
+                    ) if v is not None
+                )
+                recent_weight = sum(
+                    w for v, w in (
+                        (m5, 0.50), (m15, 0.30), (m30, 0.20)
+                    ) if v is not None
+                )
+                recent_score = recent_score / recent_weight if recent_weight else None
+            except Exception:
+                recent_score = None
+
+            if soxx_change is not None:
+                if soxx_change <= -0.15:
+                    trend_label = "🔴 하락 추세 강화"
+                elif soxx_change >= 0.15:
+                    trend_label = "🟢 상승 추세 강화"
+                elif recent_score is not None and recent_score >= 0.03:
+                    trend_label = (
+                        "🟢 하락 후 상승 전환"
+                        if float(soxx_last or 0) < -0.03
+                        else "🟢 상승 추세"
+                    )
+                elif recent_score is not None and recent_score <= -0.03:
+                    trend_label = (
+                        "🔴 상승 후 하락 전환"
+                        if float(soxx_last or 0) > 0.03
+                        else "🔴 하락 추세"
+                    )
+                elif soxx_change > 0:
+                    trend_label = "🟡 하락 후 반등 시도" if float(soxx_last or 0) < -0.03 else "🟡 상승세 둔화"
+                elif soxx_change < 0:
+                    trend_label = "🟡 반등 후 재하락" if float(soxx_last or 0) > 0.03 else "🟡 하락세 둔화"
+                else:
+                    trend_label = "🟡 횡보"
+            else:
+                trend_label = "⚪ 추세 데이터부족"
+
+            msg += (
+                f"\n• 현재 위치(SOXX): {position} ({float(soxx_last):+.2f}%)"
+                if soxx_last is not None
+                else "\n• 현재 위치(SOXX): 데이터부족"
+            )
+            msg += f"\n• 장전 진행 추세(SOXX): {trend_label}"
+            if recent_score is not None:
+                msg += f"\n  └ 최근 모멘텀 가중값: {recent_score:+.3f}% (5/15/30분)"
 
     log_to_all(
         COL_SUMM,
