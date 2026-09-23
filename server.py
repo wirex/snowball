@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.42"
+VERSION = "9.23.43"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8455,7 +8455,7 @@ def send_premarket_bias(market, stage="OPEN"):
         for symbol, label in soxx_component_symbols:
             price, ref, pct, ts = fetch_yahoo_last_change(
                 symbol,
-                reference_mode="last_rth",
+                reference_mode="combo",
             )
             if price is None:
                 continue
@@ -8775,7 +8775,7 @@ def send_premarket_bias(market, stage="OPEN"):
         for symbol, label in soxx_component_symbols:
             price, ref, pct, ts = fetch_yahoo_last_change(
                 symbol,
-                reference_mode="last_rth",
+                reference_mode="combo",
             )
             if price is None:
                 continue
