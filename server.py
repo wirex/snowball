@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.31"
+VERSION = "9.23.32"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8109,7 +8109,7 @@ def collect_premarket_snapshot(market):
     Gemini를 호출하지 않고 외부 데이터만 저장한다. 최종판단 시점에
     누적된 이력을 한 번에 Gemini에 전달한다.
     KOR: 미국 반도체/리스크 지표 + KOSPI200 선물
-    USA: NQ 선물 + SOXX/NVDA/MU/VIX/QQQ/SOXL
+    USA: SOXX/반도체 TOP10 + SOXX 모멘텀을 핵심으로 사용하고, NQ/VIX/SOXL은 보조지표로 사용한다.
     """
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
@@ -8129,7 +8129,6 @@ def collect_premarket_snapshot(market):
             ("NVDA", "NVDA"),
             ("MU", "MU"),
             ("^VIX", "VIX"),
-            ("QQQ", "QQQ"),
             ("SOXL", "SOXL"),
         ]
         for symbol, label in symbols:
@@ -8292,7 +8291,7 @@ def format_premarket_history(market):
     observe_minutes = 120 if str(market).upper() == "USA" else 60
     lines = [f"[{market} 장전 {observe_minutes}분 추세]"]
     if market == "USA":
-        labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "QQQ", "SOXL"]
+        labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "SOXL"]
 
         # 2시간 관찰 전체 구간의 NQ 모멘텀을 Gemini에게 별도로 전달한다.
         nq_window = _premarket_window_changes("USA", "NQ", (5, 15, 30, 60, 120))
@@ -9200,9 +9199,11 @@ def send_premarket_interval_report(market, snapshot=None):
         return True
 
     # USA
+    # 9.23.32: USA 장전 리포트는 SOXX/NYSE Semiconductor Index를 최우선으로 한다.
+    # NQ는 반도체 방향을 보완하는 참고지표로만 표시한다.
     nq_window, nq_parts = _window_line("NQ", (5, 15, 30, 60, 120))
+    soxx_window, soxx_parts = _window_line("SOXX", (5, 15, 30, 60, 120))
 
-    # 9.23.31: NQ + 반도체 TOP10 구조를 장전 리포트에 표시한다.
     sem_items = []
     for symbol, label in SOXX_TOP10_COMPONENTS:
         item = data.get(f"SEMICON_{symbol}", {}) or {}
@@ -9242,11 +9243,12 @@ def send_premarket_interval_report(market, snapshot=None):
     sem_top = sorted(sem_items, key=lambda x: abs(x[1]), reverse=True)[:3]
     sem_top_text = " | ".join(f"{s} {p:+.2f}%" for s, p in sem_top)
 
-    nq_pct = _pct("NQ")
-    nq_price = _price("NQ")
-    qqq_now = _pct("QQQ")
+    soxx_pct = _pct("SOXX")
+    soxx_price = _price("SOXX")
     vix_now = _pct("VIX")
     soxl_now = _pct("SOXL")
+    nq_pct = _pct("NQ")
+    nq_price = _price("NQ")
 
     divergence = ""
     if nq_pct is not None and sem_items:
@@ -9275,48 +9277,46 @@ def send_premarket_interval_report(market, snapshot=None):
         f"⏰ NY {now_ny.strftime('%H:%M')} / KST {kst}",
         f"📊 장전 관찰: {progress}분 경과 / 약 {remain}분 후 정규장",
         "",
-        "🎯 [시장 구조]",
+        "🎯 [SOXX / 반도체 핵심]",
     ]
 
-    if nq_pct is None:
-        lines.append("• NQ 선물: N/A")
-    elif nq_price is None:
-        lines.append(f"• NQ 선물: 전일 기준 {nq_pct:+.2f}%")
+    if soxx_pct is None:
+        lines.append("• SOXX: N/A")
+    elif soxx_price is None:
+        lines.append(f"• SOXX: {soxx_pct:+.2f}%")
     else:
-        lines.append(f"• NQ 선물: 전일 기준 {nq_pct:+.2f}% ({nq_price:.2f})")
+        lines.append(f"• SOXX: {soxx_pct:+.2f}% ({soxx_price:.2f})")
+
+    if soxx_parts:
+        lines.append("  └ SOXX 모멘텀: " + " | ".join(soxx_parts))
 
     lines.append(
         f"• 반도체 TOP10: {sem_up}상승 / {sem_down}하락 / {sem_flat}보합 "
-        f"| 가중 방향 {sem_weighted:+.2f} ({sem_bias})"
+        f"| 실제 지수비중 방향 {sem_weighted:+.2f} ({sem_bias})"
     )
     if sem_top_text:
         lines.append(f"  └ 변동 큰 종목: {sem_top_text}")
-    context_bits=[]
-    if qqq_now is not None:
-        context_bits.append(f"QQQ {qqq_now:+.2f}%")
-    if vix_now is not None:
-        context_bits.append(f"VIX {vix_now:+.2f}%")
-    if soxl_now is not None:
-        context_bits.append(f"SOXL {soxl_now:+.2f}%")
-    if context_bits:
-        lines.append("• 보조: " + " | ".join(context_bits))
+
+    if sem_items:
+        lines.append("  └ 구성 방향: " + " | ".join(f"{s} {p:+.2f}%" for s, p in sem_items))
+
     if divergence:
         lines.append(f"• {divergence}")
 
-    for mins in (5, 15, 30, 60, 120):
-        value = nq_window.get(f"change_{mins}m_pct")
-        if value is not None:
-            lines.append(f"  └ NQ {mins}분: {float(value):+.2f}%")
+    support_bits = []
+    if soxl_now is not None:
+        support_bits.append(f"SOXL {soxl_now:+.2f}%")
+    if vix_now is not None:
+        support_bits.append(f"VIX {vix_now:+.2f}%")
+    if support_bits:
+        lines.append("• 보조: " + " | ".join(support_bits))
 
-    for label in ("SOXX", "NVDA", "MU", "VIX", "QQQ", "SOXL"):
-        value = _pct(label)
-        price = _price(label)
-        if value is None:
-            lines.append(f"• {label}: N/A")
-        elif price is None:
-            lines.append(f"• {label}: {value:+.2f}%")
-        else:
-            lines.append(f"• {label}: {value:+.2f}% ({price:.2f})")
+    if nq_pct is None:
+        lines.append("• NQ 선물(참고): N/A")
+    elif nq_price is None:
+        lines.append(f"• NQ 선물(참고): {nq_pct:+.2f}%")
+    else:
+        lines.append(f"• NQ 선물(참고): {nq_pct:+.2f}% ({nq_price:.2f})")
 
     if nq_window:
         parts = []
@@ -9325,7 +9325,7 @@ def send_premarket_interval_report(market, snapshot=None):
             if value is not None:
                 parts.append(f"{mins}분 {float(value):+.2f}%")
         if parts:
-            lines.append("📈 NQ 모멘텀: " + " | ".join(parts))
+            lines.append("  └ NQ 모멘텀(참고): " + " | ".join(parts))
 
     lines.append("🧠 Gemini: 최종판단 전")
     lines.append("⏳ 10분 후 다음 리포트 / 최종판단은 NY 09:20 전후 1회")
