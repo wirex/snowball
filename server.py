@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.03"
+VERSION = "9.24.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -248,6 +248,14 @@ LIVE_CONFIG = {
     "USA_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,
     "USA_SIDEWAYS_MAX_EFFICIENCY": 0.35,
     "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
+    # 9.24.04: 이미 BULLISH로 확정된 뒤 약한 눌림으로 BEARISH로 뒤집히는 휩소를 방지한다.
+    # 실제 하락 추세가 확인될 때만 BULLISH → BEARISH 전환을 허용한다.
+    "USA_BEARISH_TREND_PROTECT_ENABLED": True,
+    "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
+    "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
+    "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
+    "USA_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
+    "USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
@@ -4610,6 +4618,60 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
 
+    # 9.24.04: BULLISH 추세 보호.
+    # 이미 BULLISH가 확정된 뒤 단순한 눌림/휩소로 Supertrend가 잠깐 BEARISH가
+    # 되더라도 바로 방향을 뒤집지 않는다. 실제 하락 추세가 확인될 때만
+    # BULLISH → BEARISH 전환 후보를 허용한다.
+    usa_bearish_protect = False
+    usa_bearish_protect_reason = ""
+    if (
+        bool(LIVE_CONFIG.get("USA_BEARISH_TREND_PROTECT_ENABLED", True))
+        and state == "BULLISH"
+        and raw_direction == "BEARISH"
+        and curr_trend == -1
+        and len(valid) >= 22
+    ):
+        p5_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
+        peak_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
+        ma20_break_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
+        p1_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
+        strong_5m_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
+
+        p5_base = float(valid.iloc[-6])
+        move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
+
+        peak_lb = min(len(valid), 20)
+        recent_peak = float(valid.tail(peak_lb).max())
+        peak_drop = ((c_now - recent_peak) / recent_peak) * 100.0 if recent_peak else 0.0
+
+        ma20 = valid.rolling(20).mean()
+        ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
+        ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
+        ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
+        ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
+        move_1m = change_1bar
+
+        strong_fast = move_5m <= -strong_5m_th
+        confirmed_break = (
+            move_5m <= -p5_th
+            and ma20_break
+            and ma20_slope <= 0.0
+        )
+        confirmed_peak_break = (
+            peak_drop <= -peak_th
+            and ma20_break
+            and move_1m <= -p1_th
+        )
+
+        if not (strong_fast or confirmed_break or confirmed_peak_break):
+            usa_bearish_protect = True
+            usa_bearish_protect_reason = (
+                f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
+                f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}% "
+                f"MA20기울기={ma20_slope:+.3f}%"
+            )
+            raw_direction = state
+
     # 9.23.44: 횡보구간에서는 방향 전환을 잠시 보류한다.
     # 현재 방향은 유지하고 후보/카운트도 리셋하여 횡보 중 반복 전환을 막는다.
     if usa_sideways:
@@ -4675,6 +4737,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"⏸️ [USA 횡보구간 필터] 방향 유지 | {sideways_ctx.get('reason', '')} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
             f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}"
+        )
+    elif usa_bearish_protect:
+        reason = (
+            f"🛡️ [USA 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단 "
+            f"| {usa_bearish_protect_reason} | ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
         reason = (
