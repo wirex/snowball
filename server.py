@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.41"
+VERSION = "9.23.42"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5933,9 +5933,11 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         if BUY_DISABLED and not is_manual:
             log_to_file(f"🛑 [EXECUTE] 신규 자동 매수 차단 상태 — 자동 매수 취소: {ticker}")
             return False
-        if TRADING_SHUTDOWN_TODAY:
-            log_to_file(f"🛑 [EXECUTE] 당일 셧다운 상태로 매수 불가: {ticker}")
+        if TRADING_SHUTDOWN_TODAY and not is_manual:
+            log_to_file(f"🛑 [EXECUTE] 당일 셧다운 상태로 자동 매수 불가: {ticker}")
             return False
+        if TRADING_SHUTDOWN_TODAY and is_manual:
+            log_to_file(f"👤 [EXECUTE] 당일 셧다운 중이지만 수동 주문이므로 매수 허용: {ticker}")
         if not is_usa and datetime.now().time() >= dtime(15, 20) and not is_manual:
             log_to_file("⏳ [EXECUTE] 장 마감 직전(15:20 이후) 매수 제한")
             return False
@@ -10217,7 +10219,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         return True
 
     send_telegram_message(
-        f"⚠️ [{source}] {buy_ticker} 매수 결과: 실패 또는 잔고 부족"
+        f"⚠️ [{source}] {buy_ticker} 매수 실패\n"
+        f"• 수동 전환 매수 경로 종료\n"
+        f"• KIS 주문가능수량/주문 결과를 확인하세요."
     )
     return False
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
