@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.16"
+VERSION = "9.23.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9914,6 +9914,60 @@ def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
         return False
 
 
+def _manual_exit_last_position(mode: str) -> bool:
+    """현재 시장의 마지막 보유 포지션 1개만 전량 매도하고 자동매매를 OFF한다."""
+    global BUY_DISABLED
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        send_telegram_message("⚠️ 현재 시장이 KOR/USA로 결정되지 않아 /exit를 실행할 수 없습니다.")
+        return False
+    try:
+        _, _, holdings = account_balance(mode=mode, force=True)
+        holdings = holdings or {}
+        target_lev = USA_LEV if mode == "USA" else KOR_LEV
+        target_inv = USA_INV if mode == "USA" else KOR_INV
+        lev_qty = float((holdings.get(target_lev) or {}).get("qty", 0) or 0)
+        inv_qty = float((holdings.get(target_inv) or {}).get("qty", 0) or 0)
+        positions = []
+        if lev_qty > 0: positions.append((target_lev, lev_qty, "레버리지"))
+        if inv_qty > 0: positions.append((target_inv, inv_qty, "인버스"))
+        last_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        last_buy_ticker = str(last_result.get("ticker") or "").upper().strip() if str(last_result.get("side") or "").upper() == "BUY" else ""
+        selected = next((p for p in positions if p[0] == last_buy_ticker), None)
+        if selected is None:
+            if len(positions) == 1:
+                selected = positions[0]
+            elif len(positions) == 0:
+                BUY_DISABLED = True
+                LIVE_CONFIG["OBSERVATION_MODE"] = True
+                send_telegram_message(f"ℹ️ [{mode}] 보유 중인 레버리지/인버스 포지션이 없습니다.\\n🛑 자동매매도 OFF로 전환했습니다.")
+                return True
+            else:
+                send_telegram_message(f"⚠️ [{mode}] 레버리지/인버스를 둘 다 보유 중입니다.\\n→ /se lev 가격 또는 /se inv 가격을 사용해 주세요.")
+                return False
+        ticker, raw_qty, label = selected
+        sell_qty = int(raw_qty)
+        if sell_qty <= 0:
+            send_telegram_message(f"⚠️ [{ticker}] 매도 가능한 보유수량이 없습니다.")
+            return False
+        send_telegram_message(f"🚪 [/exit] {mode} 마지막 매수 포지션 청산 시작\\n• 종목: {ticker} ({label})\\n• 수량: {sell_qty}주\\n• 현재 호가 기준 매도")
+        price = fetch_current_price(ticker, mode=mode)
+        order_price = price if mode == "USA" else None
+        res = execute_order(ticker, "SELL", sell_qty, order_price=order_price, is_manual=True, mode=mode)
+        if res:
+            BUY_DISABLED = True
+            LIVE_CONFIG["OBSERVATION_MODE"] = True
+            LIVE_CONFIG["MANUAL_MODE_EXIT"] = True
+            send_telegram_message(f"✅ [/exit] {ticker} {sell_qty}주 매도 완료\\n🛑 자동매매 OFF / 관망모드 전환\\n😴 이제 장마감해도 됩니다.")
+            return True
+        send_telegram_message(f"❌ [/exit] {ticker} 매도 주문 처리 실패\\n⚠️ 자동매매 OFF 전환 없이 유지합니다.")
+        return False
+    except Exception as e:
+        log_to_file(f"❌ [/exit] 실행 오류: {type(e).__name__}: {e}")
+        send_telegram_message(f"❌ [/exit] 실행 오류: {e}")
+        return False
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -10289,6 +10343,9 @@ def handle_telegram_command(text, chat_id):
             )
         else:
             send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
+
+    elif cmd in ["/exit", "/퇴장", "/마감"]:
+        _manual_exit_last_position(mode)
 
     elif cmd in ["/se", "/sell"]:
         _, _, holdings = account_balance(mode=mode, force=True)
