@@ -177,7 +177,9 @@ LIVE_CONFIG = {
     "LAST_ORDER_RESULT": None,
     "CURRENT_POSITION": "NEUTRAL",
     "CURRENT_MODE": "KOR",
-    # Telegram /mode로 지정한 수동 시장. AUTO로 해제한다.\n    "MANUAL_MODE_OVERRIDE": "",\n    "MARKET_TYPE": "AUTO",
+    # Telegram /mode로 지정한 수동 시장. AUTO로 해제한다.
+    "MANUAL_MODE_OVERRIDE": "",
+    "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
     "RESOLVED_ENGINE": "SUPERTREND",
@@ -1994,7 +1996,12 @@ def sync_sheet_settings():
 
         # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
         if "CURRENT_MODE" in row:
-            manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()\n            if manual_override in ("KOR", "USA", "NONE"):\n                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.\n                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()\n            else:\n                m = str(row["CURRENT_MODE"]).strip().upper()
+            manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
+            if manual_override in ("KOR", "USA", "NONE"):
+                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.
+                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()
+            else:
+                m = str(row["CURRENT_MODE"]).strip().upper()
                 if m in ("KOR", "USA"):
                     LIVE_CONFIG["RAW_CURRENT_MODE"] = m
                     LIVE_CONFIG["MarketType"] = m
