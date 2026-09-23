@@ -139,6 +139,9 @@ KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
 KIS_TOKEN_COOLDOWN_SEC = 60.0
 ORDER_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
+# 상태 파일 저장은 여러 스레드(data/stop/main)가 동시에 호출할 수 있으므로
+# 공용 .tmp 파일 충돌을 막기 위한 전용 저장 락을 사용한다.
+STATE_SAVE_LOCK = threading.Lock()
 
 # 미국 분봉 버퍼
 USA_PRICE_BUFFER = {}
@@ -2931,7 +2934,12 @@ def _load_engine_state_document():
 
 def save_engine_state():
     """KOR/USA 확정 신호를 각각 저장해 재시작 시 다른 시장 상태를 덮어쓰지 않는다."""
-    try:
+    # data_thread / main loop / 기타 스레드가 동시에 상태를 저장할 수 있다.
+    # 하나의 고정된 .tmp 파일을 공유하면 한 스레드가 os.replace()한 직후
+    # 다른 스레드의 os.replace()가 FileNotFoundError가 될 수 있으므로
+    # 저장 구간 전체를 직렬화한다.
+    with STATE_SAVE_LOCK:
+        try:
         mode = str(
             LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
         ).upper().strip()
@@ -2999,9 +3007,8 @@ def save_engine_state():
                 indent=2,
             )
         os.replace(tmp, STATE_PATH)
-
-    except Exception as e:
-        log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
+        except Exception as e:
+            log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
 
 
 def _load_last_ai_direction_from_sheet(mode: str) -> str:
