@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.32"
+VERSION = "9.23.33"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9874,11 +9874,59 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             is_manual=True,
             mode=mode,
         )
-        log_to_file(
-            f"💰 [{source}][{ticker}] 매도 {sell_qty}주 {'OK' if res else 'FAIL'}"
+        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        pending_manual_sell = (
+            not res
+            and str(order_result.get("status") or "").upper() == "PENDING"
+            and str(order_result.get("side") or "SELL").upper() == "SELL"
+            and bool(order_result.get("order_no"))
         )
-        if res:
-            order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+
+        log_to_file(
+            f"💰 [{source}][{ticker}] 매도 {sell_qty}주 "
+            f"{'OK' if res else ('PENDING' if pending_manual_sell else 'FAIL')}"
+        )
+
+        # 9.23.33:
+        # /sw 수동 전환에서 KIS가 정상적으로 주문을 접수했지만
+        # execute_order()의 6초 체결확인 창 안에 체결이 확인되지 않는 경우가 있다.
+        # 이때 즉시 전환을 실패시키면 실제 미체결 주문을 남긴 채
+        # 반대 포지션 매수를 막아 /sw가 "안 되는 것처럼" 보인다.
+        # 중복 주문은 절대 보내지 않고, 기존 주문번호 하나만 최대 30초까지 추적한다.
+        if pending_manual_sell:
+            log_to_file(
+                f"⏳ [{source}] {ticker} SELL 기존 주문 체결 대기 "
+                f"| ODNO={order_result.get('order_no')} | 최대 30초"
+            )
+            send_telegram_message(
+                f"⏳ [{source}] {ticker} 매도 주문 접수됨
+"
+                f"• 주문번호: {order_result.get('order_no')}
+"
+                f"• 기존 주문을 유지하며 최대 30초 체결 확인 중
+"
+                f"• 체결 전에는 {buy_ticker} 매수를 하지 않습니다."
+            )
+            sold_ok = wait_until_sold(
+                ticker,
+                mode,
+                timeout=30.0,
+                interval=1.0,
+            )
+            if sold_ok:
+                sold_any = True
+                log_to_file(
+                    f"✅ [{source}] {ticker} 기존 주문 체결 확인 "
+                    f"→ {buy_ticker} 전환 계속"
+                )
+            else:
+                send_telegram_message(
+                    f"🛑 [{source}] {ticker} 매도 체결 확인 실패 "
+                    f"→ 기존 주문은 중복전송하지 않고 전환 매수 보류"
+                )
+                return False
+
+        elif res:
             sold_any = True
             sold_ok = wait_until_sold(
                 ticker,
