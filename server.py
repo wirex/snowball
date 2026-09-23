@@ -10787,7 +10787,18 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         state["bar_key"]=bar_key
         state["count"]=int(state["count"] or 0)+1
 
-        if state["count"]>=EARLY_REVERSAL_CONFIRM_COUNT and score>=4 and same_st and (strong_context or reversal_context_score>=2):
+        # EARLY REVERSAL 2.0은 Supertrend보다 먼저 방향을 잡을 수 있어야 한다.
+        # 반도체 동조성(강한 context)이 확인되고 Quant가 같은 방향이면
+        # ST가 아직 반대여도 조기 전환을 허용한다.
+        early_confirm_ok = (
+            score >= 4
+            and (
+                (strong_context and same_quant)
+                or (reversal_context_score >= 2 and same_st)
+                or (score == 5 and strong_context)
+            )
+        )
+        if state["count"]>=EARLY_REVERSAL_CONFIRM_COUNT and early_confirm_ok:
             state.update({"signal":None,"bar_key":None,"count":0})
             return signal,(
                 f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} "
