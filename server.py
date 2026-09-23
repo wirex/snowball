@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.24"
+VERSION = "9.23.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -76,6 +76,15 @@ OBSERVATION_MODE = True
 # 매매 타겟 종목
 KOR_LEV, KOR_INV = "069500", "114800"
 USA_LEV, USA_INV = "SOXL", "SOXS"
+
+# SOXX 핵심 매매 데이터: 상위 10개 종목만 사용
+# iShares SOXX 보유종목 상위 10개 기준 (2026-09-10)
+SOXX_TOP10_COMPONENTS = [
+    ("NVDA", "NVIDIA"), ("MU", "Micron"), ("AMD", "AMD"),
+    ("AVGO", "Broadcom"), ("INTC", "Intel"), ("MRVL", "Marvell"),
+    ("TSM", "TSMC"), ("AMAT", "Applied Materials"),
+    ("LRCX", "Lam Research"), ("KLAC", "KLA"),
+]
 
 # 컬럼 인덱스 (구글 시트)
 COL_DECI, COL_SUMM = 13, 14
@@ -8580,19 +8589,7 @@ def send_premarket_bias(market, stage="OPEN"):
         extra_lines = []
 
         # ★ 9.23.03: SOXX 구성종목 실시간 표시
-        soxx_component_symbols = [
-            ("INTC", "Intel"), ("AMD", "AMD"), ("MU", "Micron"),
-            ("NVDA", "NVIDIA"), ("AVGO", "Broadcom"), ("MRVL", "Marvell"),
-            ("QCOM", "Qualcomm"), ("ADI", "Analog Devices"), ("KLAC", "KLA"),
-            ("TXN", "Texas Instruments"), ("AMAT", "Applied Materials"),
-            ("LRCX", "Lam Research"), ("SKHY", "SK hynix ADR"),
-            ("MPWR", "Monolithic Power"), ("TSM", "TSMC"), ("TER", "Teradyne"),
-            ("NXPI", "NXP"), ("ALAB", "Astera Labs"), ("MCHP", "Microchip"),
-            ("CRDO", "Credo"), ("ASML", "ASML"), ("ON", "ON Semiconductor"),
-            ("TSEM", "Tower Semiconductor"), ("ENTG", "Entegris"),
-            ("CBRS", "Cerebras"), ("MTSI", "MACOM"), ("ASX", "ASE Technology"),
-            ("UMC", "UMC"), ("ARM", "Arm"), ("STM", "STMicroelectronics"),
-        ]
+        soxx_component_symbols = SOXX_TOP10_COMPONENTS
 
         for symbol, label in usa_symbols:
             ref_mode = "futures" if symbol.endswith("=F") else ("index" if symbol in ("^VIX", "^TNX") else "last_rth")
