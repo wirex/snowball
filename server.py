@@ -5211,10 +5211,10 @@ def execute_decision(
             LIVE_CONFIG["_LAST_OBS_DECISION"] = snap
             log_to_all(
                 COL_SUMM,
-                f"👁️ [관망 모드] {trigger_signal} 진입 후보 | "
-                f"최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'} | "
-                f"LEV={lev_qty:g} / INV={inv_qty:g} | "
-                f"자동 매도/매수는 실행되지 않습니다."
+                f"👁️ [관망 모드] {trigger_signal} 진입 후보\n"
+                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\n"
+                f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
+                f"• 자동 매도/매수는 실행되지 않습니다."
             )
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
