@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.39"
+VERSION = "9.23.40"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9077,29 +9077,51 @@ def send_premarket_bias(market, stage="OPEN"):
         if str(ln).strip()
     ) or "• 데이터 없음"
 
+    # 9.23.40: "상승/하락"은 가격의 현재 위치를 의미하도록 명확히 한다.
+    # AI/통계 방향성은 "강세/약세"로 표시하여 미래 가격 방향과 혼동하지 않는다.
+    direction_label = (
+        "🟢 강세 우세" if final == "상승"
+        else "🔴 약세 우세" if final == "하락"
+        else "⚪ 중립"
+    )
+    ai_direction_label = (
+        "강세 우세" if ai_bias == "상승"
+        else "약세 우세" if ai_bias == "하락"
+        else "중립"
+    )
+    stat_direction_label = (
+        "강세 우세" if stat_bias == "상승"
+        else "약세 우세" if stat_bias == "하락"
+        else "중립"
+    )
+
     if str(market).upper() == "USA":
         msg = (
             f"📌 [장전 {market}] {name}\n"
-            f"• 최종판단: {final_emoji} {final} ({agree})\n"
+            f"• 현재 위치: {final_emoji} {final} ({agree})\n"
+            f"• 방향판단: {direction_label}\n"
             f"• 대비: {when}\n"
-            f"• 통계판단: {stat_bias} (정규 제외, 장전 최신값 우선)\n"
+            f"• 통계 방향: {stat_direction_label} (정규 제외, 장전 최신값 우선)\n"
             f"• {stage_line}\n"
             f"{stock_block}\n"
-            f"• AI판단: {ai_bias} | {ai_comment}\n"
+            f"• AI 방향: {ai_direction_label} | {ai_comment}\n"
             f"• 장전분류: {premarket_signal}\n"
+            f"• ※ 여기서 상승/하락은 현재 가격의 기준가 대비 위치를 뜻하며, "
+            f"추가 상승/하락 예측을 의미하지 않습니다.\n"
             f"• 정규장 등락은 참고만 하고 최신 장전/애프터를 우선 반영. "
             f"엔진 신호 아님"
         )
     else:
         msg = (
             f"📌 [장전 {market}] {name}\n"
-            f"• 최종판단: {final_emoji} {final} ({agree})\n"
+            f"• 현재 위치: {final_emoji} {final} ({agree})\n"
+            f"• 방향판단: {direction_label}\n"
             f"• 대비: {when}\n"
-            f"• 통계판단: {stat_bias} "
+            f"• 통계 방향: {stat_direction_label} "
             f"(애프터/장전 최신값 + K200선물 우선)\n"
             f"• {stage_line}\n"
             f"{stock_block}\n"
-            f"• AI판단: {ai_bias} | {ai_comment}\n"
+            f"• AI 방향: {ai_direction_label} | {ai_comment}\n"
             f"• 전일 정규장/KODEX200은 참고만. "
             f"최신 장전·애프터 세션을 우선 반영. 엔진 신호 아님"
         )
