@@ -10232,7 +10232,9 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message(
             "🟠 [/exit] 신규 자동 매수가 중지되었습니다.\\n"
             "<i>※ 기존 보유 종목의 자동 익절/손절/스케줄 매도는 계획대로 계속 작동합니다.</i>"
-        )    elif cmd in ["/se", "/sell"]:
+        )
+
+    elif cmd in ["/se", "/sell"]:
         _, _, holdings = account_balance(mode=mode, force=True)
         holdings = holdings or {}
 
