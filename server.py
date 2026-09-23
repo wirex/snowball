@@ -2933,73 +2933,73 @@ def save_engine_state():
     # 저장 구간 전체를 직렬화한다.
     with STATE_SAVE_LOCK:
         try:
-        mode = str(
-            LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
-        ).upper().strip()
+            mode = str(
+                LIVE_CONFIG.get("CURRENT_MODE", "KOR") or "KOR"
+            ).upper().strip()
 
-        if mode not in ("KOR", "USA"):
-            return
+            if mode not in ("KOR", "USA"):
+                return
 
-        state = _load_engine_state_document()
-        sessions = state.get("sessions")
-        if not isinstance(sessions, dict):
-            sessions = {}
-
-        now = time.time()
-        session_date = _session_date(mode)
-
-        # 현재 시장의 상태만 갱신한다.
-        sessions[mode] = {
-            "ts": now,
-            "session_date": session_date,
-            "TREND_DIRECTION": _ai_norm_direction(
-                LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            ),
-            "AI_TREND_DIRECTION": _ai_norm_direction(
-                LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
-            ),
-            "AI_FINAL_DIRECTION": _ai_norm_direction(
-                LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
-            ),
-            "PENDING_SIGNAL": LIVE_CONFIG.get("PENDING_SIGNAL"),
-            "PENDING_COUNT": int(
-                LIVE_CONFIG.get("PENDING_COUNT", 0) or 0
-            ),
-            "PENDING_BAR_KEY": LIVE_CONFIG.get("PENDING_BAR_KEY"),
-            "ST_FLIP_TS": float(
-                LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0
-            ),
-            "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
-                "LAST_CONFIRMED_SIGNAL"
-            ),
-            "CURRENT_MODE": mode,
-            "ENGINE_SESSION": LIVE_CONFIG.get(
-                "_ENGINE_SESSION",
-                f"{mode}:{session_date}",
-            ),
-            "_USA_ST_CANDIDATE": LIVE_CONFIG.get("_USA_ST_CANDIDATE"),
-            "_USA_ST_CANDIDATE_BAR": LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR"),
-            "_USA_ST_CANDIDATE_COUNT": int(
-                LIVE_CONFIG.get("_USA_ST_CANDIDATE_COUNT", 0) or 0
-            ),
-        }
-
-        state["version"] = 2
-        state["updated_at"] = datetime.now(
-            ZoneInfo("Asia/Seoul")
-        ).isoformat()
-        state["sessions"] = sessions
-
-        tmp = STATE_PATH + ".tmp"
-        os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(
-                state,
-                f,
-                ensure_ascii=False,
-                indent=2,
-            )
-        os.replace(tmp, STATE_PATH)
+            state = _load_engine_state_document()
+            sessions = state.get("sessions")
+            if not isinstance(sessions, dict):
+                sessions = {}
+    
+            now = time.time()
+            session_date = _session_date(mode)
+    
+            # 현재 시장의 상태만 갱신한다.
+            sessions[mode] = {
+                "ts": now,
+                "session_date": session_date,
+                "TREND_DIRECTION": _ai_norm_direction(
+                    LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+                ),
+                "AI_TREND_DIRECTION": _ai_norm_direction(
+                    LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
+                ),
+                "AI_FINAL_DIRECTION": _ai_norm_direction(
+                    LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
+                ),
+                "PENDING_SIGNAL": LIVE_CONFIG.get("PENDING_SIGNAL"),
+                "PENDING_COUNT": int(
+                    LIVE_CONFIG.get("PENDING_COUNT", 0) or 0
+                ),
+                "PENDING_BAR_KEY": LIVE_CONFIG.get("PENDING_BAR_KEY"),
+                "ST_FLIP_TS": float(
+                    LIVE_CONFIG.get("ST_FLIP_TS", 0) or 0
+                ),
+                "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
+                    "LAST_CONFIRMED_SIGNAL"
+                ),
+                "CURRENT_MODE": mode,
+                "ENGINE_SESSION": LIVE_CONFIG.get(
+                    "_ENGINE_SESSION",
+                    f"{mode}:{session_date}",
+                ),
+                "_USA_ST_CANDIDATE": LIVE_CONFIG.get("_USA_ST_CANDIDATE"),
+                "_USA_ST_CANDIDATE_BAR": LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR"),
+                "_USA_ST_CANDIDATE_COUNT": int(
+                    LIVE_CONFIG.get("_USA_ST_CANDIDATE_COUNT", 0) or 0
+                ),
+            }
+    
+            state["version"] = 2
+            state["updated_at"] = datetime.now(
+                ZoneInfo("Asia/Seoul")
+            ).isoformat()
+            state["sessions"] = sessions
+    
+            tmp = STATE_PATH + ".tmp"
+            os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(
+                    state,
+                    f,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            os.replace(tmp, STATE_PATH)
         except Exception as e:
             log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
 
