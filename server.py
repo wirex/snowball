@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.37"
+VERSION = "9.23.38"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -371,7 +371,7 @@ def get_effective_early_reversal_confirm_count(mode=None):
     """시장/세션별 EARLY REVERSAL 확인횟수."""
     mode = str(mode or CURRENT_MODE or "").upper()
     if mode == "USA":
-        key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarkET_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
+        key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
         return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
     return max(2, int(EARLY_REVERSAL_CONFIRM_COUNT or 2))
 
