@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.29"
+VERSION = "9.23.30"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10646,9 +10646,73 @@ def _get_semiconductor_reversal_context(force_refresh=False):
         return SEMICON_REVERSAL_CACHE
 
 
+def _calculate_reversal_time_symmetry(close_series, direction):
+    """
+    9.23.30: 반전 시간 대칭 보조지표.
+    가격 폭이 아니라 최근 반전 구간의 '지속 봉수'를 비교한다.
+    예: 하락 10봉 → 상승 8봉 = 80% 시간 회복.
+    매매 방향을 단독 결정하지 않는다.
+    """
+    try:
+        s=pd.to_numeric(close_series,errors="coerce").dropna()
+        if len(s)<6:
+            return {"current_bars":0,"previous_bars":0,"ratio":None,"score":0,"label":"NA"}
+
+        vals=s.tolist()
+        eps=max(abs(vals[-1])*0.00005,1e-9)
+        changes=[]
+        for i in range(1,len(vals)):
+            delta=vals[i]-vals[i-1]
+            changes.append(0 if abs(delta)<=eps else (1 if delta>0 else -1))
+
+        target=1 if str(direction).upper()=="BULLISH" else -1
+        opposite=-target
+
+        current_bars=0
+        for d in reversed(changes):
+            if d==target:
+                current_bars+=1
+            else:
+                break
+
+        if current_bars<2:
+            return {"current_bars":current_bars,"previous_bars":0,"ratio":None,"score":0,"label":"초기"}
+
+        end=len(changes)-current_bars
+        previous_bars=0
+        i=end-1
+        while i>=0 and changes[i]==opposite:
+            previous_bars+=1
+            i-=1
+
+        if previous_bars<2:
+            return {"current_bars":current_bars,"previous_bars":previous_bars,"ratio":None,"score":0,"label":"기준부족"}
+
+        ratio=current_bars/float(previous_bars)
+        if 0.80<=ratio<=1.25:
+            score=2
+            label="강한 대칭"
+        elif 0.60<=ratio<=1.50:
+            score=1
+            label="유사"
+        else:
+            score=0
+            label="비대칭"
+
+        return {
+            "current_bars":current_bars,
+            "previous_bars":previous_bars,
+            "ratio":ratio,
+            "score":score,
+            "label":label,
+        }
+    except Exception:
+        return {"current_bars":0,"previous_bars":0,"ratio":None,"score":0,"label":"NA"}
+
+
 def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"):
     """
-    9.23.29: EARLY REVERSAL 2.0.
+    9.23.30: EARLY REVERSAL 2.0 + TIME SYMMETRY.
     - 기존 가격/구조/EMA 5개 조건 유지
     - 상위 10개 반도체 종목의 Breadth 동시성 확인
     - 실제 지수 비중 weighted direction 확인
@@ -10710,6 +10774,11 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         bull_score=sum([rise_pct>=min_move,higher_low,higher_close,ema_bull,bullish_bars>=2])
         bear_score=sum([fall_pct>=min_move,lower_high,lower_close,ema_bear,bearish_bars>=2])
 
+        # 9.23.30: 가격 폭이 아니라 '반전까지 걸린 시간'을 보는 보조지표.
+        # 기존 5개 구조점수에는 합산하지 않아 기존 매매 감도를 바꾸지 않는다.
+        bull_time=_calculate_reversal_time_symmetry(close,"BULLISH")
+        bear_time=_calculate_reversal_time_symmetry(close,"BEARISH")
+
         if bull_score>=4 and bull_score>bear_score:
             signal="EARLY_BULLISH"; direction="BULLISH"; score=bull_score
             move_text=f"저점={pivot_low:.2f} 반등=+{rise_pct:.2f}%"
@@ -10726,7 +10795,15 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
 
         # ==========================================================
         # EARLY REVERSAL 2.0: 반도체 Breadth + 지수비중 + NQ 확인
+        # + 9.23.30 TIME SYMMETRY 보조지표
         # ==========================================================
+        time_ctx=bull_time if direction=="BULLISH" else bear_time
+        time_ratio=time_ctx.get("ratio")
+        time_label=time_ctx.get("label","NA")
+        time_score=int(time_ctx.get("score",0) or 0)
+        time_current=int(time_ctx.get("current_bars",0) or 0)
+        time_previous=int(time_ctx.get("previous_bars",0) or 0)
+
         reversal_ctx = _get_semiconductor_reversal_context()
         component_count = len(reversal_ctx.get("components", {}))
         breadth = (
@@ -10750,7 +10827,12 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
             or (float(nq_pct) >= SEMICON_REVERSAL_NQ_CONFIRM_PCT if direction == "BULLISH"
                 else float(nq_pct) <= -SEMICON_REVERSAL_NQ_CONFIRM_PCT)
         )
-        reversal_context_score = int(breadth_ok) + int(weighted_ok) + int(nq_ok)
+        # 시간 대칭은 보조 확인점 1개로만 추가한다.
+        # 기존 3개 핵심 컨텍스트(Breadth/Weight/NQ)는 그대로 유지한다.
+        time_support_ok = time_score >= 1
+        reversal_context_score = (
+            int(breadth_ok) + int(weighted_ok) + int(nq_ok) + int(time_support_ok)
+        )
 
         # 반도체 동시성이 부족하면 단일 종목 급등락을 전체 방향전환으로 오인하지 않는다.
         # 단, 기존 구조점수 5/5 + ST/Quant 동조는 기존 즉시확정 경로를 유지한다.
@@ -10769,6 +10851,8 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                     f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} "
                     f"score={score}/5 | Breadth={breadth:.0%} W={weighted_direction:+.2f} "
                     f"NQ={(f'{float(nq_pct):+.2f}%' if nq_pct is not None else 'NA')} | "
+                    f"Time={time_current}/{time_previous} "
+                    f"({f'{time_ratio:.2f}x' if time_ratio is not None else 'NA'}, {time_label}) | "
                     f"ST={st_signal} | Quant={quant_signal} → 즉시확정"
                 )
             log_to_file(
@@ -10776,7 +10860,7 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 f"{move_text} {structure_text} score={score}/5 | "
                 f"Breadth={breadth:.0%} W={weighted_direction:+.2f} "
                 f"NQ={(f'{float(nq_pct):+.2f}%' if nq_pct is not None else 'NA')} | "
-                f"Context={reversal_context_score}/3 | ST={st_signal} Quant={quant_signal} "
+                f"Context={reversal_context_score}/4 | ST={st_signal} Quant={quant_signal} "
                 f"→ 추가 완료봉 확인"
             )
             return None,""
@@ -10804,7 +10888,9 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} "
                 f"score={score}/5 | Breadth={breadth:.0%} W={weighted_direction:+.2f} "
                 f"NQ={(f'{float(nq_pct):+.2f}%' if nq_pct is not None else 'NA')} | "
-                f"Context={reversal_context_score}/3 | ST={st_signal} | Quant={quant_signal} "
+                f"Time={time_current}/{time_previous} "
+                f"({f'{time_ratio:.2f}x' if time_ratio is not None else 'NA'}, {time_label}) | "
+                f"Context={reversal_context_score}/4 | ST={st_signal} | Quant={quant_signal} "
                 f"→ 완료봉 {EARLY_REVERSAL_CONFIRM_COUNT}회 확인"
             )
 
