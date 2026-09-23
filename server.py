@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.34"
+VERSION = "9.23.35"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9250,6 +9250,70 @@ def send_premarket_interval_report(market, snapshot=None):
     nq_pct = _pct("NQ")
     nq_price = _price("NQ")
 
+    # 9.23.35: 장전 "등락률"과 별도로 현재 흐름의 방향을 표시한다.
+    # SOXX 5/15/30분 모멘텀을 최근 흐름의 핵심으로 보고,
+    # 반도체 TOP10 실제 지수비중 방향을 보조 확인한다.
+    soxx_trend_values = []
+    for mins in (5, 15, 30):
+        value = soxx_window.get(f"change_{mins}m_pct")
+        if value is not None:
+            try:
+                soxx_trend_values.append((mins, float(value)))
+            except Exception:
+                pass
+
+    soxx_trend_score = 0.0
+    soxx_trend_weight = 0.0
+    for mins, weight in ((5, 0.50), (15, 0.30), (30, 0.20)):
+        value = next((v for m, v in soxx_trend_values if m == mins), None)
+        if value is not None:
+            soxx_trend_score += value * weight
+            soxx_trend_weight += weight
+    soxx_trend_score = (
+        soxx_trend_score / soxx_trend_weight
+        if soxx_trend_weight > 0 else None
+    )
+
+    if soxx_trend_score is None:
+        soxx_trend = "데이터부족"
+        soxx_trend_icon = "⚪"
+    elif soxx_trend_score >= 0.03:
+        soxx_trend = "상승"
+        soxx_trend_icon = "🟢"
+    elif soxx_trend_score <= -0.03:
+        soxx_trend = "하락"
+        soxx_trend_icon = "🔴"
+    else:
+        soxx_trend = "횡보"
+        soxx_trend_icon = "🟡"
+
+    if sem_bias == "상승":
+        sem_trend = "상승"
+        sem_trend_icon = "🟢"
+    elif sem_bias == "하락":
+        sem_trend = "하락"
+        sem_trend_icon = "🔴"
+    elif sem_bias == "혼조":
+        sem_trend = "혼조"
+        sem_trend_icon = "🟡"
+    else:
+        sem_trend = "데이터부족"
+        sem_trend_icon = "⚪"
+
+    # SOXX를 최우선으로 하고 TOP10 방향으로 교차 확인한다.
+    if soxx_trend == "하락" and sem_trend == "하락":
+        overall_trend = "하락"
+        overall_icon = "🔴"
+    elif soxx_trend == "상승" and sem_trend == "상승":
+        overall_trend = "상승"
+        overall_icon = "🟢"
+    elif soxx_trend in ("하락", "상승") and sem_trend in ("하락", "상승"):
+        overall_trend = "혼조"
+        overall_icon = "🟡"
+    else:
+        overall_trend = soxx_trend
+        overall_icon = soxx_trend_icon
+
     divergence = ""
     if nq_pct is not None and sem_items:
         if nq_pct >= 0.30 and sem_weighted <= -0.20:
@@ -9276,6 +9340,7 @@ def send_premarket_interval_report(market, snapshot=None):
         "📡 [USA 장전 리포트]",
         f"⏰ NY {now_ny.strftime('%H:%M')} / KST {kst}",
         f"📊 장전 관찰: {progress}분 경과 / 약 {remain}분 후 정규장",
+        f"{overall_icon} [장전 추세] {overall_trend} | SOXX {soxx_trend_icon} {soxx_trend} | 반도체 {sem_trend_icon} {sem_trend}",
         "",
         "🎯 [SOXX / 반도체 핵심]",
     ]
