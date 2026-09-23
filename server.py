@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.10"
+VERSION = "9.23.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -335,6 +335,12 @@ MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
 EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
 _LAST_MODE_KEEPALIVE_LOG = {}
 _LAST_EVENT_KEEPALIVE_LOG = {}
+
+# 9.23.11: 현재 매매 단계를 한 줄로 추적
+TRADING_STATUS = {"state":"WAIT","attempt":0,"max_attempts":6,"ticker":"","side":"","filled_qty":0.0,"last_update":0.0}
+LAST_TRADING_STATUS_LOG_TS = 0.0
+TRADING_STATUS_LOG_INTERVAL_SEC = 30
+
 
 # TRADING SUMMARY(P열) 중복 기록 방지
 # 같은 컬럼 + 완전히 동일한 메시지가 짧은 시간 안에 여러 스레드에서 들어오면
@@ -715,6 +721,70 @@ def log_to_all(column, log_msgs):
         return
     log_to_file(combined_msg)
     log_to_sheet_col(column, combined_msg)
+
+
+def _get_trading_session_label(mode):
+    """현재 시장의 세션을 사람이 읽기 쉬운 문자열로 반환."""
+    try:
+        mode = str(mode or CURRENT_MODE or "KOR").upper()
+        if mode == "USA":
+            return get_usa_session()
+        now = datetime.now(ZoneInfo("Asia/Seoul"))
+        hm = now.strftime("%H%M")
+        if "0900" <= hm < "1520":
+            return "REGULAR"
+        if "0830" <= hm < "0900":
+            return "PREOPEN"
+        if "1520" <= hm < "1530":
+            return "CLOSE_AUCTION"
+        return "CLOSED"
+    except Exception:
+        return "UNKNOWN"
+
+
+def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
+    """현재 자동매매 단계를 한 줄로 기록. 상태 변경은 즉시, 반복 상태는 30초 간격."""
+    global LAST_TRADING_STATUS_LOG_TS
+    try:
+        mode = str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper()
+        direction = str(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or "NEUTRAL").upper()
+        if direction not in ("BULLISH","BEARISH","NEUTRAL"):
+            direction = "NEUTRAL"
+        if ticker is not None:
+            TRADING_STATUS["ticker"] = str(ticker).upper()
+        if side is not None:
+            TRADING_STATUS["side"] = str(side).upper()
+        if state is not None:
+            TRADING_STATUS["state"] = str(state).upper()
+        if attempt is not None:
+            TRADING_STATUS["attempt"] = int(attempt)
+        if filled_qty is not None:
+            TRADING_STATUS["filled_qty"] = float(filled_qty or 0)
+        TRADING_STATUS["last_update"] = time.time()
+
+        now = time.time()
+        if not force and now - float(LAST_TRADING_STATUS_LOG_TS or 0) < TRADING_STATUS_LOG_INTERVAL_SEC:
+            return
+
+        auto = "OFF(관망)" if is_observation_mode() else "ON"
+        session = _get_trading_session_label(mode)
+        target = TRADING_STATUS.get("ticker") or (
+            USA_LEV if mode=="USA" and direction=="BULLISH" else
+            USA_INV if mode=="USA" and direction=="BEARISH" else
+            KOR_LEV if mode=="KOR" and direction=="BULLISH" else
+            KOR_INV if mode=="KOR" and direction=="BEARISH" else "-"
+        )
+        stage = TRADING_STATUS.get("state") or "WAIT"
+        attempt_text = f" | 보충 {int(TRADING_STATUS.get('attempt') or 0)}/6회" if stage=="BUYING" else ""
+        filled = float(TRADING_STATUS.get("filled_qty") or 0)
+        log_to_file(
+            f"📌 [TRADING STATUS] {mode} | {session} | {direction} | "
+            f"목표={target} | 단계={stage}{attempt_text} | "
+            f"체결누적={filled:g}주 | 자동매매={auto}"
+        )
+        LAST_TRADING_STATUS_LOG_TS = now
+    except Exception as e:
+        log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
 
 def is_observation_mode() -> bool:
     """
@@ -3725,6 +3795,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
 
     bought_any = False
     accumulated_bought_qty = 0
+    update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=0, filled_qty=0, force=True)
 
     # 전체 목표수량을 계산한 뒤, 잔여 예수금/실제 체결수량을 다시 확인하면서
     # 최대 6회까지 반복 주문하여 가능한 한 100% 목표수량을 채운다.
@@ -3736,6 +3807,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     pause = 0.8 if fast else 1.5
 
     for attempt in range(1, max_attempts + 1):
+        update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=attempt, filled_qty=accumulated_bought_qty, force=True)
         try:
             price = float(fetch_current_price(target_symbol, mode=mode) or 0)
         except Exception:
@@ -3789,6 +3861,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
                 break
             bought_any=True
             accumulated_bought_qty += filled_now
+            update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=attempt, filled_qty=accumulated_bought_qty, force=True)
             BALANCE_REFRESH_REQUESTED = True
             try:
                 account_balance(mode=mode, force=True)
@@ -3800,6 +3873,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
                 log_to_all(COL_SUMM, f"❌ [BUY {attempt}차] {target_symbol} 매수 주문 실패 → 추가 분할 매수 중단")
             break
 
+    update_trading_status(state="READY" if bought_any else "WAIT", ticker=target_symbol, side="BUY", attempt=max_attempts if bought_any else 0, filled_qty=accumulated_bought_qty, force=True)
     return bought_any
 
 def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
@@ -5145,6 +5219,7 @@ def execute_decision(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
     )
     entry_allowed = bool(initial_entry_allowed)
+    update_trading_status(state="OBSERVATION" if is_observation_mode() else "READY", side="BUY", attempt=0, filled_qty=0, force=True)
 
     # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
     if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
@@ -5677,6 +5752,8 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
         return False
+
+    update_trading_status(state="BUYING" if side=="BUY" else "SELLING", ticker=ticker, side=side, force=True)
 
     # GEOPOLITICAL SHOCK는 KIS 전송 전에 한 번 더 직접 차단한다.
     # /geo on 상태에서도 SELL/청산은 허용하고 신규 자동 BUY만 차단한다.
@@ -10903,6 +10980,7 @@ def data_thread():
 
             # 상태 저장
             save_engine_state()
+            update_trading_status(force=False)
             time.sleep(10)
 
         except Exception as e:
