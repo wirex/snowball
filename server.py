@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.36"
+VERSION = "9.23.37"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -233,7 +233,12 @@ LIVE_CONFIG = {
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
     "SUPER_TREND_ATR_LOOKBACK": 20,
-    "SIGNAL_CONFIRM_COUNT": 2,         # KOR/공통 Supertrend: 서로 다른 1분 완료봉 2회 확인
+    "SIGNAL_CONFIRM_COUNT": 2,         # 정규장 기본: 서로 다른 1분 완료봉 2회 확인
+    # USA 프리마켓은 정규장보다 보수적으로 확인한다.
+    "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
+    "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
+    "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
+    "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
@@ -343,6 +348,33 @@ EARLY_REVERSAL_CANDIDATE = {
 }
 EARLY_REVERSAL_CONFIRM_COUNT = 2
 EARLY_REVERSAL_MIN_MOVE_PCT = 0.30
+
+
+def _usa_premarket_mode_active():
+    """현재 USA가 PREMARKET인지 확인한다. 정규장/프리마켓 확인횟수 분리에 사용."""
+    try:
+        return CURRENT_MODE == "USA" and get_usa_session().upper() == "PREMARKET"
+    except Exception:
+        return False
+
+
+def get_effective_signal_confirm_count(mode=None):
+    """시장/세션별 Supertrend 신호 확인횟수."""
+    mode = str(mode or CURRENT_MODE or "").upper()
+    if mode == "USA":
+        key = ("USA_PREMARKET_SIGNAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_SIGNAL_CONFIRM_COUNT")
+        return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
+    return max(2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2) or 2))
+
+
+def get_effective_early_reversal_confirm_count(mode=None):
+    """시장/세션별 EARLY REVERSAL 확인횟수."""
+    mode = str(mode or CURRENT_MODE or "").upper()
+    if mode == "USA":
+        key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarkET_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
+        return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
+    return max(2, int(EARLY_REVERSAL_CONFIRM_COUNT or 2))
+
 
 KOR_PREMARKET_LAST_REPORT_TS = 0.0
 
@@ -4751,7 +4783,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     # KOR: 시초 포함 항상 서로 다른 완료 1분봉 2개 확인.
     # 별도의 5/10분 시간 가드는 사용하지 않는다.
-    base_required_count = max(2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2) or 2))
+    base_required_count = get_effective_signal_confirm_count(mode)
 
     # 조기 하락은 기본 확인 횟수보다 완화하지 않는다.
     # 설정값을 2로 두어 13:10~13:12 같은 급락을 잡되 1봉 오판은 방지한다.
@@ -11072,7 +11104,8 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 or (score == 5 and strong_context)
             )
         )
-        if state["count"]>=EARLY_REVERSAL_CONFIRM_COUNT and early_confirm_ok:
+        effective_early_reversal_confirm_count = get_effective_early_reversal_confirm_count(market_mode)
+        if state["count"]>=effective_early_reversal_confirm_count and early_confirm_ok:
             state.update({"signal":None,"bar_key":None,"count":0})
             return signal,(
                 f"🔄 [EARLY REVERSAL 2.0] {market_mode} {move_text} {structure_text} "
@@ -11081,7 +11114,7 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 f"Time={time_current}/{time_previous} "
                 f"({f'{time_ratio:.2f}x' if time_ratio is not None else 'NA'}, {time_label}) | "
                 f"Context={reversal_context_score}/4 | ST={st_signal} | Quant={quant_signal} "
-                f"→ 완료봉 {EARLY_REVERSAL_CONFIRM_COUNT}회 확인"
+                f"→ 완료봉 {effective_early_reversal_confirm_count}회 확인"
             )
 
         if not same_st:
