@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.21"
+VERSION = "9.23.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5806,7 +5806,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     if side == "BUY":
         if BUY_DISABLED and not is_manual:
-            log_to_file(f"🛑 [EXECUTE] /stop2 매수 차단 상태 — 자동 매수 취소: {ticker}")
+            log_to_file(f"🛑 [EXECUTE] 신규 자동 매수 차단 상태 — 자동 매수 취소: {ticker}")
             return False
         if TRADING_SHUTDOWN_TODAY:
             log_to_file(f"🛑 [EXECUTE] 당일 셧다운 상태로 매수 불가: {ticker}")
@@ -9899,7 +9899,6 @@ def handle_telegram_command(text, chat_id):
             "• /at on : /auto on 단축 명령\\n"
             "• /auto off : 자동매매 OFF / 관망모드\\n"
             "• /stop : 엔진의 자동매매 전체 즉시 중지\\n"
-            "• /stop2 : 신규 매수만 중지 / 기존 포지션 매도 허용\\n"
             "• /start : 엔진 재개 / 매수 금지 및 셧다운 해제\\n"
             "\\n"
             "🌐 시장 모드\\n"
@@ -10041,7 +10040,7 @@ def handle_telegram_command(text, chat_id):
         if not IS_ENGINE_RUNNING:
             buy_status_str = "🔴 전체 정지 (/stop)"
         elif BUY_DISABLED:
-            buy_status_str = "🟠 매수 금지 중 (/stop2)"
+            buy_status_str = "🟠 신규 매수 금지 중 (/exit)"
         else:
             buy_status_str = "🟢 정상 작동"
 
@@ -10114,14 +10113,6 @@ def handle_telegram_command(text, chat_id):
         IS_ENGINE_RUNNING = False
         log_to_file("⛔ [ENGINE] 텔레그램 명령으로 자동 매매 엔진 일시 정지")
         send_telegram_message("⛔ 자동 매매 엔진이 일시 정지되었습니다. (매수/매도 전체 중지)")
-
-    elif cmd in ["/stop2", "/매수중지"]:
-        BUY_DISABLED = True
-        log_to_file("🟠 [ENGINE] 텔레그램 명령으로 신규 자동 매수만 중지")
-        send_telegram_message(
-            "🟠 신규 자동 매수가 중지되었습니다.\n"
-            "<i>※ 기존 보유 종목의 자동 익절/손절/스케줄 매도는 계획대로 계속 작동합니다.</i>"
-        )
 
     elif cmd in ["/start", "/시작"]:
         IS_ENGINE_RUNNING = True
