@@ -1992,7 +1992,9 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.\n        if "CURRENT_MODE" in row:\n            manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()\n            if manual_override in ("KOR", "USA", "NONE"):\n                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.\n                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()\n            else:\n                m = str(row["CURRENT_MODE"]).strip().upper()
+        # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
+        if "CURRENT_MODE" in row:
+            manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()\n            if manual_override in ("KOR", "USA", "NONE"):\n                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.\n                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()\n            else:\n                m = str(row["CURRENT_MODE"]).strip().upper()
                 if m in ("KOR", "USA"):
                     LIVE_CONFIG["RAW_CURRENT_MODE"] = m
                     LIVE_CONFIG["MarketType"] = m
@@ -9405,7 +9407,13 @@ def check_market_time():
 
 def resolve_session_mode():
     """AUTO: 국장 08:50~15:30 KST → NONE → USA 프리마켓/정규장. 시트 KOR/USA/NONE은 고정."""
-    # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.\n    # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.\n    manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()\n    if manual_override in ("KOR", "USA", "NONE"):\n        return manual_override, manual_override\n\n    raw = str(
+    # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
+    # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
+    manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
+    if manual_override in ("KOR", "USA", "NONE"):
+        return manual_override, manual_override
+
+    raw = str(
         LIVE_CONFIG.get("RAW_CURRENT_MODE")
         or LIVE_CONFIG.get("MarketType")
         or "AUTO"
