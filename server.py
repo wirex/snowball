@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.23.13"
+VERSION = "9.23.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -177,6 +177,8 @@ LIVE_CONFIG = {
     "LAST_ORDER_RESULT": None,
     "CURRENT_POSITION": "NEUTRAL",
     "CURRENT_MODE": "KOR",
+    # Telegram /mode로 지정한 수동 시장. AUTO로 해제한다.
+    "MANUAL_MODE_OVERRIDE": "",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
@@ -335,6 +337,12 @@ MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
 EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
 _LAST_MODE_KEEPALIVE_LOG = {}
 _LAST_EVENT_KEEPALIVE_LOG = {}
+
+# 9.23.11: 현재 매매 단계를 한 줄로 추적
+TRADING_STATUS = {"state":"WAIT","attempt":0,"max_attempts":6,"ticker":"","side":"","filled_qty":0.0,"last_update":0.0}
+LAST_TRADING_STATUS_LOG_TS = 0.0
+TRADING_STATUS_LOG_INTERVAL_SEC = 30
+
 
 # TRADING SUMMARY(P열) 중복 기록 방지
 # 같은 컬럼 + 완전히 동일한 메시지가 짧은 시간 안에 여러 스레드에서 들어오면
@@ -715,6 +723,70 @@ def log_to_all(column, log_msgs):
         return
     log_to_file(combined_msg)
     log_to_sheet_col(column, combined_msg)
+
+
+def _get_trading_session_label(mode):
+    """현재 시장의 세션을 사람이 읽기 쉬운 문자열로 반환."""
+    try:
+        mode = str(mode or CURRENT_MODE or "KOR").upper()
+        if mode == "USA":
+            return get_usa_session()
+        now = datetime.now(ZoneInfo("Asia/Seoul"))
+        hm = now.strftime("%H%M")
+        if "0900" <= hm < "1520":
+            return "REGULAR"
+        if "0830" <= hm < "0900":
+            return "PREOPEN"
+        if "1520" <= hm < "1530":
+            return "CLOSE_AUCTION"
+        return "CLOSED"
+    except Exception:
+        return "UNKNOWN"
+
+
+def update_trading_status(state=None, ticker=None, side=None, attempt=None, filled_qty=None, force=False):
+    """현재 자동매매 단계를 한 줄로 기록. 상태 변경은 즉시, 반복 상태는 30초 간격."""
+    global LAST_TRADING_STATUS_LOG_TS
+    try:
+        mode = str(LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper()
+        direction = str(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or "NEUTRAL").upper()
+        if direction not in ("BULLISH","BEARISH","NEUTRAL"):
+            direction = "NEUTRAL"
+        if ticker is not None:
+            TRADING_STATUS["ticker"] = str(ticker).upper()
+        if side is not None:
+            TRADING_STATUS["side"] = str(side).upper()
+        if state is not None:
+            TRADING_STATUS["state"] = str(state).upper()
+        if attempt is not None:
+            TRADING_STATUS["attempt"] = int(attempt)
+        if filled_qty is not None:
+            TRADING_STATUS["filled_qty"] = float(filled_qty or 0)
+        TRADING_STATUS["last_update"] = time.time()
+
+        now = time.time()
+        if not force and now - float(LAST_TRADING_STATUS_LOG_TS or 0) < TRADING_STATUS_LOG_INTERVAL_SEC:
+            return
+
+        auto = "OFF(관망)" if is_observation_mode() else "ON"
+        session = _get_trading_session_label(mode)
+        target = TRADING_STATUS.get("ticker") or (
+            USA_LEV if mode=="USA" and direction=="BULLISH" else
+            USA_INV if mode=="USA" and direction=="BEARISH" else
+            KOR_LEV if mode=="KOR" and direction=="BULLISH" else
+            KOR_INV if mode=="KOR" and direction=="BEARISH" else "-"
+        )
+        stage = TRADING_STATUS.get("state") or "WAIT"
+        attempt_text = f" | 보충 {int(TRADING_STATUS.get('attempt') or 0)}/6회" if stage=="BUYING" else ""
+        filled = float(TRADING_STATUS.get("filled_qty") or 0)
+        log_to_file(
+            f"📌 [TRADING STATUS] {mode} | {session} | {direction} | "
+            f"목표={target} | 단계={stage}{attempt_text} | "
+            f"체결누적={filled:g}주 | 자동매매={auto}"
+        )
+        LAST_TRADING_STATUS_LOG_TS = now
+    except Exception as e:
+        log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
 
 def is_observation_mode() -> bool:
     """
@@ -1922,27 +1994,32 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # CURRENT_MODE: AUTO면 국장→NONE→미장정규. 시트 KOR/USA/NONE은 고정
+        # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
         if "CURRENT_MODE" in row:
-            m = str(row["CURRENT_MODE"]).strip().upper()
-            if m in ("KOR", "USA"):
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = m
-                LIVE_CONFIG["MarketType"] = m
-            elif m in ("NONE", "WAIT"):
-                # NONE이 표준 표기. WAIT는 구버전 입력 호환용으로만 허용하고 NONE으로 정규화
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = "NONE"
-                LIVE_CONFIG["MarketType"] = "NONE"
+            manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
+            if manual_override in ("KOR", "USA", "NONE"):
+                # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.
+                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()
             else:
-                LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
-                LIVE_CONFIG["MarketType"] = "AUTO"
+                m = str(row["CURRENT_MODE"]).strip().upper()
+                if m in ("KOR", "USA"):
+                    LIVE_CONFIG["RAW_CURRENT_MODE"] = m
+                    LIVE_CONFIG["MarketType"] = m
+                elif m in ("NONE", "WAIT"):
+                    # NONE이 표준 표기. WAIT는 구버전 입력 호환용으로만 허용하고 NONE으로 정규화
+                    LIVE_CONFIG["RAW_CURRENT_MODE"] = "NONE"
+                    LIVE_CONFIG["MarketType"] = "NONE"
+                else:
+                    LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
+                    LIVE_CONFIG["MarketType"] = "AUTO"
 
-            active_mode = LIVE_CONFIG.get("CURRENT_MODE")
-            if active_mode == "USA":
-                LIVE_CONFIG["CURRENT_LEV"] = "SOXL"
-                LIVE_CONFIG["CURRENT_INV"] = "SOXS"
-            elif active_mode == "KOR":
-                LIVE_CONFIG["CURRENT_LEV"] = "069500"
-                LIVE_CONFIG["CURRENT_INV"] = "114800"
+                active_mode = LIVE_CONFIG.get("CURRENT_MODE")
+                if active_mode == "USA":
+                    LIVE_CONFIG["CURRENT_LEV"] = "SOXL"
+                    LIVE_CONFIG["CURRENT_INV"] = "SOXS"
+                elif active_mode == "KOR":
+                    LIVE_CONFIG["CURRENT_LEV"] = "069500"
+                    LIVE_CONFIG["CURRENT_INV"] = "114800"
 
         # MARKET_TYPE
         if "MARKET_TYPE" in row:
@@ -3725,6 +3802,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
 
     bought_any = False
     accumulated_bought_qty = 0
+    update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=0, filled_qty=0, force=True)
 
     # 전체 목표수량을 계산한 뒤, 잔여 예수금/실제 체결수량을 다시 확인하면서
     # 최대 6회까지 반복 주문하여 가능한 한 100% 목표수량을 채운다.
@@ -3736,6 +3814,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     pause = 0.8 if fast else 1.5
 
     for attempt in range(1, max_attempts + 1):
+        update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=attempt, filled_qty=accumulated_bought_qty, force=True)
         try:
             price = float(fetch_current_price(target_symbol, mode=mode) or 0)
         except Exception:
@@ -3789,6 +3868,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
                 break
             bought_any=True
             accumulated_bought_qty += filled_now
+            update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=attempt, filled_qty=accumulated_bought_qty, force=True)
             BALANCE_REFRESH_REQUESTED = True
             try:
                 account_balance(mode=mode, force=True)
@@ -3800,6 +3880,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
                 log_to_all(COL_SUMM, f"❌ [BUY {attempt}차] {target_symbol} 매수 주문 실패 → 추가 분할 매수 중단")
             break
 
+    update_trading_status(state="READY" if bought_any else "WAIT", ticker=target_symbol, side="BUY", attempt=max_attempts if bought_any else 0, filled_qty=accumulated_bought_qty, force=True)
     return bought_any
 
 def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
@@ -5146,13 +5227,11 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
 
-    # ----------------------------------------------------------
-    # 0) 관망 모드: 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
-    #    동일 신호를 관찰하는 동안 매 루프마다 account_balance(force=True)를 호출하면
-    #    KIS EGW00215(초당 거래건수 초과)를 유발할 수 있다.
-    #    실제 보유수량 표시는 최근 BALANCE_CACHE만 사용한다.
-    # ----------------------------------------------------------
+    # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
+    # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
     if is_observation_mode():
+        target_lev = USA_LEV if mode == "USA" else KOR_LEV
+        target_inv = USA_INV if mode == "USA" else KOR_INV
         cached = (BALANCE_CACHE.get(mode) or {}).get("holdings") or {}
         lev_info = cached.get(target_lev, {}) if isinstance(cached, dict) else {}
         inv_info = cached.get(target_inv, {}) if isinstance(cached, dict) else {}
@@ -5169,12 +5248,15 @@ def execute_decision(
             LIVE_CONFIG["_LAST_OBS_DECISION"] = snap
             log_to_all(
                 COL_SUMM,
-                f"👁️ [관망 모드] {trigger_signal} 진입 후보\n"
-                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\n"
-                f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
+                f"👁️ [관망 모드] {trigger_signal} 진입 후보\\n"
+                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\\n"
+                f"• LEV={lev_qty:g} / INV={inv_qty:g}\\n"
                 f"• 자동 매도/매수는 실행되지 않습니다."
             )
+        update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
+
+    update_trading_status(state="READY", side="BUY", attempt=0, filled_qty=0, force=True)
 
     # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
     if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
@@ -5270,6 +5352,25 @@ def execute_decision(
     raw_inv_qty = float(inv_info.get("qty", 0) or 0)
     lev_qty = int(raw_lev_qty) if mode == "KOR" else raw_lev_qty
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
+
+    # ----------------------------------------------------------
+    # 1) 관망 모드(레거시): 실제 자동 주문 금지.
+    # ----------------------------------------------------------
+    if is_observation_mode():
+        snap = (
+            f"{trigger_signal}|{entry_signal}|"
+            f"{target_lev}|{target_inv}|{lev_qty}|{inv_qty}"
+        )
+        if LIVE_CONFIG.get("_LAST_OBS_DECISION") != snap:
+            LIVE_CONFIG["_LAST_OBS_DECISION"] = snap
+            log_to_all(
+                COL_SUMM,
+                f"👁️ [관망 모드] {trigger_signal} 진입 후보\n"
+                f"• 최초 FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'}\n"
+                f"• LEV={lev_qty:g} / INV={inv_qty:g}\n"
+                f"• 자동 매도/매수는 실행되지 않습니다."
+            )
+        return True
 
     # ----------------------------------------------------------
     # 2) 현재 방향과 같은 대표 포지션만 보유 → 유지.
@@ -5688,6 +5789,8 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
         return False
+
+    update_trading_status(state="BUYING" if side=="BUY" else "SELLING", ticker=ticker, side=side, force=True)
 
     # GEOPOLITICAL SHOCK는 KIS 전송 전에 한 번 더 직접 차단한다.
     # /geo on 상태에서도 SELL/청산은 허용하고 신규 자동 BUY만 차단한다.
@@ -9341,6 +9444,12 @@ def check_market_time():
 
 def resolve_session_mode():
     """AUTO: 국장 08:50~15:30 KST → NONE → USA 프리마켓/정규장. 시트 KOR/USA/NONE은 고정."""
+    # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
+    # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
+    manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
+    if manual_override in ("KOR", "USA", "NONE"):
+        return manual_override, manual_override
+
     raw = str(
         LIVE_CONFIG.get("RAW_CURRENT_MODE")
         or LIVE_CONFIG.get("MarketType")
@@ -9975,6 +10084,7 @@ def handle_telegram_command(text, chat_id):
             target_mode = parts[1].upper()
             if target_mode in ["KOR", "USA", "NONE", "WAIT"]:
                 target_mode = "NONE" if target_mode == "WAIT" else target_mode
+                LIVE_CONFIG["MANUAL_MODE_OVERRIDE"] = target_mode
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = target_mode
                 LIVE_CONFIG["CURRENT_MODE"] = target_mode
                 update_hybrid_market_mode()
@@ -9985,7 +10095,9 @@ def handle_telegram_command(text, chat_id):
                     f"• Target INV: {CURRENT_INV}"
                 )
             elif target_mode == "AUTO":
+                LIVE_CONFIG["MANUAL_MODE_OVERRIDE"] = ""
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
+                LIVE_CONFIG["CURRENT_MODE"] = "AUTO"
                 update_hybrid_market_mode()
                 log_to_file(f"🔄 [MODE] 사용자 명령어에 의해 매매 모드가 AUTO로 전환됨")
                 send_telegram_message(
@@ -10914,6 +11026,7 @@ def data_thread():
 
             # 상태 저장
             save_engine_state()
+            update_trading_status(force=False)
             time.sleep(10)
 
         except Exception as e:
