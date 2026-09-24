@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.09"
+VERSION = "9.24.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10191,7 +10191,14 @@ def log_mode_keepalive(mode, raw_mode=None):
             or "NONE"
         ).upper()
         display_mode = resolved if resolved in ("KOR", "USA", "NONE") else "NONE"
-    log_to_file(f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})")
+                        # 9.24.10: 유지 로그에도 실제 USA 세션(DAY/PREMARKET/REGULAR/AFTER)을 표시.
+                    if display_mode == "USA":
+                        current_usa_session = get_usa_session(datetime.now(ZoneInfo("America/New_York")))
+                        log_to_file(
+                            f"ℹ️ [MODE] 유지: USA | SESSION={current_usa_session} (MarketType=USA)"
+                        )
+                    else:
+                        log_to_file(f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})")
 
 
 def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC):
