@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.19"
+VERSION = "9.24.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5948,22 +5948,105 @@ def execute_decision(
             f"→ FINAL={trigger_signal}"
         )
 
-        if not execute_order(
+        sell_ok = execute_order(
             sell_ticker,
             "SELL",
             order_qty,
             mode=mode,
-        ):
-            log_to_all(
-                COL_DECI,
-                f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
-                f"→ 신규 매수 중단"
-            )
-            send_telegram_message(
-                f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
-                f"→ 신규 매수 중단"
-            )
-            return False
+        )
+
+        # 9.24.20: 매도 주문은 정상 접수됐지만 KIS 체결조회가
+        # 몇 초 늦게 반영되는 경우가 있다. execute_order()의 1차 확인이
+        # PENDING으로 끝나더라도 동일 주문번호를 최대 30초까지 재확인한다.
+        # 중요: 기존 주문을 다시 전송하지 않는다.
+        if not sell_ok:
+            pending = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+            pending_no = str(pending.get("order_no") or "").strip()
+            pending_status = str(pending.get("status") or "").upper()
+            pending_side = str(pending.get("side") or "SELL").upper()
+
+            if (
+                pending_side == "SELL"
+                and pending_status == "PENDING"
+                and pending_no
+            ):
+                verify_deadline = time.time() + max(
+                    5.0,
+                    float(LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 30.0) or 30.0),
+                )
+                recovered = False
+
+                log_to_all(
+                    COL_SUMM,
+                    f"⏳ [SWITCH] {sell_ticker} 매도 주문은 접수됨 "
+                    f"| ODNO={pending_no} "
+                    f"| 기존 주문 유지, 최대 30초 추가 체결 확인"
+                )
+                send_telegram_message(
+                    f"⏳ [SWITCH] {sell_ticker} 매도 주문 접수됨\n"
+                    f"• 주문번호: {pending_no}\n"
+                    f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\n"
+                    f"• 체결 전에는 {target_inv if trigger_signal == 'BULLISH' else target_lev} 매수를 하지 않습니다."
+                )
+
+                while time.time() < verify_deadline:
+                    q = _query_order_fill(
+                        sell_ticker,
+                        "SELL",
+                        mode,
+                        pending_no,
+                        order_qty,
+                    )
+                    if q.get("status") == "FILLED":
+                        recovered = True
+                        LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                            "status": "FILLED",
+                            "filled_qty": float(q.get("filled_qty", 0) or 0),
+                            "avg_fill_price": float(q.get("avg_fill_price", 0) or 0),
+                            "fully_filled": True,
+                            "verify_source": q.get("source", ""),
+                        })
+                        log_to_file(
+                            f"✅ [SWITCH] {sell_ticker} 지연 체결 확인 "
+                            f"| ODNO={pending_no} | "
+                            f"filled={float(q.get('filled_qty', 0) or 0):g}"
+                        )
+                        break
+                    time.sleep(
+                        max(
+                            0.4,
+                            float(LIVE_CONFIG.get("ORDER_FILL_VERIFY_INTERVAL_SEC", 0.8) or 0.8),
+                        )
+                    )
+
+                if not recovered:
+                    log_to_all(
+                        COL_DECI,
+                        f"🛑 [SWITCH BLOCK] {mode} {sell_ticker} "
+                        f"매도 체결 확인 실패\n"
+                        f"→ 기존 주문은 유지되며 신규 매수 보류"
+                    )
+                    send_telegram_message(
+                        f"🛑 [SWITCH] {sell_ticker} 매도 체결 확인 실패\n"
+                        f"• 주문번호: {pending_no}\n"
+                        f"• 기존 주문은 중복전송하지 않습니다.\n"
+                        f"• 체결 확인 전 {target_inv if trigger_signal == 'BULLISH' else target_lev} 매수 보류"
+                    )
+                    return False
+
+                sell_ok = True
+
+            if not sell_ok:
+                log_to_all(
+                    COL_DECI,
+                    f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
+                    f"→ 신규 매수 중단"
+                )
+                send_telegram_message(
+                    f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
+                    f"→ 신규 매수 중단"
+                )
+                return False
 
         record_full_sell_pnl(
             sell_ticker,
