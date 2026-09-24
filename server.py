@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.06"
+VERSION = "9.24.07"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -260,6 +260,12 @@ LIVE_CONFIG = {
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
+    # 9.24.07: USA 세션별 거래량 필터. 정규장만 신규 매수의 거래량 게이트로 사용.
+    # DAY/PREMARKET/AFTER는 낮은 거래량이 정상인 세션이므로 거래량 부족만으로 매수를 막지 않는다.
+    "USA_VOLUME_FILTER_ENABLED": True,
+    "USA_VOLUME_REGULAR_MIN_RVOL": 0.80,
+    "USA_VOLUME_REGULAR_STRONG_RVOL": 1.50,
+    "USA_VOLUME_LOOKBACK_BARS": 20,
     "EARLY_REVERSAL_MIN_MOVE_PCT": 0.30,  # 초기 반등/반락 최소 폭 (%)
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
     "EARLY_BEARISH_ENABLED": True,
@@ -633,6 +639,68 @@ def is_usa_regular_hours(now_ny=None) -> bool:
 def is_usa_premarket_hours(now_ny=None) -> bool:
     """미국 프리마켓 여부. 세션 판정은 get_usa_session()을 단일 기준으로 사용."""
     return get_usa_session(now_ny) == "PREMARKET"
+
+def get_usa_volume_confidence(df=None, session=None, signal="BULLISH"):
+    """
+    USA 세션별 거래량 신뢰도.
+    - DAY/PREMARKET/AFTER: 거래량을 신규진입 차단 조건으로 사용하지 않는다.
+    - REGULAR: volume 컬럼이 있는 경우 최근 N개 완료봉 평균 대비 RVOL을 계산한다.
+    - 현재 USA 가격 버퍼는 거래량을 저장하지 않는 구버전 구조이므로 volume이 없으면
+      안전하게 PASS 처리하고, 로그에서 VOLUME_NA를 명시한다.
+    - BEARISH/방어 신호는 거래량 때문에 차단하지 않는다.
+    """
+    session = str(session or LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper()
+    signal = _ai_norm_direction(signal)
+
+    if signal != "BULLISH":
+        return {"allowed": True, "rvol": None, "reason": "DEFENSIVE_OR_NON_ENTRY"}
+
+    if not bool(LIVE_CONFIG.get("USA_VOLUME_FILTER_ENABLED", True)):
+        return {"allowed": True, "rvol": None, "reason": "FILTER_DISABLED"}
+
+    if session in ("DAY", "PREMARKET", "AFTER"):
+        return {"allowed": True, "rvol": None, "reason": f"{session}_VOLUME_ADVISORY"}
+
+    if session != "REGULAR":
+        return {"allowed": True, "rvol": None, "reason": f"{session}_NO_VOLUME_GATE"}
+
+    if df is None or not isinstance(df, pd.DataFrame) or "volume" not in df.columns:
+        return {"allowed": True, "rvol": None, "reason": "VOLUME_NA_PASS"}
+
+    try:
+        vol = pd.to_numeric(df["volume"], errors="coerce").dropna()
+        vol = vol[vol >= 0]
+        if len(vol) < 2:
+            return {"allowed": True, "rvol": None, "reason": "VOLUME_INSUFFICIENT_PASS"}
+
+        lookback = max(5, int(LIVE_CONFIG.get("USA_VOLUME_LOOKBACK_BARS", 20) or 20))
+        current = float(vol.iloc[-1])
+        hist = vol.iloc[max(0, len(vol) - lookback - 1):-1]
+        hist = hist[hist > 0]
+        if current <= 0 or hist.empty:
+            return {"allowed": True, "rvol": None, "reason": "VOLUME_ZERO_OR_EMPTY_PASS"}
+
+        avg = float(hist.mean())
+        if avg <= 0:
+            return {"allowed": True, "rvol": None, "reason": "VOLUME_AVG_ZERO_PASS"}
+
+        rvol = current / avg
+        minimum = float(LIVE_CONFIG.get("USA_VOLUME_REGULAR_MIN_RVOL", 0.80) or 0.80)
+        strong = float(LIVE_CONFIG.get("USA_VOLUME_REGULAR_STRONG_RVOL", 1.50) or 1.50)
+        allowed = rvol >= minimum
+        strength = "STRONG" if rvol >= strong else ("NORMAL" if allowed else "WEAK")
+
+        return {
+            "allowed": allowed,
+            "rvol": rvol,
+            "reason": f"REGULAR_RVOL_{strength}",
+            "current_volume": current,
+            "average_volume": avg,
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [VOLUME] RVOL 계산 실패 → 매수 차단 없이 진행: {type(e).__name__}: {e}")
+        return {"allowed": True, "rvol": None, "reason": "VOLUME_ERROR_PASS"}
+
 
 def is_session_open_quiet(mode=None) -> bool:
     """장 시작 후 N분(기본 10분)은 자동 매매·신호 확정 없음. 수동 /sw 는 허용."""
@@ -11773,16 +11841,39 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and not usa_after
             ):
-                # 9.22.52: 동일 신호라고 해서 execute_decision() 자체를 60초간 막지 않는다.
-                # Quant/Supertrend 판단은 매 루프 계속 수행하고, execute_decision()도 정상 호출한다.
-                # 실제 중복 BUY 방지는 execute_decision 내부의 현재 포지션/주문 상태가 담당한다.
-                exec_ok = execute_decision(
-                    new_signal,
-                    df=df_lev,
-                    quant_result=quant_result,
-                    initial_entry_signal=new_signal,
-                    initial_entry_allowed=True,
-                )
+                # 9.24.07: USA 세션별 거래량 게이트.
+                # DAY/PREMARKET/AFTER는 거래량 부족을 이유로 신규진입을 막지 않는다.
+                # REGULAR에서만 RVOL이 충분한 BULLISH 신규진입을 허용한다.
+                volume_gate = {"allowed": True, "rvol": None, "reason": "N/A"}
+                if mode == "USA":
+                    volume_gate = get_usa_volume_confidence(
+                        df=df_lev,
+                        session=LIVE_CONFIG.get("USA_SESSION"),
+                        signal=new_signal,
+                    )
+
+                    if not volume_gate.get("allowed", True):
+                        log_to_file(
+                            f"🟡 [VOLUME GATE] USA {LIVE_CONFIG.get('USA_SESSION')} "
+                            f"{new_signal} 신규진입 보류 | "
+                            f"RVOL={volume_gate.get('rvol')} | "
+                            f"reason={volume_gate.get('reason')}"
+                        )
+
+                # BEARISH 방어/청산 신호는 거래량 게이트의 영향을 받지 않는다.
+                if volume_gate.get("allowed", True) or new_signal == "BEARISH":
+                    # 9.22.52: 동일 신호라고 해서 execute_decision() 자체를 60초간 막지 않는다.
+                    # Quant/Supertrend 판단은 매 루프 계속 수행하고, execute_decision()도 정상 호출한다.
+                    # 실제 중복 BUY 방지는 execute_decision 내부의 현재 포지션/주문 상태가 담당한다.
+                    exec_ok = execute_decision(
+                        new_signal,
+                        df=df_lev,
+                        quant_result=quant_result,
+                        initial_entry_signal=new_signal,
+                        initial_entry_allowed=True,
+                    )
+                else:
+                    exec_ok = False
 
                 if real_flip or not exec_ok:
                     action_text = signal_action_text(new_signal, mode)
