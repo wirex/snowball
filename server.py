@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.08"
+VERSION = "9.24.09"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11980,9 +11980,18 @@ def data_thread():
                         else f"💵 {signal_etf}=조회실패"
                     )
 
+                    # 9.24.09: 방향 전환 시 거래량 상태를 항상 표시.
+                    rvol = volume_gate.get("rvol")
+                    volume_reason = str(volume_gate.get("reason") or "N/A")
+                    if rvol is not None:
+                        volume_text = f"📊 VOLUME: {volume_reason.replace('REGULAR_RVOL_', '')} | RVOL={float(rvol):.2f}"
+                    else:
+                        volume_text = f"📊 VOLUME: {volume_reason.replace('REGULAR_RVOL_', '')}"
+
                     live_msg = (
                         f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
                         f"{signal_price_text}\n"
+                        f"{volume_text}\n"
                         f"📊 bars={len(df_lev)} | {reason}\n"
                         f"🎯 [FINAL EXEC] {new_signal}\n"
                         f"🚨 [최종 매매 의미] {action_text}\n"
