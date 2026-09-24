@@ -11075,22 +11075,16 @@ def handle_telegram_command(text, chat_id):
         send_telegram_message("▶️ 자동 매매 엔진 재개, 신규 매수 허용 및 당일 셧다운 상태가 해제되었습니다.")
 
     elif cmd in ["/bu", "/buy"]:
-        # 9.22.49: 수동 /bu는 손절 글로벌 쿨다운을 설정하지 않는다.
-        # 수동 주문 자체는 risk_gate/execute_order에서 is_manual=True로
-        # 손절 글로벌/종목 쿨다운을 우회하므로, 별도로 자동매매를 60초 막을 이유가 없다.
-        # 기존 코드는 /bu 수신 즉시 STOP_LOSS_COOLDOWN_UNTIL을 +60초로 설정하여
-        # 사용자가 직접 주문하는 순간 백그라운드 자동매매까지 60초 차단하는 문제가 있었다.
-        log_to_file("🛡️ [TELEGRAM] 수동 지정가 매수 명령 수신 — 손절 쿨다운은 수동 주문에 적용하지 않음")
+        # 수동 매수는 손절 글로벌 쿨다운을 설정하지 않는다.
+        log_to_file("🛡️ [TELEGRAM] 수동 매수 명령 수신 — 손절 쿨다운은 수동 주문에 적용하지 않음")
 
-        # 수동 매수 문법
-        # 1) /bu inv              → 현재 호가의 최우선 매도호가(ASK)로 즉시 주문
-        # 2) /bu inv [가격]       → 지정 가격으로 지정가 주문
-        # 3) /bu lev /buy lev ... 도 동일하게 동작
-        #
-        # 가격을 생략하면 execute_buy()가 현재가 + 최우선 ASK를 조회하여
-        # 잔여 예수금 범위 내 최대수량을 계산하고 주문한다.
-        if len(parts) == 2:
-            symbol_arg = parts[1].lower()
+        # /bu lev 또는 /bu inv → 현재 최우선 매도호가(ASK)로 즉시 매수
+        # /bu lev 가격 또는 /bu inv 가격 → 해당 가격 지정가 매수
+        if len(parts) not in (2, 3):
+            send_telegram_message("❌ 사용법: /bu lev | /bu inv | /bu lev 가격 | /bu inv 가격")
+            return
+
+        symbol_arg = parts[1].lower()
         if symbol_arg in ("lev", "leverage", "레버리지"):
             ticker = target_lev
             label = "레버리지"
@@ -11098,84 +11092,51 @@ def handle_telegram_command(text, chat_id):
             ticker = target_inv
             label = "인버스"
         else:
-            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.\\n예) /sell lev 12500")
+            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.")
             return
 
-        # 같은 종목의 미체결 수동 지정가 주문이 있으면 먼저 취소하여 가격을 정정한다.
-        if ticker in MANUAL_PENDING_SELL_ORDERS:
-            if not _cancel_pending_manual_sell(ticker, mode):
-                return
+        # 가격 생략: execute_buy()가 현재가 + 최우선 ASK를 조회하고 최대 6회까지 보충 매수
+        if len(parts) == 2:
+            send_telegram_message(f"🛒 [{ticker}] {label} 시장가성 매수 시작 — 최우선 ASK 기준")
+            res = execute_buy(ticker, mode=mode, is_manual=True)
+            if res:
+                MANUAL_PROTECTED_TICKERS.add(ticker)
+                send_telegram_message(f"✅ [{ticker}] {label} 수동 매수 완료")
+            else:
+                send_telegram_message(f"❌ [{ticker}] {label} 수동 매수 실패 또는 매수 가능 수량 없음")
+            return
 
+        # 가격 지정: 지정가 1회 주문
         try:
             limit_price = float(str(parts[2]).replace(",", "").strip())
         except (TypeError, ValueError):
             send_telegram_message(f"❌ 지정가가 올바르지 않습니다: {parts[2]}")
             return
-
         if limit_price <= 0:
             send_telegram_message("❌ 지정가는 0보다 커야 합니다.")
             return
-
-        # KOR은 원 단위 정수, USA는 소수 가격을 허용
-        if mode == "KOR":
-            limit_price = int(round(limit_price))
-        else:
-            limit_price = round(limit_price, 2)
+        limit_price = int(round(limit_price)) if mode == "KOR" else round(limit_price, 2)
 
         try:
-            reserve_cash = (
-                float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0)
-                if mode == "USA"
-                else float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0)
-            )
-
-            buy_qty = int(get_buy_qty_with_retry(
-                ticker,
-                limit_price,
-                mode=mode,
-                reserve_cash=reserve_cash,
-                retries=4,
-                gap=0.5,
-            ) or 0)
+            reserve_cash = (float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0) if mode == "USA"
+                            else float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
+            buy_qty = int(get_buy_qty_with_retry(ticker, limit_price, mode=mode, reserve_cash=reserve_cash, retries=4, gap=0.5) or 0)
         except Exception as e:
             log_to_file(f"❌ [TELEGRAM BUY] 지정가 매수 가능수량 계산 실패: {e}")
             send_telegram_message(f"❌ [{ticker}] 지정가 매수 가능수량 계산 실패")
             return
-
         if buy_qty <= 0:
-            send_telegram_message(
-                f"⚠️ [{ticker}] 지정가 {('₩' + format(limit_price, ',.0f')) if mode == 'KOR' else ('$' + format(limit_price, ',.2f'))} "
-                "매수 가능 수량이 0주입니다."
-            )
+            send_telegram_message(f"⚠️ [{ticker}] 지정가 매수 가능 수량이 0주입니다.")
             return
 
         price_text = f"₩{limit_price:,.0f}" if mode == "KOR" else f"${limit_price:,.2f}"
-        send_telegram_message(
-            f"🛒 [{ticker}] {label} 지정가 매수 주문\n"
-            f"• 가격: {price_text}\n"
-            f"• 수량: {buy_qty}주\n"
-            f"• 시장가 아님 / 잔여 예수금 기준"
-        )
-
-        res = execute_order(
-            ticker,
-            "BUY",
-            buy_qty,
-            order_price=limit_price,
-            is_manual=True,
-            mode=mode,
-        )
-
+        send_telegram_message(f"🛒 [{ticker}] {label} 지정가 매수 주문\n• 가격: {price_text}\n• 수량: {buy_qty}주")
+        res = execute_order(ticker, "BUY", buy_qty, order_price=limit_price, is_manual=True, mode=mode)
         if res:
             MANUAL_PROTECTED_TICKERS.add(ticker)
-            send_telegram_message(
-                f"✅ [{ticker}] 지정가 매수 주문 성공\n"
-                f"• {price_text} × {buy_qty}주\n"
-                f"🛡️ 자동 손절 보호 적용"
-            )
+            send_telegram_message(f"✅ [{ticker}] 지정가 매수 주문 성공 — {price_text} × {buy_qty}주")
         else:
             send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
-
     elif cmd in ["/exit", "/ex"]:
         # /exit = 기존 /stop2 동작으로 통일:
         # 신규 매수만 중지하고, 기존 보유 포지션의 익절/손절/스케줄 매도는 계속한다.
