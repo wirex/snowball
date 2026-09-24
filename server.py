@@ -11860,20 +11860,24 @@ def data_thread():
                             f"reason={volume_gate.get('reason')}"
                         )
 
-                # BEARISH 방어/청산 신호는 거래량 게이트의 영향을 받지 않는다.
-                if volume_gate.get("allowed", True) or new_signal == "BEARISH":
-                    # 9.22.52: 동일 신호라고 해서 execute_decision() 자체를 60초간 막지 않는다.
-                    # Quant/Supertrend 판단은 매 루프 계속 수행하고, execute_decision()도 정상 호출한다.
-                    # 실제 중복 BUY 방지는 execute_decision 내부의 현재 포지션/주문 상태가 담당한다.
-                    exec_ok = execute_decision(
-                        new_signal,
-                        df=df_lev,
-                        quant_result=quant_result,
-                        initial_entry_signal=new_signal,
-                        initial_entry_allowed=True,
-                    )
-                else:
-                    exec_ok = False
+                # BEARISH 방어/청산 신호는 항상 실행한다.
+                # BULLISH의 경우에도 execute_decision() 자체는 실행하되,
+                # initial_entry_allowed=False로 넘겨 반대 포지션 청산은 수행하고
+                # 신규 BULLISH 진입만 거래량 부족 시 막는다.
+                # 이렇게 해야 SOXS → SOXL 전환에서 "거래량 부족" 때문에 기존 SOXS가
+                # 청산되지 않는 문제가 생기지 않는다.
+                # 9.22.52: 동일 신호라고 해서 execute_decision() 자체를 60초간 막지 않는다.
+                exec_ok = execute_decision(
+                    new_signal,
+                    df=df_lev,
+                    quant_result=quant_result,
+                    initial_entry_signal=new_signal,
+                    initial_entry_allowed=(
+                        bool(volume_gate.get("allowed", True))
+                        if new_signal == "BULLISH"
+                        else True
+                    ),
+                )
 
                 if real_flip or not exec_ok:
                     action_text = signal_action_text(new_signal, mode)
