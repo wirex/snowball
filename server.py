@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.14"
+VERSION = "9.24.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9207,7 +9207,7 @@ def send_premarket_bias(market, stage="OPEN"):
                 pct = item.get("pct")
                 pct_text = f"{pct:+.3f}%" if pct is not None else "등락률=데이터없음"
                 core_lines.append(
-                    f"• {symbol} {label} = \${float(item['price']):.2f} / {pct_text}"
+                    f"• {symbol} {label} = ${float(item['price']):.2f} / {pct_text}"
                 )
 
             # 정규장에서는 NQ를 보조로 표시
