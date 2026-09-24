@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.23"
+VERSION = "9.24.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10090,6 +10090,7 @@ def check_pre_market_time():
         LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
         LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
         LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
+        LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
 
     # --------------------------------------------------------------
     # KOR: 09:00 시작 기준 60분 전부터 5분 간격 데이터 관찰
@@ -10119,10 +10120,10 @@ def check_pre_market_time():
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
-    # USA: NY 09:30 시작 기준 설정된 관찰시간(기본 120분)부터 10분 간격 관찰/리포트
-    #       - 데이터 스냅샷: 10분마다
-    #       - Telegram 장전 리포트: 10분마다
-    #       - Gemini 최종판단: NY 09:20~09:30에 1회
+    # USA: 장전 데이터는 계속 수집하되 Telegram 리포트는 하루 3회만 발송한다.
+    #       ① KST 20:59  ② KST 21:59  ③ 미국장 시작 10분 전
+    #       마지막 ③은 NY 09:20~09:30 최종판단 리포트로 대체한다.
+    #       스냅샷 수집 주기와 매매 판단 로직에는 영향을 주지 않는다.
     # --------------------------------------------------------------
     usa_observe_minutes = int(
         LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120
@@ -10140,14 +10141,20 @@ def check_pre_market_time():
         )
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             snap = collect_premarket_snapshot("USA")
-            # NY 09:20 회차는 일반 리포트를 생략하고
-            # 최신 스냅샷을 포함한 Gemini 최종판단 메시지로 대체한다.
-            if snap and not ("0920" <= ny_time < "0930"):
-                send_premarket_interval_report("USA", snap)
+
+            # 9.24.24: Telegram 장전 일반 리포트는 KST 20:59 / 21:59 두 번만.
+            # 스냅샷은 기존처럼 계속 수집하여 마지막 최종판단에 사용한다.
+            if snap:
+                report_key = now_kst.strftime("%Y-%m-%d") + "_" + kst_time
+                report_due = kst_time in ("2059", "2159")
+                last_report_key = LIVE_CONFIG.get("_USA_PREMARKET_REPORT_KEY", "")
+                if report_due && report_key != last_report_key:
+                    if send_premarket_interval_report("USA", snap):
+                        LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = report_key
 
     # USA 최종판단: NY 09:20~09:30 (DST면 KST 22:20~22:30)
-    # 10분 간격 장전 리포트의 마지막 회차를 Gemini 최종판단으로 대체한다.
-    if usa_trade_day and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
+    # 일반 장전 리포트와 별도로 장 시작 직전 최종 리포트 1회.
+    if usa_trade_day and "0920" <= ny_time < "0930" && !USA_OPEN_NOTIFY_DONE:
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
