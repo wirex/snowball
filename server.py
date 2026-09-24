@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.24"
+VERSION = "9.24.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9334,7 +9334,7 @@ def send_premarket_bias(market, stage="OPEN"):
                 pct = item.get("pct")
                 pct_text = f"{pct:+.3f}%" if pct is not None else "등락률=데이터없음"
                 core_lines.append(
-                    f"• {symbol} {label} = \${float(item['price']):.2f} / {pct_text}"
+                    f"• {symbol} {label} = ${float(item['price']):.2f} / {pct_text}"
                 )
 
             # 장전에서는 NQ를 선행지표로 사용하고,
@@ -10142,19 +10142,25 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             snap = collect_premarket_snapshot("USA")
 
-            # 9.24.24: Telegram 장전 일반 리포트는 KST 20:59 / 21:59 두 번만.
+            # 9.24.25: USA 장전 일반 리포트는 미국장 개장 기준으로 항상 2회.
+            # DST: 21:59 / 22:59 KST, 표준시: 20:59 / 21:59 KST.
             # 스냅샷은 기존처럼 계속 수집하여 마지막 최종판단에 사용한다.
             if snap:
+                open_kst = usa_open_dt.astimezone(ZoneInfo("Asia/Seoul"))
+                report_times = {
+                    (open_kst - timedelta(minutes=91)).strftime("%H%M"),
+                    (open_kst - timedelta(minutes=31)).strftime("%H%M"),
+                }
                 report_key = now_kst.strftime("%Y-%m-%d") + "_" + kst_time
-                report_due = kst_time in ("2059", "2159")
+                report_due = kst_time in report_times
                 last_report_key = LIVE_CONFIG.get("_USA_PREMARKET_REPORT_KEY", "")
-                if report_due && report_key != last_report_key:
+                if report_due and report_key != last_report_key:
                     if send_premarket_interval_report("USA", snap):
                         LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = report_key
 
-    # USA 최종판단: NY 09:20~09:30 (DST면 KST 22:20~22:30)
+    # USA 최종판단: NY 09:20~09:30 (DST면 KST 22:20~22:30, 표준시 23:20~23:30)
     # 일반 장전 리포트와 별도로 장 시작 직전 최종 리포트 1회.
-    if usa_trade_day and "0920" <= ny_time < "0930" && !USA_OPEN_NOTIFY_DONE:
+    if usa_trade_day and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
