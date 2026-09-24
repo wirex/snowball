@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.07"
+VERSION = "9.24.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -642,6 +642,20 @@ def is_usa_regular_hours(now_ny=None) -> bool:
 def is_usa_premarket_hours(now_ny=None) -> bool:
     """미국 프리마켓 여부. 세션 판정은 get_usa_session()을 단일 기준으로 사용."""
     return get_usa_session(now_ny) == "PREMARKET"
+
+def get_signal_etf_price(signal):
+    """USA 방향 전환 알림에 표시할 대상 ETF 현재가."""
+    try:
+        direction = _ai_norm_direction(signal)
+        ticker = "SOXL" if direction == "BULLISH" else "SOXS" if direction == "BEARISH" else ""
+        if not ticker:
+            return None, ""
+        price = fetch_current_price(ticker, mode="USA")
+        return (float(price) if price and float(price) > 0 else None), ticker
+    except Exception as e:
+        log_to_file(f"⚠️ [SIGNAL PRICE] {signal} ETF 현재가 조회 실패: {e}")
+        return None, ""
+
 
 def get_usa_volume_confidence(df=None, session=None, signal="BULLISH"):
     """
@@ -11957,8 +11971,18 @@ def data_thread():
                     else:
                         exec_result_text = "🛑 매매 처리 보류/차단"
 
+                    # 9.24.08: 방향 전환 알림에 실제 매매 대상 ETF 현재가 표시.
+                    # BULLISH → SOXL / BEARISH → SOXS
+                    signal_etf_price, signal_etf = get_signal_etf_price(new_signal)
+                    signal_price_text = (
+                        f"💵 {signal_etf}=" + f"{signal_etf_price:.2f}"
+                        if signal_etf_price is not None
+                        else f"💵 {signal_etf}=조회실패"
+                    )
+
                     live_msg = (
                         f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
+                        f"{signal_price_text}\n"
                         f"📊 bars={len(df_lev)} | {reason}\n"
                         f"🎯 [FINAL EXEC] {new_signal}\n"
                         f"🚨 [최종 매매 의미] {action_text}\n"
