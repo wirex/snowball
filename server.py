@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.13"
+VERSION = "9.24.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9976,12 +9976,26 @@ def check_pre_market_time():
     elif force_test_market == "USA":
         usa_trade_day = True
 
-    if not kor_trade_day:
+    # 9.24.14: 현재 실제 적용 시장에 해당하는 장전 휴장 메시지만 출력한다.
+    # 예: KOR 휴장일 + 현재 USA 모드이면 KOR 휴장 메시지는 숨긴다.
+    current_market = str(
+        LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+        or CURRENT_MODE
+        or ""
+    ).upper().strip()
+    if current_market not in ("KOR", "USA"):
+        try:
+            current_market, _ = resolve_session_mode()
+            current_market = str(current_market or "").upper().strip()
+        except Exception:
+            current_market = ""
+
+    if current_market == "KOR" and not kor_trade_day:
         log_event_keepalive(
             "KOR_PREMARKET_HOLIDAY",
             f"🛑 [KOR 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {kor_trade_reason}"
         )
-    if not usa_trade_day:
+    if current_market == "USA" and not usa_trade_day:
         log_event_keepalive(
             "USA_PREMARKET_HOLIDAY",
             f"🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {usa_trade_reason}"
