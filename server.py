@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.15"
+VERSION = "9.24.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9512,24 +9512,24 @@ def send_premarket_bias(market, stage="OPEN"):
     if str(market).upper() == "USA":
         msg = (
             f"📌 [장전 {market}] {name}\n"
-            f"• 현재 위치: {final_emoji} {final} ({agree})\n"
-            f"• 방향판단: {direction_label}\n"
+            f"• 기준가 대비 위치: {final_emoji} {final} ({agree})\n"
+            f"• 현재 방향: {direction_label}\n"
             f"• 대비: {when}\n"
             f"• 통계 방향: {stat_direction_label} (정규 제외, 장전 최신값 우선)\n"
             f"• {stage_line}\n"
             f"{stock_block}\n"
             f"• AI 방향: {ai_direction_label} | {ai_comment}\n"
             f"• 장전분류: {premarket_signal}\n"
-            f"• ※ 여기서 상승/하락은 현재 가격의 기준가 대비 위치를 뜻하며, "
-            f"추가 상승/하락 예측을 의미하지 않습니다.\n"
+            f"• ※ 기준가 대비 위치는 현재 가격이 기준가보다 위/아래인지를 뜻합니다. "
+            f"현재 방향은 AI·통계 판단을 종합한 현재 방향입니다.\n"
             f"• 정규장 등락은 참고만 하고 최신 장전/애프터를 우선 반영. "
             f"엔진 신호 아님"
         )
     else:
         msg = (
             f"📌 [장전 {market}] {name}\n"
-            f"• 현재 위치: {final_emoji} {final} ({agree})\n"
-            f"• 방향판단: {direction_label}\n"
+            f"• 기준가 대비 위치: {final_emoji} {final} ({agree})\n"
+            f"• 현재 방향: {direction_label}\n"
             f"• 대비: {when}\n"
             f"• 통계 방향: {stat_direction_label} "
             f"(애프터/장전 최신값 + K200선물 우선)\n"
