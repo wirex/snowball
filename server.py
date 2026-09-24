@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.21"
+VERSION = "9.24.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12103,17 +12103,52 @@ def data_thread():
                     # 9.24.09: 방향 전환 시 거래량 상태를 항상 표시.
                     rvol = volume_gate.get("rvol")
                     volume_reason = str(volume_gate.get("reason") or "N/A")
+                    volume_reason_display = {
+                        "PREMARKET_VOLUME_ADVISORY": "PREMARKET_VOLUME_ADVISORY (프리마켓 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                        "DAY_VOLUME_ADVISORY": "DAY_VOLUME_ADVISORY (장중 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                        "AFTER_VOLUME_ADVISORY": "AFTER_VOLUME_ADVISORY (시간외 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                        "DEFENSIVE_OR_NON_ENTRY": "DEFENSIVE_OR_NON_ENTRY (방어 신호 또는 신규진입 대상 아님)",
+                        "FILTER_DISABLED": "FILTER_DISABLED (거래량 필터 비활성화)",
+                        "VOLUME_NA_PASS": "VOLUME_NA_PASS (거래량 데이터 없음, 매수 차단 없이 통과)",
+                    }.get(
+                        volume_reason.replace("REGULAR_RVOL_", ""),
+                        volume_reason.replace("REGULAR_RVOL_", ""),
+                    )
                     if rvol is not None:
-                        volume_text = f"📊 VOLUME: {volume_reason.replace('REGULAR_RVOL_', '')} | RVOL={float(rvol):.2f}"
+                        volume_text = f"📊 VOLUME (거래량): {volume_reason_display} | RVOL={float(rvol):.2f}"
                     else:
-                        volume_text = f"📊 VOLUME: {volume_reason.replace('REGULAR_RVOL_', '')}"
+                        volume_text = f"📊 VOLUME (거래량): {volume_reason_display}"
+
+                    reason_display = str(reason)
+                    reason_display = reason_display.replace(
+                        "[EARLY REVERSAL 2.0]",
+                        "[EARLY REVERSAL 2.0] (조기 반전 감지)",
+                    )
+                    reason_display = reason_display.replace(
+                        "[EARLY BEARISH]",
+                        "[EARLY BEARISH] (조기 하락 감지)",
+                    )
+                    reason_display = reason_display.replace(
+                        "[USA ST 상승유지]",
+                        "[USA ST 상승유지] (미국 슈퍼트렌드 상승 유지)",
+                    )
+                    reason_display = reason_display.replace(
+                        "[USA ST 하락유지]",
+                        "[USA ST 하락유지] (미국 슈퍼트렌드 하락 유지)",
+                    )
+
+                    signal_display = {
+                        "BULLISH": "BULLISH (상승)",
+                        "BEARISH": "BEARISH (하락)",
+                        "NEUTRAL": "NEUTRAL (중립)",
+                    }.get(new_signal, str(new_signal))
 
                     live_msg = (
-                        f"🔄 [SIGNAL] {prev_signal} → {new_signal}\n"
+                        f"🔄 [SIGNAL] (신호 전환) {prev_signal} → {signal_display}\n"
                         f"{signal_price_text}\n"
                         f"{volume_text}\n"
-                        f"📊 bars={len(df_lev)} | {reason}\n"
-                        f"🎯 [FINAL EXEC] {new_signal}\n"
+                        f"📊 bars={len(df_lev)} | {reason_display}\n"
+                        f"🎯 [FINAL EXEC] (최종 실행판단) {signal_display}\n"
                         f"🚨 [최종 매매 의미] {action_text}\n"
                         f"⚙️ 실행 결과: {exec_result_text}"
                     )
