@@ -3752,6 +3752,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 "session_date": current_date,
                 "session": current_session,
                 "last_cum_volume": None,
+                "minute_start_cum_volume": None,
                 "last_minute_key": None,
             }
         minute_volume = 0.0
@@ -3760,12 +3761,15 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 cumulative_volume = float(cumulative_volume)
                 prev_cum = volume_state.get("last_cum_volume")
                 prev_minute = volume_state.get("last_minute_key")
-                if prev_cum is not None and cumulative_volume >= float(prev_cum):
-                    if prev_minute != current_min_key:
-                        minute_volume = cumulative_volume - float(prev_cum)
-                    else:
-                        # 같은 1분 안에서는 현재 누적량 - 직전 분 시작 누적량.
-                        minute_volume = max(0.0, cumulative_volume - float(prev_cum))
+
+                if prev_minute != current_min_key or volume_state.get("minute_start_cum_volume") is None:
+                    # 새 1분 시작: 이 시점의 누적거래량을 기준점으로 잡는다.
+                    volume_state["minute_start_cum_volume"] = cumulative_volume
+                    minute_volume = 0.0
+                else:
+                    start_cum = float(volume_state.get("minute_start_cum_volume") or cumulative_volume)
+                    minute_volume = max(0.0, cumulative_volume - start_cum)
+
                 volume_state["last_cum_volume"] = cumulative_volume
                 volume_state["last_minute_key"] = current_min_key
             except Exception:
@@ -3859,6 +3863,15 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     prev_l,
                     price,
                 )
+
+                # 같은 1분봉에서는 누적 거래량 차이로 현재 분의 누적량을 갱신한다.
+                if "volume" not in last:
+                    last["volume"] = minute_volume
+                else:
+                    last["volume"] = max(
+                        float(last.get("volume", 0) or 0),
+                        minute_volume,
+                    )
 
                 if not last.get("stck_oprc"):
                     last["stck_oprc"] = price
