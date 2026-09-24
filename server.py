@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.10"
+VERSION = "9.24.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3185,9 +3185,25 @@ USA_PRICE_BUFFER = load_usa_buffer()
 
 
 def _session_date(mode: str) -> str:
+    """시장 상태를 유지할 '거래일' 키.
+
+    USA는 단순히 뉴욕 날짜만 사용하면 KIS DAY(한국 10:00~17:00)에서
+    날짜가 잘못 바뀌어 전일 상태를 폐기할 수 있다.
+    - DAY: KST 날짜를 미국 거래일 키로 사용
+    - PREMARKET/REGULAR/AFTER: NY 날짜를 사용
+      (예: KST 05:00~09:00 AFTER는 전날 NY 거래일을 유지)
+    이렇게 하면 DAY(09/24) → PREMARKET/REGULAR(09/24)는 같은 상태를
+    이어받고, AFTER(09/24 KST 새벽)는 전날 NY 거래일 상태를 유지한다.
+    """
     mode = str(mode or "").upper()
     if mode == "USA":
-        return datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session = get_usa_session(now_ny)
+        if session == "DAY":
+            return now_ny.astimezone(
+                ZoneInfo("Asia/Seoul")
+            ).strftime("%Y-%m-%d")
+        return now_ny.strftime("%Y-%m-%d")
     return datetime.now().strftime("%Y-%m-%d")
 
 
