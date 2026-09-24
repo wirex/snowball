@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.12"
+VERSION = "9.24.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10830,12 +10830,24 @@ def handle_telegram_command(text, chat_id):
             market = "USA"
         elif arg in ("kor", "kr", "국장"):
             market = "KOR"
-        elif "0850" <= hhmm < "1530":
-            market = "KOR"
-        elif is_usa_regular_hours(now_ny) or hhmm >= "1530":
-            market = "USA"
         else:
-            market = "KOR"
+            # 9.24.13: /ai 인자 없이 호출하면 시각으로 추측하지 않고
+            # 현재 엔진이 실제 적용 중인 시장 모드를 그대로 사용한다.
+            # KOR이면 KOR, USA이면 USA로 분석한다.
+            resolved_mode = str(
+                LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+                or CURRENT_MODE
+                or ""
+            ).upper().strip()
+
+            if resolved_mode not in ("KOR", "USA"):
+                try:
+                    resolved_mode, _ = resolve_session_mode()
+                    resolved_mode = str(resolved_mode or "").upper().strip()
+                except Exception:
+                    resolved_mode = ""
+
+            market = resolved_mode if resolved_mode in ("KOR", "USA") else "KOR"
 
         send_telegram_message(
             f"🧠 /ai 즉시 재평가 | {market} | KST {now_kst.strftime('%H:%M')}"
