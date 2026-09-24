@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.20"
+VERSION = "9.24.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6015,6 +6015,34 @@ def execute_decision(
                             f"filled={float(q.get('filled_qty', 0) or 0):g}"
                         )
                         break
+
+                    # KIS 주문체결조회가 늦거나 주문번호 조회 결과가
+                    # 일시적으로 누락되어도 실제 잔고가 0이면 매도 체결로 인정한다.
+                    # 기존 주문을 다시 보내지 않고, 동일 주문의 체결 여부만 확인한다.
+                    try:
+                        _, _, current_holdings = account_balance(mode=mode, force=True)
+                        current_qty = float(
+                            (current_holdings or {}).get(sell_ticker, {}).get("qty", 0) or 0
+                        )
+                        if current_qty <= 0:
+                            recovered = True
+                            LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                                "status": "FILLED",
+                                "filled_qty": float(order_qty),
+                                "avg_fill_price": float(q.get("avg_fill_price", 0) or 0),
+                                "fully_filled": True,
+                                "verify_source": "BALANCE_ZERO",
+                            })
+                            log_to_file(
+                                f"✅ [SWITCH] {sell_ticker} 잔고 0 확인 → "
+                                f"기존 매도 주문 체결 인정 | ODNO={pending_no}"
+                            )
+                            break
+                    except Exception as balance_e:
+                        log_to_file(
+                            f"⚠️ [SWITCH] {sell_ticker} 지연 체결 잔고 확인 실패: {balance_e}"
+                        )
+
                     time.sleep(
                         max(
                             0.4,
@@ -6227,7 +6255,7 @@ def _query_order_fill(ticker, side, mode, order_no, requested_qty):
                 params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"INQR_STRT_DT":today,"INQR_END_DT":today,"SLL_BUY_DVSN_CD":"01" if side=="SELL" else "02","INQR_DVSN":"00","PDNO":ticker,"CCLD_DVSN":"00","ORD_GNO_BRNO":"","ODNO":order_no,"INQR_DVSN_3":"00","INQR_DVSN_1":"","INQR_DVSN_2":"","CTX_AREA_FK100":"","CTX_AREA_NK100":""}
             else:
                 exchange="AMEX" if ticker in ("SOXL","SOXS") else "NASD"
-                params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"PDNO":ticker,"ORD_STRT_DT":today,"ORD_END_DT":today,"SLL_BUY_DVSN":"01" if side=="SELL" else "02","CCLD_NCCS_DVSN":"00","OVRS_EXCG_CD":exchange,"SORT_SQN":"DS","ORD_DT":"","ORD_GNO_BRNO":"","ODNO":"","CTX_AREA_NK200":"","CTX_AREA_FK200":""}
+                params={"CANO":CONFIG.get("CANO"),"ACNT_PRDT_CD":CONFIG.get("ACNT_CD","01"),"PDNO":ticker,"ORD_STRT_DT":today,"ORD_END_DT":today,"SLL_BUY_DVSN":"01" if side=="SELL" else "02","CCLD_NCCS_DVSN":"00","OVRS_EXCG_CD":exchange,"SORT_SQN":"DS","ORD_DT":"","ORD_GNO_BRNO":"","ODNO":order_no,"CTX_AREA_NK200":"","CTX_AREA_FK200":""}
             res=kis_request("GET",url,headers=build_headers(tr_id),params=params,timeout=7).json()
             if res.get("rt_cd")!="0": continue
             output=res.get("output1") if res.get("output1") is not None else res.get("output")
