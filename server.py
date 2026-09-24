@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.25"
+VERSION = "9.25.1"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10169,11 +10169,10 @@ def check_pre_market_time():
 
 
 def check_market_time():
-    """장 시간 검사 및 장마감 임박 시 강제 청산"""
+    """장 시간 검사 및 장마감 임박 시 강제 청산."""
     mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     kst_str = now_kst.strftime("%H%M")
-    now_ny = datetime.now(ZoneInfo("America/New_York"))
 
     if mode == "KOR":
         if "1520" <= kst_str <= "1530":
@@ -10187,72 +10186,56 @@ def check_market_time():
             close_all_positions_at_market_close()
             return False
         elif kst_str < "0900":
-            if now_kst.second < 10:
-                log_to_file(f"🕘 [KOR 장전] 현재 시각({now_kst.strftime('%H:%M')}) - 09:00 정규장 시작 대기")
             return False
         elif kst_str > "1530":
-            if now_kst.second < 10:
-                log_to_file(f"🛑 [KOR 장마감] 현재 시각({now_kst.strftime('%H:%M')}) - 정규장 종료")
             return False
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
+        return True
 
-    elif mode == "USA":
-        # 미국 세션 시간은 get_usa_session()을 단일 기준으로 사용한다.
+    if mode == "USA":
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         usa_session = get_usa_session(now_ny)
         ny_hm = now_ny.strftime("%H%M")
 
-        if usa_session == "CLOSED" and now_ny.weekday() >= 5:
-            if now_ny.second < 10:
-                log_to_file(f"🛑 [USA 주말] 뉴욕 {now_ny.strftime('%H:%M')}")
-            return False
-
-        if usa_session == "DAY":
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return True
-
-        if usa_session == "PREMARKET":
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return True
-
         if usa_session == "REGULAR":
-            # 9.24.06: 한투 미국주식 AFTER까지 연속 대응.
-            # 정규장 16:00 ET 종료 직전에 강제청산하지 않고
-            # AFTER(16:00~20:00 ET)에서도 동일한 자동매매 엔진을 계속 실행한다.
-            LIVE_CONFIG["USA_SESSION"] = usa_session
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return True
-
-        if usa_session == "AFTER":
-            # 9.24.06: 한투 애프터마켓 연장거래까지 활성 세션으로 처리한다.
-            # 마지막 10분은 당일 종료 전 전량청산 구간으로 사용한다.
-            if "1950" <= ny_hm <= "2000":
+            if "1550" <= ny_hm < "1600":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
-                        f"⏰ [장마감 청산] 미국 애프터마켓 종료 임박 (뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
+                        f"⏰ [장마감 청산] 미국 정규장 종료 임박 "
+                        f"(뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
                     )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
                     close_all_positions_at_market_close()
+                    LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
                 return False
 
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
-        if now_ny.second < 10:
-            kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H:%M")
-            log_to_file(
-                f"🛑 [USA 장외] NY {now_ny.strftime('%H:%M')} / KST {kst} "
-                f"— 프리마켓 04:00~09:30 ET / 정규장 09:30~16:00 ET"
+        if usa_session == "PREMARKET":
+            # 장전 리포트/데이터 수집은 유지하되 자동 주문은 정규장까지 대기.
+            LIVE_CONFIG["USA_SESSION"] = usa_session
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+            return False
+
+        if usa_session == "AFTER":
+            # 정규장 15:50~16:00 ET에 전량 청산했으므로 AFTER에서는 절대 재매수하지 않는다.
+            LIVE_CONFIG["USA_SESSION"] = usa_session
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+            log_event_keepalive(
+                "USA_AFTER_BLOCK",
+                f"🛑 [USA AFTER] 자동매매 차단 | NY {now_ny.strftime('%H:%M')} | 관망"
             )
+            return False
+
+        # DAY / CLOSED 포함: 자동매매 금지.
+        LIVE_CONFIG["USA_SESSION"] = usa_session
         return False
 
     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
     return True
-
 
 def resolve_session_mode():
     """AUTO: 국장 08:50~15:30 KST → NONE → USA 프리마켓/정규장. 시트 KOR/USA/NONE은 고정."""
@@ -12102,8 +12085,8 @@ def data_thread():
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
             # usa_after 변수를 여기서 다시 명시적으로 계산한다.
-            # 9.24.06: DAY/PREMARKET/REGULAR/AFTER 전체 세션을 자동매매 대상으로 사용한다.
-            usa_after = mode == "USA" and bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE"))
+            # 9.25.1: AFTER 세션에서는 신규매매를 절대 허용하지 않는다.
+            usa_after = mode == "USA" and LIVE_CONFIG.get("USA_SESSION") == "AFTER"
 
             # 내부 상태 호환을 위해 AI_FINAL_DIRECTION은 유지하지만,
             # Google Sheets에는 더 이상 기록하지 않는다.
@@ -12120,6 +12103,10 @@ def data_thread():
                 # REGULAR에서만 RVOL이 충분한 BULLISH 신규진입을 허용한다.
                 volume_gate = {"allowed": True, "rvol": None, "reason": "N/A"}
                 if mode == "USA":
+                    # 9.25.1: 이중 안전장치 — AFTER에서는 신규매수 경로에 진입하지 않는다.
+                    if LIVE_CONFIG.get("USA_SESSION") == "AFTER":
+                        log_to_file("🛑 [USA AFTER BUY BLOCK] AFTER 세션 신규매수 차단")
+                        continue
                     volume_gate = get_usa_volume_confidence(
                         df=df_lev,
                         session=LIVE_CONFIG.get("USA_SESSION"),
