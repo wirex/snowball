@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.17"
+VERSION = "9.24.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8126,55 +8126,6 @@ def monitor_kor_futures_etf_divergence():
     return True
 
 
-def fetch_premarket_news(symbols, max_items=6):
-    """Yahoo Finance 검색 API에서 장전 최신 뉴스/실적 관련 헤드라인을 수집한다."""
-    import time as _time
-    items = []
-    seen = set()
-    for symbol in symbols:
-        try:
-            url = "https://query1.finance.yahoo.com/v1/finance/search"
-            params = {"q": symbol, "newsCount": 5, "quotesCount": 0, "enableFuzzyQuery": "false"}
-            r = requests.get(url, params=params, timeout=5, headers={"User-Agent": "Mozilla/5.0"})
-            if r.status_code != 200:
-                continue
-            data = r.json() or {}
-            for n in data.get("news", []) or []:
-                title = str(n.get("title") or "").strip()
-                if not title:
-                    continue
-                key = title.lower()
-                if key in seen:
-                    continue
-                seen.add(key)
-                publisher = str(n.get("publisher") or "").strip()
-                pub = n.get("providerPublishTime")
-                if pub:
-                    try:
-                        ts = datetime.fromtimestamp(float(pub), tz=ZoneInfo("UTC")).astimezone(ZoneInfo("Asia/Seoul"))
-                        age_h = (datetime.now(ZoneInfo("Asia/Seoul")) - ts).total_seconds() / 3600.0
-                    except Exception:
-                        age_h = 999.0
-                else:
-                    age_h = 999.0
-                # 최신 기사와 실적/가이던스 관련 기사를 우선한다.
-                low = title.lower()
-                earn_kw = ("earnings", "guidance", "forecast", "revenue", "eps", "profit", "outlook",
-                           "실적", "가이던스", "매출", "이익", "전망")
-                is_earn = any(k in low for k in earn_kw)
-                items.append((0 if age_h <= 24 else 1, 0 if is_earn else 1, age_h, symbol, publisher, title))
-        except Exception as e:
-            log_to_file(f"⚠️ [PREMARKET NEWS] {symbol} 조회 실패: {e}")
-        _time.sleep(0.15)
-
-    items.sort(key=lambda x: (x[0], x[1], x[2]))
-    out = []
-    for _, _, age_h, symbol, publisher, title in items[:max_items]:
-        age_txt = f"{age_h:.1f}h" if age_h < 100 else "older"
-        source = f"/{publisher}" if publisher else ""
-        out.append(f"[{symbol}{source}, {age_txt}] {title[:150]}")
-    return " · ".join(out) if out else "최신 뉴스 데이터 없음"
-
 def ask_gemini_premarket(market, name, stat_bias, detail):
     """
     장 시작 직전 최신 세션 우선 가중치 기반 BULLISH/BEARISH 판단.
@@ -8201,7 +8152,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "충분한 근거가 있으면 상승 또는 하락을 명확히 선택하고, "
         "상승과 하락 근거가 거의 같거나 데이터가 부족할 때만 중립을 선택한다. "
 
-        "제공된 수치와 뉴스만 사용하며 없는 정보를 추측하지 않는다. "
+        "제공된 시장 수치와 현재 세션 데이터만 사용하며 없는 정보를 추측하지 않는다. "
 
         "가장 중요한 원칙은 '판단 시점에 가장 가까운 최신 세션의 가격 움직임'이다. "
 
@@ -8245,8 +8196,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "과거 성공률만으로 STRONG을 결정하지 않는다. "
         "현재 최신 시장 데이터와 직접 충돌하는 과거 패턴은 무시한다. "
 
-        "뉴스/실적은 현재 가격이 실제로 어떻게 반응했는지를 함께 판단한다. "
-        "이미 가격에 충분히 반영된 과거 뉴스는 과대평가하지 않는다. "
+        "가격 데이터에 이미 반영된 과거 정보는 별도 뉴스 판단으로 가정하지 않는다. "
 
         "JSON만 답한다. keys=bias,strength,comment. "
         "bias는 반드시 상승|하락|중립 중 하나다. "
@@ -8269,7 +8219,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "공통 원칙:\n"
         "1) 최신 세션 가격 움직임을 가장 중요하게 본다.\n"
         "2) 과거 정규장 급등락은 배경 정보일 뿐 최신 방향 신호가 아니다.\n"
-        "3) 뉴스는 현재 가격 반응과 함께 본다.\n\n"
+        "3) 현재 세션의 가격·선물·위험지표 반응을 함께 본다.\n\n"
         "KOR이면 추가 원칙:\n"
         "- 애프터/장전 최신 움직임을 최우선으로 본다.\n"
         "- KOSPI200 선물을 가장 중요한 선행지표로 본다.\n"
@@ -8798,7 +8748,6 @@ def send_premarket_bias(market, stage="OPEN"):
     """
 
     extra = []
-    gemini_news = ""
     kor_gemini_lines = []
 
     # ==============================================================
@@ -9025,16 +8974,6 @@ def send_premarket_bias(market, stage="OPEN"):
                 stat_bias = "중립"
         else:
             stat_bias = "중립"
-
-        news = fetch_premarket_news(
-            [
-                "MU", "SKHY", "NVDA", "AVGO", "TSM",
-                "SOXL", "SOXX", "VIXY", "CL=F", "GC=F"
-            ],
-            max_items=6,
-        )
-        log_to_file(f"📰 [장전뉴스][KOR] {news}")
-        gemini_news = news
 
         detail = "\n".join(extra) if extra else "미국 장전 데이터 없음"
 
@@ -9376,16 +9315,6 @@ def send_premarket_bias(market, stage="OPEN"):
         extra_lines.append(
             f"사용데이터={available_weight * 100:.0f}%"
         )
-
-        news = fetch_premarket_news(
-            [
-                "NQ=F", "SOXL", "SOXX", "MU", "SKHY",
-                "NVDA", "AVGO", "CL=F", "GC=F"
-            ],
-            max_items=6,
-        )
-        log_to_file(f"📰 [장전뉴스][USA] {news}")
-        gemini_news = news
 
         detail = (
             "\n".join(extra_lines)
