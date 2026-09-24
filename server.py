@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.22"
+VERSION = "9.24.23"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -245,6 +245,8 @@ LIVE_CONFIG = {
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
+    # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
+    "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
     "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
     # USA 횡보/휩소 필터: 추세가 없는 좁은 박스에서 ST 전환과 EARLY REVERSAL을 잠시 무시한다.
     # KOR에는 적용하지 않으며, 기존 6회 분할매수 로직과 무관한 신호 전환부 전용 필터다.
@@ -11759,17 +11761,34 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         state["bar_key"]=bar_key
         state["count"]=int(state["count"] or 0)+1
 
-        # EARLY REVERSAL 2.0은 Supertrend보다 먼저 방향을 잡을 수 있어야 한다.
-        # 반도체 동조성(강한 context)이 확인되고 Quant가 같은 방향이면
-        # ST가 아직 반대여도 조기 전환을 허용한다.
-        early_confirm_ok = (
-            score >= 4
-            and (
-                (strong_context and same_quant)
-                or (reversal_context_score >= 2 and same_st)
-                or (score == 5 and strong_context)
-            )
+        # 9.24.23:
+        # USA 프리마켓에서는 EARLY REVERSAL을 "선행 경보"로만 사용한다.
+        # ST/Quant가 반대인 상태에서 EARLY REVERSAL만으로 최종 방향을 뒤집지 않는다.
+        # 프리마켓의 작은 반등/반락에 의한 휩소를 줄이기 위한 핵심 보호장치다.
+        is_usa_premarket = (
+            market_mode == "USA"
+            and _usa_premarket_mode_active()
+            and bool(LIVE_CONFIG.get("USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST", True))
         )
+        if is_usa_premarket:
+            early_confirm_ok = (
+                score >= 4
+                and same_st
+                and (
+                    same_quant
+                    or strong_context
+                    or reversal_context_score >= 3
+                )
+            )
+        else:
+            early_confirm_ok = (
+                score >= 4
+                and (
+                    (strong_context and same_quant)
+                    or (reversal_context_score >= 2 and same_st)
+                    or (score == 5 and strong_context)
+                )
+            )
         effective_early_reversal_confirm_count = get_effective_early_reversal_confirm_count(market_mode)
         if state["count"]>=effective_early_reversal_confirm_count and early_confirm_ok:
             state.update({"signal":None,"bar_key":None,"count":0})
