@@ -174,6 +174,9 @@ STATE_SAVE_LOCK = threading.Lock()
 
 # 미국 분봉 버퍼
 USA_PRICE_BUFFER = {}
+# 9.24.07: KIS 해외주식 현재가의 누적 거래량(tvol)으로 1분 거래량을 복원하기 위한 상태.
+USA_LIVE_QUOTE = {}
+USA_VOLUME_STATE = {}
 MAX_BUFFER_LEN = 60
 
 # 라이브 설정 (구글 시트에서 동기화)
@@ -3124,7 +3127,23 @@ def fetch_current_price(ticker, mode="KOR"):
             if raw_val is not None:
                 clean_val = str(raw_val).replace(",", "").strip()
                 if clean_val:
-                    return float(clean_val)
+                    price_value = float(clean_val)
+
+                    # KIS 해외주식 현재가(HHDFS00000300)는 tvol=당일 누적거래량을 제공한다.
+                    # 매 분 조회한 누적값의 차이로 1분 거래량을 복원한다.
+                    if mode == "USA":
+                        raw_tvol = out.get("tvol")
+                        try:
+                            tvol = float(str(raw_tvol).replace(",", "").strip()) if raw_tvol is not None else None
+                        except Exception:
+                            tvol = None
+                        USA_LIVE_QUOTE[ticker_clean] = {
+                            "price": price_value,
+                            "tvol": tvol,
+                            "ts": time.time(),
+                        }
+
+                    return price_value
     except Exception as e:
         log_to_file(f"❌ [PRICE] 현재가 조회 실패 ({ticker}): {e}")
     return 0.0
@@ -3720,6 +3739,40 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         buf = USA_PRICE_BUFFER[ticker]
 
         # -----------------------------------------------------
+        # 9.24.07: KIS 누적거래량(tvol) → 현재 1분 거래량 복원
+        # -----------------------------------------------------
+        live_quote = USA_LIVE_QUOTE.get(ticker, {})
+        cumulative_volume = live_quote.get("tvol")
+        volume_state = USA_VOLUME_STATE.get(ticker, {})
+        if (
+            volume_state.get("session_date") != current_date
+            or volume_state.get("session") != current_session
+        ):
+            volume_state = {
+                "session_date": current_date,
+                "session": current_session,
+                "last_cum_volume": None,
+                "last_minute_key": None,
+            }
+        minute_volume = 0.0
+        if cumulative_volume is not None:
+            try:
+                cumulative_volume = float(cumulative_volume)
+                prev_cum = volume_state.get("last_cum_volume")
+                prev_minute = volume_state.get("last_minute_key")
+                if prev_cum is not None and cumulative_volume >= float(prev_cum):
+                    if prev_minute != current_min_key:
+                        minute_volume = cumulative_volume - float(prev_cum)
+                    else:
+                        # 같은 1분 안에서는 현재 누적량 - 직전 분 시작 누적량.
+                        minute_volume = max(0.0, cumulative_volume - float(prev_cum))
+                volume_state["last_cum_volume"] = cumulative_volume
+                volume_state["last_minute_key"] = current_min_key
+            except Exception:
+                minute_volume = 0.0
+        USA_VOLUME_STATE[ticker] = volume_state
+
+        # -----------------------------------------------------
         # ★ 핵심 수정
         #
         # 이전 버퍼의 session_date / session과
@@ -3825,6 +3878,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                         "stck_hgpr": price,
                         "stck_lwpr": price,
                         "stck_prpr": price,
+                        "volume": minute_volume,
                     }
                 )
 
@@ -3847,6 +3901,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     "stck_hgpr": price,
                     "stck_lwpr": price,
                     "stck_prpr": price,
+                    "volume": minute_volume,
                 }
             )
 
@@ -3880,6 +3935,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             "stck_oprc",
             "stck_hgpr",
             "stck_lwpr",
+            "volume",
         ]:
             if col in df.columns:
                 df[col] = pd.to_numeric(
