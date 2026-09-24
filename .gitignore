@@ -10,15 +10,12 @@ trade_journal.json.tmp
 server.log
 
 # 가상환경 및 캐시 파일
+.venv*/
 __pycache__/
 *.pyc
 .env*.json
 trading.db
 *.db
-trading.db
-*.db
-*.db
-trading.db
 
 ai_trade_review.json
 ai_trade_review.json.tmp
