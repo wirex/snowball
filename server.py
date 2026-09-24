@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.18"
+VERSION = "9.24.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3831,14 +3831,14 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 last.get("session", "")
             ).strip().upper()
 
-            # 기존에 저장된 버퍼가 예전 형식이라
-            # session 정보가 없는 경우도 새 세션으로 취급
-            if (
-                last_date != current_date
-                or last_session != current_session
-            ):
+            # 세션(DAY/PRE/REG/AFTER) 전환만으로 가격 버퍼를 초기화하지 않는다.
+            # 같은 미국 거래일 안에서는 DAY → PRE → REG → AFTER가 하나의 연속
+            # 추세 데이터로 이어져야 하며, 세션 전환 때문에 Supertrend bars가
+            # 2개로 줄어 BULLISH/BEARISH가 NEUTRAL로 바뀌는 문제를 막는다.
+            # 실제 거래일이 바뀌었을 때만 기존 가격 버퍼를 초기화한다.
+            if last_date != current_date:
                 log_to_file(
-                    f"🔄 [USA BUFFER] 새 세션 시작 → "
+                    f"🔄 [USA BUFFER] 새 거래일 시작 → "
                     f"{ticker} 기존 버퍼 초기화 | "
                     f"이전={last_date}/{last_session} "
                     f"현재={current_date}/{current_session}"
