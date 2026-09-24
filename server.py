@@ -11187,25 +11187,102 @@ def handle_telegram_command(text, chat_id):
         )
 
     elif cmd in ["/se", "/sell"]:
+        # 수동 청산은 관망모드/자동매매 OFF에서도 항상 허용한다.
         _, _, holdings = account_balance(mode=mode, force=True)
         holdings = holdings or {}
 
-        # /sell 만 입력하면 기존 기능 유지: 현재 모드 보유종목 전량 청산.
-        # 이 경로는 기존 자동/수동 청산 기능을 유지하며, 지정가 주문은 /sell lev/inv [가격]을 사용한다.
+        # /se 또는 /sell → 현재 시장모드의 보유 종목 전량 시장가 청산
         if len(parts) == 1:
             if not holdings:
                 send_telegram_message(f"⚠️ [{mode}] 보유 중인 종목이 없습니다.")
                 return
 
             send_telegram_message(f"🚨 [{mode}] 보유 종목 전체 매도(전량 청산)를 시작합니다.")
+            success_count = 0
+            fail_count = 0
+
             for ticker, data in list(holdings.items()):
                 raw_qty = float(data.get("qty", 0) or 0)
-                sell_qty = int(raw_qty) if mode == "KOR" else raw_qty
-                if sell_qty > 0:
-                    # 기존 /sell 전량 청산은 호환성을 위해 기존 주문가격 경로를 유지한다.
-                    price = fetch_current_price(ticker, mode=mode)
-                    order_price = price if mode == "USA" else None
-                    res = execute_order(
+                sell_qty = int(raw_qty)
+
+                if sell_qty <= 0:
+                    continue
+
+                # order_price=None → KIS 시장가 매도
+                res = execute_order(
+                    ticker,
+                    "SELL",
+                    sell_qty,
+                    order_price=None,
+                    is_manual=True,
+                    mode=mode,
+                )
+
+                if res:
+                    success_count += 1
+                    MANUAL_PROTECTED_TICKERS.discard(ticker)
+                else:
+                    fail_count += 1
+
+            send_telegram_message(
+                f"📋 [{mode}] 수동 전량 청산 결과\n"
+                f"• 성공: {success_count}건\n"
+                f"• 실패: {fail_count}건"
+            )
+            return
+
+        # /se lev 가격 / /se inv 가격 → 해당 전략 종목 지정가 전량 매도
+        if len(parts) != 3:
+            send_telegram_message(
+                "❌ 사용법: /se 또는 /sell\n"
+                "• 전량 시장가 청산: /se\n"
+                "• 지정가 전량 매도: /se lev 가격 또는 /se inv 가격"
+            )
+            return
+
+        symbol_arg = parts[1].lower()
+        if symbol_arg in ("lev", "leverage", "레버리지"):
+            ticker = target_lev
+            label = "레버리지"
+        elif symbol_arg in ("inv", "inverse", "인버스"):
+            ticker = target_inv
+            label = "인버스"
+        else:
+            send_telegram_message("❌ 종목은 lev 또는 inv만 사용할 수 있습니다.")
+            return
+
+        position = holdings.get(ticker) or {}
+        raw_qty = float(position.get("qty", 0) or 0)
+        sell_qty = int(raw_qty)
+
+        if sell_qty <= 0:
+            send_telegram_message(f"⚠️ [{mode}] {ticker} 보유 수량이 없습니다.")
+            return
+
+        try:
+            limit_price = float(str(parts[2]).replace(",", "").strip())
+        except (TypeError, ValueError):
+            send_telegram_message(f"❌ 지정가가 올바르지 않습니다: {parts[2]}")
+            return
+
+        if limit_price <= 0:
+            send_telegram_message("❌ 지정가는 0보다 커야 합니다.")
+            return
+
+        limit_price = int(round(limit_price)) if mode == "KOR" else round(limit_price, 2)
+        price_text = f"₩{limit_price:,.0f}" if mode == "KOR" else f"${limit_price:,.2f}"
+
+        if ticker in MANUAL_PENDING_SELL_ORDERS:
+            if not _cancel_pending_manual_sell(ticker, mode):
+                return
+
+        send_telegram_message(
+            f"🎯 [{ticker}] {label} 지정가 전량 매도 주문\n"
+            f"• 가격: {price_text}\n"
+            f"• 수량: {sell_qty}주"
+        )
+
+        res = execute_order(
             ticker,
             "SELL",
             sell_qty,
@@ -11216,6 +11293,7 @@ def handle_telegram_command(text, chat_id):
 
         order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
         order_status = str(order_result.get("status") or "").upper()
+
         if order_status == "PENDING" and order_result.get("order_no"):
             MANUAL_PENDING_SELL_ORDERS[ticker] = {
                 "order_no": str(order_result.get("order_no") or ""),
@@ -11226,18 +11304,18 @@ def handle_telegram_command(text, chat_id):
                 "ts": time.time(),
             }
             send_telegram_message(
-                f"✅ [{ticker}] 지정가 매도 주문 접수됨 (미체결 대기)\\n"
-                f"• {price_text} × {sell_qty}주\\n"
-                f"• 주문번호: {order_result.get('order_no')}\\n"
-                f"💡 다시 /se {parts[1]} 새가격 을 입력하면 기존 주문을 취소하고 가격을 정정합니다."
+                f"✅ [{ticker}] 지정가 매도 주문 접수됨 (미체결 대기)\n"
+                f"• {price_text} × {sell_qty}주\n"
+                f"• 주문번호: {order_result.get('order_no')}"
             )
         else:
             MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
+            MANUAL_PROTECTED_TICKERS.discard(ticker)
             send_telegram_message(
-                f"{'✅' if res else '❌'} [{ticker}] 지정가 매도 주문 {'성공' if res else '실패'}\\n"
+                f"{'✅' if res else '❌'} [{ticker}] 지정가 매도 주문 "
+                f"{'성공' if res else '실패'}\n"
                 f"• {price_text} × {sell_qty}주"
             )
-
 
     # --------------------------------------------------------------------------
     # 🔄 스위칭: 전량 매도 후 lev/inv 매수 (/sw, /switch, /swich)
