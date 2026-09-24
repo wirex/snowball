@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.24.16"
+VERSION = "9.24.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -9491,12 +9491,36 @@ def send_premarket_bias(market, stage="OPEN"):
         if str(ln).strip()
     ) or "• 데이터 없음"
 
-    # 9.23.40: "상승/하락"은 가격의 현재 위치를 의미하도록 명확히 한다.
-    # AI/통계 방향성은 "강세/약세"로 표시하여 미래 가격 방향과 혼동하지 않는다.
+    # 9.24.17: Telegram 표시를 단순화한다.
+    # 기준가 대비 위치 = 실제 기준가 대비 현재 가격의 등락률
+    # 현재 방향 = AI·통계 종합 판단 방향
     direction_label = (
-        "🟢 강세 우세" if final == "상승"
-        else "🔴 약세 우세" if final == "하락"
+        "🟢 상승" if final == "상승"
+        else "🔴 하락" if final == "하락"
         else "⚪ 중립"
+    )
+
+    position_pct = None
+    if str(market).upper() == "USA":
+        # USA 장전/주간거래에서는 SOXL의 현재값을 기준가 대비 위치로 표시한다.
+        soxl_item = usa_data.get("SOXL") or {}
+        try:
+            if soxl_item.get("pct") is not None:
+                position_pct = float(soxl_item.get("pct"))
+        except Exception:
+            position_pct = None
+    else:
+        # KOR은 KODEX200의 현재 세션 기준 등락률을 위치값으로 표시한다.
+        try:
+            if k200 is not None:
+                position_pct = float(k200)
+        except Exception:
+            position_pct = None
+
+    position_text = (
+        f"{final_emoji} {position_pct:+.2f}%"
+        if position_pct is not None
+        else f"{final_emoji} 데이터없음"
     )
     ai_direction_label = (
         "강세 우세" if ai_bias == "상승"
@@ -9512,7 +9536,7 @@ def send_premarket_bias(market, stage="OPEN"):
     if str(market).upper() == "USA":
         msg = (
             f"📌 [장전 {market}] {name}\n"
-            f"• 기준가 대비 위치: {final_emoji} {final} ({agree})\n"
+            f"• 기준가 대비 위치: {position_text}\n"
             f"• 현재 방향: {direction_label}\n"
             f"• 대비: {when}\n"
             f"• 통계 방향: {stat_direction_label} (정규 제외, 장전 최신값 우선)\n"
@@ -9528,7 +9552,7 @@ def send_premarket_bias(market, stage="OPEN"):
     else:
         msg = (
             f"📌 [장전 {market}] {name}\n"
-            f"• 기준가 대비 위치: {final_emoji} {final} ({agree})\n"
+            f"• 기준가 대비 위치: {position_text}\n"
             f"• 현재 방향: {direction_label}\n"
             f"• 대비: {when}\n"
             f"• 통계 방향: {stat_direction_label} "
