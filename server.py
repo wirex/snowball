@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.1"
+VERSION = "9.25.2"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -264,6 +264,11 @@ LIVE_CONFIG = {
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
     "USA_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
     "USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
+    # 9.25.2: ST가 BEARISH로 전환되고 급락 구조가 동시에 확인되면
+    # 상승추세 보호를 강제로 해제한다. 02:16 사례처럼
+    # 고점대비 약 -1% 이상 + MA20 -0.5% 이하 이탈은 단순 눌림으로 보지 않는다.
+    "USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT": 1.00,
+    "USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT": 0.50,
     "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
@@ -4854,7 +4859,29 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             and move_1m <= -p1_th
         )
 
-        if not (strong_fast or confirmed_break or confirmed_peak_break):
+        # 9.25.2: 상승추세 보호의 긴급 해제.
+        # ST 자체가 BEARISH로 바뀐 상태에서
+        # (1) 최근 고점 대비 1.0% 이상 하락하고
+        # (2) MA20을 0.5% 이상 하회하면
+        # 일반적인 눌림/휩소 보호가 아니라 강한 하락 구조로 본다.
+        # 이 경우 protect를 적용하지 않고 기존 2개 완료봉 확인 절차로 넘긴다.
+        emergency_peak_th = abs(float(
+            LIVE_CONFIG.get("USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT", 1.00) or 1.00
+        ))
+        emergency_ma20_th = abs(float(
+            LIVE_CONFIG.get("USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT", 0.50) or 0.50
+        ))
+        emergency_bearish = (
+            peak_drop <= -emergency_peak_th
+            and c_now <= ma20_now * (1.0 - emergency_ma20_th / 100.0)
+        )
+
+        if emergency_bearish:
+            usa_bearish_protect_reason = (
+                f"긴급해제 | 고점대비={peak_drop:+.3f}% "
+                f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}%"
+            )
+        elif not (strong_fast or confirmed_break or confirmed_peak_break):
             usa_bearish_protect = True
             usa_bearish_protect_reason = (
                 f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
