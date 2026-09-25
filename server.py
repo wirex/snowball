@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.6
+# Version: 9.25.8
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.7"
+VERSION = "9.25.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -259,6 +259,13 @@ LIVE_CONFIG = {
     # 9.24.04: 이미 BULLISH로 확정된 뒤 약한 눌림으로 BEARISH로 뒤집히는 휩소를 방지한다.
     # 실제 하락 추세가 확인될 때만 BULLISH → BEARISH 전환을 허용한다.
     "USA_BEARISH_TREND_PROTECT_ENABLED": True,
+    # 9.25.8: BEARISH 상태에서 RSI2 과매수권의 성급한 BULLISH 복귀를 제한한다.
+    # 최근 고점을 충분히 회복하지 못한 경우에는 BULLISH 전환을 한 번 더 기다린다.
+    # 22:35 사례처럼 반등 직후 아직 고점 아래에 머문 신호를 걸러내고,
+    # 23:48~23:49처럼 최근 고점을 거의 회복한 반등은 기존 2봉 확인으로 통과시킨다.
+    "USA_BULLISH_REVERSAL_FILTER_ENABLED": True,
+    "USA_BULLISH_REVERSAL_PEAK_LOOKBACK": 15,
+    "USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT": 0.50,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
@@ -4922,6 +4929,51 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             )
             raw_direction = state
 
+    # 9.25.8: BEARISH → BULLISH 성급한 복귀 방지.
+    # RSI2가 이미 과매수권인데 최근 고점을 충분히 회복하지 못한 경우,
+    # 단순 반등으로 BULLISH를 확정하지 않고 기존 BEARISH 방향을 유지한다.
+    # 핵심은 '반등 폭'이 아니라 '최근 고점 회복 여부'를 확인하는 것이다.
+    # 따라서 22:35처럼 150.86 / 최근고점 약 152.19(-0.87%)인 경우 차단하고,
+    # 23:49처럼 150.19 / 최근고점 약 150.24(-0.03%)인 경우 통과시킨다.
+    usa_bullish_reversal_block = False
+    usa_bullish_reversal_reason = ""
+    if (
+        bool(LIVE_CONFIG.get("USA_BULLISH_REVERSAL_FILTER_ENABLED", True))
+        and state == "BEARISH"
+        and raw_direction == "BULLISH"
+        and curr_trend == 1
+        and np.isfinite(rsi_now)
+        and rsi_now >= rsi_ob
+        and len(valid) >= 5
+    ):
+        bullish_reclaim_lookback = max(
+            5,
+            int(LIVE_CONFIG.get("USA_BULLISH_REVERSAL_PEAK_LOOKBACK", 15) or 15),
+        )
+        bullish_recent_peak = float(
+            valid.tail(min(len(valid), bullish_reclaim_lookback)).max()
+        )
+        bullish_peak_distance = (
+            ((c_now - bullish_recent_peak) / bullish_recent_peak) * 100.0
+            if bullish_recent_peak > 0 else 0.0
+        )
+        bullish_max_distance = abs(
+            float(
+                LIVE_CONFIG.get(
+                    "USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT", 0.50
+                ) or 0.50
+            )
+        )
+        if bullish_peak_distance < -bullish_max_distance:
+            usa_bullish_reversal_block = True
+            usa_bullish_reversal_reason = (
+                f"최근고점={bullish_recent_peak:.2f} "
+                f"고점대비={bullish_peak_distance:+.3f}% "
+                f"허용범위=-{bullish_max_distance:.2f}% "
+                f"RSI2={rsi_now:.1f}"
+            )
+            raw_direction = state
+
     # 9.23.44: 횡보구간에서는 방향 전환을 잠시 보류한다.
     # 현재 방향은 유지하고 후보/카운트도 리셋하여 횡보 중 반복 전환을 막는다.
     if usa_sideways:
@@ -4984,7 +5036,13 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
     LIVE_CONFIG["USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
 
-    if usa_sideways:
+    if usa_bullish_reversal_block:
+        reason = (
+            f"⛔ [USA 상승전환 필터] 최근 고점 미회복 → BULLISH 대기 "
+            f"| {usa_bullish_reversal_reason} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
+    elif usa_sideways:
         reason = (
             f"⏸️ [USA 횡보구간 필터] 방향 유지 | {sideways_ctx.get('reason', '')} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
