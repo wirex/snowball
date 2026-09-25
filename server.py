@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.11
+# Version: 9.25.12
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.11"
+VERSION = "9.25.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11628,22 +11628,67 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                     finish_reasons.append(str(getattr(candidate, "finish_reason", "") or ""))
             except Exception:
                 pass
+
+            finish_text = ",".join(finish_reasons) or "NA"
             log_to_file(
                 f"⚠️ [VERTEX AI] {ticker} 응답 JSON 파싱 실패 | "
-                f"raw_len={len(raw_text)} finish={','.join(finish_reasons) or 'NA'}"
+                f"raw_len={len(raw_text)} finish={finish_text}"
             )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"• 모델 응답을 JSON으로 해석하지 못했습니다.\n"
+                f"• raw_len={len(raw_text)} | finish={finish_text}\n"
+                "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
 
-        bias = str(result.get("bias") or "NEUTRAL").strip().upper()
+        required_fields = ("bias", "confidence", "target_price", "horizon", "reason")
+        missing_fields = [
+            field for field in required_fields
+            if field not in result or result.get(field) in (None, "")
+        ]
+        if missing_fields:
+            missing_text = ", ".join(missing_fields)
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} 응답 필드 누락 | "
+                f"missing={missing_text} result_keys={sorted(result.keys())}"
+            )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"• 필수 응답 필드 누락: {missing_text}\n"
+                "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
+
+        bias = str(result["bias"]).strip().upper()
         if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            bias = "NEUTRAL"
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} 잘못된 bias 응답: {bias!r}"
+            )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"• 잘못된 bias 응답: {bias!r}\n"
+                "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
 
         try:
-            confidence = float(result.get("confidence"))
+            confidence = float(result["confidence"])
+            if not np.isfinite(confidence):
+                raise ValueError("confidence가 유한한 숫자가 아닙니다.")
             confidence = max(0.0, min(1.0, confidence))
             confidence_text = f"{confidence * 100:.1f}%"
-        except Exception:
-            confidence = None
-            confidence_text = "N/A"
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} confidence 파싱 실패: "
+                f"{type(e).__name__}: {e}"
+            )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                "• confidence 응답을 숫자로 해석하지 못했습니다.\n"
+                "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
 
         target_price = result.get("target_price")
         try:
@@ -11666,12 +11711,18 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "NEUTRAL": "⚪ NEUTRAL (중립)",
         }[bias]
 
-        reason = str(
-            result.get("reason") or "Vertex 응답 근거 없음"
-        ).strip()
-        horizon = str(
-            result.get("horizon") or "1D"
-        ).strip().upper()
+        reason = str(result["reason"]).strip()
+        horizon = str(result["horizon"]).strip().upper()
+        if horizon not in ("1D", "3D", "5D"):
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} 잘못된 horizon 응답: {horizon!r}"
+            )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"• 잘못된 horizon 응답: {horizon!r}\n"
+                "• 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
 
         LIVE_CONFIG["VERTEX_AI_DIRECTION"] = bias
         LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = confidence
