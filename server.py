@@ -11613,7 +11613,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                         },
                     },
                 },
-                # JSON 응답이 MAX_TOKENS로 잘리지 않도록 출력 토큰 여유를 확보한다.\n                # 응답 형식은 response_schema로 계속 제한한다.\n                max_output_tokens=2048,
+                # JSON 응답이 MAX_TOKENS로 잘리지 않도록 출력 토큰 여유를 확보한다.
+                # 응답 형식은 response_schema로 계속 제한한다.\n                max_output_tokens=2048,
             ),
         )
         _VERTEX_AI_AVAILABLE = True
