@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.2"
+VERSION = "9.25.3"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12185,26 +12185,61 @@ def data_thread():
                         else f"💵 {signal_etf}=조회실패"
                     )
 
-                    # 9.24.09: 방향 전환 시 거래량 상태를 항상 표시.
-                    rvol = volume_gate.get("rvol")
-                    volume_reason = str(volume_gate.get("reason") or "N/A")
-                    volume_reason_display = {
-                        "PREMARKET_VOLUME_ADVISORY": "PREMARKET_VOLUME_ADVISORY (프리마켓 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
-                        "DAY_VOLUME_ADVISORY": "DAY_VOLUME_ADVISORY (장중 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
-                        "AFTER_VOLUME_ADVISORY": "AFTER_VOLUME_ADVISORY (시간외 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                    # 9.25.3: 방향 전환 알림에 내부 상태코드를 그대로 노출하지 않고
+                    # 각 코드 뒤에 한국어 설명을 붙인다. 계산/판단 로직은 변경하지 않는다.
+                    status_display_map = {
+                        "BULLISH": "BULLISH (상승)",
+                        "BEARISH": "BEARISH (하락)",
+                        "NEUTRAL": "NEUTRAL (중립)",
+                        "NONE": "NONE (보조 판단 없음)",
+                        "BULLISH_OVERBOUGHT": "BULLISH_OVERBOUGHT (상승 추세 과매수)",
+                        "BULLISH_OVERSOLD": "BULLISH_OVERSOLD (상승 추세 과매도·반등 보조)",
+                        "BEARISH_OVERBOUGHT": "BEARISH_OVERBOUGHT (하락 추세 과매수·반락 보조)",
+                        "BEARISH_OVERSOLD": "BEARISH_OVERSOLD (하락 추세 과매도·하락 과열)",
                         "DEFENSIVE_OR_NON_ENTRY": "DEFENSIVE_OR_NON_ENTRY (방어 신호 또는 신규진입 대상 아님)",
                         "FILTER_DISABLED": "FILTER_DISABLED (거래량 필터 비활성화)",
                         "VOLUME_NA_PASS": "VOLUME_NA_PASS (거래량 데이터 없음, 매수 차단 없이 통과)",
-                    }.get(
-                        volume_reason.replace("REGULAR_RVOL_", ""),
-                        volume_reason.replace("REGULAR_RVOL_", ""),
-                    )
+                        "VOLUME_INSUFFICIENT_PASS": "VOLUME_INSUFFICIENT_PASS (거래량 데이터 부족, 매수 차단 없이 통과)",
+                        "VOLUME_ZERO_OR_EMPTY_PASS": "VOLUME_ZERO_OR_EMPTY_PASS (현재 거래량이 0이거나 비교 거래량이 없음, 매수 차단 없이 통과)",
+                        "VOLUME_AVG_ZERO_PASS": "VOLUME_AVG_ZERO_PASS (평균 거래량이 0, 매수 차단 없이 통과)",
+                        "VOLUME_ERROR_PASS": "VOLUME_ERROR_PASS (거래량 계산 오류, 매수 차단 없이 통과)",
+                        "REGULAR_RVOL_STRONG": "REGULAR_RVOL_STRONG (정규장 거래량 강함)",
+                        "REGULAR_RVOL_NORMAL": "REGULAR_RVOL_NORMAL (정규장 거래량 보통)",
+                        "REGULAR_RVOL_WEAK": "REGULAR_RVOL_WEAK (정규장 거래량 약함·기준 미달)",
+                        "PREMARKET_VOLUME_ADVISORY": "PREMARKET_VOLUME_ADVISORY (프리마켓 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                        "DAY_VOLUME_ADVISORY": "DAY_VOLUME_ADVISORY (장중 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                        "AFTER_VOLUME_ADVISORY": "AFTER_VOLUME_ADVISORY (시간외 거래량은 참고만 함, 거래량 부족으로 매수 차단 안 함)",
+                        "PREMARKET_NO_VOLUME_GATE": "PREMARKET_NO_VOLUME_GATE (프리마켓 거래량 게이트 미적용)",
+                        "DAY_NO_VOLUME_GATE": "DAY_NO_VOLUME_GATE (장중 거래량 게이트 미적용)",
+                        "AFTER_NO_VOLUME_GATE": "AFTER_NO_VOLUME_GATE (시간외 거래량 게이트 미적용)",
+                        "EARLY_BEARISH": "EARLY_BEARISH (조기 하락 감지)",
+                        "EARLY_BULLISH": "EARLY_BULLISH (조기 상승 감지)",
+                        "EARLY_REVERSAL_CANDIDATE": "EARLY_REVERSAL_CANDIDATE (조기 반전 후보)",
+                    }
+
+                    def _display_status_code(value):
+                        text = str(value or "")
+                        # 긴 코드부터 치환해 BULLISH_OVERBOUGHT 등이 BULLISH에 먼저
+                        # 걸리는 문제를 방지한다.
+                        for code in sorted(status_display_map, key=len, reverse=True):
+                            text = re.sub(
+                                rf"(?<![A-Z0-9_]){re.escape(code)}(?![A-Z0-9_])",
+                                status_display_map[code],
+                                text,
+                            )
+                        return text
+
+                    # 9.24.09: 방향 전환 시 거래량 상태를 항상 표시.
+                    rvol = volume_gate.get("rvol")
+                    volume_reason = str(volume_gate.get("reason") or "N/A")
+                    volume_reason_display = _display_status_code(volume_reason)
+
                     if rvol is not None:
                         volume_text = f"📊 VOLUME (거래량): {volume_reason_display} | RVOL={float(rvol):.2f}"
                     else:
                         volume_text = f"📊 VOLUME (거래량): {volume_reason_display}"
 
-                    reason_display = str(reason)
+                    reason_display = _display_status_code(str(reason))
                     reason_display = reason_display.replace(
                         "[EARLY REVERSAL 2.0]",
                         "[EARLY REVERSAL 2.0] (조기 반전 감지)",
