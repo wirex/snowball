@@ -11556,7 +11556,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "confidence는 0~1 숫자. "
             "target_price는 숫자 또는 null. "
             "horizon은 1D|3D|5D 중 하나. "
-            "reason은 한국어 한 줄.\n\n"
+            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다.\n\n"
             "현재 기술지표:\n"
             + json.dumps(recent_context, ensure_ascii=False)
             + "\n\n최근 30개 일봉:\n"
@@ -11613,7 +11613,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                         },
                     },
                 },
-                # Gemini의 내부 추론/구조화 JSON 생성으로 500 토큰이 소진되며\n                # MAX_TOKENS로 JSON이 잘리는 현상을 방지한다.\n                max_output_tokens=2048,
+                # JSON 응답이 MAX_TOKENS로 잘리지 않도록 출력 토큰 여유를 확보한다.\n                # 응답 형식은 response_schema로 계속 제한한다.\n                max_output_tokens=2048,
             ),
         )
         _VERTEX_AI_AVAILABLE = True
