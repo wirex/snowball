@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.13
+# Version: 9.25.14
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.13"
+VERSION = "9.25.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11776,11 +11776,303 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         return False
 
 
+def run_vertex_kor_ai_brain(chat_id=None) -> bool:
+    """KOR 수동 /ai 전용 Vertex AI 분석.
+    KOSPI200 야간선물을 최우선으로 하고 미국 반도체 장전 데이터를 보조로 사용한다.
+    분석 결과는 수동 참고용이며 자동매매 방향에는 영향을 주지 않는다.
+    """
+    ticker = "KOSPI200"
+    try:
+        cfg = _get_vertex_ai_config()
+        project_id = str(cfg.get("project_id") or "").strip()
+        credentials = cfg.get("credentials")
+        if not project_id:
+            raise RuntimeError(
+                "Vertex AI 프로젝트가 없습니다. "
+                "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
+            )
+
+        k200f = fetch_k200_futures_quote()
+        if not k200f:
+            raise RuntimeError("KOSPI200 야간선물 데이터를 가져오지 못했습니다.")
+
+        k200_window = _premarket_window_changes(
+            "KOR", "K200F", (5, 15, 30, 60)
+        )
+
+        # 미국 반도체 핵심 종목은 기존 시스템의 실제 지수 비중 TOP10을 사용한다.
+        component_data = {}
+        for symbol, label in SOXX_TOP10_COMPONENTS:
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode="session",
+            )
+            if price is None:
+                continue
+            component_data[symbol] = {
+                "label": label,
+                "price": float(price),
+                "pct": float(pct) if pct is not None else None,
+            }
+
+        # 하이닉스 ADR과 VIXY도 최신 세션값을 보조 입력으로 사용한다.
+        support = {}
+        for symbol, label in (
+            ("SKHY", "하이닉스ADR"),
+            ("VIXY", "VIXY"),
+            ("SOXL", "SOXL"),
+            ("SOXX", "SOXX"),
+        ):
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode="session",
+            )
+            if price is not None:
+                support[symbol] = {
+                    "label": label,
+                    "price": float(price),
+                    "pct": float(pct) if pct is not None else None,
+                }
+
+        component_rows = []
+        for symbol, index_weight in SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.items():
+            item = component_data.get(symbol)
+            if not item:
+                continue
+            component_rows.append({
+                "symbol": symbol,
+                "name": item["label"],
+                "index_weight": round(float(index_weight), 6),
+                "price": round(float(item["price"]), 4),
+                "change_pct": (
+                    round(float(item["pct"]), 4)
+                    if item.get("pct") is not None else None
+                ),
+            })
+
+        window_rows = {
+            key: round(float(value), 4)
+            for key, value in k200_window.items()
+            if value is not None
+        }
+
+        context = {
+            "market": "KOR",
+            "analysis_target": "KOSPI200",
+            "k200_futures": {
+                "price": round(float(k200f["price"]), 4),
+                "change_pct": round(float(k200f["pct"]), 4),
+                "change_pt": round(float(k200f["pt"]), 4),
+                "session": str(k200f.get("session") or ""),
+                "recent_change_pct": window_rows,
+            },
+            "semiconductor_top10": component_rows,
+            "supporting_market_data": {
+                key: {
+                    "price": round(float(item["price"]), 4),
+                    "change_pct": (
+                        round(float(item["pct"]), 4)
+                        if item.get("pct") is not None else None
+                    ),
+                }
+                for key, item in support.items()
+            },
+        }
+
+        prompt = (
+            "너는 한국 주식시장 장전 단기 방향 분석 모델이다. "
+            "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
+            "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 가장 중요하게 본다. "
+            "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
+            "하이닉스 ADR과 VIXY도 보조지표로 사용한다. "
+            "전일 KODEX200 수익률이나 과거 정규장 수익률은 제공되지 않았으므로 추정하지 않는다. "
+            "데이터가 충돌하면 KOSPI200 선물의 최신 단기 모멘텀을 우선한다. "
+            "단기 방향이 명확하지 않으면 NEUTRAL을 사용한다.\n\n"
+            "반드시 JSON 하나만 반환한다. "
+            "keys=bias,confidence,target_price,horizon,reason. "
+            "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
+            "confidence는 0~1 숫자. "
+            "target_price는 KOSPI200 선물 기준 숫자 또는 null. "
+            "horizon은 1D|3D 중 하나. "
+            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다.\n\n"
+            "최신 KOR 데이터:\n"
+            + json.dumps(context, ensure_ascii=False)
+        )
+
+        client_kwargs = {
+            "enterprise": True,
+            "project": project_id,
+            "location": cfg["location"],
+        }
+        if credentials is not None:
+            client_kwargs["credentials"] = credentials
+
+        client = genai.Client(
+            **client_kwargs,
+            http_options=genai_types.HttpOptions(api_version="v1"),
+        )
+
+        response = client.models.generate_content(
+            model=cfg["model"],
+            contents=prompt,
+            config=genai_types.GenerateContentConfig(
+                temperature=0.1,
+                candidate_count=1,
+                response_mime_type="application/json",
+                response_schema={
+                    "type": "OBJECT",
+                    "required": [
+                        "bias",
+                        "confidence",
+                        "target_price",
+                        "horizon",
+                        "reason",
+                    ],
+                    "properties": {
+                        "bias": {
+                            "type": "STRING",
+                            "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
+                        },
+                        "confidence": {"type": "NUMBER"},
+                        "target_price": {
+                            "type": "NUMBER",
+                            "nullable": True,
+                        },
+                        "horizon": {
+                            "type": "STRING",
+                            "enum": ["1D", "3D"],
+                        },
+                        "reason": {"type": "STRING"},
+                    },
+                },
+                max_output_tokens=2048,
+            ),
+        )
+        _VERTEX_AI_AVAILABLE = True
+
+        raw_text = _vertex_response_text(response)
+        result = _vertex_json_text(raw_text)
+
+        if not result:
+            finish_reasons = []
+            try:
+                for candidate in (getattr(response, "candidates", None) or []):
+                    finish_reasons.append(
+                        str(getattr(candidate, "finish_reason", "") or "")
+                    )
+            except Exception:
+                pass
+            finish_text = ",".join(finish_reasons) or "NA"
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} KOR 응답 JSON 파싱 실패 | "
+                f"raw_len={len(raw_text)} finish={finish_text}"
+            )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} KOR 분석 실패\n"
+                f"• 모델 응답을 JSON으로 해석하지 못했습니다.\n"
+                f"• raw_len={len(raw_text)} | finish={finish_text}\n"
+                "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
+
+        required_fields = (
+            "bias", "confidence", "target_price", "horizon", "reason"
+        )
+        missing_fields = [
+            field for field in required_fields
+            if field not in result or result.get(field) in (None, "")
+        ]
+        if missing_fields:
+            missing_text = ", ".join(missing_fields)
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} KOR 분석 실패\n"
+                f"• 필수 필드 누락: {missing_text}\n"
+                "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
+
+        bias = str(result["bias"]).strip().upper()
+        if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            raise ValueError(f"잘못된 bias={bias}")
+
+        confidence = float(result["confidence"])
+        if not np.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
+            raise ValueError(f"잘못된 confidence={result['confidence']}")
+
+        target_price = result.get("target_price")
+        target_text = "없음"
+        target_pct_text = ""
+        if target_price is not None:
+            target_price = float(target_price)
+            if not np.isfinite(target_price) or target_price <= 0:
+                raise ValueError(f"잘못된 target_price={target_price}")
+            current_price = float(k200f["price"])
+            target_text = f"{target_price:.2f}"
+            if current_price > 0:
+                target_pct_text = (
+                    f" ({(target_price / current_price - 1.0) * 100:+.2f}%)"
+                )
+
+        horizon = str(result["horizon"]).strip().upper()
+        if horizon not in ("1D", "3D"):
+            raise ValueError(f"잘못된 horizon={horizon}")
+
+        reason = str(result["reason"]).strip()[:120]
+        if not reason:
+            raise ValueError("reason이 비어 있습니다.")
+
+        emoji = {
+            "BULLISH": "🟢",
+            "BEARISH": "🔴",
+            "NEUTRAL": "⚪",
+        }[bias]
+        bias_ko = {
+            "BULLISH": "상승",
+            "BEARISH": "하락",
+            "NEUTRAL": "중립",
+        }[bias]
+
+        window_text = " / ".join(
+            f"{mins}분 {float(k200_window[f'change_{mins}m_pct']):+.2f}%"
+            for mins in (5, 15, 30, 60)
+            if k200_window.get(f"change_{mins}m_pct") is not None
+        )
+
+        send_telegram_message(
+            f"🧠 [VERTEX AI] KOSPI200 향방 분석\n"
+            f"• 판단: {emoji} {bias} ({bias_ko})\n"
+            f"• 현재가: {float(k200f['price']):.2f}\n"
+            f"• 목표가: {target_text}{target_pct_text}\n"
+            f"• 전망기간: {horizon}\n"
+            f"• 신뢰도: {confidence * 100:.1f}%\n"
+            f"• K200 선물: {float(k200f['pct']):+.2f}% "
+            f"({float(k200f['pt']):+.2f}pt)\n"
+            + (f"• K200 최근모멘텀: {window_text}\n" if window_text else "")
+            + f"• 근거: {reason}\n"
+            f"• 모델: Vertex AI {cfg['model']}\n"
+            "⚠️ 수동 /ai KOR 분석 결과이며 자동매매 방향은 변경하지 않습니다."
+        )
+        return True
+
+    except Exception as e:
+        _VERTEX_AI_AVAILABLE = False
+        log_to_file(
+            f"⚠️ [VERTEX AI] {ticker} KOR 수동분석 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+        send_telegram_message(
+            f"⚠️ [VERTEX AI] {ticker} KOR 분석 실패\n"
+            f"• {type(e).__name__}: {e}\n"
+            "• 자동매매 방향에는 영향을 주지 않습니다."
+        )
+        return False
+
+
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
     /ai 수동 명령:
     - USA → Vertex AI + SOXL 기술적 분석
-    - KOR → 기존 KOR 장전 통계/Gemini 분석
+    - KOR → Vertex AI + KOSPI200 선물/반도체 장전 분석
     - 실제 자동매매 신호/포지션은 변경하지 않는다.
     """
     market = str(market or "").upper().strip()
