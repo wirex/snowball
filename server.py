@@ -11784,8 +11784,26 @@ def run_vertex_kor_ai_brain(chat_id=None) -> bool:
     ticker = "KOSPI200"
     try:
         cfg = _get_vertex_ai_config()
-        project_id = str(cfg.get("project_id") or "").strip()
-        credentials = cfg.get("credentials")
+        credentials = None
+        project_id = cfg["project_id"]
+
+        # USA Vertex 경로와 동일하게 서비스계정의 project_id도 fallback으로 사용한다.
+        if SERVICE_ACCOUNT and os.path.exists(SERVICE_ACCOUNT):
+            try:
+                credentials = Credentials.from_service_account_file(
+                    SERVICE_ACCOUNT,
+                    scopes=["https://www.googleapis.com/auth/cloud-platform"],
+                )
+                if not project_id:
+                    project_id = str(
+                        getattr(credentials, "project_id", "") or ""
+                    ).strip()
+            except Exception as e:
+                log_to_file(
+                    f"⚠️ [VERTEX AUTH] KOR 서비스계정 로드 실패 → ADC 사용: "
+                    f"{type(e).__name__}: {e}"
+                )
+
         if not project_id:
             raise RuntimeError(
                 "Vertex AI 프로젝트가 없습니다. "
