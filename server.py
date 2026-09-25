@@ -11381,23 +11381,58 @@ def _build_vertex_soxl_features(df):
 
 
 def _vertex_json_text(text_value):
-    """Vertex 응답에서 JSON 객체를 안전하게 추출한다."""
+    """Vertex 응답 텍스트에서 JSON 객체를 안전하게 추출한다."""
+    if isinstance(text_value, dict):
+        return text_value
+
     text_value = str(text_value or "").strip()
     if not text_value:
         return {}
 
     try:
-        return json.loads(text_value)
+        parsed = json.loads(text_value)
+        return parsed if isinstance(parsed, dict) else {}
     except Exception:
         pass
 
     match = re.search(r"\{.*\}", text_value, flags=re.S)
     if match:
         try:
-            return json.loads(match.group(0))
+            parsed = json.loads(match.group(0))
+            return parsed if isinstance(parsed, dict) else {}
         except Exception:
             pass
     return {}
+
+
+def _vertex_response_text(response):
+    """
+    google-genai 응답에서 실제 모델 텍스트를 복구한다.
+    response.text가 비어 있어도 candidates[].content.parts[].text를 순회한다.
+    thoughtSignature/reasoning-only part는 text가 없으므로 자연스럽게 제외된다.
+    """
+    try:
+        text_value = str(getattr(response, "text", "") or "").strip()
+        if text_value:
+            return text_value
+
+        candidates = getattr(response, "candidates", None) or []
+        chunks = []
+        for candidate in candidates:
+            content = getattr(candidate, "content", None)
+            parts = getattr(content, "parts", None) if content is not None else None
+            for part in (parts or []):
+                part_text = getattr(part, "text", None)
+                if part_text:
+                    chunks.append(str(part_text).strip())
+
+        return "\n".join(x for x in chunks if x).strip()
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [VERTEX RESPONSE PARSE] 응답 텍스트 추출 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+        return ""
 
 
 def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
@@ -11548,13 +11583,55 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 temperature=0.1,
                 candidate_count=1,
                 response_mime_type="application/json",
+                response_schema={
+                    "type": "OBJECT",
+                    "required": [
+                        "bias",
+                        "confidence",
+                        "target_price",
+                        "horizon",
+                        "reason",
+                    ],
+                    "properties": {
+                        "bias": {
+                            "type": "STRING",
+                            "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
+                        },
+                        "confidence": {
+                            "type": "NUMBER",
+                        },
+                        "target_price": {
+                            "type": "NUMBER",
+                            "nullable": True,
+                        },
+                        "horizon": {
+                            "type": "STRING",
+                            "enum": ["1D", "3D", "5D"],
+                        },
+                        "reason": {
+                            "type": "STRING",
+                        },
+                    },
+                },
                 max_output_tokens=500,
             ),
         )
         _VERTEX_AI_AVAILABLE = True
 
-        raw_text = str(getattr(response, "text", "") or "").strip()
+        raw_text = _vertex_response_text(response)
         result = _vertex_json_text(raw_text)
+
+        if not result:
+            finish_reasons = []
+            try:
+                for candidate in (getattr(response, "candidates", None) or []):
+                    finish_reasons.append(str(getattr(candidate, "finish_reason", "") or ""))
+            except Exception:
+                pass
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} 응답 JSON 파싱 실패 | "
+                f"raw_len={len(raw_text)} finish={','.join(finish_reasons) or 'NA'}"
+            )
 
         bias = str(result.get("bias") or "NEUTRAL").strip().upper()
         if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
