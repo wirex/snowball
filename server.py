@@ -12088,9 +12088,8 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
                 chat_id=chat_id,
             )
 
-        # KOR은 기존 장전 통계 + Gemini 경로를 유지한다.
-        send_premarket_bias(market, stage="MANUAL")
-        return True
+        # KOR 수동 /ai도 Vertex AI로 분석한다.
+        return run_vertex_kor_ai_brain(chat_id=chat_id)
 
     except Exception as e:
         log_to_file(
