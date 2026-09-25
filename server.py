@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.8
+# Version: 9.25.9
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.8"
+VERSION = "9.25.9"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -266,6 +266,15 @@ LIVE_CONFIG = {
     "USA_BULLISH_REVERSAL_FILTER_ENABLED": True,
     "USA_BULLISH_REVERSAL_PEAK_LOOKBACK": 15,
     "USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT": 0.50,
+    # 9.25.9: 미국 정규장 마감 전(기본 20분)은 ST가 방향을 충분히 지지하지 않는 반전으로
+    # 휩소가 발생하기 쉬워 전환을 더 보수적으로 확인한다.
+    # 3개 완료봉 + ST 이격 + ST 기울기 방향 일치 조건을 모두 사용한다.
+    "USA_LATE_CLOSE_FILTER_ENABLED": True,
+    "USA_LATE_CLOSE_MINUTES": 20,
+    "USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT": 3,
+    "USA_LATE_CLOSE_MIN_ST_GAP_PCT": 0.20,
+    "USA_LATE_CLOSE_MIN_ST_SLOPE_PCT": 0.05,
+    "USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS": 5,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
@@ -401,10 +410,43 @@ def _usa_premarket_mode_active():
         return False
 
 
+def _usa_late_close_mode_active(now_ny=None):
+    """USA 정규장 마감 전 N분 구간인지 확인한다."""
+    try:
+        if not bool(LIVE_CONFIG.get("USA_LATE_CLOSE_FILTER_ENABLED", True)):
+            return False
+        if str(CURRENT_MODE or "").upper() != "USA":
+            return False
+        now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
+        if get_usa_session(now_ny).upper() != "REGULAR":
+            return False
+
+        close_minutes = 16 * 60
+        now_minutes = (
+            now_ny.hour * 60
+            + now_ny.minute
+            + (now_ny.second / 60.0)
+        )
+        minutes_to_close = close_minutes - now_minutes
+        window = max(
+            0.0,
+            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MINUTES", 20) or 20),
+        )
+        return 0.0 <= minutes_to_close <= window
+    except Exception:
+        return False
+
+
 def get_effective_signal_confirm_count(mode=None):
     """시장/세션별 Supertrend 신호 확인횟수."""
     mode = str(mode or CURRENT_MODE or "").upper()
     if mode == "USA":
+        if _usa_late_close_mode_active():
+            late_count = int(
+                LIVE_CONFIG.get("USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT", 3) or 3
+            )
+            return max(3, late_count)
+
         key = ("USA_PREMARKET_SIGNAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_SIGNAL_CONFIRM_COUNT")
         return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
     return max(2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2) or 2))
@@ -4853,6 +4895,68 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
 
+    # 9.25.9: USA 정규장 마감 전 휩소 방지.
+    # 마감 20분 내에는 반전 후보가 3개 완료봉에서 유지되고,
+    # 현재 가격이 ST에서 최소 이격을 확보하며,
+    # ST 자체도 반전 방향으로 기울어져 있을 때만 전환 후보를 진행한다.
+    late_close_active = _usa_late_close_mode_active()
+    late_close_block = False
+    late_close_block_reason = ""
+    late_close_gap_pct = 0.0
+    late_close_st_slope_pct = 0.0
+
+    if (
+        late_close_active
+        and state in ("BULLISH", "BEARISH")
+        and raw_direction in ("BULLISH", "BEARISH")
+        and raw_direction != state
+    ):
+        slope_lookback = max(
+            3,
+            int(LIVE_CONFIG.get("USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS", 5) or 5),
+        )
+        st_valid_for_slope = pd.to_numeric(st_line, errors="coerce").dropna()
+        slope_n = min(slope_lookback, len(st_valid_for_slope) - 1)
+        if slope_n >= 1:
+            st_before = float(st_valid_for_slope.iloc[-1 - slope_n])
+            st_after = float(st_valid_for_slope.iloc[-1])
+            if st_before:
+                late_close_st_slope_pct = (
+                    (st_after / st_before) - 1.0
+                ) * 100.0
+
+        late_close_gap_pct = (
+            abs(st_gap) / c_now * 100.0
+            if c_now else 0.0
+        )
+        directed_slope_pct = (
+            late_close_st_slope_pct
+            if raw_direction == "BULLISH"
+            else -late_close_st_slope_pct
+        )
+        min_gap_pct = abs(
+            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MIN_ST_GAP_PCT", 0.20) or 0.20)
+        )
+        min_slope_pct = abs(
+            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MIN_ST_SLOPE_PCT", 0.05) or 0.05)
+        )
+
+        if late_close_gap_pct < min_gap_pct:
+            late_close_block = True
+            late_close_block_reason = (
+                f"ST이격={late_close_gap_pct:.3f}% < {min_gap_pct:.2f}%"
+            )
+        elif directed_slope_pct < min_slope_pct:
+            late_close_block = True
+            late_close_block_reason = (
+                f"ST기울기={directed_slope_pct:+.3f}% < +{min_slope_pct:.2f}%"
+            )
+
+    LIVE_CONFIG["USA_LATE_CLOSE_FILTER_ACTIVE"] = bool(late_close_active)
+    LIVE_CONFIG["USA_LATE_CLOSE_FILTER_BLOCKED"] = bool(late_close_block)
+    LIVE_CONFIG["USA_LATE_CLOSE_ST_GAP_PCT"] = late_close_gap_pct
+    LIVE_CONFIG["USA_LATE_CLOSE_ST_SLOPE_PCT"] = late_close_st_slope_pct
+
     # 9.24.04: BULLISH 추세 보호.
     # 이미 BULLISH가 확정된 뒤 단순한 눌림/휩소로 Supertrend가 잠깐 BEARISH가
     # 되더라도 바로 방향을 뒤집지 않는다. 실제 하락 추세가 확인될 때만
@@ -4974,6 +5078,17 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             )
             raw_direction = state
 
+    # 9.25.9: 마감 직전 ST 방향성이 반전 후보를 지지하지 않으면
+    # 후보를 누적하지 않고 현재 확정 방향을 유지한다.
+    if late_close_block:
+        raw_direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+        LIVE_CONFIG["USA_LATE_CLOSE_FILTER_REASON"] = late_close_block_reason
+        LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
+        LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+    else:
+        LIVE_CONFIG["USA_LATE_CLOSE_FILTER_REASON"] = ""
+
     # 9.23.44: 횡보구간에서는 방향 전환을 잠시 보류한다.
     # 현재 방향은 유지하고 후보/카운트도 리셋하여 횡보 중 반복 전환을 막는다.
     if usa_sideways:
@@ -4982,8 +5097,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
 
-    # 9.24.05: USA 프리마켓/정규장별 확인횟수 설정을 실제 적용한다.
-    # PREMARKET=3봉, REGULAR=2봉.
+    # 9.24.05/9.25.9: USA 세션별 확인횟수를 실제 적용한다.
+    # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
     confirm_bars = get_effective_signal_confirm_count("USA")
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
@@ -5036,7 +5151,13 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
     LIVE_CONFIG["USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
 
-    if usa_bullish_reversal_block:
+    if late_close_block:
+        reason = (
+            f"⏳ [USA 마감전 전환 필터] 반전 대기 | {late_close_block_reason} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f} "
+            f"| 확인={LIVE_CONFIG.get('USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT', 3)}봉"
+        )
+    elif usa_bullish_reversal_block:
         reason = (
             f"⛔ [USA 상승전환 필터] 최근 고점 미회복 → BULLISH 대기 "
             f"| {usa_bullish_reversal_reason} "
