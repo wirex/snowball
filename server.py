@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.23.26
+# Version: 9.25.6
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.5"
+VERSION = "9.25.6"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -7588,6 +7588,19 @@ def fetch_yahoo_last_change(
                 reference_price = last_rth
                 pct = pct_ah
 
+        elif mode in ("session", "session_rth", "current_session"):
+            # 현재 세션에서 비교해야 할 정규장 기준가를 선택한다.
+            # - 미국 정규장: 직전 정규장 종가(prev_rth)
+            # - DAY/PREMARKET/AFTER: 가장 최근 완료된 정규장 종가(last_rth)
+            # 이렇게 해야 장전/주간거래에서 이틀 전 종가를 기준으로
+            # 등락률을 계산하는 오류를 피하면서, 정규장에서는 전일 종가를 사용한다.
+            if sess == "정규" and prev_rth and prev_rth > 0:
+                reference_price = prev_rth
+                pct = pct_combo
+            else:
+                reference_price = last_rth
+                pct = pct_ah
+
         elif mode in ("last_rth", "latest_session", "stock", "etf"):
             reference_price = last_rth
             pct = pct_ah
@@ -9219,7 +9232,10 @@ def send_premarket_bias(market, stage="OPEN"):
         soxx_component_symbols = SOXX_TOP10_COMPONENTS
 
         for symbol, label in usa_symbols:
-            ref_mode = "futures" if symbol.endswith("=F") else ("index" if symbol in ("^VIX", "^TNX") else "last_rth")
+            # 주식/ETF는 현재 세션에 맞는 정규장 기준가를 사용한다.
+            # 정규장에서는 전일 종가, DAY/PREMARKET/AFTER에서는
+            # 가장 최근 완료된 정규장 종가를 기준으로 등락률을 계산한다.
+            ref_mode = "futures" if symbol.endswith("=F") else ("index" if symbol in ("^VIX", "^TNX") else "session")
             price, ref, pct, ts = fetch_yahoo_last_change(
                 symbol,
                 reference_mode=ref_mode,
@@ -9241,6 +9257,7 @@ def send_premarket_bias(market, stage="OPEN"):
             usa_data[symbol] = {
                 "price": price,
                 "pct": float(judge_pct),
+                "reference_price": float(ref) if ref is not None else None,
             }
 
             bits = []
@@ -9275,7 +9292,8 @@ def send_premarket_bias(market, stage="OPEN"):
         for symbol, label in soxx_component_symbols:
             price, ref, pct, ts = fetch_yahoo_last_change(
                 symbol,
-                reference_mode="combo",
+                # SOXX 구성종목도 현재 세션 기준가를 사용한다.
+                reference_mode="session",
             )
             if price is None:
                 continue
@@ -9315,20 +9333,25 @@ def send_premarket_bias(market, stage="OPEN"):
                 if not item:
                     core_lines.append(f"{label}=데이터없음")
                     continue
-                # 정규장: 전일 정규장 종가 → 현재가 → 등락률
-                prev_close = usa_data.get(symbol, {}).get("prev_rth")
-                if prev_close is None:
-                    prev_close = LIVE_CONFIG.get(f"_PREMARKET_PREV_RTH_{symbol}")
+                # 현재 세션 기준:
+                # - DAY/PREMARKET/AFTER: 가장 최근 완료된 정규장 종가
+                # - REGULAR: 직전 정규장(전일) 종가
+                reference_price = item.get("reference_price")
                 current_price = item.get("price")
-                if current_price is not None and prev_close:
-                    change_pct = (float(current_price) / float(prev_close) - 1.0) * 100.0
+                change_pct = item.get("pct")
+                if current_price is not None and reference_price and change_pct is not None:
                     core_lines.append(
-                        f"{label} 전일 종가={float(prev_close):.2f} → "
-                        f"현재={float(current_price):.2f} ({change_pct:+.3f}%)"
+                        f"{label} 정규장 기준가={float(reference_price):.2f} → "
+                        f"현재={float(current_price):.2f} ({float(change_pct):+.3f}%)"
+                    )
+                elif current_price is not None and reference_price:
+                    core_lines.append(
+                        f"{label} 정규장 기준가={float(reference_price):.2f} → "
+                        f"현재={float(current_price):.2f}"
                     )
                 elif current_price is not None:
                     core_lines.append(
-                        f"{label} 전일 종가=데이터없음 → 현재={float(current_price):.2f}"
+                        f"{label} 정규장 기준가=데이터없음 → 현재={float(current_price):.2f}"
                     )
                 else:
                     core_lines.append(f"{label} 현재시세=데이터없음")
