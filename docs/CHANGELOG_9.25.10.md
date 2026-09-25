@@ -11,6 +11,8 @@
 - 미국 정규장 마감 전 기존 9.25.9 필터가 우선하도록 하여 마감 직전 구조 신호가 새로운 휩소 경로가 되지 않도록 처리.
 - KOR 엔진, 수동 /sw /buy /sell 경로, 기존 9.25.8 상승전환 필터 및 9.25.9 마감전 필터는 유지.
 - Telegram/로그에 시장구조 관련 차단/조기하락 사유가 표시되도록 상태를 추가.
+- Vertex AI Gemini 3.5 Flash 응답 파싱을 보강해 `response.text`가 비어 있어도 `candidates[].content.parts[].text`에서 JSON을 복구하도록 수정.
+- `response_schema`를 추가해 `bias/confidence/target_price/horizon/reason` JSON 형식을 명시.
 
 ## 테스트
 
@@ -22,6 +24,7 @@
 - HH+HL+EMA 상승구조 → BULLISH 시뮬레이션 PASS
 - 단일 LH만 발생 → NEUTRAL 시뮬레이션 PASS
 - 마감전 구조 조기하락은 기존 마감전 필터가 우선하도록 적용 확인
+- Vertex 응답 텍스트 fallback 및 JSON schema 구조 검증 PASS
 
 ## 관련 버전
 
