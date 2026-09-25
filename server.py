@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.4"
+VERSION = "9.25.5"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10295,24 +10295,27 @@ def check_market_time():
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
-        if usa_session == "PREMARKET":
-            # 장전 데이터/리포트는 유지하지만 자동매매는 정규장까지 대기.
+        if usa_session in ("DAY", "PREMARKET", "REGULAR"):
+            # 9.25.5: 시장 분석과 자동주문 세션을 분리한다.
+            # DAY/PREMARKET에서도 Quant/Supertrend는 계속 계산한다.
+            # 실제 자동주문은 execute_decision() / 주문 함수의
+            # is_regular_auto_trade_session()에서 REGULAR만 허용한다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
-            return False
+            return True
 
         if usa_session == "AFTER":
-            # 정규장 15:50~16:00 ET에 전량 청산했으므로 AFTER에서는 절대 재매수하지 않는다.
+            # AFTER에서는 신규 자동주문을 하지 않지만 시장 분석은 계속한다.
+            # 정규장 마감 청산 완료 상태는 유지한다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
             log_event_keepalive(
                 "USA_AFTER_BLOCK",
-                f"🛑 [USA AFTER] 자동매매 차단 | NY {now_ny.strftime('%H:%M')} | 관망"
+                f"🛑 [USA AFTER] 자동주문 차단 | NY {now_ny.strftime('%H:%M')} | 분석 계속"
             )
-            return False
+            return True
 
-        # DAY / CLOSED: 세션 정보만 유지하고 자동매매는 금지.
-        # 자동매매 ON 상태에서도 USA는 REGULAR에서만 주문 가능하다.
+        # CLOSED는 분석/자동주문 모두 중지한다.
         LIVE_CONFIG["USA_SESSION"] = usa_session
         return False
 
@@ -12017,10 +12020,8 @@ def data_thread():
                 time.sleep(10)
                 continue
 
-            # 미국 프리마켓(04:00~09:30 ET)도 정상 거래 세션으로 취급한다.
-            # check_market_time()이 PREMARKET에서 True를 반환하므로
-            # 프리마켓에서도 Quant/Supertrend → execute_decision → KIS 주문까지 진행한다.
-            # 정규장 시작 전까지도 실제 신호가 확정되면 자동매매한다.
+            # 9.25.5: 시장 분석은 USA DAY/PREMARKET/REGULAR/AFTER에서 계속한다.
+            # 실제 자동주문은 execute_decision()의 정규장 세션 게이트에서 별도로 차단한다.
             if not force_test_active and not check_market_time():
                 now_s = datetime.now().strftime("%H:%M:%S")
                 if mode == "KOR":
@@ -12042,10 +12043,8 @@ def data_thread():
                     log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)
                 continue
-            # 9.22.42: 미국 프리마켓도 실제 자동매매 세션으로 사용한다.
-            # 시세/뉴스 확인만 하고 대기하던 기존 가드는 제거했다.
-            # PREMARKET(04:00~09:30 ET)에서도 Quant/Supertrend 신호가 확정되면
-            # execute_decision()을 통해 실제 주문까지 진행한다.
+            # 9.25.5: PREMARKET에서도 Quant/Supertrend 분석은 계속한다.
+            # 자동주문은 is_regular_auto_trade_session()에서 차단한다.
             if mode == "USA" and not force_test_active:
                 usa_session = get_usa_session()
                 LIVE_CONFIG["USA_SESSION"] = usa_session
