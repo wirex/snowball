@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.10
+# Version: 9.25.11
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.10"
+VERSION = "9.25.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11258,13 +11258,19 @@ def _get_vertex_ai_config():
         or CONFIG.get("GCP_LOCATION")
         or os.getenv("VERTEX_LOCATION")
         or os.getenv("GCP_LOCATION")
-        or "us-central1"
+        or "global"
     ).strip()
     model = str(
         CONFIG.get("VERTEX_MODEL")
         or os.getenv("VERTEX_MODEL")
         or "gemini-3.5-flash"
     ).strip().replace("models/", "")
+
+    # Gemini 3.5 Flash는 현재 사용 중인 글로벌 모델 리소스와
+    # 일치하도록 Gemini Enterprise Agent Platform의 global location을 사용한다.
+    # 로컬 config에 us-central1이 남아 있어도 이 모델에서는 global로 보정한다.
+    if model == "gemini-3.5-flash":
+        location = "global"
 
     return {
         "enabled": enabled,
@@ -11523,7 +11529,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         )
 
         client_kwargs = {
-            "vertexai": True,
+            "enterprise": True,
             "project": project_id,
             "location": cfg["location"],
         }
