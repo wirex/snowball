@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.3"
+VERSION = "9.25.4"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1052,6 +1052,35 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
         LAST_TRADING_STATUS_LOG_TS = now
     except Exception as e:
         log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
+
+def is_regular_auto_trade_session(mode=None) -> bool:
+    """
+    자동매매의 최종 세션 게이트.
+    - 자동매매 OFF: 항상 False
+    - KOR: 국내 정규장 시간에만 True
+    - USA: NY 정규장(REGULAR)에만 True
+    - USA DAY/PREMARKET/AFTER/CLOSED: 항상 False
+    수동 Telegram 주문은 이 게이트를 거치지 않는다.
+    """
+    if is_observation_mode():
+        return False
+
+    mode = str(
+        mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
+    ).upper()
+
+    if mode == "KOR":
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        hm = now_kst.strftime("%H%M")
+        return "0900" <= hm < "1520"
+
+    if mode == "USA":
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session = get_usa_session(now_ny)
+        return session == "REGULAR" and now_ny.strftime("%H%M") < "1550"
+
+    return False
+
 
 def is_observation_mode() -> bool:
     """
@@ -5702,6 +5731,16 @@ def execute_decision(
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
+    # 9.25.4: 자동매매 ON이어도 정규장 이외에는 자동 주문 경로를 차단한다.
+    # OFF 상태는 아래 기존 관망 모드 처리로 보내 신호 관찰은 계속한다.
+    if not is_observation_mode() and not is_regular_auto_trade_session(mode):
+        log_event_keepalive(
+            "AUTO_TRADE_SESSION_BLOCK",
+            f"🛑 [AUTO] 자동매매 ON이지만 정규장 아님 → 자동주문 차단 | "
+            f"mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
+        )
+        return False
+
     trigger_signal = _ai_norm_direction(signal)
     if trigger_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
         trigger_signal = "NEUTRAL"
@@ -6408,6 +6447,21 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     ):
         log_to_file(
             f"🛑 [EXECUTE] 장마감 청산 진행 중 — 자동 {side} 차단: {ticker}"
+        )
+        return False
+
+    # 9.25.4: 주문 함수 최종 방어선.
+    # 자동매매 ON이어도 정규장 이외의 자동 주문은 절대 허용하지 않는다.
+    # 수동 Telegram 주문(is_manual=True)과 장마감 강제청산은 기존 정책을 유지한다.
+    if (
+        not is_manual
+        and not is_market_close
+        and not is_observation_mode()
+        and not is_regular_auto_trade_session(mode)
+    ):
+        log_to_file(
+            f"🛑 [EXECUTE] 정규장 이외 자동주문 차단: {ticker} {side} "
+            f"| mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
         )
         return False
 
@@ -10242,7 +10296,7 @@ def check_market_time():
             return True
 
         if usa_session == "PREMARKET":
-            # 장전 리포트/데이터 수집은 유지하되 자동 주문은 정규장까지 대기.
+            # 장전 데이터/리포트는 유지하지만 자동매매는 정규장까지 대기.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return False
@@ -10257,7 +10311,8 @@ def check_market_time():
             )
             return False
 
-        # DAY / CLOSED 포함: 자동매매 금지.
+        # DAY / CLOSED: 세션 정보만 유지하고 자동매매는 금지.
+        # 자동매매 ON 상태에서도 USA는 REGULAR에서만 주문 가능하다.
         LIVE_CONFIG["USA_SESSION"] = usa_session
         return False
 
@@ -10970,16 +11025,17 @@ def handle_telegram_command(text, chat_id):
             LIVE_CONFIG["OBSERVATION_MODE"] = False
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             send_telegram_message(
-                "🤖 자동매매 ON → AUTO 모드\n"
-                "엔진 신호에 따라 실제 매수/매도가 실행됩니다.\n"
+                "🤖 자동매매 ON\n"
+                "정규장(REGULAR)에서만 BULLISH/BEARISH 자동매매가 실행됩니다.\n"
+                "DAY / PREMARKET / AFTER에서는 자동주문하지 않습니다.\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
             OBSERVATION_MODE = True
             LIVE_CONFIG["OBSERVATION_MODE"] = True
             send_telegram_message(
-                "👁️ 자동매매 OFF → 관망 모드\n"
-                "신호는 계속 확인하지만 신규 자동 실주문은 차단합니다.\n"
+                "👁️ 자동매매 OFF → 모든 자동매매 차단\n"
+                "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
                 "수동 매매: /sw /buy /sell"
             )
         else:
