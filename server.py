@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.9
+# Version: 9.25.10
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.9"
+VERSION = "9.25.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -275,6 +275,16 @@ LIVE_CONFIG = {
     "USA_LATE_CLOSE_MIN_ST_GAP_PCT": 0.20,
     "USA_LATE_CLOSE_MIN_ST_SLOPE_PCT": 0.05,
     "USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS": 5,
+    # 9.25.10: Supertrend가 아직 상승으로 남아 있어도 LH/LL 구조가 무너지면
+    # 조기 BEARISH 후보를 시작한다. 반대로 BEARISH→BULLISH 복귀 시
+    # LH/LL 구조가 유지되면 성급한 BULLISH 복귀를 보류한다.
+    "USA_STRUCTURE_FILTER_ENABLED": True,
+    "USA_STRUCTURE_LOOKBACK": 20,
+    "USA_STRUCTURE_SWING_BARS": 3,
+    "USA_STRUCTURE_MIN_SWING_PCT": 0.10,
+    "USA_STRUCTURE_MIN_SCORE": 2,
+    "USA_STRUCTURE_EMA_FAST": 5,
+    "USA_STRUCTURE_EMA_SLOW": 13,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
@@ -459,6 +469,155 @@ def get_effective_early_reversal_confirm_count(mode=None):
         key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
         return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
     return max(2, int(EARLY_REVERSAL_CONFIRM_COUNT or 2))
+
+
+def _calculate_usa_market_structure(df):
+    """
+    9.25.10: USA 시장구조(LH/LL, HH/HL) 보조 판정.
+    - Supertrend가 아직 방향을 바꾸지 않았더라도 최근 고점/저점 구조가
+      Lower High + Lower Low로 전환되면 조기 BEARISH 후보를 시작한다.
+    - BEARISH 상태에서 ST가 BULLISH로 바뀌어도 LH/LL 구조가 유지되면
+      성급한 BULLISH 복귀를 보류한다.
+    - EMA5/EMA13 방향은 구조점수의 1개 보조 항목으로만 사용한다.
+    - 모두 완료된 봉만 사용한다.
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("USA_STRUCTURE_FILTER_ENABLED", True)):
+            return {
+                "direction": "NEUTRAL",
+                "score": 0,
+                "bull_score": 0,
+                "bear_score": 0,
+                "reason": "OFF",
+            }
+
+        work = drop_forming_bar(df.copy()) if df is not None else None
+        if work is None or work.empty:
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0, "bear_score": 0, "reason": "DATA"}
+
+        close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+        high_col = next((c for c in ("stck_hgpr", "high") if c in work.columns), None)
+        low_col = next((c for c in ("stck_lwpr", "low") if c in work.columns), None)
+        if not close_col:
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0, "bear_score": 0, "reason": "PRICE"}
+
+        close = pd.to_numeric(work[close_col], errors="coerce")
+        high = pd.to_numeric(work[high_col], errors="coerce") if high_col else close
+        low = pd.to_numeric(work[low_col], errors="coerce") if low_col else close
+        valid = pd.DataFrame({
+            "close": close,
+            "high": high,
+            "low": low,
+        }).dropna()
+
+        lookback = max(8, int(LIVE_CONFIG.get("USA_STRUCTURE_LOOKBACK", 20) or 20))
+        swing_bars = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_SWING_BARS", 3) or 3))
+        min_swing_pct = abs(float(
+            LIVE_CONFIG.get("USA_STRUCTURE_MIN_SWING_PCT", 0.10) or 0.10
+        ))
+        min_score = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2))
+        if len(valid) < max(lookback, swing_bars * 2 + 2):
+            return {
+                "direction": "NEUTRAL",
+                "score": 0,
+                "bull_score": 0,
+                "bear_score": 0,
+                "reason": f"DATA<{max(lookback, swing_bars * 2 + 2)}",
+            }
+
+        s = valid.tail(lookback).reset_index(drop=True)
+        recent = s.tail(swing_bars)
+        prior = s.iloc[-(swing_bars * 2):-swing_bars]
+        if len(prior) < swing_bars or len(recent) < swing_bars:
+            return {
+                "direction": "NEUTRAL",
+                "score": 0,
+                "bull_score": 0,
+                "bear_score": 0,
+                "reason": "SWING_DATA",
+            }
+
+        recent_high = float(recent["high"].max())
+        prior_high = float(prior["high"].max())
+        recent_low = float(recent["low"].min())
+        prior_low = float(prior["low"].min())
+
+        lower_high = (
+            prior_high > 0
+            and recent_high <= prior_high * (1.0 - min_swing_pct / 100.0)
+        )
+        lower_low = (
+            prior_low > 0
+            and recent_low <= prior_low * (1.0 - min_swing_pct / 100.0)
+        )
+        higher_high = (
+            prior_high > 0
+            and recent_high >= prior_high * (1.0 + min_swing_pct / 100.0)
+        )
+        higher_low = (
+            prior_low > 0
+            and recent_low >= prior_low * (1.0 + min_swing_pct / 100.0)
+        )
+
+        ema_fast_n = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_EMA_FAST", 5) or 5))
+        ema_slow_n = max(
+            ema_fast_n + 1,
+            int(LIVE_CONFIG.get("USA_STRUCTURE_EMA_SLOW", 13) or 13),
+        )
+        ema_fast = s["close"].ewm(span=ema_fast_n, adjust=False).mean()
+        ema_slow = s["close"].ewm(span=ema_slow_n, adjust=False).mean()
+        ema_fast_now = float(ema_fast.iloc[-1])
+        ema_fast_prev = float(ema_fast.iloc[-2])
+        ema_slow_now = float(ema_slow.iloc[-1])
+
+        ema_bear = ema_fast_now < ema_slow_now and ema_fast_now <= ema_fast_prev
+        ema_bull = ema_fast_now > ema_slow_now and ema_fast_now >= ema_fast_prev
+
+        bull_score = int(higher_high) + int(higher_low) + int(ema_bull)
+        bear_score = int(lower_high) + int(lower_low) + int(ema_bear)
+
+        if bear_score >= min_score and bear_score > bull_score:
+            direction = "BEARISH"
+            score = bear_score
+        elif bull_score >= min_score and bull_score > bear_score:
+            direction = "BULLISH"
+            score = bull_score
+        else:
+            direction = "NEUTRAL"
+            score = max(bull_score, bear_score)
+
+        return {
+            "direction": direction,
+            "score": score,
+            "bull_score": bull_score,
+            "bear_score": bear_score,
+            "higher_high": higher_high,
+            "higher_low": higher_low,
+            "lower_high": lower_high,
+            "lower_low": lower_low,
+            "recent_high": recent_high,
+            "prior_high": prior_high,
+            "recent_low": recent_low,
+            "prior_low": prior_low,
+            "ema_fast": ema_fast_now,
+            "ema_slow": ema_slow_now,
+            "reason": (
+                f"{direction} {score}/3 | "
+                f"HH={'Y' if higher_high else 'N'} HL={'Y' if higher_low else 'N'} "
+                f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} "
+                f"EMA{ema_fast_n}/{ema_slow_n}="
+                f"{'상향' if ema_bull else '하향' if ema_bear else '혼조'}"
+            ),
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [USA STRUCTURE] 계산 오류: {type(e).__name__}: {e}")
+        return {
+            "direction": "NEUTRAL",
+            "score": 0,
+            "bull_score": 0,
+            "bear_score": 0,
+            "reason": f"ERROR:{type(e).__name__}",
+        }
 
 
 def _calculate_usa_sideways_filter(df, st_line=None):
@@ -4889,11 +5048,46 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         elif curr_trend == -1 and rsi_now <= rsi_os:
             rsi_support = "BEARISH_OVERSOLD"
 
+    # 9.25.10: Supertrend와 별도로 최근 완료봉의 LH/LL·HH/HL 구조를 계산한다.
+    usa_structure = _calculate_usa_market_structure(work)
+    usa_structure_direction = str(usa_structure.get("direction", "NEUTRAL")).upper()
+    usa_structure_score = int(usa_structure.get("score", 0) or 0)
+    usa_structure_bull_score = int(usa_structure.get("bull_score", 0) or 0)
+    usa_structure_bear_score = int(usa_structure.get("bear_score", 0) or 0)
+    usa_structure_reason = str(usa_structure.get("reason", ""))
+
+    LIVE_CONFIG["USA_STRUCTURE_DIRECTION"] = usa_structure_direction
+    LIVE_CONFIG["USA_STRUCTURE_SCORE"] = usa_structure_score
+    LIVE_CONFIG["USA_STRUCTURE_BULL_SCORE"] = usa_structure_bull_score
+    LIVE_CONFIG["USA_STRUCTURE_BEAR_SCORE"] = usa_structure_bear_score
+    LIVE_CONFIG["USA_STRUCTURE_REASON"] = usa_structure_reason
+
     state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
     if state not in ("BULLISH", "BEARISH", "NEUTRAL"):
         state = "NEUTRAL"
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
+
+    # 9.25.10: 시장구조가 하락으로 무너진 경우 Supertrend보다 먼저
+    # BEARISH 후보를 시작한다. 반대로 BEARISH 상태에서 LH/LL 구조가 유지되면
+    # ST의 단기 BULLISH 전환을 성급한 방향복귀로 보지 않는다.
+    usa_structure_early_bearish = False
+    usa_structure_bullish_reversal_block = False
+    usa_structure_reversal_reason = ""
+
+    if (
+        state == "BEARISH"
+        and raw_direction == "BULLISH"
+        and usa_structure_direction == "BEARISH"
+        and usa_structure_bear_score >= max(
+            2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2)
+        )
+    ):
+        usa_structure_bullish_reversal_block = True
+        usa_structure_reversal_reason = (
+            f"구조={usa_structure_reason} | BEARISH→BULLISH 복귀 보류"
+        )
+        raw_direction = state
 
     # 9.25.9: USA 정규장 마감 전 휩소 방지.
     # 마감 20분 내에는 반전 후보가 3개 완료봉에서 유지되고,
@@ -5033,6 +5227,24 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             )
             raw_direction = state
 
+    # 9.25.10: BULLISH 상태에서 LH/LL 하락구조가 확인되면
+    # 기존 상승추세 보호보다 우선하여 조기 BEARISH 후보를 시작한다.
+    # 마감전에는 기존 3봉/이격/ST기울기 보호를 우선한다.
+    if (
+        state == "BULLISH"
+        and usa_structure_direction == "BEARISH"
+        and usa_structure_bear_score >= max(
+            2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2)
+        )
+    ):
+        usa_structure_early_bearish = True
+        if late_close_active:
+            late_close_block = True
+            late_close_block_reason = "시장구조 조기하락 후보 → 마감전 필터로 보류"
+            raw_direction = state
+        else:
+            raw_direction = "BEARISH"
+
     # 9.25.8: BEARISH → BULLISH 성급한 복귀 방지.
     # RSI2가 이미 과매수권인데 최근 고점을 충분히 회복하지 못한 경우,
     # 단순 반등으로 BULLISH를 확정하지 않고 기존 BEARISH 방향을 유지한다.
@@ -5157,6 +5369,12 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
             f"| 확인={LIVE_CONFIG.get('USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT', 3)}봉"
         )
+    elif usa_structure_bullish_reversal_block:
+        reason = (
+            f"⛔ [USA 시장구조 상승전환 필터] BULLISH 복귀 보류 "
+            f"| {usa_structure_reversal_reason} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
     elif usa_bullish_reversal_block:
         reason = (
             f"⛔ [USA 상승전환 필터] 최근 고점 미회복 → BULLISH 대기 "
@@ -5169,6 +5387,20 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
             f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}"
         )
+    elif usa_structure_early_bearish:
+        if direction == "BEARISH":
+            reason = (
+                f"⚠️ [USA 시장구조 조기하락] BEARISH 확정 "
+                f"| {usa_structure_reason} "
+                f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+            )
+        else:
+            reason = (
+                f"⚠️ [USA 시장구조 조기하락] BEARISH 후보 "
+                f"| {usa_structure_reason} "
+                f"| 확인={candidate_count}/{confirm_bars}봉 "
+                f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+            )
     elif usa_bearish_protect:
         reason = (
             f"🛡️ [USA 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단 "
@@ -5200,6 +5432,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         "USA_RSI2": rsi_now if np.isfinite(rsi_now) else None,
         "USA_RSI2_PREV": rsi_prev if np.isfinite(rsi_prev) else None,
         "USA_RSI2_SUPPORT": rsi_support,
+        "USA_STRUCTURE_DIRECTION": usa_structure_direction,
+        "USA_STRUCTURE_SCORE": usa_structure_score,
+        "USA_STRUCTURE_BULL_SCORE": usa_structure_bull_score,
+        "USA_STRUCTURE_BEAR_SCORE": usa_structure_bear_score,
+        "USA_STRUCTURE_REASON": usa_structure_reason,
         "REASON": reason,
     }
 
