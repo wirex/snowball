@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.6"
+VERSION = "9.25.7"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -769,6 +769,9 @@ except Exception:
     genai = None
     genai_types = None
     _GENAI_OK = False
+
+# Vertex AI는 /ai 실행 시점에만 사용하는 별도 경로다.
+_VERTEX_AI_AVAILABLE = None
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
@@ -10820,24 +10823,428 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         f"• KIS 주문가능수량/주문 결과를 확인하세요."
     )
     return False
+def _get_vertex_ai_config():
+    """Vertex AI 설정을 CONFIG/env에서 읽는다."""
+    enabled_raw = CONFIG.get("VERTEX_AI_ENABLED")
+    if enabled_raw is None:
+        enabled_raw = os.getenv("VERTEX_AI_ENABLED", "true")
+
+    enabled = str(enabled_raw).strip().lower() not in ("0", "false", "off", "no")
+    project_id = str(
+        CONFIG.get("VERTEX_PROJECT_ID")
+        or CONFIG.get("GCP_PROJECT_ID")
+        or os.getenv("VERTEX_PROJECT_ID")
+        or os.getenv("GCP_PROJECT_ID")
+        or ""
+    ).strip()
+    location = str(
+        CONFIG.get("VERTEX_LOCATION")
+        or CONFIG.get("GCP_LOCATION")
+        or os.getenv("VERTEX_LOCATION")
+        or os.getenv("GCP_LOCATION")
+        or "us-central1"
+    ).strip()
+    model = str(
+        CONFIG.get("VERTEX_MODEL")
+        or os.getenv("VERTEX_MODEL")
+        or "gemini-3.5-flash"
+    ).strip().replace("models/", "")
+
+    return {
+        "enabled": enabled,
+        "project_id": project_id,
+        "location": location,
+        "model": model,
+    }
+
+
+def fetch_yahoo_daily_history(symbol="SOXL", range_="6mo"):
+    """Vertex AI 입력용 Yahoo 일봉 OHLCV."""
+    try:
+        symbol = str(symbol or "").strip().upper()
+        from urllib.parse import quote as _urlquote
+        url = (
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + _urlquote(symbol, safe="")
+        )
+        params = {
+            "interval": "1d",
+            "range": range_ or "6mo",
+            "includePrePost": "false",
+            "events": "div,splits",
+        }
+        res = requests.get(
+            url,
+            params=params,
+            timeout=10,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        if res.status_code != 200:
+            raise RuntimeError(f"Yahoo HTTP {res.status_code}")
+
+        result_list = (res.json().get("chart") or {}).get("result") or []
+        if not result_list:
+            return pd.DataFrame()
+
+        data = result_list[0] or {}
+        timestamps = data.get("timestamp") or []
+        quotes = (data.get("indicators") or {}).get("quote") or []
+        if not quotes:
+            return pd.DataFrame()
+
+        q = quotes[0] or {}
+        rows = []
+        for i, ts in enumerate(timestamps):
+            row = {
+                "Date": datetime.fromtimestamp(
+                    int(ts), tz=timezone.utc
+                ).date().isoformat()
+            }
+            for source, target in (
+                ("open", "Open"),
+                ("high", "High"),
+                ("low", "Low"),
+                ("close", "Close"),
+                ("volume", "Volume"),
+            ):
+                values = q.get(source) or []
+                row[target] = values[i] if i < len(values) else None
+            rows.append(row)
+
+        df = pd.DataFrame(rows)
+        for col in ("Open", "High", "Low", "Close", "Volume"):
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+        df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+        df = (
+            df.dropna(subset=["Date", "Close"])
+            .sort_values("Date")
+            .reset_index(drop=True)
+        )
+        if "Volume" not in df.columns:
+            df["Volume"] = 0.0
+        df["Volume"] = df["Volume"].fillna(0.0)
+        return df
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [VERTEX DATA] {symbol} 일봉 수집 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+        return pd.DataFrame()
+
+
+def _build_vertex_soxl_features(df):
+    """SOXL 일봉의 핵심 기술지표를 계산한다."""
+    work = df.copy()
+    close = pd.to_numeric(work["Close"], errors="coerce")
+
+    work["SMA_20"] = close.rolling(20).mean()
+    work["SMA_50"] = close.rolling(50).mean()
+    work["EMA_12"] = close.ewm(span=12, adjust=False).mean()
+    work["EMA_26"] = close.ewm(span=26, adjust=False).mean()
+    work["MACD"] = work["EMA_12"] - work["EMA_26"]
+    work["MACD_Signal"] = work["MACD"].ewm(span=9, adjust=False).mean()
+
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0.0).rolling(14).mean()
+    loss = (-delta.where(delta < 0, 0.0)).rolling(14).mean()
+    rs = gain / loss.replace(0, np.nan)
+    work["RSI_14"] = 100.0 - (100.0 / (1.0 + rs))
+
+    work["BB_Std"] = close.rolling(20).std()
+    work["BB_Upper"] = work["SMA_20"] + (work["BB_Std"] * 2.0)
+    work["BB_Lower"] = work["SMA_20"] - (work["BB_Std"] * 2.0)
+    work["Daily_Return"] = close.pct_change()
+    return work
+
+
+def _vertex_json_text(text_value):
+    """Vertex 응답에서 JSON 객체를 안전하게 추출한다."""
+    text_value = str(text_value or "").strip()
+    if not text_value:
+        return {}
+
+    try:
+        return json.loads(text_value)
+    except Exception:
+        pass
+
+    match = re.search(r"\{.*\}", text_value, flags=re.S)
+    if match:
+        try:
+            return json.loads(match.group(0))
+        except Exception:
+            pass
+    return {}
+
+
+def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
+    """
+    /ai USA 수동 분석.
+    Vertex AI Gemini에 최근 SOXL 일봉 + 기술지표를 전달하고
+    단기 방향/예상가격/신뢰도/근거를 JSON으로 받는다.
+    실제 자동매매 방향과 포지션은 변경하지 않는다.
+    """
+    global _VERTEX_AI_AVAILABLE
+
+    market = str(market or "USA").upper().strip()
+    ticker = str(ticker or "SOXL").upper().strip()
+    cfg = _get_vertex_ai_config()
+
+    if not cfg["enabled"]:
+        send_telegram_message(
+            "⚠️ [VERTEX AI] 비활성화 상태입니다. "
+            "VERTEX_AI_ENABLED=true로 설정하세요."
+        )
+        return False
+
+    try:
+        if not _GENAI_OK:
+            raise RuntimeError("google-genai 패키지를 불러오지 못했습니다.")
+
+        credentials = None
+        project_id = cfg["project_id"]
+
+        if SERVICE_ACCOUNT and os.path.exists(SERVICE_ACCOUNT):
+            try:
+                credentials = Credentials.from_service_account_file(
+                    SERVICE_ACCOUNT,
+                    scopes=["https://www.googleapis.com/auth/cloud-platform"],
+                )
+                if not project_id:
+                    project_id = str(
+                        getattr(credentials, "project_id", "") or ""
+                    ).strip()
+            except Exception as e:
+                log_to_file(
+                    f"⚠️ [VERTEX AUTH] 서비스계정 로드 실패 → ADC 사용: "
+                    f"{type(e).__name__}: {e}"
+                )
+
+        if not project_id:
+            raise RuntimeError(
+                "Vertex AI 프로젝트가 없습니다. "
+                "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
+            )
+
+        df = fetch_yahoo_daily_history(ticker, range_="6mo")
+        if df.empty or len(df) < 60:
+            raise RuntimeError(
+                f"Vertex 입력 일봉 부족: {0 if df is None else len(df)}개"
+            )
+
+        work = _build_vertex_soxl_features(df)
+        model_df = work.dropna(
+            subset=["Close", "SMA_20", "SMA_50", "RSI_14", "MACD"]
+        ).tail(30)
+        if len(model_df) < 30:
+            raise RuntimeError(
+                f"Vertex 입력 데이터 부족: {len(model_df)}개"
+            )
+
+        live_price = 0.0
+        try:
+            live_price = float(
+                fetch_current_price(ticker, mode="USA") or 0
+            )
+        except Exception:
+            live_price = 0.0
+
+        latest = work.iloc[-1]
+        last_close = float(latest["Close"])
+        current_price = live_price if live_price > 0 else last_close
+
+        rows = []
+        for _, row in model_df.iterrows():
+            rows.append({
+                "Date": row["Date"].strftime("%Y-%m-%d"),
+                "Close": round(float(row["Close"]), 4),
+                "Volume": int(float(row["Volume"] or 0)),
+                "SMA_20": round(float(row["SMA_20"]), 4),
+                "RSI_14": round(float(row["RSI_14"]), 4),
+                "MACD": round(float(row["MACD"]), 6),
+            })
+
+        recent_context = {
+            "ticker": ticker,
+            "current_price": round(current_price, 4),
+            "last_daily_close": round(last_close, 4),
+            "sma20": round(float(latest["SMA_20"]), 4),
+            "sma50": round(float(latest["SMA_50"]), 4),
+            "rsi14": round(float(latest["RSI_14"]), 4),
+            "macd": round(float(latest["MACD"]), 6),
+            "macd_signal": round(float(latest["MACD_Signal"]), 6),
+            "daily_return_pct": round(
+                float(latest["Daily_Return"] or 0) * 100.0, 4
+            ),
+            "annualized_volatility_pct": round(
+                float(
+                    work["Daily_Return"].dropna().std()
+                    * np.sqrt(252)
+                    * 100.0
+                ),
+                4,
+            ),
+        }
+
+        prompt = (
+            "너는 SOXL 단기 방향 분석 모델이다. "
+            "주가의 미래를 보장하지 말고, 제공된 데이터만으로 "
+            "다음 1~5 거래일의 방향을 판단하라. "
+            "최근 가격, SMA20/50, RSI14, MACD, 변동성을 함께 평가하라. "
+            "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
+            "반드시 JSON 하나만 반환한다. "
+            "keys=bias,confidence,target_price,horizon,reason. "
+            "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
+            "confidence는 0~1 숫자. "
+            "target_price는 숫자 또는 null. "
+            "horizon은 1D|3D|5D 중 하나. "
+            "reason은 한국어 한 줄.\n\n"
+            "현재 기술지표:\n"
+            + json.dumps(recent_context, ensure_ascii=False)
+            + "\n\n최근 30개 일봉:\n"
+            + json.dumps(rows, ensure_ascii=False)
+        )
+
+        client_kwargs = {
+            "vertexai": True,
+            "project": project_id,
+            "location": cfg["location"],
+        }
+        if credentials is not None:
+            client_kwargs["credentials"] = credentials
+
+        client = genai.Client(
+            **client_kwargs,
+            http_options=genai_types.HttpOptions(api_version="v1"),
+        )
+
+        response = client.models.generate_content(
+            model=cfg["model"],
+            contents=prompt,
+            config=genai_types.GenerateContentConfig(
+                temperature=0.1,
+                candidate_count=1,
+                response_mime_type="application/json",
+                max_output_tokens=500,
+            ),
+        )
+        _VERTEX_AI_AVAILABLE = True
+
+        raw_text = str(getattr(response, "text", "") or "").strip()
+        result = _vertex_json_text(raw_text)
+
+        bias = str(result.get("bias") or "NEUTRAL").strip().upper()
+        if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            bias = "NEUTRAL"
+
+        try:
+            confidence = float(result.get("confidence"))
+            confidence = max(0.0, min(1.0, confidence))
+            confidence_text = f"{confidence * 100:.1f}%"
+        except Exception:
+            confidence = None
+            confidence_text = "N/A"
+
+        target_price = result.get("target_price")
+        try:
+            target_price = float(target_price)
+        except Exception:
+            target_price = None
+
+        target_text = (
+            f"{target_price:.2f}"
+            if target_price is not None
+            else "N/A"
+        )
+        if target_price is not None and current_price > 0:
+            target_change = (target_price / current_price - 1.0) * 100.0
+            target_text += f" ({target_change:+.2f}%)"
+
+        bias_label = {
+            "BULLISH": "🟢 BULLISH (상승)",
+            "BEARISH": "🔴 BEARISH (하락)",
+            "NEUTRAL": "⚪ NEUTRAL (중립)",
+        }[bias]
+
+        reason = str(
+            result.get("reason") or "Vertex 응답 근거 없음"
+        ).strip()
+        horizon = str(
+            result.get("horizon") or "1D"
+        ).strip().upper()
+
+        LIVE_CONFIG["VERTEX_AI_DIRECTION"] = bias
+        LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = confidence
+        LIVE_CONFIG["VERTEX_AI_TARGET_PRICE"] = target_price
+        LIVE_CONFIG["VERTEX_AI_HORIZON"] = horizon
+        LIVE_CONFIG["VERTEX_AI_REASON"] = reason
+        LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
+        LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
+
+        msg = (
+            f"🧠 [VERTEX AI] {ticker} 향방 분석\n"
+            f"• 판단: {bias_label}\n"
+            f"• 현재가: {current_price:.2f}\n"
+            f"• 목표가: {target_text}\n"
+            f"• 전망기간: {horizon}\n"
+            f"• 신뢰도: {confidence_text}\n"
+            f"• SMA20 / SMA50: {float(latest['SMA_20']):.2f} / {float(latest['SMA_50']):.2f}\n"
+            f"• RSI14: {float(latest['RSI_14']):.2f}\n"
+            f"• MACD / Signal: {float(latest['MACD']):.4f} / {float(latest['MACD_Signal']):.4f}\n"
+            f"• 근거: {reason}\n"
+            f"• 모델: Vertex AI {cfg['model']}\n"
+            f"⚠️ 수동 /ai 분석 결과이며 자동매매 방향은 변경하지 않습니다."
+        )
+
+        log_to_file(
+            f"🧠 [VERTEX AI] {ticker} bias={bias} "
+            f"confidence={confidence} target={target_price} "
+            f"horizon={horizon} model={cfg['model']}"
+        )
+        try:
+            client.close()
+        except Exception:
+            pass
+
+        send_telegram_message(msg)
+        return True
+
+    except Exception as e:
+        _VERTEX_AI_AVAILABLE = False
+        log_to_file(
+            f"⚠️ [VERTEX AI] {ticker} 수동분석 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+        send_telegram_message(
+            f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+            f"• {type(e).__name__}: {e}\n"
+            "• 자동매매 방향에는 영향을 주지 않았습니다."
+        )
+        return False
+
+
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
-    /ai 수동 명령은 예전 장전 Gemini 분석 구조로 동작한다.
-
-    - /ai KOR → KOR 장전 통계 + 최신 세션/K200 선물 + Gemini 최종판단
-    - /ai USA → USA 장전 통계 + NQ/반도체/리스크 지표 + Gemini 최종판단
-    - 판단시점은 MANUAL로 표시한다.
-    - 실제 장중 자동매매 신호를 변경하지 않는다.
+    /ai 수동 명령:
+    - USA → Vertex AI + SOXL 기술적 분석
+    - KOR → 기존 KOR 장전 통계/Gemini 분석
+    - 실제 자동매매 신호/포지션은 변경하지 않는다.
     """
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
         market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
     try:
-        # 예전 /ai와 동일하게 send_premarket_bias()가
-        # 최신 장전 데이터 수집 → 통계판단 → Gemini 판단 → Telegram 최종 리포트를
-        # 한 번에 생성한다.
-        # stage="MANUAL"을 전달하면 Telegram에 판단시점=MANUAL로 표시된다.
+        # USA 수동 /ai는 Vertex AI로 분석한다.
+        if market == "USA":
+            return run_vertex_ai_brain(
+                market=market,
+                ticker="SOXL",
+                chat_id=chat_id,
+            )
+
+        # KOR은 기존 장전 통계 + Gemini 경로를 유지한다.
         send_premarket_bias(market, stage="MANUAL")
         return True
 
@@ -10961,8 +11368,8 @@ def handle_telegram_command(text, chat_id):
             "\n"
             "\n"
             "🤖 AI/Gemini\n"
-            "• /ai : 현재 시간/시장에 맞는 AI 분석 실행\n"
-            "• /ai usa : 미국시장 AI 분석\n"
+            "• /ai : 현재 시장 AI 분석 실행 (USA=Vertex AI / KOR=기존 AI)\n"
+            "• /ai usa : 미국 SOXL Vertex AI 향방 분석\n"
             "• /ai kor : 한국시장 AI 분석\n"
             "\n"
             "😴 장 마감하고 싶을 때\n"
