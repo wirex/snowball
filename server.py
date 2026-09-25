@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.12
+# Version: 9.25.13
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.12"
+VERSION = "9.25.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -11613,7 +11613,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                         },
                     },
                 },
-                max_output_tokens=500,
+                # Gemini의 내부 추론/구조화 JSON 생성으로 500 토큰이 소진되며\n                # MAX_TOKENS로 JSON이 잘리는 현상을 방지한다.\n                max_output_tokens=2048,
             ),
         )
         _VERTEX_AI_AVAILABLE = True
