@@ -11545,7 +11545,7 @@ def _ai_target_instrument_info(market, bias):
         mode = "USA"
     else:
         ticker = KOR_INV[1] if bias == "BEARISH" else KOR_LEV[0]
-        label = "KODEX 200선물인버스2X" if bias == "BEARISH" else "KODEX 200"
+        label = "KODEX 인버스" if bias == "BEARISH" else "KODEX 200"
         mode = "KOR"
     try:
         price = float(fetch_current_price(ticker, mode=mode) or 0)
@@ -12058,7 +12058,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "목표종목 현재가:\n"
             + json.dumps({
                 "KODEX 200 (069500)": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
-                "KODEX 200선물인버스2X (114800)": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
+                "KODEX 인버스 (114800)": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
             }, ensure_ascii=False)
             + "\n\n최신 KOR 데이터:\n"
             + json.dumps(context, ensure_ascii=False)
