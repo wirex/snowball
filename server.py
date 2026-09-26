@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.25.16
+# Version: 9.26.1
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.16"
+VERSION = "9.26.1"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -347,16 +347,25 @@ LIVE_CONFIG = {
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_POST_REVIEW": 0,
-    # 9.25.16: KOR 실시간 전환 시점 Vertex 확인 알림.
-    # Quant/Supertrend가 방향 전환을 감지할 때만 Vertex를 호출하고,
-    # AI 방향과 신뢰도가 함께 확인될 때 Telegram으로 시점을 알린다.
-    # 자동매매 주문 로직에는 연결하지 않는다.
+    # 9.26.1: KOR 실시간 매매 시점 2단계 확인.
+    # EARLY = Quant/Supertrend 방향 전환 감지. 아직 매수/전환하지 않는다.
+    # CONFIRMED = K200 선물 + 반도체 TOP10 + Vertex가 같은 방향으로
+    # 서로 다른 완료봉에서 연속 확인될 때만 실제 매수 판단 구간으로 알린다.
+    "KOR_TIMING_ENABLED": True,
+    "KOR_TIMING_CONFIRM_BARS": 2,
+    "KOR_TIMING_MAX_WAIT_SEC": 180,
+    "KOR_TIMING_K200F_MIN_PCT": 0.05,
+    "KOR_TIMING_K200F_MIN_MOMENTUM_MATCH": 2,
+    "KOR_TIMING_SEMICON_MIN_SCORE": 0.15,
+    "KOR_TIMING_SEMICON_MIN_DATA": 6,
+    "KOR_TIMING_SOXX_REQUIRE_MATCH": True,
+    "KOR_TIMING_VERTEX_MIN_CONFIDENCE": 0.70,
+    "KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC": 120,
+    "KOR_TIMING_LAST_VERTEX_TS": 0.0,
+    "KOR_TIMING_LAST_CONFIRMED_TS": 0.0,
+    "KOR_TIMING_LAST_CONFIRMED_DIRECTION": "",
+    "KOR_TIMING_CANDIDATE": None,
     "VERTEX_KOR_SIGNAL_ALERT_ENABLED": True,
-    "VERTEX_KOR_SIGNAL_MIN_CONFIDENCE": 0.70,
-    "VERTEX_KOR_SIGNAL_CHECK_COOLDOWN_SEC": 180,
-    "VERTEX_KOR_SIGNAL_LAST_CHECK_TS": 0.0,
-    "VERTEX_KOR_SIGNAL_LAST_ALERT_TS": 0.0,
-    "VERTEX_KOR_SIGNAL_LAST_ALERT_DIRECTION": "",
     # 장전 1회 진입 전략
     # KOR: 장 시작 60분 전부터 5분 간격 관찰 → 장 시작 30분 전부터 10분 간격 Telegram 리포트
     # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Gemini 1회
@@ -12066,71 +12075,27 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             if k200_window.get(f"change_{mins}m_pct") is not None
         )
 
-        # 9.25.16: 실시간 전환 시점 확인 모드.
-        # 수동 /ai는 기존 전체 분석을 보내고, signal_alert=True인 경우에는
-        # AI가 Quant/Supertrend의 전환 방향을 확인하고 최소 신뢰도까지 충족할 때만
-        # "매수/매도 시점 감지" 알림을 보낸다. 자동매매 주문은 절대 실행하지 않는다.
+        # 9.26.1: signal_alert=True는 실시간 확인용으로만 사용한다.
+        # Vertex 결과를 저장하고 실제 CONFIRMED 알림은
+        # K200 선물 + 반도체 + 완료봉 확인을 통과한 뒤 별도 함수에서 보낸다.
         if signal_alert:
             requested_direction = str(signal_direction or "").strip().upper()
-            min_conf = float(
-                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_MIN_CONFIDENCE", 0.70) or 0.70
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = bias
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = confidence
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_PRICE"] = target_price
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_HORIZON"] = horizon
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = reason
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = time.time()
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TRIGGER"] = requested_direction
+            log_to_file(
+                f"🧠 [KOR VERTEX CHECK] trigger={requested_direction} "
+                f"ai={bias} confidence={confidence:.3f}"
             )
-            if (
-                requested_direction in ("BULLISH", "BEARISH")
-                and bias == requested_direction
-                and confidence >= min_conf
-            ):
-                now_ts = time.time()
-                last_alert_ts = float(
-                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_LAST_ALERT_TS", 0.0) or 0.0
-                )
-                last_alert_direction = str(
-                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_LAST_ALERT_DIRECTION", "") or ""
-                ).upper()
-                cooldown = float(
-                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CHECK_COOLDOWN_SEC", 180) or 180
-                )
-                duplicate_alert = (
-                    last_alert_direction == bias
-                    and now_ts - last_alert_ts < cooldown
-                )
-                if not duplicate_alert:
-                    action_emoji = "🟢" if bias == "BULLISH" else "🔴"
-                    action_text = (
-                        "KODEX 200 매수 시점 감지"
-                        if bias == "BULLISH"
-                        else "KODEX 인버스 매수/보유 전환 시점 감지"
-                    )
-                    LIVE_CONFIG["VERTEX_KOR_SIGNAL_LAST_ALERT_TS"] = now_ts
-                    LIVE_CONFIG["VERTEX_KOR_SIGNAL_LAST_ALERT_DIRECTION"] = bias
-                    send_telegram_message(
-                        f"{action_emoji} [KOR 시점 감지] {action_text}\n"
-                        f"• Quant/Supertrend: {bias_ko}\n"
-                        f"• Vertex AI: {bias} | 신뢰도 {confidence * 100:.1f}%\n"
-                        f"• K200 선물: {float(k200f['price']):.2f} "
-                        f"({float(k200f['pct']):+.2f}%, {float(k200f['pt']):+.2f}pt)\n"
-                        + (f"• 최근모멘텀: {window_text}\n" if window_text else "")
-                        + f"• 목표값: {target_text}{target_pct_text}\n"
-                        + f"• 근거: {reason}\n"
-                        "⚠️ 시점 알림만 제공하며 자동매매 주문은 변경하지 않습니다."
-                    )
-                    log_to_file(
-                        f"🟢 [KOR VERTEX TIMING] confirmed={bias} "
-                        f"confidence={confidence:.3f} "
-                        f"trigger={requested_direction}"
-                    )
-            else:
-                log_to_file(
-                    f"ℹ️ [KOR VERTEX TIMING] 미확정 | "
-                    f"trigger={requested_direction} ai={bias} "
-                    f"confidence={confidence:.3f} min={min_conf:.3f}"
-                )
             try:
                 client.close()
             except Exception:
                 pass
             return True
-
         send_telegram_message(
             f"🧠 [VERTEX AI] KOSPI200 향방 분석\n"
             f"• 판단: {emoji} {bias} ({bias_ko})\n"
@@ -12160,6 +12125,194 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         )
         return False
 
+
+def _get_kor_timing_market_confirmation(direction):
+    """KOR 실제 시점 확인용 시장 데이터 정합성을 평가한다."""
+    direction = str(direction or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        return {"aligned": False, "reason": "잘못된 방향"}
+    result = {"aligned": False, "k200": None, "momentum": {},
+              "momentum_match": 0, "sem_weighted": None, "sem_count": 0,
+              "soxx_pct": None, "reason": ""}
+    try:
+        k200f = fetch_k200_futures_quote()
+        if not k200f:
+            result["reason"] = "K200 선물 데이터 없음"
+            return result
+        k200_pct = float(k200f.get("pct", 0) or 0)
+        result["k200"] = k200f
+        k200_window = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+        result["momentum"] = k200_window
+        sign = 1 if direction == "BULLISH" else -1
+        min_pct = abs(float(LIVE_CONFIG.get("KOR_TIMING_K200F_MIN_PCT", 0.05) or 0.05))
+        required_momentum = int(LIVE_CONFIG.get("KOR_TIMING_K200F_MIN_MOMENTUM_MATCH", 2) or 2)
+        k200_current_ok = k200_pct * sign >= min_pct
+        momentum_values = []
+        for mins in (5, 15, 30, 60):
+            value = k200_window.get("change_%dm_pct" % mins)
+            if value is not None:
+                momentum_values.append(float(value))
+        momentum_match = sum(1 for value in momentum_values if value * sign > 0)
+        result["momentum_match"] = momentum_match
+        k200_momentum_ok = (len(momentum_values) >= required_momentum and momentum_match >= required_momentum)
+        weighted_sum = 0.0
+        weight_sum = 0.0
+        sem_count = 0
+        for symbol, index_weight in SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.items():
+            try:
+                price, ref, pct, ts = fetch_yahoo_last_change(symbol, reference_mode="session")
+            except Exception:
+                continue
+            if price is None or pct is None:
+                continue
+            pct = float(pct)
+            sem_count += 1
+            if pct >= 0.20:
+                component_score = min(pct / 0.50, 1.0)
+            elif pct <= -0.20:
+                component_score = max(pct / 0.50, -1.0)
+            else:
+                component_score = (pct / 0.20) * 0.25
+            weighted_sum += component_score * float(index_weight)
+            weight_sum += float(index_weight)
+        sem_weighted = weighted_sum / weight_sum if weight_sum > 0 else None
+        result["sem_weighted"] = sem_weighted
+        result["sem_count"] = sem_count
+        soxx_pct = None
+        try:
+            soxx_price, soxx_ref, soxx_pct_raw, soxx_ts = fetch_yahoo_last_change("SOXX", reference_mode="session")
+            if soxx_pct_raw is not None:
+                soxx_pct = float(soxx_pct_raw)
+        except Exception:
+            pass
+        result["soxx_pct"] = soxx_pct
+        sem_min = abs(float(LIVE_CONFIG.get("KOR_TIMING_SEMICON_MIN_SCORE", 0.15) or 0.15))
+        sem_min_data = int(LIVE_CONFIG.get("KOR_TIMING_SEMICON_MIN_DATA", 6) or 6)
+        sem_ok = (sem_count >= sem_min_data and sem_weighted is not None and sem_weighted * sign >= sem_min)
+        soxx_ok = (not bool(LIVE_CONFIG.get("KOR_TIMING_SOXX_REQUIRE_MATCH", True)) or soxx_pct is None or soxx_pct * sign > 0)
+        result["aligned"] = bool(k200_current_ok and k200_momentum_ok and sem_ok and soxx_ok)
+        if result["aligned"]:
+            result["reason"] = ("K200 %.2f%% | 모멘텀 %d/%d | 반도체 %+.2f | SOXX %s" %
+                                (k200_pct, momentum_match, len(momentum_values), sem_weighted,
+                                 "N/A" if soxx_pct is None else "%.2f%%" % soxx_pct))
+        else:
+            reasons = []
+            if not k200_current_ok: reasons.append("K200현재 %+.2f%%" % k200_pct)
+            if not k200_momentum_ok: reasons.append("K200모멘텀 %d/%d" % (momentum_match, len(momentum_values)))
+            if not sem_ok: reasons.append("반도체 %s" % ("N/A" if sem_weighted is None else "%+.2f" % sem_weighted))
+            if not soxx_ok: reasons.append("SOXX %+.2f%%" % soxx_pct)
+            result["reason"] = " / ".join(reasons) or "시장 정합성 미확인"
+        return result
+    except Exception as e:
+        result["reason"] = "%s: %s" % (type(e).__name__, e)
+        return result
+
+
+def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
+    """KOR 매매 시점을 EARLY -> CONFIRMED 2단계로 관리한다."""
+    if not bool(LIVE_CONFIG.get("KOR_TIMING_ENABLED", True)):
+        return
+    direction = str(direction or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        return
+    now_ts = time.time()
+    state = LIVE_CONFIG.get("KOR_TIMING_CANDIDATE")
+    if not isinstance(state, dict):
+        state = None
+    bar_key = _get_completed_bar_key(df_lev) if df_lev is not None else None
+    if real_flip or not state or state.get("direction") != direction:
+        state = {"direction": direction, "created_ts": now_ts, "count": 0, "last_bar_key": bar_key}
+        LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = state
+        try:
+            last_vertex = float(LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0)
+            cooldown = float(LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120)
+            if now_ts - last_vertex >= cooldown:
+                LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = now_ts
+                run_vertex_kor_ai_brain(signal_direction=direction, signal_alert=True)
+        except Exception as e:
+            log_to_file("⚠️ [KOR TIMING] EARLY Vertex 확인 실패: %s: %s" % (type(e).__name__, e))
+        vbias = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A").upper()
+        vconf = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
+        send_telegram_message(
+            "🟡 [KOR EARLY SIGNAL] %s 방향 전환 감지\n"
+            "• Quant/Supertrend: %s\n"
+            "• Vertex 1차확인: %s | 신뢰도 %.1f%%\n"
+            "• 아직 매수/전환하지 않습니다.\n"
+            "• 다음 완료봉에서 K200 선물 + 반도체 + Vertex 재확인 후 CONFIRMED 여부를 판단합니다."
+            % (direction, direction, vbias, vconf * 100.0)
+        )
+        log_to_file("🟡 [KOR TIMING] EARLY direction=%s vertex=%s confidence=%.3f" % (direction, vbias, vconf))
+        return
+    max_wait = float(LIVE_CONFIG.get("KOR_TIMING_MAX_WAIT_SEC", 180) or 180)
+    if now_ts - float(state.get("created_ts", now_ts)) > max_wait:
+        log_to_file("⌛ [KOR TIMING] 후보 만료 | direction=%s" % direction)
+        LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
+        return
+    if bar_key is not None and state.get("last_bar_key") == bar_key:
+        return
+    state["last_bar_key"] = bar_key
+    market = _get_kor_timing_market_confirmation(direction)
+    if market.get("aligned"):
+        state["count"] = int(state.get("count", 0) or 0) + 1
+    else:
+        state["count"] = 0
+    required_bars = max(1, int(LIVE_CONFIG.get("KOR_TIMING_CONFIRM_BARS", 2) or 2))
+    log_to_file("🔎 [KOR TIMING] direction=%s confirm=%d/%d | %s" % (direction, state["count"], required_bars, market.get("reason", "")))
+    if state["count"] < required_bars:
+        return
+    try:
+        last_vertex = float(LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0)
+        cooldown = float(LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120)
+        if time.time() - last_vertex >= cooldown:
+            LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = time.time()
+            run_vertex_kor_ai_brain(signal_direction=direction, signal_alert=True)
+    except Exception as e:
+        log_to_file("⚠️ [KOR TIMING] CONFIRMED Vertex 재확인 실패: %s: %s" % (type(e).__name__, e))
+    vbias = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A").upper()
+    vconf = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
+    vmin = float(LIVE_CONFIG.get("KOR_TIMING_VERTEX_MIN_CONFIDENCE", 0.70) or 0.70)
+    if vbias != direction or vconf < vmin:
+        log_to_file("🟠 [KOR TIMING] CONFIRMED 실패 | Quant=%s Vertex=%s confidence=%.3f/%.3f" % (direction, vbias, vconf, vmin))
+        state["count"] = 0
+        return
+    last_confirmed_ts = float(LIVE_CONFIG.get("KOR_TIMING_LAST_CONFIRMED_TS", 0.0) or 0.0)
+    last_confirmed_direction = str(LIVE_CONFIG.get("KOR_TIMING_LAST_CONFIRMED_DIRECTION") or "").upper()
+    if last_confirmed_direction == direction and now_ts - last_confirmed_ts < max_wait:
+        state["count"] = 0
+        return
+    k200 = market.get("k200") or {}
+    k200_window = market.get("momentum") or {}
+    momentum_text = " / ".join("%d분 %+.2f%%" % (mins, float(k200_window["change_%dm_pct" % mins]))
+                               for mins in (5, 15, 30, 60) if k200_window.get("change_%dm_pct" % mins) is not None)
+    sem_weighted = market.get("sem_weighted")
+    soxx_pct = market.get("soxx_pct")
+    if direction == "BULLISH":
+        action_text = "KODEX 200 매수 판단 구간"
+        emoji = "🟢"
+    else:
+        action_text = "KODEX 200 매도 + 인버스 전환 판단 구간"
+        emoji = "🔴"
+    send_telegram_message(
+        ("%s [KOR BUY/SELL CONFIRMED] %s\n"
+         "• Quant/Supertrend: %s\n"
+         "• K200 선물: %.2f (%+.2f%%, %+.2fpt)\n"
+         "%s"
+         "• 반도체 실제지수비중 점수: %+.2f\n"
+         "%s"
+         "• Vertex: %s | 신뢰도 %.1f%%\n"
+         "• 판단: %s\n"
+         "⚠️ 자동주문은 변경하지 않습니다. 이 알림은 시스템의 조건 확인 시점입니다.")
+        % (emoji, action_text, direction, float(k200.get("price", 0) or 0),
+           float(k200.get("pct", 0) or 0), float(k200.get("pt", 0) or 0),
+           ("• K200 모멘텀: " + momentum_text + "\n") if momentum_text else "",
+           float(sem_weighted or 0),
+           ("• SOXX: %+.2f%%\n" % soxx_pct) if soxx_pct is not None else "",
+           vbias, vconf * 100.0, action_text)
+    ))
+    log_to_file("🟢 [KOR TIMING] CONFIRMED direction=%s vertex=%s confidence=%.3f" % (direction, vbias, vconf))
+    LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = now_ts
+    LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = direction
+    LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
 
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
@@ -13492,32 +13645,6 @@ def data_thread():
                 and "시초" not in str(reason)
             )
 
-            # 9.25.16: KOR 방향 전환이 실제로 감지된 순간에만 Vertex로 확인한다.
-            # Vertex는 시점 알림의 확인자이며 자동매매 주문에는 관여하지 않는다.
-            if (
-                mode == "KOR"
-                and real_flip
-                and bool(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_ALERT_ENABLED", True))
-            ):
-                now_vertex_ts = time.time()
-                last_vertex_check_ts = float(
-                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_LAST_CHECK_TS", 0.0) or 0.0
-                )
-                vertex_check_cooldown = float(
-                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CHECK_COOLDOWN_SEC", 180) or 180
-                )
-                if now_vertex_ts - last_vertex_check_ts >= vertex_check_cooldown:
-                    LIVE_CONFIG["VERTEX_KOR_SIGNAL_LAST_CHECK_TS"] = now_vertex_ts
-                    try:
-                        run_vertex_kor_ai_brain(
-                            signal_direction=new_signal,
-                            signal_alert=True,
-                        )
-                    except Exception as e:
-                        log_to_file(
-                            f"⚠️ [KOR VERTEX TIMING] 확인 실패: "
-                            f"{type(e).__name__}: {e}"
-                        )
 
             # ==========================================================
             # 9.22.13: QUANT-ONLY 실시간 매매
@@ -13556,6 +13683,15 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
+
+            # 9.26.1: KOR 매매 시점 2단계 확인.
+            # EARLY 전환은 즉시 알리고, 실제 CONFIRMED는 다음 완료봉들의
+            # K200 선물 + 반도체 + Vertex 동시 확인 후에만 알린다.
+            if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_TIMING_ENABLED", True)):
+                try:
+                    process_kor_timing_signal(new_signal, df_lev=df_lev, real_flip=real_flip)
+                except Exception as e:
+                    log_to_file("⚠️ [KOR TIMING] 처리 실패: %s: %s" % (type(e).__name__, e))
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
