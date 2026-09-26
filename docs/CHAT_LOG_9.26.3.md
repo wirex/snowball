@@ -5,7 +5,7 @@
 
 ## 반영
 - USA: SOXL ↔ SOXS
-- KOR: KODEX 200(069500) ↔ KODEX 200선물인버스2X(114800)
+- KOR: KODEX 200(069500) ↔ KODEX 인버스(114800)
 - BEARISH일 때 목표가격의 기준종목을 인버스로 전환.
 - 수동 Vertex AI와 장전 Gemini 출력에 목표종목/목표가 반영.
 - KOR 자동 Vertex CONFIRMED 알림에도 목표정보 반영.
