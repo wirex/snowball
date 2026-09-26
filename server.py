@@ -5189,6 +5189,17 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     usa_structure_bull_score = int(usa_structure.get("bull_score", 0) or 0)
     usa_structure_bear_score = int(usa_structure.get("bear_score", 0) or 0)
     usa_structure_reason = str(usa_structure.get("reason", ""))
+    # 9.26.10: 구조 확인값은 참조 전에 먼저 계산한다.
+    structure_lower_high = bool(usa_structure.get("lower_high", False))
+    structure_lower_low = bool(usa_structure.get("lower_low", False))
+    structure_higher_high = bool(usa_structure.get("higher_high", False))
+    structure_higher_low = bool(usa_structure.get("higher_low", False))
+    structure_bear_confirmed = bool(structure_lower_high and structure_lower_low)
+    structure_bull_confirmed = bool(structure_higher_high and structure_higher_low)
+    structure_expanding_conflict = bool(
+        usa_structure.get("expanding_conflict", False)
+        or (structure_higher_high and structure_lower_low)
+    )
 
     LIVE_CONFIG["USA_STRUCTURE_DIRECTION"] = usa_structure_direction
     LIVE_CONFIG["USA_STRUCTURE_SCORE"] = usa_structure_score
@@ -5371,16 +5382,6 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     structure_exit_enabled = bool(
         LIVE_CONFIG.get("USA_STRUCTURE_EXIT_ON_LH_LL", True)
     )
-    structure_lower_high = bool(usa_structure.get("lower_high", False))
-    structure_lower_low = bool(usa_structure.get("lower_low", False))
-    structure_higher_high = bool(usa_structure.get("higher_high", False))
-    structure_higher_low = bool(usa_structure.get("higher_low", False))
-    structure_expanding_conflict = bool(
-        usa_structure.get("expanding_conflict", False)
-        or (structure_higher_high and structure_lower_low)
-    )
-    structure_bear_confirmed = bool(structure_lower_high and structure_lower_low)
-    structure_bull_confirmed = bool(structure_higher_high and structure_higher_low)
     if structure_expanding_conflict:
         usa_structure_expanding_conflict = True
         usa_structure_exit_reason = "HH↑ + LL↓ 확장형 구조 → 방향 확정 대기"
