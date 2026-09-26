@@ -244,6 +244,11 @@ LIVE_CONFIG = {
     "KOR_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
     "KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
     "KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
+    # 9.26.11: KOR 실제 Swing Point 시장구조.
+    "KOR_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_STRUCTURE_LOOKBACK": 20,
+    "KOR_STRUCTURE_SWING_BARS": 3,
+    "KOR_STRUCTURE_MIN_SWING_PCT": 0.10,
     "USA_RSI2_FILTER_ENABLED": True,
     "USA_RSI2_FILTER_OVERSOLD": 20.0,
     "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
@@ -672,6 +677,173 @@ def _calculate_usa_market_structure(df):
         }
     except Exception as e:
         log_to_file(f"⚠️ [USA STRUCTURE] 계산 오류: {type(e).__name__}: {e}")
+        return {
+            "direction": "NEUTRAL",
+            "score": 0,
+            "bull_score": 0,
+            "bear_score": 0,
+            "reason": f"ERROR:{type(e).__name__}",
+        }
+
+def _calculate_kor_market_structure(df):
+    """
+    9.26.7: KOR 시장구조(LH/LL, HH/HL) 판정.
+
+    실제 Swing Point를 확정한 뒤 연속된 두 Swing Point를 직접 비교한다.
+      - Swing High 1 -> Swing High 2가 낮아지면 LH (Lower High)
+      - Swing Low 1  -> Swing Low 2가 낮아지면 LL (Lower Low)
+      - Swing High 2가 높아지면 HH (Higher High)
+      - Swing Low 2가 높아지면 HL (Higher Low)
+
+    기존 3봉 구간의 단순 max/min 비교가 아니라,
+    swing_bars 만큼 좌우 봉을 확인하여 실제 봉우리/골짜기를 확정한다.
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("KOR_STRUCTURE_FILTER_ENABLED", True)):
+            return {
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0, "reason": "OFF"
+            }
+
+        work = drop_forming_bar(df.copy()) if df is not None else None
+        if work is None or work.empty:
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
+                    "bear_score": 0, "reason": "DATA"}
+
+        close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+        high_col = next((c for c in ("stck_hgpr", "high") if c in work.columns), None)
+        low_col = next((c for c in ("stck_lwpr", "low") if c in work.columns), None)
+        if not close_col:
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
+                    "bear_score": 0, "reason": "PRICE"}
+
+        close = pd.to_numeric(work[close_col], errors="coerce")
+        high = pd.to_numeric(work[high_col], errors="coerce") if high_col else close
+        low = pd.to_numeric(work[low_col], errors="coerce") if low_col else close
+        valid = pd.DataFrame({
+            "close": close,
+            "high": high,
+            "low": low,
+        }).dropna()
+
+        lookback = max(12, int(LIVE_CONFIG.get("KOR_STRUCTURE_LOOKBACK", 20) or 20))
+        swing_bars = max(2, int(LIVE_CONFIG.get("KOR_STRUCTURE_SWING_BARS", 3) or 3))
+        min_swing_pct = abs(float(
+            LIVE_CONFIG.get("KOR_STRUCTURE_MIN_SWING_PCT", 0.10) or 0.10
+        ))
+        if len(valid) < max(lookback, swing_bars * 2 + 3):
+            return {
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0,
+                "reason": f"DATA<{max(lookback, swing_bars * 2 + 3)}"
+            }
+
+        s = valid.tail(lookback).reset_index(drop=True)
+
+        # 마지막 swing_bars 봉은 아직 오른쪽 봉이 부족할 수 있으므로
+        # Swing Point 확정 대상에서 제외한다.
+        last_confirmable = len(s) - swing_bars - 1
+
+        swing_highs = []
+        swing_lows = []
+
+        for i in range(swing_bars, last_confirmable + 1):
+            h = float(s["high"].iloc[i])
+            l = float(s["low"].iloc[i])
+
+            left_high = s["high"].iloc[i - swing_bars:i]
+            right_high = s["high"].iloc[i + 1:i + swing_bars + 1]
+            left_low = s["low"].iloc[i - swing_bars:i]
+            right_low = s["low"].iloc[i + 1:i + swing_bars + 1]
+
+            if len(left_high) == swing_bars and len(right_high) == swing_bars:
+                if h >= float(left_high.max()) and h >= float(right_high.max()):
+                    swing_highs.append((i, h))
+
+            if len(left_low) == swing_bars and len(right_low) == swing_bars:
+                if l <= float(left_low.min()) and l <= float(right_low.min()):
+                    swing_lows.append((i, l))
+
+        # 연속된 두 Swing High / Swing Low만 비교한다.
+        high_1 = high_2 = None
+        low_1 = low_2 = None
+        high_pair_idx = None
+        low_pair_idx = None
+
+        if len(swing_highs) >= 2:
+            high_pair_idx = (swing_highs[-2][0], swing_highs[-1][0])
+            high_1 = float(swing_highs[-2][1])
+            high_2 = float(swing_highs[-1][1])
+
+        if len(swing_lows) >= 2:
+            low_pair_idx = (swing_lows[-2][0], swing_lows[-1][0])
+            low_1 = float(swing_lows[-2][1])
+            low_2 = float(swing_lows[-1][1])
+
+        lower_high = (
+            high_1 is not None and high_1 > 0 and high_2 <= high_1 * (1.0 - min_swing_pct / 100.0)
+        )
+        higher_high = (
+            high_1 is not None and high_1 > 0 and high_2 >= high_1 * (1.0 + min_swing_pct / 100.0)
+        )
+        lower_low = (
+            low_1 is not None and low_1 > 0 and low_2 <= low_1 * (1.0 - min_swing_pct / 100.0)
+        )
+        higher_low = (
+            low_1 is not None and low_1 > 0 and low_2 >= low_1 * (1.0 + min_swing_pct / 100.0)
+        )
+
+        # 9.26.7 구조 판정 규칙
+        #   HH + HL = 상승 구조
+        #   LH + LL = 하락 구조
+        #   HH + LL = 확장형 충돌 → 방향 확정 대기
+        #   LH + HL = 구조 혼조 → 방향 확정 대기
+        expanding_conflict = bool(higher_high and lower_low)
+        contracting_conflict = bool(lower_high and higher_low)
+
+        if higher_high and higher_low:
+            direction = "BULLISH"
+        elif lower_high and lower_low:
+            direction = "BEARISH"
+        else:
+            direction = "NEUTRAL"
+
+        bull_score = int(higher_high) + int(higher_low)
+        bear_score = int(lower_high) + int(lower_low)
+        score = max(bull_score, bear_score)
+
+        def _fmt_pair(v1, v2):
+            if v1 is None or v2 is None:
+                return "NA"
+            return f"{v1:.2f}->{v2:.2f}"
+
+        return {
+            "direction": direction,
+            "score": score,
+            "bull_score": bull_score,
+            "bear_score": bear_score,
+            "higher_high": higher_high,
+            "higher_low": higher_low,
+            "lower_high": lower_high,
+            "lower_low": lower_low,
+            "expanding_conflict": expanding_conflict,
+            "contracting_conflict": contracting_conflict,
+            "recent_high": high_2,
+            "prior_high": high_1,
+            "recent_low": low_2,
+            "prior_low": low_1,
+            "swing_high_pair": high_pair_idx,
+            "swing_low_pair": low_pair_idx,
+            "reason": (
+                f"{direction} {score}/2 | "
+                f"HH={'Y' if higher_high else 'N'} HL={'Y' if higher_low else 'N'} "
+                f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} | "
+                f"H={_fmt_pair(high_1, high_2)} L={_fmt_pair(low_1, low_2)} | "
+                "실제 Swing Point 기준"
+            ),
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR STRUCTURE] 계산 오류: {type(e).__name__}: {e}")
         return {
             "direction": "NEUTRAL",
             "score": 0,
@@ -5818,6 +5990,51 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             f"{kor_sideways_ctx.get('reason', '')} | ST={st_val:.2f} gap={st_gap:+.2f}"
         )
 
+    # 9.26.11: KOR 실제 Swing Point 시장구조.
+    kor_structure = _calculate_kor_market_structure(df)
+    kor_structure_direction = str(kor_structure.get("direction", "NEUTRAL")).upper()
+    kor_structure_reason = str(kor_structure.get("reason", ""))
+    kor_structure_lower_high = bool(kor_structure.get("lower_high", False))
+    kor_structure_lower_low = bool(kor_structure.get("lower_low", False))
+    kor_structure_higher_high = bool(kor_structure.get("higher_high", False))
+    kor_structure_higher_low = bool(kor_structure.get("higher_low", False))
+    kor_structure_bull_confirmed = bool(
+        kor_structure_lower_high is False
+        and kor_structure_higher_high
+        and kor_structure_higher_low
+    )
+    kor_structure_bear_confirmed = bool(
+        kor_structure_lower_high and kor_structure_lower_low
+    )
+    kor_structure_conflict = bool(
+        kor_structure.get("expanding_conflict", False)
+        or kor_structure.get("contracting_conflict", False)
+    )
+
+    LIVE_CONFIG["KOR_STRUCTURE_DIRECTION"] = kor_structure_direction
+    LIVE_CONFIG["KOR_STRUCTURE_REASON"] = kor_structure_reason
+
+    # 구조는 Supertrend의 보조필터다.
+    # HH+HL이면 BULLISH 상태의 약한 ST 하락을 되돌림으로 보고,
+    # LH+LL이면 BULLISH 상태의 BEARISH 후보를 강화한다.
+    # LL 단독 / LH+HL / HH+LL은 방향을 강제로 뒤집지 않는다.
+    if not kor_sideways and kor_structure_bull_confirmed and prev_signal == "BULLISH":
+        if raw_signal == "BEARISH":
+            raw_signal = prev_signal
+            raw_reason = (
+                f"🛡️ [KOR 상승구조 보호] HH+HL 유지 → BULLISH 유지 | "
+                f"{kor_structure_reason}"
+            )
+    elif not kor_sideways and kor_structure_bear_confirmed and prev_signal == "BULLISH":
+        raw_signal = "BEARISH"
+        raw_reason = (
+            f"⚠️ [KOR 시장구조 조기하락] LH+LL 확인 → BEARISH 후보 | "
+            f"{kor_structure_reason}"
+        )
+
+    # BEARISH 상태에서 HH+HL이 확인되어도 즉시 BULLISH로 복귀시키지 않는다.
+    # Supertrend가 BULLISH가 된 뒤 기존 2봉 확인 절차를 거치게 한다.
+
     # 9.26.10: KOR BULLISH 추세 보호.
     # 단순 ST 하락전환은 막고, 실제 하락구조가 확인될 때만 BEARISH 후보를 허용한다.
     # EARLY BEARISH는 이미 별도의 급락 조건을 통과했으므로 이 보호를 적용하지 않는다.
@@ -6004,6 +6221,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         f" | EARLY_BEARISH={early_bearish}"
         f" | KOR_SIDEWAYS={kor_sideways}"
         f" | KOR_BEARISH_PROTECT={kor_bearish_protect}"
+        f" | KOR_STRUCTURE={kor_structure_direction}"
         f" | AUTO-SR S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
         f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
         f" state={auto_sr.get('auto_sr_state', 'NONE')}"
@@ -6022,6 +6240,11 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get("support_touches", 0),
         "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get("resistance_touches", 0),
         "AUTO_SR_STATE": auto_sr.get("auto_sr_state", "NONE"),
+        "KOR_STRUCTURE_DIRECTION": kor_structure_direction,
+        "KOR_STRUCTURE_REASON": kor_structure_reason,
+        "KOR_STRUCTURE_BULL_CONFIRMED": kor_structure_bull_confirmed,
+        "KOR_STRUCTURE_BEAR_CONFIRMED": kor_structure_bear_confirmed,
+        "KOR_STRUCTURE_CONFLICT": kor_structure_conflict,
         "RSI2": kor_rsi_now if np.isfinite(kor_rsi_now) else None,
         "RSI2_PREV": kor_rsi_prev if np.isfinite(kor_rsi_prev) else None,
         "RSI2_SUPPORT": kor_rsi_support,
