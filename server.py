@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.1"
+VERSION = "9.26.2"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -347,6 +347,14 @@ LIVE_CONFIG = {
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_POST_REVIEW": 0,
+    # 9.26.2: KOR Gemini 무료 쿼터 보호.
+    # Google RPD는 프로젝트/모델별로 다르며 자정 Pacific Time에 리셋된다.
+    # 실제 무료 한도가 12회인 경우를 대비해 KOR 전체 API 시도를 하루 10회로 제한한다.
+    # 무료키 실패 후 유료 fallback도 이 동일한 한도에 포함된다.
+    "GEMINI_KOR_DAILY_MAX_CALLS": 10,
+    "GEMINI_KOR_DAILY_CALLS": 0,
+    "GEMINI_KOR_DAILY_QUOTA_DATE_PT": "",
+    "GEMINI_KOR_QUOTA_BLOCKED": False,
     # 9.26.1: KOR 실시간 매매 시점 2단계 확인.
     # EARLY = Quant/Supertrend 방향 전환 감지. 아직 매수/전환하지 않는다.
     # CONFIRMED = K200 선물 + 반도체 TOP10 + Vertex가 같은 방향으로
@@ -9113,11 +9121,49 @@ def _ai_norm_action(value):
     return mapping.get(value, "WAIT")
 
 
+class GeminiDailyLimitReached(RuntimeError):
+    """Snowball 자체 Gemini 일일 호출 상한에 도달했을 때 사용하는 예외."""
+    pass
+
+
 def _gemini_call_counter(kind, market_type):
-    """Gemini 실제 API 요청 횟수를 누적하고 현재 번호를 반환한다."""
+    """Gemini 실제 API 요청 횟수를 누적한다. KOR는 PT 기준 하루 10회에서 강제 차단."""
     try:
         kind = str(kind or "OTHER").strip().upper()
         market_type = str(market_type or "UNKNOWN").strip().upper()
+
+        # Google Gemini RPD 리셋 기준과 맞추기 위해 Pacific Time 사용.
+        quota_date_pt = datetime.now(
+            ZoneInfo("America/Los_Angeles")
+        ).strftime("%Y-%m-%d")
+
+        if market_type == "KOR":
+            saved_date = str(
+                LIVE_CONFIG.get("GEMINI_KOR_DAILY_QUOTA_DATE_PT") or ""
+            ).strip()
+            if saved_date != quota_date_pt:
+                LIVE_CONFIG["GEMINI_KOR_DAILY_QUOTA_DATE_PT"] = quota_date_pt
+                LIVE_CONFIG["GEMINI_KOR_DAILY_CALLS"] = 0
+                LIVE_CONFIG["GEMINI_KOR_QUOTA_BLOCKED"] = False
+
+            kor_calls = int(
+                LIVE_CONFIG.get("GEMINI_KOR_DAILY_CALLS", 0) or 0
+            )
+            kor_max = int(
+                LIVE_CONFIG.get("GEMINI_KOR_DAILY_MAX_CALLS", 10) or 10
+            )
+
+            if kor_calls >= kor_max:
+                LIVE_CONFIG["GEMINI_KOR_QUOTA_BLOCKED"] = True
+                log_to_file(
+                    f"🛑 [GEMINI LIMIT] KOR 일일 호출 상한 도달 "
+                    f"{kor_calls}/{kor_max} | PT={quota_date_pt} | API 호출 차단"
+                )
+                raise GeminiDailyLimitReached(
+                    f"KOR Gemini 일일 호출 상한 {kor_max}회 도달"
+                )
+
+            LIVE_CONFIG["GEMINI_KOR_DAILY_CALLS"] = kor_calls + 1
 
         total = int(LIVE_CONFIG.get("GEMINI_CALL_TOTAL", 0) or 0) + 1
         LIVE_CONFIG["GEMINI_CALL_TOTAL"] = total
@@ -9140,8 +9186,15 @@ def _gemini_call_counter(kind, market_type):
             f"🔢 [GEMINI COUNT] TOTAL={total} | "
             f"{kind}={LIVE_CONFIG.get(key, 0) if key else '-'} | "
             f"{market_type}={LIVE_CONFIG.get(f'GEMINI_CALL_{market_type}', 0) if market_type in ('KOR','USA') else '-'}"
+            + (
+                f" | KOR_DAY={LIVE_CONFIG.get('GEMINI_KOR_DAILY_CALLS', 0)}/"
+                f"{LIVE_CONFIG.get('GEMINI_KOR_DAILY_MAX_CALLS', 10)}"
+                if market_type == "KOR" else ""
+            )
         )
         return total
+    except GeminiDailyLimitReached:
+        raise
     except Exception as e:
         log_to_file(f"⚠️ [GEMINI COUNT] 카운터 오류: {e}")
         return 0
