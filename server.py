@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.11"
+VERSION = "9.26.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14308,21 +14308,22 @@ def data_thread():
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
 
+            # 9.26.12: /auto on은 정규장에서만 자동주문을 허용한다.
+            # PREMARKET / DAY / AFTER에서는 주문하지 않고 방향전환 신호만 알린다.
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
-                and not usa_after
             ):
                 # 9.24.07: USA 세션별 거래량 게이트.
                 # DAY/PREMARKET/AFTER는 거래량 부족을 이유로 신규진입을 막지 않는다.
                 # REGULAR에서만 RVOL이 충분한 BULLISH 신규진입을 허용한다.
                 volume_gate = {"allowed": True, "rvol": None, "reason": "N/A"}
                 if mode == "USA":
-                    # 9.25.1: 이중 안전장치 — AFTER에서는 신규매수 경로에 진입하지 않는다.
+                    # 9.26.12: AFTER는 신호 계산/알림은 허용하고 자동주문만 중앙
+                    # 정규장 게이트(execute_decision)에서 차단한다.
                     if LIVE_CONFIG.get("USA_SESSION") == "AFTER":
-                        log_to_file("🛑 [USA AFTER BUY BLOCK] AFTER 세션 신규매수 차단")
-                        continue
+                        log_to_file("📢 [USA AFTER SIGNAL] AFTER 세션 → 신호만 알림, 자동주문 없음")
                     volume_gate = get_usa_volume_confidence(
                         df=df_lev,
                         session=LIVE_CONFIG.get("USA_SESSION"),
@@ -14359,7 +14360,12 @@ def data_thread():
                 if real_flip or not exec_ok:
                     action_text = signal_action_text(new_signal, mode)
                     if is_observation_mode():
-                        exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행\nℹ️ 수동 주문(/sw, /bu, /sell)은 관망모드에서도 허용"
+                        exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
+                    elif not is_regular_auto_trade_session(mode):
+                        session_name = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper() if mode == "USA" else "KOR_NON_REGULAR"
+                        exec_result_text = (
+                            f"📢 신호만 알림 → {session_name} 세션은 자동주문 없음"
+                        )
                     elif exec_ok:
                         exec_result_text = "✅ 자동매매 로직 정상 처리"
                     else:
