@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.9
+# Version: 9.26.10
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.9"
+VERSION = "9.26.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -225,10 +225,20 @@ LIVE_CONFIG = {
     "USA_SUPER_TREND_PERIOD": 12,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     "USA_SUPER_TREND_CONFIRM": 3,          # USA ST 전환 3개 완료봉 확인
+    # 9.26.10: KOR RSI2는 방향/주문을 차단하지 않는 진단용 보조지표.
     "KOR_RSI2_FILTER_ENABLED": True,
     "KOR_RSI2_LENGTH": 2,
     "KOR_RSI2_OVERBOUGHT": 90.0,
     "KOR_RSI2_OVERSOLD": 10.0,
+    # 9.26.10: USA에서 검증한 횡보/휩소 필터를 KOR에도 보조필터로 적용.
+    "KOR_SIDEWAYS_FILTER_ENABLED": True,
+    "KOR_SIDEWAYS_LOOKBACK": 15,
+    "KOR_SIDEWAYS_MAX_RANGE_PCT": 1.50,
+    "KOR_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,
+    "KOR_SIDEWAYS_MAX_EFFICIENCY": 0.35,
+    "KOR_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
+    # 9.26.10: BULLISH 상태에서 약한 ST 하락전환으로 즉시 BEARISH로 뒤집히는 것을 방지.
+    "KOR_BEARISH_TREND_PROTECT_ENABLED": True,
     "USA_RSI2_FILTER_ENABLED": True,
     "USA_RSI2_FILTER_OVERSOLD": 20.0,
     "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
@@ -664,6 +674,84 @@ def _calculate_usa_market_structure(df):
             "bear_score": 0,
             "reason": f"ERROR:{type(e).__name__}",
         }
+
+
+
+def _calculate_kor_sideways_filter(df, st_line=None):
+    """
+    9.26.10: KOR 횡보/휩소 보조필터.
+    USA의 동일한 계산법을 사용하되 KOR 전용 설정값을 사용한다.
+    추세가 없는 좁은 박스에서는 Supertrend 방향 전환을 잠시 보류한다.
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("KOR_SIDEWAYS_FILTER_ENABLED", True)):
+            return {"active": False, "reason": "OFF"}
+
+        work = drop_forming_bar(df.copy()) if df is not None else None
+        if work is None or work.empty:
+            return {"active": False, "reason": "DATA"}
+
+        price_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+        if not price_col:
+            return {"active": False, "reason": "PRICE"}
+
+        closes = pd.to_numeric(work[price_col], errors="coerce").dropna()
+        lookback = max(8, int(LIVE_CONFIG.get("KOR_SIDEWAYS_LOOKBACK", 15) or 15))
+        if len(closes) < lookback + 2:
+            return {"active": False, "reason": f"DATA<{lookback+2}"}
+
+        s = closes.tail(lookback)
+        first = float(s.iloc[0])
+        last = float(s.iloc[-1])
+        if first <= 0 or last <= 0:
+            return {"active": False, "reason": "PRICE"}
+
+        range_pct = (float(s.max()) - float(s.min())) / last * 100.0
+        net_move_pct = abs(last / first - 1.0) * 100.0
+
+        step_pct = s.pct_change().dropna().abs()
+        path_pct = float(step_pct.sum())
+        efficiency = (net_move_pct / path_pct) if path_pct > 0 else 0.0
+
+        st_slope_pct = 0.0
+        if st_line is not None:
+            try:
+                st_valid = pd.to_numeric(st_line, errors="coerce").dropna()
+                slope_n = min(5, len(st_valid) - 1)
+                if slope_n >= 2:
+                    st_first = float(st_valid.iloc[-1 - slope_n])
+                    st_last = float(st_valid.iloc[-1])
+                    if st_first != 0:
+                        st_slope_pct = abs(st_last / st_first - 1.0) * 100.0
+            except Exception:
+                st_slope_pct = 0.0
+
+        max_range = abs(float(LIVE_CONFIG.get("KOR_SIDEWAYS_MAX_RANGE_PCT", 1.50) or 1.50))
+        max_net = abs(float(LIVE_CONFIG.get("KOR_SIDEWAYS_MAX_NET_MOVE_PCT", 0.60) or 0.60))
+        max_eff = abs(float(LIVE_CONFIG.get("KOR_SIDEWAYS_MAX_EFFICIENCY", 0.35) or 0.35))
+        max_st_slope = abs(float(LIVE_CONFIG.get("KOR_SIDEWAYS_MAX_ST_SLOPE_PCT", 0.20) or 0.20))
+
+        active = (
+            range_pct <= max_range
+            and net_move_pct <= max_net
+            and efficiency <= max_eff
+            and st_slope_pct <= max_st_slope
+        )
+
+        return {
+            "active": bool(active),
+            "range_pct": range_pct,
+            "net_move_pct": net_move_pct,
+            "efficiency": efficiency,
+            "st_slope_pct": st_slope_pct,
+            "reason": (
+                f"range={range_pct:.2f}% net={net_move_pct:.2f}% "
+                f"ER={efficiency:.2f} STslope={st_slope_pct:.2f}%"
+            ),
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR SIDEWAYS] 계산 오류: {type(e).__name__}: {e}")
+        return {"active": False, "reason": "ERROR"}
 
 
 def _calculate_usa_sideways_filter(df, st_line=None):
@@ -5710,6 +5798,68 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             f"→ Supertrend보다 선행 하락감지"
         )
 
+    # 9.26.10: KOR 횡보/휩소 보조필터.
+    # 좁은 박스에서는 EARLY BEARISH 포함 방향 전환을 잠시 보류한다.
+    kor_sideways_ctx = _calculate_kor_sideways_filter(df, st_line=st_line)
+    kor_sideways = bool(kor_sideways_ctx.get("active", False))
+    LIVE_CONFIG["KOR_SIDEWAYS_FILTER_ACTIVE"] = kor_sideways
+    LIVE_CONFIG["KOR_SIDEWAYS_FILTER_REASON"] = str(kor_sideways_ctx.get("reason", ""))
+
+    if kor_sideways:
+        raw_signal = prev_signal
+        raw_reason = (
+            f"⏸️ [KOR 횡보구간 필터] 방향 유지 | "
+            f"{kor_sideways_ctx.get('reason', '')} | ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
+
+    # 9.26.10: KOR BULLISH 추세 보호.
+    # 단순 ST 하락전환은 막고, 실제 하락구조가 확인될 때만 BEARISH 후보를 허용한다.
+    # EARLY BEARISH는 이미 별도의 급락 조건을 통과했으므로 이 보호를 적용하지 않는다.
+    kor_bearish_protect = False
+    kor_bearish_protect_reason = ""
+    if (
+        not kor_sideways
+        and not early_bearish
+        and bool(LIVE_CONFIG.get("KOR_BEARISH_TREND_PROTECT_ENABLED", True))
+        and prev_signal == "BULLISH"
+        and raw_signal == "BEARISH"
+        and curr_trend == -1
+        and len(closes) >= 22
+    ):
+        p5_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
+        peak_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
+        ma20_break_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
+        p1_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
+        strong_5m_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
+
+        p5_base = float(closes.iloc[-6])
+        move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
+        recent_peak = float(closes.tail(min(len(closes), 20)).max())
+        peak_drop = ((c_now - recent_peak) / recent_peak) * 100.0 if recent_peak else 0.0
+
+        ma20 = closes.rolling(20).mean()
+        ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
+        ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
+        ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
+        ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
+
+        strong_fast = move_5m <= -strong_5m_th
+        confirmed_break = move_5m <= -p5_th and ma20_break and ma20_slope <= 0.0
+        confirmed_peak_break = peak_drop <= -peak_th and ma20_break and change_1m <= -p1_th
+
+        if not (strong_fast or confirmed_break or confirmed_peak_break):
+            kor_bearish_protect = True
+            kor_bearish_protect_reason = (
+                f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
+                f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}% "
+                f"MA20기울기={ma20_slope:+.3f}%"
+            )
+            raw_signal = prev_signal
+            raw_reason = (
+                f"🛡️ [KOR 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단 | "
+                f"{kor_bearish_protect_reason}"
+            )
+
     # ★ AUTO-SR 계산
     # 필터에서 사용하기 전에 반드시 계산한다. 계산 실패 시 빈 dict로 두어
     # 기존 Supertrend / EARLY-BEARISH 로직에는 영향을 주지 않는다.
@@ -5773,10 +5923,16 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         min_flip = float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR_OPEN", 0.25) or 0.25)
     else:
         min_flip = float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.20) or 0.20)
-    # ★ KOR 전환은 시간 쿨다운을 사용하지 않는다.
-    #    1봉 최소변화율 필터와 서로 다른 완료봉 확인으로 전환을 검증한다.
+    # 9.26.10: KOR 1봉 최소변화율 필터는 0.00%로 비활성화.
+    # 횡보필터 + 상승추세보호 + 서로 다른 완료봉 2회 확인으로 검증한다.
 
-    if prev_signal != "NEUTRAL" and raw_signal != prev_signal and not early_bearish and abs(change_1m) < min_flip:
+    if (
+        prev_signal != "NEUTRAL"
+        and raw_signal != prev_signal
+        and not early_bearish
+        and min_flip > 0.0
+        and abs(change_1m) < min_flip
+    ):
         raw_signal = prev_signal
         raw_reason = f"⛔ 1봉={change_1m:+.3f}% < {min_flip:.2f}% 전환 무시 | {raw_reason}"
 
@@ -5840,6 +5996,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} | 1봉={change_1m:+.3f}% "
         f"| period={period} mult={multiplier:.1f} atr={atr_ratio:.2f}"
         f" | EARLY_BEARISH={early_bearish}"
+        f" | KOR_SIDEWAYS={kor_sideways}"
+        f" | KOR_BEARISH_PROTECT={kor_bearish_protect}"
         f" | AUTO-SR S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
         f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
         f" state={auto_sr.get('auto_sr_state', 'NONE')}"
