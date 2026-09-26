@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.12"
+VERSION = "9.26.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5793,6 +5793,19 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| 완료봉[-2] 기준 | {rsi_text}"
         )
 
+    # 9.26.13: 실제 Swing Point 시장구조를 QUANT 로그에도 명시한다.
+    # 기존 EARLY_REVERSAL의 LH/HL과 혼동하지 않도록 STRUCTURE를 별도 표기한다.
+    usa_structure_log = (
+        f"📐 [USA STRUCTURE] {usa_structure_direction} | "
+        f"HH={'Y' if structure_higher_high else 'N'} "
+        f"HL={'Y' if structure_higher_low else 'N'} "
+        f"LH={'Y' if structure_lower_high else 'N'} "
+        f"LL={'Y' if structure_lower_low else 'N'} | "
+        f"H={usa_structure.get('prior_high', 'NA')}→{usa_structure.get('recent_high', 'NA')} "
+        f"L={usa_structure.get('prior_low', 'NA')}→{usa_structure.get('recent_low', 'NA')}"
+    )
+    reason = f"{reason} | {usa_structure_log}"
+
     return {
         "MARKET_STATE": "SUPERTREND",
         "TREND_DIRECTION": direction,
@@ -6212,6 +6225,18 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["AUTO_SR_SUPPORT_SCORE"] = auto_sr.get("support_score", 0.0)
     LIVE_CONFIG["AUTO_SR_RESISTANCE_SCORE"] = auto_sr.get("resistance_score", 0.0)
     LIVE_CONFIG["AUTO_SR_STATE"] = auto_sr.get("auto_sr_state", "NONE")
+
+    # 9.26.13: 실제 Swing Point 시장구조를 SUPERTREND 로그에 명시한다.
+    kor_structure_log = (
+        f"📐 [KOR STRUCTURE] {kor_structure_direction} | "
+        f"HH={'Y' if kor_structure_higher_high else 'N'} "
+        f"HL={'Y' if kor_structure_higher_low else 'N'} "
+        f"LH={'Y' if kor_structure_lower_high else 'N'} "
+        f"LL={'Y' if kor_structure_lower_low else 'N'} | "
+        f"H={kor_structure.get('prior_high', 'NA')}→{kor_structure.get('recent_high', 'NA')} "
+        f"L={kor_structure.get('prior_low', 'NA')}→{kor_structure.get('recent_low', 'NA')}"
+    )
+    final_reason = f"{final_reason} | {kor_structure_log}"
 
     # 시스템 로그: Supertrend는 매 루프 파일에 기록 (시트/텔레그램 없음)
     log_to_file(
