@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.6
+# Version: 9.26.7
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.6"
+VERSION = "9.26.7"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -503,7 +503,7 @@ def get_effective_early_reversal_confirm_count(mode=None):
 
 def _calculate_usa_market_structure(df):
     """
-    9.26.5: USA 시장구조(LH/LL, HH/HL) 보조 판정.
+    9.26.7: USA 시장구조(LH/LL, HH/HL) 판정.
 
     실제 Swing Point를 확정한 뒤 연속된 두 Swing Point를 직접 비교한다.
       - Swing High 1 -> Swing High 2가 낮아지면 LH (Lower High)
@@ -625,18 +625,25 @@ def _calculate_usa_market_structure(df):
         ema_bear = ema_fast_now < ema_slow_now and ema_fast_now <= ema_fast_prev
         ema_bull = ema_fast_now > ema_slow_now and ema_fast_now >= ema_fast_prev
 
-        bull_score = int(higher_high) + int(higher_low) + int(ema_bull)
-        bear_score = int(lower_high) + int(lower_low) + int(ema_bear)
+        # 9.26.7 구조 판정 규칙
+        #   HH + HL = 상승 구조
+        #   LH + LL = 하락 구조
+        #   HH + LL = 확장형 충돌 → 방향 확정 대기
+        #   LH + HL = 구조 혼조 → 방향 확정 대기
+        # EMA는 참고 정보로만 기록하고 구조 방향 결정에는 사용하지 않는다.
+        expanding_conflict = bool(higher_high and lower_low)
+        contracting_conflict = bool(lower_high and higher_low)
 
-        if bear_score >= min_score and bear_score > bull_score:
-            direction = "BEARISH"
-            score = bear_score
-        elif bull_score >= min_score and bull_score > bear_score:
+        if higher_high and higher_low:
             direction = "BULLISH"
-            score = bull_score
+        elif lower_high and lower_low:
+            direction = "BEARISH"
         else:
             direction = "NEUTRAL"
-            score = max(bull_score, bear_score)
+
+        bull_score = int(higher_high) + int(higher_low)
+        bear_score = int(lower_high) + int(lower_low)
+        score = max(bull_score, bear_score)
 
         def _fmt_pair(v1, v2):
             if v1 is None or v2 is None:
@@ -652,6 +659,8 @@ def _calculate_usa_market_structure(df):
             "higher_low": higher_low,
             "lower_high": lower_high,
             "lower_low": lower_low,
+            "expanding_conflict": expanding_conflict,
+            "contracting_conflict": contracting_conflict,
             "recent_high": high_2,
             "prior_high": high_1,
             "recent_low": low_2,
@@ -661,7 +670,7 @@ def _calculate_usa_market_structure(df):
             "ema_fast": ema_fast_now,
             "ema_slow": ema_slow_now,
             "reason": (
-                f"{direction} {score}/3 | "
+                f"{direction} {score}/2 | "
                 f"HH={'Y' if higher_high else 'N'} HL={'Y' if higher_low else 'N'} "
                 f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} | "
                 f"H={_fmt_pair(high_1, high_2)} L={_fmt_pair(low_1, low_2)} | "
@@ -5290,28 +5299,32 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             )
             raw_direction = state
 
-    # 9.26.4: BULLISH 상태의 시장구조 매도 보조 필터.
-    # 사용자가 지정한 규칙:
-    #   - 이전 의미 있는 고점보다 다음 고점이 낮아지면(LH) 매도 후보
-    #   - 이전 의미 있는 저점보다 다음 저점이 낮아지면(LL) 매도 후보
-    # LH 또는 LL 하나만 확인되어도 BEARISH 후보를 시작한다.
-    # 단, 실제 주문은 기존 완료봉 확인 절차를 그대로 거친다.
+    # 9.26.7: BULLISH 상태의 시장구조 매도 보조 필터.
+    #   - LH = 상승구조 훼손 → BEARISH 후보
+    #   - LL 단독 = 매도 전환하지 않음
+    #   - LH + LL = 하락구조 확인 → BEARISH 후보 강화
+    #   - HH + LL = 확장형 충돌 → 방향 확정 대기
+    # 단순 곡선 기울기/EMA 하락만으로 시장구조 매도신호를 만들지 않는다.
     structure_exit_enabled = bool(
         LIVE_CONFIG.get("USA_STRUCTURE_EXIT_ON_LH_LL", True)
     )
     structure_lower_high = bool(usa_structure.get("lower_high", False))
     structure_lower_low = bool(usa_structure.get("lower_low", False))
     structure_higher_high = bool(usa_structure.get("higher_high", False))
-    structure_expanding_conflict = (
-        structure_higher_high and structure_lower_low
+    structure_higher_low = bool(usa_structure.get("higher_low", False))
+    structure_expanding_conflict = bool(
+        usa_structure.get("expanding_conflict", False)
+        or (structure_higher_high and structure_lower_low)
     )
+    structure_bear_confirmed = bool(structure_lower_high and structure_lower_low)
+    structure_bull_confirmed = bool(structure_higher_high and structure_higher_low)
     if structure_expanding_conflict:
         usa_structure_expanding_conflict = True
         usa_structure_exit_reason = "HH↑ + LL↓ 확장형 구조 → 방향 확정 대기"
     if (
         state == "BULLISH"
         and structure_exit_enabled
-        and (structure_lower_high or structure_lower_low)
+        and structure_lower_high
         and not structure_expanding_conflict
     ):
         usa_structure_exit_bearish = True
@@ -5319,7 +5332,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         if structure_lower_high:
             trigger_parts.append("LH=낮은 고점")
         if structure_lower_low:
-            trigger_parts.append("LL=낮은 저점")
+            trigger_parts.append("LL=낮은 저점(보조확인)")
         usa_structure_exit_reason = " + ".join(trigger_parts)
         usa_structure_early_bearish = True
         if late_close_active:
@@ -5333,9 +5346,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     elif (
         state == "BULLISH"
         and usa_structure_direction == "BEARISH"
-        and usa_structure_bear_score >= max(
-            2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2)
-        )
+        and structure_bear_confirmed
         and not structure_expanding_conflict
     ):
         usa_structure_early_bearish = True
@@ -5345,6 +5356,17 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             raw_direction = state
         else:
             raw_direction = "BEARISH"
+
+    # 9.26.7: HH + HL 상승구조가 확정된 경우 BULLISH 상태를 유지한다.
+    if (
+        state == "BULLISH"
+        and structure_bull_confirmed
+        and not structure_expanding_conflict
+    ):
+        usa_structure_exit_bearish = False
+        usa_structure_exit_reason = "HH↑ + HL↑ 상승구조 유지 → 매도하지 않음"
+        if raw_direction == "BEARISH":
+            raw_direction = state
 
     # 9.25.8: BEARISH → BULLISH 성급한 복귀 방지.
     # RSI2가 이미 과매수권인데 최근 고점을 충분히 회복하지 못한 경우,
