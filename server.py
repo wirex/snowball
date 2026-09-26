@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.25.15"
+VERSION = "9.25.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -347,6 +347,16 @@ LIVE_CONFIG = {
     "GEMINI_CALL_TOTAL": 0,
     "GEMINI_CALL_PREMARKET": 0,
     "GEMINI_CALL_POST_REVIEW": 0,
+    # 9.25.16: KOR 실시간 전환 시점 Vertex 확인 알림.
+    # Quant/Supertrend가 방향 전환을 감지할 때만 Vertex를 호출하고,
+    # AI 방향과 신뢰도가 함께 확인될 때 Telegram으로 시점을 알린다.
+    # 자동매매 주문 로직에는 연결하지 않는다.
+    "VERTEX_KOR_SIGNAL_ALERT_ENABLED": True,
+    "VERTEX_KOR_SIGNAL_MIN_CONFIDENCE": 0.70,
+    "VERTEX_KOR_SIGNAL_CHECK_COOLDOWN_SEC": 180,
+    "VERTEX_KOR_SIGNAL_LAST_CHECK_TS": 0.0,
+    "VERTEX_KOR_SIGNAL_LAST_ALERT_TS": 0.0,
+    "VERTEX_KOR_SIGNAL_LAST_ALERT_DIRECTION": "",
     # 장전 1회 진입 전략
     # KOR: 장 시작 60분 전부터 5분 간격 관찰 → 장 시작 30분 전부터 10분 간격 Telegram 리포트
     # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Gemini 1회
@@ -11776,7 +11786,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         return False
 
 
-def run_vertex_kor_ai_brain(chat_id=None) -> bool:
+def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False) -> bool:
     """KOR 수동 /ai 전용 Vertex AI 분석.
     KOSPI200 야간선물을 최우선으로 하고 미국 반도체 장전 데이터를 보조로 사용한다.
     분석 결과는 수동 참고용이며 자동매매 방향에는 영향을 주지 않는다.
@@ -12056,6 +12066,71 @@ def run_vertex_kor_ai_brain(chat_id=None) -> bool:
             if k200_window.get(f"change_{mins}m_pct") is not None
         )
 
+        # 9.25.16: 실시간 전환 시점 확인 모드.
+        # 수동 /ai는 기존 전체 분석을 보내고, signal_alert=True인 경우에는
+        # AI가 Quant/Supertrend의 전환 방향을 확인하고 최소 신뢰도까지 충족할 때만
+        # "매수/매도 시점 감지" 알림을 보낸다. 자동매매 주문은 절대 실행하지 않는다.
+        if signal_alert:
+            requested_direction = str(signal_direction or "").strip().upper()
+            min_conf = float(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_MIN_CONFIDENCE", 0.70) or 0.70
+            )
+            if (
+                requested_direction in ("BULLISH", "BEARISH")
+                and bias == requested_direction
+                and confidence >= min_conf
+            ):
+                now_ts = time.time()
+                last_alert_ts = float(
+                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_LAST_ALERT_TS", 0.0) or 0.0
+                )
+                last_alert_direction = str(
+                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_LAST_ALERT_DIRECTION", "") or ""
+                ).upper()
+                cooldown = float(
+                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CHECK_COOLDOWN_SEC", 180) or 180
+                )
+                duplicate_alert = (
+                    last_alert_direction == bias
+                    and now_ts - last_alert_ts < cooldown
+                )
+                if not duplicate_alert:
+                    action_emoji = "🟢" if bias == "BULLISH" else "🔴"
+                    action_text = (
+                        "KODEX 200 매수 시점 감지"
+                        if bias == "BULLISH"
+                        else "KODEX 인버스 매수/보유 전환 시점 감지"
+                    )
+                    LIVE_CONFIG["VERTEX_KOR_SIGNAL_LAST_ALERT_TS"] = now_ts
+                    LIVE_CONFIG["VERTEX_KOR_SIGNAL_LAST_ALERT_DIRECTION"] = bias
+                    send_telegram_message(
+                        f"{action_emoji} [KOR 시점 감지] {action_text}\n"
+                        f"• Quant/Supertrend: {bias_ko}\n"
+                        f"• Vertex AI: {bias} | 신뢰도 {confidence * 100:.1f}%\n"
+                        f"• K200 선물: {float(k200f['price']):.2f} "
+                        f"({float(k200f['pct']):+.2f}%, {float(k200f['pt']):+.2f}pt)\n"
+                        + (f"• 최근모멘텀: {window_text}\n" if window_text else "")
+                        + f"• 목표값: {target_text}{target_pct_text}\n"
+                        + f"• 근거: {reason}\n"
+                        "⚠️ 시점 알림만 제공하며 자동매매 주문은 변경하지 않습니다."
+                    )
+                    log_to_file(
+                        f"🟢 [KOR VERTEX TIMING] confirmed={bias} "
+                        f"confidence={confidence:.3f} "
+                        f"trigger={requested_direction}"
+                    )
+            else:
+                log_to_file(
+                    f"ℹ️ [KOR VERTEX TIMING] 미확정 | "
+                    f"trigger={requested_direction} ai={bias} "
+                    f"confidence={confidence:.3f} min={min_conf:.3f}"
+                )
+            try:
+                client.close()
+            except Exception:
+                pass
+            return True
+
         send_telegram_message(
             f"🧠 [VERTEX AI] KOSPI200 향방 분석\n"
             f"• 판단: {emoji} {bias} ({bias_ko})\n"
@@ -12229,7 +12304,7 @@ def handle_telegram_command(text, chat_id):
             "\n"
             "\n"
             "🤖 AI/Gemini\n"
-            "• /ai : 현재 시장 AI 분석 실행 (USA=Vertex AI / KOR=기존 AI)\n"
+            "• /ai : 현재 시장 AI 분석 실행 (USA/KOR=Vertex AI)\n"
             "• /ai usa : 미국 SOXL Vertex AI 향방 분석\n"
             "• /ai kor : 한국시장 AI 분석\n"
             "\n"
@@ -13416,6 +13491,33 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
+
+            # 9.25.16: KOR 방향 전환이 실제로 감지된 순간에만 Vertex로 확인한다.
+            # Vertex는 시점 알림의 확인자이며 자동매매 주문에는 관여하지 않는다.
+            if (
+                mode == "KOR"
+                and real_flip
+                and bool(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_ALERT_ENABLED", True))
+            ):
+                now_vertex_ts = time.time()
+                last_vertex_check_ts = float(
+                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_LAST_CHECK_TS", 0.0) or 0.0
+                )
+                vertex_check_cooldown = float(
+                    LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CHECK_COOLDOWN_SEC", 180) or 180
+                )
+                if now_vertex_ts - last_vertex_check_ts >= vertex_check_cooldown:
+                    LIVE_CONFIG["VERTEX_KOR_SIGNAL_LAST_CHECK_TS"] = now_vertex_ts
+                    try:
+                        run_vertex_kor_ai_brain(
+                            signal_direction=new_signal,
+                            signal_alert=True,
+                        )
+                    except Exception as e:
+                        log_to_file(
+                            f"⚠️ [KOR VERTEX TIMING] 확인 실패: "
+                            f"{type(e).__name__}: {e}"
+                        )
 
             # ==========================================================
             # 9.22.13: QUANT-ONLY 실시간 매매
