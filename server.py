@@ -351,7 +351,7 @@ LIVE_CONFIG = {
     # Google RPD는 프로젝트/모델별로 다르며 자정 Pacific Time에 리셋된다.
     # 실제 무료 한도가 12회인 경우를 대비해 KOR 전체 API 시도를 하루 10회로 제한한다.
     # 무료키 실패 후 유료 fallback도 이 동일한 한도에 포함된다.
-    "GEMINI_KOR_DAILY_MAX_CALLS": 10,
+    "GEMINI_KOR_DAILY_MAX_CALLS": 20,
     "GEMINI_KOR_DAILY_CALLS": 0,
     "GEMINI_KOR_DAILY_QUOTA_DATE_PT": "",
     "GEMINI_KOR_QUOTA_BLOCKED": False,
