@@ -12175,6 +12175,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             target_price = float(target_price)
             if not np.isfinite(target_price) or target_price <= 0:
                 raise ValueError(f"잘못된 target_price={target_price}")
+            target_text = f"{target_price:.2f}"
             if target_current > 0:
                 target_pct_text = (
                     f" ({(target_price / target_current - 1.0) * 100:+.2f}%)"
