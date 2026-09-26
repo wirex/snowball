@@ -8864,7 +8864,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "NORMAL은 방향은 있으나 강도가 보통일 때 사용한다. "
         "WAIT는 방향 근거가 부족하거나 서로 충돌할 때 사용한다. "
         "comment는 핵심 근거를 담은 한글 한 줄이다. "
-        "추가로 target_price를 반드시 반환한다. BULLISH면 SOXL 또는 KODEX 200, BEARISH면 SOXS 또는 KODEX 200선물인버스2X의 목표가격을 반환한다. "
+        "추가로 target_price를 반드시 반환한다. BULLISH면 SOXL 또는 KODEX 200, BEARISH면 SOXS 또는 KODEX 인버스의 목표가격을 반환한다. "
         "목표가격은 해당 인버스/레버리지 종목의 현재가격을 기준으로 한다."
     )
 
@@ -12443,7 +12443,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
            ("• K200 모멘텀: " + momentum_text + "\n") if momentum_text else "",
            float(sem_weighted or 0),
            ("• SOXX: %+.2f%%\n" % soxx_pct) if soxx_pct is not None else "",
-           str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_LABEL") or ("KODEX 200" if direction == "BULLISH" else "KODEX 200선물인버스2X")),
+           str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_LABEL") or ("KODEX 200" if direction == "BULLISH" else "KODEX 인버스")),
            (f"{float(LIVE_CONFIG.get('VERTEX_KOR_SIGNAL_TARGET_PRICE')):.2f}" if LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_PRICE") else "N/A"),
            action_text)
     )
