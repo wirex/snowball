@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.5
+# Version: 9.26.6
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
@@ -5134,6 +5134,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     usa_structure_early_bearish = False
     usa_structure_exit_bearish = False
     usa_structure_exit_reason = ""
+    usa_structure_expanding_conflict = False
     usa_structure_bullish_reversal_block = False
     usa_structure_reversal_reason = ""
 
@@ -5300,10 +5301,18 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     )
     structure_lower_high = bool(usa_structure.get("lower_high", False))
     structure_lower_low = bool(usa_structure.get("lower_low", False))
+    structure_higher_high = bool(usa_structure.get("higher_high", False))
+    structure_expanding_conflict = (
+        structure_higher_high and structure_lower_low
+    )
+    if structure_expanding_conflict:
+        usa_structure_expanding_conflict = True
+        usa_structure_exit_reason = "HH↑ + LL↓ 확장형 구조 → 방향 확정 대기"
     if (
         state == "BULLISH"
         and structure_exit_enabled
         and (structure_lower_high or structure_lower_low)
+        and not structure_expanding_conflict
     ):
         usa_structure_exit_bearish = True
         trigger_parts = []
@@ -5327,6 +5336,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         and usa_structure_bear_score >= max(
             2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2)
         )
+        and not structure_expanding_conflict
     ):
         usa_structure_early_bearish = True
         if late_close_active:
@@ -5478,6 +5488,12 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
             f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}"
         )
+    elif usa_structure_expanding_conflict:
+        reason = (
+            f"⏸️ [USA 시장구조 확장형] HH↑ + LL↓ → 방향 확정 대기 "
+            f"| {usa_structure_exit_reason} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
     elif usa_structure_early_bearish:
         if direction == "BEARISH":
             reason = (
@@ -5529,6 +5545,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         "USA_STRUCTURE_BEAR_SCORE": usa_structure_bear_score,
         "USA_STRUCTURE_EXIT_BEARISH": usa_structure_exit_bearish,
         "USA_STRUCTURE_EXIT_REASON": usa_structure_exit_reason,
+        "USA_STRUCTURE_EXPANDING_CONFLICT": usa_structure_expanding_conflict,
         "USA_STRUCTURE_REASON": usa_structure_reason,
         "REASON": reason,
     }
