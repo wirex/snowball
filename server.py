@@ -8863,7 +8863,9 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "핵심 지표가 충돌하거나 단기 방향이 약해지면 NORMAL 또는 WAIT로 낮춘다. "
         "NORMAL은 방향은 있으나 강도가 보통일 때 사용한다. "
         "WAIT는 방향 근거가 부족하거나 서로 충돌할 때 사용한다. "
-        "comment는 핵심 근거를 담은 한글 한 줄이다."
+        "comment는 핵심 근거를 담은 한글 한 줄이다. "
+        "추가로 target_price를 반드시 반환한다. BULLISH면 SOXL 또는 KODEX 200, BEARISH면 SOXS 또는 KODEX 200선물인버스2X의 목표가격을 반환한다. "
+        "목표가격은 해당 인버스/레버리지 종목의 현재가격을 기준으로 한다."
     )
 
     user_prompt = (
@@ -8871,6 +8873,15 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         f"분석대상={name}\n"
         f"판단시점={detail}\n"
         f"기존통계판단={stat_bias}\n\n"
+        "방향별 목표종목 현재가:\n"
+        + json.dumps(({
+            "SOXL": float(fetch_current_price(USA_LEV, mode="USA") or 0),
+            "SOXS": float(fetch_current_price(USA_INV, mode="USA") or 0),
+        } if market_type == "USA" else {
+            "KODEX 200": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
+            "KODEX 200선물인버스2X": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
+        }), ensure_ascii=False)
+        + "\n\n"
         "아래 데이터는 판단 시점의 최신 시장 데이터다.\n\n"
         "공통 원칙:\n"
         "1) 최신 세션 가격 움직임을 가장 중요하게 본다.\n"
@@ -8977,6 +8988,23 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
                 if not comment:
                     comment = "코멘트 없음"
 
+                target_price = data.get("target_price")
+                try:
+                    target_price = float(target_price)
+                except Exception:
+                    target_price = 0.0
+                target_info = _ai_target_instrument_info(market_type, "BEARISH" if bias == "하락" else "BULLISH")
+                if target_price > 0:
+                    current_target = float(target_info.get("price") or 0)
+                    target_change = ((target_price / current_target - 1.0) * 100.0) if current_target > 0 else 0.0
+                    comment = (f"{comment} | 목표: ({target_info['label']}) {target_price:.2f}"
+                               f" ({target_change:+.2f}%)")[:180]
+                else:
+                    comment = (f"{comment} | 목표: ({target_info['label']}) N/A")[:180]
+
+                LIVE_CONFIG["PREMARKET_AI_TARGET_PRICE"] = target_price if target_price > 0 else None
+                LIVE_CONFIG["PREMARKET_AI_TARGET_TICKER"] = target_info["ticker"]
+                LIVE_CONFIG["PREMARKET_AI_TARGET_LABEL"] = target_info["label"]
                 return bias, comment
 
             except Exception as e:
@@ -11507,6 +11535,25 @@ def _vertex_response_text(response):
         return ""
 
 
+def _ai_target_instrument_info(market, bias):
+    """AI 방향에 따라 실제 목표 매매종목을 결정한다. BEARISH면 인버스 종목을 사용한다."""
+    market = str(market or "").upper().strip()
+    bias = str(bias or "").upper().strip()
+    if market == "USA":
+        ticker = USA_INV if bias == "BEARISH" else USA_LEV
+        label = ticker
+        mode = "USA"
+    else:
+        ticker = KOR_INV[1] if bias == "BEARISH" else KOR_LEV[0]
+        label = "KODEX 200선물인버스2X" if bias == "BEARISH" else "KODEX 200"
+        mode = "KOR"
+    try:
+        price = float(fetch_current_price(ticker, mode=mode) or 0)
+    except Exception:
+        price = 0.0
+    return {"ticker": ticker, "label": label, "price": price, "mode": mode}
+
+
 def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     """
     /ai USA 수동 분석.
@@ -11582,6 +11629,12 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         latest = work.iloc[-1]
         last_close = float(latest["Close"])
         current_price = live_price if live_price > 0 else last_close
+        # 방향별 실제 매매 대상 가격: BULLISH=SOXL, BEARISH=SOXS
+        soxl_current = current_price
+        try:
+            soxs_current = float(fetch_current_price(USA_INV, mode="USA") or 0)
+        except Exception:
+            soxs_current = 0.0
 
         rows = []
         for _, row in model_df.iterrows():
@@ -11626,10 +11679,14 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "keys=bias,confidence,target_price,horizon,reason. "
             "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
             "confidence는 0~1 숫자. "
-            "target_price는 숫자 또는 null. "
+            "target_price는 bias에 맞는 실제 목표 매매종목 가격 숫자 또는 null. "
             "horizon은 1D|3D|5D 중 하나. "
-            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다.\n\n"
-            "현재 기술지표:\n"
+            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
+            "BULLISH이면 목표종목은 SOXL, BEARISH이면 목표종목은 SOXS로 한다. "
+            "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 1~5거래일 목표가격이다.\n\n"
+            "현재 목표종목 가격:\n"
+            + json.dumps({"SOXL": round(soxl_current, 4), "SOXS": round(soxs_current, 4)}, ensure_ascii=False)
+            + "\n\n현재 기술지표:\n"
             + json.dumps(recent_context, ensure_ascii=False)
             + "\n\n최근 30개 일봉:\n"
             + json.dumps(rows, ensure_ascii=False)
@@ -11770,13 +11827,20 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         except Exception:
             target_price = None
 
+        target_info = _ai_target_instrument_info("USA", bias)
+        target_ticker = target_info["ticker"]
+        target_label = target_info["label"]
+        target_current = float(target_info["price"] or 0)
+        # KIS 현재가 조회가 실패하면 모델 입력에 제공한 SOXL/SOXS 현재가를 사용한다.
+        if target_current <= 0:
+            target_current = soxl_current if bias != "BEARISH" else soxs_current
         target_text = (
             f"{target_price:.2f}"
             if target_price is not None
             else "N/A"
         )
-        if target_price is not None and current_price > 0:
-            target_change = (target_price / current_price - 1.0) * 100.0
+        if target_price is not None and target_current > 0:
+            target_change = (target_price / target_current - 1.0) * 100.0
             target_text += f" ({target_change:+.2f}%)"
 
         bias_label = {
@@ -11801,6 +11865,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         LIVE_CONFIG["VERTEX_AI_DIRECTION"] = bias
         LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = confidence
         LIVE_CONFIG["VERTEX_AI_TARGET_PRICE"] = target_price
+        LIVE_CONFIG["VERTEX_AI_TARGET_TICKER"] = target_ticker
+        LIVE_CONFIG["VERTEX_AI_TARGET_LABEL"] = target_label
+        LIVE_CONFIG["VERTEX_AI_TARGET_CURRENT_PRICE"] = target_current
         LIVE_CONFIG["VERTEX_AI_HORIZON"] = horizon
         LIVE_CONFIG["VERTEX_AI_REASON"] = reason
         LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
@@ -11808,8 +11875,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
         msg = (
             f"🧠 [VERTEX AI] {ticker} 향방 분석\n"
-            f"• 판단: {bias_label}\n"
-            f"• 현재가: {current_price:.2f}\n"
+            f"• 판단: {bias_label} → ({target_label})\n"
+            f"• 분석 기준가: {ticker} {current_price:.2f}\n"
+            f"• 목표종목: {target_label}\n"
             f"• 목표가: {target_text}\n"
             f"• 전망기간: {horizon}\n"
             f"• 신뢰도: {confidence_text}\n"
@@ -11982,10 +12050,17 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "keys=bias,confidence,target_price,horizon,reason. "
             "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
             "confidence는 0~1 숫자. "
-            "target_price는 KOSPI200 선물 기준 숫자 또는 null. "
+            "target_price는 bias에 맞는 실제 매매종목 가격 숫자 또는 null. "
             "horizon은 1D|3D 중 하나. "
-            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다.\n\n"
-            "최신 KOR 데이터:\n"
+            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
+            "BULLISH이면 목표종목은 KODEX 200(069500), BEARISH이면 KODEX 200선물인버스2X(114800)로 한다. "
+            "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 1~3거래일 목표가격이다.\n\n"
+            "목표종목 현재가:\n"
+            + json.dumps({
+                "KODEX 200 (069500)": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
+                "KODEX 200선물인버스2X (114800)": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
+            }, ensure_ascii=False)
+            + "\n\n최신 KOR 데이터:\n"
             + json.dumps(context, ensure_ascii=False)
         )
 
@@ -12090,17 +12165,19 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             raise ValueError(f"잘못된 confidence={result['confidence']}")
 
         target_price = result.get("target_price")
+        target_info = _ai_target_instrument_info("KOR", bias)
+        target_ticker = target_info["ticker"]
+        target_label = target_info["label"]
+        target_current = float(target_info["price"] or 0)
         target_text = "없음"
         target_pct_text = ""
         if target_price is not None:
             target_price = float(target_price)
             if not np.isfinite(target_price) or target_price <= 0:
                 raise ValueError(f"잘못된 target_price={target_price}")
-            current_price = float(k200f["price"])
-            target_text = f"{target_price:.2f}"
-            if current_price > 0:
+            if target_current > 0:
                 target_pct_text = (
-                    f" ({(target_price / current_price - 1.0) * 100:+.2f}%)"
+                    f" ({(target_price / target_current - 1.0) * 100:+.2f}%)"
                 )
 
         horizon = str(result["horizon"]).strip().upper()
@@ -12136,6 +12213,9 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = bias
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = confidence
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_PRICE"] = target_price
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_TICKER"] = target_ticker
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_LABEL"] = target_label
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_CURRENT_PRICE"] = target_current
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_HORIZON"] = horizon
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = reason
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = time.time()
@@ -12151,8 +12231,9 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             return True
         send_telegram_message(
             f"🧠 [VERTEX AI] KOSPI200 향방 분석\n"
-            f"• 판단: {emoji} {bias} ({bias_ko})\n"
-            f"• 현재가: {float(k200f['price']):.2f}\n"
+            f"• 판단: {emoji} {bias} ({bias_ko}) → ({target_label})\n"
+            f"• KOSPI200 선물: {float(k200f['price']):.2f}\n"
+            f"• 목표종목: {target_label}\n"
             f"• 목표가: {target_text}{target_pct_text}\n"
             f"• 전망기간: {horizon}\n"
             f"• 신뢰도: {confidence * 100:.1f}%\n"
@@ -12353,6 +12434,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
          "• 반도체 실제지수비중 점수: %+.2f\n"
          "%s"
          "• Vertex: %s | 신뢰도 %.1f%%\n"
+         "• 목표: %s %s\n"
          "• 판단: %s\n"
          "⚠️ 자동주문은 변경하지 않습니다. 이 알림은 시스템의 조건 확인 시점입니다.")
         % (emoji, action_text, direction, float(k200.get("price", 0) or 0),
@@ -12360,7 +12442,9 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
            ("• K200 모멘텀: " + momentum_text + "\n") if momentum_text else "",
            float(sem_weighted or 0),
            ("• SOXX: %+.2f%%\n" % soxx_pct) if soxx_pct is not None else "",
-           vbias, vconf * 100.0, action_text)
+           str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_LABEL") or ("KODEX 200" if direction == "BULLISH" else "KODEX 200선물인버스2X")),
+           (f"{float(LIVE_CONFIG.get('VERTEX_KOR_SIGNAL_TARGET_PRICE')):.2f}" if LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_PRICE") else "N/A"),
+           action_text)
     )
     log_to_file("🟢 [KOR TIMING] CONFIRMED direction=%s vertex=%s confidence=%.3f" % (direction, vbias, vconf))
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = now_ts
