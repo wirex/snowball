@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.4
+# Version: 9.26.5
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
@@ -503,33 +503,35 @@ def get_effective_early_reversal_confirm_count(mode=None):
 
 def _calculate_usa_market_structure(df):
     """
-    9.25.10: USA 시장구조(LH/LL, HH/HL) 보조 판정.
-    - Supertrend가 아직 방향을 바꾸지 않았더라도 최근 고점/저점 구조가
-      Lower High + Lower Low로 전환되면 조기 BEARISH 후보를 시작한다.
-    - BEARISH 상태에서 ST가 BULLISH로 바뀌어도 LH/LL 구조가 유지되면
-      성급한 BULLISH 복귀를 보류한다.
-    - EMA5/EMA13 방향은 구조점수의 1개 보조 항목으로만 사용한다.
-    - 모두 완료된 봉만 사용한다.
+    9.26.5: USA 시장구조(LH/LL, HH/HL) 보조 판정.
+
+    실제 Swing Point를 확정한 뒤 연속된 두 Swing Point를 직접 비교한다.
+      - Swing High 1 -> Swing High 2가 낮아지면 LH (Lower High)
+      - Swing Low 1  -> Swing Low 2가 낮아지면 LL (Lower Low)
+      - Swing High 2가 높아지면 HH (Higher High)
+      - Swing Low 2가 높아지면 HL (Higher Low)
+
+    기존 3봉 구간의 단순 max/min 비교가 아니라,
+    swing_bars 만큼 좌우 봉을 확인하여 실제 봉우리/골짜기를 확정한다.
     """
     try:
         if not bool(LIVE_CONFIG.get("USA_STRUCTURE_FILTER_ENABLED", True)):
             return {
-                "direction": "NEUTRAL",
-                "score": 0,
-                "bull_score": 0,
-                "bear_score": 0,
-                "reason": "OFF",
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0, "reason": "OFF"
             }
 
         work = drop_forming_bar(df.copy()) if df is not None else None
         if work is None or work.empty:
-            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0, "bear_score": 0, "reason": "DATA"}
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
+                    "bear_score": 0, "reason": "DATA"}
 
         close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
         high_col = next((c for c in ("stck_hgpr", "high") if c in work.columns), None)
         low_col = next((c for c in ("stck_lwpr", "low") if c in work.columns), None)
         if not close_col:
-            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0, "bear_score": 0, "reason": "PRICE"}
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
+                    "bear_score": 0, "reason": "PRICE"}
 
         close = pd.to_numeric(work[close_col], errors="coerce")
         high = pd.to_numeric(work[high_col], errors="coerce") if high_col else close
@@ -540,53 +542,73 @@ def _calculate_usa_market_structure(df):
             "low": low,
         }).dropna()
 
-        lookback = max(8, int(LIVE_CONFIG.get("USA_STRUCTURE_LOOKBACK", 20) or 20))
+        lookback = max(12, int(LIVE_CONFIG.get("USA_STRUCTURE_LOOKBACK", 20) or 20))
         swing_bars = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_SWING_BARS", 3) or 3))
         min_swing_pct = abs(float(
             LIVE_CONFIG.get("USA_STRUCTURE_MIN_SWING_PCT", 0.10) or 0.10
         ))
         min_score = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2))
-        if len(valid) < max(lookback, swing_bars * 2 + 2):
+
+        if len(valid) < max(lookback, swing_bars * 2 + 3):
             return {
-                "direction": "NEUTRAL",
-                "score": 0,
-                "bull_score": 0,
-                "bear_score": 0,
-                "reason": f"DATA<{max(lookback, swing_bars * 2 + 2)}",
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0,
+                "reason": f"DATA<{max(lookback, swing_bars * 2 + 3)}"
             }
 
         s = valid.tail(lookback).reset_index(drop=True)
-        recent = s.tail(swing_bars)
-        prior = s.iloc[-(swing_bars * 2):-swing_bars]
-        if len(prior) < swing_bars or len(recent) < swing_bars:
-            return {
-                "direction": "NEUTRAL",
-                "score": 0,
-                "bull_score": 0,
-                "bear_score": 0,
-                "reason": "SWING_DATA",
-            }
 
-        recent_high = float(recent["high"].max())
-        prior_high = float(prior["high"].max())
-        recent_low = float(recent["low"].min())
-        prior_low = float(prior["low"].min())
+        # 마지막 swing_bars 봉은 아직 오른쪽 봉이 부족할 수 있으므로
+        # Swing Point 확정 대상에서 제외한다.
+        last_confirmable = len(s) - swing_bars - 1
+
+        swing_highs = []
+        swing_lows = []
+
+        for i in range(swing_bars, last_confirmable + 1):
+            h = float(s["high"].iloc[i])
+            l = float(s["low"].iloc[i])
+
+            left_high = s["high"].iloc[i - swing_bars:i]
+            right_high = s["high"].iloc[i + 1:i + swing_bars + 1]
+            left_low = s["low"].iloc[i - swing_bars:i]
+            right_low = s["low"].iloc[i + 1:i + swing_bars + 1]
+
+            if len(left_high) == swing_bars and len(right_high) == swing_bars:
+                if h >= float(left_high.max()) and h >= float(right_high.max()):
+                    swing_highs.append((i, h))
+
+            if len(left_low) == swing_bars and len(right_low) == swing_bars:
+                if l <= float(left_low.min()) and l <= float(right_low.min()):
+                    swing_lows.append((i, l))
+
+        # 연속된 두 Swing High / Swing Low만 비교한다.
+        high_1 = high_2 = None
+        low_1 = low_2 = None
+        high_pair_idx = None
+        low_pair_idx = None
+
+        if len(swing_highs) >= 2:
+            high_pair_idx = (swing_highs[-2][0], swing_highs[-1][0])
+            high_1 = float(swing_highs[-2][1])
+            high_2 = float(swing_highs[-1][1])
+
+        if len(swing_lows) >= 2:
+            low_pair_idx = (swing_lows[-2][0], swing_lows[-1][0])
+            low_1 = float(swing_lows[-2][1])
+            low_2 = float(swing_lows[-1][1])
 
         lower_high = (
-            prior_high > 0
-            and recent_high <= prior_high * (1.0 - min_swing_pct / 100.0)
-        )
-        lower_low = (
-            prior_low > 0
-            and recent_low <= prior_low * (1.0 - min_swing_pct / 100.0)
+            high_1 is not None and high_1 > 0 and high_2 <= high_1 * (1.0 - min_swing_pct / 100.0)
         )
         higher_high = (
-            prior_high > 0
-            and recent_high >= prior_high * (1.0 + min_swing_pct / 100.0)
+            high_1 is not None and high_1 > 0 and high_2 >= high_1 * (1.0 + min_swing_pct / 100.0)
+        )
+        lower_low = (
+            low_1 is not None and low_1 > 0 and low_2 <= low_1 * (1.0 - min_swing_pct / 100.0)
         )
         higher_low = (
-            prior_low > 0
-            and recent_low >= prior_low * (1.0 + min_swing_pct / 100.0)
+            low_1 is not None and low_1 > 0 and low_2 >= low_1 * (1.0 + min_swing_pct / 100.0)
         )
 
         ema_fast_n = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_EMA_FAST", 5) or 5))
@@ -616,6 +638,11 @@ def _calculate_usa_market_structure(df):
             direction = "NEUTRAL"
             score = max(bull_score, bear_score)
 
+        def _fmt_pair(v1, v2):
+            if v1 is None or v2 is None:
+                return "NA"
+            return f"{v1:.2f}->{v2:.2f}"
+
         return {
             "direction": direction,
             "score": score,
@@ -625,16 +652,19 @@ def _calculate_usa_market_structure(df):
             "higher_low": higher_low,
             "lower_high": lower_high,
             "lower_low": lower_low,
-            "recent_high": recent_high,
-            "prior_high": prior_high,
-            "recent_low": recent_low,
-            "prior_low": prior_low,
+            "recent_high": high_2,
+            "prior_high": high_1,
+            "recent_low": low_2,
+            "prior_low": low_1,
+            "swing_high_pair": high_pair_idx,
+            "swing_low_pair": low_pair_idx,
             "ema_fast": ema_fast_now,
             "ema_slow": ema_slow_now,
             "reason": (
                 f"{direction} {score}/3 | "
                 f"HH={'Y' if higher_high else 'N'} HL={'Y' if higher_low else 'N'} "
-                f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} "
+                f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} | "
+                f"H={_fmt_pair(high_1, high_2)} L={_fmt_pair(low_1, low_2)} | "
                 f"EMA{ema_fast_n}/{ema_slow_n}="
                 f"{'상향' if ema_bull else '하향' if ema_bear else '혼조'}"
             ),
