@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.3
+# Version: 9.26.4
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
@@ -283,6 +283,9 @@ LIVE_CONFIG = {
     "USA_STRUCTURE_SWING_BARS": 3,
     "USA_STRUCTURE_MIN_SWING_PCT": 0.10,
     "USA_STRUCTURE_MIN_SCORE": 2,
+    # 9.26.4: BULLISH 보유 중 LH(낮아진 고점) 또는 LL(낮아진 저점)이 확인되면
+    # 시장구조 보조 필터를 매도 후보로 사용한다. 기존 Supertrend를 대체하지 않는다.
+    "USA_STRUCTURE_EXIT_ON_LH_LL": True,
     "USA_STRUCTURE_EMA_FAST": 5,
     "USA_STRUCTURE_EMA_SLOW": 13,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
@@ -5099,6 +5102,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     # BEARISH 후보를 시작한다. 반대로 BEARISH 상태에서 LH/LL 구조가 유지되면
     # ST의 단기 BULLISH 전환을 성급한 방향복귀로 보지 않는다.
     usa_structure_early_bearish = False
+    usa_structure_exit_bearish = False
+    usa_structure_exit_reason = ""
     usa_structure_bullish_reversal_block = False
     usa_structure_reversal_reason = ""
 
@@ -5254,10 +5259,39 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             )
             raw_direction = state
 
-    # 9.25.10: BULLISH 상태에서 LH/LL 하락구조가 확인되면
-    # 기존 상승추세 보호보다 우선하여 조기 BEARISH 후보를 시작한다.
-    # 마감전에는 기존 3봉/이격/ST기울기 보호를 우선한다.
+    # 9.26.4: BULLISH 상태의 시장구조 매도 보조 필터.
+    # 사용자가 지정한 규칙:
+    #   - 이전 의미 있는 고점보다 다음 고점이 낮아지면(LH) 매도 후보
+    #   - 이전 의미 있는 저점보다 다음 저점이 낮아지면(LL) 매도 후보
+    # LH 또는 LL 하나만 확인되어도 BEARISH 후보를 시작한다.
+    # 단, 실제 주문은 기존 완료봉 확인 절차를 그대로 거친다.
+    structure_exit_enabled = bool(
+        LIVE_CONFIG.get("USA_STRUCTURE_EXIT_ON_LH_LL", True)
+    )
+    structure_lower_high = bool(usa_structure.get("lower_high", False))
+    structure_lower_low = bool(usa_structure.get("lower_low", False))
     if (
+        state == "BULLISH"
+        and structure_exit_enabled
+        and (structure_lower_high or structure_lower_low)
+    ):
+        usa_structure_exit_bearish = True
+        trigger_parts = []
+        if structure_lower_high:
+            trigger_parts.append("LH=낮은 고점")
+        if structure_lower_low:
+            trigger_parts.append("LL=낮은 저점")
+        usa_structure_exit_reason = " + ".join(trigger_parts)
+        usa_structure_early_bearish = True
+        if late_close_active:
+            late_close_block = True
+            late_close_block_reason = (
+                f"시장구조 매도필터({usa_structure_exit_reason}) → 마감전 필터로 보류"
+            )
+            raw_direction = state
+        else:
+            raw_direction = "BEARISH"
+    elif (
         state == "BULLISH"
         and usa_structure_direction == "BEARISH"
         and usa_structure_bear_score >= max(
@@ -5463,6 +5497,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         "USA_STRUCTURE_SCORE": usa_structure_score,
         "USA_STRUCTURE_BULL_SCORE": usa_structure_bull_score,
         "USA_STRUCTURE_BEAR_SCORE": usa_structure_bear_score,
+        "USA_STRUCTURE_EXIT_BEARISH": usa_structure_exit_bearish,
+        "USA_STRUCTURE_EXIT_REASON": usa_structure_exit_reason,
         "USA_STRUCTURE_REASON": usa_structure_reason,
         "REASON": reason,
     }
