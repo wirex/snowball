@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.7
+# Version: 9.26.8
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.7"
+VERSION = "9.26.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -282,12 +282,9 @@ LIVE_CONFIG = {
     "USA_STRUCTURE_LOOKBACK": 20,
     "USA_STRUCTURE_SWING_BARS": 3,
     "USA_STRUCTURE_MIN_SWING_PCT": 0.10,
-    "USA_STRUCTURE_MIN_SCORE": 2,
     # 9.26.4: BULLISH 보유 중 LH(낮아진 고점) 또는 LL(낮아진 저점)이 확인되면
     # 시장구조 보조 필터를 매도 후보로 사용한다. 기존 Supertrend를 대체하지 않는다.
     "USA_STRUCTURE_EXIT_ON_LH_LL": True,
-    "USA_STRUCTURE_EMA_FAST": 5,
-    "USA_STRUCTURE_EMA_SLOW": 13,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
@@ -547,8 +544,6 @@ def _calculate_usa_market_structure(df):
         min_swing_pct = abs(float(
             LIVE_CONFIG.get("USA_STRUCTURE_MIN_SWING_PCT", 0.10) or 0.10
         ))
-        min_score = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2))
-
         if len(valid) < max(lookback, swing_bars * 2 + 3):
             return {
                 "direction": "NEUTRAL", "score": 0,
@@ -611,26 +606,11 @@ def _calculate_usa_market_structure(df):
             low_1 is not None and low_1 > 0 and low_2 >= low_1 * (1.0 + min_swing_pct / 100.0)
         )
 
-        ema_fast_n = max(2, int(LIVE_CONFIG.get("USA_STRUCTURE_EMA_FAST", 5) or 5))
-        ema_slow_n = max(
-            ema_fast_n + 1,
-            int(LIVE_CONFIG.get("USA_STRUCTURE_EMA_SLOW", 13) or 13),
-        )
-        ema_fast = s["close"].ewm(span=ema_fast_n, adjust=False).mean()
-        ema_slow = s["close"].ewm(span=ema_slow_n, adjust=False).mean()
-        ema_fast_now = float(ema_fast.iloc[-1])
-        ema_fast_prev = float(ema_fast.iloc[-2])
-        ema_slow_now = float(ema_slow.iloc[-1])
-
-        ema_bear = ema_fast_now < ema_slow_now and ema_fast_now <= ema_fast_prev
-        ema_bull = ema_fast_now > ema_slow_now and ema_fast_now >= ema_fast_prev
-
         # 9.26.7 구조 판정 규칙
         #   HH + HL = 상승 구조
         #   LH + LL = 하락 구조
         #   HH + LL = 확장형 충돌 → 방향 확정 대기
         #   LH + HL = 구조 혼조 → 방향 확정 대기
-        # EMA는 참고 정보로만 기록하고 구조 방향 결정에는 사용하지 않는다.
         expanding_conflict = bool(higher_high and lower_low)
         contracting_conflict = bool(lower_high and higher_low)
 
@@ -667,15 +647,12 @@ def _calculate_usa_market_structure(df):
             "prior_low": low_1,
             "swing_high_pair": high_pair_idx,
             "swing_low_pair": low_pair_idx,
-            "ema_fast": ema_fast_now,
-            "ema_slow": ema_slow_now,
             "reason": (
                 f"{direction} {score}/2 | "
                 f"HH={'Y' if higher_high else 'N'} HL={'Y' if higher_low else 'N'} "
                 f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} | "
                 f"H={_fmt_pair(high_1, high_2)} L={_fmt_pair(low_1, low_2)} | "
-                f"EMA{ema_fast_n}/{ema_slow_n}="
-                f"{'상향' if ema_bull else '하향' if ema_bear else '혼조'}"
+                "실제 Swing Point 기준"
             ),
         }
     except Exception as e:
@@ -5151,9 +5128,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         state == "BEARISH"
         and raw_direction == "BULLISH"
         and usa_structure_direction == "BEARISH"
-        and usa_structure_bear_score >= max(
-            2, int(LIVE_CONFIG.get("USA_STRUCTURE_MIN_SCORE", 2) or 2)
-        )
+        and structure_bear_confirmed
     ):
         usa_structure_bullish_reversal_block = True
         usa_structure_reversal_reason = (
@@ -5357,7 +5332,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         else:
             raw_direction = "BEARISH"
 
-    # 9.26.7: HH + HL 상승구조가 확정된 경우 BULLISH 상태를 유지한다.
+    # 9.26.8: HH + HL 상승구조가 확정된 경우 BULLISH 상태를 유지한다.
     if (
         state == "BULLISH"
         and structure_bull_confirmed
