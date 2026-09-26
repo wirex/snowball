@@ -8879,7 +8879,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
             "SOXS": float(fetch_current_price(USA_INV, mode="USA") or 0),
         } if market_type == "USA" else {
             "KODEX 200": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
-            "KODEX 200선물인버스2X": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
+            "KODEX 인버스": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
         }), ensure_ascii=False)
         + "\n\n"
         "아래 데이터는 판단 시점의 최신 시장 데이터다.\n\n"
@@ -12053,7 +12053,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "target_price는 bias에 맞는 실제 매매종목 가격 숫자 또는 null. "
             "horizon은 1D|3D 중 하나. "
             "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
-            "BULLISH이면 목표종목은 KODEX 200(069500), BEARISH이면 KODEX 200선물인버스2X(114800)로 한다. "
+            "BULLISH이면 목표종목은 KODEX 200(069500), BEARISH이면 KODEX 인버스(114800)로 한다. "
             "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 1~3거래일 목표가격이다.\n\n"
             "목표종목 현재가:\n"
             + json.dumps({
