@@ -12308,7 +12308,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
            float(sem_weighted or 0),
            ("• SOXX: %+.2f%%\n" % soxx_pct) if soxx_pct is not None else "",
            vbias, vconf * 100.0, action_text)
-    ))
+    )
     log_to_file("🟢 [KOR TIMING] CONFIRMED direction=%s vertex=%s confidence=%.3f" % (direction, vbias, vconf))
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = now_ts
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = direction
