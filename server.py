@@ -239,6 +239,11 @@ LIVE_CONFIG = {
     "KOR_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
     # 9.26.10: BULLISH 상태에서 약한 ST 하락전환으로 즉시 BEARISH로 뒤집히는 것을 방지.
     "KOR_BEARISH_TREND_PROTECT_ENABLED": True,
+    "KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
+    "KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
+    "KOR_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
+    "KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
+    "KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
     "USA_RSI2_FILTER_ENABLED": True,
     "USA_RSI2_FILTER_OVERSOLD": 20.0,
     "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
@@ -5310,11 +5315,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         and curr_trend == -1
         and len(valid) >= 22
     ):
-        p5_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
-        peak_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
-        ma20_break_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
-        p1_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
-        strong_5m_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
+        p5_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
+        peak_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
+        ma20_break_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
+        p1_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
+        strong_5m_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
 
         p5_base = float(valid.iloc[-6])
         move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
