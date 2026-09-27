@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.12
+# Version: 9.28.13
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.12"
+VERSION = "9.28.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -10931,11 +10931,9 @@ def send_premarket_bias(market, stage="OPEN"):
     # ==============================================================
     # 최종 표시
     # ==============================================================
-    final_emoji = (
-        "🟢" if final == "상승"
-        else "🔴" if final == "하락"
-        else "⚪"
-    )
+    # 기준가 대비 위치 색상은 AI 방향과 완전히 분리한다.
+    # +% = 기준가 위 = 🟢 / -% = 기준가 아래 = 🔴
+    # 현재 방향(final)은 AI·통계 종합판단이므로 별도로 표시한다.
 
     stock_block = "\n".join(
         (ln if str(ln).startswith("•") else f"• {ln}")
@@ -10969,10 +10967,15 @@ def send_premarket_bias(market, stage="OPEN"):
         except Exception:
             position_pct = None
 
+    position_emoji = (
+        "🟢" if position_pct is not None and position_pct > 0
+        else "🔴" if position_pct is not None and position_pct < 0
+        else "⚪"
+    )
     position_text = (
-        f"{final_emoji} {position_pct:+.2f}%"
+        f"{position_emoji} {position_pct:+.2f}%"
         if position_pct is not None
-        else f"{final_emoji} 데이터없음"
+        else "⚪ 데이터없음"
     )
     ai_direction_label = (
         "강세 우세" if ai_bias == "상승"
