@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.7
+# Version: 9.28.8
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.7"
+VERSION = "9.28.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8882,11 +8882,15 @@ def _fetch_k200_night_summary(code, ref_dt):
         # KIS 공식 분봉 응답에 전일 종가/전일 대비율이 함께 제공된다.
         prev_close = row_prev_close if row_prev_close > 0 else 0.0
 
-        # 혹시 마지막 봉에 기준가가 비어 있으면 기존 일봉 조회를 fallback으로 사용한다.
+        # 9.28.8:
+        # CM 야간분봉의 futs_prdy_clpr가 비어 있으면 CM 일봉을 재조회하지 않는다.
+        # CM 일봉은 장전/휴장 구간에서 현재 야간값 또는 0을 반환할 수 있다.
+        # 야간세션의 기준가는 해당 세션 시작일의 '주간(F) 정규장 종가'이므로
+        # F 일봉에서 query_date 이하의 가장 최근 정규장 종가를 찾는다.
         if prev_close <= 0:
             daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
             daily_params = {
-                "FID_COND_MRKT_DIV_CODE": "CM",
+                "FID_COND_MRKT_DIV_CODE": "F",
                 "FID_INPUT_ISCD": code,
                 "FID_INPUT_DATE_1": (query_date - timedelta(days=10)).strftime("%Y%m%d"),
                 "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
@@ -8907,6 +8911,11 @@ def _fetch_k200_night_summary(code, ref_dt):
                 prev_close = eligible[-1] if eligible else 0.0
             else:
                 prev_close = _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
+
+            log_to_file(
+                f"🔎 [K200F_PREV_F] code={code} 기준일={query_date.strftime('%Y-%m-%d')} "
+                f"정규장 기준가={prev_close:.2f}"
+            )
 
         pt = night_close - prev_close if prev_close > 0 else 0.0
         # 기준가가 있으면 항상 직접 계산해 API의 0/누락값을 보정한다.
