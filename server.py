@@ -8884,7 +8884,6 @@ def _fetch_k200_night_summary(code, ref_dt):
         pt = night_close - prev_close if prev_close > 0 else 0.0
         # 기준가가 있으면 항상 직접 계산해 API의 0/누락값을 보정한다.
         pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
-        pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
         log_to_file(
             f"🌙 [K200F_CM_LAST] code={code} 야간마감={night_close:.2f} "
             f"기준가={prev_close:.2f} 대비={pt:+.2f}pt ({pct:+.2f}%) "
