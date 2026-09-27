@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.4
+# Version: 9.28.5
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
@@ -8827,12 +8827,22 @@ def _fetch_k200_night_summary(code, ref_dt):
         valid = []
         for row in rows:
             p = _safe_float(row.get("futs_prpr"))
-            if p > 0:
-                valid.append((str(row.get("stck_cntg_hour") or ""), p))
+            if p <= 0:
+                continue
+            row_date = str(row.get("stck_bsop_date") or query_date.strftime("%Y%m%d"))
+            row_time = str(row.get("stck_cntg_hour") or "")
+            # KIS 야간선물 분봉은 응답 순서가 항상 보장된다고 가정하지 않는다.
+            # 영업일자 + 체결시각으로 정렬해 실제 마지막 체결봉을 선택한다.
+            if len(row_time) == 6 and row_time.isdigit():
+                time_key = int(row_time)
+            else:
+                time_key = -1
+            valid.append((row_date, time_key, row_time, p))
         if not valid:
             log_to_file(f"⚠️ [K200F_CM] 직전 야간 1분봉 없음 | code={code} date={query_date}")
             return None
-        last_time, night_close = valid[-1]
+        valid.sort(key=lambda x: (x[0], x[1]))
+        _, _, last_time, night_close = valid[-1]
 
         # 직전 야간 세션의 전일 정산가/비교 기준값은 일봉에서 가져온다.
         daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
