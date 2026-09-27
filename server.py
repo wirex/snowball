@@ -9076,6 +9076,32 @@ def fetch_k200_futures_quote():
             return None
 
         # ----------------------------------------------------------
+        # 9.28.11:
+        # 정규장 개장 직후 KIS futs_prdy_clpr가 잘못된 기준값을
+        # 반환하는 경우가 있어 직전 실제 정규장 종가를 보정한다.
+        # 직전 야간마감값도 리포트 표시용으로 보존한다.
+        # ----------------------------------------------------------
+        regular_prev_override = None
+        night_close_for_report = None
+        if 845 <= hhmm <= 1545:
+            for code in clean_codes:
+                try:
+                    summary = _fetch_k200_night_summary(code, now)
+                    if summary:
+                        candidate_prev = _safe_float(summary.get("prev"))
+                        candidate_night = _safe_float(summary.get("price"))
+                        if candidate_prev > 0:
+                            regular_prev_override = candidate_prev
+                        if candidate_night > 0:
+                            night_close_for_report = candidate_night
+                        if regular_prev_override is not None:
+                            break
+                except Exception as e:
+                    log_to_file(
+                        f"⚠️ [K200F] 정규장 기준가 보정 실패 | code={code} | {e}"
+                    )
+
+        # ----------------------------------------------------------
         # 세션별 조회
         # ----------------------------------------------------------
         for div in market_divs:
@@ -9176,6 +9202,10 @@ def fetch_k200_futures_quote():
                             out1.get("prdy_clpr")
                         )
 
+                    # 9.28.11: 정규장에서는 실제 직전 정규장 종가를 우선한다.
+                    if div == "F" and regular_prev_override and regular_prev_override > 0:
+                        prev = regular_prev_override
+
                     # ------------------------------------------------
                     # API가 pt/pct를 비워주는 경우 직접 계산
                     # ------------------------------------------------
@@ -9220,6 +9250,7 @@ def fetch_k200_futures_quote():
                         "code": code,
                         "session": session,
                         "market_div": div,
+                        "night_close": night_close_for_report,
                     }
 
                 except Exception as e:
@@ -10359,6 +10390,13 @@ def send_premarket_bias(market, stage="OPEN"):
         k200f = fetch_k200_futures_quote()
 
         if k200f:
+            try:
+                LIVE_CONFIG["PREMARKET_K200F_NIGHT_CLOSE"] = float(
+                    k200f.get("night_close") or 0
+                )
+            except Exception:
+                LIVE_CONFIG["PREMARKET_K200F_NIGHT_CLOSE"] = 0.0
+
             extra.append(
                 f"K200{k200f['session']}선물 "
                 f"{k200f['price']:.2f}"
@@ -11166,7 +11204,10 @@ def send_premarket_interval_report(market, snapshot=None):
         elif k200_price is None:
             lines.append(f"🔥 K200 선물: {k200_pct:+.2f}%")
         else:
+            night_close = _safe_float(LIVE_CONFIG.get("PREMARKET_K200F_NIGHT_CLOSE"))
             lines.append(f"🔥 K200 선물: {k200_price:.2f} ({k200_pct:+.2f}%)")
+            if night_close > 0 and abs(night_close - k200_price) > 0.001:
+                lines.append(f"   └ 야간마감: {night_close:.2f}")
 
         if k200_parts:
             lines.append("  └ K200 모멘텀: " + " | ".join(k200_parts))
