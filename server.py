@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.6
+# Version: 9.28.7
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.6"
+VERSION = "9.28.7"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1088,7 +1088,7 @@ KOR_HOLIDAYS = [
     "2026-05-05",  # 어린이날
     "2026-05-25",  # 부처님오신날 대체
     "2026-08-17",  # 광복절 대체
-    "2026-09-24", "2026-09-25", "2026-09-28",  # 추석
+    "2026-09-24", "2026-09-25",  # 추석
     "2026-10-05",  # 개천절 대체
     "2026-10-09",  # 한글날
     "2026-12-25",  # 성탄절
@@ -8787,6 +8787,32 @@ def kospi200_front_fut_codes():
 
     return fallback
 
+def _is_kor_business_date(date_value):
+    """KOR 현물 정규장이 실제 열리는 영업일인지 날짜만으로 판정한다."""
+    if date_value.weekday() >= 5:
+        return False
+    return date_value.strftime("%Y-%m-%d") not in KOR_HOLIDAYS
+
+
+def _previous_k200_night_session_date(ref_date):
+    """현재 장전 기준으로 실제 거래된 가장 최근 K200 야간세션 시작일을 찾는다.
+
+    야간선물은 다음날이 국내 휴장일이면 연휴 전날 밤 거래가 휴장할 수 있다.
+    따라서 단순히 하루를 빼지 않고,
+      1) 세션 시작일이 KOR 정규 거래일이고
+      2) 그 다음날도 KOR 거래일인
+    가장 최근 날짜를 선택한다.
+    예: 2026-09-28 아침 -> 09/22 야간세션(09/22→09/23)을 선택.
+    """
+    candidate = ref_date - timedelta(days=1)
+    for _ in range(15):
+        next_date = candidate + timedelta(days=1)
+        if _is_kor_business_date(candidate) and _is_kor_business_date(next_date):
+            return candidate
+        candidate -= timedelta(days=1)
+    return None
+
+
 def _fetch_k200_night_summary(code, ref_dt):
     """장 시작 전 K200 야간선물의 직전 세션 종가/전일 정산가를 조회한다."""
     try:
@@ -8798,18 +8824,19 @@ def _fetch_k200_night_summary(code, ref_dt):
         # 직전 야간세션의 마지막 1분봉
         d = ref_dt.date()
         if ref_dt.hour < 6:
-            # 00:00~05:59는 전 영업일에 시작된 야간세션의
-            # 다음날 구간이다. KIS 차트의 세션 기준일은 야간장 시작일이다.
-            query_date = d - timedelta(days=1)
+            # 00:00~05:59는 현재 날짜가 야간세션 종료일이다.
+            # 이 경우 현재 날짜의 전날이 아니라 실제 야간세션 시작일을 찾는다.
+            query_date = _previous_k200_night_session_date(d + timedelta(days=1))
             query_hour = f"{ref_dt.hour + 24:02d}{ref_dt.minute:02d}00"
         else:
-            # 06:00~08:44는 이미 야간장이 종료된 상태.
-            # 오늘 날짜를 조회하면 당일 06:00 이후 데이터로 잘못 잡힐 수 있으므로
-            # 반드시 직전 영업일의 야간세션(18:00~익일 06:00)을 조회한다.
-            query_date = d - timedelta(days=1)
+            # 06:00~08:44는 직전 야간세션의 종료 이후다.
+            # 연휴 전날 야간거래가 휴장하는 경우가 있으므로
+            # 단순히 d-1이 아니라 실제 마지막 야간세션 시작일을 찾는다.
+            query_date = _previous_k200_night_session_date(d)
             query_hour = "300000"
-        while query_date.weekday() >= 5:
-            query_date -= timedelta(days=1)
+        if query_date is None:
+            log_to_file(f"⚠️ [K200F_CM] 직전 야간세션 날짜 산출 실패 | ref={d}")
+            return None
 
         time_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
         time_params = {
