@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.3
+# Version: 9.28.4
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.3"
+VERSION = "9.28.4"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8787,6 +8787,92 @@ def kospi200_front_fut_codes():
 
     return fallback
 
+def _fetch_k200_night_summary(code, ref_dt):
+    """장 시작 전 K200 야간선물의 직전 세션 종가/전일 정산가를 조회한다."""
+    try:
+        base = CONFIG.get("URL_BASE")
+        headers = build_headers("FHKIF03020200")
+        if not headers:
+            return None
+
+        # 직전 야간세션의 마지막 1분봉
+        d = ref_dt.date()
+        if ref_dt.hour < 6:
+            query_date = d - timedelta(days=1)
+            query_hour = f"{ref_dt.hour + 24:02d}{ref_dt.minute:02d}00"
+        else:
+            query_date = d
+            query_hour = "300000"
+        while query_date.weekday() >= 5:
+            query_date -= timedelta(days=1)
+
+        time_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
+        time_params = {
+            "FID_COND_MRKT_DIV_CODE": "CM",
+            "FID_INPUT_ISCD": code,
+            "FID_HOUR_CLS_CODE": "60",
+            "FID_PW_DATA_INCU_YN": "Y",
+            "FID_FAKE_TICK_INCU_YN": "N",
+            "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
+            "FID_INPUT_HOUR_1": query_hour,
+        }
+        tr = kis_request("GET", time_url, headers=headers, params=time_params, timeout=6)
+        td = tr.json()
+        rows = td.get("output2") or [] if str(td.get("rt_cd", "")) == "0" else []
+        valid = []
+        for row in rows:
+            p = _safe_float(row.get("futs_prpr"))
+            if p > 0:
+                valid.append((str(row.get("stck_cntg_hour") or ""), p))
+        if not valid:
+            log_to_file(f"⚠️ [K200F_CM] 직전 야간 1분봉 없음 | code={code} date={query_date}")
+            return None
+        last_time, night_close = valid[-1]
+
+        # 직전 야간 세션의 전일 정산가/비교 기준값은 일봉에서 가져온다.
+        daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
+        daily_params = {
+            "FID_COND_MRKT_DIV_CODE": "CM",
+            "FID_INPUT_ISCD": code,
+            "FID_INPUT_DATE_1": (query_date - timedelta(days=10)).strftime("%Y%m%d"),
+            "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
+            "FID_PERIOD_DIV_CODE": "D",
+        }
+        dr = kis_request("GET", daily_url, headers=headers, params=daily_params, timeout=6)
+        dd = dr.json()
+        drows = dd.get("output2") or [] if str(dd.get("rt_cd", "")) == "0" else []
+        closes = []
+        for row in drows:
+            p = _safe_float(row.get("futs_prpr"))
+            dt = str(row.get("stck_bsop_date") or "")
+            if p > 0 and dt:
+                closes.append((dt, p))
+        closes.sort(key=lambda x: x[0])
+        if closes:
+            prev_close = closes[-2][1] if len(closes) >= 2 else _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
+        else:
+            prev_close = 0.0
+
+        pt = night_close - prev_close if prev_close > 0 else 0.0
+        pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
+        log_to_file(
+            f"🌙 [K200F_CM_LAST] code={code} 야간마감={night_close:.2f} "
+            f"기준가={prev_close:.2f} 대비={pt:+.2f}pt ({pct:+.2f}%) "
+            f"체결시각={last_time or 'N/A'} 조회일={query_date.strftime('%Y-%m-%d')}"
+        )
+        return {
+            "price": night_close,
+            "prev": prev_close,
+            "pt": pt,
+            "pct": pct,
+            "time": last_time,
+            "date": query_date.strftime("%Y%m%d"),
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [K200F_CM] 야간마감 조회 실패 | {type(e).__name__}: {e}")
+        return None
+
+
 def fetch_k200_futures_quote():
     """
     KOSPI200 선물 현재가 조회.
@@ -8878,6 +8964,29 @@ def fetch_k200_futures_quote():
                 continue
             seen.add(code)
             clean_codes.append(code)
+
+        # ----------------------------------------------------------
+        # 9.28.4: 06:00~08:44 장 시작 전에는 inquire-price(CM)가
+        # 과거 정규장 종가를 현재가처럼 반환하는 사례가 있어 사용하지 않는다.
+        # 직전 야간선물 1분봉 + 야간 일봉으로 마지막 야간마감값을 직접 구성한다.
+        # ----------------------------------------------------------
+        if 600 <= hhmm < 845:
+            for code in clean_codes:
+                summary = _fetch_k200_night_summary(code, now)
+                if summary:
+                    return {
+                        "price": summary["price"],
+                        "prev": summary["prev"],
+                        "pt": summary["pt"],
+                        "pct": summary["pct"],
+                        "code": code,
+                        "session": "야간마감",
+                        "market_div": "CM",
+                        "quote_time": summary["time"],
+                        "quote_date": summary["date"],
+                    }
+            log_to_file("⚠️ [K200F] 장 시작 전 야간마감 데이터 조회 실패")
+            return None
 
         # ----------------------------------------------------------
         # 세션별 조회
