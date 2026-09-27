@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.8
+# Version: 9.28.9
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.8"
+VERSION = "9.28.9"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8882,40 +8882,62 @@ def _fetch_k200_night_summary(code, ref_dt):
         # KIS 공식 분봉 응답에 전일 종가/전일 대비율이 함께 제공된다.
         prev_close = row_prev_close if row_prev_close > 0 else 0.0
 
-        # 9.28.8:
-        # CM 야간분봉의 futs_prdy_clpr가 비어 있으면 CM 일봉을 재조회하지 않는다.
-        # CM 일봉은 장전/휴장 구간에서 현재 야간값 또는 0을 반환할 수 있다.
-        # 야간세션의 기준가는 해당 세션 시작일의 '주간(F) 정규장 종가'이므로
-        # F 일봉에서 query_date 이하의 가장 최근 정규장 종가를 찾는다.
+        # 9.28.9:
+        # F 일봉은 과거 기준일 조회에서 0을 반환하는 경우가 있어 사용하지 않는다.
+        # 해당 야간세션 시작일의 정규장 마지막 F 분봉을 조회해 기준가를 얻는다.
         if prev_close <= 0:
-            daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
-            daily_params = {
+            day_time_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-time-fuopchartprice"
+            day_time_params = {
                 "FID_COND_MRKT_DIV_CODE": "F",
                 "FID_INPUT_ISCD": code,
-                "FID_INPUT_DATE_1": (query_date - timedelta(days=10)).strftime("%Y%m%d"),
-                "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
-                "FID_PERIOD_DIV_CODE": "D",
+                "FID_HOUR_CLS_CODE": "60",
+                "FID_PW_DATA_INCU_YN": "Y",
+                "FID_FAKE_TICK_INCU_YN": "N",
+                "FID_INPUT_DATE_1": query_date.strftime("%Y%m%d"),
+                "FID_INPUT_HOUR_1": "154500",
             }
-            dr = kis_request("GET", daily_url, headers=headers, params=daily_params, timeout=6)
-            dd = dr.json()
-            drows = dd.get("output2") or [] if str(dd.get("rt_cd", "")) == "0" else []
-            closes = []
-            for row in drows:
-                p = _safe_float(row.get("futs_prpr"))
-                dt = str(row.get("stck_bsop_date") or "")
-                if p > 0 and dt:
-                    closes.append((dt, p))
-            closes.sort(key=lambda x: x[0])
-            if closes:
-                eligible = [p for dt, p in closes if dt <= query_date.strftime("%Y%m%d")]
-                prev_close = eligible[-1] if eligible else 0.0
-            else:
-                prev_close = _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
+            fr = kis_request("GET", day_time_url, headers=headers, params=day_time_params, timeout=6)
+            fd = fr.json()
+            frows = fd.get("output2") or [] if str(fd.get("rt_cd", "")) == "0" else []
 
-            log_to_file(
-                f"🔎 [K200F_PREV_F] code={code} 기준일={query_date.strftime('%Y-%m-%d')} "
-                f"정규장 기준가={prev_close:.2f}"
-            )
+            fvalid = []
+            for row in frows:
+                p = _safe_float(row.get("futs_prpr"))
+                if p <= 0:
+                    continue
+                row_date = str(row.get("stck_bsop_date") or query_date.strftime("%Y%m%d"))
+                row_time = str(row.get("stck_cntg_hour") or "")
+                time_key = int(row_time) if len(row_time) == 6 and row_time.isdigit() else -1
+                fvalid.append((row_date, time_key, row_time, p))
+
+            if fvalid:
+                fvalid.sort(key=lambda x: (x[0], x[1]))
+                _, _, f_last_time, f_last_price = fvalid[-1]
+                prev_close = f_last_price
+                log_to_file(
+                    f"🔎 [K200F_PREV_F] code={code} 기준일={query_date.strftime('%Y-%m-%d')} "
+                    f"정규장 마지막 F분봉={prev_close:.2f} 시각={f_last_time}"
+                )
+            else:
+                # 최후 fallback: F 현재가 API의 전일 종가
+                quote_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-price"
+                quote_params = {
+                    "FID_COND_MRKT_DIV_CODE": "F",
+                    "FID_INPUT_ISCD": code,
+                }
+                qr = kis_request(
+                    "GET",
+                    quote_url,
+                    headers=build_headers("FHMIF10000000"),
+                    params=quote_params,
+                    timeout=6,
+                )
+                qd = qr.json()
+                qout = qd.get("output1") if isinstance(qd.get("output1"), dict) else {}
+                prev_close = _safe_float(qout.get("futs_prdy_clpr"))
+                log_to_file(
+                    f"🔎 [K200F_PREV_F_FALLBACK] code={code} 기준가={prev_close:.2f}"
+                )
 
         pt = night_close - prev_close if prev_close > 0 else 0.0
         # 기준가가 있으면 항상 직접 계산해 API의 0/누락값을 보정한다.
