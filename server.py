@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.14
+# Version: 9.26.15
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.14"
+VERSION = "9.26.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12031,6 +12031,92 @@ def _build_vertex_soxl_features(df):
     return work
 
 
+
+def _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True):
+    """AI 수동분석용 Yahoo OHLCV. 마지막 진행봉은 사용하지 않는다."""
+    try:
+        symbol=str(symbol or "").strip()
+        from urllib.parse import quote as _urlquote
+        url="https://query1.finance.yahoo.com/v8/finance/chart/"+_urlquote(symbol,safe="")
+        res=requests.get(url,params={"interval":interval,"range":range_,"includePrePost":"true" if include_prepost else "false","events":"div,splits"},timeout=10,headers={"User-Agent":"Mozilla/5.0"})
+        if res.status_code!=200:return pd.DataFrame()
+        result_list=(res.json().get("chart") or {}).get("result") or []
+        if not result_list:return pd.DataFrame()
+        data=result_list[0] or {}; timestamps=data.get("timestamp") or []; qlist=(data.get("indicators") or {}).get("quote") or []
+        if not qlist:return pd.DataFrame()
+        q=qlist[0] or {}; rows=[]
+        for i,ts in enumerate(timestamps):
+            row={"Timestamp":pd.to_datetime(int(ts),unit="s",utc=True)}
+            for src,dst in (("open","Open"),("high","High"),("low","Low"),("close","Close"),("volume","Volume")):
+                vals=q.get(src) or []; row[dst]=vals[i] if i<len(vals) else None
+            rows.append(row)
+        df=pd.DataFrame(rows)
+        if df.empty:return df
+        for col in ("Open","High","Low","Close","Volume"):df[col]=pd.to_numeric(df[col],errors="coerce")
+        df=df.dropna(subset=["Timestamp","Close"]).sort_values("Timestamp").reset_index(drop=True)
+        return df.iloc[:-1].reset_index(drop=True) if len(df)>=25 else pd.DataFrame()
+    except Exception as e:
+        log_to_file(f"⚠️ [AI INTRADAY] {symbol} 수집 실패: {type(e).__name__}: {e}")
+        return pd.DataFrame()
+
+
+def _build_ai_intraday_features(symbol,label=None):
+    """5분 완료봉 기준 모멘텀/EMA/RSI/ATR/RVOL 및 실제 HH/HL/LH/LL."""
+    df=_fetch_yahoo_ohlcv_intraday(symbol)
+    if df.empty:return {"symbol":symbol,"label":label or symbol,"data_available":False}
+    close=df["Close"].astype(float);high=df["High"].astype(float);low=df["Low"].astype(float);vol=df["Volume"].fillna(0).astype(float)
+    def chg(n):
+        if len(close)<=n:return None
+        b=float(close.iloc[-1-n]);return (float(close.iloc[-1])/b-1)*100 if b>0 else None
+    ema9=close.ewm(span=9,adjust=False).mean();ema20=close.ewm(span=20,adjust=False).mean()
+    d=close.diff();g=d.where(d>0,0.0).rolling(14).mean();l=(-d.where(d<0,0.0)).rolling(14).mean();rsi=100-100/(1+g/l.replace(0,np.nan))
+    tr=pd.concat([high-low,(high-close.shift(1)).abs(),(low-close.shift(1)).abs()],axis=1).max(axis=1);atr=tr.rolling(14).mean()
+    sh=[];sl=[]
+    for i in range(2,len(df)-2):
+        hi=float(high.iloc[i]);lo=float(low.iloc[i])
+        if hi>=float(high.iloc[i-2:i].max()) and hi>float(high.iloc[i+1:i+3].max()):sh.append(hi)
+        if lo<=float(low.iloc[i-2:i].min()) and lo<float(low.iloc[i+1:i+3].min()):sl.append(lo)
+    hs="INSUFFICIENT" if len(sh)<2 else ("HH" if sh[-1]>sh[-2] else "LH");ls="INSUFFICIENT" if len(sl)<2 else ("HL" if sl[-1]>sl[-2] else "LL")
+    structure="BULLISH" if hs=="HH" and ls=="HL" else "BEARISH" if hs=="LH" and ls=="LL" else "CONFLICT" if hs=="HH" and ls=="LL" else "MIXED" if hs=="LH" and ls=="HL" else "NEUTRAL"
+    avg=float(vol.iloc[-21:-1].mean()) if len(vol)>=21 else 0.0;cur=float(close.iloc[-1]);hi20=float(high.tail(20).max());lo20=float(low.tail(20).min())
+    return {"symbol":symbol,"label":label or symbol,"data_available":True,"bar_interval":"5m_completed","bars_used":int(len(df)),"current":round(cur,4),
+      "change_5m_pct":round(chg(1),4) if chg(1) is not None else None,"change_15m_pct":round(chg(3),4) if chg(3) is not None else None,
+      "change_30m_pct":round(chg(6),4) if chg(6) is not None else None,"change_60m_pct":round(chg(12),4) if chg(12) is not None else None,
+      "ema9":round(float(ema9.iloc[-1]),4),"ema20":round(float(ema20.iloc[-1]),4),
+      "ema20_slope_30m_pct":round((float(ema20.iloc[-1])/float(ema20.iloc[-7])-1)*100,4) if len(ema20)>=7 and float(ema20.iloc[-7])>0 else None,
+      "rsi14":round(float(rsi.iloc[-1]),4) if pd.notna(rsi.iloc[-1]) else None,"atr14":round(float(atr.iloc[-1]),4) if pd.notna(atr.iloc[-1]) else None,
+      "rvol20":round(float(vol.iloc[-1]/avg),4) if avg>0 else None,"recent20_high":round(hi20,4),"recent20_low":round(lo20,4),
+      "distance_to_high_pct":round((cur/hi20-1)*100,4) if hi20>0 else None,"distance_to_low_pct":round((cur/lo20-1)*100,4) if lo20>0 else None,
+      "swing_high_state":hs,"swing_low_state":ls,"structure":structure}
+
+
+def _build_ai_daily_features(symbol,range_="6mo"):
+    """AI용 완료 일봉 기술지표."""
+    df=fetch_yahoo_daily_history(symbol,range_=range_)
+    if df.empty or len(df)<60:return {"symbol":symbol,"data_available":False}
+    w=df.iloc[:-1].copy();c=w["Close"].astype(float);h=w["High"].astype(float);lo=w["Low"].astype(float);v=w["Volume"].fillna(0).astype(float)
+    s20=c.rolling(20).mean();s50=c.rolling(50).mean();e12=c.ewm(span=12,adjust=False).mean();e26=c.ewm(span=26,adjust=False).mean();m=e12-e26;ms=m.ewm(span=9,adjust=False).mean()
+    d=c.diff();g=d.where(d>0,0.0).rolling(14).mean();l=(-d.where(d<0,0.0)).rolling(14).mean();r=100-100/(1+g/l.replace(0,np.nan))
+    return {"symbol":symbol,"data_available":True,"bars_used":int(len(w)),"last_completed_close":round(float(c.iloc[-1]),4),"sma20":round(float(s20.iloc[-1]),4),"sma50":round(float(s50.iloc[-1]),4),
+      "rsi14":round(float(r.iloc[-1]),4) if pd.notna(r.iloc[-1]) else None,"macd":round(float(m.iloc[-1]),6),"macd_signal":round(float(ms.iloc[-1]),6),
+      "daily_return_pct":round(float(c.pct_change().iloc[-1])*100,4),"20d_return_pct":round(float(c.iloc[-1]/c.iloc[-21]-1)*100,4),"60d_return_pct":round(float(c.iloc[-1]/c.iloc[-61]-1)*100,4),
+      "annualized_volatility_pct":round(float(c.pct_change().dropna().std()*np.sqrt(252)*100),4),"20d_high":round(float(h.tail(20).max()),4),"20d_low":round(float(lo.tail(20).min()),4),
+      "rvol20":round(float(v.iloc[-1]/v.iloc[-21:-1].mean()),4) if len(v)>=21 and float(v.iloc[-21:-1].mean())>0 else None}
+
+
+def _build_ai_usa_context():
+    syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC")]
+    d={s:_build_ai_intraday_features(s,l) for s,l in syms}
+    return {"primary_soxl":d["SOXL"],"semiconductor_index":d["SOXX"],"nq_futures":d["NQ=F"],"semiconductor_leaders":[d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")]}
+
+
+def _build_ai_kor_context():
+    intraday=_build_ai_intraday_features("069500.KS","KODEX200");daily=_build_ai_daily_features("069500.KS","6mo")
+    f=fetch_k200_futures_quote();w=_premarket_window_changes("KOR","K200F",(5,15,30,60))
+    return {"kodex200_intraday":intraday,"kodex200_daily":daily,"k200_futures":{"price":round(float(f["price"]),4),"change_pct":round(float(f["pct"]),4),"change_pt":round(float(f["pt"]),4),"session":str(f.get("session") or ""),"recent_change_pct":{k:round(float(v),4) for k,v in w.items() if v is not None}} if f else {"data_available":False}
+
+
+
 def _vertex_json_text(text_value):
     """Vertex 응답 텍스트에서 JSON 객체를 안전하게 추출한다."""
     if isinstance(text_value, dict):
@@ -12169,6 +12255,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"Vertex 입력 데이터 부족: {len(model_df)}개"
             )
 
+        usa_ai_context = _build_ai_usa_context()
+
         live_price = 0.0
         try:
             live_price = float(
@@ -12218,6 +12306,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 ),
                 4,
             ),
+            "multi_timeframe_context": usa_ai_context,
         }
 
         prompt = (
@@ -12241,6 +12330,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             + json.dumps(recent_context, ensure_ascii=False)
             + "\n\n최근 30개 일봉:\n"
             + json.dumps(rows, ensure_ascii=False)
+            + "\n\n완료 5분봉 다중시간축:\n"
+            + json.dumps(usa_ai_context, ensure_ascii=False)
         )
 
         client_kwargs = {
@@ -12509,6 +12600,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "KOR", "K200F", (5, 15, 30, 60)
         )
 
+        kor_ai_context = _build_ai_kor_context()
+
         # 미국 반도체 핵심 종목은 기존 시스템의 실제 지수 비중 TOP10을 사용한다.
         component_data = {}
         for symbol, label in SOXX_TOP10_COMPONENTS:
@@ -12586,13 +12679,16 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 }
                 for key, item in support.items()
             },
+            "technical_structure": kor_ai_context,
         }
 
         prompt = (
             "너는 한국 주식시장 장전 단기 방향 분석 모델이다. "
             "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
-            "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 가장 중요하게 본다. "
+            "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
+            "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
+            "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
             "하이닉스 ADR과 VIXY도 보조지표로 사용한다. "
             "전일 KODEX200 수익률이나 과거 정규장 수익률은 제공되지 않았으므로 추정하지 않는다. "
             "데이터가 충돌하면 KOSPI200 선물의 최신 단기 모멘텀을 우선한다. "
