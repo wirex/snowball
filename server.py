@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.10
+# Version: 9.26.14
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.13"
+VERSION = "9.26.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1060,7 +1060,7 @@ SHEET_LOG_DEDUP_LOCK = threading.Lock()
 SHEET_LOG_INSERT_LOCK = threading.Lock()
 
 # Google Sheets API 429 보호
-SHEET_QUOTA_COOLDOWN_SEC = 65.0
+SHEET_QUOTA_COOLDOWN_SEC = 90.0
 SHEET_QUOTA_BLOCK_UNTIL = 0.0
 SHEET_QUOTA_LAST_LOG_TS = 0.0
 SHEET_QUOTA_LOCK = threading.Lock()
@@ -5065,6 +5065,65 @@ def detect_auto_support_resistance(df: pd.DataFrame, price_col: str = None) -> d
             result[kind + "_touches"] = int(chosen["touches"])
             result[kind + "_type"] = chosen["type"]
 
+        # 9.26.14: AUTO-SR 최종 관계 검증.
+        # 허용오차 안에서 현재가와 겹치는 후보를 그대로 사용하면
+        # support > resistance 같은 역전된 S/R이 만들어질 수 있다.
+        # swap으로 보정하지 않고, 의미가 깨진 레벨만 무효화한다.
+        sr_invalid = False
+        if result["support"] is not None and float(result["support"]) >= cur:
+            log_to_file(
+                f"⚠️ [AUTO-SR] 비정상 지지선 무효화 | cur={cur:.2f} "
+                f"S={float(result['support']):.2f} R={result.get('resistance')}"
+            )
+            result["support"] = None
+            result["support_score"] = 0.0
+            result["support_type"] = "NONE"
+            result["support_touches"] = 0
+            result["support_break"] = False
+            result["support_rebound"] = False
+            sr_invalid = True
+
+        if result["resistance"] is not None and float(result["resistance"]) <= cur:
+            log_to_file(
+                f"⚠️ [AUTO-SR] 비정상 저항선 무효화 | cur={cur:.2f} "
+                f"S={result.get('support')} R={float(result['resistance']):.2f}"
+            )
+            result["resistance"] = None
+            result["resistance_score"] = 0.0
+            result["resistance_type"] = "NONE"
+            result["resistance_touches"] = 0
+            result["resistance_break"] = False
+            result["resistance_reject"] = False
+            sr_invalid = True
+
+        if (
+            result["support"] is not None
+            and result["resistance"] is not None
+            and float(result["support"]) >= float(result["resistance"])
+        ):
+            log_to_file(
+                f"⚠️ [AUTO-SR] S/R 순서 오류 → 양쪽 무효화 | "
+                f"cur={cur:.2f} S={float(result['support']):.2f} "
+                f"R={float(result['resistance']):.2f}"
+            )
+            result["support"] = None
+            result["resistance"] = None
+            result["support_score"] = 0.0
+            result["resistance_score"] = 0.0
+            result["support_type"] = "NONE"
+            result["resistance_type"] = "NONE"
+            result["support_touches"] = 0
+            result["resistance_touches"] = 0
+            result["support_break"] = False
+            result["resistance_break"] = False
+            result["support_rebound"] = False
+            result["resistance_reject"] = False
+            result["auto_sr_state"] = "NONE"
+            sr_invalid = True
+
+        if sr_invalid:
+            result["support_distance_pct"] = None
+            result["resistance_distance_pct"] = None
         if result["support"] is not None:
             result["support_distance_pct"] = ((cur - result["support"]) / cur) * 100.0
         if result["resistance"] is not None:
@@ -14091,8 +14150,8 @@ def data_thread():
         try:
             now_ts = time.time()
 
-            # 구글 시트 동기화 (10초 주기)
-            if now_ts - last_sheet_sync_time > 10:
+            # 구글 시트 동기화 (60초 주기)
+            if now_ts - last_sheet_sync_time > 60:
                 try:
                     sync_sheet_settings()
                     last_sheet_sync_time = now_ts
@@ -14298,12 +14357,16 @@ def data_thread():
             )
             if early_signal in ("EARLY_BULLISH","EARLY_BEARISH"):
                 early_direction=("BULLISH" if early_signal=="EARLY_BULLISH" else "BEARISH")
+                # 9.26.14: EARLY REVERSAL은 선행 후보/진단만 담당한다.
+                # 여기서 new_signal을 덮어쓰면 Supertrend의 완료봉 확인을
+                # 우회하여 동일 봉마다 SIGNAL/주문판단이 반복될 수 있다.
+                # 실제 방향은 Quant/Supertrend의 완료봉 확인 결과를 사용한다.
                 log_to_file(
-                    f"🚀 [EARLY SIGNAL] {mode} {early_signal} "
-                    f"→ Quant={new_signal}에서 {early_direction} 확정"
+                    f"🕯️ [EARLY SIGNAL 후보] {mode} {early_signal} "
+                    f"→ Quant={new_signal} | 후보방향={early_direction} | "
+                    f"추가 완료봉 확인"
                 )
-                new_signal=early_direction
-                reason=early_reason
+                reason = f"{reason} | {early_reason} | EARLY 후보={early_direction} (확정 아님)"
 
             # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
