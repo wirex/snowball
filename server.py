@@ -12113,7 +12113,7 @@ def _build_ai_usa_context():
 def _build_ai_kor_context():
     intraday=_build_ai_intraday_features("069500.KS","KODEX200");daily=_build_ai_daily_features("069500.KS","6mo")
     f=fetch_k200_futures_quote();w=_premarket_window_changes("KOR","K200F",(5,15,30,60))
-    return {"kodex200_intraday":intraday,"kodex200_daily":daily,"k200_futures":{"price":round(float(f["price"]),4),"change_pct":round(float(f["pct"]),4),"change_pt":round(float(f["pt"]),4),"session":str(f.get("session") or ""),"recent_change_pct":{k:round(float(v),4) for k,v in w.items() if v is not None}} if f else {"data_available":False}
+    return {"kodex200_intraday":intraday,"kodex200_daily":daily,"k200_futures":({"price":round(float(f["price"]),4),"change_pct":round(float(f["pct"]),4),"change_pt":round(float(f["pt"]),4),"session":str(f.get("session") or ""),"recent_change_pct":{k:round(float(v),4) for k,v in w.items() if v is not None}} if f else {"data_available":False})}
 
 
 
