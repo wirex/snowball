@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.26.15
+# Version: 9.26.16
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.26.15"
+VERSION = "9.26.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12787,9 +12787,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             )
             return False
 
-        required_fields = (
-            "bias", "confidence", "target_price", "horizon", "reason"
-        )
+        # 9.26.16:
+        # Vertex response_schema에서 target_price는 nullable=True다.
+        # 따라서 NEUTRAL일 때 target_price=null은 정상적인 응답이다.
+        # 기존 코드는 None을 "필수 필드 누락"으로 처리해 /ai KOR을 실패시켰다.
+        required_fields = ("bias", "confidence", "horizon", "reason")
         missing_fields = [
             field for field in required_fields
             if field not in result or result.get(field) in (None, "")
@@ -12807,11 +12809,24 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
             raise ValueError(f"잘못된 bias={bias}")
 
+        # NEUTRAL은 목표 매매종목 자체가 없으므로 target_price=null을 허용한다.
+        # BULLISH/BEARISH인데 target_price가 없으면 모델 출력이 불완전한 것으로 본다.
+        if bias == "NEUTRAL":
+            target_price = None
+        else:
+            if "target_price" not in result or result.get("target_price") in (None, ""):
+                raise ValueError(
+                    f"{bias} 응답에 target_price가 없습니다."
+                )
+
         confidence = float(result["confidence"])
         if not np.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
             raise ValueError(f"잘못된 confidence={result['confidence']}")
 
-        target_price = result.get("target_price")
+        if bias == "NEUTRAL":
+            target_price = None
+        else:
+            target_price = result.get("target_price")
         target_info = _ai_target_instrument_info("KOR", bias)
         target_ticker = target_info["ticker"]
         target_label = target_info["label"]
