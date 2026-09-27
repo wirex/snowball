@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.5
+# Version: 9.28.6
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.5"
+VERSION = "9.28.6"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8837,43 +8837,53 @@ def _fetch_k200_night_summary(code, ref_dt):
                 time_key = int(row_time)
             else:
                 time_key = -1
-            valid.append((row_date, time_key, row_time, p))
+            # KIS 분봉 응답의 futs_prdy_clpr가 해당 야간세션의
+            # 정확한 전일 선물 종가/정산가다. 별도 CM 일봉 조회는
+            # 야간 세션을 현재값으로 반환할 수 있어 기준가가 현재가와
+            # 같아지는 문제가 있으므로 보조 fallback으로만 사용한다.
+            row_prev_close = _safe_float(row.get("futs_prdy_clpr"))
+            row_prev_pct = _safe_float(row.get("futs_prdy_ctrt"))
+            valid.append((row_date, time_key, row_time, p, row_prev_close, row_prev_pct))
         if not valid:
             log_to_file(f"⚠️ [K200F_CM] 직전 야간 1분봉 없음 | code={code} date={query_date}")
             return None
         valid.sort(key=lambda x: (x[0], x[1]))
-        _, _, last_time, night_close = valid[-1]
+        _, _, last_time, night_close, row_prev_close, row_prev_pct = valid[-1]
 
-        # 직전 야간 세션의 전일 정산가/비교 기준값은 일봉에서 가져온다.
-        daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
-        daily_params = {
-            "FID_COND_MRKT_DIV_CODE": "CM",
-            "FID_INPUT_ISCD": code,
-            "FID_INPUT_DATE_1": (query_date - timedelta(days=10)).strftime("%Y%m%d"),
-            "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
-            "FID_PERIOD_DIV_CODE": "D",
-        }
-        dr = kis_request("GET", daily_url, headers=headers, params=daily_params, timeout=6)
-        dd = dr.json()
-        drows = dd.get("output2") or [] if str(dd.get("rt_cd", "")) == "0" else []
-        closes = []
-        for row in drows:
-            p = _safe_float(row.get("futs_prpr"))
-            dt = str(row.get("stck_bsop_date") or "")
-            if p > 0 and dt:
-                closes.append((dt, p))
-        closes.sort(key=lambda x: x[0])
-        if closes:
-            # 야간세션은 query_date의 정규장 종료 후 시작한다.
-            # 따라서 비교 기준가는 query_date 당일의 선물 정산/종가다.
-            # 이전 구현의 closes[-2]는 전 영업일 값을 사용해
-            # 야간선물 변동폭을 잘못 계산할 수 있었다.
-            eligible = [p for dt, p in closes if dt <= query_date.strftime("%Y%m%d")]
-            prev_close = eligible[-1] if eligible else 0.0
-        else:
-            prev_close = _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
+        # 9.28.6:
+        # 마지막 야간 1분봉의 futs_prdy_clpr를 기준가 1순위로 사용한다.
+        # KIS 공식 분봉 응답에 전일 종가/전일 대비율이 함께 제공된다.
+        prev_close = row_prev_close if row_prev_close > 0 else 0.0
+
+        # 혹시 마지막 봉에 기준가가 비어 있으면 기존 일봉 조회를 fallback으로 사용한다.
+        if prev_close <= 0:
+            daily_url = f"{base}/uapi/domestic-futureoption/v1/quotations/inquire-daily-fuopchartprice"
+            daily_params = {
+                "FID_COND_MRKT_DIV_CODE": "CM",
+                "FID_INPUT_ISCD": code,
+                "FID_INPUT_DATE_1": (query_date - timedelta(days=10)).strftime("%Y%m%d"),
+                "FID_INPUT_DATE_2": query_date.strftime("%Y%m%d"),
+                "FID_PERIOD_DIV_CODE": "D",
+            }
+            dr = kis_request("GET", daily_url, headers=headers, params=daily_params, timeout=6)
+            dd = dr.json()
+            drows = dd.get("output2") or [] if str(dd.get("rt_cd", "")) == "0" else []
+            closes = []
+            for row in drows:
+                p = _safe_float(row.get("futs_prpr"))
+                dt = str(row.get("stck_bsop_date") or "")
+                if p > 0 and dt:
+                    closes.append((dt, p))
+            closes.sort(key=lambda x: x[0])
+            if closes:
+                eligible = [p for dt, p in closes if dt <= query_date.strftime("%Y%m%d")]
+                prev_close = eligible[-1] if eligible else 0.0
+            else:
+                prev_close = _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
 
         pt = night_close - prev_close if prev_close > 0 else 0.0
+        # 기준가가 있으면 항상 직접 계산해 API의 0/누락값을 보정한다.
+        pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
         pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
         log_to_file(
             f"🌙 [K200F_CM_LAST] code={code} 야간마감={night_close:.2f} "
