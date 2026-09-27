@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.4"
+VERSION = "9.28.5"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8798,10 +8798,15 @@ def _fetch_k200_night_summary(code, ref_dt):
         # 직전 야간세션의 마지막 1분봉
         d = ref_dt.date()
         if ref_dt.hour < 6:
+            # 00:00~05:59는 전 영업일에 시작된 야간세션의
+            # 다음날 구간이다. KIS 차트의 세션 기준일은 야간장 시작일이다.
             query_date = d - timedelta(days=1)
             query_hour = f"{ref_dt.hour + 24:02d}{ref_dt.minute:02d}00"
         else:
-            query_date = d
+            # 06:00~08:44는 이미 야간장이 종료된 상태.
+            # 오늘 날짜를 조회하면 당일 06:00 이후 데이터로 잘못 잡힐 수 있으므로
+            # 반드시 직전 영업일의 야간세션(18:00~익일 06:00)을 조회한다.
+            query_date = d - timedelta(days=1)
             query_hour = "300000"
         while query_date.weekday() >= 5:
             query_date -= timedelta(days=1)
@@ -8849,9 +8854,14 @@ def _fetch_k200_night_summary(code, ref_dt):
                 closes.append((dt, p))
         closes.sort(key=lambda x: x[0])
         if closes:
-            prev_close = closes[-2][1] if len(closes) >= 2 else _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
+            # 야간세션은 query_date의 정규장 종료 후 시작한다.
+            # 따라서 비교 기준가는 query_date 당일의 선물 정산/종가다.
+            # 이전 구현의 closes[-2]는 전 영업일 값을 사용해
+            # 야간선물 변동폭을 잘못 계산할 수 있었다.
+            eligible = [p for dt, p in closes if dt <= query_date.strftime("%Y%m%d")]
+            prev_close = eligible[-1] if eligible else 0.0
         else:
-            prev_close = 0.0
+            prev_close = _safe_float(dd.get("output1", {}).get("futs_prdy_clpr"))
 
         pt = night_close - prev_close if prev_close > 0 else 0.0
         pct = (pt / prev_close * 100.0) if prev_close > 0 else 0.0
@@ -8879,8 +8889,8 @@ def fetch_k200_futures_quote():
 
     - 정규장: F  (지수선물)
     - 야간장: CM (야간선물)
-    - 장 시작 전 08:45~09:00: 전일 야간선물 마지막 체결값이
-      API에서 조회되면 그것을 사용.
+    - 장 시작 전 06:00~08:44: 직전 야간선물 마지막 체결값을
+      1분봉에서 직접 구성해 사용.
     - 장 마감 후 15:45~18:00: 야간 개장 전 상태.
 
     KIS 국내선물옵션 현재가 API:
@@ -8966,7 +8976,7 @@ def fetch_k200_futures_quote():
             clean_codes.append(code)
 
         # ----------------------------------------------------------
-        # 9.28.4: 06:00~08:44 장 시작 전에는 inquire-price(CM)가
+        # 9.28.5: 06:00~08:44 장 시작 전에는 inquire-price(CM)가
         # 과거 정규장 종가를 현재가처럼 반환하는 사례가 있어 사용하지 않는다.
         # 직전 야간선물 1분봉 + 야간 일봉으로 마지막 야간마감값을 직접 구성한다.
         # ----------------------------------------------------------
