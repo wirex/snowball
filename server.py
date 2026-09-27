@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.9
+# Version: 9.28.10
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.9"
+VERSION = "9.28.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14134,7 +14134,7 @@ def _get_semiconductor_reversal_context(force_refresh=False):
         try:
             _price, _ref, nq_change, _ts = fetch_yahoo_last_change(
                 "NQ=F",
-                reference_mode="last_rth",
+                reference_mode="futures",
             )
             if nq_change is not None:
                 nq_pct = float(nq_change)
