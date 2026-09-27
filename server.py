@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.1
+# Version: 9.28.3
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.1"
+VERSION = "9.28.3"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12359,7 +12359,6 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                     "required": [
                         "bias",
                         "confidence",
-                        "target_price",
                         "horizon",
                         "reason",
                     ],
@@ -12697,11 +12696,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "keys=bias,confidence,target_price,horizon,reason. "
             "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
             "confidence는 0~1 숫자. "
-            "target_price는 bias에 맞는 실제 매매종목 가격 숫자 또는 null. "
+            "target_price는 bias에 맞는 실제 매매종목 가격 숫자이며, 현재 데이터로 신뢰할 목표가격을 산출하기 어려우면 null. "
             "horizon은 1D|3D 중 하나. "
             "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
             "BULLISH이면 목표종목은 KODEX 200(069500), BEARISH이면 KODEX 인버스(114800)로 한다. "
-            "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 1~3거래일 목표가격이다.\n\n"
+            "target_price는 산출 가능한 경우에만 해당 목표종목의 현재가를 기준으로 한 1~3거래일 목표가격을 제시한다. 산출이 불확실하면 null을 사용한다.\n\n"
             "목표종목 현재가:\n"
             + json.dumps({
                 "KODEX 200 (069500)": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
@@ -12787,10 +12786,9 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             )
             return False
 
-        # 9.26.16:
-        # Vertex response_schema에서 target_price는 nullable=True다.
-        # 따라서 NEUTRAL일 때 target_price=null은 정상적인 응답이다.
-        # 기존 코드는 None을 "필수 필드 누락"으로 처리해 /ai KOR을 실패시켰다.
+        # 9.28.3:
+        # target_price는 분석 보조정보이며 bias와 무관하게 산출 불가능할 수 있다.
+        # schema에서도 nullable=True이고, 모델이 필드를 생략하는 경우까지 허용한다.
         required_fields = ("bias", "confidence", "horizon", "reason")
         missing_fields = [
             field for field in required_fields
@@ -12809,24 +12807,15 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
             raise ValueError(f"잘못된 bias={bias}")
 
-        # NEUTRAL은 목표 매매종목 자체가 없으므로 target_price=null을 허용한다.
-        # BULLISH/BEARISH인데 target_price가 없으면 모델 출력이 불완전한 것으로 본다.
-        if bias == "NEUTRAL":
-            target_price = None
-        else:
-            if "target_price" not in result or result.get("target_price") in (None, ""):
-                raise ValueError(
-                    f"{bias} 응답에 target_price가 없습니다."
-                )
+        # target_price는 선택 항목이다.
+        # BULLISH/BEARISH/NEUTRAL 모두 null 또는 필드 생략을 정상 응답으로 허용한다.
+        target_price = result.get("target_price")
 
         confidence = float(result["confidence"])
         if not np.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
             raise ValueError(f"잘못된 confidence={result['confidence']}")
 
-        if bias == "NEUTRAL":
-            target_price = None
-        else:
-            target_price = result.get("target_price")
+        target_price = result.get("target_price")
         target_info = _ai_target_instrument_info("KOR", bias)
         target_ticker = target_info["ticker"]
         target_label = target_info["label"]
