@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.19
+# Version: 9.29.1
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.19"
+VERSION = "9.29.1"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6505,6 +6505,33 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
             not bool(BUY_DISABLED) or bool(is_manual),
             f"BUY_DISABLED={BUY_DISABLED}",
         )
+
+        # 9.29.1: 당일 Equity 손실한도는 실제 자동매매 직전에만 확인한다.
+        # stop_loss_thread의 주기적 계좌 감시는 제거하고, BUY 주문 시점의
+        # KIS 실제 계좌 평가금액으로 한도를 판단한다.
+        # SELL/청산은 Equity 손실한도 때문에 막지 않는다.
+        if not is_manual and mode in ("KOR", "USA"):
+            try:
+                equity_risk = update_daily_equity_risk(
+                    mode=mode,
+                    force=True,
+                    reason="PRE_TRADE",
+                )
+                equity_shutdown = bool(equity_risk.get("shutdown", False))
+                equity_loss = float(equity_risk.get("loss_pct", 0) or 0)
+                equity_limit = float(equity_risk.get("limit_pct", 0) or 0)
+                check(
+                    "DAILY_EQUITY_LOSS_LIMIT",
+                    not equity_shutdown,
+                    f"loss={equity_loss:.2f}%/{equity_limit:.2f}%",
+                )
+            except Exception as equity_e:
+                check(
+                    "DAILY_EQUITY_LOSS_LIMIT",
+                    False,
+                    f"계좌 Equity 확인 실패: {type(equity_e).__name__}",
+                )
+
         check(
             "TRADING_SHUTDOWN",
             not bool(TRADING_SHUTDOWN_TODAY) or bool(is_manual),
@@ -8110,13 +8137,8 @@ def stop_loss_thread():
                 time.sleep(5)
                 continue
 
-            active_mode=LIVE_CONFIG.get("CURRENT_MODE",CURRENT_MODE)
-            if active_mode in ("KOR","USA"):
-                try:
-                    update_daily_equity_risk(mode=active_mode,force=False,reason="MONITOR")
-                except Exception as e:
-                    log_to_file(f"⚠️ [EQUITY] 주기적 계좌손실 감시 실패: {e}")
-
+            # 9.29.1: 당일 Equity 손실한도는 실제 자동매매 BUY 직전의
+            # Risk Gate에서만 확인한다. 보유 평가액 변동을 15초마다 감시하지 않는다.
             if is_observation_mode():
                 time.sleep(5)
                 continue
