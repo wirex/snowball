@@ -6274,7 +6274,10 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
 
     # KOR: 시초 포함 항상 서로 다른 완료 1분봉 2개 확인.
     # 별도의 5/10분 시간 가드는 사용하지 않는다.
-    # 9.28.17: master_quant_engine()의 현재 시장 변수는 market_mode이다.\n    # AUTO 전환으로 KOR 엔진이 호출될 때 정의되지 않은 mode를 참조하면\n    # NameError로 전체 DATA_THREAD가 중단되므로 market_mode를 사용한다.\n    base_required_count = get_effective_signal_confirm_count(market_mode)
+    # 9.28.17: master_quant_engine()의 현재 시장 변수는 market_mode이다.
+    # AUTO 전환으로 KOR 엔진이 호출될 때 정의되지 않은 mode를 참조하면
+    # NameError로 전체 DATA_THREAD가 중단되므로 market_mode를 사용한다.
+    base_required_count = get_effective_signal_confirm_count(market_mode)
 
     # 조기 하락은 기본 확인 횟수보다 완화하지 않는다.
     # 설정값을 2로 두어 13:10~13:12 같은 급락을 잡되 1봉 오판은 방지한다.
