@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.17
+# Version: 9.28.18
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.17"
+VERSION = "9.28.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1473,10 +1473,15 @@ def send_telegram_message(msg):
         return
 
     url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+    # 9.28.18: Telegram 전송 시에만 구분자 "|"를 줄바꿈으로 표시한다.
+    # 파일/콘솔 로그의 "|"는 그대로 유지하고, Telegram 가독성만 개선한다.
+    telegram_msg = str(msg).replace("|", "\n")
+
     # 기본은 HTML 유지. 단, HTML 문법 오류(400)가 나면 parse_mode 없이 1회 재전송한다.
     # 이렇게 하면 특수문자/가격/로그 문자열 때문에 Telegram이 전체 메시지를 거부해도
     # 알림 자체는 놓치지 않는다.
-    payload = {"chat_id": chat_id, "text": str(msg), "parse_mode": "HTML"}
+    payload = {"chat_id": chat_id, "text": telegram_msg, "parse_mode": "HTML"}
 
     try:
         response = requests.post(url, json=payload, timeout=4)
@@ -1489,7 +1494,7 @@ def send_telegram_message(msg):
             log_to_file(f"⚠️ [TELEGRAM] HTML 발송 실패 400 | {detail}")
 
             # parse_mode 제거 후 재전송: 메시지 자체는 그대로 전달
-            fallback_payload = {"chat_id": chat_id, "text": str(msg)}
+            fallback_payload = {"chat_id": chat_id, "text": telegram_msg}
             fallback = requests.post(url, json=fallback_payload, timeout=4)
             if fallback.ok:
                 log_to_file("✅ [TELEGRAM] HTML 실패 → 일반 텍스트 재전송 성공")
