@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.13
+# Version: 9.28.14
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.13"
+VERSION = "9.28.14"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -3691,7 +3691,17 @@ def fetch_current_price(ticker, mode="KOR"):
         params = {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": ticker_clean}
     else:
         url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/price"
-        excd = "AMS" if ticker_clean in ("SOXL", "SOXS") else "NAS"
+
+        # 9.28.14: KIS 미국주식 주간거래(DAY)는 정규 AMEX 코드(AMS)가 아니라
+        # 주간거래용 AMEX 코드(BAA)를 사용해야 한다.
+        # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
+        # (예: SOXL 151.45)가 /ai usa의 현재가처럼 표시될 수 있었다.
+        # DAY 세션에서는 BAA, 그 외 미국 세션에서는 기존 AMS/NAS를 사용한다.
+        usa_session = get_usa_session()
+        if ticker_clean in ("SOXL", "SOXS"):
+            excd = "BAA" if usa_session == "DAY" else "AMS"
+        else:
+            excd = "NAS"
         params = {"AUTH": "", "EXCD": excd, "SYMB": ticker_clean}
 
     try:
