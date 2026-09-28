@@ -5744,10 +5744,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         p5_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
         peak_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
         ma20_break_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
-        p1_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
+        # 9.29.7: 이제 valid 자체가 완료 5분봉이므로 모든 보호 계산도 5분봉 기준이다.
+        # 기존 1분봉 기준 p1 필터는 제거하고, 실제 5분봉 하락폭만 사용한다.
         strong_5m_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
 
-        p5_base = float(valid.iloc[-6])
+        p5_base = float(valid.iloc[-2])
         move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
 
         peak_lb = min(len(valid), 20)
@@ -5756,10 +5757,9 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
         ma20 = valid.rolling(20).mean()
         ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
-        ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
+        ma20_prev = float(ma20.iloc[-2]) if len(ma20) >= 2 and pd.notna(ma20.iloc[-2]) else ma20_now
         ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
         ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
-        move_1m = change_1bar
 
         strong_fast = move_5m <= -strong_5m_th
         confirmed_break = (
@@ -5770,7 +5770,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         confirmed_peak_break = (
             peak_drop <= -peak_th
             and ma20_break
-            and move_1m <= -p1_th
+            and move_5m <= -p5_th
         )
 
         # 9.25.2: 상승추세 보호의 긴급 해제.
