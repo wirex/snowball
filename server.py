@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.4"
+VERSION = "9.29.5"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5875,6 +5875,12 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         reason = (
             f"⛔ [USA 상승전환 필터] 최근 고점 미회복 → BULLISH 대기 "
             f"| {usa_bullish_reversal_reason} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
+    elif bool(LIVE_CONFIG.get("USA_MIN_FLIP_BLOCKED", False)):
+        reason = (
+            f"⛔ [USA 1봉 전환폭 필터] 방향 유지 | "
+            f"{LIVE_CONFIG.get('USA_MIN_FLIP_BLOCK_REASON', '')} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif usa_sideways:
