@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.5"
+VERSION = "9.29.6"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -306,6 +306,10 @@ LIVE_CONFIG = {
     # LH는 경고/관찰만 하고, 실제 BEARISH 후보는 LH+LL 하락구조가 동시에
     # 확인될 때만 생성한다. 기존 Supertrend 완료봉 확인 절차는 그대로 유지한다.
     "USA_STRUCTURE_EXIT_ON_LH_LL": True,
+    # 9.29.6: USA 방향 전환은 1분 변화폭이 아니라 완료된 5분봉 2개로 확인한다.
+    # LH 단독은 경고만 유지하고, LH+LL / HH+HL 구조가 확인된 뒤 5분봉 2개가
+    # 같은 후보 방향을 유지할 때만 실제 방향 전환을 확정한다.
+    "USA_5M_STRUCTURE_CONFIRM_BARS": 2,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
@@ -316,7 +320,7 @@ LIVE_CONFIG = {
     # 고점대비 약 -1% 이상 + MA20 -0.5% 이하 이탈은 단순 눌림으로 보지 않는다.
     "USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT": 1.00,
     "USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT": 0.50,
-    "SUPER_TREND_MIN_FLIP_USA": 0.40,  # USA: 전환 방향과 같은 쪽 움직임만
+    "SUPER_TREND_MIN_FLIP_USA": 0.00,  # 9.29.6: USA 1봉 전환폭 필터 미사용 (5분봉 확인으로 대체)
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
@@ -572,7 +576,68 @@ def _calculate_usa_market_structure(df):
                 "reason": f"DATA<{max(lookback, swing_bars * 2 + 3)}"
             }
 
-        s = valid.tail(lookback).reset_index(drop=True)
+        # 9.29.6: USA 시장구조는 1분봉이 아니라 완료된 5분봉으로 판정한다.
+        # 현재 진행 중인 5분 구간은 구조 판정에서 제외한다.
+        # 시간 컬럼이 없으면 기존 행 순서로 5개씩 묶는 안전한 fallback을 사용한다.
+        five = valid.copy()
+        time_col = next(
+            (c for c in ("datetime", "timestamp", "time", "minute_key", "stck_cntg_hour")
+             if c in work.columns),
+            None,
+        )
+        dt_index = None
+        if time_col:
+            raw_time = work.loc[valid.index, time_col]
+            try:
+                if time_col == "stck_cntg_hour":
+                    txt = raw_time.astype(str).str.replace(r"\\.0$", "", regex=True).str.zfill(6)
+                    dt_index = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
+                elif time_col == "minute_key":
+                    txt = raw_time.astype(str).str.replace(r"\\.0$", "", regex=True)
+                    if txt.str.len().max() >= 12:
+                        dt_index = pd.to_datetime(txt, format="%Y%m%d%H%M", errors="coerce")
+                    elif txt.str.len().max() >= 6:
+                        dt_index = pd.to_datetime(txt.str.zfill(6), format="%H%M%S", errors="coerce")
+                else:
+                    dt_index = pd.to_datetime(raw_time, errors="coerce")
+            except Exception:
+                dt_index = None
+
+        if dt_index is not None and pd.Series(dt_index).notna().sum() >= max(10, len(valid) // 2):
+            five = five.copy()
+            five["__dt"] = pd.Series(dt_index, index=five.index)
+            five = five.dropna(subset=["__dt"]).set_index("__dt")
+            five = five.resample("5min", label="right", closed="right").agg({
+                "close": "last",
+                "high": "max",
+                "low": "min",
+            }).dropna(subset=["close", "high", "low"]).reset_index(drop=False)
+            # 마지막 5분 구간이 아직 완성되지 않았으면 제거한다.
+            if len(five):
+                source_last_dt = pd.Timestamp(pd.Series(dt_index).dropna().iloc[-1])
+                if source_last_dt.minute % 5 != 4:
+                    five = five.iloc[:-1].copy()
+        else:
+            # 시간 컬럼을 해석할 수 없는 경우에도 5개 완료 1분봉 단위로 묶어
+            # 최소한 5분 단위 구조를 유지한다.
+            n = len(five) // 5
+            if n >= 1:
+                five = five.iloc[-(n * 5):].copy()
+                five["__grp"] = np.arange(len(five)) // 5
+                five = five.groupby("__grp", sort=True).agg({
+                    "close": "last",
+                    "high": "max",
+                    "low": "min",
+                }).reset_index(drop=True)
+
+        if len(five) < max(lookback, swing_bars * 2 + 3):
+            return {
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0,
+                "reason": f"5M_DATA<{max(lookback, swing_bars * 2 + 3)}"
+            }
+
+        s = five.tail(lookback).reset_index(drop=True)
 
         # 마지막 swing_bars 봉은 아직 오른쪽 봉이 부족할 수 있으므로
         # Swing Point 확정 대상에서 제외한다.
@@ -5772,54 +5837,46 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
 
-    # 9.29.4: USA Supertrend 전환 최소 1봉 변동폭을 실제 적용한다.
-    # 설정값 SUPER_TREND_MIN_FLIP_USA(현재 0.40%)보다 작은 움직임으로
-    # BULLISH↔BEARISH 후보를 만들지 않는다.
-    # 특히 ST가 방향만 바뀌고 가격은 거의 움직이지 않는 횡보 구간의
-    # 1~2봉짜리 휩소를 차단한다.
-    if (
-        state in ("BULLISH", "BEARISH")
-        and raw_direction in ("BULLISH", "BEARISH")
-        and raw_direction != state
-    ):
-        min_flip = abs(float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.40) or 0.40))
-        flip_move_ok = (
-            change_1bar >= min_flip
-            if raw_direction == "BULLISH"
-            else change_1bar <= -min_flip
-        )
-        if not flip_move_ok:
-            LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
-            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
-            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
-            raw_direction = state
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = True
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = (
-                f"1봉={change_1bar:+.3f}% | 필요={min_flip:.2f}% | "
-                f"{state} 유지"
-            )
-        else:
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
-    else:
-        LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-        LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+    # 9.29.6: USA는 1분 전환폭 필터를 사용하지 않는다.
+    # 1봉 변화율은 실제 5분봉 구조와 충돌할 수 있으므로 방향 전환 판단에서 제거한다.
+    LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+    LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
 
-    # 9.24.05/9.25.9: USA 세션별 확인횟수를 실제 적용한다.
-    # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
-    confirm_bars = get_effective_signal_confirm_count("USA")
+    # 9.29.6: 방향 전환은 완료된 5분봉 2개에서 확인한다.
+    # PREMARKET/REGULAR 구분 없이 동일하게 적용하여 장중 휩쏘를 줄인다.
+    confirm_bars = max(
+        2,
+        int(LIVE_CONFIG.get("USA_5M_STRUCTURE_CONFIRM_BARS", 2) or 2),
+    )
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
+    # 9.29.6: 후보 카운트도 1분봉이 아니라 완료된 5분봉 기준.
     current_bar_key = None
-    for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
-        if col in work.columns:
-            try:
-                current_bar_key = str(work[col].iloc[-1])
-                break
-            except Exception:
-                pass
+    time_col = next(
+        (c for c in ("datetime", "timestamp", "time", "minute_key", "stck_cntg_hour")
+         if c in work.columns),
+        None,
+    )
+    if time_col:
+        try:
+            raw_last_time = work[time_col].iloc[-1]
+            if time_col == "stck_cntg_hour":
+                txt = str(raw_last_time).replace(".0", "").zfill(6)
+                dt_last = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
+            elif time_col == "minute_key":
+                txt = str(raw_last_time).replace(".0", "")
+                if len(txt) >= 12:
+                    dt_last = pd.to_datetime(txt, format="%Y%m%d%H%M", errors="coerce")
+                else:
+                    dt_last = pd.to_datetime(txt.zfill(6), format="%H%M%S", errors="coerce")
+            else:
+                dt_last = pd.to_datetime(raw_last_time, errors="coerce")
+            if pd.notna(dt_last):
+                current_bar_key = str(pd.Timestamp(dt_last).floor("5min"))
+        except Exception:
+            current_bar_key = None
     if not current_bar_key:
-        current_bar_key = f"{len(work)}"
+        current_bar_key = f"5m:{len(work) // 5}"
 
     candidate = LIVE_CONFIG.get("_USA_ST_CANDIDATE")
     candidate_bar = LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR")
@@ -5877,10 +5934,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| {usa_bullish_reversal_reason} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
-    elif bool(LIVE_CONFIG.get("USA_MIN_FLIP_BLOCKED", False)):
+    elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
         reason = (
-            f"⛔ [USA 1봉 전환폭 필터] 방향 유지 | "
-            f"{LIVE_CONFIG.get('USA_MIN_FLIP_BLOCK_REASON', '')} "
+            f"⏳ [USA 5분봉 전환 확인] 후보={raw_direction} "
+            f"| 확인={candidate_count}/{confirm_bars}개 5분봉 "
+            f"| 구조={usa_structure_direction} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif usa_sideways:
