@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.2"
+VERSION = "9.29.3"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -302,8 +302,9 @@ LIVE_CONFIG = {
     "USA_STRUCTURE_LOOKBACK": 20,
     "USA_STRUCTURE_SWING_BARS": 3,
     "USA_STRUCTURE_MIN_SWING_PCT": 0.10,
-    # 9.26.4: BULLISH 보유 중 LH(낮아진 고점) 또는 LL(낮아진 저점)이 확인되면
-    # 시장구조 보조 필터를 매도 후보로 사용한다. 기존 Supertrend를 대체하지 않는다.
+    # 9.29.3: USA BULLISH 보유 중 LH 하나만으로 방향을 뒤집지 않는다.
+    # LH는 경고/관찰만 하고, 실제 BEARISH 후보는 LH+LL 하락구조가 동시에
+    # 확인될 때만 생성한다. 기존 Supertrend 완료봉 확인 절차는 그대로 유지한다.
     "USA_STRUCTURE_EXIT_ON_LH_LL": True,
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
@@ -5655,12 +5656,12 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             )
             raw_direction = state
 
-    # 9.26.7: BULLISH 상태의 시장구조 매도 보조 필터.
-    #   - LH = 상승구조 훼손 → BEARISH 후보
-    #   - LL 단독 = 매도 전환하지 않음
-    #   - LH + LL = 하락구조 확인 → BEARISH 후보 강화
-    #   - HH + LL = 확장형 충돌 → 방향 확정 대기
-    # 단순 곡선 기울기/EMA 하락만으로 시장구조 매도신호를 만들지 않는다.
+    # 9.29.3: BULLISH 상태의 시장구조 매도 보조 필터.
+    #   - LH 하나만 확인: 상승구조 약화 경고일 뿐, 방향 전환하지 않음
+    #   - LL 단독: 매도 전환하지 않음
+    #   - LH + LL: 하락구조 확인 → BEARISH 후보
+    #   - HH + LL: 확장형 충돌 → 방향 확정 대기
+    # 단순 LH/곡선 기울기/EMA 하락만으로 시장구조 매도신호를 만들지 않는다.
     structure_exit_enabled = bool(
         LIVE_CONFIG.get("USA_STRUCTURE_EXIT_ON_LH_LL", True)
     )
@@ -5670,15 +5671,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     if (
         state == "BULLISH"
         and structure_exit_enabled
-        and structure_lower_high
+        and structure_bear_confirmed
         and not structure_expanding_conflict
     ):
         usa_structure_exit_bearish = True
-        trigger_parts = []
-        if structure_lower_high:
-            trigger_parts.append("LH=낮은 고점")
-        if structure_lower_low:
-            trigger_parts.append("LL=낮은 저점(보조확인)")
+        trigger_parts = ["LH=낮은 고점", "LL=낮아진 저점"]
         usa_structure_exit_reason = " + ".join(trigger_parts)
         usa_structure_early_bearish = True
         if late_close_active:
@@ -5691,17 +5688,14 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             raw_direction = "BEARISH"
     elif (
         state == "BULLISH"
-        and usa_structure_direction == "BEARISH"
-        and structure_bear_confirmed
+        and structure_lower_high
+        and not structure_lower_low
         and not structure_expanding_conflict
     ):
-        usa_structure_early_bearish = True
-        if late_close_active:
-            late_close_block = True
-            late_close_block_reason = "시장구조 조기하락 후보 → 마감전 필터로 보류"
-            raw_direction = state
-        else:
-            raw_direction = "BEARISH"
+        # LH만으로는 방향을 바꾸지 않는다. 관찰 정보만 남긴다.
+        usa_structure_exit_bearish = False
+        usa_structure_exit_reason = "LH만 확인 → 하락구조 미확정, BULLISH 유지"
+        # raw_direction은 기존 Supertrend 판단을 그대로 유지한다.
 
     # 9.26.8: HH + HL 상승구조가 확정된 경우 BULLISH 상태를 유지한다.
     if (
