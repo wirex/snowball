@@ -590,7 +590,7 @@ def _calculate_usa_market_structure(df):
             raw_time = work.loc[valid.index, time_col]
             try:
                 if time_col == "stck_cntg_hour":
-                    txt = raw_time.astype(str).str.replace(r"\\.0$", "", regex=True).str.zfill(6)
+                    txt = raw_time.astype(str).str.replace(".0", "", regex=False).str.zfill(6)
                     dt_index = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
                 elif time_col == "minute_key":
                     txt = raw_time.astype(str).str.replace(r"\\.0$", "", regex=True)
