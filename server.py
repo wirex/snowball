@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.6"
+VERSION = "9.29.7"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -309,7 +309,7 @@ LIVE_CONFIG = {
     # 9.29.6: USA 방향 전환은 1분 변화폭이 아니라 완료된 5분봉 2개로 확인한다.
     # LH 단독은 경고만 유지하고, LH+LL / HH+HL 구조가 확인된 뒤 5분봉 2개가
     # 같은 후보 방향을 유지할 때만 실제 방향 전환을 확정한다.
-    "USA_5M_STRUCTURE_CONFIRM_BARS": 2,
+    "USA_5M_STRUCTURE_CONFIRM_BARS": 2,\n    "USA_SIGNAL_TIMEFRAME": "5M",
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
@@ -320,7 +320,7 @@ LIVE_CONFIG = {
     # 고점대비 약 -1% 이상 + MA20 -0.5% 이하 이탈은 단순 눌림으로 보지 않는다.
     "USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT": 1.00,
     "USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT": 0.50,
-    "SUPER_TREND_MIN_FLIP_USA": 0.00,  # 9.29.6: USA 1봉 전환폭 필터 미사용 (5분봉 확인으로 대체)
+    "SUPER_TREND_MIN_FLIP_USA": 0.00,  # 9.29.7: USA는 5분봉 Supertrend/구조 기준으로 판단
     "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
@@ -5426,6 +5426,86 @@ def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
     return rsi
 
 
+def _resample_usa_to_5m(df: pd.DataFrame) -> pd.DataFrame:
+    """9.29.7: USA 신호엔진용 완료 5분봉 생성.
+
+    원본이 1분봉/분봉이어도 OHLC를 5분 단위로 집계한다.
+    현재 진행 중인 5분봉은 제거하고, 완료된 5분봉만 반환한다.
+    시간 컬럼을 해석할 수 없으면 행 순서 기준 5개씩 묶는다.
+    이미 5분봉인 데이터는 다시 5분으로 합치지 않는다.
+    """
+    if df is None or df.empty:
+        return df
+    work = df.copy()
+    close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+    high_col = next((c for c in ("stck_hgpr", "high") if c in work.columns), None)
+    low_col = next((c for c in ("stck_lwpr", "low") if c in work.columns), None)
+    if not close_col:
+        return work
+
+    time_col = next(
+        (c for c in ("datetime", "timestamp", "time", "minute_key", "stck_cntg_hour") if c in work.columns),
+        None,
+    )
+    if time_col is None:
+        n = len(work) // 5
+        if n < 1:
+            return work.iloc[0:0].copy()
+        w = work.iloc[-n * 5:].copy()
+        w["__grp5"] = np.arange(len(w)) // 5
+        out = w.groupby("__grp5", sort=True).agg({
+            close_col: "last",
+            **({high_col: "max"} if high_col else {}),
+            **({low_col: "min"} if low_col else {}),
+        }).reset_index(drop=True)
+        if high_col and high_col != "high": out = out.rename(columns={high_col: "high"})
+        if low_col and low_col != "low": out = out.rename(columns={low_col: "low"})
+        if close_col != "close": out = out.rename(columns={close_col: "close"})
+        return out
+
+    try:
+        raw = work[time_col]
+        if time_col == "stck_cntg_hour":
+            txt = raw.astype(str).str.replace(".0", "", regex=False).str.zfill(6)
+            dt = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
+        elif time_col == "minute_key":
+            txt = raw.astype(str).str.replace(".0", "", regex=False)
+            if txt.str.len().max() >= 12:
+                dt = pd.to_datetime(txt, format="%Y%m%d%H%M", errors="coerce")
+            else:
+                dt = pd.to_datetime(txt.str.zfill(6), format="%H%M%S", errors="coerce")
+        else:
+            dt = pd.to_datetime(raw, errors="coerce")
+        if pd.Series(dt).notna().sum() < max(10, len(work) // 2):
+            raise ValueError("시간 컬럼 해석 실패")
+
+        w = work.copy()
+        w["__dt5"] = dt
+        w = w.dropna(subset=["__dt5"]).set_index("__dt5").sort_index()
+        # 실제 5분봉이면 재집계하지 않는다. 중간 간격이 4분 이상이면 5분봉으로 간주.
+        diffs = pd.Series(w.index).diff().dropna().dt.total_seconds().div(60)
+        already_5m = bool(len(diffs) and float(diffs.median()) >= 4.0)
+        if already_5m:
+            out = w.reset_index(drop=True)
+            return out
+
+        agg = {close_col: "last"}
+        if high_col: agg[high_col] = "max"
+        if low_col: agg[low_col] = "min"
+        out = w.resample("5min", label="right", closed="right").agg(agg).dropna(subset=[close_col]).reset_index()
+        # 마지막 소스 시각이 5분 경계의 마지막 분(:04/:09/...)이면 해당 5분봉은 완료.
+        # 그 외에는 진행 중이므로 제거한다.
+        last_source = pd.Timestamp(w.index[-1])
+        if last_source.minute % 5 != 4:
+            if len(out): out = out.iloc[:-1].copy()
+        if high_col and high_col != "high": out = out.rename(columns={high_col: "high"})
+        if low_col and low_col != "low": out = out.rename(columns={low_col: "low"})
+        if close_col != "close": out = out.rename(columns={close_col: "close"})
+        return out.reset_index(drop=True)
+    except Exception:
+        return work.iloc[0:0].copy()
+
+
 def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     """
     USA 주 엔진: Supertrend
@@ -5435,7 +5515,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
       2) 미국 3배 ETF의 큰 변동성을 고려해 KOR과 별도의 period/multiplier를 사용한다.
       3) 데이터에 현재 진행 중인 봉이 있으면 drop_forming_bar()로 제거한 뒤
          마지막 완료봉을 사용한다. 즉 원본 데이터 기준으로는 [-2] 봉을 사용한다.
-      4) Supertrend 방향 전환은 서로 다른 완료봉 2개에서 확인한다.
+      4) Supertrend 방향 전환은 서로 다른 완료 5분봉 2개에서 확인한다.
       5) RSI(2)는 보조엔진이다. 방향을 뒤집지 않고, 현재 ST 방향에 대한
          단기 과매도/과매수 반전의 지지 여부를 표시한다.
     """
@@ -5449,12 +5529,15 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             "REASON": "⚠️ USA Supertrend 데이터 부족",
         }
 
+    # 9.29.7: USA 주 방향 판단은 1분봉이 아니라 완료된 5분봉만 사용한다.
+    # 1분봉은 원본 데이터로만 남고, Supertrend/RSI/횡보필터/시장구조는 5분봉을 사용한다.
     work = drop_forming_bar(df.copy())
+    work = _resample_usa_to_5m(work)
     if work is None or work.empty or len(work) < 5:
         return {
             "MARKET_STATE": "SUPERTREND",
             "TREND_DIRECTION": "NEUTRAL",
-            "REASON": "⚠️ USA Supertrend 완료봉 부족",
+            "REASON": "⚠️ USA Supertrend 완료 5분봉 부족",
         }
 
     price_col = next((c for c in ["stck_prpr", "close"] if c in work.columns), None)
