@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.3"
+VERSION = "9.29.4"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5771,6 +5771,39 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+
+    # 9.29.4: USA Supertrend 전환 최소 1봉 변동폭을 실제 적용한다.
+    # 설정값 SUPER_TREND_MIN_FLIP_USA(현재 0.40%)보다 작은 움직임으로
+    # BULLISH↔BEARISH 후보를 만들지 않는다.
+    # 특히 ST가 방향만 바뀌고 가격은 거의 움직이지 않는 횡보 구간의
+    # 1~2봉짜리 휩소를 차단한다.
+    if (
+        state in ("BULLISH", "BEARISH")
+        and raw_direction in ("BULLISH", "BEARISH")
+        and raw_direction != state
+    ):
+        min_flip = abs(float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.40) or 0.40))
+        flip_move_ok = (
+            change_1bar >= min_flip
+            if raw_direction == "BULLISH"
+            else change_1bar <= -min_flip
+        )
+        if not flip_move_ok:
+            LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
+            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
+            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+            raw_direction = state
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = True
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = (
+                f"1봉={change_1bar:+.3f}% | 필요={min_flip:.2f}% | "
+                f"{state} 유지"
+            )
+        else:
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+    else:
+        LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+        LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
 
     # 9.24.05/9.25.9: USA 세션별 확인횟수를 실제 적용한다.
     # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
