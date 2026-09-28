@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.29.1
+# Version: 9.29.2
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.1"
+VERSION = "9.29.2"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6466,7 +6466,7 @@ def build_trade_intent(
     return intent
 
 
-def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market_close=False):
+def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market_close=False, check_equity=False):
     """주문 직전 중앙 Risk Gate. 상세 차단 사유를 반환한다."""
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
@@ -6506,11 +6506,11 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
             f"BUY_DISABLED={BUY_DISABLED}",
         )
 
-        # 9.29.1: 당일 Equity 손실한도는 실제 자동매매 직전에만 확인한다.
+        # 9.29.2: 당일 Equity 손실한도는 실제 자동매매 직전에만 확인한다.
         # stop_loss_thread의 주기적 계좌 감시는 제거하고, BUY 주문 시점의
         # KIS 실제 계좌 평가금액으로 한도를 판단한다.
         # SELL/청산은 Equity 손실한도 때문에 막지 않는다.
-        if not is_manual and mode in ("KOR", "USA"):
+        if check_equity and not is_manual and mode in ("KOR", "USA"):
             try:
                 equity_risk = update_daily_equity_risk(
                     mode=mode,
@@ -6631,7 +6631,7 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
 def preflight_trade(
     mode, ticker, side, qty=0, signal="NEUTRAL",
     confidence=0, source="AUTO", reason="", is_manual=False, df=None,
-    is_market_close=False
+    is_market_close=False, check_equity=False
 ):
     """주문 전 기본검사 + Risk Gate. 주문 API는 호출하지 않는다."""
     mode = str(mode or "").upper().strip()
@@ -6731,6 +6731,7 @@ def preflight_trade(
             is_manual=is_manual,
             intent=intent,
             is_market_close=is_market_close,
+            check_equity=check_equity,
         )
     else:
         gate = {
@@ -7748,6 +7749,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 is_manual=is_manual,
                 df=None,
                 is_market_close=is_market_close,
+                check_equity=True,
             )
             if not pf.get("allowed", False):
                 log_to_file(
