@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.14
+# Version: 9.28.15
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.14"
+VERSION = "9.28.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1113,12 +1113,27 @@ def is_trading_day(mode="KOR"):
     """현재 모드의 타임존 기준 주말/공휴일 여부 반환"""
     try:
         if mode == "USA":
-            tz = pytz.timezone("America/New_York")
+            ny_tz = pytz.timezone("America/New_York")
+            kst_tz = pytz.timezone("Asia/Seoul")
+            now_ny = datetime.now(ny_tz)
+            now_kst = now_ny.astimezone(kst_tz)
+
+            # 9.28.15: 미국 주간거래(DAY)는 KST 낮 시간에 열리며,
+            # 이때 뉴욕은 전날 밤(예: 월요일 10:00 KST = 일요일 NY)이므로
+            # 뉴욕 날짜의 weekday를 사용하면 월요일 DAY 거래를 "주말"로 오판한다.
+            # DAY 세션은 KST 거래일을 기준으로 판단하고,
+            # PREMARKET/REGULAR/AFTER는 NY 거래일을 기준으로 판단한다.
+            kst_hm = now_kst.strftime("%H%M")
+            day_end = "1700" if bool(now_ny.dst()) else "1800"
+            if now_kst.weekday() < 5 and "1000" <= kst_hm < day_end:
+                now = now_kst
+            else:
+                now = now_ny
             holidays = USA_HOLIDAYS
         else:
             tz = pytz.timezone("Asia/Seoul")
             holidays = KOR_HOLIDAYS
-        now = datetime.now(tz)
+            now = datetime.now(tz)
     except Exception:
         now = datetime.now()
         holidays = USA_HOLIDAYS if mode == "USA" else KOR_HOLIDAYS
