@@ -309,7 +309,8 @@ LIVE_CONFIG = {
     # 9.29.6: USA 방향 전환은 1분 변화폭이 아니라 완료된 5분봉 2개로 확인한다.
     # LH 단독은 경고만 유지하고, LH+LL / HH+HL 구조가 확인된 뒤 5분봉 2개가
     # 같은 후보 방향을 유지할 때만 실제 방향 전환을 확정한다.
-    "USA_5M_STRUCTURE_CONFIRM_BARS": 2,\n    "USA_SIGNAL_TIMEFRAME": "5M",
+    "USA_5M_STRUCTURE_CONFIRM_BARS": 2,
+    "USA_SIGNAL_TIMEFRAME": "5M",
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
