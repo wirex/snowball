@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.18
+# Version: 9.28.19
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.18"
+VERSION = "9.28.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14847,14 +14847,38 @@ def data_thread():
                     else:
                         exec_result_text = "🛑 매매 처리 보류/차단"
 
-                    # 9.24.08: 방향 전환 알림에 실제 매매 대상 ETF 현재가 표시.
-                    # BULLISH → SOXL / BEARISH → SOXS
-                    signal_etf_price, signal_etf = get_signal_etf_price(new_signal)
-                    signal_price_text = (
-                        f"💵 {signal_etf}=" + f"{signal_etf_price:.2f}"
-                        if signal_etf_price is not None
-                        else f"💵 {signal_etf}=조회실패"
-                    )
+                    # 9.28.19: USA 방향 전환 알림에는 SOXL/SOXS 현재가를 모두 표시한다.
+                    # 한쪽 가격만 보면 반대 포지션의 현재 가격을 바로 비교하기 어렵기 때문에
+                    # 두 종목을 동시에 조회해 표시한다.
+                    if mode == "USA":
+                        try:
+                            soxl_price = fetch_current_price("SOXL", mode="USA")
+                            soxs_price = fetch_current_price("SOXS", mode="USA")
+                            soxl_text = (
+                                f"SOXL={float(soxl_price):.2f}"
+                                if soxl_price and float(soxl_price) > 0
+                                else "SOXL=조회실패"
+                            )
+                            soxs_text = (
+                                f"SOXS={float(soxs_price):.2f}"
+                                if soxs_price and float(soxs_price) > 0
+                                else "SOXS=조회실패"
+                            )
+                            signal_price_text = f"💵 {soxl_text} | {soxs_text}"
+                        except Exception as price_e:
+                            log_to_file(
+                                f"⚠️ [SIGNAL PRICE] SOXL/SOXS 동시 조회 실패: "
+                                f"{type(price_e).__name__}: {price_e}"
+                            )
+                            signal_price_text = "💵 SOXL=조회실패 | SOXS=조회실패"
+                    else:
+                        # KOR은 기존처럼 실제 매매 대상 ETF 1개만 표시한다.
+                        signal_etf_price, signal_etf = get_signal_etf_price(new_signal)
+                        signal_price_text = (
+                            f"💵 {signal_etf}=" + f"{signal_etf_price:.2f}"
+                            if signal_etf_price is not None
+                            else f"💵 {signal_etf}=조회실패"
+                        )
 
                     # 9.25.3: 방향 전환 알림에 내부 상태코드를 그대로 노출하지 않고
                     # 각 코드 뒤에 한국어 설명을 붙인다. 계산/판단 로직은 변경하지 않는다.
