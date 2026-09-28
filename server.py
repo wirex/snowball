@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.7"
+VERSION = "9.29.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -222,7 +222,7 @@ LIVE_CONFIG = {
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
     "RESOLVED_ENGINE": "SUPERTREND",
-    "USA_SUPER_TREND_PERIOD": 12,
+    "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     "USA_SUPER_TREND_CONFIRM": 3,          # USA ST 전환 3개 완료봉 확인
     # 9.26.10: KOR RSI2는 방향/주문을 차단하지 않는 진단용 보조지표.
@@ -5550,7 +5550,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     close = pd.to_numeric(work[price_col], errors="coerce")
     valid = close.dropna()
-    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 12) or 12))
+    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 8) or 8))
     multiplier = float(LIVE_CONFIG.get("USA_SUPER_TREND_MULTIPLIER", 3.5) or 3.5)
 
     if len(valid) < period + 2:
