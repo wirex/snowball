@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.28.15
+# Version: 9.28.16
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.28.15"
+VERSION = "9.28.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -4320,8 +4320,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         now = datetime.now(
             ZoneInfo("America/New_York")
         )
+        now_kst = now.astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
 
-        current_date = now.strftime("%Y%m%d")
         current_min_key = now.strftime("%Y%m%d%H%M")
 
         # -----------------------------------------------------
@@ -4330,10 +4332,16 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # PRE   : 04:00 ~ 09:30 NY
         # REG   : 09:30 ~ 16:00 NY
         # AFTER : 16:00 ~ 20:00 NY
-        # DAY   : 그 외 시간
+        # DAY   : KST 10:00 ~ 17:00(서머타임) / 18:00(겨울)
         #
-        # 핵심은 날짜가 바뀌거나 세션이 바뀌면
-        # 이전 세션의 분봉을 새 세션에 이어 붙이지 않는 것.
+        # ★ 9.28.16:
+        # DAY 세션은 한국 낮 시간에 거래되므로 뉴욕에서는 전날 날짜다.
+        # 따라서 DAY의 거래일 키는 NY 날짜가 아니라 KST 날짜를 사용한다.
+        # PRE/REG/AFTER는 NY 날짜를 사용한다.
+        #
+        # 이렇게 해야 월요일 KST 13:00(= 일요일 NY)에
+        # session_date가 20260927로 남아 있는 기존 버퍼를
+        # 20260928로 잘못 판단하여 초기화하는 문제가 발생하지 않는다.
         # -----------------------------------------------------
         current_minutes = (
             now.hour * 60
@@ -4351,6 +4359,14 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
         else:
             current_session = "DAY"
+
+        # 거래일 키는 세션 기준으로 결정한다.
+        # DAY만 KST 날짜, 나머지는 NY 날짜를 사용한다.
+        current_date = (
+            now_kst.strftime("%Y%m%d")
+            if current_session == "DAY"
+            else now.strftime("%Y%m%d")
+        )
 
         buf = USA_PRICE_BUFFER[ticker]
 
