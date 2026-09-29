@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.7"
+VERSION = "9.30.8"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12907,6 +12907,34 @@ def _build_ai_usa_context():
     soxl_vwap = _build_ai_vwap_context("SOXL")
     soxx_vwap = _build_ai_vwap_context("SOXX")
     breadth = _build_ai_semiconductor_breadth()
+    quant_state = _build_ai_quant_context()
+    rsi2 = quant_state.get("USA_RSI2_VALUE")
+    if rsi2 is not None:
+        rsi2 = float(rsi2)
+    if rsi2 is not None and rsi2 >= 95:
+        rsi2_risk = "EXTREME_OVERBOUGHT"
+    elif rsi2 is not None and rsi2 >= 85:
+        rsi2_risk = "OVERBOUGHT"
+    elif rsi2 is not None and rsi2 <= 15:
+        rsi2_risk = "EXTREME_OVERSOLD"
+    elif rsi2 is not None and rsi2 <= 25:
+        rsi2_risk = "OVERSOLD"
+    else:
+        rsi2_risk = "NORMAL"
+    soxl_ts = soxl_momentum.get("last_1m_timestamp")
+    nq_ts = nq_momentum.get("last_1m_timestamp")
+    sync_lag_minutes = None
+    try:
+        if soxl_ts and nq_ts:
+            sync_lag_minutes = round(abs((pd.Timestamp(soxl_ts) - pd.Timestamp(nq_ts)).total_seconds()) / 60.0, 1)
+    except Exception:
+        sync_lag_minutes = None
+    data_sync = {
+        "SOXL_last_1m": soxl_ts,
+        "NQ_last_1m": nq_ts,
+        "SOXL_NQ_lag_minutes": sync_lag_minutes,
+        "warning": "NQ 데이터가 SOXL보다 10분 이상 오래됨" if sync_lag_minutes is not None and sync_lag_minutes >= 10 else "OK",
+    }
 
     return {
         "primary_soxl": d["SOXL"],
@@ -12924,7 +12952,9 @@ def _build_ai_usa_context():
             "SOXX": soxx_vwap,
         },
         "semiconductor_breadth": breadth,
-        "quant_state": _build_ai_quant_context(),
+        "quant_state": quant_state,
+        "rsi2_risk": {"value": rsi2, "state": rsi2_risk},
+        "data_sync": data_sync,
         "short_term_bias": _build_ai_short_term_bias(
             soxl_momentum,
             soxx_momentum,
@@ -13149,6 +13179,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "반대로 SOXL 15M 상승 + VWAP 상회 + SOXX/반도체 breadth 상승이 함께 확인될 때만 "
             "단기 상승 근거를 강하게 인정하라. "
             "QUANT BULLISH는 참고 신호이며 외부 단기 데이터와 충돌하면 충돌 내용을 reason에 명시하라. "
+            "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 보고 추가 상승의 확정 근거로 사용하지 마라. "
+            "RSI2 과매수는 BULLISH를 자동으로 BEARISH로 뒤집는 조건이 아니라 추격매수 위험 요인으로 reason에 반영하라. "
+            "SOXL과 NQ의 마지막 완료봉 시각 차이가 10분 이상이면 NQ 데이터가 오래된 것으로 보고 영향도를 낮춰라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
             "keys=bias,confidence,target_price,horizon,reason. "
@@ -13460,6 +13493,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• NQ 1/5/15M: {usa_ai_context.get('momentum_alignment', {}).get('NQ')}\n"
             f"• VIX 5/15/30M: {usa_ai_context.get('vix', {}).get('change_5m_pct')}% / {usa_ai_context.get('vix', {}).get('change_15m_pct')}% / {usa_ai_context.get('vix', {}).get('change_30m_pct')}%\n"
             f"• SOXL VWAP 이격: {usa_ai_context.get('vwap', {}).get('SOXL', {}).get('distance_to_vwap_pct')}%\n"
+            f"• RSI2 과열: {usa_ai_context.get('rsi2_risk', {}).get('value')} → {usa_ai_context.get('rsi2_risk', {}).get('state')}\n"
+            f"• 데이터 시점: SOXL/NQ 지연 {usa_ai_context.get('data_sync', {}).get('SOXL_NQ_lag_minutes')}분 → {usa_ai_context.get('data_sync', {}).get('warning')}\n"
             f"• QUANT: {usa_ai_context.get('quant_state')}\n"
             f"• 근거: {reason}\n"
             f"• 모델: Vertex AI {cfg['model']}\n"
