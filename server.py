@@ -12662,6 +12662,83 @@ def _build_ai_daily_features(symbol,range_="6mo"):
       "rvol20":round(float(v.iloc[-1]/v.iloc[-21:-1].mean()),4) if len(v)>=21 and float(v.iloc[-21:-1].mean())>0 else None}
 
 
+def _build_ai_momentum_alignment(symbol):
+    """AI용 1M/5M/15M 완료봉 방향."""
+    result = {"symbol": symbol, "data_available": False}
+    try:
+        d1 = _fetch_yahoo_ohlcv_intraday(symbol, interval="1m", range_="1d", include_prepost=True)
+        d5 = _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True)
+        def pct(df, n):
+            if df is None or df.empty:
+                return None
+            close = pd.to_numeric(df["Close"], errors="coerce").dropna()
+            if len(close) <= n:
+                return None
+            return round((float(close.iloc[-1]) / float(close.iloc[-1-n]) - 1.0) * 100.0, 4)
+        result["1m"] = pct(d1, 1)
+        result["5m"] = pct(d5, 1)
+        result["15m"] = pct(d5, 3)
+        for k in ("1m", "5m", "15m"):
+            v = result.get(k)
+            result[f"{k}_direction"] = "BULLISH" if v is not None and v > 0.03 else "BEARISH" if v is not None and v < -0.03 else "NEUTRAL"
+        result["data_available"] = any(result.get(k) is not None for k in ("1m", "5m", "15m"))
+    except Exception:
+        pass
+    return result
+
+
+def _build_ai_vwap_context(symbol):
+    """AI용 당일 5분봉 VWAP."""
+    try:
+        df = _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="1d", include_prepost=True)
+        if df is None or df.empty:
+            return {"symbol": symbol, "data_available": False}
+        typical = (df["High"].astype(float) + df["Low"].astype(float) + df["Close"].astype(float)) / 3.0
+        vol = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0)
+        total = float(vol.sum())
+        vwap = float((typical * vol).sum() / total) if total > 0 else float(df["Close"].iloc[-1])
+        current = float(df["Close"].iloc[-1])
+        return {"symbol": symbol, "data_available": True, "vwap": round(vwap, 4),
+                "distance_to_vwap_pct": round((current / vwap - 1.0) * 100.0, 4) if vwap else None}
+    except Exception:
+        return {"symbol": symbol, "data_available": False}
+
+
+def _build_ai_vix_context():
+    d = _build_ai_intraday_features("^VIX", "VIX")
+    return {"current": d.get("current"), "change_5m_pct": d.get("change_5m_pct"),
+            "change_15m_pct": d.get("change_15m_pct"), "change_30m_pct": d.get("change_30m_pct"),
+            "data_available": bool(d.get("data_available"))}
+
+
+def _build_ai_semiconductor_breadth():
+    """반도체 상위 10개 실제 지수비중 가중 방향."""
+    rows = []
+    w5 = w15 = wsum = 0.0
+    for symbol, _name in SOXX_TOP10_COMPONENTS:
+        feat = _build_ai_intraday_features(symbol, symbol)
+        weight = float(SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.get(symbol, 0.0))
+        if not feat.get("data_available") or weight <= 0:
+            continue
+        c5, c15 = feat.get("change_5m_pct"), feat.get("change_15m_pct")
+        if c5 is not None: w5 += weight * float(c5)
+        if c15 is not None: w15 += weight * float(c15)
+        wsum += weight
+        rows.append({"symbol": symbol, "weight": round(weight, 4), "5m": c5, "15m": c15})
+    return {"data_available": bool(rows), "weight_sum": round(wsum, 4),
+            "weighted_5m_pct": round(w5, 4), "weighted_15m_pct": round(w15, 4),
+            "components": rows}
+
+
+def _build_ai_quant_context():
+    keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
+            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "SUPER_TREND_DIR",
+            "SUPER_TREND_VALUE", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
+            "USA_BEARISH_PROTECT_ACTIVE", "USA_BULLISH_REVERSAL_BLOCKED",
+            "USA_LATE_CLOSE_BLOCKED", "USA_SIDEWAYS_ACTIVE")
+    return {k: LIVE_CONFIG.get(k) for k in keys}
+
+
 def _build_ai_usa_context():
     syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC")]
     d={s:_build_ai_intraday_features(s,l) for s,l in syms}
