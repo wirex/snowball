@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.10"
+VERSION = "9.29.11"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13350,13 +13350,90 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         "reason": {"type": "STRING"},
                     },
                 },
-                max_output_tokens=2048,
+                max_output_tokens=4096,
             ),
         )
         _VERTEX_AI_AVAILABLE = True
 
         raw_text = _vertex_response_text(response)
         result = _vertex_json_text(raw_text)
+
+        # 9.29.11: KOR Vertex 응답이 MAX_TOKENS로 잘리면 짧은 JSON만 재요청한다.
+        if not result:
+            finish_reasons = []
+            try:
+                for candidate in (getattr(response, "candidates", None) or []):
+                    finish_reasons.append(
+                        str(getattr(candidate, "finish_reason", "") or "")
+                    )
+            except Exception:
+                pass
+
+            if any("MAX_TOKENS" in reason.upper() for reason in finish_reasons):
+                retry_prompt = (
+                    "앞선 응답이 토큰 제한으로 잘렸습니다. "
+                    "아래 최신 KOR 데이터만 보고 KOSPI200 방향을 판단하라. "
+                    "반드시 완전한 JSON 하나만 출력하라. 설명문 금지. "
+                    "keys=bias,confidence,target_price,horizon,reason. "
+                    "bias=BULLISH|BEARISH|NEUTRAL, confidence=0~1, "
+                    "target_price는 숫자 또는 null, horizon=1D|3D, "
+                    "reason은 한국어 80자 이내로 짧게 작성하라.\n\n"
+                    "최신 KOR 데이터:\n"
+                    + json.dumps(context, ensure_ascii=False)
+                )
+                try:
+                    retry_response = client.models.generate_content(
+                        model=cfg["model"],
+                        contents=retry_prompt,
+                        config=genai_types.GenerateContentConfig(
+                            temperature=0.0,
+                            candidate_count=1,
+                            response_mime_type="application/json",
+                            response_schema={
+                                "type": "OBJECT",
+                                "required": [
+                                    "bias", "confidence", "target_price",
+                                    "horizon", "reason"
+                                ],
+                                "properties": {
+                                    "bias": {
+                                        "type": "STRING",
+                                        "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
+                                    },
+                                    "confidence": {"type": "NUMBER"},
+                                    "target_price": {
+                                        "type": "NUMBER",
+                                        "nullable": True,
+                                    },
+                                    "horizon": {
+                                        "type": "STRING",
+                                        "enum": ["1D", "3D"],
+                                    },
+                                    "reason": {"type": "STRING"},
+                                },
+                            },
+                            max_output_tokens=1024,
+                        ),
+                    )
+                    retry_raw_text = _vertex_response_text(retry_response)
+                    retry_result = _vertex_json_text(retry_raw_text)
+                    if retry_result:
+                        raw_text = retry_raw_text
+                        result = retry_result
+                        log_to_file(
+                            f"🔄 [VERTEX AI] {ticker} KOR JSON 재요청 성공 "
+                            f"| raw_len={len(retry_raw_text)}"
+                        )
+                    else:
+                        log_to_file(
+                            f"⚠️ [VERTEX AI] {ticker} KOR JSON 재요청 실패 "
+                            f"| raw_len={len(retry_raw_text)}"
+                        )
+                except Exception as retry_error:
+                    log_to_file(
+                        f"⚠️ [VERTEX AI] {ticker} KOR JSON 재요청 예외: "
+                        f"{type(retry_error).__name__}: {retry_error}"
+                    )
 
         if not result:
             finish_reasons = []
