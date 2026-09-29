@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.2"
+VERSION = "9.30.3"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -15447,7 +15447,7 @@ def data_thread():
             # 시스템 로그: 매 루프 파일 기록
             log_to_file(
                 f"🔍 [QUANT] {prev_signal} → {new_signal} | "
-                f"bars={len(df_lev)} | mode={mode} | {reason}"
+                f"bars={len(df_lev)} | mode={mode}\n{reason}"
             )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
