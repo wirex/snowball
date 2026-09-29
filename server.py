@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.3"
+VERSION = "9.30.4"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12873,6 +12873,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "다음 1거래일의 방향을 판단하라. "
             "전망기간은 반드시 1D(다음 거래일)로 고정한다. "
             "최근 가격, SMA20/50, RSI14, MACD, 변동성을 함께 평가하라. "
+            "Snowball QUANT 상태와 1M/5M/15M 단기 방향, SOXX, NQ 선물, VIX, VWAP, "
+            "반도체 상위종목의 실제 지수비중 가중 방향을 함께 평가하라. "
+            "판단 우선순위는 단기 방향 정렬 → SOXX/반도체 breadth → NQ/VIX → "
+            "Snowball QUANT/Supertrend/구조 → VWAP/거래량 → 일봉 지표 순이다. "
+            "일봉과 단기 방향이 충돌하면 그 충돌을 reason에 명시하라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
             "keys=bias,confidence,target_price,horizon,reason. "
