@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.25"
+VERSION = "9.29.26"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -15352,6 +15352,9 @@ def data_thread():
     log_boot_to_sheet()
     last_sheet_sync_time = 0
     state_applied_sessions = {}
+    # 9.29.26: 서버 재시작 후 첫 유효 Quant 방향(BULLISH/BEARISH)을 1회 알림.
+    # 이후 같은 방향 반복 알림은 기존 로직대로 억제한다.
+    startup_signal_sent_sessions = {}
 
     while True:
         try:
@@ -15511,6 +15514,49 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 9.29.26: 서버 재시작 후 현재 방향 1회 상태 알림.
+            # BULLISH / BEARISH 모두 동일하게 적용한다.
+            # 실제 방향 전환(real_flip) 알림과 분리하여,
+            # 재시작 직후 "아무 응답이 없는 것처럼 보이는" 문제를 방지한다.
+            startup_session_key = f"{mode}:{_session_date(mode)}"
+            if (
+                startup_signal_sent_sessions.get(startup_session_key) != True
+                and new_signal in ("BULLISH", "BEARISH")
+            ):
+                try:
+                    session_name = (
+                        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper()
+                        if mode == "USA"
+                        else "REGULAR"
+                    )
+                    if mode == "USA":
+                        startup_target = USA_LEV if new_signal == "BULLISH" else USA_INV
+                    else:
+                        startup_target = KOR_LEV if new_signal == "BULLISH" else KOR_INV
+                    startup_display = (
+                        "BULLISH (상승)" if new_signal == "BULLISH"
+                        else "BEARISH (하락)"
+                    )
+                    startup_msg = (
+                        f"🚀 [SERVER START STATUS] {mode} 현재 방향 1회 알림\n"
+                        f"• 시장: {mode} | 세션: {session_name}\n"
+                        f"• 현재 방향: {startup_display}\n"
+                        f"• 목표: {startup_target}\n"
+                        f"• Quant/Supertrend: 현재 {startup_display}\n"
+                        f"• 서버 재시작 후 현재 상태를 1회 알림합니다.\n"
+                        f"• 이후 같은 방향 반복 알림은 하지 않습니다."
+                    )
+                    send_telegram_message(startup_msg)
+                    log_to_file(
+                        f"🚀 [SERVER START STATUS] {mode} {new_signal} 1회 Telegram 알림 완료"
+                    )
+                    startup_signal_sent_sessions[startup_session_key] = True
+                except Exception as startup_e:
+                    log_to_file(
+                        f"⚠️ [SERVER START STATUS] Telegram 알림 실패: "
+                        f"{type(startup_e).__name__}: {startup_e}"
+                    )
 
             # 시스템 로그: 매 루프 파일 기록
             log_to_file(
