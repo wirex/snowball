@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.11"
+VERSION = "9.30.12"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12007,7 +12007,9 @@ def resolve_session_mode():
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     kst_wd = now_kst.weekday()
     kst_t = now_kst.strftime("%H%M")
-    if kst_wd < 5 and "0850" <= kst_t < "1530":
+    # 9.30.12: CURRENT_MODE/AUTO의 KOR 전환 시작을 KST 08:50 → 07:00으로 변경.
+    # 실제 한국거래소 정규장 개장시간(09:00)은 변경하지 않는다.
+    if kst_wd < 5 and "0700" <= kst_t < "1530":
         return "AUTO", "KOR"
     if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
         return "AUTO", "USA"
