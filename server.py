@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.19"
+VERSION = "9.29.20"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -172,6 +172,11 @@ STATE_LOCK = threading.Lock()
 # 상태 파일 저장은 여러 스레드(data/stop/main)가 동시에 호출할 수 있으므로
 # 공용 .tmp 파일 충돌을 막기 위한 전용 저장 락을 사용한다.
 STATE_SAVE_LOCK = threading.Lock()
+
+# 9.29.20: AUTO-SR 동일 비정상 레벨 반복 로그 억제.
+# SR 계산/무효화 로직은 그대로 유지하고, 같은 상태의 경고만 60초에 1회 기록한다.
+AUTO_SR_INVALID_LOG_TS = {}
+AUTO_SR_INVALID_LOG_COOLDOWN_SEC = 60.0
 
 # 미국 분봉 버퍼
 USA_PRICE_BUFFER = {}
@@ -5207,10 +5212,15 @@ def detect_auto_support_resistance(df: pd.DataFrame, price_col: str = None) -> d
         # swap으로 보정하지 않고, 의미가 깨진 레벨만 무효화한다.
         sr_invalid = False
         if result["support"] is not None and float(result["support"]) >= cur:
-            log_to_file(
-                f"⚠️ [AUTO-SR] 비정상 지지선 무효화 | cur={cur:.2f} "
-                f"S={float(result['support']):.2f} R={result.get('resistance')}"
-            )
+            _auto_sr_log_key = "support_invalid"
+            _auto_sr_log_now = time.time()
+            _auto_sr_log_last = AUTO_SR_INVALID_LOG_TS.get(_auto_sr_log_key, 0.0)
+            if (_auto_sr_log_now - _auto_sr_log_last) >= AUTO_SR_INVALID_LOG_COOLDOWN_SEC:
+                log_to_file(
+                    f"⚠️ [AUTO-SR] 비정상 지지선 무효화 | cur={cur:.2f} "
+                    f"S={float(result['support']):.2f} R={result.get('resistance')}"
+                )
+                AUTO_SR_INVALID_LOG_TS[_auto_sr_log_key] = _auto_sr_log_now
             result["support"] = None
             result["support_score"] = 0.0
             result["support_type"] = "NONE"
@@ -5220,10 +5230,15 @@ def detect_auto_support_resistance(df: pd.DataFrame, price_col: str = None) -> d
             sr_invalid = True
 
         if result["resistance"] is not None and float(result["resistance"]) <= cur:
-            log_to_file(
-                f"⚠️ [AUTO-SR] 비정상 저항선 무효화 | cur={cur:.2f} "
-                f"S={result.get('support')} R={float(result['resistance']):.2f}"
-            )
+            _auto_sr_log_key = "resistance_invalid"
+            _auto_sr_log_now = time.time()
+            _auto_sr_log_last = AUTO_SR_INVALID_LOG_TS.get(_auto_sr_log_key, 0.0)
+            if (_auto_sr_log_now - _auto_sr_log_last) >= AUTO_SR_INVALID_LOG_COOLDOWN_SEC:
+                log_to_file(
+                    f"⚠️ [AUTO-SR] 비정상 저항선 무효화 | cur={cur:.2f} "
+                    f"S={result.get('support')} R={float(result['resistance']):.2f}"
+                )
+                AUTO_SR_INVALID_LOG_TS[_auto_sr_log_key] = _auto_sr_log_now
             result["resistance"] = None
             result["resistance_score"] = 0.0
             result["resistance_type"] = "NONE"
