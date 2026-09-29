@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.22"
+VERSION = "9.29.23"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5960,12 +5960,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
     LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
 
-    # 9.29.6: 방향 전환은 완료된 5분봉 2개에서 확인한다.
-    # PREMARKET/REGULAR 구분 없이 동일하게 적용하여 장중 휩쏘를 줄인다.
-    confirm_bars = max(
-        2,
-        int(LIVE_CONFIG.get("USA_5M_STRUCTURE_CONFIRM_BARS", 2) or 2),
-    )
+    # 9.29.23: USA 방향 전환 확인 횟수는 시장 세션 설정을 단일 기준으로 사용한다.
+    # PREMARKET = USA_PREMARKET_SIGNAL_CONFIRM_COUNT(기본 3)
+    # REGULAR   = USA_REGULAR_SIGNAL_CONFIRM_COUNT(기본 2)
+    # 기존 USA_5M_STRUCTURE_CONFIRM_BARS 별도 설정은 실제 전환 판정에서 사용하지 않는다.
+    confirm_bars = get_effective_signal_confirm_count(market_mode)
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
     # 9.29.6: 후보 카운트도 1분봉이 아니라 완료된 5분봉 기준.
