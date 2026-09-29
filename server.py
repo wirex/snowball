@@ -13184,17 +13184,22 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "다만 RSI2 과매도, NQ 상승, QUANT BULLISH 같은 반대 요인이 있으면 최종 bias를 NEUTRAL로 완화할 수 있으며 그 이유를 명시하라. "
             "SHORT_TERM_BIAS가 BULLISH인 경우에도 같은 원칙으로 반대 요인을 함께 평가하라. "
             "QUANT BULLISH는 참고 신호이며 외부 단기 데이터와 충돌하면 충돌 내용을 reason에 명시하라. "
-            "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 보고 추가 상승의 확정 근거로 사용하지 마라. "
+            "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 분류하라. "
+            "중요: RSI2 과매수만을 이유로 BULLISH 단기 방향을 NEUTRAL로 낮추지 마라. "
+            "RSI2는 방향(Bias)이 아니라 별도의 ENTRY_RISK(진입위험) 판단에 사용한다. "
+            "SOXL 단기 Bias와 QUANT/Supertrend가 BULLISH로 정렬되어 있으면 RSI2가 85/95 이상이어도 방향은 BULLISH로 유지하고 "
+            "ENTRY_RISK만 OVERBOUGHT/EXTREME_OVERBOUGHT로 표시하라. "
             "RSI2 과매수는 BULLISH를 자동으로 BEARISH로 뒤집는 조건이 아니라 추격매수 위험 요인으로 reason에 반영하라. "
             "SOXL과 NQ의 마지막 완료봉 시각 차이가 10분 이상이면 NQ 데이터가 오래된 것으로 보고 영향도를 낮춰라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
-            "keys=bias,confidence,target_price,horizon,reason. "
+            "keys=bias,confidence,target_price,horizon,reason,entry_risk. "
             "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
             "confidence는 0~1 숫자. "
             "target_price는 bias에 맞는 실제 목표 매매종목 가격 숫자. 계산하기 어려우면 null을 사용하라. "
             "horizon은 반드시 1D이다. 다른 값(3D/5D)은 반환하지 않는다. "
-            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
+            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. " 
+            "entry_risk는 NORMAL|OVERBOUGHT|EXTREME_OVERBOUGHT|OVERSOLD|EXTREME_OVERSOLD 중 하나이다. "
             "BULLISH이면 목표종목은 SOXL, BEARISH이면 목표종목은 SOXS로 한다. "
             "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 다음 1거래일 목표가격이다.\n\n"
             "현재 목표종목 가격:\n"
@@ -13412,7 +13417,35 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             return False
 
         try:
-            confidence = float(result["confidence"])
+            # 9.30.11: 방향(Bias)과 진입위험(Entry Risk)을 분리한다.
+        usa_st_bias = str(usa_ai_context.get("short_term_bias", {}).get("bias") or "MIXED").upper()
+        quant_final = str(usa_ai_context.get("quant_state", {}).get("USA_QUANT_FINAL_DIRECTION") or "NEUTRAL").upper()
+        rsi2_value = usa_ai_context.get("rsi2_risk", {}).get("value")
+        try:
+            rsi2_value = float(rsi2_value) if rsi2_value is not None else None
+        except Exception:
+            rsi2_value = None
+        if rsi2_value is not None:
+            if rsi2_value >= 95:
+                entry_risk = "EXTREME_OVERBOUGHT"
+            elif rsi2_value >= 85:
+                entry_risk = "OVERBOUGHT"
+            elif rsi2_value <= 15:
+                entry_risk = "EXTREME_OVERSOLD"
+            elif rsi2_value <= 25:
+                entry_risk = "OVERSOLD"
+            else:
+                entry_risk = "NORMAL"
+        else:
+            entry_risk = str(result.get("entry_risk") or "NORMAL").upper()
+        if bias == "NEUTRAL" and usa_st_bias == "BULLISH" and quant_final == "BULLISH":
+            bias = "BULLISH"
+            log_to_file(f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BULLISH 유지 | RSI2={rsi2_value} | ENTRY_RISK={entry_risk}")
+        elif bias == "NEUTRAL" and usa_st_bias == "BEARISH" and quant_final == "BEARISH":
+            bias = "BEARISH"
+            log_to_file(f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BEARISH 유지 | RSI2={rsi2_value} | ENTRY_RISK={entry_risk}")
+
+        confidence = float(result["confidence"])
             if not np.isfinite(confidence):
                 raise ValueError("confidence가 유한한 숫자가 아닙니다.")
             confidence = max(0.0, min(1.0, confidence))
@@ -13478,6 +13511,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         LIVE_CONFIG["VERTEX_AI_TARGET_CURRENT_PRICE"] = target_current
         LIVE_CONFIG["VERTEX_AI_HORIZON"] = horizon
         LIVE_CONFIG["VERTEX_AI_REASON"] = reason
+        LIVE_CONFIG["VERTEX_AI_ENTRY_RISK"] = entry_risk
         LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
         LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
 
@@ -13489,6 +13523,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• 목표가: {target_text}\n"
             f"• 전망기간: {horizon}\n"
             f"• 신뢰도: {confidence_text}\n"
+            f"• 진입위험: {entry_risk}\n"
             f"• SMA20 / SMA50: {float(latest['SMA_20']):.2f} / {float(latest['SMA_50']):.2f}\n"
             f"• RSI14: {float(latest['RSI_14']):.2f}\n"
             f"• MACD / Signal: {float(latest['MACD']):.4f} / {float(latest['MACD_Signal']):.4f}\n"
