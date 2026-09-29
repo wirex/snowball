@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.4"
+VERSION = "9.30.5"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12672,27 +12672,59 @@ def _build_ai_daily_features(symbol,range_="6mo"):
 
 
 def _build_ai_momentum_alignment(symbol):
-    """AI용 1M/5M/15M 완료봉 방향."""
+    """AI용 완료봉 1M/5M/15M 방향. 동일 종가 반복 문제를 피하기 위해 봉 자체의 수익률을 사용한다."""
     result = {"symbol": symbol, "data_available": False}
     try:
         d1 = _fetch_yahoo_ohlcv_intraday(symbol, interval="1m", range_="1d", include_prepost=True)
         d5 = _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True)
-        def pct(df, n):
+
+        def candle_pct(df):
             if df is None or df.empty:
                 return None
-            close = pd.to_numeric(df["Close"], errors="coerce").dropna()
-            if len(close) <= n:
+            row = df.iloc[-1]
+            op = float(row.get("Open", 0) or 0)
+            cl = float(row.get("Close", 0) or 0)
+            if op <= 0 or cl <= 0:
                 return None
-            return round((float(close.iloc[-1]) / float(close.iloc[-1-n]) - 1.0) * 100.0, 4)
-        result["1m"] = pct(d1, 1)
-        result["5m"] = pct(d5, 1)
-        result["15m"] = pct(d5, 3)
+            return round((cl / op - 1.0) * 100.0, 4)
+
+        def window_pct(df, bars):
+            if df is None or df.empty or len(df) < bars:
+                return None
+            part = df.tail(bars)
+            op = float(part["Open"].iloc[0])
+            cl = float(part["Close"].iloc[-1])
+            if op <= 0 or cl <= 0:
+                return None
+            return round((cl / op - 1.0) * 100.0, 4)
+
+        # 1M = 마지막 완료 1분봉 자체, 5M = 마지막 완료 5분봉 자체,
+        # 15M = 완료 5분봉 3개를 합친 15분 방향.
+        result["1m"] = candle_pct(d1)
+        result["5m"] = candle_pct(d5)
+        result["15m"] = window_pct(d5, 3)
+
         for k in ("1m", "5m", "15m"):
             v = result.get(k)
-            result[f"{k}_direction"] = "BULLISH" if v is not None and v > 0.03 else "BEARISH" if v is not None and v < -0.03 else "NEUTRAL"
-        result["data_available"] = any(result.get(k) is not None for k in ("1m", "5m", "15m"))
-    except Exception:
-        pass
+            result[f"{k}_direction"] = (
+                "BULLISH" if v is not None and v > 0.03
+                else "BEARISH" if v is not None and v < -0.03
+                else "NEUTRAL"
+            )
+
+        result["last_1m_timestamp"] = (
+            str(d1["Timestamp"].iloc[-1]) if d1 is not None and not d1.empty else None
+        )
+        result["last_5m_timestamp"] = (
+            str(d5["Timestamp"].iloc[-1]) if d5 is not None and not d5.empty else None
+        )
+        result["data_available"] = any(
+            result.get(k) is not None for k in ("1m", "5m", "15m")
+        )
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [AI MOMENTUM] {symbol} 계산 실패: {type(e).__name__}: {e}"
+        )
     return result
 
 
@@ -12739,6 +12771,48 @@ def _build_ai_semiconductor_breadth():
             "components": rows}
 
 
+def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
+    """장중 단기 정렬을 명시적으로 요약한다. 일봉 지표와 분리해 Vertex가 충돌을 인식하도록 한다."""
+    try:
+        s15 = soxl_momentum.get("15m")
+        x15 = soxx_momentum.get("15m")
+        vwap_gap = soxl_vwap.get("distance_to_vwap_pct")
+        b15 = breadth.get("weighted_15m_pct")
+
+        bearish = (
+            s15 is not None and s15 < -0.03
+            and vwap_gap is not None and vwap_gap < 0
+            and x15 is not None and x15 < -0.03
+            and b15 is not None and b15 < -0.01
+        )
+        bullish = (
+            s15 is not None and s15 > 0.03
+            and vwap_gap is not None and vwap_gap > 0
+            and x15 is not None and x15 > 0.03
+            and b15 is not None and b15 > 0.01
+        )
+        if bearish:
+            bias = "BEARISH"
+            reason = "SOXL 15M 하락 + VWAP 하회 + SOXX 15M 하락 + 반도체 breadth 음수"
+        elif bullish:
+            bias = "BULLISH"
+            reason = "SOXL 15M 상승 + VWAP 상회 + SOXX 15M 상승 + 반도체 breadth 양수"
+        else:
+            bias = "MIXED"
+            reason = "단기 지표가 동일 방향으로 정렬되지 않음"
+
+        return {
+            "bias": bias,
+            "reason": reason,
+            "soxl_15m_pct": s15,
+            "soxx_15m_pct": x15,
+            "soxl_vwap_gap_pct": vwap_gap,
+            "breadth_15m_pct": b15,
+        }
+    except Exception as e:
+        return {"bias": "MIXED", "reason": f"단기 정렬 계산 실패: {type(e).__name__}"}
+
+
 def _build_ai_quant_context():
     keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
             "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "SUPER_TREND_DIR",
@@ -12768,6 +12842,12 @@ def _build_ai_usa_context():
         },
         "semiconductor_breadth": _build_ai_semiconductor_breadth(),
         "quant_state": _build_ai_quant_context(),
+        "short_term_bias": _build_ai_short_term_bias(
+            _build_ai_momentum_alignment("SOXL"),
+            _build_ai_momentum_alignment("SOXX"),
+            _build_ai_vwap_context("SOXL"),
+            _build_ai_semiconductor_breadth(),
+        ),
     }
 
 
@@ -12976,11 +13056,16 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "다음 1거래일의 방향을 판단하라. "
             "전망기간은 반드시 1D(다음 거래일)로 고정한다. "
             "최근 가격, SMA20/50, RSI14, MACD, 변동성을 함께 평가하라. "
-            "Snowball QUANT 상태와 1M/5M/15M 단기 방향, SOXX, NQ 선물, VIX, VWAP, "
+            "Snowball QUANT 상태와 완료된 1M/5M/15M 단기 방향, SOXX, NQ 선물, VIX, VWAP, "
             "반도체 상위종목의 실제 지수비중 가중 방향을 함께 평가하라. "
-            "판단 우선순위는 단기 방향 정렬 → SOXX/반도체 breadth → NQ/VIX → "
-            "Snowball QUANT/Supertrend/구조 → VWAP/거래량 → 일봉 지표 순이다. "
-            "일봉과 단기 방향이 충돌하면 그 충돌을 reason에 명시하라. "
+            "일봉 추세와 장중 단기 추세를 반드시 분리해서 판단하라. "
+            "단기 판단 우선순위는 SOXL 15M → SOXL VWAP 이격 → SOXX/반도체 breadth → NQ/VIX → "
+            "Snowball QUANT/Supertrend/구조 → 일봉 지표 순이다. "
+            "특히 SOXL 15M이 BEARISH이고 SOXL이 VWAP 아래이며 SOXX 15M과 반도체 breadth가 음수이면 "
+            "일봉 MACD/SMA가 상승이어도 단기 약세 정렬로 명시하고 BULLISH 신뢰도를 높이지 마라. "
+            "반대로 SOXL 15M 상승 + VWAP 상회 + SOXX/반도체 breadth 상승이 함께 확인될 때만 "
+            "단기 상승 근거를 강하게 인정하라. "
+            "QUANT BULLISH는 참고 신호이며 외부 단기 데이터와 충돌하면 충돌 내용을 reason에 명시하라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
             "keys=bias,confidence,target_price,horizon,reason. "
@@ -13278,6 +13363,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• RSI14: {float(latest['RSI_14']):.2f}\n"
             f"• MACD / Signal: {float(latest['MACD']):.4f} / {float(latest['MACD_Signal']):.4f}\n"
             f"• 단기정렬 SOXL 1/5/15M: {usa_ai_context.get('momentum_alignment', {}).get('SOXL')}\n"
+            f"• 단기 Bias: {usa_ai_context.get('short_term_bias', {}).get('bias')} | {usa_ai_context.get('short_term_bias', {}).get('reason')}\n"
             f"• SOXX 가중 breadth 5/15M: {usa_ai_context.get('semiconductor_breadth', {}).get('weighted_5m_pct')}% / {usa_ai_context.get('semiconductor_breadth', {}).get('weighted_15m_pct')}%\n"
             f"• NQ 1/5/15M: {usa_ai_context.get('momentum_alignment', {}).get('NQ')}\n"
             f"• VIX 5/15/30M: {usa_ai_context.get('vix', {}).get('change_5m_pct')}% / {usa_ai_context.get('vix', {}).get('change_15m_pct')}% / {usa_ai_context.get('vix', {}).get('change_30m_pct')}%\n"
