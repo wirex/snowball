@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.16"
+VERSION = "9.29.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12897,22 +12897,6 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 max_output_tokens=4096,
             ),
         )
-        break
-    except Exception as vertex_error:
-        error_text = str(vertex_error)
-        is_429 = "429" in error_text or "RESOURCE_EXHAUSTED" in error_text
-        if not is_429 or vertex_attempt >= vertex_attempts - 1:
-            raise
-        delay = min(2 ** vertex_attempt, 8) + random.uniform(0.0, 1.0)
-        log_to_file(
-            f"⏳ [VERTEX AI] {ticker} 429 재시도 "
-            f"{vertex_attempt + 1}/{vertex_attempts - 1} | {delay:.1f}초 대기"
-        )
-        time.sleep(delay)
-
-        if response is None:
-            raise RuntimeError("Vertex AI 응답이 없습니다.")
-
         _VERTEX_AI_AVAILABLE = True
 
         raw_text = _vertex_response_text(response)
@@ -13373,6 +13357,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         max_output_tokens=4096,
                     ),
                 )
+                _VERTEX_AI_AVAILABLE = True
                 break
             except Exception as vertex_error:
                 error_text = str(vertex_error)
