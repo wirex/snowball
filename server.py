@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.9"
+VERSION = "9.30.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -28,6 +28,7 @@ import traceback
 import random
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 import pandas as pd
