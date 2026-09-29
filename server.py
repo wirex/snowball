@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.30"
+VERSION = "9.29.31"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -15663,6 +15663,39 @@ def data_thread():
             ):
                 maybe_ask_human_near_st(df_lev, mode, new_signal, reason)
 
+            # 9.29.31: 실제 주문 여부와 별개로 확정된 매수 판단 시점을 1회 알린다.
+            # 관망모드에서도 발생하며 실제 체결 알림과 명확히 구분한다.
+            signal_notice_key = f"{mode}:{_session_date(mode)}"
+            notice_map = LIVE_CONFIG.setdefault("_LAST_BUY_SIGNAL_NOTICE", {})
+            last_notice_direction = notice_map.get(signal_notice_key)
+            if (
+                not open_quiet
+                and new_signal in ("BULLISH", "BEARISH")
+                and new_signal != last_notice_direction
+                and "⏳" not in str(reason)
+            ):
+                try:
+                    target_ticker = (
+                        USA_LEV if mode == "USA" and new_signal == "BULLISH" else
+                        USA_INV if mode == "USA" and new_signal == "BEARISH" else
+                        KOR_LEV if mode == "KOR" and new_signal == "BULLISH" else
+                        KOR_INV
+                    )
+                    direction_text = "BULLISH → 매수 판단" if new_signal == "BULLISH" else "BEARISH → 인버스 매수 판단"
+                    state_text = "관망모드 → 실제 매수하지 않음" if is_observation_mode() else "자동매매 ON → 실제 주문 가능"
+                    signal_msg = (
+                        f"🎯 [BUY SIGNAL] {mode} {direction_text}\n"
+                        f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+                        f"• 대상: {target_ticker}\n"
+                        f"• Quant/Supertrend: {new_signal}\n"
+                        f"• 상태: {state_text}\n"
+                        f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
+                    )
+                    send_telegram_message(signal_msg)
+                    log_to_all(COL_DECI, signal_msg)
+                    notice_map[signal_notice_key] = new_signal
+                except Exception as signal_notice_e:
+                    log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
