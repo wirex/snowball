@@ -5894,6 +5894,15 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = candidate_bar
     LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = candidate_count
     LIVE_CONFIG["TREND_DIRECTION"] = direction
+    LIVE_CONFIG["USA_QUANT_FINAL_DIRECTION"] = direction
+    LIVE_CONFIG["USA_QUANT_RAW_DIRECTION"] = raw_direction
+    LIVE_CONFIG["USA_QUANT_CANDIDATE"] = candidate
+    LIVE_CONFIG["USA_QUANT_CANDIDATE_COUNT"] = candidate_count
+    LIVE_CONFIG["USA_QUANT_CONFIRM_BARS"] = confirm_bars
+    LIVE_CONFIG["USA_BEARISH_PROTECT_ACTIVE"] = bool(usa_bearish_protect)
+    LIVE_CONFIG["USA_BULLISH_REVERSAL_BLOCKED"] = bool(usa_bullish_reversal_block)
+    LIVE_CONFIG["USA_LATE_CLOSE_BLOCKED"] = bool(late_close_block)
+    LIVE_CONFIG["USA_SIDEWAYS_ACTIVE"] = bool(usa_sideways)
     LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
     LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
     LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
