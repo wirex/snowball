@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.17"
+VERSION = "9.29.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13698,11 +13698,19 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
     if not isinstance(state, dict):
         state = None
     bar_key = _get_completed_bar_key(df_lev) if df_lev is not None else None
-    if real_flip or not state or state.get("direction") != direction:
-        # 같은 방향의 후보가 유지되는 동안에는 EARLY/Vertex를 반복 호출하지 않는다.
-        # 실제 방향이 반대로 바뀌었다가 다시 돌아온 경우에만 새 후보로 취급한다.
+    # 같은 방향 후보는 real_flip=True가 반복되거나 MAX_WAIT를 넘겨도
+    # 다시 EARLY/Vertex 후보를 만들지 않는다.
+    last_direction = str(
+        LIVE_CONFIG.get("KOR_TIMING_LAST_EARLY_DIRECTION", "") or ""
+    ).upper().strip()
+    if state and state.get("direction") == direction:
+        return
+    if not state and last_direction == direction:
+        return
+    if state is None or state.get("direction") != direction:
         state = {"direction": direction, "created_ts": now_ts, "count": 0, "last_bar_key": bar_key}
         LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = state
+        LIVE_CONFIG["KOR_TIMING_LAST_EARLY_DIRECTION"] = direction
         try:
             # 새 방향 후보가 시작될 때만 Vertex 1차 확인을 1회 호출한다.
             # 120초 시간 쿨다운에 의존하지 않고 '새 후보' 자체를 호출 기준으로 삼는다.
