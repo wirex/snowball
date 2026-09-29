@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.14"
+VERSION = "9.29.16"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13339,40 +13339,56 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             try:
                 response = client.models.generate_content(
                     model=cfg["model"],
-            contents=prompt,
-            config=genai_types.GenerateContentConfig(
-                temperature=0.1,
-                candidate_count=1,
-                response_mime_type="application/json",
-                response_schema={
-                    "type": "OBJECT",
-                    "required": [
-                        "bias",
-                        "confidence",
-                        "target_price",
-                        "horizon",
-                        "reason",
-                    ],
-                    "properties": {
-                        "bias": {
-                            "type": "STRING",
-                            "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
+                    contents=prompt,
+                    config=genai_types.GenerateContentConfig(
+                        temperature=0.1,
+                        candidate_count=1,
+                        response_mime_type="application/json",
+                        response_schema={
+                            "type": "OBJECT",
+                            "required": [
+                                "bias",
+                                "confidence",
+                                "target_price",
+                                "horizon",
+                                "reason",
+                            ],
+                            "properties": {
+                                "bias": {
+                                    "type": "STRING",
+                                    "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
+                                },
+                                "confidence": {"type": "NUMBER"},
+                                "target_price": {
+                                    "type": "NUMBER",
+                                    "nullable": True,
+                                },
+                                "horizon": {
+                                    "type": "STRING",
+                                    "enum": ["1D", "3D"],
+                                },
+                                "reason": {"type": "STRING"},
+                            },
                         },
-                        "confidence": {"type": "NUMBER"},
-                        "target_price": {
-                            "type": "NUMBER",
-                            "nullable": True,
-                        },
-                        "horizon": {
-                            "type": "STRING",
-                            "enum": ["1D", "3D"],
-                        },
-                        "reason": {"type": "STRING"},
-                    },
-                },
-                max_output_tokens=4096,
-            ),
-        )
+                        max_output_tokens=4096,
+                    ),
+                )
+                break
+            except Exception as vertex_error:
+                error_text = str(vertex_error)
+                is_429 = "429" in error_text or "RESOURCE_EXHAUSTED" in error_text
+                if not is_429 or vertex_attempt >= vertex_attempts - 1:
+                    raise
+                delay = min(2 ** vertex_attempt, 8) + random.uniform(0.0, 1.0)
+                log_to_file(
+                    f"⏳ [VERTEX AI] {ticker} 429 재시도 "
+                    f"{vertex_attempt + 1}/{vertex_attempts - 1} | {delay:.1f}초 대기"
+                )
+                time.sleep(delay)
+
+        if response is None:
+            raise RuntimeError("Vertex AI 응답이 없습니다.")
+
         _VERTEX_AI_AVAILABLE = True
 
         raw_text = _vertex_response_text(response)
