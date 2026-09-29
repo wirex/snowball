@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.8"
+VERSION = "9.30.9"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13178,6 +13178,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "일봉 MACD/SMA가 상승이어도 단기 약세 정렬로 명시하고 BULLISH 신뢰도를 높이지 마라. "
             "반대로 SOXL 15M 상승 + VWAP 상회 + SOXX/반도체 breadth 상승이 함께 확인될 때만 "
             "단기 상승 근거를 강하게 인정하라. "
+            "Snowball의 SHORT_TERM_BIAS는 SOXL 5M/15M/VWAP 2-of-3 규칙으로 계산된 명시적 단기 판정이다. "
+            "SHORT_TERM_BIAS가 BEARISH이면 Vertex가 이를 MIXED로 재분류하지 말고 BEARISH 단기 정렬로 명시하라. "
+            "다만 RSI2 과매도, NQ 상승, QUANT BULLISH 같은 반대 요인이 있으면 최종 bias를 NEUTRAL로 완화할 수 있으며 그 이유를 명시하라. "
+            "SHORT_TERM_BIAS가 BULLISH인 경우에도 같은 원칙으로 반대 요인을 함께 평가하라. "
             "QUANT BULLISH는 참고 신호이며 외부 단기 데이터와 충돌하면 충돌 내용을 reason에 명시하라. "
             "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 보고 추가 상승의 확정 근거로 사용하지 마라. "
             "RSI2 과매수는 BULLISH를 자동으로 BEARISH로 뒤집는 조건이 아니라 추격매수 위험 요인으로 reason에 반영하라. "
@@ -13572,39 +13576,46 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
 
         kor_ai_context = _build_ai_kor_context()
 
-        # 미국 반도체 핵심 종목은 기존 시스템의 실제 지수 비중 TOP10을 사용한다.
+        # 9.30.9: KOR /ai가 Yahoo 순차 조회 때문에 오래 걸리지 않도록 병렬 조회한다.
+        # 동일한 session 기준을 유지하면서 종목별 네트워크 대기를 병렬화한다.
         component_data = {}
-        for symbol, label in SOXX_TOP10_COMPONENTS:
-            price, ref, pct, ts = fetch_yahoo_last_change(
-                symbol,
-                reference_mode="session",
-            )
-            if price is None:
-                continue
-            component_data[symbol] = {
-                "label": label,
-                "price": float(price),
-                "pct": float(pct) if pct is not None else None,
-            }
-
-        # 하이닉스 ADR과 VIXY도 최신 세션값을 보조 입력으로 사용한다.
         support = {}
-        for symbol, label in (
+
+        def _fetch_kor_ai_quote(item):
+            symbol, label = item
+            try:
+                price, ref, pct, ts = fetch_yahoo_last_change(
+                    symbol,
+                    reference_mode="session",
+                )
+                return ("component", symbol, label, price, pct)
+            except Exception:
+                return ("component", symbol, label, None, None)
+
+        support_items = (
             ("SKHY", "하이닉스ADR"),
             ("VIXY", "VIXY"),
             ("SOXL", "SOXL"),
             ("SOXX", "SOXX"),
-        ):
-            price, ref, pct, ts = fetch_yahoo_last_change(
-                symbol,
-                reference_mode="session",
-            )
-            if price is not None:
-                support[symbol] = {
+        )
+
+        jobs = list(SOXX_TOP10_COMPONENTS) + list(support_items)
+        with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as executor:
+            futures = [executor.submit(_fetch_kor_ai_quote, item) for item in jobs]
+            for future in as_completed(futures):
+                kind, symbol, label, price, pct = future.result()
+                if price is None:
+                    continue
+                item = {
                     "label": label,
                     "price": float(price),
                     "pct": float(pct) if pct is not None else None,
                 }
+                if kind == "component":
+                    if symbol in dict(SOXX_TOP10_COMPONENTS):
+                        component_data[symbol] = item
+                    else:
+                        support[symbol] = item
 
         component_rows = []
         for symbol, index_weight in SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.items():
