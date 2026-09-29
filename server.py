@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.5"
+VERSION = "9.30.6"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -13071,7 +13071,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "keys=bias,confidence,target_price,horizon,reason. "
             "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
             "confidence는 0~1 숫자. "
-            "target_price는 bias에 맞는 실제 목표 매매종목 가격 숫자 또는 null. "
+            "target_price는 bias에 맞는 실제 목표 매매종목 가격 숫자. 계산하기 어려우면 null을 사용하라. "
             "horizon은 반드시 1D이다. 다른 값(3D/5D)은 반환하지 않는다. "
             "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
             "BULLISH이면 목표종목은 SOXL, BEARISH이면 목표종목은 SOXS로 한다. "
@@ -13251,7 +13251,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             return False
 
-        required_fields = ("bias", "confidence", "target_price", "horizon", "reason")
+        # 9.30.6: Vertex가 target_price를 생략해도 방향 분석 자체는 실패시키지 않는다.
+        # target_price는 보조 출력값이며, 모델이 nullable로 정의된 필드를 생략하는 경우가 있다.
+        # bias/confidence/horizon/reason만 필수로 검증하고 target_price는 None으로 보정한다.
+        required_fields = ("bias", "confidence", "horizon", "reason")
         missing_fields = [
             field for field in required_fields
             if field not in result or result.get(field) in (None, "")
@@ -13268,6 +13271,12 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
             )
             return False
+
+        if "target_price" not in result or result.get("target_price") in ("", None):
+            result["target_price"] = None
+            log_to_file(
+                f"ℹ️ [VERTEX AI] {ticker} target_price 생략 → N/A로 처리"
+            )
 
         bias = str(result["bias"]).strip().upper()
         if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
