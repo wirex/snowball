@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.31"
+VERSION = "9.29.32"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -356,9 +356,13 @@ LIVE_CONFIG = {
     # Supertrend가 아직 BULLISH라는 이유만으로 하락 후보를 막지 않는다.
     # 실제 방향 전환은 기존 세션별 5분봉 확인횟수로 최종 확정한다.
     "USA_EARLY_BEARISH_5M_OVERRIDE_ENABLED": True,
-    "USA_EARLY_BEARISH_5M_DROP_PCT": 0.35,
-    "USA_EARLY_BEARISH_5M_PEAK_DROP_PCT": 0.50,
-    "USA_EARLY_BEARISH_5M_MA5_SLOPE_PCT": -0.03,
+    "USA_EARLY_BEARISH_5M_DROP_PCT": 0.30,
+    "USA_EARLY_BEARISH_5M_PEAK_DROP_PCT": 0.40,
+    "USA_EARLY_BEARISH_5M_MA5_SLOPE_PCT": -0.02,
+    # 9.29.32: 명확한 5분 하락추세는 일반 전환 확인보다 1봉 빠르게 확정한다.
+    # 기존 PREMARKET=3 / REGULAR=2 확인 규칙은 일반 ST 전환에 그대로 적용한다.
+    # EARLY BEARISH는 고점 이탈 + 5분 하락이 동시에 확인된 경우에만 예외적으로 2봉 확인.
+    "USA_EARLY_BEARISH_5M_CONFIRM_COUNT": 2,
     # KAIROS식 AUTO 지지/저항 보조
     "AUTO_SR_ENABLED": True,
     "AUTO_SR_LOOKBACK": 80,
@@ -5557,8 +5561,9 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
       2) 미국 3배 ETF의 큰 변동성을 고려해 KOR과 별도의 period/multiplier를 사용한다.
       3) 데이터에 현재 진행 중인 봉이 있으면 drop_forming_bar()로 제거한 뒤
          마지막 완료봉을 사용한다. 즉 원본 데이터 기준으로는 [-2] 봉을 사용한다.
-      4) Supertrend 방향 전환은 서로 다른 완료 5분봉 2개에서 확인한다.
-      5) RSI(2)는 보조엔진이다. 방향을 뒤집지 않고, 현재 ST 방향에 대한
+      4) 일반 Supertrend 방향 전환은 세션별 완료 5분봉 확인횟수를 사용한다.
+      5) 명확한 EARLY BEARISH는 고점 이탈 + 5분 하락을 확인한 뒤 2개 완료 5분봉으로 예외 확정한다.
+      6) RSI(2)는 보조엔진이다. 방향을 뒤집지 않고, 현재 ST 방향에 대한
          단기 과매도/과매수 반전의 지지 여부를 표시한다.
     """
     LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
@@ -5723,16 +5728,52 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         ma5_prev = float(ma5.iloc[-2]) if len(ma5) >= 2 and pd.notna(ma5.iloc[-2]) else ma5_now
         ma5_slope = ((ma5_now - ma5_prev) / ma5_prev) * 100.0 if ma5_prev else 0.0
 
-        early_bearish = (
+        # 9.29.32:
+        # 기존에는 2봉 하락 + 고점이탈 + MA5 하향 + 가격<MA5를 모두 요구했다.
+        # 이 때문에 실제 차트가 이미 고점에서 꺾여 내려오는 구간에서도
+        # MA5 한 조건이 잠깐 어긋나면 BULLISH가 그대로 유지될 수 있었다.
+        #
+        # 이제 "고점 이탈 + 연속 5분 하락"을 핵심 조건으로 보고,
+        # 아래 세 가지 중 하나면 조기 BEARISH 후보를 시작한다.
+        #  1) 기본: 2봉 하락 + 고점이탈 + MA5 하향/가격<MA5
+        #  2) 강한 하락: 2봉 -0.50% 이상 + 고점 -0.40% 이상
+        #  3) 고점 이탈 확대: 고점 -0.60% 이상 + MA5 하향 + 가격<MA5
+        # 단순 1봉 음봉 하나만으로는 절대 전환시키지 않는다.
+        core_drop = (
             move_2bars <= -early_drop_th
             and early_peak_drop <= -early_peak_th
-            and ma5_slope <= early_ma5_slope_th
+        )
+        trend_confirm = (
+            ma5_slope <= early_ma5_slope_th
             and c_now <= ma5_now
+        )
+        strong_drop = (
+            move_2bars <= -0.50
+            and early_peak_drop <= -early_peak_th
+        )
+        expanded_peak_drop = (
+            early_peak_drop <= -0.60
+            and ma5_slope <= 0.0
+            and c_now <= ma5_now
+        )
+
+        early_bearish = (
+            (core_drop and trend_confirm)
+            or strong_drop
+            or expanded_peak_drop
         )
         if early_bearish:
             usa_early_bearish_override = True
+            trigger = (
+                "CORE(2봉+고점+MA5)"
+                if (core_drop and trend_confirm)
+                else "STRONG(2봉-0.50%+고점)"
+                if strong_drop
+                else "PEAK(고점-0.60%+MA5)"
+            )
             usa_early_bearish_override_reason = (
-                f"2봉={move_2bars:+.3f}% 고점대비={early_peak_drop:+.3f}% "
+                f"{trigger} | 2봉={move_2bars:+.3f}% "
+                f"고점대비={early_peak_drop:+.3f}% "
                 f"MA5이격={(c_now / ma5_now - 1.0) * 100.0:+.3f}% "
                 f"MA5기울기={ma5_slope:+.3f}%"
             )
@@ -6024,6 +6065,18 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     # REGULAR   = USA_REGULAR_SIGNAL_CONFIRM_COUNT(기본 2)
     # 기존 USA_5M_STRUCTURE_CONFIRM_BARS 별도 설정은 실제 전환 판정에서 사용하지 않는다.
     confirm_bars = get_effective_signal_confirm_count("USA")
+    # 9.29.32: 명확한 조기 하락은 일반 전환보다 한 단계 빠르게 확정한다.
+    # PREMARKET 일반 전환은 기존 3봉, REGULAR 일반 전환은 기존 2봉을 유지한다.
+    # 단, EARLY_BEARISH 5분봉 override가 발생한 경우에만 2봉 확인을 사용한다.
+    early_bearish_confirm_bars = max(
+        2,
+        int(LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_CONFIRM_COUNT", 2) or 2),
+    )
+    effective_confirm_bars = (
+        early_bearish_confirm_bars
+        if usa_early_bearish_override
+        else confirm_bars
+    )
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
     # 9.29.6: 후보 카운트도 1분봉이 아니라 완료된 5분봉 기준.
@@ -6074,7 +6127,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
                 candidate_bar = current_bar_key
                 candidate_count += 1
 
-            if candidate_count >= confirm_bars:
+            if candidate_count >= effective_confirm_bars:
                 direction = raw_direction
                 candidate = None
                 candidate_bar = None
@@ -6114,7 +6167,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         reason = (
             f"⏳ [USA 조기 하락 5분봉 확인] 후보=BEARISH "
             f"| {usa_early_bearish_override_reason} "
-            f"| 확인={candidate_count}/{confirm_bars}개 5분봉 "
+            f"| 확인={candidate_count}/{effective_confirm_bars}개 5분봉 "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
