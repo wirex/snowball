@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.21"
+VERSION = "9.29.22"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -250,6 +250,12 @@ LIVE_CONFIG = {
     "KOR_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
     "KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
     "KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
+    # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
+    "KOR_BEARISH_PROTECT_ST_GAP_BREAK_PCT": 0.20,
+    "KOR_BEARISH_PROTECT_STRONG_MA20_BREAK_PCT": 0.20,
+    "KOR_BEARISH_PROTECT_PEAK_BREAK_PCT": 0.50,
+    "KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT": 0.20,
+    "KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT": 0.03,
     # 9.26.11: KOR 실제 Swing Point 시장구조.
     "KOR_STRUCTURE_FILTER_ENABLED": True,
     "KOR_STRUCTURE_LOOKBACK": 20,
@@ -6356,11 +6362,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # BEARISH 상태에서 HH+HL이 확인되어도 즉시 BULLISH로 복귀시키지 않는다.
     # Supertrend가 BULLISH가 된 뒤 기존 2봉 확인 절차를 거치게 한다.
 
-    # 9.26.10: KOR BULLISH 추세 보호.
-    # 단순 ST 하락전환은 막고, 실제 하락구조가 확인될 때만 BEARISH 후보를 허용한다.
-    # EARLY BEARISH는 이미 별도의 급락 조건을 통과했으므로 이 보호를 적용하지 않는다.
+    # 9.29.22: KOR BULLISH 추세 보호는 실제 하락 시작까지만 작동한다.
+    # ST/MA20의 명확한 하향 이탈이 나오면 보호를 해제하고 BEARISH 후보를 허용한다.
     kor_bearish_protect = False
     kor_bearish_protect_reason = ""
+    kor_protect_broken = bool(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_BROKEN", False))
+    if prev_signal != "BULLISH":
+        LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
+        kor_protect_broken = False
+
     if (
         not kor_sideways
         and not early_bearish
@@ -6375,6 +6385,9 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         ma20_break_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
         p1_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
         strong_5m_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
+        st_break = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_ST_GAP_BREAK_PCT", 0.20) or 0.20))
+        ma20_strong = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_MA20_BREAK_PCT", 0.20) or 0.20))
+        peak_break = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_PEAK_BREAK_PCT", 0.50) or 0.50))
 
         p5_base = float(closes.iloc[-6])
         move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
@@ -6384,19 +6397,41 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         ma20 = closes.rolling(20).mean()
         ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
         ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
+        ma20_gap = ((c_now / ma20_now) - 1.0) * 100.0 if ma20_now else 0.0
         ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
         ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
+        st_gap = ((c_now / st_val) - 1.0) * 100.0 if st_val else 0.0
 
         strong_fast = move_5m <= -strong_5m_th
         confirmed_break = move_5m <= -p5_th and ma20_break and ma20_slope <= 0.0
         confirmed_peak_break = peak_drop <= -peak_th and ma20_break and change_1m <= -p1_th
 
-        if not (strong_fast or confirmed_break or confirmed_peak_break):
+        protection_break = (
+            st_gap <= -st_break
+            or (ma20_gap <= -ma20_strong and ma20_slope <= 0.0)
+            or (peak_drop <= -peak_break and ma20_break and ma20_slope <= 0.0)
+            or strong_fast
+            or confirmed_break
+            or confirmed_peak_break
+        )
+
+        if protection_break:
+            LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = True
+            kor_protect_broken = True
+            kor_bearish_protect_reason = (
+                f"보호해제 | ST이격={st_gap:+.3f}% 5분={move_5m:+.3f}% "
+                f"고점대비={peak_drop:+.3f}% MA20이격={ma20_gap:+.3f}% "
+                f"MA20기울기={ma20_slope:+.3f}%"
+            )
+            raw_reason = (
+                f"⚠️ [KOR 하락보호 해제] 실제 하락 시작 확인 → BEARISH 후보 허용 | "
+                f"{kor_bearish_protect_reason}"
+            )
+        elif not kor_protect_broken:
             kor_bearish_protect = True
             kor_bearish_protect_reason = (
                 f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
-                f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}% "
-                f"MA20기울기={ma20_slope:+.3f}%"
+                f"MA20이격={ma20_gap:+.3f}% MA20기울기={ma20_slope:+.3f}%"
             )
             raw_signal = prev_signal
             raw_reason = (
@@ -6452,6 +6487,32 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 f"(거리 {float(auto_sr['support_distance_pct']):.3f}%) 위 "
                 f"→ 하락전환 대기 | {raw_reason}"
             )
+
+    # 9.29.22: BEARISH→BULLISH는 단순 ST 전환만으로 후보를 시작하지 않는다.
+    # ST 위 이격과 1분 상승폭이 모두 확인되어야 실제 상승복귀로 본다.
+    kor_bullish_reversal_block = False
+    kor_bullish_reversal_reason = ""
+    if (
+        not kor_sideways
+        and prev_signal == "BEARISH"
+        and raw_signal == "BULLISH"
+        and curr_trend == 1
+        and len(closes) >= 6
+    ):
+        bull_gap = abs(float(LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT", 0.20) or 0.20))
+        bull_1m = abs(float(LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT", 0.03) or 0.03))
+        st_gap = ((c_now / st_val) - 1.0) * 100.0 if st_val else 0.0
+        if st_gap < bull_gap or change_1m < bull_1m:
+            kor_bullish_reversal_block = True
+            kor_bullish_reversal_reason = (
+                f"ST이격={st_gap:+.3f}% (필요 +{bull_gap:.2f}%) "
+                f"1봉={change_1m:+.3f}% (필요 +{bull_1m:.2f}%)"
+            )
+            raw_signal = prev_signal
+            raw_reason = f"⏳ [KOR 상승복귀 강도부족] BULLISH 대기 | {kor_bullish_reversal_reason}"
+
+    if raw_signal == prev_signal and prev_signal == "BULLISH":
+        LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
 
     if "stck_cntg_hour" in df.columns:
         bar_key = str(df["stck_cntg_hour"].iloc[-1])
@@ -6531,6 +6592,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             final_reason = f"⏳ {prev_signal} → {raw_signal} ({pending_count}/{base_required_count}봉)"
 
     LIVE_CONFIG["TREND_DIRECTION"] = final_signal
+    if final_signal == "BEARISH":
+        LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
     sync_resolved_engine_display("KOR")
     LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
     LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
@@ -6561,6 +6624,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         f" | EARLY_BEARISH={early_bearish}"
         f" | KOR_SIDEWAYS={kor_sideways}"
         f" | KOR_BEARISH_PROTECT={kor_bearish_protect}"
+        f" | KOR_PROTECT_BROKEN={bool(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_BROKEN", False))}"
+        f" | KOR_BULLISH_REVERSAL_BLOCK={kor_bullish_reversal_block}"
         f" | KOR_STRUCTURE={kor_structure_direction}"
         f" | AUTO-SR S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
         f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
