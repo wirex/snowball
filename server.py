@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.9"
+VERSION = "9.29.10"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -1254,17 +1254,39 @@ def is_usa_premarket_hours(now_ny=None) -> bool:
     """미국 프리마켓 여부. 세션 판정은 get_usa_session()을 단일 기준으로 사용."""
     return get_usa_session(now_ny) == "PREMARKET"
 
-def get_signal_etf_price(signal):
-    """USA 방향 전환 알림에 표시할 대상 ETF 현재가."""
+def get_signal_etf_price(signal, market=None):
+    """방향 전환 알림에 표시할 실제 매매 대상 ETF 현재가."""
     try:
         direction = _ai_norm_direction(signal)
-        ticker = "SOXL" if direction == "BULLISH" else "SOXS" if direction == "BEARISH" else ""
+        market = str(market or CURRENT_MODE or "KOR").upper().strip()
+
+        if market == "USA":
+            ticker = (
+                "SOXL" if direction == "BULLISH"
+                else "SOXS" if direction == "BEARISH"
+                else ""
+            )
+            price_mode = "USA"
+        else:
+            # KOR에서는 미국 SOXL/SOXS를 절대 사용하지 않고
+            # KODEX 200 / KODEX 인버스를 사용한다.
+            ticker = (
+                KOR_LEV if direction == "BULLISH"
+                else KOR_INV if direction == "BEARISH"
+                else ""
+            )
+            price_mode = "KOR"
+
         if not ticker:
             return None, ""
-        price = fetch_current_price(ticker, mode="USA")
+
+        price = fetch_current_price(ticker, mode=price_mode)
         return (float(price) if price and float(price) > 0 else None), ticker
     except Exception as e:
-        log_to_file(f"⚠️ [SIGNAL PRICE] {signal} ETF 현재가 조회 실패: {e}")
+        log_to_file(
+            f"⚠️ [SIGNAL PRICE] {signal} market={market} "
+            f"ETF 현재가 조회 실패: {e}"
+        )
         return None, ""
 
 
@@ -15157,7 +15179,7 @@ def data_thread():
                             signal_price_text = "💵 SOXL=조회실패 | SOXS=조회실패"
                     else:
                         # KOR은 기존처럼 실제 매매 대상 ETF 1개만 표시한다.
-                        signal_etf_price, signal_etf = get_signal_etf_price(new_signal)
+                        signal_etf_price, signal_etf = get_signal_etf_price(new_signal, market=mode)
                         signal_price_text = (
                             f"💵 {signal_etf}=" + f"{signal_etf_price:.2f}"
                             if signal_etf_price is not None
