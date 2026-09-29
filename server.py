@@ -9555,9 +9555,6 @@ def fetch_k200_futures_quote():
                         K200F_CACHE = dict(result)
                         K200F_CACHE_TS = time.time()
                     return result
-                    with K200F_CACHE_LOCK:
-                        K200F_CACHE = dict(result)
-                        K200F_CACHE_TS = time.time()
 
                 except Exception as e:
                     log_to_file(
