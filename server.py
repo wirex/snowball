@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.6"
+VERSION = "9.30.7"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12822,31 +12822,114 @@ def _build_ai_quant_context():
     return {k: LIVE_CONFIG.get(k) for k in keys}
 
 
+def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
+    """SOXL 자체 단기 방향을 우선 평가하고 SOXX/breadth는 보조 확인으로 사용한다."""
+    try:
+        s5 = soxl_momentum.get("5m")
+        s15 = soxl_momentum.get("15m")
+        x15 = soxx_momentum.get("15m")
+        vwap_gap = soxl_vwap.get("distance_to_vwap_pct")
+
+        bearish_votes = sum([
+            s5 is not None and s5 < -0.03,
+            s15 is not None and s15 < -0.03,
+            vwap_gap is not None and vwap_gap < 0,
+        ])
+        bullish_votes = sum([
+            s5 is not None and s5 > 0.03,
+            s15 is not None and s15 > 0.03,
+            vwap_gap is not None and vwap_gap > 0,
+        ])
+
+        # SOXL 자체 단기 신호 3개 중 2개 이상을 핵심 단기 방향으로 판정한다.
+        if bearish_votes >= 2:
+            bias = "BEARISH"
+            reason = (
+                f"SOXL 자체 단기 하락 정렬 "
+                f"(5M={s5 if s5 is not None else 'N/A'}%, "
+                f"15M={s15 if s15 is not None else 'N/A'}%, "
+                f"VWAP={vwap_gap if vwap_gap is not None else 'N/A'}%)"
+            )
+        elif bullish_votes >= 2:
+            bias = "BULLISH"
+            reason = (
+                f"SOXL 자체 단기 상승 정렬 "
+                f"(5M={s5 if s5 is not None else 'N/A'}%, "
+                f"15M={s15 if s15 is not None else 'N/A'}%, "
+                f"VWAP={vwap_gap if vwap_gap is not None else 'N/A'}%)"
+            )
+        else:
+            bias = "MIXED"
+            reason = "SOXL 5M/15M/VWAP 중 핵심 단기 신호가 2개 이상 같은 방향으로 정렬되지 않음"
+
+        # SOXX/breadth는 최종 단기 방향을 뒤집지 않고 보조 확인 문구로만 사용한다.
+        confirmations = []
+        if x15 is not None:
+            confirmations.append(f"SOXX15M={x15:+.4f}%")
+        b15 = breadth.get("weighted_15m_pct")
+        if b15 is not None:
+            confirmations.append(f"breadth15M={b15:+.4f}%")
+        if confirmations:
+            reason += " | 보조: " + ", ".join(confirmations)
+
+        return {
+            "bias": bias,
+            "reason": reason,
+            "soxl_5m_pct": s5,
+            "soxl_15m_pct": s15,
+            "soxx_15m_pct": x15,
+            "soxl_vwap_gap_pct": vwap_gap,
+            "breadth_15m_pct": b15,
+            "bearish_votes": bearish_votes,
+            "bullish_votes": bullish_votes,
+        }
+    except Exception as e:
+        return {"bias": "MIXED", "reason": f"단기 정렬 계산 실패: {type(e).__name__}"}
+
+
+def _build_ai_quant_context():
+    keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
+            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "SUPER_TREND_DIR",
+            "SUPER_TREND_VALUE", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
+            "USA_BEARISH_PROTECT_ACTIVE", "USA_BULLISH_REVERSAL_BLOCKED",
+            "USA_LATE_CLOSE_BLOCKED", "USA_SIDEWAYS_ACTIVE")
+    return {k: LIVE_CONFIG.get(k) for k in keys}
+
+
 def _build_ai_usa_context():
     syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC")]
     d={s:_build_ai_intraday_features(s,l) for s,l in syms}
+
+    # 동일 스냅샷을 재사용해 Yahoo 재조회로 값이 달라지는 것을 방지한다.
+    soxl_momentum = _build_ai_momentum_alignment("SOXL")
+    soxx_momentum = _build_ai_momentum_alignment("SOXX")
+    nq_momentum = _build_ai_momentum_alignment("NQ=F")
+    soxl_vwap = _build_ai_vwap_context("SOXL")
+    soxx_vwap = _build_ai_vwap_context("SOXX")
+    breadth = _build_ai_semiconductor_breadth()
+
     return {
         "primary_soxl": d["SOXL"],
         "semiconductor_index": d["SOXX"],
         "nq_futures": d["NQ=F"],
         "semiconductor_leaders": [d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")],
         "momentum_alignment": {
-            "SOXL": _build_ai_momentum_alignment("SOXL"),
-            "SOXX": _build_ai_momentum_alignment("SOXX"),
-            "NQ": _build_ai_momentum_alignment("NQ=F"),
+            "SOXL": soxl_momentum,
+            "SOXX": soxx_momentum,
+            "NQ": nq_momentum,
         },
         "vix": _build_ai_vix_context(),
         "vwap": {
-            "SOXL": _build_ai_vwap_context("SOXL"),
-            "SOXX": _build_ai_vwap_context("SOXX"),
+            "SOXL": soxl_vwap,
+            "SOXX": soxx_vwap,
         },
-        "semiconductor_breadth": _build_ai_semiconductor_breadth(),
+        "semiconductor_breadth": breadth,
         "quant_state": _build_ai_quant_context(),
         "short_term_bias": _build_ai_short_term_bias(
-            _build_ai_momentum_alignment("SOXL"),
-            _build_ai_momentum_alignment("SOXX"),
-            _build_ai_vwap_context("SOXL"),
-            _build_ai_semiconductor_breadth(),
+            soxl_momentum,
+            soxx_momentum,
+            soxl_vwap,
+            breadth,
         ),
     }
 
