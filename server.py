@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.1"
+VERSION = "9.30.2"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5691,7 +5691,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         elif not (strong_fast or confirmed_break or confirmed_peak_break):
             usa_bearish_protect = True
             usa_bearish_protect_reason = (
-                f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
+                f"1분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
                 f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}% "
                 f"MA20기울기={ma20_slope:+.3f}%"
             )
@@ -5951,9 +5951,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
                 f"| ST={st_val:.2f} gap={st_gap:+.2f}"
             )
     elif usa_bearish_protect:
+        # 9.30.2: QUANT 로그 가독성 개선. 보호필터/ST/구조를 각각 개행한다.
         reason = (
-            f"🛡️ [USA 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단 "
-            f"| {usa_bearish_protect_reason} | ST={st_val:.2f} gap={st_gap:+.2f}"
+            f"🛡️ [USA 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단\n"
+            f"   ├─ {usa_bearish_protect_reason}\n"
+            f"   └─ ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
         reason = (
@@ -5979,11 +5981,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         f"HH={'Y' if structure_higher_high else 'N'} "
         f"HL={'Y' if structure_higher_low else 'N'} "
         f"LH={'Y' if structure_lower_high else 'N'} "
-        f"LL={'Y' if structure_lower_low else 'N'} | "
-        f"H={usa_structure.get('prior_high', 'NA')}→{usa_structure.get('recent_high', 'NA')} "
+        f"LL={'Y' if structure_lower_low else 'N'}\n"
+        f"   └─ H={usa_structure.get('prior_high', 'NA')}→{usa_structure.get('recent_high', 'NA')} "
         f"L={usa_structure.get('prior_low', 'NA')}→{usa_structure.get('recent_low', 'NA')}"
     )
-    reason = f"{reason} | {usa_structure_log}"
+    reason = f"{reason}\n{usa_structure_log}"
 
     return {
         "MARKET_STATE": "SUPERTREND",
