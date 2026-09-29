@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.29"
+VERSION = "9.29.30"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -8111,7 +8111,25 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     BALANCE_REFRESH_REQUESTED=True
 
                     # 실제 체결이 확인된 경우에만 AI Trade Journal에 반영한다.
+                    # 9.29.30: 매수/매도 체결 시 실제 매수 시각/평단을 추적한다.
+                    journal_before = None
+                    entry_before = None
                     if status in ("FILLED", "PARTIAL") and filled_qty > 0 and avg_fill_price > 0:
+                        try:
+                            journal_before = _trade_journal_load()
+                            jkey = f"{mode}:{ticker}"
+                            p_before = (journal_before.get("open_positions") or {}).get(jkey) or {}
+                            if isinstance(p_before, dict) and float(p_before.get("open_qty", 0) or 0) > 0:
+                                entry_before = {
+                                    "entry_time": str(p_before.get("entry_time") or ""),
+                                    "entry_qty": float(p_before.get("entry_qty", 0) or 0),
+                                    "open_qty": float(p_before.get("open_qty", 0) or 0),
+                                    "entry_avg_price": float(p_before.get("entry_avg_price", 0) or 0),
+                                }
+                        except Exception as journal_read_e:
+                            log_to_file(
+                                f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 체결 전 진입정보 조회 실패: {journal_read_e}"
+                            )
                         try:
                             record_trade_journal_fill(
                                 mode=mode,
@@ -8154,7 +8172,69 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     status_text="전량체결" if fully_filled else "부분체결"
                     currency_symbol = "₩" if not is_usa else "$"
                     fill_price_text = f" @ {currency_symbol}{avg_fill_price:,.2f}" if avg_fill_price > 0 else ""
-                    fill_msg=f"{side_kor} {status_text}: {ticker} [{asset_type}] 요청 {qty}주 / 실제 {filled_qty:g}주{fill_price_text}"
+
+                    # 9.29.30: 실제 매수 체결을 매도 판단의 기준으로 바로 볼 수 있게 한다.
+                    fill_now_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
+                    journal_after = None
+                    open_after = None
+                    if status in ("FILLED", "PARTIAL") and filled_qty > 0 and avg_fill_price > 0:
+                        try:
+                            journal_after = _trade_journal_load()
+                            jkey = f"{mode}:{ticker}"
+                            open_after = (journal_after.get("open_positions") or {}).get(jkey)
+                        except Exception as journal_after_e:
+                            log_to_file(
+                                f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 체결 후 진입정보 조회 실패: {journal_after_e}"
+                            )
+
+                    if side == "BUY":
+                        if isinstance(open_after, dict):
+                            open_qty = float(open_after.get("open_qty", 0) or 0)
+                            entry_avg = float(open_after.get("entry_avg_price", 0) or 0)
+                            entry_time = str(open_after.get("entry_time") or fill_now_kst)
+                            fill_msg = (
+                                f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
+                                f"• 매수 체결시각: {fill_now_kst} KST\n"
+                                f"• 이번 체결: {filled_qty:g}주 @ {currency_symbol}{avg_fill_price:,.2f}\n"
+                                f"• 현재 누적 보유: {open_qty:g}주\n"
+                                f"• 현재 매수 평단: {currency_symbol}{entry_avg:,.2f}\n"
+                                f"• 최초 매수시각: {entry_time}"
+                            )
+                        else:
+                            fill_msg = (
+                                f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
+                                f"• 매수 체결시각: {fill_now_kst} KST\n"
+                                f"• 체결: {filled_qty:g}주 @ {currency_symbol}{avg_fill_price:,.2f}"
+                            )
+                    else:
+                        entry_avg = float((entry_before or {}).get("entry_avg_price", 0) or 0)
+                        entry_time = str((entry_before or {}).get("entry_time") or "")
+                        remain_qty = float((open_after or {}).get("open_qty", 0) or 0) if isinstance(open_after, dict) else 0.0
+                        pnl_pct = (
+                            ((avg_fill_price - entry_avg) / entry_avg) * 100.0
+                            if entry_avg > 0 and avg_fill_price > 0
+                            else None
+                        )
+                        entry_lines = (
+                            f"• 최초 매수시각: {entry_time}\n"
+                            f"• 매수 평단: {currency_symbol}{entry_avg:,.2f}\n"
+                            if entry_avg > 0
+                            else "• 최초 매수정보: 저널에 기록된 진입정보 없음\n"
+                        )
+                        pnl_line = (
+                            f"• 이번 체결 기준 손익: {pnl_pct:+.2f}%\n"
+                            if pnl_pct is not None
+                            else ""
+                        )
+                        fill_msg = (
+                            f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
+                            f"• 매도 체결시각: {fill_now_kst} KST\n"
+                            f"• 이번 체결: {filled_qty:g}주 @ {currency_symbol}{avg_fill_price:,.2f}\n"
+                            f"{entry_lines}"
+                            f"{pnl_line}"
+                            f"• 매도 후 잔여: {remain_qty:g}주"
+                        )
+
                     log_to_all(COL_DECI,fill_msg)
                     send_telegram_message(fill_msg)
                     if side=="SELL":
