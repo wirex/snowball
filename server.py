@@ -12910,12 +12910,12 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         )
         time.sleep(delay)
 
-if response is None:
-    raise RuntimeError("Vertex AI 응답이 없습니다.")
+        if response is None:
+            raise RuntimeError("Vertex AI 응답이 없습니다.")
 
-_VERTEX_AI_AVAILABLE = True
+        _VERTEX_AI_AVAILABLE = True
 
-raw_text = _vertex_response_text(response)
+        raw_text = _vertex_response_text(response)
         result = _vertex_json_text(raw_text)
 
         # 9.29.9: KOR Vertex가 MAX_TOKENS로 JSON을 완성하지 못하면
