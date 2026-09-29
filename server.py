@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.26"
+VERSION = "9.29.27"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14400,19 +14400,23 @@ def handle_telegram_command(text, chat_id):
 
     elif cmd in ["/ai"]:
         # /ai는 장전 리포트가 아니라 장중 AI BRAIN 수동 재평가다.
+        # 9.29.27: 인자 없는 /ai는 AUTO의 실제 적용 시장과 동일하게 맞춘다.
+        # AUTO가 KOR이면 /ai도 KOR, AUTO가 USA면 /ai도 USA를 분석한다.
+        # /ai kor / /ai usa는 사용자가 명시한 시장을 우선한다.
         arg = parts[1].lower() if len(parts) >= 2 else ""
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
-        hhmm = now_kst.strftime("%H%M")
 
         if arg in ("usa", "us", "미장", "soxl"):
             market = "USA"
         elif arg in ("kor", "kr", "국장"):
             market = "KOR"
         else:
-            # 9.24.13: /ai 인자 없이 호출하면 시각으로 추측하지 않고
-            # 현재 엔진이 실제 적용 중인 시장 모드를 그대로 사용한다.
-            # KOR이면 KOR, USA이면 USA로 분석한다.
+            # AUTO의 현재 시장 판정을 먼저 갱신한다.
+            try:
+                update_hybrid_market_mode()
+            except Exception as e:
+                log_to_file(f"⚠️ [/ai] AUTO 시장 판정 갱신 실패: {type(e).__name__}: {e}")
+
             resolved_mode = str(
                 LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
                 or CURRENT_MODE
@@ -14432,7 +14436,6 @@ def handle_telegram_command(text, chat_id):
             f"🧠 /ai 즉시 재평가 | {market} | KST {now_kst.strftime('%H:%M')}"
         )
         run_manual_ai_brain(market, chat_id=chat_id)
-
     elif cmd in ["/auto", "/at"]:
         # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
         global OBSERVATION_MODE
