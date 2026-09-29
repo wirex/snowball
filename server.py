@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.20"
+VERSION = "9.29.21"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -163,6 +163,11 @@ KIS_LAST_REQUEST_TS = 0.0
 
 # 락
 KIS_API_LOCK = threading.Lock()
+K200F_CACHE_LOCK = threading.Lock()
+K200F_CACHE = None
+K200F_CACHE_TS = 0.0
+K200F_CACHE_TTL_SEC = 5.0
+K200F_FETCH_IN_PROGRESS = False
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
@@ -9261,6 +9266,26 @@ def fetch_k200_futures_quote():
     실패 시 None
     """
 
+    global K200F_CACHE, K200F_CACHE_TS, K200F_FETCH_IN_PROGRESS
+
+    now_ts = time.time()
+    with K200F_CACHE_LOCK:
+        if K200F_CACHE is not None and (now_ts - K200F_CACHE_TS) < K200F_CACHE_TTL_SEC:
+            return dict(K200F_CACHE)
+        if K200F_FETCH_IN_PROGRESS:
+            if K200F_CACHE is not None:
+                return dict(K200F_CACHE)
+            wait_until = time.time() + 1.0
+            while K200F_FETCH_IN_PROGRESS and time.time() < wait_until:
+                K200F_CACHE_LOCK.release()
+                time.sleep(0.05)
+                K200F_CACHE_LOCK.acquire()
+            if K200F_CACHE is not None and (time.time() - K200F_CACHE_TS) < K200F_CACHE_TTL_SEC:
+                return dict(K200F_CACHE)
+            if K200F_FETCH_IN_PROGRESS:
+                return None
+        K200F_FETCH_IN_PROGRESS = True
+
     try:
         url = (
             f"{CONFIG.get('URL_BASE')}"
@@ -9516,7 +9541,7 @@ def fetch_k200_futures_quote():
                         f"({pct:+.2f}%)"
                     )
 
-                    return {
+                    result = {
                         "price": price,
                         "prev": prev,
                         "pt": pt,
@@ -9526,6 +9551,13 @@ def fetch_k200_futures_quote():
                         "market_div": div,
                         "night_close": night_close_for_report,
                     }
+                    with K200F_CACHE_LOCK:
+                        K200F_CACHE = dict(result)
+                        K200F_CACHE_TS = time.time()
+                    return result
+                    with K200F_CACHE_LOCK:
+                        K200F_CACHE = dict(result)
+                        K200F_CACHE_TS = time.time()
 
                 except Exception as e:
                     log_to_file(
@@ -9550,6 +9582,9 @@ def fetch_k200_futures_quote():
         )
         return None
 
+    finally:
+        with K200F_CACHE_LOCK:
+            K200F_FETCH_IN_PROGRESS = False
 def monitor_kor_futures_etf_divergence():
     """국장 개장 직후 K200 선물과 KODEX 레버리지/인버스의 방향 괴리를 감시한다.
 
