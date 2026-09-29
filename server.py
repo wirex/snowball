@@ -13416,15 +13416,19 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             return False
 
-        try:
-            # 9.30.11: 방향(Bias)과 진입위험(Entry Risk)을 분리한다.
-        usa_st_bias = str(usa_ai_context.get("short_term_bias", {}).get("bias") or "MIXED").upper()
-        quant_final = str(usa_ai_context.get("quant_state", {}).get("USA_QUANT_FINAL_DIRECTION") or "NEUTRAL").upper()
+        # 9.30.11: 방향(Bias)과 진입위험(Entry Risk)을 분리한다.
+        usa_st_bias = str(
+            usa_ai_context.get("short_term_bias", {}).get("bias") or "MIXED"
+        ).upper()
+        quant_final = str(
+            usa_ai_context.get("quant_state", {}).get("USA_QUANT_FINAL_DIRECTION") or "NEUTRAL"
+        ).upper()
         rsi2_value = usa_ai_context.get("rsi2_risk", {}).get("value")
         try:
             rsi2_value = float(rsi2_value) if rsi2_value is not None else None
         except Exception:
             rsi2_value = None
+
         if rsi2_value is not None:
             if rsi2_value >= 95:
                 entry_risk = "EXTREME_OVERBOUGHT"
@@ -13438,14 +13442,22 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 entry_risk = "NORMAL"
         else:
             entry_risk = str(result.get("entry_risk") or "NORMAL").upper()
+
         if bias == "NEUTRAL" and usa_st_bias == "BULLISH" and quant_final == "BULLISH":
             bias = "BULLISH"
-            log_to_file(f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BULLISH 유지 | RSI2={rsi2_value} | ENTRY_RISK={entry_risk}")
+            log_to_file(
+                f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BULLISH 유지 | "
+                f"RSI2={rsi2_value} | ENTRY_RISK={entry_risk}"
+            )
         elif bias == "NEUTRAL" and usa_st_bias == "BEARISH" and quant_final == "BEARISH":
             bias = "BEARISH"
-            log_to_file(f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BEARISH 유지 | RSI2={rsi2_value} | ENTRY_RISK={entry_risk}")
+            log_to_file(
+                f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BEARISH 유지 | "
+                f"RSI2={rsi2_value} | ENTRY_RISK={entry_risk}"
+            )
 
-        confidence = float(result["confidence"])
+        try:
+            confidence = float(result["confidence"])
             if not np.isfinite(confidence):
                 raise ValueError("confidence가 유한한 숫자가 아닙니다.")
             confidence = max(0.0, min(1.0, confidence))
