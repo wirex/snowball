@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.24"
+VERSION = "9.29.25"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -352,6 +352,13 @@ LIVE_CONFIG = {
     "EARLY_BEARISH_PEAK_DROP": 0.60,    # 최근 고점 대비 하락폭(%)
     "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
     "EARLY_BEARISH_CONFIRM_COUNT": 3,   # KOR 조기 하락도 서로 다른 1분 완성봉 3회 확인
+    # 9.29.25: USA BULLISH 상태에서도 실제 5분 하락구조가 누적되면
+    # Supertrend가 아직 BULLISH라는 이유만으로 하락 후보를 막지 않는다.
+    # 실제 방향 전환은 기존 세션별 5분봉 확인횟수로 최종 확정한다.
+    "USA_EARLY_BEARISH_5M_OVERRIDE_ENABLED": True,
+    "USA_EARLY_BEARISH_5M_DROP_PCT": 0.35,
+    "USA_EARLY_BEARISH_5M_PEAK_DROP_PCT": 0.50,
+    "USA_EARLY_BEARISH_5M_MA5_SLOPE_PCT": -0.03,
     # KAIROS식 AUTO 지지/저항 보조
     "AUTO_SR_ENABLED": True,
     "AUTO_SR_LOOKBACK": 80,
@@ -5679,6 +5686,58 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
 
+    # 9.29.25: USA BULLISH 고정 방지.
+    # Supertrend가 아직 BULLISH여도 완료 5분봉 자체가 연속 하락하고
+    # 최근 고점/MA5도 함께 무너지면 BEARISH 후보를 시작한다.
+    # 단, 여기서는 후보만 시작하고 실제 전환은 아래의 세션별 confirm_bars로 확정한다.
+    usa_early_bearish_override = False
+    usa_early_bearish_override_reason = ""
+    if (
+        bool(LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_OVERRIDE_ENABLED", True))
+        and state == "BULLISH"
+        and raw_direction == "BULLISH"
+        and len(valid) >= 6
+    ):
+        early_drop_th = abs(float(
+            LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_DROP_PCT", 0.35) or 0.35
+        ))
+        early_peak_th = abs(float(
+            LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_PEAK_DROP_PCT", 0.50) or 0.50
+        ))
+        early_ma5_slope_th = float(
+            LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_MA5_SLOPE_PCT", -0.03) or -0.03
+        )
+
+        c_2bars_ago = float(valid.iloc[-3])
+        move_2bars = ((c_now - c_2bars_ago) / c_2bars_ago) * 100.0 if c_2bars_ago else 0.0
+
+        peak_lb = min(len(valid), 12)
+        early_peak = float(valid.iloc[:-1].tail(peak_lb).max()) if len(valid) > 1 else c_now
+        early_peak_drop = (
+            ((c_now - early_peak) / early_peak) * 100.0
+            if early_peak else 0.0
+        )
+
+        ma5 = valid.rolling(5).mean()
+        ma5_now = float(ma5.iloc[-1]) if pd.notna(ma5.iloc[-1]) else c_now
+        ma5_prev = float(ma5.iloc[-2]) if len(ma5) >= 2 and pd.notna(ma5.iloc[-2]) else ma5_now
+        ma5_slope = ((ma5_now - ma5_prev) / ma5_prev) * 100.0 if ma5_prev else 0.0
+
+        early_bearish = (
+            move_2bars <= -early_drop_th
+            and early_peak_drop <= -early_peak_th
+            and ma5_slope <= early_ma5_slope_th
+            and c_now <= ma5_now
+        )
+        if early_bearish:
+            usa_early_bearish_override = True
+            usa_early_bearish_override_reason = (
+                f"2봉={move_2bars:+.3f}% 고점대비={early_peak_drop:+.3f}% "
+                f"MA5이격={(c_now / ma5_now - 1.0) * 100.0:+.3f}% "
+                f"MA5기울기={ma5_slope:+.3f}%"
+            )
+            raw_direction = "BEARISH"
+
     # 9.25.10: 시장구조가 하락으로 무너진 경우 Supertrend보다 먼저
     # BEARISH 후보를 시작한다. 반대로 BEARISH 상태에서 LH/LL 구조가 유지되면
     # ST의 단기 BULLISH 전환을 성급한 방향복귀로 보지 않는다.
@@ -6049,6 +6108,13 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         reason = (
             f"⛔ [USA 상승전환 필터] 최근 고점 미회복 → BULLISH 대기 "
             f"| {usa_bullish_reversal_reason} "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
+        )
+    elif usa_early_bearish_override and direction != "BEARISH":
+        reason = (
+            f"⏳ [USA 조기 하락 5분봉 확인] 후보=BEARISH "
+            f"| {usa_early_bearish_override_reason} "
+            f"| 확인={candidate_count}/{confirm_bars}개 5분봉 "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
