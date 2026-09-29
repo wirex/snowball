@@ -13720,15 +13720,13 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
             log_to_file("⚠️ [KOR TIMING] EARLY Vertex 확인 실패: %s: %s" % (type(e).__name__, e))
         vbias = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A").upper()
         vconf = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
-        send_telegram_message(
-            "🟡 [KOR EARLY SIGNAL] %s 방향 전환 감지\n"
-            "• Quant/Supertrend: %s\n"
-            "• Vertex 1차확인: %s | 신뢰도 %.1f%%\n"
-            "• 아직 매수/전환하지 않습니다.\n"
-            "• 다음 완료봉에서 K200 선물 + 반도체 + Vertex 재확인 후 CONFIRMED 여부를 판단합니다."
-            % (direction, direction, vbias, vconf * 100.0)
+        # EARLY는 KOR 내부 확인 단계로만 사용한다.
+        # Telegram에는 실제 방향 전환(SIGNAL)만 표시하고,
+        # 같은 방향의 중간 후보/Vertex 결과는 반복 알림하지 않는다.
+        log_to_file(
+            "🟡 [KOR TIMING] EARLY 내부확인 | direction=%s vertex=%s confidence=%.3f"
+            % (direction, vbias, vconf)
         )
-        log_to_file("🟡 [KOR TIMING] EARLY direction=%s vertex=%s confidence=%.3f" % (direction, vbias, vconf))
         return
     max_wait = float(LIVE_CONFIG.get("KOR_TIMING_MAX_WAIT_SEC", 180) or 180)
     if now_ts - float(state.get("created_ts", now_ts)) > max_wait:
