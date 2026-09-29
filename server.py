@@ -12742,7 +12742,24 @@ def _build_ai_quant_context():
 def _build_ai_usa_context():
     syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC")]
     d={s:_build_ai_intraday_features(s,l) for s,l in syms}
-    return {"primary_soxl":d["SOXL"],"semiconductor_index":d["SOXX"],"nq_futures":d["NQ=F"],"semiconductor_leaders":[d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")]}
+    return {
+        "primary_soxl": d["SOXL"],
+        "semiconductor_index": d["SOXX"],
+        "nq_futures": d["NQ=F"],
+        "semiconductor_leaders": [d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")],
+        "momentum_alignment": {
+            "SOXL": _build_ai_momentum_alignment("SOXL"),
+            "SOXX": _build_ai_momentum_alignment("SOXX"),
+            "NQ": _build_ai_momentum_alignment("NQ=F"),
+        },
+        "vix": _build_ai_vix_context(),
+        "vwap": {
+            "SOXL": _build_ai_vwap_context("SOXL"),
+            "SOXX": _build_ai_vwap_context("SOXX"),
+        },
+        "semiconductor_breadth": _build_ai_semiconductor_breadth(),
+        "quant_state": _build_ai_quant_context(),
+    }
 
 
 def _build_ai_kor_context():
