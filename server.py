@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.18"
+VERSION = "9.29.19"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -25,6 +25,7 @@ import re
 import socket
 import threading
 import traceback
+import random
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -13687,96 +13688,322 @@ def _get_kor_timing_market_confirmation(direction):
 
 
 def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
-    """KOR 매매 시점을 EARLY -> CONFIRMED 2단계로 관리한다."""
+    """KOR 실시간 매매 시점: EARLY -> 완료봉 확인 -> CONFIRMED.
+
+    9.29.19:
+    - 실제 방향 전환(real_flip)에서만 새 후보를 만든다.
+    - 후보는 10분 동안 유지한다.
+    - K200/반도체/SOXX는 '전부 AND'가 아니라 핵심 조건 + 보조 점수로 평가한다.
+    - Vertex가 429/timeout/코드 오류로 실패해도 전체 후보를 무효화하지 않는다.
+    - 동일 완료봉에서는 한 번만 확인한다.
+    - CONFIRMED는 Telegram 시점 알림이며 자동주문 로직은 변경하지 않는다.
+    """
     if not bool(LIVE_CONFIG.get("KOR_TIMING_ENABLED", True)):
         return
+
     direction = str(direction or "").upper().strip()
     if direction not in ("BULLISH", "BEARISH"):
         return
+
     now_ts = time.time()
     state = LIVE_CONFIG.get("KOR_TIMING_CANDIDATE")
     if not isinstance(state, dict):
         state = None
+
     bar_key = _get_completed_bar_key(df_lev) if df_lev is not None else None
-    # 같은 방향 후보는 real_flip=True가 반복되거나 MAX_WAIT를 넘겨도
-    # 다시 EARLY/Vertex 후보를 만들지 않는다.
-    last_direction = str(
-        LIVE_CONFIG.get("KOR_TIMING_LAST_EARLY_DIRECTION", "") or ""
-    ).upper().strip()
-    if state and state.get("direction") == direction:
-        return
-    if not state and last_direction == direction:
-        return
-    if state is None or state.get("direction") != direction:
-        state = {"direction": direction, "created_ts": now_ts, "count": 0, "last_bar_key": bar_key}
+
+    # ------------------------------------------------------------
+    # 1) 실제 방향 전환일 때만 새로운 후보 생성
+    # ------------------------------------------------------------
+    if real_flip:
+        state = {
+            "direction": direction,
+            "created_ts": now_ts,
+            "count": 0,
+            "last_bar_key": bar_key,
+            "best_score": 0,
+        }
         LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = state
-        LIVE_CONFIG["KOR_TIMING_LAST_EARLY_DIRECTION"] = direction
+
+        # 전환 순간 Vertex 1차 확인.
         try:
-            # 새 방향 후보가 시작될 때만 Vertex 1차 확인을 1회 호출한다.
-            # 120초 시간 쿨다운에 의존하지 않고 '새 후보' 자체를 호출 기준으로 삼는다.
-            LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = now_ts
-            run_vertex_kor_ai_brain(signal_direction=direction, signal_alert=True)
+            last_vertex = float(
+                LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0
+            )
+            cooldown = float(
+                LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120
+            )
+            if now_ts - last_vertex >= cooldown:
+                LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = now_ts
+                run_vertex_kor_ai_brain(
+                    signal_direction=direction,
+                    signal_alert=True,
+                )
         except Exception as e:
-            log_to_file("⚠️ [KOR TIMING] EARLY Vertex 확인 실패: %s: %s" % (type(e).__name__, e))
-        vbias = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A").upper()
-        vconf = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
-        # EARLY는 KOR 내부 확인 단계로만 사용한다.
-        # Telegram에는 실제 방향 전환(SIGNAL)만 표시하고,
-        # 같은 방향의 중간 후보/Vertex 결과는 반복 알림하지 않는다.
+            # Vertex 오류는 후보 자체를 취소하지 않는다.
+            log_to_file(
+                "⚠️ [KOR TIMING] EARLY Vertex 확인 실패: "
+                f"{type(e).__name__}: {e}"
+            )
+
+        vbias = str(
+            LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A"
+        ).upper()
+        vconf = float(
+            LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
+        )
+
+        send_telegram_message(
+            "🟡 [KOR EARLY SIGNAL] %s 방향 전환 감지\n"
+            "• Quant/Supertrend: %s\n"
+            "• Vertex 1차확인: %s | 신뢰도 %.1f%%\n"
+            "• 아직 매수/전환하지 않습니다.\n"
+            "• 다음 완료봉에서 K200 선물 + 반도체 + Vertex를 재확인합니다."
+            % (direction, direction, vbias, vconf * 100.0)
+        )
         log_to_file(
-            "🟡 [KOR TIMING] EARLY 내부확인 | direction=%s vertex=%s confidence=%.3f"
+            "🟡 [KOR TIMING] EARLY direction=%s vertex=%s confidence=%.3f"
             % (direction, vbias, vconf)
         )
         return
-    max_wait = float(LIVE_CONFIG.get("KOR_TIMING_MAX_WAIT_SEC", 180) or 180)
+
+    # ------------------------------------------------------------
+    # 2) 후보가 없거나 방향이 달라졌으면 아무 것도 하지 않는다.
+    #    BEARISH -> BEARISH 반복 루프 때문에 EARLY가 반복되지 않게 한다.
+    # ------------------------------------------------------------
+    if not state or state.get("direction") != direction:
+        return
+
+    # 후보 유효시간: 10분
+    max_wait = float(
+        LIVE_CONFIG.get("KOR_TIMING_MAX_WAIT_SEC", 600) or 600
+    )
     if now_ts - float(state.get("created_ts", now_ts)) > max_wait:
-        log_to_file("⌛ [KOR TIMING] 후보 만료 | direction=%s" % direction)
+        log_to_file(
+            "⌛ [KOR TIMING] 후보 만료 | direction=%s | "
+            "확인횟수=%s | best_score=%s"
+            % (
+                direction,
+                state.get("count", 0),
+                state.get("best_score", 0),
+            )
+        )
         LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
         return
+
+    # 동일 완료봉은 중복 평가하지 않는다.
     if bar_key is not None and state.get("last_bar_key") == bar_key:
         return
     state["last_bar_key"] = bar_key
+
+    # ------------------------------------------------------------
+    # 3) 시장 확인
+    # ------------------------------------------------------------
     market = _get_kor_timing_market_confirmation(direction)
-    if market.get("aligned"):
+    k200 = market.get("k200") or {}
+    k200_pct = float(k200.get("pct", 0) or 0)
+
+    sign = 1 if direction == "BULLISH" else -1
+    k200_match = (k200_pct * sign >= 0.05)
+
+    momentum_match = int(market.get("momentum_match", 0) or 0)
+    momentum_values = market.get("momentum") or {}
+    momentum_available = sum(
+        1 for mins in (5, 15, 30, 60)
+        if momentum_values.get("change_%dm_pct" % mins) is not None
+    )
+    momentum_ok = (
+        momentum_match >= 2
+        if momentum_available >= 2
+        else True
+    )
+
+    sem_weighted = market.get("sem_weighted")
+    sem_ok = (
+        sem_weighted is not None
+        and float(sem_weighted) * sign >= 0.10
+    )
+
+    soxx_pct = market.get("soxx_pct")
+    soxx_ok = (
+        soxx_pct is None
+        or float(soxx_pct) * sign > 0
+    )
+
+    # Vertex는 별도 확인자. 오류/N/A이면 점수에서 제외한다.
+    vbias = str(
+        LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A"
+    ).upper()
+    vconf = float(
+        LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
+    )
+    vertex_available = vbias in ("BULLISH", "BEARISH") and vconf > 0
+    vertex_ok = vertex_available and vbias == direction and vconf >= float(
+        LIVE_CONFIG.get("KOR_TIMING_VERTEX_MIN_CONFIDENCE", 0.70) or 0.70
+    )
+
+    # ------------------------------------------------------------
+    # 4) 핵심 조건 + 보조 점수
+    #
+    # 핵심:
+    #   Quant/Supertrend 방향 = 현재 direction (호출 자체가 이를 보장)
+    #   K200 현재 방향
+    #
+    # 보조:
+    #   K200 momentum
+    #   반도체 weighted score
+    #   SOXX
+    #   Vertex
+    #
+    # Vertex가 실패해도 시장 데이터만으로 CONFIRM 후보가 가능하다.
+    # ------------------------------------------------------------
+    score = 0
+    details = []
+
+    if k200_match:
+        score += 2
+        details.append("K200✓")
+    else:
+        details.append("K200✗")
+
+    if momentum_ok:
+        score += 1
+        details.append("모멘텀✓")
+    else:
+        details.append("모멘텀✗")
+
+    if sem_ok:
+        score += 1
+        details.append("반도체✓")
+    else:
+        details.append("반도체✗")
+
+    if soxx_ok:
+        score += 1
+        details.append("SOXX✓")
+    else:
+        details.append("SOXX✗")
+
+    if vertex_available:
+        if vertex_ok:
+            score += 1
+            details.append("Vertex✓")
+        else:
+            details.append("Vertex✗")
+    else:
+        details.append("Vertex-N/A")
+
+    state["best_score"] = max(int(state.get("best_score", 0) or 0), score)
+
+    # CONFIRM 기준:
+    # - K200 현재 방향이 맞아야 한다.
+    # - 보조 4개 중 최소 2개 이상 맞아야 한다.
+    #   (Vertex가 N/A여도 가능)
+    supporting = int(momentum_ok) + int(sem_ok) + int(soxx_ok) + int(vertex_ok)
+    aligned = bool(k200_match and supporting >= 2)
+
+    if aligned:
         state["count"] = int(state.get("count", 0) or 0) + 1
     else:
+        # 완전 초기화하지 않고 0으로 되돌린다.
         state["count"] = 0
-    required_bars = max(1, int(LIVE_CONFIG.get("KOR_TIMING_CONFIRM_BARS", 2) or 2))
-    log_to_file("🔎 [KOR TIMING] direction=%s confirm=%d/%d | %s" % (direction, state["count"], required_bars, market.get("reason", "")))
+
+    required_bars = max(
+        1, int(LIVE_CONFIG.get("KOR_TIMING_CONFIRM_BARS", 2) or 2)
+    )
+
+    log_to_file(
+        "🔎 [KOR TIMING] direction=%s confirm=%d/%d score=%d/6 "
+        "support=%d/4 | K200=%+.2f%% | %s"
+        % (
+            direction,
+            state["count"],
+            required_bars,
+            score,
+            supporting,
+            k200_pct,
+            " ".join(details),
+        )
+    )
+
     if state["count"] < required_bars:
         return
+
+    # ------------------------------------------------------------
+    # 5) CONFIRMED 직전 Vertex 재확인
+    # ------------------------------------------------------------
     try:
-        last_vertex = float(LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0)
-        cooldown = float(LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120)
+        last_vertex = float(
+            LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0
+        )
+        cooldown = float(
+            LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120
+        )
         if time.time() - last_vertex >= cooldown:
             LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = time.time()
-            run_vertex_kor_ai_brain(signal_direction=direction, signal_alert=True)
+            run_vertex_kor_ai_brain(
+                signal_direction=direction,
+                signal_alert=True,
+            )
+            vbias = str(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A"
+            ).upper()
+            vconf = float(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
+            )
     except Exception as e:
-        log_to_file("⚠️ [KOR TIMING] CONFIRMED Vertex 재확인 실패: %s: %s" % (type(e).__name__, e))
-    vbias = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A").upper()
-    vconf = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
-    vmin = float(LIVE_CONFIG.get("KOR_TIMING_VERTEX_MIN_CONFIDENCE", 0.70) or 0.70)
-    if vbias != direction or vconf < vmin:
-        log_to_file("🟠 [KOR TIMING] CONFIRMED 실패 | Quant=%s Vertex=%s confidence=%.3f/%.3f" % (direction, vbias, vconf, vmin))
-        state["count"] = 0
+        log_to_file(
+            "⚠️ [KOR TIMING] CONFIRMED Vertex 재확인 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+
+    # Vertex가 사용 가능하고 반대 방향이면 이번 확인만 실패.
+    # N/A/오류는 전체 CONFIRM을 취소하지 않는다.
+    if vbias in ("BULLISH", "BEARISH") and vbias != direction:
+        log_to_file(
+            "🟠 [KOR TIMING] Vertex 반대방향 → 이번 확인 보류 | "
+            "Quant=%s Vertex=%s confidence=%.3f"
+            % (direction, vbias, vconf)
+        )
+        state["count"] = max(0, int(state.get("count", 0)) - 1)
         return
-    last_confirmed_ts = float(LIVE_CONFIG.get("KOR_TIMING_LAST_CONFIRMED_TS", 0.0) or 0.0)
-    last_confirmed_direction = str(LIVE_CONFIG.get("KOR_TIMING_LAST_CONFIRMED_DIRECTION") or "").upper()
-    if last_confirmed_direction == direction and now_ts - last_confirmed_ts < max_wait:
-        state["count"] = 0
+
+    # 동일 방향 CONFIRMED 반복 방지.
+    last_confirmed_ts = float(
+        LIVE_CONFIG.get("KOR_TIMING_LAST_CONFIRMED_TS", 0.0) or 0.0
+    )
+    last_confirmed_direction = str(
+        LIVE_CONFIG.get("KOR_TIMING_LAST_CONFIRMED_DIRECTION") or ""
+    ).upper()
+
+    if (
+        last_confirmed_direction == direction
+        and now_ts - last_confirmed_ts < max_wait
+    ):
+        LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
         return
-    k200 = market.get("k200") or {}
+
     k200_window = market.get("momentum") or {}
-    momentum_text = " / ".join("%d분 %+.2f%%" % (mins, float(k200_window["change_%dm_pct" % mins]))
-                               for mins in (5, 15, 30, 60) if k200_window.get("change_%dm_pct" % mins) is not None)
-    sem_weighted = market.get("sem_weighted")
-    soxx_pct = market.get("soxx_pct")
+    momentum_text = " / ".join(
+        "%d분 %+.2f%%"
+        % (mins, float(k200_window["change_%dm_pct" % mins]))
+        for mins in (5, 15, 30, 60)
+        if k200_window.get("change_%dm_pct" % mins) is not None
+    )
+
     if direction == "BULLISH":
         action_text = "KODEX 200 매수 판단 구간"
         emoji = "🟢"
     else:
         action_text = "KODEX 200 매도 + 인버스 전환 판단 구간"
         emoji = "🔴"
+
+    vertex_text = (
+        "%s | 신뢰도 %.1f%%" % (vbias, vconf * 100.0)
+        if vbias in ("BULLISH", "BEARISH")
+        else "N/A | 이번 확인은 Vertex 오류/미응답으로 제외"
+    )
+
     send_telegram_message(
         ("%s [KOR BUY/SELL CONFIRMED] %s\n"
          "• Quant/Supertrend: %s\n"
@@ -13784,20 +14011,35 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
          "%s"
          "• 반도체 실제지수비중 점수: %+.2f\n"
          "%s"
-         "• Vertex: %s | 신뢰도 %.1f%%\n"
-         "• 목표: %s %s\n"
+         "• Vertex: %s\n"
+         "• 확인점수: %d/6 | 보조조건 %d/4\n"
          "• 판단: %s\n"
          "⚠️ 자동주문은 변경하지 않습니다. 이 알림은 시스템의 조건 확인 시점입니다.")
-        % (emoji, action_text, direction, float(k200.get("price", 0) or 0),
-           float(k200.get("pct", 0) or 0), float(k200.get("pt", 0) or 0),
-           ("• K200 모멘텀: " + momentum_text + "\n") if momentum_text else "",
-           float(sem_weighted or 0),
-           ("• SOXX: %+.2f%%\n" % soxx_pct) if soxx_pct is not None else "",
-           str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_LABEL") or ("KODEX 200" if direction == "BULLISH" else "KODEX 인버스")),
-           (f"{float(LIVE_CONFIG.get('VERTEX_KOR_SIGNAL_TARGET_PRICE')):.2f}" if LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TARGET_PRICE") else "N/A"),
-           action_text)
+        % (
+            emoji,
+            action_text,
+            direction,
+            float(k200.get("price", 0) or 0),
+            float(k200.get("pct", 0) or 0),
+            float(k200.get("pt", 0) or 0),
+            ("• K200 모멘텀: " + momentum_text + "\n")
+            if momentum_text else "",
+            float(sem_weighted or 0),
+            ("• SOXX: %+.2f%%\n" % soxx_pct)
+            if soxx_pct is not None else "",
+            vertex_text,
+            score,
+            supporting,
+            action_text,
+        )
     )
-    log_to_file("🟢 [KOR TIMING] CONFIRMED direction=%s vertex=%s confidence=%.3f" % (direction, vbias, vconf))
+
+    log_to_file(
+        "🟢 [KOR TIMING] CONFIRMED direction=%s vertex=%s confidence=%.3f "
+        "score=%d/6"
+        % (direction, vbias, vconf, score)
+    )
+
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = now_ts
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = direction
     LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
