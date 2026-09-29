@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.27"
+VERSION = "9.29.28"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -12988,7 +12988,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         prompt = (
             "너는 SOXL 단기 방향 분석 모델이다. "
             "주가의 미래를 보장하지 말고, 제공된 데이터만으로 "
-            "다음 1~5 거래일의 방향을 판단하라. "
+            "다음 1거래일의 방향을 판단하라. "
+            "전망기간은 반드시 1D(다음 거래일)로 고정한다. "
             "최근 가격, SMA20/50, RSI14, MACD, 변동성을 함께 평가하라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
@@ -12996,10 +12997,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
             "confidence는 0~1 숫자. "
             "target_price는 bias에 맞는 실제 목표 매매종목 가격 숫자 또는 null. "
-            "horizon은 1D|3D|5D 중 하나. "
+            "horizon은 반드시 1D이다. 다른 값(3D/5D)은 반환하지 않는다. "
             "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
             "BULLISH이면 목표종목은 SOXL, BEARISH이면 목표종목은 SOXS로 한다. "
-            "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 1~5거래일 목표가격이다.\n\n"
+            "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 다음 1거래일 목표가격이다.\n\n"
             "현재 목표종목 가격:\n"
             + json.dumps({"SOXL": round(soxl_current, 4), "SOXS": round(soxs_current, 4)}, ensure_ascii=False)
             + "\n\n현재 기술지표:\n"
@@ -13052,7 +13053,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                         },
                         "horizon": {
                             "type": "STRING",
-                            "enum": ["1D", "3D", "5D"],
+                            "enum": ["1D"],
                         },
                         "reason": {
                             "type": "STRING",
@@ -13253,7 +13254,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
         reason = str(result["reason"]).strip()
         horizon = str(result["horizon"]).strip().upper()
-        if horizon not in ("1D", "3D", "5D"):
+        if horizon != "1D":
             log_to_file(
                 f"⚠️ [VERTEX AI] {ticker} 잘못된 horizon 응답: {horizon!r}"
             )
