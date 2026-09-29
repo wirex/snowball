@@ -387,7 +387,7 @@ LIVE_CONFIG = {
     # 서로 다른 완료봉에서 연속 확인될 때만 실제 매수 판단 구간으로 알린다.
     "KOR_TIMING_ENABLED": True,
     "KOR_TIMING_CONFIRM_BARS": 2,
-    "KOR_TIMING_MAX_WAIT_SEC": 180,
+    "KOR_TIMING_MAX_WAIT_SEC": 600,
     "KOR_TIMING_K200F_MIN_PCT": 0.05,
     "KOR_TIMING_K200F_MIN_MOMENTUM_MATCH": 2,
     "KOR_TIMING_SEMICON_MIN_SCORE": 0.15,
@@ -13678,14 +13678,15 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
         state = None
     bar_key = _get_completed_bar_key(df_lev) if df_lev is not None else None
     if real_flip or not state or state.get("direction") != direction:
+        # 같은 방향의 후보가 유지되는 동안에는 EARLY/Vertex를 반복 호출하지 않는다.
+        # 실제 방향이 반대로 바뀌었다가 다시 돌아온 경우에만 새 후보로 취급한다.
         state = {"direction": direction, "created_ts": now_ts, "count": 0, "last_bar_key": bar_key}
         LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = state
         try:
-            last_vertex = float(LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0)
-            cooldown = float(LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120)
-            if now_ts - last_vertex >= cooldown:
-                LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = now_ts
-                run_vertex_kor_ai_brain(signal_direction=direction, signal_alert=True)
+            # 새 방향 후보가 시작될 때만 Vertex 1차 확인을 1회 호출한다.
+            # 120초 시간 쿨다운에 의존하지 않고 '새 후보' 자체를 호출 기준으로 삼는다.
+            LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = now_ts
+            run_vertex_kor_ai_brain(signal_direction=direction, signal_alert=True)
         except Exception as e:
             log_to_file("⚠️ [KOR TIMING] EARLY Vertex 확인 실패: %s: %s" % (type(e).__name__, e))
         vbias = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A").upper()
