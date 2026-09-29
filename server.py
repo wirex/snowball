@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.28"
+VERSION = "9.29.29"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -14412,24 +14412,24 @@ def handle_telegram_command(text, chat_id):
         elif arg in ("kor", "kr", "국장"):
             market = "KOR"
         else:
-            # AUTO의 현재 시장 판정을 먼저 갱신한다.
+            # 9.29.29: 인자 없는 /ai는 현재 실제 적용 시장(target_mode)을 사용한다.
+            # CURRENT_RESOLVED_MARKET_TYPE은 "SUPERTREND" 같은 엔진 표시값이므로
+            # 시장 판정에 사용하면 안 된다.
+            # resolve_session_mode()가 수동 /mode KOR|USA와 AUTO 시간판정을
+            # 모두 반영하므로 /ai = 현재 국장/미장 모드와 정확히 일치한다.
             try:
-                update_hybrid_market_mode()
+                _raw_mode, resolved_mode = resolve_session_mode()
+                resolved_mode = str(resolved_mode or "").upper().strip()
+
+                # AUTO 판정 결과를 현재 엔진 상태에도 즉시 반영한다.
+                if resolved_mode in ("KOR", "USA"):
+                    update_hybrid_market_mode()
             except Exception as e:
-                log_to_file(f"⚠️ [/ai] AUTO 시장 판정 갱신 실패: {type(e).__name__}: {e}")
-
-            resolved_mode = str(
-                LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
-                or CURRENT_MODE
-                or ""
-            ).upper().strip()
-
-            if resolved_mode not in ("KOR", "USA"):
-                try:
-                    resolved_mode, _ = resolve_session_mode()
-                    resolved_mode = str(resolved_mode or "").upper().strip()
-                except Exception:
-                    resolved_mode = ""
+                log_to_file(
+                    f"⚠️ [/ai] 현재 시장 모드 판정 실패: "
+                    f"{type(e).__name__}: {e}"
+                )
+                resolved_mode = str(CURRENT_MODE or "").upper().strip()
 
             market = resolved_mode if resolved_mode in ("KOR", "USA") else "KOR"
 
