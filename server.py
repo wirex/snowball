@@ -13317,8 +13317,12 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             http_options=genai_types.HttpOptions(api_version="v1"),
         )
 
-        response = client.models.generate_content(
-            model=cfg["model"],
+        response = None
+        vertex_attempts = 3
+        for vertex_attempt in range(vertex_attempts):
+            try:
+                response = client.models.generate_content(
+                    model=cfg["model"],
             contents=prompt,
             config=genai_types.GenerateContentConfig(
                 temperature=0.1,
