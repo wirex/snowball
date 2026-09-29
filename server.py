@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.23"
+VERSION = "9.29.24"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5964,7 +5964,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     # PREMARKET = USA_PREMARKET_SIGNAL_CONFIRM_COUNT(기본 3)
     # REGULAR   = USA_REGULAR_SIGNAL_CONFIRM_COUNT(기본 2)
     # 기존 USA_5M_STRUCTURE_CONFIRM_BARS 별도 설정은 실제 전환 판정에서 사용하지 않는다.
-    confirm_bars = get_effective_signal_confirm_count(market_mode)
+    confirm_bars = get_effective_signal_confirm_count("USA")
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
     # 9.29.6: 후보 카운트도 1분봉이 아니라 완료된 5분봉 기준.
