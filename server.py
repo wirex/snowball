@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.29.32"
+VERSION = "9.30.1"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -318,14 +318,13 @@ LIVE_CONFIG = {
     # LH는 경고/관찰만 하고, 실제 BEARISH 후보는 LH+LL 하락구조가 동시에
     # 확인될 때만 생성한다. 기존 Supertrend 완료봉 확인 절차는 그대로 유지한다.
     "USA_STRUCTURE_EXIT_ON_LH_LL": True,
-    # 9.29.6: USA 방향 전환은 1분 변화폭이 아니라 완료된 5분봉 2개로 확인한다.
-    # LH 단독은 경고만 유지하고, LH+LL / HH+HL 구조가 확인된 뒤 5분봉 2개가
-    # 같은 후보 방향을 유지할 때만 실제 방향 전환을 확정한다.
-    "USA_5M_STRUCTURE_CONFIRM_BARS": 2,
-    "USA_SIGNAL_TIMEFRAME": "5M",
+    # 9.30.1: USA 방향판정은 원래대로 완료 1분봉 기준으로 복원한다.
+    # PREMARKET=3 / REGULAR=2의 세션별 확인봉 규칙을 다시 사용한다.
+    "USA_SIGNAL_TIMEFRAME": "1M",
     "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
     "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
     "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
+    # 1분봉 엔진에서도 최근 5개 완료 1분봉을 이용한 보호 계산은 유지한다.
     "USA_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
     "USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
     # 9.25.2: ST가 BEARISH로 전환되고 급락 구조가 동시에 확인되면
@@ -352,17 +351,8 @@ LIVE_CONFIG = {
     "EARLY_BEARISH_PEAK_DROP": 0.60,    # 최근 고점 대비 하락폭(%)
     "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
     "EARLY_BEARISH_CONFIRM_COUNT": 3,   # KOR 조기 하락도 서로 다른 1분 완성봉 3회 확인
-    # 9.29.25: USA BULLISH 상태에서도 실제 5분 하락구조가 누적되면
-    # Supertrend가 아직 BULLISH라는 이유만으로 하락 후보를 막지 않는다.
-    # 실제 방향 전환은 기존 세션별 5분봉 확인횟수로 최종 확정한다.
-    "USA_EARLY_BEARISH_5M_OVERRIDE_ENABLED": True,
-    "USA_EARLY_BEARISH_5M_DROP_PCT": 0.30,
-    "USA_EARLY_BEARISH_5M_PEAK_DROP_PCT": 0.40,
-    "USA_EARLY_BEARISH_5M_MA5_SLOPE_PCT": -0.02,
-    # 9.29.32: 명확한 5분 하락추세는 일반 전환 확인보다 1봉 빠르게 확정한다.
-    # 기존 PREMARKET=3 / REGULAR=2 확인 규칙은 일반 ST 전환에 그대로 적용한다.
-    # EARLY BEARISH는 고점 이탈 + 5분 하락이 동시에 확인된 경우에만 예외적으로 2봉 확인.
-    "USA_EARLY_BEARISH_5M_CONFIRM_COUNT": 2,
+    # 9.30.1: 5분봉 EARLY BEARISH 보조엔진 제거.
+    # 방향 전환은 완료 1분봉 Supertrend + 세션별 확인봉으로 판단한다.
     # KAIROS식 AUTO 지지/저항 보조
     "AUTO_SR_ENABLED": True,
     "AUTO_SR_LOOKBACK": 80,
@@ -600,68 +590,7 @@ def _calculate_usa_market_structure(df):
                 "reason": f"DATA<{max(lookback, swing_bars * 2 + 3)}"
             }
 
-        # 9.29.6: USA 시장구조는 1분봉이 아니라 완료된 5분봉으로 판정한다.
-        # 현재 진행 중인 5분 구간은 구조 판정에서 제외한다.
-        # 시간 컬럼이 없으면 기존 행 순서로 5개씩 묶는 안전한 fallback을 사용한다.
-        five = valid.copy()
-        time_col = next(
-            (c for c in ("datetime", "timestamp", "time", "minute_key", "stck_cntg_hour")
-             if c in work.columns),
-            None,
-        )
-        dt_index = None
-        if time_col:
-            raw_time = work.loc[valid.index, time_col]
-            try:
-                if time_col == "stck_cntg_hour":
-                    txt = raw_time.astype(str).str.replace(".0", "", regex=False).str.zfill(6)
-                    dt_index = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
-                elif time_col == "minute_key":
-                    txt = raw_time.astype(str).str.replace(r"\\.0$", "", regex=True)
-                    if txt.str.len().max() >= 12:
-                        dt_index = pd.to_datetime(txt, format="%Y%m%d%H%M", errors="coerce")
-                    elif txt.str.len().max() >= 6:
-                        dt_index = pd.to_datetime(txt.str.zfill(6), format="%H%M%S", errors="coerce")
-                else:
-                    dt_index = pd.to_datetime(raw_time, errors="coerce")
-            except Exception:
-                dt_index = None
-
-        if dt_index is not None and pd.Series(dt_index).notna().sum() >= max(10, len(valid) // 2):
-            five = five.copy()
-            five["__dt"] = pd.Series(dt_index, index=five.index)
-            five = five.dropna(subset=["__dt"]).set_index("__dt")
-            five = five.resample("5min", label="right", closed="right").agg({
-                "close": "last",
-                "high": "max",
-                "low": "min",
-            }).dropna(subset=["close", "high", "low"]).reset_index(drop=False)
-            # 마지막 5분 구간이 아직 완성되지 않았으면 제거한다.
-            if len(five):
-                source_last_dt = pd.Timestamp(pd.Series(dt_index).dropna().iloc[-1])
-                if source_last_dt.minute % 5 != 4:
-                    five = five.iloc[:-1].copy()
-        else:
-            # 시간 컬럼을 해석할 수 없는 경우에도 5개 완료 1분봉 단위로 묶어
-            # 최소한 5분 단위 구조를 유지한다.
-            n = len(five) // 5
-            if n >= 1:
-                five = five.iloc[-(n * 5):].copy()
-                five["__grp"] = np.arange(len(five)) // 5
-                five = five.groupby("__grp", sort=True).agg({
-                    "close": "last",
-                    "high": "max",
-                    "low": "min",
-                }).reset_index(drop=True)
-
-        if len(five) < max(lookback, swing_bars * 2 + 3):
-            return {
-                "direction": "NEUTRAL", "score": 0,
-                "bull_score": 0, "bear_score": 0,
-                "reason": f"5M_DATA<{max(lookback, swing_bars * 2 + 3)}"
-            }
-
-        s = five.tail(lookback).reset_index(drop=True)
+        s = valid.tail(lookback).reset_index(drop=True)
 
         # 마지막 swing_bars 봉은 아직 오른쪽 봉이 부족할 수 있으므로
         # Swing Point 확정 대상에서 제외한다.
@@ -5472,85 +5401,6 @@ def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
     return rsi
 
 
-def _resample_usa_to_5m(df: pd.DataFrame) -> pd.DataFrame:
-    """9.29.7: USA 신호엔진용 완료 5분봉 생성.
-
-    원본이 1분봉/분봉이어도 OHLC를 5분 단위로 집계한다.
-    현재 진행 중인 5분봉은 제거하고, 완료된 5분봉만 반환한다.
-    시간 컬럼을 해석할 수 없으면 행 순서 기준 5개씩 묶는다.
-    이미 5분봉인 데이터는 다시 5분으로 합치지 않는다.
-    """
-    if df is None or df.empty:
-        return df
-    work = df.copy()
-    close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
-    high_col = next((c for c in ("stck_hgpr", "high") if c in work.columns), None)
-    low_col = next((c for c in ("stck_lwpr", "low") if c in work.columns), None)
-    if not close_col:
-        return work
-
-    time_col = next(
-        (c for c in ("datetime", "timestamp", "time", "minute_key", "stck_cntg_hour") if c in work.columns),
-        None,
-    )
-    if time_col is None:
-        n = len(work) // 5
-        if n < 1:
-            return work.iloc[0:0].copy()
-        w = work.iloc[-n * 5:].copy()
-        w["__grp5"] = np.arange(len(w)) // 5
-        out = w.groupby("__grp5", sort=True).agg({
-            close_col: "last",
-            **({high_col: "max"} if high_col else {}),
-            **({low_col: "min"} if low_col else {}),
-        }).reset_index(drop=True)
-        if high_col and high_col != "high": out = out.rename(columns={high_col: "high"})
-        if low_col and low_col != "low": out = out.rename(columns={low_col: "low"})
-        if close_col != "close": out = out.rename(columns={close_col: "close"})
-        return out
-
-    try:
-        raw = work[time_col]
-        if time_col == "stck_cntg_hour":
-            txt = raw.astype(str).str.replace(".0", "", regex=False).str.zfill(6)
-            dt = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
-        elif time_col == "minute_key":
-            txt = raw.astype(str).str.replace(".0", "", regex=False)
-            if txt.str.len().max() >= 12:
-                dt = pd.to_datetime(txt, format="%Y%m%d%H%M", errors="coerce")
-            else:
-                dt = pd.to_datetime(txt.str.zfill(6), format="%H%M%S", errors="coerce")
-        else:
-            dt = pd.to_datetime(raw, errors="coerce")
-        if pd.Series(dt).notna().sum() < max(10, len(work) // 2):
-            raise ValueError("시간 컬럼 해석 실패")
-
-        w = work.copy()
-        w["__dt5"] = dt
-        w = w.dropna(subset=["__dt5"]).set_index("__dt5").sort_index()
-        # 실제 5분봉이면 재집계하지 않는다. 중간 간격이 4분 이상이면 5분봉으로 간주.
-        diffs = pd.Series(w.index).diff().dropna().dt.total_seconds().div(60)
-        already_5m = bool(len(diffs) and float(diffs.median()) >= 4.0)
-        if already_5m:
-            out = w.reset_index(drop=True)
-            return out
-
-        agg = {close_col: "last"}
-        if high_col: agg[high_col] = "max"
-        if low_col: agg[low_col] = "min"
-        out = w.resample("5min", label="right", closed="right").agg(agg).dropna(subset=[close_col]).reset_index()
-        # 마지막 소스 시각이 5분 경계의 마지막 분(:04/:09/...)이면 해당 5분봉은 완료.
-        # 그 외에는 진행 중이므로 제거한다.
-        last_source = pd.Timestamp(w.index[-1])
-        if last_source.minute % 5 != 4:
-            if len(out): out = out.iloc[:-1].copy()
-        if high_col and high_col != "high": out = out.rename(columns={high_col: "high"})
-        if low_col and low_col != "low": out = out.rename(columns={low_col: "low"})
-        if close_col != "close": out = out.rename(columns={close_col: "close"})
-        return out.reset_index(drop=True)
-    except Exception:
-        return work.iloc[0:0].copy()
-
 
 def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     """
@@ -5561,9 +5411,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
       2) 미국 3배 ETF의 큰 변동성을 고려해 KOR과 별도의 period/multiplier를 사용한다.
       3) 데이터에 현재 진행 중인 봉이 있으면 drop_forming_bar()로 제거한 뒤
          마지막 완료봉을 사용한다. 즉 원본 데이터 기준으로는 [-2] 봉을 사용한다.
-      4) 일반 Supertrend 방향 전환은 세션별 완료 5분봉 확인횟수를 사용한다.
-      5) 명확한 EARLY BEARISH는 고점 이탈 + 5분 하락을 확인한 뒤 2개 완료 5분봉으로 예외 확정한다.
-      6) RSI(2)는 보조엔진이다. 방향을 뒤집지 않고, 현재 ST 방향에 대한
+      4) Supertrend 방향 전환은 서로 다른 완료봉 2개에서 확인한다.
+      5) RSI(2)는 보조엔진이다. 방향을 뒤집지 않고, 현재 ST 방향에 대한
          단기 과매도/과매수 반전의 지지 여부를 표시한다.
     """
     LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
@@ -5576,15 +5425,12 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             "REASON": "⚠️ USA Supertrend 데이터 부족",
         }
 
-    # 9.29.7: USA 주 방향 판단은 1분봉이 아니라 완료된 5분봉만 사용한다.
-    # 1분봉은 원본 데이터로만 남고, Supertrend/RSI/횡보필터/시장구조는 5분봉을 사용한다.
     work = drop_forming_bar(df.copy())
-    work = _resample_usa_to_5m(work)
     if work is None or work.empty or len(work) < 5:
         return {
             "MARKET_STATE": "SUPERTREND",
             "TREND_DIRECTION": "NEUTRAL",
-            "REASON": "⚠️ USA Supertrend 완료 5분봉 부족",
+            "REASON": "⚠️ USA Supertrend 완료봉 부족",
         }
 
     price_col = next((c for c in ["stck_prpr", "close"] if c in work.columns), None)
@@ -5597,7 +5443,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     close = pd.to_numeric(work[price_col], errors="coerce")
     valid = close.dropna()
-    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 8) or 8))
+    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 12) or 12))
     multiplier = float(LIVE_CONFIG.get("USA_SUPER_TREND_MULTIPLIER", 3.5) or 3.5)
 
     if len(valid) < period + 2:
@@ -5690,94 +5536,6 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         state = "NEUTRAL"
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
-
-    # 9.29.25: USA BULLISH 고정 방지.
-    # Supertrend가 아직 BULLISH여도 완료 5분봉 자체가 연속 하락하고
-    # 최근 고점/MA5도 함께 무너지면 BEARISH 후보를 시작한다.
-    # 단, 여기서는 후보만 시작하고 실제 전환은 아래의 세션별 confirm_bars로 확정한다.
-    usa_early_bearish_override = False
-    usa_early_bearish_override_reason = ""
-    if (
-        bool(LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_OVERRIDE_ENABLED", True))
-        and state == "BULLISH"
-        and raw_direction == "BULLISH"
-        and len(valid) >= 6
-    ):
-        early_drop_th = abs(float(
-            LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_DROP_PCT", 0.35) or 0.35
-        ))
-        early_peak_th = abs(float(
-            LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_PEAK_DROP_PCT", 0.50) or 0.50
-        ))
-        early_ma5_slope_th = float(
-            LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_MA5_SLOPE_PCT", -0.03) or -0.03
-        )
-
-        c_2bars_ago = float(valid.iloc[-3])
-        move_2bars = ((c_now - c_2bars_ago) / c_2bars_ago) * 100.0 if c_2bars_ago else 0.0
-
-        peak_lb = min(len(valid), 12)
-        early_peak = float(valid.iloc[:-1].tail(peak_lb).max()) if len(valid) > 1 else c_now
-        early_peak_drop = (
-            ((c_now - early_peak) / early_peak) * 100.0
-            if early_peak else 0.0
-        )
-
-        ma5 = valid.rolling(5).mean()
-        ma5_now = float(ma5.iloc[-1]) if pd.notna(ma5.iloc[-1]) else c_now
-        ma5_prev = float(ma5.iloc[-2]) if len(ma5) >= 2 and pd.notna(ma5.iloc[-2]) else ma5_now
-        ma5_slope = ((ma5_now - ma5_prev) / ma5_prev) * 100.0 if ma5_prev else 0.0
-
-        # 9.29.32:
-        # 기존에는 2봉 하락 + 고점이탈 + MA5 하향 + 가격<MA5를 모두 요구했다.
-        # 이 때문에 실제 차트가 이미 고점에서 꺾여 내려오는 구간에서도
-        # MA5 한 조건이 잠깐 어긋나면 BULLISH가 그대로 유지될 수 있었다.
-        #
-        # 이제 "고점 이탈 + 연속 5분 하락"을 핵심 조건으로 보고,
-        # 아래 세 가지 중 하나면 조기 BEARISH 후보를 시작한다.
-        #  1) 기본: 2봉 하락 + 고점이탈 + MA5 하향/가격<MA5
-        #  2) 강한 하락: 2봉 -0.50% 이상 + 고점 -0.40% 이상
-        #  3) 고점 이탈 확대: 고점 -0.60% 이상 + MA5 하향 + 가격<MA5
-        # 단순 1봉 음봉 하나만으로는 절대 전환시키지 않는다.
-        core_drop = (
-            move_2bars <= -early_drop_th
-            and early_peak_drop <= -early_peak_th
-        )
-        trend_confirm = (
-            ma5_slope <= early_ma5_slope_th
-            and c_now <= ma5_now
-        )
-        strong_drop = (
-            move_2bars <= -0.50
-            and early_peak_drop <= -early_peak_th
-        )
-        expanded_peak_drop = (
-            early_peak_drop <= -0.60
-            and ma5_slope <= 0.0
-            and c_now <= ma5_now
-        )
-
-        early_bearish = (
-            (core_drop and trend_confirm)
-            or strong_drop
-            or expanded_peak_drop
-        )
-        if early_bearish:
-            usa_early_bearish_override = True
-            trigger = (
-                "CORE(2봉+고점+MA5)"
-                if (core_drop and trend_confirm)
-                else "STRONG(2봉-0.50%+고점)"
-                if strong_drop
-                else "PEAK(고점-0.60%+MA5)"
-            )
-            usa_early_bearish_override_reason = (
-                f"{trigger} | 2봉={move_2bars:+.3f}% "
-                f"고점대비={early_peak_drop:+.3f}% "
-                f"MA5이격={(c_now / ma5_now - 1.0) * 100.0:+.3f}% "
-                f"MA5기울기={ma5_slope:+.3f}%"
-            )
-            raw_direction = "BEARISH"
 
     # 9.25.10: 시장구조가 하락으로 무너진 경우 Supertrend보다 먼저
     # BEARISH 후보를 시작한다. 반대로 BEARISH 상태에서 LH/LL 구조가 유지되면
@@ -5879,11 +5637,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         p5_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
         peak_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
         ma20_break_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
-        # 9.29.7: 이제 valid 자체가 완료 5분봉이므로 모든 보호 계산도 5분봉 기준이다.
-        # 기존 1분봉 기준 p1 필터는 제거하고, 실제 5분봉 하락폭만 사용한다.
+        p1_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
         strong_5m_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
 
-        p5_base = float(valid.iloc[-2])
+        p5_base = float(valid.iloc[-6])
         move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
 
         peak_lb = min(len(valid), 20)
@@ -5892,9 +5649,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
         ma20 = valid.rolling(20).mean()
         ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
-        ma20_prev = float(ma20.iloc[-2]) if len(ma20) >= 2 and pd.notna(ma20.iloc[-2]) else ma20_now
+        ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
         ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
         ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
+        move_1m = change_1bar
 
         strong_fast = move_5m <= -strong_5m_th
         confirmed_break = (
@@ -5905,7 +5663,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         confirmed_peak_break = (
             peak_drop <= -peak_th
             and ma20_break
-            and move_5m <= -p5_th
+            and move_1m <= -p1_th
         )
 
         # 9.25.2: 상승추세 보호의 긴급 해제.
@@ -6055,57 +5813,54 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
 
-    # 9.29.6: USA는 1분 전환폭 필터를 사용하지 않는다.
-    # 1봉 변화율은 실제 5분봉 구조와 충돌할 수 있으므로 방향 전환 판단에서 제거한다.
-    LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-    LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+    # 9.29.4: USA Supertrend 전환 최소 1봉 변동폭을 실제 적용한다.
+    # 설정값 SUPER_TREND_MIN_FLIP_USA(현재 0.40%)보다 작은 움직임으로
+    # BULLISH↔BEARISH 후보를 만들지 않는다.
+    # 특히 ST가 방향만 바뀌고 가격은 거의 움직이지 않는 횡보 구간의
+    # 1~2봉짜리 휩소를 차단한다.
+    if (
+        state in ("BULLISH", "BEARISH")
+        and raw_direction in ("BULLISH", "BEARISH")
+        and raw_direction != state
+    ):
+        min_flip = abs(float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.40) or 0.40))
+        flip_move_ok = (
+            change_1bar >= min_flip
+            if raw_direction == "BULLISH"
+            else change_1bar <= -min_flip
+        )
+        if not flip_move_ok:
+            LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
+            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
+            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+            raw_direction = state
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = True
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = (
+                f"1봉={change_1bar:+.3f}% | 필요={min_flip:.2f}% | "
+                f"{state} 유지"
+            )
+        else:
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+    else:
+        LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+        LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
 
-    # 9.29.23: USA 방향 전환 확인 횟수는 시장 세션 설정을 단일 기준으로 사용한다.
-    # PREMARKET = USA_PREMARKET_SIGNAL_CONFIRM_COUNT(기본 3)
-    # REGULAR   = USA_REGULAR_SIGNAL_CONFIRM_COUNT(기본 2)
-    # 기존 USA_5M_STRUCTURE_CONFIRM_BARS 별도 설정은 실제 전환 판정에서 사용하지 않는다.
+    # 9.24.05/9.25.9: USA 세션별 확인횟수를 실제 적용한다.
+    # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
     confirm_bars = get_effective_signal_confirm_count("USA")
-    # 9.29.32: 명확한 조기 하락은 일반 전환보다 한 단계 빠르게 확정한다.
-    # PREMARKET 일반 전환은 기존 3봉, REGULAR 일반 전환은 기존 2봉을 유지한다.
-    # 단, EARLY_BEARISH 5분봉 override가 발생한 경우에만 2봉 확인을 사용한다.
-    early_bearish_confirm_bars = max(
-        2,
-        int(LIVE_CONFIG.get("USA_EARLY_BEARISH_5M_CONFIRM_COUNT", 2) or 2),
-    )
-    effective_confirm_bars = (
-        early_bearish_confirm_bars
-        if usa_early_bearish_override
-        else confirm_bars
-    )
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
-    # 9.29.6: 후보 카운트도 1분봉이 아니라 완료된 5분봉 기준.
     current_bar_key = None
-    time_col = next(
-        (c for c in ("datetime", "timestamp", "time", "minute_key", "stck_cntg_hour")
-         if c in work.columns),
-        None,
-    )
-    if time_col:
-        try:
-            raw_last_time = work[time_col].iloc[-1]
-            if time_col == "stck_cntg_hour":
-                txt = str(raw_last_time).replace(".0", "").zfill(6)
-                dt_last = pd.to_datetime(txt, format="%H%M%S", errors="coerce")
-            elif time_col == "minute_key":
-                txt = str(raw_last_time).replace(".0", "")
-                if len(txt) >= 12:
-                    dt_last = pd.to_datetime(txt, format="%Y%m%d%H%M", errors="coerce")
-                else:
-                    dt_last = pd.to_datetime(txt.zfill(6), format="%H%M%S", errors="coerce")
-            else:
-                dt_last = pd.to_datetime(raw_last_time, errors="coerce")
-            if pd.notna(dt_last):
-                current_bar_key = str(pd.Timestamp(dt_last).floor("5min"))
-        except Exception:
-            current_bar_key = None
+    for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
+        if col in work.columns:
+            try:
+                current_bar_key = str(work[col].iloc[-1])
+                break
+            except Exception:
+                pass
     if not current_bar_key:
-        current_bar_key = f"5m:{len(work) // 5}"
+        current_bar_key = f"{len(work)}"
 
     candidate = LIVE_CONFIG.get("_USA_ST_CANDIDATE")
     candidate_bar = LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR")
@@ -6127,7 +5882,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
                 candidate_bar = current_bar_key
                 candidate_count += 1
 
-            if candidate_count >= effective_confirm_bars:
+            if candidate_count >= confirm_bars:
                 direction = raw_direction
                 candidate = None
                 candidate_bar = None
@@ -6163,18 +5918,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| {usa_bullish_reversal_reason} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
-    elif usa_early_bearish_override and direction != "BEARISH":
+    elif bool(LIVE_CONFIG.get("USA_MIN_FLIP_BLOCKED", False)):
         reason = (
-            f"⏳ [USA 조기 하락 5분봉 확인] 후보=BEARISH "
-            f"| {usa_early_bearish_override_reason} "
-            f"| 확인={candidate_count}/{effective_confirm_bars}개 5분봉 "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-    elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
-        reason = (
-            f"⏳ [USA 5분봉 전환 확인] 후보={raw_direction} "
-            f"| 확인={candidate_count}/{confirm_bars}개 5분봉 "
-            f"| 구조={usa_structure_direction} "
+            f"⛔ [USA 1봉 전환폭 필터] 방향 유지 | "
+            f"{LIVE_CONFIG.get('USA_MIN_FLIP_BLOCK_REASON', '')} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif usa_sideways:
