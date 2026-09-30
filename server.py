@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.01.01
+# Version: 10.01.02
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.01"
+VERSION = "10.01.02"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -227,6 +227,9 @@ LIVE_CONFIG = {
     "MANUAL_MODE_OVERRIDE": "",
     # 9.30.20: /fast on이면 ST 근접 반대움직임 경고를 자동 /sw 전환으로 연결
     "FAST_SWITCH_ENABLED": False,
+    # 10.01.02: 실제 정규장 시작/종료를 신호 상태 경계로 사용한다.
+    "SESSION_OPEN_RESET_KEY": "",
+    "SESSION_CLOSE_RESET_KEY": "",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
@@ -2623,6 +2626,58 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
     )
 
 
+
+def process_market_session_boundaries(mode: str):
+    """
+    10.01.02: 정규장 시작/종료를 QUANT 신호 상태의 명확한 경계로 만든다.
+    장중 늦게 서버가 시작해도 해당 세션의 시작 리셋이 없으면 NEUTRAL에서 시작한다.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+
+    try:
+        if mode == "KOR":
+            now = datetime.now(ZoneInfo("Asia/Seoul"))
+            hm = now.strftime("%H%M")
+            session_date = now.strftime("%Y-%m-%d")
+            open_key = f"KOR:{session_date}:OPEN"
+            close_key = f"KOR:{session_date}:CLOSE"
+            open_due = hm >= "0900" and hm < "1530"
+            close_due = hm >= "1530"
+        else:
+            now_ny = datetime.now(ZoneInfo("America/New_York"))
+            hm = now_ny.strftime("%H%M")
+            session_date = now_ny.strftime("%Y-%m-%d")
+            open_key = f"USA:{session_date}:OPEN"
+            close_key = f"USA:{session_date}:CLOSE"
+            open_due = hm >= "0930" and hm < "1600"
+            close_due = hm >= "1600"
+
+        if open_due and str(LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or "") != open_key:
+            reset_engine_session(mode, "정규장 시작")
+            LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = open_key
+            LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = ""
+            save_engine_state()
+            log_to_all(
+                COL_SUMM,
+                f"🟢 [SESSION OPEN RESET] {mode} 정규장 시작 → 신호 NEUTRAL 초기화 | {open_key}"
+            )
+            return
+
+        if close_due and str(LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or "") != close_key:
+            reset_engine_session(mode, "정규장 종료")
+            LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = close_key
+            save_engine_state()
+            log_to_all(
+                COL_SUMM,
+                f"🔴 [SESSION CLOSE RESET] {mode} 정규장 종료 → 신호 NEUTRAL 초기화 | {close_key}"
+            )
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [SESSION BOUNDARY] {mode} 처리 실패: {type(e).__name__}: {e}"
+        )
+
 def maybe_rollover_engine_session(mode: str):
     """해당 시장의 거래일만 판정한다. 다른 시장의 상태/세션은 절대 사용하지 않는다."""
     mode = str(mode or "").upper().strip()
@@ -4035,6 +4090,12 @@ def save_engine_state():
                     "_ENGINE_SESSION",
                     f"{mode}:{session_date}",
                 ),
+                "SESSION_OPEN_RESET_KEY": str(
+                    LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
+                ),
+                "SESSION_CLOSE_RESET_KEY": str(
+                    LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
+                ),
                 "_USA_ST_CANDIDATE": LIVE_CONFIG.get("_USA_ST_CANDIDATE"),
                 "_USA_ST_CANDIDATE_BAR": LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR"),
                 "_USA_ST_CANDIDATE_COUNT": int(
@@ -4205,6 +4266,12 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
         LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = saved.get(
             "LAST_CONFIRMED_SIGNAL"
+        )
+        LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = str(
+            saved.get("SESSION_OPEN_RESET_KEY", "") or ""
+        )
+        LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = str(
+            saved.get("SESSION_CLOSE_RESET_KEY", "") or ""
         )
         LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{today}"
 
@@ -5659,6 +5726,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     if (
         late_close_active
+        and not bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE", False))
         and state in ("BULLISH", "BEARISH")
         and raw_direction in ("BULLISH", "BEARISH")
         and raw_direction != state
@@ -12161,7 +12229,10 @@ def check_market_time():
                     send_telegram_message(close_msg)
                     close_all_positions_at_market_close()
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-                return False
+
+                # 10.01.02: 15:50~16:00에도 QUANT 분석은 계속한다.
+                # 자동주문은 15:50부터 기존 정규장 게이트에서 차단된다.
+                return True
 
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
@@ -15923,6 +15994,9 @@ def data_thread():
             sync_resolved_engine_display(mode)
 
             if mode in ("KOR", "USA"):
+                # 10.01.02: 정규장 경계를 먼저 처리한다.
+                process_market_session_boundaries(mode)
+
                 current_session_key = f"{mode}:{_session_date(mode)}"
 
                 if state_applied_sessions.get(mode) != current_session_key:
