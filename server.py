@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.12"
+VERSION = "9.30.13"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -252,9 +252,11 @@ LIVE_CONFIG = {
     "KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
     "KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
     # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
-    "KOR_BEARISH_PROTECT_ST_GAP_BREAK_PCT": 0.20,
+    "KOR_BEARISH_PROTECT_ST_GAP_BREAK_PCT": 0.50,
     "KOR_BEARISH_PROTECT_STRONG_MA20_BREAK_PCT": 0.20,
-    "KOR_BEARISH_PROTECT_PEAK_BREAK_PCT": 0.50,
+    "KOR_BEARISH_PROTECT_PEAK_BREAK_PCT": 0.70,
+    "KOR_BEARISH_PROTECT_OVERSOLD_RSI": 10.0,
+    "KOR_BEARISH_PROTECT_MIN_MA20_SLOPE_PCT": -0.05,
     "KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT": 0.20,
     "KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT": 0.03,
     # 9.26.11: KOR 실제 Swing Point 시장구조.
@@ -6283,14 +6285,38 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         confirmed_break = move_5m <= -p5_th and ma20_break and ma20_slope <= 0.0
         confirmed_peak_break = peak_drop <= -peak_th and ma20_break and change_1m <= -p1_th
 
-        protection_break = (
+        # 9.30.13: KOR BULLISH → BEARISH 하락보호를 강화한다.
+        # 단순 ST 이탈/고점 이탈만으로 보호를 해제하면 09:20~09:23 사례처럼
+        # RSI2 과매도 + MA20 기울기 거의 횡보인 V자 반등 구간에서
+        # BEARISH가 먼저 확정될 수 있다.
+        strong_trend_break = (
             st_gap <= -st_break
-            or (ma20_gap <= -ma20_strong and ma20_slope <= 0.0)
-            or (peak_drop <= -peak_break and ma20_break and ma20_slope <= 0.0)
+            or (ma20_gap <= -ma20_strong and ma20_slope <= -0.05)
+            or (peak_drop <= -peak_break and ma20_break and ma20_slope <= -0.05)
             or strong_fast
             or confirmed_break
             or confirmed_peak_break
         )
+
+        # 과매도 상태에서 MA20이 아직 평평/상승이고 1분 급락도 아니면
+        # 하락 후보를 한 번 더 보류한다. LH+LL 구조가 확인된 경우는 예외.
+        oversold_rsi = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_OVERSOLD_RSI", 10.0) or 10.0))
+        min_ma20_slope = float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_MA20_SLOPE_PCT", -0.05) or -0.05)
+        oversold_rebound_guard = (
+            kor_rsi_now <= oversold_rsi
+            and not kor_structure_bear_confirmed
+            and ma20_slope > min_ma20_slope
+            and move_5m > -strong_5m_th
+            and change_1m > -p1_th
+        )
+        protection_break = bool(strong_trend_break and not oversold_rebound_guard)
+
+        if oversold_rebound_guard:
+            raw_reason = (
+                f"🛡️ [KOR V자반등 보호] RSI2={kor_rsi_now:.1f} 과매도 + "
+                f"MA20기울기={ma20_slope:+.3f}% + 구조={kor_structure_direction} "
+                f"→ BEARISH 전환 보류"
+            )
 
         if protection_break:
             LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = True
