@@ -124,6 +124,15 @@ STOP_LOSS_COOLDOWN_SEC = 30
 CURRENT_MODE = "KOR"          # "KOR" | "USA" | "NONE"
 CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
 
+# 10.01.14: 런타임 keepalive / Sheets quota 상태값 초기화.
+# 함수의 기본 인자와 quota 보호 로직에서 직접 참조되는 전역 상태.
+_LAST_MODE_KEEPALIVE_LOG = {}
+_LAST_EVENT_KEEPALIVE_LOG = {}
+SHEET_QUOTA_BLOCK_UNTIL = 0.0
+SHEET_QUOTA_LAST_LOG_TS = 0.0
+SHEET_QUOTA_COOLDOWN_SEC = 60.0
+SHEET_QUOTA_LOCK = threading.Lock()
+
 # USA RSI2 pair-data cache: SOXS API 조회를 매 루프마다 하지 않도록 30초 캐시
 
 ACCESS_TOKEN = ""
