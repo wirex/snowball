@@ -997,6 +997,7 @@ def _calculate_kor_sideways_filter(df, st_line=None):
         price_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
         if not price_col:
             return {"active": False, "reason": "PRICE"}
+
         closes = pd.to_numeric(work[price_col], errors="coerce").dropna()
         lookback = max(8, int(LIVE_CONFIG.get("KOR_SIDEWAYS_LOOKBACK", 15) or 15))
         if len(closes) < lookback + 2:
@@ -1996,6 +1997,7 @@ def record_trade_journal_fill(
         if entry_avg > 0 and exit_avg > 0
         else None
     )
+
     trade = {
         "id": f"{mode}-{ticker}-{int(float(p.get('entry_ts', time.time())))}",
         "mode": mode,
@@ -2995,7 +2997,8 @@ def sync_sheet_settings():
         if _sheet_quota_is_blocked():
             return
 
-        client = get_gspread_client()        if not client:
+        client = get_gspread_client()
+        if not client:
             return
 
         sheet_id = CONFIG.get("SPREADSHEET_ID")
@@ -3995,6 +3998,7 @@ def fetch_current_price(ticker, mode="KOR"):
         params = {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": ticker_clean}
     else:
         url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/price"
+
         # 9.28.14: KIS 미국주식 주간거래(DAY)는 정규 AMEX 코드(AMS)가 아니라
         # 주간거래용 AMEX 코드(BAA)를 사용해야 한다.
         # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
@@ -4993,7 +4997,8 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             "OVRS_EXCG_CD": exchange,
             "OVRS_ORD_UNPR": f"{current_price:.4f}",
             "ITEM_CD": ticker,
-        }    else:
+        }
+    else:
         log_to_file(f"⚠️ [ORDER_QTY] 지원하지 않는 mode: {mode}")
         return 0
 
@@ -5826,7 +5831,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     late_close_st_slope_pct = 0.0
 
     # 10.01.07: 마감전 필터는 QUANT 방향을 차단하지 않는 보조 정보로만 유지한다.
-    # 핵심 방향판정은 완료봉 Supertrend + 2봉 확인이다.
+    # 핵심 방향판정은 완료봉 Supertrend + 확인봉이다.
     if False and (
         late_close_active
         and not bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE", False))
@@ -5994,7 +5999,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     ):
         # LH만으로는 방향을 바꾸지 않는다. 관찰 정보만 남긴다.
         usa_structure_exit_bearish = False
-        usa_structure_exit_reason = "LH만 확인 → 하락구조 미확정, BULLISH 유지"        # raw_direction은 기존 Supertrend 판단을 그대로 유지한다.
+        usa_structure_exit_reason = "LH만 확인 → 하락구조 미확정, BULLISH 유지"
+        # raw_direction은 기존 Supertrend 판단을 그대로 유지한다.
 
     # 9.26.8: HH + HL 상승구조가 확정된 경우 BULLISH 상태를 유지한다.
     if (
@@ -6071,38 +6077,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
 
-    # 9.29.4: USA Supertrend 전환 최소 1봉 변동폭을 실제 적용한다.
-    # 설정값 SUPER_TREND_MIN_FLIP_USA(현재 0.40%)보다 작은 움직임으로
-    # BULLISH↔BEARISH 후보를 만들지 않는다.
-    # 특히 ST가 방향만 바뀌고 가격은 거의 움직이지 않는 횡보 구간의
-    # 1~2봉짜리 휩소를 차단한다.
-    if (
-        state in ("BULLISH", "BEARISH")
-        and raw_direction in ("BULLISH", "BEARISH")
-        and raw_direction != state
-    ):
-        min_flip = abs(float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.00) or 0.00))
-        flip_move_ok = (
-            change_1bar >= min_flip
-            if raw_direction == "BULLISH"
-            else change_1bar <= -min_flip
-        )
-        if not flip_move_ok:
-            LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
-            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
-            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
-            raw_direction = state
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = True
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = (
-                f"1봉={change_1bar:+.3f}% | 필요={min_flip:.2f}% | "
-                f"{state} 유지"
-            )
-        else:
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
-    else:
-        LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-        LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+    # 10.01.07: 1봉 최소 전환폭 필터는 방향판정에서 제거한다.
+    # Supertrend 방향과 완료봉 확인 카운트가 전환의 핵심이다.
+    LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+    LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
 
     # 9.24.05/9.25.9: USA 세션별 확인횟수를 실제 적용한다.
     # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
@@ -6993,7 +6971,8 @@ def build_trade_intent(
         ),
     }
 
-    if bool(LIVE_CONFIG.get("TRADE_INTENT_TRACE", True)):        LIVE_CONFIG["LAST_TRADE_INTENT"] = intent
+    if bool(LIVE_CONFIG.get("TRADE_INTENT_TRACE", True)):
+        LIVE_CONFIG["LAST_TRADE_INTENT"] = intent
         log_to_file(
             f"🧾 [TRADE INTENT] {mode} {ticker} {side} "
             f"qty={qty_value:g} signal={signal} conf={confidence_value:.0f} "
@@ -7992,7 +7971,8 @@ def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapsh
                 filled=max(0.0,post_qty-pre_qty); avg=0.0
                 if filled>0 and post_avg>0: avg=((post_avg*post_qty-pre_avg*pre_qty)/filled) if pre_qty>0 and pre_avg>0 else post_avg
             else:
-                filled=max(0.0,pre_qty-post_qty); avg=0.0                cash_delta=float(post_cash or 0)-pre_cash
+                filled=max(0.0,pre_qty-post_qty); avg=0.0
+                cash_delta=float(post_cash or 0)-pre_cash
                 if filled>0 and cash_delta>0: avg=cash_delta/filled
             if filled>=requested_qty and requested_qty>0: return {"status":"FILLED","filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":"BALANCE_DELTA"}
             if filled>0: last={"status":"PARTIAL","filled_qty":filled,"avg_fill_price":avg,"order_no":order_no,"source":"BALANCE_DELTA"}
@@ -8991,7 +8971,8 @@ def stop_loss_thread():
                         log_to_all(
                             COL_SUMM,
                             f"📉 [SOFT_STOP] {ticker} 소프트스탑 도달({current_ret:.2f}%) 및 추세 악화 → 매도",
-                        )                        _stop_and_cool("soft")
+                        )
+                        _stop_and_cool("soft")
                     continue
                 else:
                     hold_timers.pop(ticker, None)
@@ -9991,6 +9972,7 @@ def fetch_k200_futures_quote():
             K200F_FETCH_IN_PROGRESS = False
 def monitor_kor_futures_etf_divergence():
     """국장 개장 직후 K200 선물과 KODEX 레버리지/인버스의 방향 괴리를 감시한다.
+
     감시 구간: KST 09:00~설정 종료시각(기본 10:30)
     수집: 기본 5분 간격
     판단: 최근 10분 변화율 비교
@@ -10989,7 +10971,8 @@ def send_premarket_bias(market, stage="OPEN"):
                 symbol,
                 reference_mode="combo",
             )
-            if price is None:                continue
+            if price is None:
+                continue
             soxx_component_data[symbol] = {
                 "label": label,
                 "price": float(price),
@@ -11988,6 +11971,7 @@ def send_premarket_interval_report(market, snapshot=None):
     )
     sem_top = sorted(sem_items, key=lambda x: abs(x[1]), reverse=True)[:3]
     sem_top_text = " | ".join(f"{s} {p:+.2f}%" for s, p in sem_top)
+
     soxx_pct = _pct("SOXX")
     soxx_price = _price("SOXX")
     vix_now = _pct("VIX")
@@ -12987,7 +12971,8 @@ def _build_vertex_soxl_features(df):
 
 
 
-def _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True):    """AI 수동분석용 Yahoo OHLCV. 마지막 진행봉은 사용하지 않는다."""
+def _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True):
+    """AI 수동분석용 Yahoo OHLCV. 마지막 진행봉은 사용하지 않는다."""
     try:
         symbol=str(symbol or "").strip()
         from urllib.parse import quote as _urlquote
@@ -13986,7 +13971,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 )
                 if not project_id:
                     project_id = str(
-                        getattr(credentials, "project_id", "") or ""                    ).strip()
+                        getattr(credentials, "project_id", "") or ""
+                    ).strip()
             except Exception as e:
                 log_to_file(
                     f"⚠️ [VERTEX AUTH] KOR 서비스계정 로드 실패 → ADC 사용: "
@@ -14985,7 +14971,8 @@ def handle_telegram_command(text, chat_id):
             "• /mode auto : 시장시간에 따라 자동 전환\n"
             "• /mode none : 수동 시장모드 해제\n"
             "\n"
-            "💰 수동 매매\n"            "• /buy : 현재 모드의 기본 전략 종목 매수\n"
+            "💰 수동 매매\n"
+            "• /buy : 현재 모드의 기본 전략 종목 매수\n"
             "• /buy lev : 레버리지 종목 매수\n"
             "• /buy inv : 인버스 종목 매수\n"
             "• /buy lev 가격 : 레버리지 지정가 매수\n"
@@ -15984,7 +15971,8 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         # 9.24.23:
         # USA 프리마켓에서는 EARLY REVERSAL을 "선행 경보"로만 사용한다.
         # ST/Quant가 반대인 상태에서 EARLY REVERSAL만으로 최종 방향을 뒤집지 않는다.
-        # 프리마켓의 작은 반등/반락에 의한 휩소를 줄이기 위한 핵심 보호장치다.        is_usa_premarket = (
+        # 프리마켓의 작은 반등/반락에 의한 휩소를 줄이기 위한 핵심 보호장치다.
+        is_usa_premarket = (
             market_mode == "USA"
             and _usa_premarket_mode_active()
             and bool(LIVE_CONFIG.get("USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST", True))
