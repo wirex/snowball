@@ -2588,8 +2588,9 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
             LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
             save_engine_state()
     finally:
-        for key, value in snapshot.items():
-            LIVE_CONFIG[key] = value
+        if current_mode != mode:
+            for key, value in snapshot.items():
+                LIVE_CONFIG[key] = value
 
     log_to_file(f"🔄 [RESET {mode}] {reason} → 신호/보호/타이밍 상태 초기화")
     send_telegram_message(
