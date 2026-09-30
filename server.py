@@ -6094,7 +6094,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 # 9.30.19: KOR도 USA와 동일한 Supertrend 판단 엔진을 사용한다.
 # KOR 전용 예외 보호/반전/AUTO-SR 판단을 별도로 누적하지 않고,
 # USA 엔진의 필터 → 후보 → 완료봉 확인 → 확정 구조를 그대로 사용한다.
-def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
+def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
     """
     KOR 주 엔진: Supertrend
 
@@ -6326,11 +6326,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         and curr_trend == -1
         and len(valid) >= 22
     ):
-        p5_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
-        peak_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
-        ma20_break_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
-        p1_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
-        strong_5m_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
+        p5_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
+        peak_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
+        ma20_break_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
+        p1_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
+        strong_5m_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
 
         p5_base = float(valid.iloc[-6])
         move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
