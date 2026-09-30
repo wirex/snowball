@@ -362,6 +362,8 @@ LIVE_CONFIG = {
     # STRONG(3봉)은 기존 조건을 그대로 유지한다.
     "INTEGRATED_MARGIN": True,
     "EXCHANGE_RATE": 1450.0,
+    # 10.01.12: 이벤트 keepalive 기본 간격.
+    "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
     "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
     # ==============================================================
     # AI / Gemini 표시 상태
