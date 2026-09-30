@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.01.07
+# Version: 10.01.08
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.07"
+VERSION = "10.01.08"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -5741,49 +5741,13 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     st_gap = c_now - st_val
     change_1bar = ((c_now - c_prev) / c_prev) * 100.0 if c_prev else 0.0
 
-    # 9.23.44: 횡보/휩소 필터. KOR에는 적용하지 않는다.
-    sideways_ctx = _calculate_usa_sideways_filter(work, st_line=st_line)
-    usa_sideways = bool(sideways_ctx.get("active", False))
-    LIVE_CONFIG["USA_SIDEWAYS_FILTER_ACTIVE"] = usa_sideways
-    LIVE_CONFIG["USA_SIDEWAYS_FILTER_REASON"] = str(sideways_ctx.get("reason", ""))
-
-    # RSI2 보조엔진: 같은 완료봉 데이터로 계산한다.
-    rsi2 = _rsi_wilder(valid.reset_index(drop=True), 2)
-    rsi_now = float(rsi2.iloc[-1]) if len(rsi2) and pd.notna(rsi2.iloc[-1]) else np.nan
-    rsi_prev = float(rsi2.iloc[-2]) if len(rsi2) >= 2 and pd.notna(rsi2.iloc[-2]) else np.nan
-    rsi_os = float(LIVE_CONFIG.get("USA_RSI2_FILTER_OVERSOLD", 20.0) or 20.0)
-    rsi_ob = float(LIVE_CONFIG.get("USA_RSI2_FILTER_OVERBOUGHT", 80.0) or 80.0)
-    rsi_support = "NONE"
-    if bool(LIVE_CONFIG.get("USA_RSI2_FILTER_ENABLED", True)) and np.isfinite(rsi_now) and np.isfinite(rsi_prev):
-        if curr_trend == 1 and rsi_now <= rsi_os and rsi_now > rsi_prev:
-            rsi_support = "BULLISH"
-        elif curr_trend == -1 and rsi_now >= rsi_ob and rsi_now < rsi_prev:
-            rsi_support = "BEARISH"
-        elif curr_trend == 1 and rsi_now >= rsi_ob:
-            rsi_support = "BULLISH_OVERBOUGHT"
-        elif curr_trend == -1 and rsi_now <= rsi_os:
-            rsi_support = "BEARISH_OVERSOLD"
-
-    # 9.25.10: Supertrend와 별도로 최근 완료봉의 LH/LL·HH/HL 구조를 계산한다.
+    # 10.01.08: LH/LL/HH/HL은 Quant 방향판정에서 분리하고 이벤트 알림만 유지한다.
     usa_structure = _calculate_usa_market_structure(work)
     usa_structure_direction = str(usa_structure.get("direction", "NEUTRAL")).upper()
     usa_structure_score = int(usa_structure.get("score", 0) or 0)
     usa_structure_bull_score = int(usa_structure.get("bull_score", 0) or 0)
     usa_structure_bear_score = int(usa_structure.get("bear_score", 0) or 0)
     usa_structure_reason = str(usa_structure.get("reason", ""))
-    # 9.26.10: 구조 확인값은 참조 전에 먼저 계산한다.
-    structure_lower_high = bool(usa_structure.get("lower_high", False))
-    structure_lower_low = bool(usa_structure.get("lower_low", False))
-    structure_higher_high = bool(usa_structure.get("higher_high", False))
-    structure_higher_low = bool(usa_structure.get("higher_low", False))
-    structure_bear_confirmed = bool(structure_lower_high and structure_lower_low)
-    structure_bull_confirmed = bool(structure_higher_high and structure_higher_low)
-    structure_expanding_conflict = bool(
-        usa_structure.get("expanding_conflict", False)
-        or (structure_higher_high and structure_lower_low)
-    )
-
-    # 10.01.03: 새 LH/LL/HH/HL 구조는 Quant 방향과 별도로 이벤트 알림한다.
     _process_structure_event("USA", usa_structure, quant_state=LIVE_CONFIG.get("TREND_DIRECTION"))
 
     LIVE_CONFIG["USA_STRUCTURE_DIRECTION"] = usa_structure_direction
@@ -5798,293 +5762,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
 
-    # 9.25.10: 시장구조가 하락으로 무너진 경우 Supertrend보다 먼저
-    # BEARISH 후보를 시작한다. 반대로 BEARISH 상태에서 LH/LL 구조가 유지되면
-    # ST의 단기 BULLISH 전환을 성급한 방향복귀로 보지 않는다.
-    usa_structure_early_bearish = False
-    usa_structure_exit_bearish = False
-    usa_structure_exit_reason = ""
-    usa_structure_expanding_conflict = False
-    usa_structure_bullish_reversal_block = False
-    usa_structure_reversal_reason = ""
-
-    if (
-        state == "BEARISH"
-        and raw_direction == "BULLISH"
-        and usa_structure_direction == "BEARISH"
-        and structure_bear_confirmed
-    ):
-        usa_structure_bullish_reversal_block = True
-        usa_structure_reversal_reason = (
-            f"구조={usa_structure_reason} | BEARISH→BULLISH 복귀 보류"
-        )
-        raw_direction = state
-
-    # 9.25.9: USA 정규장 마감 전 휩소 방지.
-    # 마감 20분 내에는 반전 후보가 3개 완료봉에서 유지되고,
-    # 현재 가격이 ST에서 최소 이격을 확보하며,
-    # ST 자체도 반전 방향으로 기울어져 있을 때만 전환 후보를 진행한다.
-    late_close_active = _usa_late_close_mode_active()
-    late_close_block = False
-    late_close_block_reason = ""
-    late_close_gap_pct = 0.0
-    late_close_st_slope_pct = 0.0
-
-    # 10.01.07: 마감전 필터는 QUANT 방향을 차단하지 않는 보조 정보로만 유지한다.
-    # 핵심 방향판정은 완료봉 Supertrend + 확인봉이다.
-    if False and (
-        late_close_active
-        and not bool(LIVE_CONFIG.get("MARKET_CLOSE_DONE", False))
-        and state in ("BULLISH", "BEARISH")
-        and raw_direction in ("BULLISH", "BEARISH")
-        and raw_direction != state
-    ):
-        slope_lookback = max(
-            3,
-            int(LIVE_CONFIG.get("USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS", 5) or 5),
-        )
-        st_valid_for_slope = pd.to_numeric(st_line, errors="coerce").dropna()
-        slope_n = min(slope_lookback, len(st_valid_for_slope) - 1)
-        if slope_n >= 1:
-            st_before = float(st_valid_for_slope.iloc[-1 - slope_n])
-            st_after = float(st_valid_for_slope.iloc[-1])
-            if st_before:
-                late_close_st_slope_pct = (
-                    (st_after / st_before) - 1.0
-                ) * 100.0
-
-        late_close_gap_pct = (
-            abs(st_gap) / c_now * 100.0
-            if c_now else 0.0
-        )
-        directed_slope_pct = (
-            late_close_st_slope_pct
-            if raw_direction == "BULLISH"
-            else -late_close_st_slope_pct
-        )
-        min_gap_pct = abs(
-            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MIN_ST_GAP_PCT", 0.20) or 0.20)
-        )
-        min_slope_pct = abs(
-            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MIN_ST_SLOPE_PCT", 0.05) or 0.05)
-        )
-
-        if late_close_gap_pct < min_gap_pct:
-            late_close_block = True
-            late_close_block_reason = (
-                f"ST이격={late_close_gap_pct:.3f}% < {min_gap_pct:.2f}%"
-            )
-        elif directed_slope_pct < min_slope_pct:
-            late_close_block = True
-            late_close_block_reason = (
-                f"ST기울기={directed_slope_pct:+.3f}% < +{min_slope_pct:.2f}%"
-            )
-
-    LIVE_CONFIG["USA_LATE_CLOSE_FILTER_ACTIVE"] = bool(late_close_active)
-    LIVE_CONFIG["USA_LATE_CLOSE_FILTER_BLOCKED"] = bool(late_close_block)
-    LIVE_CONFIG["USA_LATE_CLOSE_ST_GAP_PCT"] = late_close_gap_pct
-    LIVE_CONFIG["USA_LATE_CLOSE_ST_SLOPE_PCT"] = late_close_st_slope_pct
-
-    # 9.24.04: BULLISH 추세 보호.
-    # 이미 BULLISH가 확정된 뒤 단순한 눌림/휩소로 Supertrend가 잠깐 BEARISH가
-    # 되더라도 바로 방향을 뒤집지 않는다. 실제 하락 추세가 확인될 때만
-    # BULLISH → BEARISH 전환 후보를 허용한다.
-    usa_bearish_protect = False
-    usa_bearish_protect_reason = ""
-    if (
-        bool(LIVE_CONFIG.get("USA_BEARISH_TREND_PROTECT_ENABLED", True))
-        and state == "BULLISH"
-        and raw_direction == "BEARISH"
-        and curr_trend == -1
-        and len(valid) >= 22
-    ):
-        p5_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
-        peak_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
-        ma20_break_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
-        p1_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
-        strong_5m_th = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
-
-        p5_base = float(valid.iloc[-6])
-        move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
-
-        peak_lb = min(len(valid), 20)
-        recent_peak = float(valid.tail(peak_lb).max())
-        peak_drop = ((c_now - recent_peak) / recent_peak) * 100.0 if recent_peak else 0.0
-
-        ma20 = valid.rolling(20).mean()
-        ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
-        ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
-        ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
-        ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
-        move_1m = change_1bar
-
-        strong_fast = move_5m <= -strong_5m_th
-        confirmed_break = (
-            move_5m <= -p5_th
-            and ma20_break
-            and ma20_slope <= 0.0
-        )
-        confirmed_peak_break = (
-            peak_drop <= -peak_th
-            and ma20_break
-            and move_1m <= -p1_th
-        )
-
-        # 9.25.2: 상승추세 보호의 긴급 해제.
-        # ST 자체가 BEARISH로 바뀐 상태에서
-        # (1) 최근 고점 대비 1.0% 이상 하락하고
-        # (2) MA20을 0.5% 이상 하회하면
-        # 일반적인 눌림/휩소 보호가 아니라 강한 하락 구조로 본다.
-        # 이 경우 protect를 적용하지 않고 기존 2개 완료봉 확인 절차로 넘긴다.
-        emergency_peak_th = abs(float(
-            LIVE_CONFIG.get("USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT", 1.00) or 1.00
-        ))
-        emergency_ma20_th = abs(float(
-            LIVE_CONFIG.get("USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT", 0.50) or 0.50
-        ))
-        emergency_bearish = (
-            peak_drop <= -emergency_peak_th
-            and c_now <= ma20_now * (1.0 - emergency_ma20_th / 100.0)
-        )
-
-        if emergency_bearish:
-            usa_bearish_protect_reason = (
-                f"긴급해제 | 고점대비={peak_drop:+.3f}% "
-                f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}%"
-            )
-        elif not (strong_fast or confirmed_break or confirmed_peak_break):
-            usa_bearish_protect = True
-            usa_bearish_protect_reason = (
-                f"1분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
-                f"MA20이격={(c_now / ma20_now - 1.0) * 100.0:+.3f}% "
-                f"MA20기울기={ma20_slope:+.3f}%"
-            )
-            raw_direction = state
-
-    # 9.29.3: BULLISH 상태의 시장구조 매도 보조 필터.
-    #   - LH 하나만 확인: 상승구조 약화 경고일 뿐, 방향 전환하지 않음
-    #   - LL 단독: 매도 전환하지 않음
-    #   - LH + LL: 하락구조 확인 → BEARISH 후보
-    #   - HH + LL: 확장형 충돌 → 방향 확정 대기
-    # 단순 LH/곡선 기울기/EMA 하락만으로 시장구조 매도신호를 만들지 않는다.
-    structure_exit_enabled = bool(
-        LIVE_CONFIG.get("USA_STRUCTURE_EXIT_ON_LH_LL", True)
-    )
-    if structure_expanding_conflict:
-        usa_structure_expanding_conflict = True
-        usa_structure_exit_reason = "HH↑ + LL↓ 확장형 구조 → 방향 확정 대기"
-    if (
-        state == "BULLISH"
-        and structure_exit_enabled
-        and structure_bear_confirmed
-        and not structure_expanding_conflict
-    ):
-        usa_structure_exit_bearish = True
-        trigger_parts = ["LH=낮은 고점", "LL=낮아진 저점"]
-        usa_structure_exit_reason = " + ".join(trigger_parts)
-        usa_structure_early_bearish = True
-        if late_close_active:
-            late_close_block = True
-            late_close_block_reason = (
-                f"시장구조 매도필터({usa_structure_exit_reason}) → 마감전 필터로 보류"
-            )
-            raw_direction = state
-        else:
-            raw_direction = "BEARISH"
-    elif (
-        state == "BULLISH"
-        and structure_lower_high
-        and not structure_lower_low
-        and not structure_expanding_conflict
-    ):
-        # LH만으로는 방향을 바꾸지 않는다. 관찰 정보만 남긴다.
-        usa_structure_exit_bearish = False
-        usa_structure_exit_reason = "LH만 확인 → 하락구조 미확정, BULLISH 유지"
-        # raw_direction은 기존 Supertrend 판단을 그대로 유지한다.
-
-    # 9.26.8: HH + HL 상승구조가 확정된 경우 BULLISH 상태를 유지한다.
-    if (
-        state == "BULLISH"
-        and structure_bull_confirmed
-        and not structure_expanding_conflict
-    ):
-        usa_structure_exit_bearish = False
-        usa_structure_exit_reason = "HH↑ + HL↑ 상승구조 유지 → 매도하지 않음"
-        if raw_direction == "BEARISH":
-            raw_direction = state
-
-    # 9.25.8: BEARISH → BULLISH 성급한 복귀 방지.
-    # RSI2가 이미 과매수권인데 최근 고점을 충분히 회복하지 못한 경우,
-    # 단순 반등으로 BULLISH를 확정하지 않고 기존 BEARISH 방향을 유지한다.
-    # 핵심은 '반등 폭'이 아니라 '최근 고점 회복 여부'를 확인하는 것이다.
-    # 따라서 22:35처럼 150.86 / 최근고점 약 152.19(-0.87%)인 경우 차단하고,
-    # 23:49처럼 150.19 / 최근고점 약 150.24(-0.03%)인 경우 통과시킨다.
-    usa_bullish_reversal_block = False
-    usa_bullish_reversal_reason = ""
-    if (
-        bool(LIVE_CONFIG.get("USA_BULLISH_REVERSAL_FILTER_ENABLED", True))
-        and state == "BEARISH"
-        and raw_direction == "BULLISH"
-        and curr_trend == 1
-        and np.isfinite(rsi_now)
-        and rsi_now >= rsi_ob
-        and len(valid) >= 5
-    ):
-        bullish_reclaim_lookback = max(
-            5,
-            int(LIVE_CONFIG.get("USA_BULLISH_REVERSAL_PEAK_LOOKBACK", 15) or 15),
-        )
-        bullish_recent_peak = float(
-            valid.tail(min(len(valid), bullish_reclaim_lookback)).max()
-        )
-        bullish_peak_distance = (
-            ((c_now - bullish_recent_peak) / bullish_recent_peak) * 100.0
-            if bullish_recent_peak > 0 else 0.0
-        )
-        bullish_max_distance = abs(
-            float(
-                LIVE_CONFIG.get(
-                    "USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT", 0.50
-                ) or 0.50
-            )
-        )
-        if bullish_peak_distance < -bullish_max_distance:
-            usa_bullish_reversal_block = True
-            usa_bullish_reversal_reason = (
-                f"최근고점={bullish_recent_peak:.2f} "
-                f"고점대비={bullish_peak_distance:+.3f}% "
-                f"허용범위=-{bullish_max_distance:.2f}% "
-                f"RSI2={rsi_now:.1f}"
-            )
-            raw_direction = state
-
-    # 9.25.9: 마감 직전 ST 방향성이 반전 후보를 지지하지 않으면
-    # 후보를 누적하지 않고 현재 확정 방향을 유지한다.
-    if late_close_block:
-        raw_direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
-        LIVE_CONFIG["USA_LATE_CLOSE_FILTER_REASON"] = late_close_block_reason
-        LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
-        LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
-        LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
-    else:
-        LIVE_CONFIG["USA_LATE_CLOSE_FILTER_REASON"] = ""
-
-    # 9.23.44: 횡보구간에서는 방향 전환을 잠시 보류한다.
-    # 현재 방향은 유지하고 후보/카운트도 리셋하여 횡보 중 반복 전환을 막는다.
-    if usa_sideways:
-        raw_direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
-        LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
-        LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
-        LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
-
-    # 10.01.07: 1봉 최소 전환폭 필터는 방향판정에서 제거한다.
-    # Supertrend 방향과 완료봉 확인 카운트가 전환의 핵심이다.
-    LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-    LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+    # 10.01.08: USA 방향판정은 완료봉 Supertrend + 확인봉만 사용한다.
 
     # 9.24.05/9.25.9: USA 세션별 확인횟수를 실제 적용한다.
     # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
-    confirm_bars = 2 if late_close_active else get_effective_signal_confirm_count("USA")
+    confirm_bars = 2
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
     current_bar_key = None
@@ -6135,102 +5817,22 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["USA_QUANT_CANDIDATE"] = candidate
     LIVE_CONFIG["USA_QUANT_CANDIDATE_COUNT"] = candidate_count
     LIVE_CONFIG["USA_QUANT_CONFIRM_BARS"] = confirm_bars
-    LIVE_CONFIG["USA_BEARISH_PROTECT_ACTIVE"] = bool(usa_bearish_protect)
-    LIVE_CONFIG["USA_BULLISH_REVERSAL_BLOCKED"] = bool(usa_bullish_reversal_block)
-    LIVE_CONFIG["USA_LATE_CLOSE_BLOCKED"] = bool(late_close_block)
-    LIVE_CONFIG["USA_SIDEWAYS_ACTIVE"] = bool(usa_sideways)
     LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
     LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
     LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
-    LIVE_CONFIG["USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
-    LIVE_CONFIG["USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
 
-    if late_close_block:
+    if direction != state:
         reason = (
-            f"⏳ [USA 마감전 전환 필터] 반전 대기 | {late_close_block_reason} "
+            f"🔄 [USA ST 전환 후보] {state} → {direction} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
-            f"| 확인={LIVE_CONFIG.get('USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT', 3)}봉"
-        )
-    elif usa_structure_bullish_reversal_block:
-        reason = (
-            f"⛔ [USA 시장구조 상승전환 필터] BULLISH 복귀 보류 "
-            f"| {usa_structure_reversal_reason} "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-    elif usa_bullish_reversal_block:
-        reason = (
-            f"⛔ [USA 상승전환 필터] 최근 고점 미회복 → BULLISH 대기 "
-            f"| {usa_bullish_reversal_reason} "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-    elif bool(LIVE_CONFIG.get("USA_MIN_FLIP_BLOCKED", False)):
-        reason = (
-            f"⛔ [USA 1봉 전환폭 필터] 방향 유지 | "
-            f"{LIVE_CONFIG.get('USA_MIN_FLIP_BLOCK_REASON', '')} "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-    elif usa_sideways:
-        reason = (
-            f"⏸️ [USA 횡보구간 필터] 방향 유지 | {sideways_ctx.get('reason', '')} "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f} "
-            f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}"
-        )
-    elif usa_structure_expanding_conflict:
-        reason = (
-            f"⏸️ [USA 시장구조 확장형] HH↑ + LL↓ → 방향 확정 대기 "
-            f"| {usa_structure_exit_reason} "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-    elif usa_structure_early_bearish:
-        if direction == "BEARISH":
-            reason = (
-                f"⚠️ [USA 시장구조 조기하락] BEARISH 확정 "
-                f"| {usa_structure_reason} "
-                f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-            )
-        else:
-            reason = (
-                f"⚠️ [USA 시장구조 조기하락] BEARISH 후보 "
-                f"| {usa_structure_reason} "
-                f"| 확인={candidate_count}/{confirm_bars}봉 "
-                f"| ST={st_val:.2f} gap={st_gap:+.2f}"
-            )
-    elif usa_bearish_protect:
-        # 9.30.2: QUANT 로그 가독성 개선. 보호필터/ST/구조를 각각 개행한다.
-        reason = (
-            f"🛡️ [USA 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단\n"
-            f"   ├─ {usa_bearish_protect_reason}\n"
-            f"   └─ ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-    elif raw_direction != state and raw_direction in ("BULLISH", "BEARISH") and direction != raw_direction:
-        reason = (
-            f"USA ST 전환 후보 {candidate_count}/{confirm_bars}봉 "
-            f"| ST={st_val:.2f} gap={st_gap:+.2f} "
-            f"| RSI2={rsi_now:.1f}/{rsi_prev:.1f} "
-            f"| RSI보조={rsi_support}"
-            if np.isfinite(rsi_now) and np.isfinite(rsi_prev)
-            else f"USA ST 전환 후보 {candidate_count}/{confirm_bars}봉 | ST={st_val:.2f} gap={st_gap:+.2f}"
+            f"| 완료봉 확인={candidate_count}/{confirm_bars}"
         )
     else:
-        rsi_text = f"RSI2={rsi_now:.1f}/{rsi_prev:.1f} 보조={rsi_support}" if np.isfinite(rsi_now) and np.isfinite(rsi_prev) else "RSI2=NA"
         reason = (
-            f"🚀 [USA ST {'상승유지' if raw_direction == 'BULLISH' else '하락유지'}] "
-            f"ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1bar:+.3f}% "
-            f"| 완료봉[-2] 기준 | {rsi_text}"
+            f"🛡️ [USA Supertrend] {direction} 유지 "
+            f"| ST={st_val:.2f} gap={st_gap:+.2f} "
+            f"| 구조={usa_structure_direction}"
         )
-
-    # 9.26.13: 실제 Swing Point 시장구조를 QUANT 로그에도 명시한다.
-    # 기존 EARLY_REVERSAL의 LH/HL과 혼동하지 않도록 STRUCTURE를 별도 표기한다.
-    usa_structure_log = (
-        f"📐 [USA STRUCTURE] {usa_structure_direction} | "
-        f"HH={'Y' if structure_higher_high else 'N'} "
-        f"HL={'Y' if structure_higher_low else 'N'} "
-        f"LH={'Y' if structure_lower_high else 'N'} "
-        f"LL={'Y' if structure_lower_low else 'N'}\n"
-        f"   └─ H={usa_structure.get('prior_high', 'NA')}→{usa_structure.get('recent_high', 'NA')} "
-        f"L={usa_structure.get('prior_low', 'NA')}→{usa_structure.get('recent_low', 'NA')}"
-    )
-    reason = f"{reason}\n{usa_structure_log}"
 
     return {
         "MARKET_STATE": "SUPERTREND",
