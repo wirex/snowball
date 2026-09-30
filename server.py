@@ -2578,14 +2578,15 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         reset_engine_session(mode, reason)
 
         # 10.01.01: /reset KOR|USA도 세션별 BUY SIGNAL 기준을 초기화한다.
+        # 이미 전송된 BUY SIGNAL의 세션별 기록은 모두 제거하여
+        # 다음 Quant 판정에서 현재 방향을 첫 신호로 다시 알릴 수 있게 한다.
         signal_notices = LIVE_CONFIG.get("_LAST_BUY_SIGNAL_NOTICE") or {}
-        if signal_notices:
-            signal_notices = dict(signal_notices)
-            prefix = f"{mode}:"
-            for _key in list(signal_notices.keys()):
-                if str(_key).startswith(prefix):
-                    signal_notices.pop(_key, None)
-            LIVE_CONFIG["_LAST_BUY_SIGNAL_NOTICE"] = signal_notices
+        signal_notices = dict(signal_notices)
+        prefix = f"{mode}:"
+        for _key in list(signal_notices.keys()):
+            if str(_key).startswith(prefix):
+                signal_notices.pop(_key, None)
+        LIVE_CONFIG["_LAST_BUY_SIGNAL_NOTICE"] = signal_notices
 
         if mode == "KOR":
             LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
