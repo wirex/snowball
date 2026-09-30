@@ -6311,13 +6311,6 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         )
         protection_break = bool(strong_trend_break and not oversold_rebound_guard)
 
-        if oversold_rebound_guard:
-            raw_reason = (
-                f"🛡️ [KOR V자반등 보호] RSI2={kor_rsi_now:.1f} 과매도 + "
-                f"MA20기울기={ma20_slope:+.3f}% + 구조={kor_structure_direction} "
-                f"→ BEARISH 전환 보류"
-            )
-
         if protection_break:
             LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = True
             kor_protect_broken = True
@@ -6330,7 +6323,26 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 f"⚠️ [KOR 하락보호 해제] 실제 하락 시작 확인 → BEARISH 후보 허용 | "
                 f"{kor_bearish_protect_reason}"
             )
-        elif not kor_protect_broken:
+        else:
+            # 9.30.13: 보호해제 상태를 이전 봉에서 latch하지 않는다.
+            # 현재 봉에서 실제 하락 강도가 다시 충족되지 않으면 BULLISH 보호를 즉시 복원한다.
+            LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
+            kor_protect_broken = False
+            kor_bearish_protect = True
+            if oversold_rebound_guard:
+                raw_reason = (
+                    f"🛡️ [KOR V자반등 보호] RSI2={kor_rsi_now:.1f} 과매도 + "
+                    f"MA20기울기={ma20_slope:+.3f}% + 구조={kor_structure_direction} "
+                    f"→ BEARISH 전환 보류"
+                )
+            else:
+                raw_reason = (
+                    f"🛡️ [KOR 상승추세 보호] 실제 하락강도 부족 → BULLISH 유지 | "
+                    f"ST이격={st_gap:+.3f}% 5분={move_5m:+.3f}% "
+                    f"고점대비={peak_drop:+.3f}% MA20이격={ma20_gap:+.3f}% "
+                    f"MA20기울기={ma20_slope:+.3f}%"
+                )
+            raw_signal = prev_signal
             kor_bearish_protect = True
             kor_bearish_protect_reason = (
                 f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
