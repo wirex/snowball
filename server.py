@@ -298,23 +298,13 @@ LIVE_CONFIG = {
     "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
     # 9.24.04: 이미 BULLISH로 확정된 뒤 약한 눌림으로 BEARISH로 뒤집히는 휩소를 방지한다.
     # 실제 하락 추세가 확인될 때만 BULLISH → BEARISH 전환을 허용한다.
-    "USA_BEARISH_TREND_PROTECT_ENABLED": True,
     # 9.25.8: BEARISH 상태에서 RSI2 과매수권의 성급한 BULLISH 복귀를 제한한다.
     # 최근 고점을 충분히 회복하지 못한 경우에는 BULLISH 전환을 한 번 더 기다린다.
     # 22:35 사례처럼 반등 직후 아직 고점 아래에 머문 신호를 걸러내고,
     # 23:48~23:49처럼 최근 고점을 거의 회복한 반등은 기존 2봉 확인으로 통과시킨다.
-    "USA_BULLISH_REVERSAL_FILTER_ENABLED": True,
-    "USA_BULLISH_REVERSAL_PEAK_LOOKBACK": 15,
-    "USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT": 0.50,
     # 9.25.9: 미국 정규장 마감 전(기본 20분)은 ST가 방향을 충분히 지지하지 않는 반전으로
     # 휩소가 발생하기 쉬워 전환을 더 보수적으로 확인한다.
     # 3개 완료봉 + ST 이격 + ST 기울기 방향 일치 조건을 모두 사용한다.
-    "USA_LATE_CLOSE_FILTER_ENABLED": True,
-    "USA_LATE_CLOSE_MINUTES": 20,
-    "USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT": 3,
-    "USA_LATE_CLOSE_MIN_ST_GAP_PCT": 0.20,
-    "USA_LATE_CLOSE_MIN_ST_SLOPE_PCT": 0.05,
-    "USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS": 5,
     # 9.25.10: Supertrend가 아직 상승으로 남아 있어도 LH/LL 구조가 무너지면
     # 조기 BEARISH 후보를 시작한다. 반대로 BEARISH→BULLISH 복귀 시
     # LH/LL 구조가 유지되면 성급한 BULLISH 복귀를 보류한다.
@@ -494,46 +484,9 @@ def _usa_premarket_mode_active():
         return False
 
 
-def _usa_late_close_mode_active(now_ny=None):
-    """USA 정규장 마감 전 N분 구간인지 확인한다."""
-    try:
-        if not bool(LIVE_CONFIG.get("USA_LATE_CLOSE_FILTER_ENABLED", True)):
-            return False
-        if str(CURRENT_MODE or "").upper() != "USA":
-            return False
-        now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
-        if get_usa_session(now_ny).upper() != "REGULAR":
-            return False
-
-        close_minutes = 16 * 60
-        now_minutes = (
-            now_ny.hour * 60
-            + now_ny.minute
-            + (now_ny.second / 60.0)
-        )
-        minutes_to_close = close_minutes - now_minutes
-        window = max(
-            0.0,
-            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MINUTES", 20) or 20),
-        )
-        return 0.0 <= minutes_to_close <= window
-    except Exception:
-        return False
-
-
 def get_effective_signal_confirm_count(mode=None):
-    """시장/세션별 Supertrend 신호 확인횟수."""
-    mode = str(mode or CURRENT_MODE or "").upper()
-    if mode == "USA":
-        if _usa_late_close_mode_active():
-            late_count = int(
-                LIVE_CONFIG.get("USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT", 3) or 3
-            )
-            return max(3, late_count)
-
-        key = ("USA_PREMARKET_SIGNAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_SIGNAL_CONFIRM_COUNT")
-        return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
-    return max(2, int(LIVE_CONFIG.get("SIGNAL_CONFIRM_COUNT", 2) or 2))
+    """KOR/USA 공통 Supertrend 완료봉 확인횟수."""
+    return 2
 
 
 def get_effective_early_reversal_confirm_count(mode=None):
@@ -1056,140 +1009,6 @@ def _calculate_kor_sideways_filter(df, st_line=None):
         log_to_file(f"⚠️ [KOR SIDEWAYS] 계산 오류: {type(e).__name__}: {e}")
         return {"active": False, "reason": "ERROR"}
 
-
-def _calculate_usa_sideways_filter(df, st_line=None):
-    """
-    USA 횡보/휩소 필터.
-    - 최근 N개 완료봉의 가격 범위가 좁고
-    - 순방향 이동이 작으며
-    - 이동 효율(Efficiency Ratio)이 낮고
-    - Supertrend 기울기도 크지 않을 때 횡보로 판정한다.
-    이 상태에서는 BULLISH/BEARISH 전환과 EARLY REVERSAL을 확정하지 않는다.
-    """
-    try:
-        if not bool(LIVE_CONFIG.get("USA_SIDEWAYS_FILTER_ENABLED", True)):
-            return {"active": False, "reason": "OFF"}
-
-        work = drop_forming_bar(df.copy()) if df is not None else None
-        if work is None or work.empty:
-            return {"active": False, "reason": "DATA"}
-
-        price_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
-        if not price_col:
-            return {"active": False, "reason": "PRICE"}
-
-        closes = pd.to_numeric(work[price_col], errors="coerce").dropna()
-        lookback = max(8, int(LIVE_CONFIG.get("USA_SIDEWAYS_LOOKBACK", 15) or 15))
-        if len(closes) < lookback + 2:
-            return {"active": False, "reason": f"DATA<{lookback+2}"}
-
-        s = closes.tail(lookback)
-        first = float(s.iloc[0])
-        last = float(s.iloc[-1])
-        if first <= 0 or last <= 0:
-            return {"active": False, "reason": "PRICE"}
-
-        range_pct = (float(s.max()) - float(s.min())) / last * 100.0
-        net_move_pct = abs(last / first - 1.0) * 100.0
-
-        step_pct = s.pct_change().dropna().abs()
-        path_pct = float(step_pct.sum())
-        efficiency = (net_move_pct / path_pct) if path_pct > 0 else 0.0
-
-        st_slope_pct = 0.0
-        if st_line is not None:
-            try:
-                st_valid = pd.to_numeric(st_line, errors="coerce").dropna()
-                slope_n = min(5, len(st_valid) - 1)
-                if slope_n >= 2:
-                    st_first = float(st_valid.iloc[-1 - slope_n])
-                    st_last = float(st_valid.iloc[-1])
-                    if st_first != 0:
-                        st_slope_pct = abs(st_last / st_first - 1.0) * 100.0
-            except Exception:
-                st_slope_pct = 0.0
-
-        max_range = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_RANGE_PCT", 1.50) or 1.50))
-        max_net = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_NET_MOVE_PCT", 0.60) or 0.60))
-        max_eff = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_EFFICIENCY", 0.35) or 0.35))
-        max_st_slope = abs(float(LIVE_CONFIG.get("USA_SIDEWAYS_MAX_ST_SLOPE_PCT", 0.20) or 0.20))
-
-        active = (
-            range_pct <= max_range
-            and net_move_pct <= max_net
-            and efficiency <= max_eff
-            and st_slope_pct <= max_st_slope
-        )
-
-        return {
-            "active": bool(active),
-            "range_pct": range_pct,
-            "net_move_pct": net_move_pct,
-            "efficiency": efficiency,
-            "st_slope_pct": st_slope_pct,
-            "reason": (
-                f"range={range_pct:.2f}% net={net_move_pct:.2f}% "
-                f"ER={efficiency:.2f} STslope={st_slope_pct:.2f}%"
-            ),
-        }
-    except Exception as e:
-        log_to_file(f"⚠️ [USA SIDEWAYS] 계산 오류: {type(e).__name__}: {e}")
-        return {"active": False, "reason": "ERROR"}
-
-
-KOR_PREMARKET_LAST_REPORT_TS = 0.0
-
-# 9.23.29: EARLY REVERSAL 2.0용 반도체 Breadth 캐시.
-# 매 10초 루프마다 10종목을 재조회하지 않고 짧게 캐시해 전환 감도와 API 부담을 함께 관리한다.
-SEMICON_REVERSAL_CACHE = {
-    "ts": 0.0,
-    "components": {},
-    "breadth_bull": 0.0,
-    "breadth_bear": 0.0,
-    "weighted_direction": 0.0,
-    "nq_pct": None,
-}
-SEMICON_REVERSAL_CACHE_TTL_SEC = 30.0
-SEMICON_REVERSAL_MIN_COMPONENTS = 6
-SEMICON_REVERSAL_BREADTH_THRESHOLD = 0.60
-SEMICON_REVERSAL_WEIGHTED_THRESHOLD = 0.20
-SEMICON_REVERSAL_NQ_CONFIRM_PCT = 0.15
-
-
-
-# 국장 개장 직후 K200 선물 ↔ KODEX 방향 괴리 감시 이력
-KOR_DIVERGENCE_HISTORY = []
-KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
-KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
-KOR_DIVERGENCE_ACTIVE = ""
-KOR_DIVERGENCE_RISK_LAST_ALERT_TS = 0.0
-KOR_DIVERGENCE_RISK_ACTIVE = False
-
-
-MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
-EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
-_LAST_MODE_KEEPALIVE_LOG = {}
-_LAST_EVENT_KEEPALIVE_LOG = {}
-
-# 9.23.11: 현재 매매 단계를 한 줄로 추적
-TRADING_STATUS = {"state":"WAIT","attempt":0,"max_attempts":6,"ticker":"","side":"","filled_qty":0.0,"last_update":0.0}
-LAST_TRADING_STATUS_LOG_TS = 0.0
-TRADING_STATUS_LOG_INTERVAL_SEC = 30
-
-
-# TRADING SUMMARY(P열) 중복 기록 방지
-# 같은 컬럼 + 완전히 동일한 메시지가 짧은 시간 안에 여러 스레드에서 들어오면
-# 최초 1회만 시트에 기록합니다. (파일 로그/텔레그램/실제 매매 로직에는 영향 없음)
-SHEET_LOG_DEDUP = {}
-SHEET_LOG_DEDUP_TTL_SEC = 60.0
-SHEET_LOG_DEDUP_LOCK = threading.Lock()
-SHEET_LOG_INSERT_LOCK = threading.Lock()
-
-# Google Sheets API 429 보호
-SHEET_QUOTA_COOLDOWN_SEC = 90.0
-SHEET_QUOTA_BLOCK_UNTIL = 0.0
-SHEET_QUOTA_LAST_LOG_TS = 0.0
-SHEET_QUOTA_LOCK = threading.Lock()
 
 def _sheet_quota_is_blocked():
     return time.time() < float(SHEET_QUOTA_BLOCK_UNTIL or 0.0)
@@ -5642,21 +5461,6 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
                 st.iloc[i] = final_ub.iloc[i]
 
     return st, trend
-
-
-
-def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
-    """Wilder-style RSI. Backtest와 동일하게 EWM(alpha=1/period) 사용."""
-    delta = pd.to_numeric(series, errors="coerce").diff()
-    gain = delta.clip(lower=0.0)
-    loss = -delta.clip(upper=0.0)
-    avg_gain = gain.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    avg_loss = loss.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
-    rs = avg_gain / avg_loss.replace(0.0, np.nan)
-    rsi = 100.0 - (100.0 / (1.0 + rs))
-    rsi = rsi.where(avg_loss != 0.0, 100.0)
-    rsi = rsi.where(~((avg_gain == 0.0) & (avg_loss == 0.0)), 50.0)
-    return rsi
 
 
 
