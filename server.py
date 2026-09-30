@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.01.02
+# Version: 10.01.06
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.05"
+VERSION = "10.01.06"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6696,17 +6696,21 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
 
-    # 9.29.4: KOR Supertrend 전환 최소 1봉 변동폭을 실제 적용한다.
-    # 설정값 SUPER_TREND_MIN_FLIP_USA(현재 0.40%)보다 작은 움직임으로
-    # BULLISH↔BEARISH 후보를 만들지 않는다.
-    # 특히 ST가 방향만 바뀌고 가격은 거의 움직이지 않는 횡보 구간의
-    # 1~2봉짜리 휩소를 차단한다.
+    # 10.01.06: KOR 전환폭 필터는 KOR 전용 설정을 사용한다.
+    # 기존 코드는 SUPER_TREND_MIN_FLIP_USA를 참조했고,
+    # 0.00 설정도 "or 0.40" 때문에 0.40%로 바뀌는 문제가 있었다.
+    # KOR은 SUPER_TREND_MIN_FLIP_KOR 값을 그대로 존중한다.
     if (
         state in ("BULLISH", "BEARISH")
         and raw_direction in ("BULLISH", "BEARISH")
         and raw_direction != state
     ):
-        min_flip = abs(float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.40) or 0.40))
+        kor_min_flip_value = LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.0)
+        try:
+            min_flip = abs(float(kor_min_flip_value)) if kor_min_flip_value is not None else 0.0
+        except (TypeError, ValueError):
+            min_flip = 0.0
+
         flip_move_ok = (
             change_1bar >= min_flip
             if raw_direction == "BULLISH"
@@ -6717,21 +6721,21 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
             LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
             LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
             raw_direction = state
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = True
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = (
+            LIVE_CONFIG["KOR_MIN_FLIP_BLOCKED"] = True
+            LIVE_CONFIG["KOR_MIN_FLIP_BLOCK_REASON"] = (
                 f"1봉={change_1bar:+.3f}% | 필요={min_flip:.2f}% | "
                 f"{state} 유지"
             )
         else:
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+            LIVE_CONFIG["KOR_MIN_FLIP_BLOCKED"] = False
+            LIVE_CONFIG["KOR_MIN_FLIP_BLOCK_REASON"] = ""
     else:
-        LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
-        LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
+        LIVE_CONFIG["KOR_MIN_FLIP_BLOCKED"] = False
+        LIVE_CONFIG["KOR_MIN_FLIP_BLOCK_REASON"] = ""
 
-    # 9.24.05/9.25.9: KOR 세션별 확인횟수를 실제 적용한다.
-    # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
-    confirm_bars = get_effective_signal_confirm_count("USA")
+    # 10.01.06: KOR은 KOR 공통 확인봉 설정을 사용한다.
+    # USA 세션별 확인횟수를 잘못 참조하지 않도록 분리한다.
+    confirm_bars = get_effective_signal_confirm_count("KOR")
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
     current_bar_key = None
@@ -6810,10 +6814,10 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| {usa_bullish_reversal_reason} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
-    elif bool(LIVE_CONFIG.get("USA_MIN_FLIP_BLOCKED", False)):
+    elif bool(LIVE_CONFIG.get("KOR_MIN_FLIP_BLOCKED", False)):
         reason = (
             f"⛔ [KOR 1봉 전환폭 필터] 방향 유지 | "
-            f"{LIVE_CONFIG.get('USA_MIN_FLIP_BLOCK_REASON', '')} "
+            f"{LIVE_CONFIG.get('KOR_MIN_FLIP_BLOCK_REASON', '')} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif usa_sideways:
