@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.04"
+VERSION = "10.01.05"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -559,11 +559,17 @@ def _process_structure_event(mode, structure, quant_state=None):
         if mode not in ("KOR", "USA") or not isinstance(structure, dict):
             return None
 
-        high_pair = structure.get("swing_high_pair")
-        low_pair = structure.get("swing_low_pair")
+        # Swing pair의 배열 index는 rolling lookback마다 이동하므로 사용하지 않는다.
+        # 실제 가격쌍을 key로 사용해야 같은 Swing이 매 루프마다 재알림되지 않는다.
         pair_key = (
-            tuple(high_pair) if isinstance(high_pair, (tuple, list)) else None,
-            tuple(low_pair) if isinstance(low_pair, (tuple, list)) else None,
+            structure.get("prior_high"),
+            structure.get("recent_high"),
+            structure.get("prior_low"),
+            structure.get("recent_low"),
+            bool(structure.get("higher_high", False)),
+            bool(structure.get("higher_low", False)),
+            bool(structure.get("lower_high", False)),
+            bool(structure.get("lower_low", False)),
         )
 
         if _STRUCTURE_EVENT_LAST.get(mode) is None:
