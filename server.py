@@ -200,7 +200,8 @@ STATE_LOCK = threading.Lock()
 # 상태 파일 저장은 여러 스레드(data/stop/main)가 동시에 호출할 수 있으므로
 # 공용 .tmp 파일 충돌을 막기 위한 전용 저장 락을 사용한다.
 STATE_SAVE_LOCK = threading.Lock()
-# 10.01.16: TRADING Sheet 동시 insert 직렬화용 Lock.\nSHEET_LOG_INSERT_LOCK = threading.Lock()
+# 10.01.16: TRADING Sheet 동시 insert 직렬화용 Lock.
+SHEET_LOG_INSERT_LOCK = threading.Lock()
 
 # 미국 분봉 버퍼
 USA_PRICE_BUFFER = {}
