@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.14"
+VERSION = "9.30.15"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6438,6 +6438,31 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     # 막히는 경우에는 Supertrend 단독 전환을 한 봉 더 기다린다.
     # 단, 실제 저항 돌파/지지 이탈이면 필터를 통과시킨다.
     auto_sr_block = float(LIVE_CONFIG.get("AUTO_SR_BLOCK_PCT", 0.12) or 0.12)
+
+    # 9.30.15: KOR BEARISH→BULLISH 강한 상승복귀는 AUTO-SR 저항 대기로 막지 않는다.
+    # 09:27 사례처럼 Supertrend가 trend=+1로 상승전환하고
+    # ST 이격/1분 상승폭까지 충분한데 AUTO-SR가 먼저 raw_signal을
+    # BEARISH로 되돌리면, 이후 BULLISH 2봉 확인 자체가 시작되지 않는다.
+    kor_strong_bullish_reversal = False
+    if (
+        market_mode == "KOR"
+        and prev_signal == "BEARISH"
+        and curr_trend == 1
+        and st_val
+        and len(closes) >= 6
+    ):
+        reversal_st_gap = ((c_now / st_val) - 1.0) * 100.0
+        reversal_gap_min = abs(float(
+            LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT", 0.20) or 0.20
+        ))
+        reversal_1m_min = abs(float(
+            LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT", 0.03) or 0.03
+        ))
+        kor_strong_bullish_reversal = (
+            reversal_st_gap >= reversal_gap_min
+            and change_1m >= reversal_1m_min
+        )
+
     if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
         if (
             raw_signal == "BULLISH"
@@ -6446,6 +6471,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             and auto_sr.get("resistance_distance_pct") is not None
             and float(auto_sr["resistance_distance_pct"]) <= auto_sr_block
             and not auto_sr.get("resistance_break", False)
+            and not kor_strong_bullish_reversal
         ):
             raw_signal = prev_signal
             raw_reason = (
