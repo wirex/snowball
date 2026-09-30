@@ -6495,16 +6495,25 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
                 f"→ 하락전환 대기 | {raw_reason}"
             )
 
-    # 9.29.22: BEARISH→BULLISH는 단순 ST 전환만으로 후보를 시작하지 않는다.
-    # ST 위 이격과 1분 상승폭이 모두 확인되어야 실제 상승복귀로 본다.
+    # 9.30.16: KOR BEARISH→BULLISH 전환 확인 중에는 후속 봉의 1분 조정으로
+    # BULLISH 후보를 다시 BEARISH로 되돌리지 않는다.
+    # 첫 후보를 시작할 때만 ST 이격 + 1분 상승폭을 요구하고,
+    # 이미 BULLISH pending이 생성된 뒤에는 Supertrend trend=+1 및 ST 상단 유지가
+    # 확인되면 2봉 확인을 계속한다. AUTO-SR는 방향 후보가 아니라 실제 진입 필터다.
     kor_bullish_reversal_block = False
     kor_bullish_reversal_reason = ""
+    pending_bullish_confirmation = (
+        prev_signal == "BEARISH"
+        and LIVE_CONFIG.get("PENDING_SIGNAL") == "BULLISH"
+        and int(LIVE_CONFIG.get("PENDING_COUNT", 0) or 0) >= 1
+    )
     if (
         not kor_sideways
         and prev_signal == "BEARISH"
         and raw_signal == "BULLISH"
         and curr_trend == 1
         and len(closes) >= 6
+        and not pending_bullish_confirmation
     ):
         bull_gap = abs(float(LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT", 0.20) or 0.20))
         bull_1m = abs(float(LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT", 0.03) or 0.03))
@@ -6517,6 +6526,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             )
             raw_signal = prev_signal
             raw_reason = f"⏳ [KOR 상승복귀 강도부족] BULLISH 대기 | {kor_bullish_reversal_reason}"
+    elif pending_bullish_confirmation and curr_trend == 1:
+        # 이미 1차 BULLISH 후보가 시작된 상태에서는 후속 봉의 단기 조정으로
+        # 후보를 취소하지 않는다. Supertrend가 계속 상승이면 2봉 확인을 진행한다.
+        kor_bullish_reversal_reason = (
+            f"후보 유지 | ST trend=+1 gap={((c_now / st_val) - 1.0) * 100.0:+.3f}% "
+            f"1봉={change_1m:+.3f}%"
+        )
+        raw_signal = "BULLISH"
+        raw_reason = f"⏳ [KOR 상승복귀 후보 유지] {kor_bullish_reversal_reason}"
 
     if raw_signal == prev_signal and prev_signal == "BULLISH":
         LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
