@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.16"
+VERSION = "9.30.17"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -6612,6 +6612,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             LIVE_CONFIG["ST_FLIP_TS"] = time.time()
             final_signal = raw_signal
             final_reason = f"{raw_reason} → {pending_count}봉 확정"
+            # 9.30.17: 신호 확정 순간을 별도 로그로 명확하게 남긴다.
+            # 기존 final_reason은 상세 사유를 유지하고, 이 로그는 실제 방향 확정 시점만 식별한다.
+            logger.info(
+                f"✅ [SIGNAL CONFIRMED] KOR {prev_signal} → {raw_signal} "
+                f"({pending_count}/{base_required_count}봉 확정) | "
+                f"가격={c_now:.2f} ST={st_val:.2f} "
+                f"ST gap={((c_now / st_val) - 1.0) * 100.0:+.3f}% "
+                f"1봉={change_1m:+.3f}% | 최종={final_signal}"
+            )
         else:
             final_signal = prev_signal
             final_reason = f"⏳ {prev_signal} → {raw_signal} ({pending_count}/{base_required_count}봉)"
