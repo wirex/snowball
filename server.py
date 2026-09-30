@@ -2521,6 +2521,11 @@ def reset_engine_session(mode: str, reason: str):
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+    # 9.30.19: KOR 후보 상태도 USA와 분리해 초기화한다.
+    if mode == "KOR":
+        LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
+        LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
 
     # 장마감 상태는 시장별 세션마다 새로 시작
     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
@@ -6087,7 +6092,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
 
 # 9.30.19: KOR도 USA와 동일한 Supertrend 판단 엔진을 사용한다.
-# 차이는 시장 데이터/상품/세션뿐이며, 방향 판단 로직은 공통으로 유지한다.
+# KOR 전용 예외 보호/반전/AUTO-SR 판단을 별도로 누적하지 않고,
+# USA 엔진의 필터 → 후보 → 완료봉 확인 → 확정 구조를 그대로 사용한다.
 def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     """
     KOR 주 엔진: Supertrend
@@ -6129,8 +6135,8 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 
     close = pd.to_numeric(work[price_col], errors="coerce")
     valid = close.dropna()
-    period = max(5, int(LIVE_CONFIG.get(""USA_SUPER_TREND_PERIOD", 12) or 12))
-    multiplier = float(LIVE_CONFIG.get(""USA_SUPER_TREND_MULTIPLIER", 3.5) or 3.5)
+    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 12) or 12))
+    multiplier = float(LIVE_CONFIG.get("USA_SUPER_TREND_MULTIPLIER", 3.5) or 3.5)
 
     if len(valid) < period + 2:
         return {
@@ -6172,17 +6178,17 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     # 9.23.44: 횡보/휩소 필터. KOR에는 적용하지 않는다.
     sideways_ctx = _calculate_usa_sideways_filter(work, st_line=st_line)
     usa_sideways = bool(sideways_ctx.get("active", False))
-    LIVE_CONFIG[""USA_SIDEWAYS_FILTER_ACTIVE"] = usa_sideways
-    LIVE_CONFIG[""USA_SIDEWAYS_FILTER_REASON"] = str(sideways_ctx.get("reason", ""))
+    LIVE_CONFIG["USA_SIDEWAYS_FILTER_ACTIVE"] = usa_sideways
+    LIVE_CONFIG["USA_SIDEWAYS_FILTER_REASON"] = str(sideways_ctx.get("reason", ""))
 
     # RSI2 보조엔진: 같은 완료봉 데이터로 계산한다.
     rsi2 = _rsi_wilder(valid.reset_index(drop=True), 2)
     rsi_now = float(rsi2.iloc[-1]) if len(rsi2) and pd.notna(rsi2.iloc[-1]) else np.nan
     rsi_prev = float(rsi2.iloc[-2]) if len(rsi2) >= 2 and pd.notna(rsi2.iloc[-2]) else np.nan
-    rsi_os = float(LIVE_CONFIG.get(""USA_RSI2_FILTER_OVERSOLD", 20.0) or 20.0)
-    rsi_ob = float(LIVE_CONFIG.get(""USA_RSI2_FILTER_OVERBOUGHT", 80.0) or 80.0)
+    rsi_os = float(LIVE_CONFIG.get("USA_RSI2_FILTER_OVERSOLD", 20.0) or 20.0)
+    rsi_ob = float(LIVE_CONFIG.get("USA_RSI2_FILTER_OVERBOUGHT", 80.0) or 80.0)
     rsi_support = "NONE"
-    if bool(LIVE_CONFIG.get(""USA_RSI2_FILTER_ENABLED", True)) and np.isfinite(rsi_now) and np.isfinite(rsi_prev):
+    if bool(LIVE_CONFIG.get("USA_RSI2_FILTER_ENABLED", True)) and np.isfinite(rsi_now) and np.isfinite(rsi_prev):
         if curr_trend == 1 and rsi_now <= rsi_os and rsi_now > rsi_prev:
             rsi_support = "BULLISH"
         elif curr_trend == -1 and rsi_now >= rsi_ob and rsi_now < rsi_prev:
@@ -6211,11 +6217,11 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         or (structure_higher_high and structure_lower_low)
     )
 
-    LIVE_CONFIG[""USA_STRUCTURE_DIRECTION"] = usa_structure_direction
-    LIVE_CONFIG[""USA_STRUCTURE_SCORE"] = usa_structure_score
-    LIVE_CONFIG[""USA_STRUCTURE_BULL_SCORE"] = usa_structure_bull_score
-    LIVE_CONFIG[""USA_STRUCTURE_BEAR_SCORE"] = usa_structure_bear_score
-    LIVE_CONFIG[""USA_STRUCTURE_REASON"] = usa_structure_reason
+    LIVE_CONFIG["USA_STRUCTURE_DIRECTION"] = usa_structure_direction
+    LIVE_CONFIG["USA_STRUCTURE_SCORE"] = usa_structure_score
+    LIVE_CONFIG["USA_STRUCTURE_BULL_SCORE"] = usa_structure_bull_score
+    LIVE_CONFIG["USA_STRUCTURE_BEAR_SCORE"] = usa_structure_bear_score
+    LIVE_CONFIG["USA_STRUCTURE_REASON"] = usa_structure_reason
 
     state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
     if state not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -6263,7 +6269,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     ):
         slope_lookback = max(
             3,
-            int(LIVE_CONFIG.get(""USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS", 5) or 5),
+            int(LIVE_CONFIG.get("USA_LATE_CLOSE_ST_SLOPE_LOOKBACK_BARS", 5) or 5),
         )
         st_valid_for_slope = pd.to_numeric(st_line, errors="coerce").dropna()
         slope_n = min(slope_lookback, len(st_valid_for_slope) - 1)
@@ -6285,10 +6291,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             else -late_close_st_slope_pct
         )
         min_gap_pct = abs(
-            float(LIVE_CONFIG.get(""USA_LATE_CLOSE_MIN_ST_GAP_PCT", 0.20) or 0.20)
+            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MIN_ST_GAP_PCT", 0.20) or 0.20)
         )
         min_slope_pct = abs(
-            float(LIVE_CONFIG.get(""USA_LATE_CLOSE_MIN_ST_SLOPE_PCT", 0.05) or 0.05)
+            float(LIVE_CONFIG.get("USA_LATE_CLOSE_MIN_ST_SLOPE_PCT", 0.05) or 0.05)
         )
 
         if late_close_gap_pct < min_gap_pct:
@@ -6302,10 +6308,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
                 f"ST기울기={directed_slope_pct:+.3f}% < +{min_slope_pct:.2f}%"
             )
 
-    LIVE_CONFIG[""USA_LATE_CLOSE_FILTER_ACTIVE"] = bool(late_close_active)
-    LIVE_CONFIG[""USA_LATE_CLOSE_FILTER_BLOCKED"] = bool(late_close_block)
-    LIVE_CONFIG[""USA_LATE_CLOSE_ST_GAP_PCT"] = late_close_gap_pct
-    LIVE_CONFIG[""USA_LATE_CLOSE_ST_SLOPE_PCT"] = late_close_st_slope_pct
+    LIVE_CONFIG["USA_LATE_CLOSE_FILTER_ACTIVE"] = bool(late_close_active)
+    LIVE_CONFIG["USA_LATE_CLOSE_FILTER_BLOCKED"] = bool(late_close_block)
+    LIVE_CONFIG["USA_LATE_CLOSE_ST_GAP_PCT"] = late_close_gap_pct
+    LIVE_CONFIG["USA_LATE_CLOSE_ST_SLOPE_PCT"] = late_close_st_slope_pct
 
     # 9.24.04: BULLISH 추세 보호.
     # 이미 BULLISH가 확정된 뒤 단순한 눌림/휩소로 Supertrend가 잠깐 BEARISH가
@@ -6314,7 +6320,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     usa_bearish_protect = False
     usa_bearish_protect_reason = ""
     if (
-        bool(LIVE_CONFIG.get(""USA_BEARISH_TREND_PROTECT_ENABLED", True))
+        bool(LIVE_CONFIG.get("USA_BEARISH_TREND_PROTECT_ENABLED", True))
         and state == "BULLISH"
         and raw_direction == "BEARISH"
         and curr_trend == -1
@@ -6359,10 +6365,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         # 일반적인 눌림/휩소 보호가 아니라 강한 하락 구조로 본다.
         # 이 경우 protect를 적용하지 않고 기존 2개 완료봉 확인 절차로 넘긴다.
         emergency_peak_th = abs(float(
-            LIVE_CONFIG.get(""USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT", 1.00) or 1.00
+            LIVE_CONFIG.get("USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT", 1.00) or 1.00
         ))
         emergency_ma20_th = abs(float(
-            LIVE_CONFIG.get(""USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT", 0.50) or 0.50
+            LIVE_CONFIG.get("USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT", 0.50) or 0.50
         ))
         emergency_bearish = (
             peak_drop <= -emergency_peak_th
@@ -6390,7 +6396,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     #   - HH + LL: 확장형 충돌 → 방향 확정 대기
     # 단순 LH/곡선 기울기/EMA 하락만으로 시장구조 매도신호를 만들지 않는다.
     structure_exit_enabled = bool(
-        LIVE_CONFIG.get(""USA_STRUCTURE_EXIT_ON_LH_LL", True)
+        LIVE_CONFIG.get("USA_STRUCTURE_EXIT_ON_LH_LL", True)
     )
     if structure_expanding_conflict:
         usa_structure_expanding_conflict = True
@@ -6444,7 +6450,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     usa_bullish_reversal_block = False
     usa_bullish_reversal_reason = ""
     if (
-        bool(LIVE_CONFIG.get(""USA_BULLISH_REVERSAL_FILTER_ENABLED", True))
+        bool(LIVE_CONFIG.get("USA_BULLISH_REVERSAL_FILTER_ENABLED", True))
         and state == "BEARISH"
         and raw_direction == "BULLISH"
         and curr_trend == 1
@@ -6454,7 +6460,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     ):
         bullish_reclaim_lookback = max(
             5,
-            int(LIVE_CONFIG.get(""USA_BULLISH_REVERSAL_PEAK_LOOKBACK", 15) or 15),
+            int(LIVE_CONFIG.get("USA_BULLISH_REVERSAL_PEAK_LOOKBACK", 15) or 15),
         )
         bullish_recent_peak = float(
             valid.tail(min(len(valid), bullish_reclaim_lookback)).max()
@@ -6466,7 +6472,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         bullish_max_distance = abs(
             float(
                 LIVE_CONFIG.get(
-                    ""USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT", 0.50
+                    "USA_BULLISH_REVERSAL_MAX_PEAK_DISTANCE_PCT", 0.50
                 ) or 0.50
             )
         )
@@ -6484,20 +6490,20 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     # 후보를 누적하지 않고 현재 확정 방향을 유지한다.
     if late_close_block:
         raw_direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
-        LIVE_CONFIG[""USA_LATE_CLOSE_FILTER_REASON"] = late_close_block_reason
-        LIVE_CONFIG["_KOR_UNUSED_CANDIDATE"] = None
-        LIVE_CONFIG["_KOR_UNUSED_CANDIDATE_BAR"] = None
-        LIVE_CONFIG["_KOR_UNUSED_CANDIDATE_COUNT"] = 0
+        LIVE_CONFIG["USA_LATE_CLOSE_FILTER_REASON"] = late_close_block_reason
+        LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
+        LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
     else:
-        LIVE_CONFIG[""USA_LATE_CLOSE_FILTER_REASON"] = ""
+        LIVE_CONFIG["USA_LATE_CLOSE_FILTER_REASON"] = ""
 
     # 9.23.44: 횡보구간에서는 방향 전환을 잠시 보류한다.
     # 현재 방향은 유지하고 후보/카운트도 리셋하여 횡보 중 반복 전환을 막는다.
     if usa_sideways:
         raw_direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
-        LIVE_CONFIG["_KOR_UNUSED_CANDIDATE"] = None
-        LIVE_CONFIG["_KOR_UNUSED_CANDIDATE_BAR"] = None
-        LIVE_CONFIG["_KOR_UNUSED_CANDIDATE_COUNT"] = 0
+        LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
+        LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
+        LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
 
     # 9.29.4: KOR Supertrend 전환 최소 1봉 변동폭을 실제 적용한다.
     # 설정값 SUPER_TREND_MIN_FLIP_USA(현재 0.40%)보다 작은 움직임으로
@@ -6516,29 +6522,27 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             else change_1bar <= -min_flip
         )
         if not flip_move_ok:
-            LIVE_CONFIG["_KOR_UNUSED_CANDIDATE"] = None
-            LIVE_CONFIG["_KOR_UNUSED_CANDIDATE_BAR"] = None
-            LIVE_CONFIG["_KOR_UNUSED_CANDIDATE_COUNT"] = 0
+            LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
+            LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
+            LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
             raw_direction = state
-            LIVE_CONFIG[""USA_MIN_FLIP_BLOCKED"] = True
-            LIVE_CONFIG[""USA_MIN_FLIP_BLOCK_REASON"] = (
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = True
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = (
                 f"1봉={change_1bar:+.3f}% | 필요={min_flip:.2f}% | "
                 f"{state} 유지"
             )
         else:
-            LIVE_CONFIG[""USA_MIN_FLIP_BLOCKED"] = False
-            LIVE_CONFIG[""USA_MIN_FLIP_BLOCK_REASON"] = ""
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+            LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
     else:
-        LIVE_CONFIG[""USA_MIN_FLIP_BLOCKED"] = False
-        LIVE_CONFIG[""USA_MIN_FLIP_BLOCK_REASON"] = ""
+        LIVE_CONFIG["USA_MIN_FLIP_BLOCKED"] = False
+        LIVE_CONFIG["USA_MIN_FLIP_BLOCK_REASON"] = ""
 
     # 9.24.05/9.25.9: KOR 세션별 확인횟수를 실제 적용한다.
     # PREMARKET=3봉, REGULAR=2봉, 마감 전(기본 20분)=3봉.
     confirm_bars = get_effective_signal_confirm_count("USA")
 
     # 완료봉 단위 후보 확정. 같은 완료봉을 여러 번 호출해도 count 증가 금지.
-    # 9.30.19: KOR도 USA와 동일하게 '후보 → 서로 다른 완료봉 확인 → 확정' 구조를 사용한다.
-    # 후보 상태는 기존 PENDING_*를 사용해 재시작 후에도 유지한다.
     current_bar_key = None
     for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
         if col in work.columns:
@@ -6550,67 +6554,58 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     if not current_bar_key:
         current_bar_key = f"{len(work)}"
 
-    pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL")
-    pending_bar = LIVE_CONFIG.get("PENDING_BAR_KEY")
-    pending_count = int(LIVE_CONFIG.get("PENDING_COUNT", 0) or 0)
+    candidate = LIVE_CONFIG.get("_KOR_ST_CANDIDATE")
+    candidate_bar = LIVE_CONFIG.get("_KOR_ST_CANDIDATE_BAR")
+    candidate_count = int(LIVE_CONFIG.get("_KOR_ST_CANDIDATE_COUNT", 0) or 0)
 
     direction = state
     if raw_direction in ("BULLISH", "BEARISH"):
         if raw_direction == state:
             direction = state
-            pending_signal = None
-            pending_bar = None
-            pending_count = 0
+            candidate = None
+            candidate_bar = None
+            candidate_count = 0
         else:
-            if pending_signal != raw_direction:
-                pending_signal = raw_direction
-                pending_bar = current_bar_key
-                pending_count = 1
-            elif pending_bar != current_bar_key:
-                pending_bar = current_bar_key
-                pending_count += 1
+            if candidate != raw_direction:
+                candidate = raw_direction
+                candidate_bar = current_bar_key
+                candidate_count = 1
+            elif candidate_bar != current_bar_key:
+                candidate_bar = current_bar_key
+                candidate_count += 1
 
-            if pending_count >= confirm_bars:
+            if candidate_count >= confirm_bars:
                 direction = raw_direction
-                pending_signal = None
-                pending_bar = None
-                pending_count = 0
-                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_direction
-                LIVE_CONFIG["ST_FLIP_TS"] = time.time()
-                logger.info(
-                    f"✅ [SIGNAL CONFIRMED] KOR {state} → {raw_direction} "
-                    f"({confirm_bars}/{confirm_bars}봉 확정) | "
-                    f"가격={c_now:.2f} ST={st_val:.2f} "
-                    f"ST gap={((c_now / st_val) - 1.0) * 100.0:+.3f}% "
-                    f"1봉={change_1bar:+.3f}% | 최종={direction}"
-                )
+                candidate = None
+                candidate_bar = None
+                candidate_count = 0
             else:
                 direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
 
-    LIVE_CONFIG["PENDING_SIGNAL"] = pending_signal
-    LIVE_CONFIG["PENDING_BAR_KEY"] = pending_bar
-    LIVE_CONFIG["PENDING_COUNT"] = pending_count
+    LIVE_CONFIG["_KOR_ST_CANDIDATE"] = candidate
+    LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = candidate_bar
+    LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = candidate_count
     LIVE_CONFIG["TREND_DIRECTION"] = direction
-    LIVE_CONFIG[""USA_QUANT_FINAL_DIRECTION"] = direction
-    LIVE_CONFIG[""USA_QUANT_RAW_DIRECTION"] = raw_direction
-    LIVE_CONFIG[""USA_QUANT_CANDIDATE"] = candidate
-    LIVE_CONFIG[""USA_QUANT_CANDIDATE_COUNT"] = candidate_count
-    LIVE_CONFIG[""USA_QUANT_CONFIRM_BARS"] = confirm_bars
-    LIVE_CONFIG[""USA_BEARISH_PROTECT_ACTIVE"] = bool(usa_bearish_protect)
-    LIVE_CONFIG[""USA_BULLISH_REVERSAL_BLOCKED"] = bool(usa_bullish_reversal_block)
-    LIVE_CONFIG[""USA_LATE_CLOSE_BLOCKED"] = bool(late_close_block)
-    LIVE_CONFIG[""USA_SIDEWAYS_ACTIVE"] = bool(usa_sideways)
+    LIVE_CONFIG["USA_QUANT_FINAL_DIRECTION"] = direction
+    LIVE_CONFIG["USA_QUANT_RAW_DIRECTION"] = raw_direction
+    LIVE_CONFIG["USA_QUANT_CANDIDATE"] = candidate
+    LIVE_CONFIG["USA_QUANT_CANDIDATE_COUNT"] = candidate_count
+    LIVE_CONFIG["USA_QUANT_CONFIRM_BARS"] = confirm_bars
+    LIVE_CONFIG["USA_BEARISH_PROTECT_ACTIVE"] = bool(usa_bearish_protect)
+    LIVE_CONFIG["USA_BULLISH_REVERSAL_BLOCKED"] = bool(usa_bullish_reversal_block)
+    LIVE_CONFIG["USA_LATE_CLOSE_BLOCKED"] = bool(late_close_block)
+    LIVE_CONFIG["USA_SIDEWAYS_ACTIVE"] = bool(usa_sideways)
     LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
     LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
     LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
-    LIVE_CONFIG[""USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
-    LIVE_CONFIG[""USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
+    LIVE_CONFIG["USA_RSI2_VALUE"] = rsi_now if np.isfinite(rsi_now) else None
+    LIVE_CONFIG["USA_RSI2_PREV"] = rsi_prev if np.isfinite(rsi_prev) else None
 
     if late_close_block:
         reason = (
             f"⏳ [KOR 마감전 전환 필터] 반전 대기 | {late_close_block_reason} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f} "
-            f"| 확인={LIVE_CONFIG.get(''USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT', 3)}봉"
+            f"| 확인={LIVE_CONFIG.get('USA_LATE_CLOSE_SIGNAL_CONFIRM_COUNT', 3)}봉"
         )
     elif usa_structure_bullish_reversal_block:
         reason = (
@@ -6624,10 +6619,10 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
             f"| {usa_bullish_reversal_reason} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
-    elif bool(LIVE_CONFIG.get(""USA_MIN_FLIP_BLOCKED", False)):
+    elif bool(LIVE_CONFIG.get("USA_MIN_FLIP_BLOCKED", False)):
         reason = (
             f"⛔ [KOR 1봉 전환폭 필터] 방향 유지 | "
-            f"{LIVE_CONFIG.get(''USA_MIN_FLIP_BLOCK_REASON', '')} "
+            f"{LIVE_CONFIG.get('USA_MIN_FLIP_BLOCK_REASON', '')} "
             f"| ST={st_val:.2f} gap={st_gap:+.2f}"
         )
     elif usa_sideways:
@@ -6694,22 +6689,22 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     reason = f"{reason}\n{usa_structure_log}"
 
     return {
-        "MARKET_STATE": "SUPERTREND_KOR",
+        "MARKET_STATE": "SUPERTREND",
         "TREND_DIRECTION": direction,
         "SUPER_TREND": st_val,
         "SUPER_TREND_DIR": curr_trend,
         "SUPER_TREND_PREV_DIR": prev_trend,
-        ""USA_RSI2": rsi_now if np.isfinite(rsi_now) else None,
-        ""USA_RSI2_PREV": rsi_prev if np.isfinite(rsi_prev) else None,
-        ""USA_RSI2_SUPPORT": rsi_support,
-        ""USA_STRUCTURE_DIRECTION": usa_structure_direction,
-        ""USA_STRUCTURE_SCORE": usa_structure_score,
-        ""USA_STRUCTURE_BULL_SCORE": usa_structure_bull_score,
-        ""USA_STRUCTURE_BEAR_SCORE": usa_structure_bear_score,
-        ""USA_STRUCTURE_EXIT_BEARISH": usa_structure_exit_bearish,
-        ""USA_STRUCTURE_EXIT_REASON": usa_structure_exit_reason,
-        ""USA_STRUCTURE_EXPANDING_CONFLICT": usa_structure_expanding_conflict,
-        ""USA_STRUCTURE_REASON": usa_structure_reason,
+        "USA_RSI2": rsi_now if np.isfinite(rsi_now) else None,
+        "USA_RSI2_PREV": rsi_prev if np.isfinite(rsi_prev) else None,
+        "USA_RSI2_SUPPORT": rsi_support,
+        "USA_STRUCTURE_DIRECTION": usa_structure_direction,
+        "USA_STRUCTURE_SCORE": usa_structure_score,
+        "USA_STRUCTURE_BULL_SCORE": usa_structure_bull_score,
+        "USA_STRUCTURE_BEAR_SCORE": usa_structure_bear_score,
+        "USA_STRUCTURE_EXIT_BEARISH": usa_structure_exit_bearish,
+        "USA_STRUCTURE_EXIT_REASON": usa_structure_exit_reason,
+        "USA_STRUCTURE_EXPANDING_CONFLICT": usa_structure_expanding_conflict,
+        "USA_STRUCTURE_REASON": usa_structure_reason,
         "REASON": reason,
     }
 
@@ -6719,7 +6714,7 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
 def master_quant_engine(df: pd.DataFrame) -> dict:
     """
     [MAIN] KOR / USA 공통 Supertrend 엔진.
-    USA 엔진을 기준으로 KOR도 동일한 필터/확인 구조를 사용한다.
+    USA 엔진을 기준으로 KOR도 동일한 판단 로직을 사용한다.
     """
     market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
     sync_resolved_engine_display(market_mode)
