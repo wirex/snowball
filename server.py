@@ -1,15 +1,24 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.01.12
+# Version: 10.01.13
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.12"
+VERSION = "10.01.13"
 
-# 10.01.13: log_event_keepalive()의 기본 인자로 직접 참조되는 전역 상수.
+# 10.01.13: keepalive / Google Sheets 보호 상태 전역값 복구.
+MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
 EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
+_LAST_MODE_KEEPALIVE_LOG = {}
+_LAST_EVENT_KEEPALIVE_LOG = {}
+
+# Google Sheets API 429 보호 상태.
+SHEET_QUOTA_COOLDOWN_SEC = 90.0
+SHEET_QUOTA_BLOCK_UNTIL = 0.0
+SHEET_QUOTA_LAST_LOG_TS = 0.0
+SHEET_QUOTA_LOCK = threading.Lock()
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
