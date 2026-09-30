@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.02"
+VERSION = "10.01.03"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -543,6 +543,95 @@ def get_effective_early_reversal_confirm_count(mode=None):
         key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
         return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
     return max(2, int(EARLY_REVERSAL_CONFIRM_COUNT or 2))
+
+
+# ==============================================================================
+# 10.01.03: Swing 구조 이벤트 감지
+# ==============================================================================
+_STRUCTURE_EVENT_LAST = {"KOR": None, "USA": None}
+
+
+def _process_structure_event(mode, structure, quant_state=None):
+    """새 Swing pair가 확정될 때만 LH/LL/HH/HL 구조 이벤트를 별도 알림."""
+    global _STRUCTURE_EVENT_LAST
+    try:
+        mode = str(mode or "").upper()
+        if mode not in ("KOR", "USA") or not isinstance(structure, dict):
+            return None
+
+        high_pair = structure.get("swing_high_pair")
+        low_pair = structure.get("swing_low_pair")
+        pair_key = (
+            tuple(high_pair) if isinstance(high_pair, (tuple, list)) else None,
+            tuple(low_pair) if isinstance(low_pair, (tuple, list)) else None,
+        )
+
+        if pair_key == _STRUCTURE_EVENT_LAST.get(mode):
+            return None
+        _STRUCTURE_EVENT_LAST[mode] = pair_key
+
+        hh = bool(structure.get("higher_high", False))
+        hl = bool(structure.get("higher_low", False))
+        lh = bool(structure.get("lower_high", False))
+        ll = bool(structure.get("lower_low", False))
+
+        if not any((hh, hl, lh, ll)):
+            return None
+
+        direction = str(
+            quant_state or LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+        ).upper()
+
+        def _fmt(a, b):
+            if a is None or b is None:
+                return "NA"
+            return f"{float(a):.2f}→{float(b):.2f}"
+
+        if lh and ll:
+            event_type = "BEARISH_STRUCTURE"
+            title = "하락구조 확정"
+            detail = (
+                f"LH + LL | H={_fmt(structure.get('prior_high'), structure.get('recent_high'))} "
+                f"| L={_fmt(structure.get('prior_low'), structure.get('recent_low'))}"
+            )
+            icon = "🔻"
+        elif hh and hl:
+            event_type = "BULLISH_STRUCTURE"
+            title = "상승구조 확정"
+            detail = (
+                f"HH + HL | H={_fmt(structure.get('prior_high'), structure.get('recent_high'))} "
+                f"| L={_fmt(structure.get('prior_low'), structure.get('recent_low'))}"
+            )
+            icon = "🔺"
+        else:
+            parts = []
+            if lh: parts.append("LH")
+            if ll: parts.append("LL")
+            if hh: parts.append("HH")
+            if hl: parts.append("HL")
+            event_type = "STRUCTURE_EVENT"
+            title = "구조 이벤트"
+            detail = " + ".join(parts)
+            icon = "📐"
+
+        msg = (
+            f"{icon} [STRUCTURE EVENT] {mode} | {title}\n"
+            f"• {detail}\n"
+            f"• 현재 Quant={direction}\n"
+            f"• 구조 이벤트는 방향전환 신호와 별도로 기록됩니다."
+        )
+        log_to_all(COL_SUMM, msg)
+        send_telegram_message(msg)
+
+        LIVE_CONFIG[f"{mode}_LAST_STRUCTURE_EVENT"] = event_type
+        LIVE_CONFIG[f"{mode}_LAST_STRUCTURE_EVENT_TS"] = time.time()
+        LIVE_CONFIG[f"{mode}_LAST_STRUCTURE_EVENT_DETAIL"] = detail
+        return event_type
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [STRUCTURE EVENT] {mode} 처리 실패: {type(e).__name__}: {e}"
+        )
+        return None
 
 
 def _calculate_usa_market_structure(df):
@@ -5680,6 +5769,9 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
         or (structure_higher_high and structure_lower_low)
     )
 
+    # 10.01.03: 새 LH/LL/HH/HL 구조는 Quant 방향과 별도로 이벤트 알림한다.
+    _process_structure_event("USA", usa_structure, quant_state=LIVE_CONFIG.get("TREND_DIRECTION"))
+
     LIVE_CONFIG["USA_STRUCTURE_DIRECTION"] = usa_structure_direction
     LIVE_CONFIG["USA_STRUCTURE_SCORE"] = usa_structure_score
     LIVE_CONFIG["USA_STRUCTURE_BULL_SCORE"] = usa_structure_bull_score
@@ -6298,6 +6390,9 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
         usa_structure.get("expanding_conflict", False)
         or (structure_higher_high and structure_lower_low)
     )
+
+    # 10.01.03: 새 LH/LL/HH/HL 구조는 Quant 방향과 별도로 이벤트 알림한다.
+    _process_structure_event("KOR", usa_structure, quant_state=LIVE_CONFIG.get("TREND_DIRECTION"))
 
     LIVE_CONFIG["USA_STRUCTURE_DIRECTION"] = usa_structure_direction
     LIVE_CONFIG["USA_STRUCTURE_SCORE"] = usa_structure_score
