@@ -2538,6 +2538,71 @@ def reset_engine_session(mode: str, reason: str):
         f"🔄 [SESSION] {mode} 장 초기화 ({reason}) → NEUTRAL | {_session_date(mode)}",
     )
 
+def reset_market_signal_state(mode: str, reason: str = "manual"):
+    """시장별 신호/보호 상태를 초기화한다. 다른 시장의 현재 상태는 복원한다."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+
+    current_mode = str(LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE) or CURRENT_MODE).upper()
+    snapshot = {}
+    keys = (
+        "CURRENT_MODE", "TREND_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
+        "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS",
+        "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
+        "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
+        "MARKET_CLOSE_NOTIFIED", "MARKET_CLOSE_IN_PROGRESS", "_ENGINE_SESSION",
+        "_USA_ST_CANDIDATE", "_USA_ST_CANDIDATE_BAR", "_USA_ST_CANDIDATE_COUNT",
+        "KOR_BEARISH_PROTECT_BROKEN", "KOR_TIMING_CANDIDATE",
+        "KOR_TIMING_LAST_VERTEX_TS", "KOR_TIMING_LAST_CONFIRMED_TS",
+        "KOR_TIMING_LAST_CONFIRMED_DIRECTION", "KOR_DIVERGENCE_RISK_LAST_ALERT_TS",
+        "KOR_DIVERGENCE_RISK_ACTIVE", "_KOR_DIVERGENCE_LAST_ALIGNED_TS",
+        "KOR_DIVERGENCE_ACTIVE", "KOR_DIVERGENCE_LAST_ALERT_TS", "_KOR_DIVERGENCE_ACTIVE_TS",
+    )
+    for key in keys:
+        if key in LIVE_CONFIG:
+            snapshot[key] = LIVE_CONFIG[key]
+
+    try:
+        # reset_engine_session()은 저장할 시장을 CURRENT_MODE 기준으로 결정하므로
+        # 대상 시장을 잠시 지정한 뒤 저장하고, 현재 시장 메모리는 즉시 복원한다.
+        LIVE_CONFIG["CURRENT_MODE"] = mode
+        reset_engine_session(mode, reason)
+
+        if mode == "KOR":
+            LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
+            LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
+            LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = 0.0
+            LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = 0.0
+            LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = None
+            LIVE_CONFIG["KOR_DIVERGENCE_RISK_LAST_ALERT_TS"] = 0.0
+            LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
+            LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
+            LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = False
+            LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
+            LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
+            save_engine_state()
+        elif mode == "USA":
+            LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
+            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
+            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
+            save_engine_state()
+    finally:
+        for key, value in snapshot.items():
+            LIVE_CONFIG[key] = value
+
+    log_to_file(f"🔄 [RESET {mode}] {reason} → 신호/보호/타이밍 상태 초기화")
+    send_telegram_message(
+        f"🔄 /reset {mode.lower()} 완료\n\n"
+        f"• {mode} 신호 방향: NEUTRAL\n"
+        f"• {mode} 대기 신호: 초기화\n"
+        f"• {mode} Supertrend 후보: 초기화\n"
+        f"• {mode} 보호/타이밍 상태: 초기화\n"
+        "• 현재 시장의 메모리 상태: 유지\n"
+        "• 당일 리스크 상태: 기존 값 유지"
+    )
+
+
 def maybe_rollover_engine_session(mode: str):
     """해당 시장의 거래일만 판정한다. 다른 시장의 상태/세션은 절대 사용하지 않는다."""
     mode = str(mode or "").upper().strip()
@@ -14623,7 +14688,7 @@ def handle_telegram_command(text, chat_id):
             "• /help : 전체 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태/잔고/포지션 조회\n"
             "• /sync : 구글 시트 설정 즉시 동기화\n"
-            "• /reset : 당일 셧다운/손절횟수/보호상태 초기화\n"
+            "• /reset : 당일 셧다운/손절횟수/보호상태 초기화\n"            "• /reset kor : KOR 신호/보호/타이밍 상태 초기화\n"            "• /reset usa : USA 신호/Supertrend 후보 상태 초기화\n"
             "\n"
             "⚙️ 자동매매 제어\n"
             "• /auto : 현재 자동매매 상태 조회\n"
@@ -14673,7 +14738,10 @@ def handle_telegram_command(text, chat_id):
         )
         send_telegram_message(msg)
 
-    elif cmd in ["/re","/reset"]:
+    elif cmd in ["/re","/reset"] and len(parts) >= 2 and parts[1].lower() in ("kor", "usa"):
+        reset_market_signal_state(parts[1].lower().upper(), reason=f"Telegram {cmd} {parts[1].lower()}")
+
+    elif cmd in ["/re","/reset"] and len(parts) == 1:
         reset_daily_variables()
         BUY_DISABLED = False
         STOP_LOSS_COOLDOWN_UNTIL = 0
