@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.17"
+VERSION = "9.30.18"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -15333,12 +15333,16 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
 
     market = "국장" if mode == "KOR" else "미장"
 
-    # 기존의 "바꿀지 선택" 표현을 제거하고,
-    # 현재 엔진 상태와 실제 전환 확정 조건을 명확하게 표시한다.
+    # 9.30.18: 단기 반대 움직임 경고는 "매매 신호"가 아니라
+    # 현재 포지션/엔진 방향을 유지하면서 반대 방향을 감시하는 경고로 명확히 표시한다.
+    # 실제 방향 전환은 별도의 SIGNAL / SIGNAL CONFIRMED 로그에서만 판단한다.
     msg = (
         f"⚠️ [경고] {hold_name} 유지 중 — 단기 반대 움직임 감지\n"
-        f"• {market} | 현재 {curr:,.2f} / ST {st_val:,.2f} | 간격 {gap_pct:+.2f}%\n"
-        f"• 최근 5분 {move_n:+.2f}% | {situation}\n"
+        f"• {market}\n"
+        f"  현재 {curr:,.2f} / ST {st_val:,.2f}\n"
+        f"  간격 {gap_pct:+.2f}%\n"
+        f"• 최근 5분 {move_n:+.2f}%\n"
+        f"  {situation}\n"
         f"• 현재 엔진 방향: {signal}\n"
         f"• 아직 반대 방향 확정 신호는 아닙니다.\n"
         f"• 수동으로 바꾸려면: /sw\n"
