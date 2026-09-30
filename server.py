@@ -330,8 +330,6 @@ LIVE_CONFIG = {
     # 고점대비 약 -1% 이상 + MA20 -0.5% 이하 이탈은 단순 눌림으로 보지 않는다.
     "USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT": 1.00,
     "USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT": 0.50,
-    "SUPER_TREND_MIN_FLIP_USA": 0.00,  # 9.29.7: USA는 5분봉 Supertrend/구조 기준으로 판단
-    "SUPER_TREND_MIN_FLIP_KOR": 0.00,  # 국장: 1봉 최소변화율 필터 OFF (확인봉으로 검증)
     "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
     # 9.24.07: USA 세션별 거래량 필터. 정규장만 신규 매수의 거래량 게이트로 사용.
@@ -14572,12 +14570,6 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
     - 빠른 후보 감지 후 완료봉으로 확정하여 속도와 오탐을 균형화한다.
     """
     try:
-        # 9.23.44: USA 횡보구간에서는 EARLY REVERSAL도 잠시 중지한다.
-        # Supertrend 필터를 우회하여 다시 휩소를 만드는 것을 방지한다.
-        if str(mode or CURRENT_MODE or "").upper() == "USA" and bool(
-            LIVE_CONFIG.get("USA_SIDEWAYS_FILTER_ACTIVE", False)
-        ):
-            return None, ""
         if df is None or len(df) < 12:
             return None, ""
         work=drop_forming_bar(df)
