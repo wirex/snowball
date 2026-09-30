@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.03"
+VERSION = "10.01.04"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -565,6 +565,10 @@ def _process_structure_event(mode, structure, quant_state=None):
             tuple(high_pair) if isinstance(high_pair, (tuple, list)) else None,
             tuple(low_pair) if isinstance(low_pair, (tuple, list)) else None,
         )
+
+        if _STRUCTURE_EVENT_LAST.get(mode) is None:
+            _STRUCTURE_EVENT_LAST[mode] = pair_key
+            return None
 
         if pair_key == _STRUCTURE_EVENT_LAST.get(mode):
             return None
@@ -2609,6 +2613,10 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["_LAST_FLAT_FILL"] = None
     LIVE_CONFIG["_STATE_RESTORED"] = False
     LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+
+    # 10.01.03: 구조 이벤트도 새 세션에서 baseline을 다시 잡는다.
+    # 첫 분석의 기존 Swing 구조는 알림하지 않고, 이후 새 Swing 확정만 알린다.
+    _STRUCTURE_EVENT_LAST[mode] = None
 
     # USA Supertrend 후보도 새 세션에서 초기화
     if mode == "USA":
@@ -6373,7 +6381,7 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
             rsi_support = "BEARISH_OVERSOLD"
 
     # 9.25.10: Supertrend와 별도로 최근 완료봉의 LH/LL·HH/HL 구조를 계산한다.
-    usa_structure = _calculate_usa_market_structure(work)
+    usa_structure = _calculate_kor_market_structure(work)
     usa_structure_direction = str(usa_structure.get("direction", "NEUTRAL")).upper()
     usa_structure_score = int(usa_structure.get("score", 0) or 0)
     usa_structure_bull_score = int(usa_structure.get("bull_score", 0) or 0)
