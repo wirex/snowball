@@ -6,19 +6,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.13"
+VERSION = "10.01.14"
 
-# 10.01.13: keepalive / Google Sheets 보호 상태 전역값 복구.
-MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
-EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
-_LAST_MODE_KEEPALIVE_LOG = {}
-_LAST_EVENT_KEEPALIVE_LOG = {}
-
-# Google Sheets API 429 보호 상태.
-SHEET_QUOTA_COOLDOWN_SEC = 90.0
-SHEET_QUOTA_BLOCK_UNTIL = 0.0
-SHEET_QUOTA_LAST_LOG_TS = 0.0
-SHEET_QUOTA_LOCK = threading.Lock()
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -41,6 +30,18 @@ import random
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
+# 10.01.14: keepalive / Google Sheets 보호 상태.
+MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
+EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
+_LAST_MODE_KEEPALIVE_LOG = {}
+_LAST_EVENT_KEEPALIVE_LOG = {}
+
+# Google Sheets API 429 보호 상태.
+SHEET_QUOTA_COOLDOWN_SEC = 90.0
+SHEET_QUOTA_BLOCK_UNTIL = 0.0
+SHEET_QUOTA_LAST_LOG_TS = 0.0
+SHEET_QUOTA_LOCK = threading.Lock()
 
 import numpy as np
 import pandas as pd
@@ -133,14 +134,7 @@ STOP_LOSS_COOLDOWN_SEC = 30
 CURRENT_MODE = "KOR"          # "KOR" | "USA" | "NONE"
 CURRENT_LEV, CURRENT_INV = KOR_LEV, KOR_INV
 
-# 10.01.14: 런타임 keepalive / Sheets quota 상태값 초기화.
-# 함수의 기본 인자와 quota 보호 로직에서 직접 참조되는 전역 상태.
-_LAST_MODE_KEEPALIVE_LOG = {}
-_LAST_EVENT_KEEPALIVE_LOG = {}
-SHEET_QUOTA_BLOCK_UNTIL = 0.0
-SHEET_QUOTA_LAST_LOG_TS = 0.0
-SHEET_QUOTA_COOLDOWN_SEC = 60.0
-SHEET_QUOTA_LOCK = threading.Lock()
+# 10.01.14: 런타임 상태값은 위 전역 설정 블록에서 초기화한다.
 
 # USA RSI2 pair-data cache: SOXS API 조회를 매 루프마다 하지 않도록 30초 캐시
 
