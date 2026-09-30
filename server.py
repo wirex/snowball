@@ -225,6 +225,8 @@ LIVE_CONFIG = {
     "CURRENT_MODE": "KOR",
     # Telegram /mode로 지정한 수동 시장. AUTO로 해제한다.
     "MANUAL_MODE_OVERRIDE": "",
+    # 9.30.20: /fast on이면 ST 근접 반대움직임 경고를 자동 /sw 전환으로 연결
+    "FAST_SWITCH_ENABLED": False,
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
@@ -14789,6 +14791,7 @@ def handle_telegram_command(text, chat_id):
             "• /auto on : 자동매매 ON / 실주문 허용\n"
             "• /at on : /auto on 단축 명령\n"
             "• /auto off : 자동매매 OFF / 관망모드\n"
+            "• /fast : 단기 반대움직임 자동 스위칭 상태 조회\n"            "• /fast on : 단기 반대움직임 경고 발생 시 자동 /sw 전환\n"            "• /fast off : 자동 스위칭 해제(경고만 표시)\n"
             "• /stop : 엔진의 자동매매 전체 즉시 중지\n"
             "• /start : 엔진 재개 / 매수 금지 및 셧다운 해제\n"
             "\n"
@@ -14831,6 +14834,26 @@ def handle_telegram_command(text, chat_id):
             "  → 엔진은 계속 실행되므로 다음 장에 필요하면 /auto on\n"
         )
         send_telegram_message(msg)
+
+    elif cmd == "/fast":
+        arg = parts[1].lower() if len(parts) >= 2 else ""
+        if arg in ("on", "off"):
+            enabled = arg == "on"
+            LIVE_CONFIG["FAST_SWITCH_ENABLED"] = enabled
+            state_text = "ON — 경고 발생 시 자동 스위칭" if enabled else "OFF — 경고만 표시"
+            send_telegram_message(
+                f"⚡ [FAST SWITCH] {state_text}\n"
+                f"• 시장: {mode}\n"
+                f"• 대상: {target_lev} ↔ {target_inv}"
+            )
+            log_to_file(f"⚡ [FAST SWITCH] {'ON' if enabled else 'OFF'} | mode={mode}")
+        else:
+            enabled = bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False))
+            send_telegram_message(
+                f"⚡ [FAST SWITCH] {'ON' if enabled else 'OFF'}\n"
+                f"• /fast on : 경고 발생 시 자동 /sw 전환\n"
+                f"• /fast off : 경고만 표시"
+            )
 
     elif cmd in ["/re","/reset"] and len(parts) >= 2 and parts[1].lower() in ("kor", "usa"):
         reset_market_signal_state(parts[1].lower().upper(), reason=f"Telegram {cmd} {parts[1].lower()}")
