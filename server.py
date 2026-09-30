@@ -7,6 +7,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 """
 
 VERSION = "10.01.12"
+
+# 10.01.13: log_event_keepalive()의 기본 인자로 직접 참조되는 전역 상수.
+EVENT_KEEPALIVE_LOG_INTERVAL_SEC = 300
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
