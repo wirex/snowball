@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.01.13
+# Version: 10.01.17
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.16"
+VERSION = "10.01.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -42,6 +42,47 @@ SHEET_QUOTA_COOLDOWN_SEC = 90.0
 SHEET_QUOTA_BLOCK_UNTIL = 0.0
 SHEET_QUOTA_LAST_LOG_TS = 0.0
 SHEET_QUOTA_LOCK = threading.Lock()
+
+# 10.01.15: 아래 런타임 상태가 없으면 log_to_all / 장전 / 괴리 / EARLY REVERSAL이
+# NameError로 죽어서, 신호 루프가 주문 전에 반복 중단된다.
+SHEET_LOG_DEDUP_TTL_SEC = 60.0
+SHEET_LOG_DEDUP = {}
+SHEET_LOG_DEDUP_LOCK = threading.Lock()
+SHEET_LOG_INSERT_LOCK = threading.Lock()
+
+TRADING_STATUS = {
+    "state": "WAIT",
+    "ticker": "",
+    "side": "",
+    "attempt": 0,
+    "filled_qty": 0.0,
+    "last_update": 0.0,
+}
+LAST_TRADING_STATUS_LOG_TS = 0.0
+TRADING_STATUS_LOG_INTERVAL_SEC = 30.0
+
+KOR_DIVERGENCE_HISTORY = []
+KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
+KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
+KOR_DIVERGENCE_ACTIVE = ""
+KOR_DIVERGENCE_RISK_LAST_ALERT_TS = 0.0
+KOR_DIVERGENCE_RISK_ACTIVE = False
+KOR_PREMARKET_LAST_REPORT_TS = 0.0
+
+# EARLY REVERSAL 2.0. 정의가 없으면 반전 감지가 매 루프 예외로 죽는다.
+SEMICON_REVERSAL_CACHE_TTL_SEC = 30.0
+SEMICON_REVERSAL_MIN_COMPONENTS = 6
+SEMICON_REVERSAL_BREADTH_THRESHOLD = 0.55
+SEMICON_REVERSAL_WEIGHTED_THRESHOLD = 0.20
+SEMICON_REVERSAL_NQ_CONFIRM_PCT = 0.10
+SEMICON_REVERSAL_CACHE = {
+    "ts": 0.0,
+    "components": {},
+    "breadth_bull": 0.0,
+    "breadth_bear": 0.0,
+    "weighted_direction": 0.0,
+    "nq_pct": None,
+}
 
 import numpy as np
 import pandas as pd
@@ -129,13 +170,6 @@ STOP_LOSS_COOLDOWN_SEC = 30
 
 
 # ==============================================================================
-# 2.1 Google Sheets log dedup / quota constants
-# ==============================================================================
-SHEET_LOG_DEDUP_TTL_SEC = 60.0
-SHEET_LOG_DEDUP = {}
-SHEET_LOG_DEDUP_LOCK = threading.Lock()
-
-# ==============================================================================
 # 3. Global State
 # ==============================================================================
 CURRENT_MODE = "KOR"          # "KOR" | "USA" | "NONE"
@@ -200,8 +234,6 @@ STATE_LOCK = threading.Lock()
 # 상태 파일 저장은 여러 스레드(data/stop/main)가 동시에 호출할 수 있으므로
 # 공용 .tmp 파일 충돌을 막기 위한 전용 저장 락을 사용한다.
 STATE_SAVE_LOCK = threading.Lock()
-# 10.01.16: TRADING Sheet 동시 insert 직렬화용 Lock.
-SHEET_LOG_INSERT_LOCK = threading.Lock()
 
 # 미국 분봉 버퍼
 USA_PRICE_BUFFER = {}
@@ -966,7 +998,6 @@ def _calculate_kor_sideways_filter(df, st_line=None):
     try:
         if not bool(LIVE_CONFIG.get("KOR_SIDEWAYS_FILTER_ENABLED", True)):
             return {"active": False, "reason": "OFF"}
-
         work = drop_forming_bar(df.copy()) if df is not None else None
         if work is None or work.empty:
             return {"active": False, "reason": "DATA"}
@@ -1965,8 +1996,7 @@ def _ai_trade_review_load():
         data.setdefault("last_review", {})
         data.setdefault("reviews", [])
         if not isinstance(data["last_review"], dict):
-            data["last_review"] = {}
-        if not isinstance(data["reviews"], list):
+            data["last_review"] = {}        if not isinstance(data["reviews"], list):
             data["reviews"] = []
         return data
     except Exception as e:
@@ -2965,8 +2995,7 @@ def sync_sheet_settings():
             manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
             if manual_override in ("KOR", "USA", "NONE"):
                 # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.
-                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()
-            else:
+                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()            else:
                 m = str(row["CURRENT_MODE"]).strip().upper()
                 if m in ("KOR", "USA"):
                     LIVE_CONFIG["RAW_CURRENT_MODE"] = m
@@ -3965,8 +3994,7 @@ def _load_engine_state_document():
                         "TREND_DIRECTION": data.get("TREND_DIRECTION", "NEUTRAL"),
                         "AI_TREND_DIRECTION": data.get("AI_TREND_DIRECTION", data.get("AI_FINAL_DIRECTION", "NEUTRAL")),
                         "AI_FINAL_DIRECTION": data.get("AI_FINAL_DIRECTION", data.get("AI_TREND_DIRECTION", "NEUTRAL")),
-                        "PENDING_SIGNAL": data.get("PENDING_SIGNAL"),
-                        "PENDING_COUNT": data.get("PENDING_COUNT", 0),
+                        "PENDING_SIGNAL": data.get("PENDING_SIGNAL"),                        "PENDING_COUNT": data.get("PENDING_COUNT", 0),
                         "PENDING_BAR_KEY": data.get("PENDING_BAR_KEY"),
                         "ST_FLIP_TS": data.get("ST_FLIP_TS", 0),
                         "LAST_CONFIRMED_SIGNAL": data.get("LAST_CONFIRMED_SIGNAL"),
@@ -4041,6 +4069,11 @@ def save_engine_state():
                 ),
                 "SESSION_CLOSE_RESET_KEY": str(
                     LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
+                ),
+                "_ST_CANDIDATE": LIVE_CONFIG.get(f"_{mode}_ST_CANDIDATE"),
+                "_ST_CANDIDATE_BAR": LIVE_CONFIG.get(f"_{mode}_ST_CANDIDATE_BAR"),
+                "_ST_CANDIDATE_COUNT": int(
+                    LIVE_CONFIG.get(f"_{mode}_ST_CANDIDATE_COUNT", 0) or 0
                 ),
                 "_USA_ST_CANDIDATE": LIVE_CONFIG.get("_USA_ST_CANDIDATE"),
                 "_USA_ST_CANDIDATE_BAR": LIVE_CONFIG.get("_USA_ST_CANDIDATE_BAR"),
@@ -4221,17 +4254,21 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
         LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{today}"
 
-        # USA Supertrend 후보도 같은 세션에서는 유지한다.
+        # KOR/USA Supertrend 후보를 같은 세션에서 복원한다.
+        # 구버전 파일은 USA 전용 키만 갖고 있다.
+        candidate = saved.get("_ST_CANDIDATE")
+        candidate_bar = saved.get("_ST_CANDIDATE_BAR")
+        candidate_count = saved.get("_ST_CANDIDATE_COUNT")
         if mode == "USA":
-            LIVE_CONFIG["_USA_ST_CANDIDATE"] = saved.get(
-                "_USA_ST_CANDIDATE"
-            )
-            LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = saved.get(
-                "_USA_ST_CANDIDATE_BAR"
-            )
-            LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = int(
-                saved.get("_USA_ST_CANDIDATE_COUNT", 0) or 0
-            )
+            if candidate is None:
+                candidate = saved.get("_USA_ST_CANDIDATE")
+            if candidate_bar is None:
+                candidate_bar = saved.get("_USA_ST_CANDIDATE_BAR")
+            if candidate_count is None:
+                candidate_count = saved.get("_USA_ST_CANDIDATE_COUNT", 0)
+        LIVE_CONFIG[f"_{mode}_ST_CANDIDATE"] = candidate
+        LIVE_CONFIG[f"_{mode}_ST_CANDIDATE_BAR"] = candidate_bar
+        LIVE_CONFIG[f"_{mode}_ST_CANDIDATE_COUNT"] = int(candidate_count or 0)
 
         LIVE_CONFIG["_STATE_RESTORED"] = (
             saved_trend in ("BULLISH", "BEARISH")
@@ -4956,7 +4993,6 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             price = float(fetch_current_price(target_symbol, mode=mode) or 0)
         except Exception:
             price = 0.0
-
         if price <= 0:
             log_to_all(COL_SUMM, f"❌ [BUY] {target_symbol} 현재가 조회 실패 ({attempt}차) → 매수 중단")
             break
@@ -5956,8 +5992,7 @@ def preflight_trade(
         if not passed:
             blocks.append(item)
 
-    check("MODE", mode in ("KOR", "USA"), f"mode={mode}")
-    check("TICKER", bool(ticker), f"ticker={ticker}")
+    check("MODE", mode in ("KOR", "USA"), f"mode={mode}")    check("TICKER", bool(ticker), f"ticker={ticker}")
     check("SIDE", side in ("BUY", "SELL"), f"side={side}")
 
     try:
@@ -6153,6 +6188,20 @@ def execute_decision(
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
 
+    fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
+    fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
+    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
+        if trigger_signal == fast_dir:
+            LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
+            LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
+        else:
+            log_event_keepalive(
+                "FAST_SWITCH_HOLD",
+                f"⚡ [FAST SWITCH] {fast_dir} 유지 | Quant={trigger_signal} "
+                f"| 잔여 {int(fast_until - time.time())}초 | 엔진 재전환 보류",
+            )
+            return True
+
     update_trading_status(state="READY", side="BUY", attempt=0, filled_qty=0, force=True)
 
     # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
@@ -6177,10 +6226,28 @@ def execute_decision(
             is_manual=False,
             df=df,
         )
-        # 무포지션 신규진입의 사전검사만 여기서 차단한다.
-        # 기존 포지션 청산은 아래 execute_decision의 상세 안전경로를 그대로 사용한다.
-        if not pf.get("allowed", False) and entry_allowed:
-            return False
+        if not pf.get("allowed", False):
+            block_names = {
+                str(b.get("name") or "")
+                for b in (pf.get("blocks") or [])
+                if isinstance(b, dict)
+            }
+            hard_blocks = block_names & {
+                "ENGINE_RUNNING",
+                "MARKET_CLOSE_IN_PROGRESS",
+                "MODE",
+                "MARKET_DATA",
+                "ORDER_LOCK_AVAILABLE",
+            }
+            # 매수 사전검사 실패로 반대 포지션 청산까지 막지 않는다.
+            # /exit(BUY_DISABLED), 일일 횟수, 쿨다운은 신규진입만 보류한다.
+            if hard_blocks or not entry_allowed:
+                return False
+            entry_allowed = False
+            log_to_file(
+                "🟡 [DECISION] PRE-FLIGHT 차단 → 신규진입만 보류, "
+                "반대 포지션 청산은 계속"
+            )
 
     if is_session_open_quiet(mode) and not ignore_open_quiet:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
@@ -6924,8 +6991,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-cash"
             tr_id = "TTTC0802U" if side == "BUY" else "TTTC0801U"
 
-            if side == "SELL":
-                # 국내 매도:
+            if side == "SELL":                # 국내 매도:
                 # - order_price가 없으면 기존 시장가
                 # - order_price가 있으면 사용자가 지정한 가격의 지정가
                 explicit_price = 0.0
@@ -7924,7 +7990,6 @@ def fetch_yahoo_last_change(
 
         if not valid:
             return None, None, None, None
-
         latest_ts, latest_price = valid[-1]
         rth_by_day = {}
         for ts, px in rth:
@@ -8924,8 +8989,7 @@ def monitor_kor_futures_etf_divergence():
         and inv_10 <= -etf_confirm_min
     )
 
-    # 1차 괴리가 활성화되어 있을 때만 2차 승격을 허용한다.
-    if (
+    # 1차 괴리가 활성화되어 있을 때만 2차 승격을 허용한다.    if (
         risk_enabled
         and KOR_DIVERGENCE_ACTIVE
         and persisted
@@ -8975,17 +9039,26 @@ def monitor_kor_futures_etf_divergence():
         return True
 
     # ----------------------------------------------------------
-    # 정상 정렬: 일정 시간 유지하면 1차/2차 상태 초기화
+    # 정상 정렬: 정렬이 reset_sec 동안 유지되면 1차/2차 상태 초기화.
+    # 스냅샷마다 시각을 덮어쓰면 타이머가 영원히 리셋되어 해제되지 않는다.
     # ----------------------------------------------------------
     if not state:
         if KOR_DIVERGENCE_ACTIVE:
-            LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = now_ts
-            if active_since and now_ts - active_since >= reset_sec:
+            aligned_since = float(
+                LIVE_CONFIG.get("_KOR_DIVERGENCE_LAST_ALIGNED_TS", 0.0) or 0.0
+            )
+            if aligned_since <= 0:
+                LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = now_ts
+            elif now_ts - aligned_since >= reset_sec:
                 KOR_DIVERGENCE_ACTIVE = ""
                 LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
                 KOR_DIVERGENCE_RISK_ACTIVE = False
                 LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
+                LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
+                LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
                 log_to_file("✅ [KOR DIVERGENCE] 정상 방향 정렬 복귀 → 괴리/위험 상태 초기화")
+        else:
+            LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
         return False
 
     # 현재 괴리 상태가 그대로 지속되면 반복 1차 알림 금지
@@ -9004,6 +9077,7 @@ def monitor_kor_futures_etf_divergence():
     LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = state
     LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = now_ts
     LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = now_ts
+    LIVE_CONFIG["_KOR_DIVERGENCE_LAST_ALIGNED_TS"] = 0.0
     KOR_DIVERGENCE_RISK_ACTIVE = False
     LIVE_CONFIG["KOR_DIVERGENCE_RISK_ACTIVE"] = False
 
@@ -9602,7 +9676,7 @@ def collect_premarket_snapshot(market):
     PREMARKET_LAST_SNAPSHOT_TS[market] = time.time()
     log_to_file(
         f"📡 [PREMARKET {market}] {snapshot['kst']} 데이터 수집 "
-        f"({len(history)}회 / {int(LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120) if market == "USA" else 60}분 관찰)"
+        f"({len(history)}회 / {int(LIVE_CONFIG.get('USA_PREMARKET_OBSERVE_MINUTES', 120) or 120) if market == 'USA' else 60}분 관찰)"
     )
     return snapshot
 
@@ -9914,8 +9988,7 @@ def send_premarket_bias(market, stage="OPEN"):
             "MU": 1.5,
             "SKHY": 2.0,
             "NVDA": 1.5,
-            "AVGO": 1.2,
-            "TSM": 1.2,
+            "AVGO": 1.2,            "TSM": 1.2,
             "SMH": 0.8,
             "VIXY": 1.2,
             "CL=F": 1.0,
@@ -10914,8 +10987,7 @@ def check_pre_market_time():
 
     Gemini는 반복 호출하지 않는다.
     - KOR: 거래일에만 08:00부터 5분 간격 관찰 → 08:30부터 10분 간격 Telegram 리포트 → 08:50~09:00 최종판단 1회
-    - USA: 거래일에만 NY 07:30부터 10분 간격 관찰+Telegram 리포트 → NY 09:20~09:30 최종판단 1회
-    - KOR/USA 공휴일은 서로 독립 판정하여 휴장 시장의 장전 리포트/Gemini를 차단
+    - USA: 거래일에만 NY 07:30부터 10분 간격 관찰+Telegram 리포트 → NY 09:20~09:30 최종판단 1회    - KOR/USA 공휴일은 서로 독립 판정하여 휴장 시장의 장전 리포트/Gemini를 차단
     """
     global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE, KOR_PREMARKET_LAST_REPORT_TS
     global KOR_DIVERGENCE_HISTORY, KOR_DIVERGENCE_LAST_SNAPSHOT_TS, KOR_DIVERGENCE_LAST_ALERT_TS, KOR_DIVERGENCE_ACTIVE
@@ -11914,8 +11986,7 @@ def _build_ai_semiconductor_breadth():
     rows = []
     w5 = w15 = wsum = 0.0
     for symbol, _name in SOXX_TOP10_COMPONENTS:
-        feat = _build_ai_intraday_features(symbol, symbol)
-        weight = float(SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.get(symbol, 0.0))
+        feat = _build_ai_intraday_features(symbol, symbol)        weight = float(SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.get(symbol, 0.0))
         if not feat.get("data_available") or weight <= 0:
             continue
         c5, c15 = feat.get("change_5m_pct"), feat.get("change_15m_pct")
@@ -12914,8 +12985,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         for vertex_attempt in range(vertex_attempts):
             try:
                 response = client.models.generate_content(
-                    model=cfg["model"],
-                    contents=prompt,
+                    model=cfg["model"],                    contents=prompt,
                     config=genai_types.GenerateContentConfig(
                         temperature=0.1,
                         candidate_count=1,
@@ -13915,7 +13985,6 @@ def handle_telegram_command(text, chat_id):
                 f"• 현재 모드: {'AUTO' if auto_on else 'OB (관망)'}\n"
                 "• 변경: /auto on 또는 /auto off"
             )
-
     elif cmd in ["/st","/status"]:
         k_tot, k_cash, k_hold, u_tot, u_cash, u_hold = account_balance(mode="ALL", force=True)
 
@@ -14366,9 +14435,37 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
         f"• 수동으로 바꾸려면: /sw\n"
         f"• 그대로 유지: 무시"
     )
+    if bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False)):
+        msg += "\n• ⚡ FAST ON → 반대 포지션으로 자동 전환합니다."
 
     log_to_all(COL_SUMM, msg)
     send_telegram_message(msg)
+
+    if not bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False)):
+        return
+
+    # Quant가 아직 옛 방향이면 다음 루프 execute_decision이 방금 전환을 되돌린다.
+    # 확정 신호가 따라오거나 20분이 지날 때까지 자동 재전환을 보류한다.
+    new_dir = "BEARISH" if signal == "BULLISH" else "BULLISH"
+    buy_ticker = (KOR_INV if mode == "KOR" else USA_INV) if new_dir == "BEARISH" else (KOR_LEV if mode == "KOR" else USA_LEV)
+    label = "인버스" if new_dir == "BEARISH" else "레버리지"
+    LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = new_dir
+    LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = time.time() + 1200
+
+    def _fast_switch():
+        try:
+            ok = run_switch(mode, buy_ticker, label, source="FAST")
+            if not ok:
+                LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
+                LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
+                log_to_file(f"⚠️ [FAST SWITCH] {mode} {label} 전환 실패 → 엔진 재전환 보류 해제")
+        except Exception as fast_e:
+            LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
+            LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
+            log_to_file(f"❌ [FAST SWITCH] {mode} 전환 예외: {type(fast_e).__name__}: {fast_e}")
+            send_telegram_message(f"❌ [FAST SWITCH] {mode} 자동 전환 실패: {fast_e}")
+
+    threading.Thread(target=_fast_switch, name="FastSwitch", daemon=True).start()
 
 
 def telegram_command_thread():
@@ -14519,7 +14616,16 @@ def _get_semiconductor_reversal_context(force_refresh=False):
         return SEMICON_REVERSAL_CACHE
     except Exception as e:
         log_to_file(f"⚠️ [EARLY REVERSAL 2.0] 반도체 컨텍스트 오류: {type(e).__name__}: {e}")
-        return SEMICON_REVERSAL_CACHE
+        if isinstance(SEMICON_REVERSAL_CACHE, dict):
+            return SEMICON_REVERSAL_CACHE
+        return {
+            "ts": 0.0,
+            "components": {},
+            "breadth_bull": 0.0,
+            "breadth_bear": 0.0,
+            "weighted_direction": 0.0,
+            "nq_pct": None,
+        }
 
 
 def _calculate_reversal_time_symmetry(close_series, direction):
@@ -14860,26 +14966,27 @@ def data_thread():
             sync_resolved_engine_display(mode)
 
             if mode in ("KOR", "USA"):
-                # 10.01.02: 정규장 경계를 먼저 처리한다.
-                process_market_session_boundaries(mode)
-
                 current_session_key = f"{mode}:{_session_date(mode)}"
 
                 if state_applied_sessions.get(mode) != current_session_key:
-                    # 먼저 해당 시장의 거래일을 판단하고,
-                    # 그 다음 해당 시장 상태만 복원한다.
+                    # 저장 파일을 먼저 올린 뒤에만 장 시작 리셋을 판단한다.
+                    # 반대로 하면 메모리의 빈 SESSION_OPEN_RESET_KEY 때문에
+                    # 장중 재시작마다 확정 신호를 NEUTRAL로 덮어쓴다.
                     maybe_rollover_engine_session(mode)
                     apply_saved_engine_state(mode)
                     state_applied_sessions[mode] = current_session_key
+
+                process_market_session_boundaries(mode)
 
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
             try:
-                check_pre_market_time()
-            except NameError:
-                pass
+                check_pre_market_time()            except Exception as pre_e:
+                log_to_file(
+                    f"⚠️ [PREMARKET] 스케줄 예외: {type(pre_e).__name__}: {pre_e}"
+                )
 
             if not is_running or is_shutdown:
                 why = "셧다운" if is_shutdown else "엔진 정지"
@@ -14933,7 +15040,7 @@ def data_thread():
                 if usa_session == "PREMARKET":
                     log_event_keepalive(
                         "USA_PREMARKET_ACTIVE",
-                        f"🟢 [USA 프리마켓] 자동매매 활성 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | Quant/Supertrend 실행"
+                        f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | Quant/Supertrend 실행"
                     )
 
             # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
