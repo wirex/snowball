@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 9.30.19
+# Version: 10.01.01
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "9.30.20"
+VERSION = "10.01.01"
 # ============================================================
 # 🧪 강제 테스트 시장
 # OFF = 정상 운영
@@ -2555,6 +2555,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
     snapshot = {}
     keys = (
         "CURRENT_MODE", "TREND_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
+        "_LAST_BUY_SIGNAL_NOTICE",
         "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS",
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
         "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
@@ -2575,6 +2576,16 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         # 대상 시장을 잠시 지정한 뒤 저장하고, 현재 시장 메모리는 즉시 복원한다.
         LIVE_CONFIG["CURRENT_MODE"] = mode
         reset_engine_session(mode, reason)
+
+        # 10.01.01: /reset KOR|USA도 세션별 BUY SIGNAL 기준을 초기화한다.
+        signal_notices = LIVE_CONFIG.get("_LAST_BUY_SIGNAL_NOTICE") or {}
+        if signal_notices:
+            signal_notices = dict(signal_notices)
+            prefix = f"{mode}:"
+            for _key in list(signal_notices.keys()):
+                if str(_key).startswith(prefix):
+                    signal_notices.pop(_key, None)
+            LIVE_CONFIG["_LAST_BUY_SIGNAL_NOTICE"] = signal_notices
 
         if mode == "KOR":
             LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
@@ -15857,6 +15868,17 @@ def data_thread():
     # 이후 같은 방향 반복 알림은 기존 로직대로 억제한다.
     startup_signal_sent_sessions = {}
 
+    # 10.01.01: BUY SIGNAL은 '시장 세션'을 기준으로 1회씩 새로 시작한다.
+    # 서버 재시작 자체는 세션 리셋으로 취급하지 않는다.
+    #
+    # KOR   : 거래일별 REGULAR
+    # USA   : DAY/PREMARKET은 하나의 NONREGULAR 구간으로 묶고,
+    #         REGULAR 시작 시 1회 리셋,
+    #         AFTER 시작 시 다시 1회 리셋한다.
+    #
+    # QUANT/Supertrend 자체의 상태는 건드리지 않는다.
+    buy_signal_seen_session = {}
+
     while True:
         try:
             now_ts = time.time()
@@ -16080,15 +16102,64 @@ def data_thread():
             ):
                 maybe_ask_human_near_st(df_lev, mode, new_signal, reason)
 
-            # 9.29.31: 실제 주문 여부와 별개로 확정된 매수 판단 시점을 1회 알린다.
-            # 관망모드에서도 발생하며 실제 체결 알림과 명확히 구분한다.
-            signal_notice_key = f"{mode}:{_session_date(mode)}"
+            # 10.01.01: 실제 주문 여부와 별개로 확정된 매수 판단 시점을 1회 알린다.
+            #
+            # 핵심 수정:
+            #   기존 key = "MODE:날짜" 만 사용하여 같은 날짜의
+            #   USA PREMARKET → REGULAR → AFTER가 동일 신호로 묶였다.
+            #   또한 KOR은 이전 세션에서 저장된 방향과 같으면
+            #   장 시작 첫 BUY SIGNAL이 사라질 수 있었다.
+            #
+            # 따라서 실제 세션을 key에 포함한다.
+            #   KOR  : KOR:날짜:REGULAR
+            #   USA  : USA:날짜:NONREGULAR / REGULAR / AFTER
+            #
+            # 서버 재시작 중간에는 기존 key의 마지막 방향을 존중하고,
+            # 실행 중 세션 전환(REGULAR/AFTER)에서만 강제로 첫 신호를 허용한다.
             notice_map = LIVE_CONFIG.setdefault("_LAST_BUY_SIGNAL_NOTICE", {})
+            session_date = _session_date(mode)
+            if mode == "KOR":
+                signal_session = "REGULAR"
+            elif mode == "USA":
+                current_usa_session = str(
+                    LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
+                ).upper().strip()
+                signal_session = (
+                    current_usa_session
+                    if current_usa_session in ("REGULAR", "AFTER")
+                    else "NONREGULAR"
+                )
+            else:
+                signal_session = "OTHER"
+
+            signal_notice_key = f"{mode}:{session_date}:{signal_session}"
+            previous_seen_session = buy_signal_seen_session.get(mode)
+            session_changed = (
+                previous_seen_session is not None
+                and previous_seen_session != signal_notice_key
+            )
+
+            # 10.01.01: 구버전(9.30.x)의 "MODE:날짜" 키가 남아 있어도
+            # 새 세션 첫 신호를 막지 않도록 해당 시장의 legacy key를 제거한다.
+            legacy_notice_key = f"{mode}:{session_date}"
+            if session_changed or (
+                previous_seen_session is None
+                and signal_notice_key not in notice_map
+            ):
+                notice_map.pop(legacy_notice_key, None)
+
+            # 세션 전환을 기록한다. 첫 실행/서버 재시작만으로는 강제 중복신호를 만들지 않는다.
+            buy_signal_seen_session[mode] = signal_notice_key
+            first_signal_for_session = (
+                session_changed
+                or notice_map.get(signal_notice_key) is None
+            )
             last_notice_direction = notice_map.get(signal_notice_key)
+
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
-                and new_signal != last_notice_direction
+                and (first_signal_for_session or new_signal != last_notice_direction)
                 and "⏳" not in str(reason)
             ):
                 try:
@@ -16100,11 +16171,18 @@ def data_thread():
                     )
                     direction_text = "BULLISH → 매수 판단" if new_signal == "BULLISH" else "BEARISH → 인버스 매수 판단"
                     state_text = "관망모드 → 실제 매수하지 않음" if is_observation_mode() else "자동매매 ON → 실제 주문 가능"
+                    session_first_text = (
+                        f"• 세션 시작 첫 신호: {signal_session} 1회 알림"
+                        if first_signal_for_session
+                        else "• 방향 전환 신호: 기존 방향과 다른 새 신호"
+                    )
                     signal_msg = (
                         f"🎯 [BUY SIGNAL] {mode} {direction_text}\n"
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+                        f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
                         f"• Quant/Supertrend: {new_signal}\n"
+                        f"{session_first_text}\n"
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
                     )
