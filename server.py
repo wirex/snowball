@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.26"
+VERSION = "10.01.27"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -294,32 +294,9 @@ LIVE_CONFIG = {
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     "USA_SUPER_TREND_CONFIRM": 3,          # USA ST 전환 3개 완료봉 확인
     # 9.26.10: KOR RSI2는 방향/주문을 차단하지 않는 진단용 보조지표.
-    "KOR_RSI2_FILTER_ENABLED": True,
-    "KOR_RSI2_LENGTH": 2,
-    "KOR_RSI2_OVERBOUGHT": 90.0,
-    "KOR_RSI2_OVERSOLD": 10.0,
     # 9.26.10: USA에서 검증한 횡보/휩소 필터를 KOR에도 보조필터로 적용.
-    "KOR_SIDEWAYS_FILTER_ENABLED": True,
-    "KOR_SIDEWAYS_LOOKBACK": 15,
-    "KOR_SIDEWAYS_MAX_RANGE_PCT": 1.50,
-    "KOR_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,
-    "KOR_SIDEWAYS_MAX_EFFICIENCY": 0.35,
-    "KOR_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
     # 9.26.10: BULLISH 상태에서 약한 ST 하락전환으로 즉시 BEARISH로 뒤집히는 것을 방지.
-    "KOR_BEARISH_TREND_PROTECT_ENABLED": True,
-    "KOR_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
-    "KOR_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
-    "KOR_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
-    "KOR_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
-    "KOR_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
     # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
-    "KOR_BEARISH_PROTECT_ST_GAP_BREAK_PCT": 0.50,
-    "KOR_BEARISH_PROTECT_STRONG_MA20_BREAK_PCT": 0.20,
-    "KOR_BEARISH_PROTECT_PEAK_BREAK_PCT": 0.70,
-    "KOR_BEARISH_PROTECT_OVERSOLD_RSI": 10.0,
-    "KOR_BEARISH_PROTECT_MIN_MA20_SLOPE_PCT": -0.05,
-    "KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT": 0.20,
-    "KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT": 0.03,
     # 10.01.25: KOR 강한 Supertrend 전환은 3개 강도조건 중 2개 이상이면 1봉 즉시 확정.
     # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.
     "KOR_STRONG_FLIP_ENABLED": True,
@@ -332,9 +309,6 @@ LIVE_CONFIG = {
     "KOR_STRUCTURE_LOOKBACK": 20,
     "KOR_STRUCTURE_SWING_BARS": 3,
     "KOR_STRUCTURE_MIN_SWING_PCT": 0.10,
-    "USA_RSI2_FILTER_ENABLED": True,
-    "USA_RSI2_FILTER_OVERSOLD": 20.0,
-    "USA_RSI2_FILTER_OVERBOUGHT": 80.0,
     "SUPER_TREND_PERIOD": 10,
     # ★ KOR Supertrend 주 엔진 / USA RSI2 전용 엔진
     # KOR 실데이터 검증값: KAMA15 + ADX14/20
@@ -353,12 +327,6 @@ LIVE_CONFIG = {
     "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
     # USA 횡보/휩소 필터: 추세가 없는 좁은 박스에서 ST 전환과 EARLY REVERSAL을 잠시 무시한다.
     # KOR에는 적용하지 않으며, 기존 6회 분할매수 로직과 무관한 신호 전환부 전용 필터다.
-    "USA_SIDEWAYS_FILTER_ENABLED": True,
-    "USA_SIDEWAYS_LOOKBACK": 15,
-    "USA_SIDEWAYS_MAX_RANGE_PCT": 1.50,
-    "USA_SIDEWAYS_MAX_NET_MOVE_PCT": 0.60,
-    "USA_SIDEWAYS_MAX_EFFICIENCY": 0.35,
-    "USA_SIDEWAYS_MAX_ST_SLOPE_PCT": 0.20,
     # 9.24.04: 이미 BULLISH로 확정된 뒤 약한 눌림으로 BEARISH로 뒤집히는 휩소를 방지한다.
     # 실제 하락 추세가 확인될 때만 BULLISH → BEARISH 전환을 허용한다.
     # 9.25.8: BEARISH 상태에서 RSI2 과매수권의 성급한 BULLISH 복귀를 제한한다.
@@ -371,29 +339,16 @@ LIVE_CONFIG = {
     # 9.25.10: Supertrend가 아직 상승으로 남아 있어도 LH/LL 구조가 무너지면
     # 조기 BEARISH 후보를 시작한다. 반대로 BEARISH→BULLISH 복귀 시
     # LH/LL 구조가 유지되면 성급한 BULLISH 복귀를 보류한다.
-    "USA_STRUCTURE_FILTER_ENABLED": True,
-    "USA_STRUCTURE_LOOKBACK": 20,
-    "USA_STRUCTURE_SWING_BARS": 3,
-    "USA_STRUCTURE_MIN_SWING_PCT": 0.10,
     # 9.29.3: USA BULLISH 보유 중 LH 하나만으로 방향을 뒤집지 않는다.
     # LH는 경고/관찰만 하고, 실제 BEARISH 후보는 LH+LL 하락구조가 동시에
     # 확인될 때만 생성한다. 기존 Supertrend 완료봉 확인 절차는 그대로 유지한다.
-    "USA_STRUCTURE_EXIT_ON_LH_LL": True,
     # 9.30.1: USA 방향판정은 원래대로 완료 1분봉 기준으로 복원한다.
     # PREMARKET=3 / REGULAR=2의 세션별 확인봉 규칙을 다시 사용한다.
     "USA_SIGNAL_TIMEFRAME": "1M",
-    "USA_BEARISH_PROTECT_MIN_5M_DROP_PCT": 0.45,
-    "USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT": 0.60,
-    "USA_BEARISH_PROTECT_MA20_BREAK_PCT": 0.10,
     # 1분봉 엔진에서도 최근 5개 완료 1분봉을 이용한 보호 계산은 유지한다.
-    "USA_BEARISH_PROTECT_MIN_1M_DROP_PCT": 0.15,
-    "USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT": 0.70,
     # 9.25.2: ST가 BEARISH로 전환되고 급락 구조가 동시에 확인되면
     # 상승추세 보호를 강제로 해제한다. 02:16 사례처럼
     # 고점대비 약 -1% 이상 + MA20 -0.5% 이하 이탈은 단순 눌림으로 보지 않는다.
-    "USA_BEARISH_PROTECT_EMERGENCY_PEAK_DROP_PCT": 1.00,
-    "USA_BEARISH_PROTECT_EMERGENCY_MA20_BREAK_PCT": 0.50,
-    "SUPER_TREND_MIN_FLIP_KOR_OPEN": 0.00,  # 국장 시초: 1봉 최소변화율 필터 OFF
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
     # 9.24.07: USA 세션별 거래량 필터. 정규장만 신규 매수의 거래량 게이트로 사용.
     # DAY/PREMARKET/AFTER는 낮은 거래량이 정상인 세션이므로 거래량 부족만으로 매수를 막지 않는다.
@@ -403,24 +358,9 @@ LIVE_CONFIG = {
     "USA_VOLUME_LOOKBACK_BARS": 20,
     "EARLY_REVERSAL_MIN_MOVE_PCT": 0.30,  # 초기 반등/반락 최소 폭 (%)
     # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
-    "EARLY_BEARISH_ENABLED": True,
-    "EARLY_BEARISH_DROP_1M": 0.22,      # 1분 하락폭(%)
-    "EARLY_BEARISH_DROP_5M": 0.45,      # 5분 하락폭(%) — MA5 잡음 차단
-    "EARLY_BEARISH_PEAK_LOOKBACK": 20,  # 최근 고점 탐색 봉수
-    "EARLY_BEARISH_PEAK_DROP": 0.60,    # 최근 고점 대비 하락폭(%)
-    "EARLY_BEARISH_MA_CONFIRM": True,   # 가격<MA5 + MA5 하락
-    "EARLY_BEARISH_CONFIRM_COUNT": 3,   # KOR 조기 하락도 서로 다른 1분 완성봉 3회 확인
     # 9.30.1: 5분봉 EARLY BEARISH 보조엔진 제거.
     # 방향 전환은 완료 1분봉 Supertrend + 세션별 확인봉으로 판단한다.
     # KAIROS식 AUTO 지지/저항 보조
-    "AUTO_SR_ENABLED": True,
-    "AUTO_SR_LOOKBACK": 80,
-    "AUTO_SR_SWING": 2,
-    "AUTO_SR_MIN_TOUCHES": 2,
-    "AUTO_SR_TOLERANCE_ATR": 0.45,
-    "AUTO_SR_TOLERANCE_PCT": 0.0006,
-    "AUTO_SR_BREAK_PCT": 0.08,
-    "AUTO_SR_BLOCK_PCT": 0.12,
     # ★ KOR CLEAR 전환 필터: 약한 4봉 반전을 줄이기 위해 KAMA 이격을 0.18%로 상향
     # STRONG(3봉)은 기존 조건을 그대로 유지한다.
     "INTEGRATED_MARGIN": True,
@@ -567,7 +507,7 @@ def get_effective_early_reversal_confirm_count(mode=None):
 _STRUCTURE_EVENT_LAST = {"KOR": None, "USA": None}
 
 
-def _process_structure_event(mode, structure, quant_state=None):
+
     """새 Swing pair가 확정될 때만 LH/LL/HH/HL 구조 이벤트를 별도 알림."""
     global _STRUCTURE_EVENT_LAST
     try:
@@ -661,7 +601,7 @@ def _process_structure_event(mode, structure, quant_state=None):
         return None
 
 
-def _calculate_usa_market_structure(df):
+
     """
     9.26.7: USA 시장구조(LH/LL, HH/HL) 판정.
 
@@ -828,7 +768,7 @@ def _calculate_usa_market_structure(df):
             "reason": f"ERROR:{type(e).__name__}",
         }
 
-def _calculate_kor_market_structure(df):
+
     """
     9.26.7: KOR 시장구조(LH/LL, HH/HL) 판정.
 
@@ -997,7 +937,7 @@ def _calculate_kor_market_structure(df):
 
 
 
-def _calculate_kor_sideways_filter(df, st_line=None):
+
     """
     9.26.10: KOR 횡보/휩소 보조필터.
     USA의 동일한 계산법을 사용하되 KOR 전용 설정값을 사용한다.
@@ -5591,22 +5531,6 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     change_1bar = ((c_now - c_prev) / c_prev) * 100.0 if c_prev else 0.0
     raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
 
-    # 구조는 알림/표시만 담당하고 Quant 방향에는 개입하지 않는다.
-    structure_fn = _calculate_kor_market_structure if mode == "KOR" else _calculate_usa_market_structure
-    structure = structure_fn(work)
-    structure_direction = str(structure.get("direction", "NEUTRAL")).upper()
-    structure_score = int(structure.get("score", 0) or 0)
-    structure_bull_score = int(structure.get("bull_score", 0) or 0)
-    structure_bear_score = int(structure.get("bear_score", 0) or 0)
-    structure_reason = str(structure.get("reason", ""))
-    _process_structure_event(mode, structure, quant_state=LIVE_CONFIG.get("TREND_DIRECTION"))
-
-    LIVE_CONFIG[f"{mode}_STRUCTURE_DIRECTION"] = structure_direction
-    LIVE_CONFIG[f"{mode}_STRUCTURE_SCORE"] = structure_score
-    LIVE_CONFIG[f"{mode}_STRUCTURE_BULL_SCORE"] = structure_bull_score
-    LIVE_CONFIG[f"{mode}_STRUCTURE_BEAR_SCORE"] = structure_bear_score
-    LIVE_CONFIG[f"{mode}_STRUCTURE_REASON"] = structure_reason
-
     candidate_key = f"_{mode}_ST_CANDIDATE"
     candidate_bar_key = f"_{mode}_ST_CANDIDATE_BAR"
     candidate_count_key = f"_{mode}_ST_CANDIDATE_COUNT"
@@ -5730,17 +5654,9 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     else:
         reason = (
             f"🛡️ [{mode} Supertrend] {direction} 유지 | "
-            f"ST={st_val:.2f} gap={st_gap:+.2f} | 구조={structure_direction}"
+            f"ST={st_val:.2f} gap={st_gap:+.2f}"
         )
 
-    structure_log = (
-        f"📐 [{mode} STRUCTURE] {structure_direction} | "
-        f"HH={'Y' if structure.get('higher_high') else 'N'} "
-        f"HL={'Y' if structure.get('higher_low') else 'N'} "
-        f"LH={'Y' if structure.get('lower_high') else 'N'} "
-        f"LL={'Y' if structure.get('lower_low') else 'N'}"
-    )
-    reason = f"{reason}\n{structure_log}"
 
     return {
         "MARKET_STATE": "SUPERTREND",
@@ -5748,11 +5664,6 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
         "SUPER_TREND": st_val,
         "SUPER_TREND_DIR": curr_trend,
         "SUPER_TREND_PREV_DIR": prev_trend,
-        "USA_STRUCTURE_DIRECTION": structure_direction,
-        "USA_STRUCTURE_SCORE": structure_score,
-        "USA_STRUCTURE_BULL_SCORE": structure_bull_score,
-        "USA_STRUCTURE_BEAR_SCORE": structure_bear_score,
-        "USA_STRUCTURE_REASON": structure_reason,
         "REASON": reason,
     }
 
