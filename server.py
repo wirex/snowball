@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.28"
+VERSION = "10.01.29"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -42,6 +42,12 @@ SHEET_QUOTA_COOLDOWN_SEC = 90.0
 SHEET_QUOTA_BLOCK_UNTIL = 0.0
 SHEET_QUOTA_LAST_LOG_TS = 0.0
 SHEET_QUOTA_LOCK = threading.Lock()
+
+# Vertex AI 429(RESOURCE_EXHAUSTED) 보호 상태.
+VERTEX_QUOTA_COOLDOWN_SEC = 300.0
+VERTEX_QUOTA_BLOCK_UNTIL = 0.0
+VERTEX_QUOTA_LAST_LOG_TS = 0.0
+VERTEX_QUOTA_LOCK = threading.Lock()
 
 # 10.01.15: 아래 런타임 상태가 없으면 log_to_all / 장전 / 괴리 / EARLY REVERSAL이
 # NameError로 죽어서, 신호 루프가 주문 전에 반복 중단된다.
@@ -460,6 +466,26 @@ def get_effective_early_reversal_confirm_count(mode=None):
         key = ("USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT" if _usa_premarket_mode_active() else "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT")
         return max(2, int(LIVE_CONFIG.get(key, 3 if "PREMARKET" in key else 2) or 2))
     return max(2, int(EARLY_REVERSAL_CONFIRM_COUNT or 2))
+
+
+def _vertex_quota_is_blocked():
+    return time.time() < float(VERTEX_QUOTA_BLOCK_UNTIL or 0.0)
+
+
+def _vertex_quota_mark_blocked(reason="429"):
+    global VERTEX_QUOTA_BLOCK_UNTIL, VERTEX_QUOTA_LAST_LOG_TS
+    now = time.time()
+    with VERTEX_QUOTA_LOCK:
+        VERTEX_QUOTA_BLOCK_UNTIL = now + VERTEX_QUOTA_COOLDOWN_SEC
+        if now - VERTEX_QUOTA_LAST_LOG_TS >= 10:
+            log_to_file(
+                f"⏸️ [VERTEX QUOTA] {reason} → Vertex AI 호출 {int(VERTEX_QUOTA_COOLDOWN_SEC)}초 보호대기"
+            )
+            VERTEX_QUOTA_LAST_LOG_TS = now
+
+
+def _vertex_quota_remaining_sec():
+    return max(0, int(VERTEX_QUOTA_BLOCK_UNTIL - time.time()))
 
 
 def _sheet_quota_is_blocked():
@@ -11714,6 +11740,16 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     ticker = str(ticker or "SOXL").upper().strip()
     cfg = _get_vertex_ai_config()
 
+    if _vertex_quota_is_blocked():
+        remaining = _vertex_quota_remaining_sec()
+        send_telegram_message(
+            f"⏸️ [VERTEX AI] {ticker} 분석 생략\n"
+            f"• Vertex AI 호출 한도 초과(429) 보호 중입니다.\n"
+            f"• 약 {remaining}초 후 다시 호출할 수 있습니다.\n"
+            "• Quant/Supertrend 자동매매 방향에는 영향을 주지 않습니다."
+        )
+        return False
+
     if not cfg["enabled"]:
         send_telegram_message(
             "⚠️ [VERTEX AI] 비활성화 상태입니다. "
@@ -12223,15 +12259,35 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     except Exception as e:
         _VERTEX_AI_AVAILABLE = False
-        log_to_file(
-            f"⚠️ [VERTEX AI] {ticker} 수동분석 실패: "
-            f"{type(e).__name__}: {e}"
+        error_text = str(e)
+        is_vertex_429 = (
+            "429" in error_text
+            or "RESOURCE_EXHAUSTED" in error_text.upper()
+            or "quota" in error_text.lower()
         )
-        send_telegram_message(
-            f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
-            f"• {type(e).__name__}: {e}\n"
-            "• 자동매매 방향에는 영향을 주지 않았습니다."
-        )
+        if is_vertex_429:
+            _vertex_quota_mark_blocked("429 RESOURCE_EXHAUSTED")
+            remaining = int(VERTEX_QUOTA_COOLDOWN_SEC)
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} 호출 한도 초과 → "
+                f"{remaining}초 쿨다운 | {type(e).__name__}: {e}"
+            )
+            send_telegram_message(
+                f"⏸️ [VERTEX AI] {ticker} 호출 한도 초과\n"
+                "• Vertex AI가 429 RESOURCE_EXHAUSTED를 반환했습니다.\n"
+                f"• 약 {remaining}초 동안 추가 Vertex 호출을 차단합니다.\n"
+                "• Quant/Supertrend 자동매매 방향에는 영향을 주지 않습니다."
+            )
+        else:
+            log_to_file(
+                f"⚠️ [VERTEX AI] {ticker} 수동분석 실패: "
+                f"{type(e).__name__}: {e}"
+            )
+            send_telegram_message(
+                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"• {type(e).__name__}: {e}\n"
+                "• 자동매매 방향에는 영향을 주지 않았습니다."
+            )
         return False
 
 
@@ -12243,6 +12299,15 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     ticker = "KOSPI200"
     try:
         cfg = _get_vertex_ai_config()
+        if _vertex_quota_is_blocked():
+            remaining = _vertex_quota_remaining_sec()
+            send_telegram_message(
+                "⏸️ [VERTEX AI] KOSPI200 분석 생략\n"
+                "• Vertex AI 호출 한도 초과(429) 보호 중입니다.\n"
+                f"• 약 {remaining}초 후 다시 호출할 수 있습니다.\n"
+                "• 자동매매 방향에는 영향을 주지 않습니다."
+            )
+            return False
         credentials = None
         project_id = cfg["project_id"]
 
@@ -12451,12 +12516,23 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 break
             except Exception as vertex_error:
                 error_text = str(vertex_error)
-                is_429 = "429" in error_text or "RESOURCE_EXHAUSTED" in error_text
-                if not is_429 or vertex_attempt >= vertex_attempts - 1:
+                is_429 = (
+                    "429" in error_text
+                    or "RESOURCE_EXHAUSTED" in error_text.upper()
+                    or "quota" in error_text.lower()
+                )
+                if is_429:
+                    _vertex_quota_mark_blocked("429 RESOURCE_EXHAUSTED")
+                    log_to_file(
+                        f"⏸️ [VERTEX AI] {ticker} 429 감지 → 재시도 중단 "
+                        f"| {int(VERTEX_QUOTA_COOLDOWN_SEC)}초 쿨다운"
+                    )
+                    raise
+                if vertex_attempt >= vertex_attempts - 1:
                     raise
                 delay = min(2 ** vertex_attempt, 8) + random.uniform(0.0, 1.0)
                 log_to_file(
-                    f"⏳ [VERTEX AI] {ticker} 429 재시도 "
+                    f"⏳ [VERTEX AI] {ticker} 재시도 "
                     f"{vertex_attempt + 1}/{vertex_attempts - 1} | {delay:.1f}초 대기"
                 )
                 time.sleep(delay)
