@@ -251,9 +251,6 @@ LIVE_CONFIG = {
     "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
     "TREND_EXIT_ENABLED": True,          # ST 반전 시 별도 추세 청산
     "TREND_EXIT_CONFIRM_COUNT": 2,       # 완료봉/감시주기 2회 확인
-    # 보유 포지션 반대색 완료봉이 연속 4개 나오면 전량 청산
-    "OPPOSITE_CANDLE_EXIT_ENABLED": True,
-    "OPPOSITE_CANDLE_EXIT_COUNT": 4,
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -292,10 +289,6 @@ LIVE_CONFIG = {
     "RESOLVED_ENGINE": "SUPERTREND",
     "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
-    "USA_SUPER_TREND_CONFIRM": 3,          # USA ST 전환 3개 완료봉 확인
-    # 9.26.10: KOR RSI2는 방향/주문을 차단하지 않는 진단용 보조지표.
-    # 9.26.10: USA에서 검증한 횡보/휩소 필터를 KOR에도 보조필터로 적용.
-    # 9.26.10: BULLISH 상태에서 약한 ST 하락전환으로 즉시 BEARISH로 뒤집히는 것을 방지.
     # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
     # 10.01.25: KOR 강한 Supertrend 전환은 3개 강도조건 중 2개 이상이면 1봉 즉시 확정.
     # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.
@@ -304,11 +297,6 @@ LIVE_CONFIG = {
     "KOR_STRONG_FLIP_MIN_3M_PCT": 0.25,
     "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.15,
     "KOR_STRONG_FLIP_MIN_SCORE": 2,
-    "SUPER_TREND_PERIOD": 10,
-    # ★ KOR Supertrend 주 엔진 / USA RSI2 전용 엔진
-    # KOR 실데이터 검증값: KAMA15 + ADX14/20
-    # USA 실데이터(2026-08-27~2026-09-15) 기반 현재 적용값
-    # KAMA20 + ADX14 / threshold 22
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
     "SUPER_TREND_ATR_LOOKBACK": 20,
@@ -320,30 +308,8 @@ LIVE_CONFIG = {
     # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
     "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
     "USA_REGULAR_EARLY_REVERSAL_CONFIRM_COUNT": 2,
-    # USA 횡보/휩소 필터: 추세가 없는 좁은 박스에서 ST 전환과 EARLY REVERSAL을 잠시 무시한다.
-    # KOR에는 적용하지 않으며, 기존 6회 분할매수 로직과 무관한 신호 전환부 전용 필터다.
-    # 9.24.04: 이미 BULLISH로 확정된 뒤 약한 눌림으로 BEARISH로 뒤집히는 휩소를 방지한다.
-    # 실제 하락 추세가 확인될 때만 BULLISH → BEARISH 전환을 허용한다.
-    # 9.25.8: BEARISH 상태에서 RSI2 과매수권의 성급한 BULLISH 복귀를 제한한다.
-    # 최근 고점을 충분히 회복하지 못한 경우에는 BULLISH 전환을 한 번 더 기다린다.
-    # 22:35 사례처럼 반등 직후 아직 고점 아래에 머문 신호를 걸러내고,
-    # 23:48~23:49처럼 최근 고점을 거의 회복한 반등은 기존 2봉 확인으로 통과시킨다.
-    # 9.25.9: 미국 정규장 마감 전(기본 20분)은 ST가 방향을 충분히 지지하지 않는 반전으로
-    # 휩소가 발생하기 쉬워 전환을 더 보수적으로 확인한다.
-    # 3개 완료봉 + ST 이격 + ST 기울기 방향 일치 조건을 모두 사용한다.
-    # 9.25.10: Supertrend가 아직 상승으로 남아 있어도 LH/LL 구조가 무너지면
-    # 조기 BEARISH 후보를 시작한다. 반대로 BEARISH→BULLISH 복귀 시
-    # LH/LL 구조가 유지되면 성급한 BULLISH 복귀를 보류한다.
-    # 9.29.3: USA BULLISH 보유 중 LH 하나만으로 방향을 뒤집지 않는다.
-    # LH는 경고/관찰만 하고, 실제 BEARISH 후보는 LH+LL 하락구조가 동시에
-    # 확인될 때만 생성한다. 기존 Supertrend 완료봉 확인 절차는 그대로 유지한다.
     # 9.30.1: USA 방향판정은 원래대로 완료 1분봉 기준으로 복원한다.
     # PREMARKET=3 / REGULAR=2의 세션별 확인봉 규칙을 다시 사용한다.
-    "USA_SIGNAL_TIMEFRAME": "1M",
-    # 1분봉 엔진에서도 최근 5개 완료 1분봉을 이용한 보호 계산은 유지한다.
-    # 9.25.2: ST가 BEARISH로 전환되고 급락 구조가 동시에 확인되면
-    # 상승추세 보호를 강제로 해제한다. 02:16 사례처럼
-    # 고점대비 약 -1% 이상 + MA20 -0.5% 이하 이탈은 단순 눌림으로 보지 않는다.
     "OPEN_QUIET_MINUTES": 0,           # USA 장초반 관망 없음: 프리마켓→정규장 연속 자동매매
     # 9.24.07: USA 세션별 거래량 필터. 정규장만 신규 매수의 거래량 게이트로 사용.
     # DAY/PREMARKET/AFTER는 낮은 거래량이 정상인 세션이므로 거래량 부족만으로 매수를 막지 않는다.
