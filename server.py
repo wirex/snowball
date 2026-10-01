@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.27"
+VERSION = "10.01.28"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1033,7 +1033,7 @@ def is_regular_auto_trade_session(mode=None) -> bool:
     if mode == "KOR":
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         hm = now_kst.strftime("%H%M")
-        return "0900" <= hm < "1520"
+        return "0905" <= hm < "1520"
 
     if mode == "USA":
         now_ny = datetime.now(ZoneInfo("America/New_York"))
