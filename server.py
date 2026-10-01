@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.02.03
+# Version: 10.02.04
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.03"
+VERSION = "10.02.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10761,9 +10761,12 @@ def check_market_time():
                     close_all_positions_at_market_close()
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
 
-                # 10.01.02: 15:50~16:00에도 QUANT 분석은 계속한다.
-                # 자동주문은 15:50부터 기존 정규장 게이트에서 차단된다.
-                return True
+                # 10.02.04: 미국 정규장 마감 10분 전부터는 정상 분석/스위칭도 중단한다.
+                # 15:50~16:00 NY 구간의 유일한 자동 주문은
+                # close_all_positions_at_market_close()의 강제청산 SELL이다.
+                # 따라서 check_market_time()도 False를 반환해 execute_decision()이
+                # 늦은 시각에 스위칭을 시도할 기회 자체를 차단한다.
+                return False
 
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
