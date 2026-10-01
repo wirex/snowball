@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.20"
+VERSION = "10.01.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15493,20 +15493,19 @@ def data_thread():
                     # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
                     # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
-                    signal_word = "매수" if new_signal == "BULLISH" else "매도"
                     target_word = (
-                        "레버리지 진입"
+                        "레버리지 매수 타이밍"
                         if mode == "KOR" and new_signal == "BULLISH"
-                        else "인버스 진입"
+                        else "인버스 매수 / 레버리지 청산 타이밍"
                         if mode == "KOR" and new_signal == "BEARISH"
-                        else "SOXL 진입"
+                        else "SOXL 매수 타이밍"
                         if mode == "USA" and new_signal == "BULLISH"
-                        else "SOXS 진입"
+                        else "SOXS 매수 / SOXL 청산 타이밍"
                     )
                     timing_msg = (
                         f"🔄 [매매 타이밍] {mode}\\n"
                         f"{prev_signal} → {signal_display}\\n"
-                        f"🎯 {signal_word} 신호: {target_word}\\n"
+                        f"🎯 {target_word}\\n"
                         f"{signal_price_text}"
                     )
                     log_to_all(COL_SUMM, live_msg)
