@@ -7201,12 +7201,29 @@ def stop_loss_thread():
                         current_ret=current_ret,
                     )
                     if ok:
-                        with STATE_LOCK:
-                            STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
-                        log_to_all(
-                            COL_SUMM,
-                            f"⏱️ [COOLDOWN] {ticker} 손절 후 {cooldown_sec:.0f}초간 재매수 금지",
-                        )
+                        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                        fully_filled = bool(order_result.get("fully_filled", False))
+                        # 소프트스탑은 추세 악화에 따른 포지션 정리다.
+                        # 청산 직후 동일 방향 신호가 재확인되면 정상 Risk Gate를 거쳐 재진입할 수 있도록
+                        # 180초 티커 쿨다운을 적용하지 않는다. Hard Stop / Trend Exit 보호는 유지한다.
+                        if why in ("hard", "trend_exit") and fully_filled:
+                            with STATE_LOCK:
+                                STOP_LOSS_COOLDOWN_DICT[ticker] = time.time() + cooldown_sec
+                            log_to_all(
+                                COL_SUMM,
+                                f"⏱️ [COOLDOWN] {ticker} {why} 전량체결 후 "
+                                f"{cooldown_sec:.0f}초간 재매수 금지",
+                            )
+                        elif not fully_filled:
+                            log_to_file(
+                                f"⏳ [COOLDOWN_SKIP] {ticker} 주문 접수/부분체결 상태 "
+                                "→ 전량 청산 확인 전 쿨다운 시작 안 함"
+                            )
+                        else:
+                            log_to_file(
+                                f"🔄 [SOFT_STOP_REENTRY] {ticker} 소프트스탑 청산 후 "
+                                "180초 차단 없이 최신 완료봉·Risk Gate로 재평가"
+                            )
                         hold_timers.pop(ticker, None)
                     return ok
 
