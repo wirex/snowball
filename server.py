@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.24"
+VERSION = "10.01.25"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -320,7 +320,7 @@ LIVE_CONFIG = {
     "KOR_BEARISH_PROTECT_MIN_MA20_SLOPE_PCT": -0.05,
     "KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT": 0.20,
     "KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT": 0.03,
-    # 9.26.11: KOR 실제 Swing Point 시장구조.
+    # 10.01.25: KOR 강한 Supertrend 전환은 3개 강도조건 중 2개 이상이면 1봉 즉시 확정.\n    # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.\n    "KOR_STRONG_FLIP_ENABLED": True,\n    "KOR_STRONG_FLIP_MIN_1M_PCT": 0.15,\n    "KOR_STRONG_FLIP_MIN_3M_PCT": 0.25,\n    "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.15,\n    "KOR_STRONG_FLIP_MIN_SCORE": 2,\n    # 9.26.11: KOR 실제 Swing Point 시장구조.
     "KOR_STRUCTURE_FILTER_ENABLED": True,
     "KOR_STRUCTURE_LOOKBACK": 20,
     "KOR_STRUCTURE_SWING_BARS": 3,
@@ -5607,6 +5607,8 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     candidate_bar = LIVE_CONFIG.get(candidate_bar_key)
     candidate_count = int(LIVE_CONFIG.get(candidate_count_key, 0) or 0)
 
+    # 기본 확인은 기존처럼 2개 완료봉이다.
+    # 단, KOR에서 방향 전환의 강도가 충분하면 1개 완료봉만으로 즉시 확정한다.
     confirm_bars = 2
     current_bar_key = None
     for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
@@ -5615,26 +5617,69 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
             break
     current_bar_key = current_bar_key or str(len(work))
 
+    strong_flip = False
+    strong_flip_score = 0
+    strong_flip_detail = ""
+    if (
+        mode == "KOR"
+        and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True))
+        and raw_direction in ("BULLISH", "BEARISH")
+        and raw_direction != state
+    ):
+        # 완료 1분봉 기준 1M/3M 가격 움직임과 Supertrend 이격을 방향에 맞춰 평가한다.
+        change_3bar = 0.0
+        if len(valid) >= 4:
+            c_3bar = float(valid.iloc[-4])
+            change_3bar = ((c_now - c_3bar) / c_3bar) * 100.0 if c_3bar else 0.0
+        st_gap_pct = (st_gap / c_now) * 100.0 if c_now else 0.0
+
+        direction_sign = 1.0 if raw_direction == "BULLISH" else -1.0
+        aligned_1m = direction_sign * change_1bar >= float(
+            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15
+        )
+        aligned_3m = direction_sign * change_3bar >= float(
+            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25
+        )
+        aligned_st = direction_sign * st_gap_pct >= float(
+            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15
+        )
+
+        strong_flip_score = int(aligned_1m) + int(aligned_3m) + int(aligned_st)
+        strong_flip = strong_flip_score >= int(
+            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_SCORE", 2) or 2
+        )
+        strong_flip_detail = (
+            f"1M={change_1bar:+.3f}%({'Y' if aligned_1m else 'N'}) "
+            f"3M={change_3bar:+.3f}%({'Y' if aligned_3m else 'N'}) "
+            f"STgap={st_gap_pct:+.3f}%({'Y' if aligned_st else 'N'})"
+        )
+
     direction = state
     if raw_direction == state:
         candidate = candidate_bar = None
         candidate_count = 0
         direction = state
     elif raw_direction in ("BULLISH", "BEARISH"):
-        if candidate != raw_direction:
-            candidate = raw_direction
-            candidate_bar = current_bar_key
-            candidate_count = 1
-        elif candidate_bar != current_bar_key:
-            candidate_bar = current_bar_key
-            candidate_count += 1
-
-        if candidate_count >= confirm_bars:
+        if strong_flip:
+            # 강한 KOR 전환은 현재 완료봉에서 즉시 확정한다.
             direction = raw_direction
             candidate = candidate_bar = None
             candidate_count = 0
         else:
-            direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+            if candidate != raw_direction:
+                candidate = raw_direction
+                candidate_bar = current_bar_key
+                candidate_count = 1
+            elif candidate_bar != current_bar_key:
+                candidate_bar = current_bar_key
+                candidate_count += 1
+
+            if candidate_count >= confirm_bars:
+                direction = raw_direction
+                candidate = candidate_bar = None
+                candidate_count = 0
+            else:
+                direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
 
     LIVE_CONFIG[candidate_key] = candidate
     LIVE_CONFIG[candidate_bar_key] = candidate_bar
@@ -5652,15 +5697,29 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
 
     if direction != state:
-        reason = (
-            f"🔄 [{mode} ST 전환] {state} → {direction} | "
-            f"ST={st_val:.2f} gap={st_gap:+.2f} | 완료봉 2회 확인"
-        )
+        if mode == "KOR" and strong_flip:
+            reason = (
+                f"⚡ [KOR ST 강한 전환] {state} → {direction} | "
+                f"ST={st_val:.2f} gap={st_gap:+.2f} | "
+                f"1봉 즉시 확정 | 강한반전 score={strong_flip_score}/3 | {strong_flip_detail}"
+            )
+        else:
+            reason = (
+                f"🔄 [{mode} ST 전환] {state} → {direction} | "
+                f"ST={st_val:.2f} gap={st_gap:+.2f} | 완료봉 {confirm_bars}회 확인"
+            )
     elif raw_direction != state:
-        reason = (
-            f"🔄 [{mode} ST 전환 후보] {raw_direction} | "
-            f"확인={candidate_count}/{confirm_bars} | ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
+        if mode == "KOR" and strong_flip_detail:
+            reason = (
+                f"🔄 [{mode} ST 전환 후보] {raw_direction} | "
+                f"확인={candidate_count}/{confirm_bars} | ST={st_val:.2f} gap={st_gap:+.2f} | "
+                f"강한반전 score={strong_flip_score}/3 | {strong_flip_detail}"
+            )
+        else:
+            reason = (
+                f"🔄 [{mode} ST 전환 후보] {raw_direction} | "
+                f"확인={candidate_count}/{confirm_bars} | ST={st_val:.2f} gap={st_gap:+.2f}"
+            )
     else:
         reason = (
             f"🛡️ [{mode} Supertrend] {direction} 유지 | "
