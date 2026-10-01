@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.19"
+VERSION = "10.01.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -639,8 +639,9 @@ def _process_structure_event(mode, structure, quant_state=None):
             f"• 현재 Quant={direction}\n"
             f"• 구조 이벤트는 방향전환 신호와 별도로 기록됩니다."
         )
+        # 10.01.20: 구조 이벤트(LH/HL/HH/LL)는 내부 로그/시트에만 기록한다.
+        # Telegram은 실제 매수/매도 타이밍(SIGNAL 전환)만 표시한다.
         log_to_all(COL_SUMM, msg)
-        send_telegram_message(msg)
 
         LIVE_CONFIG[f"{mode}_LAST_STRUCTURE_EVENT"] = event_type
         LIVE_CONFIG[f"{mode}_LAST_STRUCTURE_EVENT_TS"] = time.time()
@@ -15489,17 +15490,27 @@ def data_thread():
                         "NEUTRAL": "NEUTRAL (중립)",
                     }.get(new_signal, str(new_signal))
 
-                    live_msg = (
-                        f"🔄 [SIGNAL] (신호 전환) {prev_signal} → {signal_display}\n"
-                        f"{signal_price_text}\n"
-                        f"{volume_text}\n"
-                        f"📊 bars={len(df_lev)} | {reason_display}\n"
-                        f"🎯 [FINAL EXEC] (최종 실행판단) {signal_display}\n"
-                        f"🚨 [최종 매매 의미] {action_text}\n"
-                        f"⚙️ 실행 결과: {exec_result_text}"
+                    # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
+                    # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
+                    # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
+                    signal_word = "매수" if new_signal == "BULLISH" else "매도"
+                    target_word = (
+                        "레버리지 진입"
+                        if mode == "KOR" and new_signal == "BULLISH"
+                        else "인버스 진입"
+                        if mode == "KOR" and new_signal == "BEARISH"
+                        else "SOXL 진입"
+                        if mode == "USA" and new_signal == "BULLISH"
+                        else "SOXS 진입"
+                    )
+                    timing_msg = (
+                        f"🔄 [매매 타이밍] {mode}\\n"
+                        f"{prev_signal} → {signal_display}\\n"
+                        f"🎯 {signal_word} 신호: {target_word}\\n"
+                        f"{signal_price_text}"
                     )
                     log_to_all(COL_SUMM, live_msg)
-                    send_telegram_message(live_msg)
+                    send_telegram_message(timing_msg)
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
