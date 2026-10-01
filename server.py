@@ -13908,10 +13908,8 @@ def _execute_early_reversal_exit(mode: str, signal: str) -> str:
             )
 
         return (
-            f"⚡ 자동 청산 실행: {ticker} {order_qty:g}주
-"
-            f"• 현재 방향={signal}
-"
+            f"⚡ 자동 청산 실행: {ticker} {order_qty:g}주\n"
+            f"• 현재 방향={signal}\n"
             f"• 반대 ETF는 아직 매수하지 않습니다."
         )
 
