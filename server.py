@@ -5820,6 +5820,19 @@ def execute_decision(
             )
         return True
 
+    # /auto on 직후 기존 포지션을 즉시 뒤집지 않는다.
+    # 3분 유예 동안 최신 QUANT 방향이 유지되는지 재확인한 뒤 스위칭한다.
+    switch_arm_ts = float(LIVE_CONFIG.get("AUTO_SWITCH_ARM_TS", 0) or 0)
+    if switch_arm_ts and time.time() < switch_arm_ts:
+        opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
+        if trigger_signal in ("BULLISH", "BEARISH") and opposite_qty > 0:
+            remain = max(0, int(switch_arm_ts - time.time()))
+            log_to_file(
+                f"🛡️ [AUTO ON GRACE] {mode} FINAL={trigger_signal} "
+                f"반대 포지션 유지 중 | {remain}s 후 재평가, 자동청산 보류"
+            )
+            return True
+
     # ----------------------------------------------------------
     # 2) 현재 방향과 같은 대표 포지션만 보유 → 유지.
     #    단, 양쪽 동시 보유는 아래 청산 안전경로로 보낸다.
@@ -6071,6 +6084,31 @@ def execute_decision(
                     f"→ 신규 매수 중단"
                 )
                 return False
+
+        # 부분체결/잔여 보유가 있으면 스위칭을 완료로 취급하지 않는다.
+        # 잔여 인버스/레버리지를 둔 채 반대방향 신규매수로 넘어가는 것을 차단.
+        try:
+            _, _, verified_holdings = account_balance(mode=mode, force=True)
+            remaining_qty = float(
+                (verified_holdings or {}).get(sell_ticker, {}).get("qty", 0) or 0
+            )
+        except Exception as verify_e:
+            log_to_file(
+                f"⚠️ [SWITCH VERIFY] {sell_ticker} 잔여수량 확인 실패: {verify_e}"
+            )
+            return False
+
+        if remaining_qty > 0:
+            log_to_file(
+                f"🟡 [SWITCH PARTIAL] {mode} {sell_ticker} 일부 매도만 확인 "
+                f"| 잔여={remaining_qty:g}주 → 추가 매수 보류"
+            )
+            send_telegram_message(
+                f"🟡 [SWITCH 부분매도] {sell_ticker}\n"
+                f"• 잔여 보유: {remaining_qty:g}주\n"
+                f"• 반대방향 신규매수는 보류합니다."
+            )
+            return False
 
         record_full_sell_pnl(
             sell_ticker,
@@ -13497,6 +13535,7 @@ def handle_telegram_command(text, chat_id):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
+            LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             send_telegram_message(
                 "🤖 자동매매 ON\n"
                 "정규장(REGULAR)에서만 BULLISH/BEARISH 자동매매가 실행됩니다.\n"
@@ -13506,6 +13545,7 @@ def handle_telegram_command(text, chat_id):
         elif arg in ("off", "false", "0", "관망"):
             OBSERVATION_MODE = True
             LIVE_CONFIG["OBSERVATION_MODE"] = True
+            LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
             send_telegram_message(
                 "👁️ 자동매매 OFF → 모든 자동매매 차단\n"
                 "모든 세션에서 자동 매수/매도를 실행하지 않습니다.\n"
