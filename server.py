@@ -13698,6 +13698,20 @@ def handle_telegram_command(text, chat_id):
                         f"🟡 [{ticker}] {label} 일부 체결 확인: "
                         f"{float(order_result.get('filled_qty', 0) or 0):g}주"
                     )
+                elif order_no not in ("", "-") and order_status not in ("REJECTED", "FAILED", "NOT_SENT", "CANCELLED", "CANCELED"):
+                    # KIS가 주문번호를 발급했으면 주문은 접수된 것이다.
+                    # 체결조회/잔고 반영이 늦어 FILLED로 갱신되지 않아도 매수 실패로 단정하지 않는다.
+                    # 중복매수 방지를 위해 추가 주문은 하지 않는다.
+                    send_telegram_message(
+                        f"🟡 [{ticker}] {label} 주문 접수 확인 — 체결 상태 확인 지연\n"
+                        f"• 주문번호: {order_no}\n"
+                        f"• 상태: {order_status or '확인중'}\n"
+                        "증권사 체결/잔고 확인 전 재주문하지 마세요."
+                    )
+                    log_to_file(
+                        f"⚠️ [TELEGRAM BUY] 주문번호가 존재하지만 체결확인 미완료 → 실패 오표시 방지 "
+                        f"| {ticker} ODNO={order_no} status={order_status or 'UNKNOWN'}"
+                    )
                 else:
                     send_telegram_message(f"❌ [{ticker}] {label} 매수 실패 또는 매수 가능 수량 없음")
             return
