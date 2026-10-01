@@ -14084,10 +14084,6 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
         daemon=True,
     ).start()
 
-            send_telegram_message(f"❌ [FAST SWITCH] {mode} 자동 전환 실패: {fast_e}")
-
-    threading.Thread(target=_fast_switch, name="FastSwitch", daemon=True).start()
-
 
 def telegram_command_thread():
     log_to_file("📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작\n")
