@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.02.02
+# Version: 10.02.03
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.02"
+VERSION = "10.02.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1075,6 +1075,11 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         session = get_usa_session(now_ny)
 
         if session == "REGULAR":
+            # 10.02.03: 미국 정규장 종료 10분 전부터 신규 매수/스위칭을 금지한다.
+            # 15:50~16:00 ET에는 청산(SELL)만 허용하고, 장마감 청산 루틴이
+            # 보유 레버리지/인버스를 전량 정리한다.
+            if ny_hm >= "1550":
+                return side == "SELL"
             return True
 
         if session == "DAY":
