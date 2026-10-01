@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.21"
+VERSION = "10.01.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13420,14 +13420,8 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
             LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
         )
 
-        send_telegram_message(
-            "🟡 [KOR EARLY SIGNAL] %s 방향 전환 감지\n"
-            "• Quant/Supertrend: %s\n"
-            "• Vertex 1차확인: %s | 신뢰도 %.1f%%\n"
-            "• 아직 매수/전환하지 않습니다.\n"
-            "• 다음 완료봉에서 K200 선물 + 반도체 + Vertex를 재확인합니다."
-            % (direction, direction, vbias, vconf * 100.0)
-        )
+        # 10.01.22: EARLY는 내부 보조판정으로만 기록한다.
+        # Telegram은 확정된 주 SIGNAL 전환만 전송한다.
         log_to_file(
             "🟡 [KOR TIMING] EARLY direction=%s vertex=%s confidence=%.3f"
             % (direction, vbias, vconf)
@@ -13671,35 +13665,8 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
         else "N/A | 이번 확인은 Vertex 오류/미응답으로 제외"
     )
 
-    send_telegram_message(
-        ("%s [KOR BUY/SELL CONFIRMED] %s\n"
-         "• Quant/Supertrend: %s\n"
-         "• K200 선물: %.2f (%+.2f%%, %+.2fpt)\n"
-         "%s"
-         "• 반도체 실제지수비중 점수: %+.2f\n"
-         "%s"
-         "• Vertex: %s\n"
-         "• 확인점수: %d/6 | 보조조건 %d/4\n"
-         "• 판단: %s\n"
-         "⚠️ 자동주문은 변경하지 않습니다. 이 알림은 시스템의 조건 확인 시점입니다.")
-        % (
-            emoji,
-            action_text,
-            direction,
-            float(k200.get("price", 0) or 0),
-            float(k200.get("pct", 0) or 0),
-            float(k200.get("pt", 0) or 0),
-            ("• K200 모멘텀: " + momentum_text + "\n")
-            if momentum_text else "",
-            float(sem_weighted or 0),
-            ("• SOXX: %+.2f%%\n" % soxx_pct)
-            if soxx_pct is not None else "",
-            vertex_text,
-            score,
-            supporting,
-            action_text,
-        )
-    )
+    # 10.01.22: KOR TIMING CONFIRMED는 주 SIGNAL과 중복되므로
+    # Telegram으로 전송하지 않고 내부 로그에만 남긴다.
 
     log_to_file(
         "🟢 [KOR TIMING] CONFIRMED direction=%s vertex=%s confidence=%.3f "
@@ -15508,7 +15475,7 @@ def data_thread():
                         f"🎯 {target_word}\\n"
                         f"{signal_price_text}"
                     )
-                    log_to_all(COL_SUMM, live_msg)
+                    log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
