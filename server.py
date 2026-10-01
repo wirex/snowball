@@ -11059,9 +11059,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
                 f"| ODNO={order_result.get('order_no')} | 최대 30초"
             )
             send_telegram_message(
-                f"⏳ [{source}] {ticker} 매도 주문 접수됨\\n"
-                f"• 주문번호: {order_result.get('order_no')}\\n"
-                f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\\n"
+                f"⏳ [{source}] {ticker} 매도 주문 접수됨\n"
+                f"• 주문번호: {order_result.get('order_no')}\n"
+                f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\n"
                 f"• 체결 전에는 {buy_ticker} 매수를 하지 않습니다."
             )
             sold_ok = wait_until_sold(
@@ -13239,7 +13239,7 @@ def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
             return True
         msg = str(res.get("msg1") or res.get("msg_cd") or "취소 실패")
         log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 실패 | {mode} {ticker} ODNO={order_no} | {msg}")
-        send_telegram_message(f"⚠️ [{ticker}] 기존 지정가 매도 주문 취소 실패\\n• 기존 주문번호: {order_no}\\n• 사유: {msg}")
+        send_telegram_message(f"⚠️ [{ticker}] 기존 지정가 매도 주문 취소 실패\n• 기존 주문번호: {order_no}\n• 사유: {msg}")
         return False
     except Exception as e:
         log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 예외 | {mode} {ticker}: {type(e).__name__}: {e}")
@@ -13619,7 +13619,7 @@ def handle_telegram_command(text, chat_id):
         BUY_DISABLED = True
         log_to_file("🟠 [ENGINE] 텔레그램 /exit 명령으로 신규 자동 매수만 중지")
         send_telegram_message(
-            "🟠 [/exit] 신규 자동 매수가 중지되었습니다.\\n"
+            "🟠 [/exit] 신규 자동 매수가 중지되었습니다.\n"
             "<i>※ 기존 보유 종목의 자동 익절/손절/스케줄 매도는 계획대로 계속 작동합니다.</i>"
         )
 
@@ -14969,8 +14969,8 @@ def data_thread():
                     )
                     timing_msg = (
                         f"🔄 [매매 타이밍] {mode}\n"
-                        f"{prev_signal} → {signal_display}\\n"
-                        f"🎯 {target_word}\\n"
+                        f"{prev_signal} → {signal_display}\n"
+                        f"🎯 {target_word}\n"
                         f"{signal_price_text}"
                     )
                     log_to_all(COL_SUMM, timing_msg)
