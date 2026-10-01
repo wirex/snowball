@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.32"
+VERSION = "10.01.33"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6319,7 +6319,7 @@ def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapsh
     return {"status":"PENDING","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":last.get("source","UNVERIFIED")}
 
 
-def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False):
+def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -6375,11 +6375,14 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         )
         return False
 
-    # 10.01.31: USA 자동주문은 매수/매도 시간대를 분리한다.
+    # 10.01.32: USA 자동주문은 매수/매도 시간대를 분리한다.
     # 수동 Telegram 주문(is_manual=True)과 장마감 강제청산은 기존 정책을 유지한다.
+    # 10.01.33: EARLY REVERSAL 방어청산은 기존 포지션을 먼저 보호하기 위한
+    # 예외 경로이므로 PREMARKET에서도 SELL을 허용한다.
     if (
         not is_manual
         and not is_market_close
+        and not is_early_reversal_exit
         and not is_observation_mode()
         and not is_regular_auto_trade_session(mode, side)
     ):
@@ -13835,17 +13838,101 @@ def handle_telegram_command(text, chat_id):
 
 
 
-# ==============================================================================
-# 15. Background Threads
-# ==============================================================================
+# ====================def _execute_early_reversal_exit(mode: str, signal: str) -> str:
+    """
+    EARLY REVERSAL을 자동매매에서 '선행 매수'가 아니라 '기존 포지션 방어청산'으로 사용한다.
+
+    - BEARISH 유지 중 반전 경고 → SOXS 청산
+    - BULLISH 유지 중 하락 경고 → SOXL 청산
+    - 반대 ETF를 즉시 매수하지 않는다.
+    - 이후 Quant/Supertrend의 확정 전환이 발생하면 기존 execute_decision()이
+      반대 방향 신규진입을 수행한다.
+    """
+    mode = str(mode or CURRENT_MODE or "").upper().strip()
+    signal = _ai_norm_direction(signal)
+
+    if mode not in ("KOR", "USA") or signal not in ("BULLISH", "BEARISH"):
+        return "❌ 자동 청산 대상/방향을 확인할 수 없습니다."
+
+    if is_observation_mode():
+        return "👁️ 관망모드 → 선행 경고만 표시, 자동 청산 없음"
+
+    ticker = (
+        (USA_LEV if mode == "USA" else KOR_LEV)
+        if signal == "BULLISH"
+        else
+        (USA_INV if mode == "USA" else KOR_INV)
+    )
+
+    try:
+        _, _, holdings = account_balance(mode=mode, force=True)
+        holdings = holdings or {}
+        info = holdings.get(ticker, {}) if isinstance(holdings, dict) else {}
+        qty = float((info or {}).get("qty", 0) or 0)
+        avg_p = float((info or {}).get("avg_price", 0) or 0)
+        cur_p = float((info or {}).get("current_price", 0) or 0)
+
+        if qty <= 0:
+            return f"ℹ️ 자동 청산: {ticker} 현재 보유 없음"
+
+        order_qty = int(qty) if mode == "KOR" else qty
+        log_to_file(
+            f"⚡ [EARLY REVERSAL EXIT] {mode} {ticker} {order_qty}주 "
+            f"| 현재 방향={signal} | 선행 반전 경고"
+        )
+
+        ok = execute_order(
+            ticker,
+            "SELL",
+            order_qty,
+            mode=mode,
+            is_early_reversal_exit=True,
+        )
+
+        if not ok:
+            return f"🛑 자동 청산 보류/실패: {ticker} {order_qty:g}주"
+
+        try:
+            record_full_sell_pnl(
+                ticker,
+                avg_p=avg_p,
+                cur_p=cur_p,
+                source="EARLY_REVERSAL",
+            )
+        except Exception as pnl_e:
+            log_to_file(
+                f"⚠️ [EARLY REVERSAL EXIT] {ticker} 손익 기록 실패: "
+                f"{type(pnl_e).__name__}: {pnl_e}"
+            )
+
+        return (
+            f"⚡ 자동 청산 실행: {ticker} {order_qty:g}주
+"
+            f"• 현재 방향={signal}
+"
+            f"• 반대 ETF는 아직 매수하지 않습니다."
+        )
+
+    except Exception as e:
+        log_to_file(
+            f"❌ [EARLY REVERSAL EXIT] {mode} {ticker} 예외: "
+            f"{type(e).__name__}: {e}"
+        )
+        return f"❌ 자동 청산 오류: {ticker} — {type(e).__name__}"
+
+
 def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
     """
     ST는 아직 반전되지 않았지만 가격이 ST 근처에서
-    현재 엔진 방향과 반대로 움직일 때 사람에게 참고 알림을 보낸다.
+    현재 엔진 방향과 반대로 움직일 때 선행 반전 경고를 보낸다.
 
-    ※ 중요:
-       이 함수는 엔진의 방향을 바꾸지 않는다.
-       실제 BULLISH/BEARISH 전환은 master_quant_engine의 확정봉 조건이 판단한다.
+    Auto ON:
+      1) 현재 보유 중인 엔진 방향 포지션을 먼저 청산한다.
+      2) 반대 ETF는 즉시 매수하지 않는다.
+      3) 실제 BULLISH/BEARISH 확정 전환은 기존 Quant/Supertrend가 담당한다.
+
+    Auto OFF:
+      - 기존과 동일하게 경고만 표시한다.
     """
     if signal not in ("BULLISH", "BEARISH"):
         return
@@ -13857,7 +13944,7 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
         LIVE_CONFIG.get("HUMAN_ASK_TS", 0) or 0
     )
 
-    # 같은 참고 알림 반복 방지: 20분
+    # 같은 참고 알림/자동청산 반복 방지: 20분
     if last_ts and (time.time() - last_ts) < 1200:
         return
 
@@ -13893,15 +13980,15 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
     gap = curr - st_val
     gap_pct = (gap / curr) * 100.0
 
-    # 단순한 5분 조정만으로 경고하지 않습니다.
-    # 실제 Supertrend 이탈 위험이 있을 때만 경고합니다.
     near_lim = 0.60 if mode == "USA" else 0.40
     if abs(gap_pct) > near_lim:
         return
 
-    move_n = ((float(closes.iloc[-1]) - float(closes.iloc[-6])) / float(closes.iloc[-6])) * 100.0
+    move_n = (
+        (float(closes.iloc[-1]) - float(closes.iloc[-6]))
+        / float(closes.iloc[-6])
+    ) * 100.0
 
-    # 정상적인 눌림목은 제외하고, ST에 매우 근접하면서 강한 반대 움직임일 때만 경고
     move_need = 0.45 if mode == "USA" else 0.30
     st_risk_gap = 0.08 if mode == "USA" else 0.06
     against = False
@@ -13909,7 +13996,7 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
     if signal == "BEARISH" and gap < 0 and gap_pct >= -st_risk_gap and move_n >= move_need:
         against = True
         hold_name = "인버스(하락)"
-        situation = "ST 아래에서 반등 폭이 커져 반전 위험이 증가했습니다. 아직 BEARISH 확정 전환은 아닙니다."
+        situation = "ST 아래에서 반등 폭이 커져 반전 위험이 증가했습니다. 아직 BULLISH 확정 전환은 아닙니다."
     elif signal == "BULLISH" and gap > 0 and gap_pct <= st_risk_gap and move_n <= -move_need:
         against = True
         hold_name = "레버리지(상승)"
@@ -13921,10 +14008,13 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
     LIVE_CONFIG["HUMAN_ASK_TS"] = time.time()
 
     market = "국장" if mode == "KOR" else "미장"
+    auto_exit_text = ""
 
-    # 9.30.18: 단기 반대 움직임 경고는 "매매 신호"가 아니라
-    # 현재 포지션/엔진 방향을 유지하면서 반대 방향을 감시하는 경고로 명확히 표시한다.
-    # 실제 방향 전환은 별도의 SIGNAL / SIGNAL CONFIRMED 로그에서만 판단한다.
+    # Auto ON이면 선행 신호를 실제 '방어청산'으로 사용한다.
+    # 단, 반대 방향 신규매수는 하지 않는다.
+    if not is_observation_mode():
+        auto_exit_text = _execute_early_reversal_exit(mode, signal)
+
     msg = (
         f"⚠️ [경고] {hold_name} 유지 중 — 단기 반대 움직임 감지\n"
         f"• {market}\n"
@@ -13933,23 +14023,37 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
         f"• 최근 5분 {move_n:+.2f}%\n"
         f"  {situation}\n"
         f"• 현재 엔진 방향: {signal}\n"
-        f"• 아직 반대 방향 확정 신호는 아닙니다.\n"
-        f"• 수동으로 바꾸려면: /sw\n"
-        f"• 그대로 유지: 무시"
+        f"• 확정 전환은 기존 Quant/Supertrend가 판단합니다.\n"
     )
-    if bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False)):
-        msg += "\n• ⚡ FAST ON → 반대 포지션으로 자동 전환합니다."
+
+    if is_observation_mode():
+        msg += (
+            "• 관망모드: 실제 매매 없음\n"
+            "• 수동으로 바꾸려면: /sw\n"
+            "• 그대로 유지: 무시"
+        )
+    else:
+        msg += (
+            f"• 🤖 Auto ON: {auto_exit_text}\n"
+            "• 반대 ETF는 아직 매수하지 않습니다.\n"
+            "• 이후 확정 전환 시에만 반대 방향 진입합니다."
+        )
 
     log_to_all(COL_SUMM, msg)
     send_telegram_message(msg)
 
-    if not bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False)):
+    # /fast는 관망/수동 테스트용으로만 기존 자동 스위칭을 유지한다.
+    # Auto ON에서는 위의 '선행 청산 → 확정 전환 후 신규진입' 흐름을 우선한다.
+    if not is_observation_mode() or not bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False)):
         return
 
-    # Quant가 아직 옛 방향이면 다음 루프 execute_decision이 방금 전환을 되돌린다.
-    # 확정 신호가 따라오거나 20분이 지날 때까지 자동 재전환을 보류한다.
     new_dir = "BEARISH" if signal == "BULLISH" else "BULLISH"
-    buy_ticker = (KOR_INV if mode == "KOR" else USA_INV) if new_dir == "BEARISH" else (KOR_LEV if mode == "KOR" else USA_LEV)
+    buy_ticker = (
+        (KOR_INV if mode == "KOR" else USA_INV)
+        if new_dir == "BEARISH"
+        else
+        (KOR_LEV if mode == "KOR" else USA_LEV)
+    )
     label = "인버스" if new_dir == "BEARISH" else "레버리지"
     LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = new_dir
     LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = time.time() + 1200
@@ -13960,11 +14064,26 @@ def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
             if not ok:
                 LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
                 LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
-                log_to_file(f"⚠️ [FAST SWITCH] {mode} {label} 전환 실패 → 엔진 재전환 보류 해제")
+                log_to_file(
+                    f"⚠️ [FAST SWITCH] {mode} {label} 전환 실패 → 엔진 재전환 보류 해제"
+                )
         except Exception as fast_e:
             LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
             LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
-            log_to_file(f"❌ [FAST SWITCH] {mode} 전환 예외: {type(fast_e).__name__}: {fast_e}")
+            log_to_file(
+                f"❌ [FAST SWITCH] {mode} 전환 예외: "
+                f"{type(fast_e).__name__}: {fast_e}"
+            )
+            send_telegram_message(
+                f"❌ [FAST SWITCH] {mode} 자동 전환 실패: {fast_e}"
+            )
+
+    threading.Thread(
+        target=_fast_switch,
+        name="FastSwitch",
+        daemon=True,
+    ).start()
+
             send_telegram_message(f"❌ [FAST SWITCH] {mode} 자동 전환 실패: {fast_e}")
 
     threading.Thread(target=_fast_switch, name="FastSwitch", daemon=True).start()
