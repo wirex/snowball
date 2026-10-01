@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.17"
+VERSION = "10.01.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1996,7 +1996,8 @@ def _ai_trade_review_load():
         data.setdefault("last_review", {})
         data.setdefault("reviews", [])
         if not isinstance(data["last_review"], dict):
-            data["last_review"] = {}        if not isinstance(data["reviews"], list):
+            data["last_review"] = {}
+        if not isinstance(data["reviews"], list):
             data["reviews"] = []
         return data
     except Exception as e:
@@ -2995,7 +2996,8 @@ def sync_sheet_settings():
             manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
             if manual_override in ("KOR", "USA", "NONE"):
                 # 시트값은 기록만 하고 실제 실행 모드는 Telegram /mode를 유지한다.
-                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()            else:
+                LIVE_CONFIG["SHEET_CURRENT_MODE"] = str(row["CURRENT_MODE"]).strip().upper()
+            else:
                 m = str(row["CURRENT_MODE"]).strip().upper()
                 if m in ("KOR", "USA"):
                     LIVE_CONFIG["RAW_CURRENT_MODE"] = m
@@ -14984,7 +14986,8 @@ def data_thread():
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
             try:
-                check_pre_market_time()            except Exception as pre_e:
+                check_pre_market_time()
+            except Exception as pre_e:
                 log_to_file(
                     f"⚠️ [PREMARKET] 스케줄 예외: {type(pre_e).__name__}: {pre_e}"
                 )
