@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.25"
+VERSION = "10.01.26"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -320,7 +320,14 @@ LIVE_CONFIG = {
     "KOR_BEARISH_PROTECT_MIN_MA20_SLOPE_PCT": -0.05,
     "KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT": 0.20,
     "KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT": 0.03,
-    # 10.01.25: KOR 강한 Supertrend 전환은 3개 강도조건 중 2개 이상이면 1봉 즉시 확정.\n    # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.\n    "KOR_STRONG_FLIP_ENABLED": True,\n    "KOR_STRONG_FLIP_MIN_1M_PCT": 0.15,\n    "KOR_STRONG_FLIP_MIN_3M_PCT": 0.25,\n    "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.15,\n    "KOR_STRONG_FLIP_MIN_SCORE": 2,\n    # 9.26.11: KOR 실제 Swing Point 시장구조.
+    # 10.01.25: KOR 강한 Supertrend 전환은 3개 강도조건 중 2개 이상이면 1봉 즉시 확정.
+    # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.
+    "KOR_STRONG_FLIP_ENABLED": True,
+    "KOR_STRONG_FLIP_MIN_1M_PCT": 0.15,
+    "KOR_STRONG_FLIP_MIN_3M_PCT": 0.25,
+    "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.15,
+    "KOR_STRONG_FLIP_MIN_SCORE": 2,
+    # 9.26.11: KOR 실제 Swing Point 시장구조.
     "KOR_STRUCTURE_FILTER_ENABLED": True,
     "KOR_STRUCTURE_LOOKBACK": 20,
     "KOR_STRUCTURE_SWING_BARS": 3,
