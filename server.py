@@ -6453,6 +6453,35 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             return False
 
     is_usa = mode == "USA"
+
+    # 10.02.02: 장마감 10분 전부터는 자동 전환 매매(매수/매도)를 모두 차단한다.
+    # 이 구간의 유일한 자동 주문은 close_all_positions_at_market_close()의 강제청산 SELL.
+    # KOR: 15:20~15:30 KST, USA: 15:50~16:00 New York.
+    if not is_manual and not is_market_close:
+        close_window = False
+        close_label = ""
+        try:
+            if mode == "USA":
+                _ny_now = datetime.now(ZoneInfo("America/New_York"))
+                _ny_hm = _ny_now.hour * 100 + _ny_now.minute
+                close_window = 1550 <= _ny_hm < 1600
+                close_label = f"NY {_ny_now.strftime('%H:%M')} (15:50~16:00)"
+            else:
+                _kst_now = datetime.now(ZoneInfo("Asia/Seoul"))
+                _kst_hm = _kst_now.hour * 100 + _kst_now.minute
+                close_window = 1520 <= _kst_hm < 1530
+                close_label = f"KST {_kst_now.strftime('%H:%M')} (15:20~15:30)"
+        except Exception as _close_gate_error:
+            log_to_file(f"⚠️ [CLOSE_GATE] 시간 확인 실패 — 자동 주문 안전 차단: {_close_gate_error}")
+            return False
+
+        if close_window:
+            log_to_file(
+                f"🛑 [CLOSE_GATE] 장마감 10분 구간 자동 매매 차단: "
+                f"{ticker} {side} | {close_label} | 강제청산 SELL만 허용"
+            )
+            return False
+
     max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 100))
 
     if side == "BUY":
