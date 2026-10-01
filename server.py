@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.30"
+VERSION = "10.01.31"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1040,13 +1040,19 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
     except Exception as e:
         log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
 
-def is_regular_auto_trade_session(mode=None) -> bool:
+def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     """
-    자동매매의 최종 세션 게이트.
-    - 자동매매 OFF: 항상 False
-    - KOR: 국내 정규장 시간에만 True
-    - USA: NY 정규장(REGULAR)에만 True
-    - USA DAY/PREMARKET/AFTER/CLOSED: 항상 False
+    자동매매 최종 시간 게이트.
+    KOR:
+      - BUY/SELL: 09:05~15:19:59 KST
+    USA:
+      - DAY BUY:  KST 10:00~15:59:59
+      - DAY SELL: KST 10:00~16:59:59
+      - PREMARKET BUY: KST 17:15 이후
+      - PREMARKET SELL: KST 17:00까지만
+      - REGULAR: BUY/SELL 모두 허용
+      - AFTER/CLOSED: 자동매매 금지
+    side=None이면 해당 시각에 BUY 또는 SELL 중 하나라도 가능한지를 반환한다.
     수동 Telegram 주문은 이 게이트를 거치지 않는다.
     """
     if is_observation_mode():
@@ -1055,6 +1061,7 @@ def is_regular_auto_trade_session(mode=None) -> bool:
     mode = str(
         mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
     ).upper()
+    side = str(side or "").upper().strip()
 
     if mode == "KOR":
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -1063,8 +1070,24 @@ def is_regular_auto_trade_session(mode=None) -> bool:
 
     if mode == "USA":
         now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
+        kst_hm = now_kst.strftime("%H%M")
         session = get_usa_session(now_ny)
-        return session == "REGULAR" and now_ny.strftime("%H%M") < "1550"
+
+        if session == "REGULAR":
+            return True
+
+        if session == "DAY":
+            buy_ok = "1000" <= kst_hm < "1600"
+            sell_ok = "1000" <= kst_hm < "1700"
+            return buy_ok if side == "BUY" else sell_ok if side == "SELL" else (buy_ok or sell_ok)
+
+        if session == "PREMARKET":
+            buy_ok = kst_hm >= "1715"
+            sell_ok = kst_hm <= "1700"
+            return buy_ok if side == "BUY" else sell_ok if side == "SELL" else (buy_ok or sell_ok)
+
+        return False
 
     return False
 
@@ -5592,16 +5615,6 @@ def execute_decision(
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-    # 9.25.4: 자동매매 ON이어도 정규장 이외에는 자동 주문 경로를 차단한다.
-    # OFF 상태는 아래 기존 관망 모드 처리로 보내 신호 관찰은 계속한다.
-    if not is_observation_mode() and not is_regular_auto_trade_session(mode):
-        log_event_keepalive(
-            "AUTO_TRADE_SESSION_BLOCK",
-            f"🛑 [AUTO] 자동매매 ON이지만 정규장 아님 → 자동주문 차단 | "
-            f"mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
-        )
-        return False
-
     trigger_signal = _ai_norm_direction(signal)
     if trigger_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
         trigger_signal = "NEUTRAL"
@@ -5610,6 +5623,25 @@ def execute_decision(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
     )
     entry_allowed = bool(initial_entry_allowed)
+
+    # 10.01.31: USA는 매수/매도 시간대를 분리한다.
+    # - 16:00~17:00 KST: 기존 포지션 매도만 허용
+    # - 17:00~17:15 KST: 자동주문 대기
+    # - 17:15 이후 PREMARKET: 신규 매수만 허용
+    # - REGULAR: 매수/매도 모두 허용
+    auto_buy_allowed = is_regular_auto_trade_session(mode, "BUY")
+    auto_sell_allowed = is_regular_auto_trade_session(mode, "SELL")
+    if not is_observation_mode() and not auto_buy_allowed and not auto_sell_allowed:
+        log_event_keepalive(
+            "AUTO_TRADE_SESSION_BLOCK",
+            f"🛑 [AUTO] 자동주문 시간대 아님 → 자동주문 차단 | "
+            f"mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
+        )
+        return False
+
+    # 매수 가능 시간이 아니면 신규진입만 보류한다.
+    if not auto_buy_allowed:
+        entry_allowed = False
 
     # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
     # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
@@ -6343,14 +6375,13 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         )
         return False
 
-    # 9.25.4: 주문 함수 최종 방어선.
-    # 자동매매 ON이어도 정규장 이외의 자동 주문은 절대 허용하지 않는다.
+    # 10.01.31: USA 자동주문은 매수/매도 시간대를 분리한다.
     # 수동 Telegram 주문(is_manual=True)과 장마감 강제청산은 기존 정책을 유지한다.
     if (
         not is_manual
         and not is_market_close
         and not is_observation_mode()
-        and not is_regular_auto_trade_session(mode)
+        and not is_regular_auto_trade_session(mode, side)
     ):
         log_to_file(
             f"🛑 [EXECUTE] 정규장 이외 자동주문 차단: {ticker} {side} "
@@ -14781,8 +14812,9 @@ def data_thread():
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
 
-            # 9.26.12: /auto on은 정규장에서만 자동주문을 허용한다.
-            # PREMARKET / DAY / AFTER에서는 주문하지 않고 방향전환 신호만 알린다.
+            # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
+            # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
+            # PREMARKET 매수는 KST 17:15 이후에만 허용한다.
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
@@ -14834,7 +14866,10 @@ def data_thread():
                     action_text = signal_action_text(new_signal, mode)
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
-                    elif not is_regular_auto_trade_session(mode):
+                    elif not is_regular_auto_trade_session(
+                        mode,
+                        "BUY" if new_signal == "BULLISH" else "SELL"
+                    ):
                         session_name = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper() if mode == "USA" else "KOR_NON_REGULAR"
                         exec_result_text = (
                             f"📢 신호만 알림 → {session_name} 세션은 자동주문 없음"
