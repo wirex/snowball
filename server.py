@@ -13838,7 +13838,9 @@ def handle_telegram_command(text, chat_id):
 
 
 
-# ====================def _execute_early_reversal_exit(mode: str, signal: str) -> str:
+# ====================
+
+def _execute_early_reversal_exit(mode: str, signal: str) -> str:
     """
     EARLY REVERSAL을 자동매매에서 '선행 매수'가 아니라 '기존 포지션 방어청산'으로 사용한다.
 
