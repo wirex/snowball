@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.18"
+VERSION = "10.01.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5994,7 +5994,8 @@ def preflight_trade(
         if not passed:
             blocks.append(item)
 
-    check("MODE", mode in ("KOR", "USA"), f"mode={mode}")    check("TICKER", bool(ticker), f"ticker={ticker}")
+    check("MODE", mode in ("KOR", "USA"), f"mode={mode}")
+    check("TICKER", bool(ticker), f"ticker={ticker}")
     check("SIDE", side in ("BUY", "SELL"), f"side={side}")
 
     try:
@@ -11989,7 +11990,8 @@ def _build_ai_semiconductor_breadth():
     rows = []
     w5 = w15 = wsum = 0.0
     for symbol, _name in SOXX_TOP10_COMPONENTS:
-        feat = _build_ai_intraday_features(symbol, symbol)        weight = float(SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.get(symbol, 0.0))
+        feat = _build_ai_intraday_features(symbol, symbol)
+        weight = float(SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.get(symbol, 0.0))
         if not feat.get("data_available") or weight <= 0:
             continue
         c5, c15 = feat.get("change_5m_pct"), feat.get("change_15m_pct")
