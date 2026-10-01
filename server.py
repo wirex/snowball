@@ -9781,12 +9781,23 @@ def send_premarket_bias(market, stage="OPEN"):
                 if not item:
                     core_lines.append(f"{label}=데이터없음")
                     continue
-                core_lines.append(
-                    f"{label} 장전 현재={float(item['price']):.2f} / "
-                    f"장전 변화={float(item['pct']):+.3f}%"
-                    if item.get("price") is not None
-                    else f"{label} 장전 현재=데이터없음"
-                )
+                if item.get("price") is not None:
+                    if symbol == "^VIX":
+                        core_lines.append(
+                            f"VIX 최근 지수값={float(item['price']):.2f} / "
+                            f"전일 기준 등락={float(item['pct']):+.3f}% "
+                            "(장전 실시간 변화 아님)"
+                        )
+                    else:
+                        core_lines.append(
+                            f"{label} 장전 현재={float(item['price']):.2f} / "
+                            f"장전 변화={float(item['pct']):+.3f}%"
+                        )
+                else:
+                    core_lines.append(
+                        "VIX 최근 지수값=데이터없음" if symbol == "^VIX"
+                        else f"{label} 장전 현재=데이터없음"
+                    )
 
             # ★ 9.23.10: 장전에도 SOXX 핵심 10종목만 현재가 + 장전 등락률로 표시
             core_lines.append("[SOXX 구성종목 | 장전 현재가 / 등락률]")
@@ -10085,7 +10096,7 @@ def send_premarket_bias(market, stage="OPEN"):
         last = history[-1].get("data", {})
 
         if str(market).upper() == "USA":
-            trend_labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "SOXL"]
+            trend_labels = ["NQ", "SOXX", "NVDA", "MU", "SOXL"]  # VIX 현물지수는 장전 연속관측 대상에서 제외
         else:
             trend_labels = ["K200F", "SOXX", "NVDA", "MU", "SKHY", "SOXL"]
 
