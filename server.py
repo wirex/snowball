@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.31"
+VERSION = "10.01.32"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1048,7 +1048,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     USA:
       - DAY BUY:  KST 10:00~15:59:59
       - DAY SELL: KST 10:00~16:59:59
-      - PREMARKET BUY: KST 17:15 이후
+      - PREMARKET BUY: KST 17:10 이후
       - PREMARKET SELL: KST 17:00까지만
       - REGULAR: BUY/SELL 모두 허용
       - AFTER/CLOSED: 자동매매 금지
@@ -1083,7 +1083,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
             return buy_ok if side == "BUY" else sell_ok if side == "SELL" else (buy_ok or sell_ok)
 
         if session == "PREMARKET":
-            buy_ok = kst_hm >= "1715"
+            buy_ok = kst_hm >= "1710"
             sell_ok = kst_hm <= "1700"
             return buy_ok if side == "BUY" else sell_ok if side == "SELL" else (buy_ok or sell_ok)
 
@@ -14814,7 +14814,7 @@ def data_thread():
 
             # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
             # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
-            # PREMARKET 매수는 KST 17:15 이후에만 허용한다.
+            # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
