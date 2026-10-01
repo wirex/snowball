@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.23"
+VERSION = "10.01.24"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15208,7 +15208,7 @@ def data_thread():
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
                     )
-                    send_telegram_message(signal_msg)
+                    # 10.01.24: BUY SIGNAL은 내부 로그/시트에만 기록하고 Telegram에서는 제거.
                     log_to_all(COL_DECI, signal_msg)
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
