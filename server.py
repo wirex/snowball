@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.33"
+VERSION = "10.02.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13676,12 +13676,30 @@ def handle_telegram_command(text, chat_id):
         # 가격 생략: execute_buy()가 현재가 + 최우선 ASK를 조회하고 최대 6회까지 보충 매수
         if len(parts) == 2:
             send_telegram_message(f"🛒 [{ticker}] {label} 시장가성 매수 시작 — 최우선 ASK 기준")
+            # 이전 주문 결과가 남아 있으면 이번 명령의 상태로 오인할 수 있으므로 초기화한다.
+            LIVE_CONFIG["LAST_ORDER_RESULT"] = None
             res = execute_buy(ticker, mode=mode, is_manual=True)
             if res:
                 MANUAL_PROTECTED_TICKERS.add(ticker)
-                send_telegram_message(f"✅ [{ticker}] {label} 수동 매수 완료")
+                send_telegram_message(f"✅ [{ticker}] {label} 수동 매수 체결 확인")
             else:
-                send_telegram_message(f"❌ [{ticker}] {label} 수동 매수 실패 또는 매수 가능 수량 없음")
+                order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                order_status = str(order_result.get("status") or "").upper()
+                order_no = str(order_result.get("order_no") or order_result.get("odno") or "-")
+                if order_status == "PENDING":
+                    send_telegram_message(
+                        f"🟡 [{ticker}] {label} 매수 주문 접수됨 — 체결 확인 대기\n"
+                        f"주문번호: {order_no}\n"
+                        "실패가 아닙니다. 체결 여부 확인 전 추가 주문은 중단했습니다."
+                    )
+                elif order_status in ("FILLED", "PARTIAL") and float(order_result.get("filled_qty", 0) or 0) > 0:
+                    MANUAL_PROTECTED_TICKERS.add(ticker)
+                    send_telegram_message(
+                        f"🟡 [{ticker}] {label} 일부 체결 확인: "
+                        f"{float(order_result.get('filled_qty', 0) or 0):g}주"
+                    )
+                else:
+                    send_telegram_message(f"❌ [{ticker}] {label} 매수 실패 또는 매수 가능 수량 없음")
             return
 
         # 가격 지정: 지정가 1회 주문
