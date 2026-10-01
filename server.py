@@ -8989,7 +8989,8 @@ def monitor_kor_futures_etf_divergence():
         and inv_10 <= -etf_confirm_min
     )
 
-    # 1차 괴리가 활성화되어 있을 때만 2차 승격을 허용한다.    if (
+    # 1차 괴리가 활성화되어 있을 때만 2차 승격을 허용한다.
+    if (
         risk_enabled
         and KOR_DIVERGENCE_ACTIVE
         and persisted
