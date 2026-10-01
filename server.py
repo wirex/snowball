@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.01.22"
+VERSION = "10.01.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15470,7 +15470,7 @@ def data_thread():
                         else "SOXS 매수 / SOXL 청산 타이밍"
                     )
                     timing_msg = (
-                        f"🔄 [매매 타이밍] {mode}\\n"
+                        f"🔄 [매매 타이밍] {mode}\n"
                         f"{prev_signal} → {signal_display}\\n"
                         f"🎯 {target_word}\\n"
                         f"{signal_price_text}"
