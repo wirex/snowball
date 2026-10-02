@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.02.06
+# Version: 10.02.07
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.06"
+VERSION = "10.02.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14626,6 +14626,9 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                     or reversal_context_score >= 3
                 )
             )
+        elif market_mode == "KOR":
+            # KOR 초기 반전은 ST 반대 방향에서도 별도 확정: 구조 4/5 + 컨텍스트 3/4.
+            early_confirm_ok = score >= 4 and reversal_context_score >= 3
         else:
             early_confirm_ok = (
                 score >= 4
@@ -15039,18 +15042,15 @@ def data_thread():
             early_signal,early_reason=_detect_early_reversal(
                 df_lev,mode,st_signal=st_signal,quant_signal=new_signal
             )
+            early_trade_signal = None
             if early_signal in ("EARLY_BULLISH","EARLY_BEARISH"):
                 early_direction=("BULLISH" if early_signal=="EARLY_BULLISH" else "BEARISH")
-                # 9.26.14: EARLY REVERSAL은 선행 후보/진단만 담당한다.
-                # 여기서 new_signal을 덮어쓰면 Supertrend의 완료봉 확인을
-                # 우회하여 동일 봉마다 SIGNAL/주문판단이 반복될 수 있다.
-                # 실제 방향은 Quant/Supertrend의 완료봉 확인 결과를 사용한다.
-                log_to_file(
-                    f"🕯️ [EARLY SIGNAL 후보] {mode} {early_signal} "
-                    f"→ Quant={new_signal} | 후보방향={early_direction} | "
-                    f"추가 완료봉 확인"
-                )
-                reason = f"{reason} | {early_reason} | EARLY 후보={early_direction} (확정 아님)"
+                if mode == "KOR":
+                    early_trade_signal = early_direction
+                    log_to_file(f"⚡ [KOR EARLY ENTRY CONFIRMED] {early_direction} | Quant/ST={new_signal} | {early_reason}")
+                else:
+                    log_to_file(f"🕯️ [EARLY SIGNAL 후보] {mode} {early_signal} → Quant={new_signal} | 후보방향={early_direction} | 추가 완료봉 확인")
+                reason = f"{reason} | {early_reason} | EARLY={early_direction}"
 
             # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
@@ -15121,15 +15121,10 @@ def data_thread():
                 # 10.02.06: KOR 실거래 역방향 비교 테스트.
                 # Quant 원신호/상태와 USA 방향은 유지하고, KOR 주문 방향만 반전한다.
                 # execute_decision 내부의 기존 보유종목 청산·리스크 관리 경로는 그대로 사용.
-                execution_signal = (
-                    "BEARISH" if new_signal == "BULLISH" else "BULLISH"
-                ) if mode == "KOR" else new_signal
-                if mode == "KOR":
-                    log_to_file(
-                        f"🔁 [KOR LIVE REVERSE TEST] Quant={new_signal} "
-                        f"→ 실거래 방향={execution_signal} | "
-                        f"주문매핑={'KOR_INV' if execution_signal == 'BEARISH' else 'KOR_LEV'}"
-                    )
+                # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
+                execution_signal = (early_trade_signal if mode == "KOR" and early_trade_signal in ("BULLISH", "BEARISH") else new_signal)
+                if mode == "KOR" and execution_signal != new_signal:
+                    log_to_file(f"⚡ [KOR EARLY ENTRY] Quant/ST={new_signal} → 진입 방향={execution_signal}")
                 exec_ok = execute_decision(
                     execution_signal,
                     df=df_lev,
