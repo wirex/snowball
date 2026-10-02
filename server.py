@@ -14969,7 +14969,7 @@ def data_thread():
                     target_ticker = (
                         USA_LEV if mode == "USA" and new_signal == "BULLISH" else
                         USA_INV if mode == "USA" and new_signal == "BEARISH" else
-                        KOR_LEV if mode == "KOR" and execution_signal == "BULLISH" else
+                        KOR_LEV if mode == "KOR" and new_signal == "BULLISH" else
                         KOR_INV
                     )
                     direction_text = "BULLISH → 매수 판단" if new_signal == "BULLISH" else "BEARISH → 인버스 매수 판단"
@@ -15275,7 +15275,7 @@ def data_thread():
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
                     target_word = (
                         "레버리지 매수 타이밍"
-                        if mode == "KOR" and new_signal == "BULLISH"
+                        if mode == "KOR" and execution_signal == "BULLISH"
                         else "인버스 매수 / 레버리지 청산 타이밍"
                         if mode == "KOR" and execution_signal == "BEARISH"
                         else "SOXL 매수 타이밍"
