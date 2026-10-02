@@ -15546,6 +15546,7 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         elif not same_st and market_mode == "KOR":
             # KOR은 ST가 아직 반대여도 조기 반전 후보를 다음 완료봉까지 유지한다.
             # 확정 조건(score/context/확인봉)은 위에서 별도로 검사한다.
+            pass
         return None,""
     except Exception as e:
         log_to_file(f"⚠️ [EARLY REVERSAL] 감지 오류: {type(e).__name__}: {e}")
