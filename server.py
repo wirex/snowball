@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.09"
+VERSION = "10.02.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5189,6 +5189,8 @@ def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
 
 
 def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
+    # 이 함수는 KOR 전용이므로 legacy 코드가 참조하는 시장 모드를 명시한다.
+    market_mode = "KOR"
     # 아래부터는 KOR Supertrend 전용 처리
     if df is None or len(df) < 2:
         LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
