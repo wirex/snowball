@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.02.04
+# Version: 10.02.05
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.04"
+VERSION = "10.02.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15001,6 +15001,22 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
+            # 10.02.05: KOR 역방향 가상 비교만 기록. 실제 주문은 기존 방향 유지.
+            if mode == "KOR" and real_flip and new_signal in ("BULLISH", "BEARISH"):
+                shadow_signal = "BEARISH" if new_signal == "BULLISH" else "BULLISH"
+                normal_ticker = KOR_LEV if new_signal == "BULLISH" else KOR_INV
+                shadow_ticker = KOR_LEV if shadow_signal == "BULLISH" else KOR_INV
+                try:
+                    normal_px = fetch_current_price(normal_ticker, mode="KOR")
+                    shadow_px = fetch_current_price(shadow_ticker, mode="KOR")
+                    log_to_file(
+                        f"🧪 [KOR SHADOW] raw={new_signal} 기존={normal_ticker}@{float(normal_px):.2f} "
+                        f"역방향가정={shadow_signal} {shadow_ticker}@{float(shadow_px):.2f} | 주문 없음"
+                    )
+                except Exception as e:
+                    log_to_file(f"🧪 [KOR SHADOW] raw={new_signal} 기존={normal_ticker} "
+                                f"역방향가정={shadow_signal} {shadow_ticker} | 가격조회 실패: {e} | 주문 없음")
+
 
 
             # ==========================================================
