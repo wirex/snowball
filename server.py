@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.12"
+VERSION = "10.02.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15480,8 +15480,10 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 )
             )
         elif market_mode == "KOR":
-            # KOR 초기 반전은 ST 반대 방향에서도 별도 확정: 구조 4/5 + 컨텍스트 3/4.
-            early_confirm_ok = score >= 4 and reversal_context_score >= 3
+            # 10.02.13: 국장은 유동성과 슬리피지 특성을 고려해 조기 반전 확인을 완화한다.
+            # 구조점수 4/5 이상 + 독립 컨텍스트 2/4 이상 + 서로 다른 완료봉 2회 확인.
+            # USA 조건은 변경하지 않는다.
+            early_confirm_ok = score >= 4 and reversal_context_score >= 2
         else:
             early_confirm_ok = (
                 score >= 4
@@ -15504,9 +15506,12 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
                 f"→ 완료봉 {effective_early_reversal_confirm_count}회 확인"
             )
 
-        if not same_st:
+        if not same_st and market_mode != "KOR":
             log_to_file(f"🧹 [EARLY REVERSAL 후보 해제] {market_mode} {signal} | ST={st_signal} 반대")
             state.update({"signal":None,"bar_key":None,"count":0})
+        elif not same_st and market_mode == "KOR":
+            # KOR은 ST가 아직 반대여도 조기 반전 후보를 다음 완료봉까지 유지한다.
+            # 확정 조건(score/context/확인봉)은 위에서 별도로 검사한다.
         return None,""
     except Exception as e:
         log_to_file(f"⚠️ [EARLY REVERSAL] 감지 오류: {type(e).__name__}: {e}")
