@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.11"
+VERSION = "10.02.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5171,6 +5171,174 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
     return _calculate_simple_supertrend_signal(df, "USA")
+
+
+def _calculate_kor_market_structure(df):
+    """
+    9.26.7: KOR 시장구조(LH/LL, HH/HL) 판정.
+
+    실제 Swing Point를 확정한 뒤 연속된 두 Swing Point를 직접 비교한다.
+      - Swing High 1 -> Swing High 2가 낮아지면 LH (Lower High)
+      - Swing Low 1  -> Swing Low 2가 낮아지면 LL (Lower Low)
+      - Swing High 2가 높아지면 HH (Higher High)
+      - Swing Low 2가 높아지면 HL (Higher Low)
+
+    기존 3봉 구간의 단순 max/min 비교가 아니라,
+    swing_bars 만큼 좌우 봉을 확인하여 실제 봉우리/골짜기를 확정한다.
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("KOR_STRUCTURE_FILTER_ENABLED", True)):
+            return {
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0, "reason": "OFF"
+            }
+
+        work = drop_forming_bar(df.copy()) if df is not None else None
+        if work is None or work.empty:
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
+                    "bear_score": 0, "reason": "DATA"}
+
+        close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+        high_col = next((c for c in ("stck_hgpr", "high") if c in work.columns), None)
+        low_col = next((c for c in ("stck_lwpr", "low") if c in work.columns), None)
+        if not close_col:
+            return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
+                    "bear_score": 0, "reason": "PRICE"}
+
+        close = pd.to_numeric(work[close_col], errors="coerce")
+        high = pd.to_numeric(work[high_col], errors="coerce") if high_col else close
+        low = pd.to_numeric(work[low_col], errors="coerce") if low_col else close
+        valid = pd.DataFrame({
+            "close": close,
+            "high": high,
+            "low": low,
+        }).dropna()
+
+        lookback = max(12, int(LIVE_CONFIG.get("KOR_STRUCTURE_LOOKBACK", 20) or 20))
+        swing_bars = max(2, int(LIVE_CONFIG.get("KOR_STRUCTURE_SWING_BARS", 3) or 3))
+        min_swing_pct = abs(float(
+            LIVE_CONFIG.get("KOR_STRUCTURE_MIN_SWING_PCT", 0.10) or 0.10
+        ))
+        if len(valid) < max(lookback, swing_bars * 2 + 3):
+            return {
+                "direction": "NEUTRAL", "score": 0,
+                "bull_score": 0, "bear_score": 0,
+                "reason": f"DATA<{max(lookback, swing_bars * 2 + 3)}"
+            }
+
+        s = valid.tail(lookback).reset_index(drop=True)
+
+        # 마지막 swing_bars 봉은 아직 오른쪽 봉이 부족할 수 있으므로
+        # Swing Point 확정 대상에서 제외한다.
+        last_confirmable = len(s) - swing_bars - 1
+
+        swing_highs = []
+        swing_lows = []
+
+        for i in range(swing_bars, last_confirmable + 1):
+            h = float(s["high"].iloc[i])
+            l = float(s["low"].iloc[i])
+
+            left_high = s["high"].iloc[i - swing_bars:i]
+            right_high = s["high"].iloc[i + 1:i + swing_bars + 1]
+            left_low = s["low"].iloc[i - swing_bars:i]
+            right_low = s["low"].iloc[i + 1:i + swing_bars + 1]
+
+            if len(left_high) == swing_bars and len(right_high) == swing_bars:
+                if h >= float(left_high.max()) and h >= float(right_high.max()):
+                    swing_highs.append((i, h))
+
+            if len(left_low) == swing_bars and len(right_low) == swing_bars:
+                if l <= float(left_low.min()) and l <= float(right_low.min()):
+                    swing_lows.append((i, l))
+
+        # 연속된 두 Swing High / Swing Low만 비교한다.
+        high_1 = high_2 = None
+        low_1 = low_2 = None
+        high_pair_idx = None
+        low_pair_idx = None
+
+        if len(swing_highs) >= 2:
+            high_pair_idx = (swing_highs[-2][0], swing_highs[-1][0])
+            high_1 = float(swing_highs[-2][1])
+            high_2 = float(swing_highs[-1][1])
+
+        if len(swing_lows) >= 2:
+            low_pair_idx = (swing_lows[-2][0], swing_lows[-1][0])
+            low_1 = float(swing_lows[-2][1])
+            low_2 = float(swing_lows[-1][1])
+
+        lower_high = (
+            high_1 is not None and high_1 > 0 and high_2 <= high_1 * (1.0 - min_swing_pct / 100.0)
+        )
+        higher_high = (
+            high_1 is not None and high_1 > 0 and high_2 >= high_1 * (1.0 + min_swing_pct / 100.0)
+        )
+        lower_low = (
+            low_1 is not None and low_1 > 0 and low_2 <= low_1 * (1.0 - min_swing_pct / 100.0)
+        )
+        higher_low = (
+            low_1 is not None and low_1 > 0 and low_2 >= low_1 * (1.0 + min_swing_pct / 100.0)
+        )
+
+        # 9.26.7 구조 판정 규칙
+        #   HH + HL = 상승 구조
+        #   LH + LL = 하락 구조
+        #   HH + LL = 확장형 충돌 → 방향 확정 대기
+        #   LH + HL = 구조 혼조 → 방향 확정 대기
+        expanding_conflict = bool(higher_high and lower_low)
+        contracting_conflict = bool(lower_high and higher_low)
+
+        if higher_high and higher_low:
+            direction = "BULLISH"
+        elif lower_high and lower_low:
+            direction = "BEARISH"
+        else:
+            direction = "NEUTRAL"
+
+        bull_score = int(higher_high) + int(higher_low)
+        bear_score = int(lower_high) + int(lower_low)
+        score = max(bull_score, bear_score)
+
+        def _fmt_pair(v1, v2):
+            if v1 is None or v2 is None:
+                return "NA"
+            return f"{v1:.2f}->{v2:.2f}"
+
+        return {
+            "direction": direction,
+            "score": score,
+            "bull_score": bull_score,
+            "bear_score": bear_score,
+            "higher_high": higher_high,
+            "higher_low": higher_low,
+            "lower_high": lower_high,
+            "lower_low": lower_low,
+            "expanding_conflict": expanding_conflict,
+            "contracting_conflict": contracting_conflict,
+            "recent_high": high_2,
+            "prior_high": high_1,
+            "recent_low": low_2,
+            "prior_low": low_1,
+            "swing_high_pair": high_pair_idx,
+            "swing_low_pair": low_pair_idx,
+            "reason": (
+                f"{direction} {score}/2 | "
+                f"HH={'Y' if higher_high else 'N'} HL={'Y' if higher_low else 'N'} "
+                f"LH={'Y' if lower_high else 'N'} LL={'Y' if lower_low else 'N'} | "
+                f"H={_fmt_pair(high_1, high_2)} L={_fmt_pair(low_1, low_2)} | "
+                "실제 Swing Point 기준"
+            ),
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR STRUCTURE] 계산 오류: {type(e).__name__}: {e}")
+        return {
+            "direction": "NEUTRAL",
+            "score": 0,
+            "bull_score": 0,
+            "bear_score": 0,
+            "reason": f"ERROR:{type(e).__name__}",
+        }
 
 
 def _calculate_kor_sideways_filter(df, st_line=None):
