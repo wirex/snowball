@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.13"
+VERSION = "10.02.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5914,12 +5914,45 @@ def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
     # 설정값을 2로 두어 13:10~13:12 같은 급락을 잡되 1봉 오판은 방지한다.
     if early_bearish:
         base_required_count = max(2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2))
+    # 10.02.14: 실제 Legacy KOR 경로에도 강한 전환 1봉 확정을 적용한다.
+    # 상위 횡보/구조/추세보호/AUTO-SR 필터를 통과한 raw_signal에만 적용한다.
+    kor_strong_flip = False
+    kor_strong_flip_score = 0
+    kor_strong_flip_detail = ""
+    if (
+        market_mode == "KOR"
+        and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True))
+        and prev_signal in ("BULLISH", "BEARISH")
+        and raw_signal in ("BULLISH", "BEARISH")
+        and raw_signal != prev_signal
+    ):
+        change_3bar = 0.0
+        if len(closes) >= 4:
+            c_3bar = float(closes.iloc[-4])
+            change_3bar = ((c_now - c_3bar) / c_3bar) * 100.0 if c_3bar else 0.0
+        st_gap_pct = ((c_now - st_val) / c_now) * 100.0 if c_now else 0.0
+        direction_sign = 1.0 if raw_signal == "BULLISH" else -1.0
+        aligned_1m = direction_sign * change_1m >= float(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15)
+        aligned_3m = direction_sign * change_3bar >= float(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25)
+        aligned_st = direction_sign * st_gap_pct >= float(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15)
+        kor_strong_flip_score = int(aligned_1m) + int(aligned_3m) + int(aligned_st)
+        kor_strong_flip = kor_strong_flip_score >= int(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_SCORE", 2) or 2)
+        kor_strong_flip_detail = f"1M={change_1m:+.3f}%({'Y' if aligned_1m else 'N'}) 3M={change_3bar:+.3f}%({'Y' if aligned_3m else 'N'}) STgap={st_gap_pct:+.3f}%({'Y' if aligned_st else 'N'})"
+
     pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
     pending_count = int(LIVE_CONFIG.get("PENDING_COUNT", 0))
     pending_bar = LIVE_CONFIG.get("PENDING_BAR_KEY")
 
-    if raw_signal == prev_signal:
+    if kor_strong_flip:
+        final_signal = raw_signal
         LIVE_CONFIG["PENDING_SIGNAL"] = None
+        LIVE_CONFIG["PENDING_COUNT"] = 0
+        LIVE_CONFIG["PENDING_BAR_KEY"] = None
+        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_signal
+        LIVE_CONFIG["ST_FLIP_TS"] = time.time()
+        final_reason = f"⚡ [KOR ST 강한 전환] {prev_signal} → {raw_signal} | 완료봉 1개 즉시 확정 | score={kor_strong_flip_score}/3 | {kor_strong_flip_detail} | {raw_reason}"
+        logger.info(f"✅ [SIGNAL CONFIRMED] KOR {prev_signal} → {raw_signal} (강한 전환 1봉 확정) | 가격={c_now:.2f} ST={st_val:.2f} | score={kor_strong_flip_score}/3 | {kor_strong_flip_detail}")
+    elif raw_signal == prev_signal:        LIVE_CONFIG["PENDING_SIGNAL"] = None
         LIVE_CONFIG["PENDING_COUNT"] = 0
         LIVE_CONFIG["PENDING_BAR_KEY"] = None
         final_signal = prev_signal
