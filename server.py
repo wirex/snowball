@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.08"
+VERSION = "10.02.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5171,6 +5171,21 @@ def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
     return _calculate_simple_supertrend_signal(df, "USA")
+
+
+def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
+    """Wilder-style RSI. Backtest와 동일하게 EWM(alpha=1/period) 사용."""
+    period = max(1, int(period or 2))
+    delta = pd.to_numeric(series, errors="coerce").diff()
+    gain = delta.clip(lower=0.0)
+    loss = -delta.clip(upper=0.0)
+    avg_gain = gain.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    avg_loss = loss.ewm(alpha=1.0 / period, adjust=False, min_periods=period).mean()
+    rs = avg_gain / avg_loss.replace(0.0, np.nan)
+    rsi = 100.0 - (100.0 / (1.0 + rs))
+    rsi = rsi.where(avg_loss != 0.0, 100.0)
+    rsi = rsi.where(~((avg_gain == 0.0) & (avg_loss == 0.0)), 50.0)
+    return rsi
 
 
 def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
