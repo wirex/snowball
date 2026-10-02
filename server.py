@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.02.05
+# Version: 10.02.06
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.05"
+VERSION = "10.02.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14969,7 +14969,7 @@ def data_thread():
                     target_ticker = (
                         USA_LEV if mode == "USA" and new_signal == "BULLISH" else
                         USA_INV if mode == "USA" and new_signal == "BEARISH" else
-                        KOR_LEV if mode == "KOR" and new_signal == "BULLISH" else
+                        KOR_LEV if mode == "KOR" and execution_signal == "BULLISH" else
                         KOR_INV
                     )
                     direction_text = "BULLISH → 매수 판단" if new_signal == "BULLISH" else "BEARISH → 인버스 매수 판단"
@@ -15001,7 +15001,7 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
-            # 10.02.05: KOR 역방향 가상 비교만 기록. 실제 주문은 기존 방향 유지.
+            # 10.02.05: KOR 역방향 가상 비교 로그.
             if mode == "KOR" and real_flip and new_signal in ("BULLISH", "BEARISH"):
                 shadow_signal = "BEARISH" if new_signal == "BULLISH" else "BULLISH"
                 normal_ticker = KOR_LEV if new_signal == "BULLISH" else KOR_INV
@@ -15118,20 +15118,32 @@ def data_thread():
                 # 이렇게 해야 SOXS → SOXL 전환에서 "거래량 부족" 때문에 기존 SOXS가
                 # 청산되지 않는 문제가 생기지 않는다.
                 # 9.22.52: 동일 신호라고 해서 execute_decision() 자체를 60초간 막지 않는다.
+                # 10.02.06: KOR 실거래 역방향 비교 테스트.
+                # Quant 원신호/상태와 USA 방향은 유지하고, KOR 주문 방향만 반전한다.
+                # execute_decision 내부의 기존 보유종목 청산·리스크 관리 경로는 그대로 사용.
+                execution_signal = (
+                    "BEARISH" if new_signal == "BULLISH" else "BULLISH"
+                ) if mode == "KOR" else new_signal
+                if mode == "KOR":
+                    log_to_file(
+                        f"🔁 [KOR LIVE REVERSE TEST] Quant={new_signal} "
+                        f"→ 실거래 방향={execution_signal} | "
+                        f"주문매핑={'KOR_INV' if execution_signal == 'BEARISH' else 'KOR_LEV'}"
+                    )
                 exec_ok = execute_decision(
-                    new_signal,
+                    execution_signal,
                     df=df_lev,
                     quant_result=quant_result,
-                    initial_entry_signal=new_signal,
+                    initial_entry_signal=execution_signal,
                     initial_entry_allowed=(
                         bool(volume_gate.get("allowed", True))
-                        if new_signal == "BULLISH"
+                        if execution_signal == "BULLISH"
                         else True
                     ),
                 )
 
                 if real_flip or not exec_ok:
-                    action_text = signal_action_text(new_signal, mode)
+                    action_text = signal_action_text(execution_signal, mode)
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
                     elif not is_regular_auto_trade_session(
@@ -15173,7 +15185,7 @@ def data_thread():
                             signal_price_text = "💵 SOXL=조회실패 | SOXS=조회실패"
                     else:
                         # KOR은 기존처럼 실제 매매 대상 ETF 1개만 표시한다.
-                        signal_etf_price, signal_etf = get_signal_etf_price(new_signal, market=mode)
+                        signal_etf_price, signal_etf = get_signal_etf_price(execution_signal, market=mode)
                         signal_price_text = (
                             f"💵 {signal_etf}=" + f"{signal_etf_price:.2f}"
                             if signal_etf_price is not None
@@ -15265,7 +15277,7 @@ def data_thread():
                         "레버리지 매수 타이밍"
                         if mode == "KOR" and new_signal == "BULLISH"
                         else "인버스 매수 / 레버리지 청산 타이밍"
-                        if mode == "KOR" and new_signal == "BEARISH"
+                        if mode == "KOR" and execution_signal == "BEARISH"
                         else "SOXL 매수 타이밍"
                         if mode == "USA" and new_signal == "BULLISH"
                         else "SOXS 매수 / SOXL 청산 타이밍"
