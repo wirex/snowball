@@ -5952,7 +5952,8 @@ def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
         LIVE_CONFIG["ST_FLIP_TS"] = time.time()
         final_reason = f"⚡ [KOR ST 강한 전환] {prev_signal} → {raw_signal} | 완료봉 1개 즉시 확정 | score={kor_strong_flip_score}/3 | {kor_strong_flip_detail} | {raw_reason}"
         logger.info(f"✅ [SIGNAL CONFIRMED] KOR {prev_signal} → {raw_signal} (강한 전환 1봉 확정) | 가격={c_now:.2f} ST={st_val:.2f} | score={kor_strong_flip_score}/3 | {kor_strong_flip_detail}")
-    elif raw_signal == prev_signal:        LIVE_CONFIG["PENDING_SIGNAL"] = None
+    elif raw_signal == prev_signal:
+        LIVE_CONFIG["PENDING_SIGNAL"] = None
         LIVE_CONFIG["PENDING_COUNT"] = 0
         LIVE_CONFIG["PENDING_BAR_KEY"] = None
         final_signal = prev_signal
