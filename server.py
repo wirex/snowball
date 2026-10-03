@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.09"
+VERSION = "10.03.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -305,7 +305,7 @@ LIVE_CONFIG = {
     "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA": 0.10,
     "PRICE_PATTERN_CONFIRM_RISE_BARS": 3,
     "PRICE_PATTERN_CONFIRM_DRAIN_BARS": 3,
-    "PRICE_PATTERN_STATE": {
+    # 10.03.10: 4봉은 연속 확인 시 최초 방향만 확정하고, 반대 4봉은 즉시 전환하지 않는다.\n    "PRICE_PATTERN_BIAS_CONFIRM_BARS": 2,\n    "PRICE_PATTERN_STATE": {
         "KOR": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
         "USA": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
     },
@@ -1983,7 +1983,7 @@ def reset_engine_session(mode: str, reason: str):
 
     # 10.03.07: 가격패턴 후보도 새 세션에서 초기화
     pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
-    pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None}
+    pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None,"direction":"NEUTRAL","bias_direction":None,"bias_count":0,"rapid_direction":None,"rapid_count":0,"rapid_candidate":None}
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
 
     # USA Supertrend 후보도 새 세션에서 초기화
@@ -2084,7 +2084,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         f"🔄 /reset {mode.lower()} 완료\n\n"
         f"• {mode} 신호 방향: NEUTRAL\n"
         f"• {mode} 대기 신호: 초기화\n"
-        f"• {mode} Supertrend 후보: 초기화\n"
+        f"• {mode} 가격패턴 후보: 초기화\n"
         f"• {mode} 보호/타이밍 상태: 초기화\n"
         "• 현재 시장의 메모리 상태: 유지\n"
         "• 당일 리스크 상태: 기존 값 유지"
@@ -5015,122 +5015,323 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
 
 
 def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
-    """10.03.07 가격패턴 CORE: 4봉 추세 + 1분 급변 + 10분 극값/5분 확인."""
+    """
+    10.03.10 PRICE PATTERN CORE.
+
+    방향 전환을 매 봉마다 허용하지 않고 상태(state) 기반으로 제어한다.
+      1) 4봉 패턴은 '기본 방향 후보'로만 사용한다.
+         - 같은 방향이 연속 BIAS_CONFIRM_COUNT회 확인될 때 최초 방향을 확정한다.
+         - 현재 방향과 반대인 4봉 패턴은 즉시 전환시키지 않는다.
+      2) 1분 급변은 조기 후보/문맥 데이터로만 기록한다.
+         - 단독으로 신규 방향 전환을 발생시키지 않는다.
+      3) 10분 극값 → 5분 관찰 → 3봉 연속 반등/반락은 실제 방향 전환 트리거다.
+         - 새로운 저점/고점이 나오면 극값과 관찰시간을 즉시 다시 시작한다.
+
+    모든 방향 계산은 완료된 봉만 사용한다.
+    Supertrend / RSI / 구조 / 거래량 등 보조 방향필터는 이 함수에서 사용하지 않는다.
+    """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
-    if mode not in ("KOR","USA"): mode="KOR"
+    if mode not in ("KOR","USA"):
+        mode="KOR"
+
     work=drop_forming_bar(df.copy()) if df is not None else None
     if work is None or work.empty:
-        return {"MARKET_STATE":"PRICE_PATTERN","TREND_DIRECTION":"NEUTRAL","ENGINE":"PRICE_PATTERN","REASON":f"⚠️ {mode} 가격패턴 데이터 부족"}
+        return {
+            "MARKET_STATE":"PRICE_PATTERN",
+            "TREND_DIRECTION":"NEUTRAL",
+            "ENGINE":"PRICE_PATTERN",
+            "REASON":f"⚠️ {mode} 가격패턴 데이터 부족",
+        }
+
     price_col=next((x for x in ("stck_prpr","close") if x in work.columns),None)
     if not price_col:
-        return {"MARKET_STATE":"PRICE_PATTERN","TREND_DIRECTION":"NEUTRAL","ENGINE":"PRICE_PATTERN","REASON":f"⚠️ {mode} 가격패턴 종가 없음"}
+        return {
+            "MARKET_STATE":"PRICE_PATTERN",
+            "TREND_DIRECTION":"NEUTRAL",
+            "ENGINE":"PRICE_PATTERN",
+            "REASON":f"⚠️ {mode} 가격패턴 종가 없음",
+        }
+
     closes=pd.to_numeric(work[price_col],errors="coerce").dropna().reset_index(drop=True)
     lookback=max(10,int(LIVE_CONFIG.get("PRICE_PATTERN_EXTREME_LOOKBACK_BARS",10) or 10))
-    if len(closes)<max(lookback,4):
+    min_bars=max(lookback,4)
+    if len(closes)<min_bars:
         state=str(LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
-        if state not in ("BULLISH","BEARISH","NEUTRAL"): state="NEUTRAL"
-        return {"MARKET_STATE":"PRICE_PATTERN","TREND_DIRECTION":state,"ENGINE":"PRICE_PATTERN","REASON":f"⚠️ {mode} 완료봉 부족 ({len(closes)}/{max(lookback,4)})"}
+        if state not in ("BULLISH","BEARISH","NEUTRAL"):
+            state="NEUTRAL"
+        return {
+            "MARKET_STATE":"PRICE_PATTERN",
+            "TREND_DIRECTION":state,
+            "ENGINE":"PRICE_PATTERN",
+            "REASON":f"⚠️ {mode} 완료봉 부족 ({len(closes)}/{min_bars})",
+        }
 
     c1,c2,c3,c4=[float(closes.iloc[-i]) for i in (1,2,3,4)]
     change_1m=((c1-c2)/c2)*100.0 if c2 else 0.0
+
+    # ----------------------------------------------------------
+    # ① 4봉 기본 방향: 연속 확인이 있을 때만 최초 방향 확정
+    # ----------------------------------------------------------
     four_bull=bool(c4<c3 and c2<c1 and c4<c1)
     four_bear=bool(c4>c3 and c2>c1 and c4>c1)
+    four_signal = "BULLISH" if four_bull else ("BEARISH" if four_bear else None)
+    bias_confirm_bars=max(
+        1,
+        int(LIVE_CONFIG.get("PRICE_PATTERN_BIAS_CONFIRM_BARS",2) or 2),
+    )
 
-    rapid_key="PRICE_PATTERN_RAPID_MOVE_PCT_KOR" if mode=="KOR" else "PRICE_PATTERN_RAPID_MOVE_PCT_USA"
-    rapid_threshold=abs(float(LIVE_CONFIG.get(rapid_key,0.30 if mode=="KOR" else 0.60) or (0.30 if mode=="KOR" else 0.60)))
-    rapid_signal="BULLISH" if change_1m>=rapid_threshold else ("BEARISH" if change_1m<=-rapid_threshold else None)
+    # ----------------------------------------------------------
+    # ② 1분 급변: 방향 전환이 아니라 '조기 후보/문맥'으로만 기록
+    # ----------------------------------------------------------
+    rapid_key=(
+        "PRICE_PATTERN_RAPID_MOVE_PCT_KOR"
+        if mode=="KOR"
+        else "PRICE_PATTERN_RAPID_MOVE_PCT_USA"
+    )
+    rapid_threshold=abs(float(
+        LIVE_CONFIG.get(
+            rapid_key,
+            0.30 if mode=="KOR" else 0.60,
+        ) or (0.30 if mode=="KOR" else 0.60)
+    ))
+    rapid_signal=(
+        "BULLISH"
+        if change_1m>=rapid_threshold
+        else ("BEARISH" if change_1m<=-rapid_threshold else None)
+    )
 
-    rev_key="PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR" if mode=="KOR" else "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA"
-    reversal_min=abs(float(LIVE_CONFIG.get(rev_key,0.05 if mode=="KOR" else 0.10) or (0.05 if mode=="KOR" else 0.10)))
-    rise_bars=max(2,int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_RISE_BARS",3) or 3))
-    drain_bars=max(2,int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_DRAIN_BARS",3) or 3))
-    confirm_step=max(1,int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_STEP_BARS",5) or 5))
+    # ----------------------------------------------------------
+    # ③ 10분 극값 → 5분 관찰 → 3봉 반전 확인
+    # ----------------------------------------------------------
+    rev_key=(
+        "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR"
+        if mode=="KOR"
+        else "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA"
+    )
+    reversal_min=abs(float(
+        LIVE_CONFIG.get(
+            rev_key,
+            0.05 if mode=="KOR" else 0.10,
+        ) or (0.05 if mode=="KOR" else 0.10)
+    ))
+    rise_bars=max(
+        2,
+        int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_RISE_BARS",3) or 3),
+    )
+    drain_bars=max(
+        2,
+        int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_DRAIN_BARS",3) or 3),
+    )
+    confirm_step=max(
+        1,
+        int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_STEP_BARS",5) or 5),
+    )
 
     states=LIVE_CONFIG.setdefault("_PRICE_PATTERN_STATE",{})
-    state=states.setdefault(mode,{"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None})
+    default_state={
+        "candidate":None,
+        "extreme_price":None,
+        "candidate_bar":None,
+        "watch_bars":0,
+        "last_bar_key":None,
+        "direction":"NEUTRAL",
+        "bias_direction":None,
+        "bias_count":0,
+        "rapid_direction":None,
+        "rapid_count":0,
+        "rapid_candidate":None,
+    }
+    state=states.setdefault(mode,dict(default_state))
+    for _k,_v in default_state.items():
+        state.setdefault(_k,_v)
+
+    # 완료봉 식별
     bar_key=None
     for col in ("stck_cntg_hour","minute_key","datetime","timestamp"):
         if col in work.columns:
             val=work[col].iloc[-1]
             if val is not None and not pd.isna(val):
-                bar_key=str(val); break
+                bar_key=str(val)
+                break
     bar_key=bar_key or str(len(work))
     new_bar=state.get("last_bar_key")!=bar_key
 
     reversal_signal=None
     reversal_detail=""
+
     if new_bar:
         state["last_bar_key"]=bar_key
+
+        # 4봉 BIAS 연속 확인
+        if four_signal:
+            if state.get("bias_direction")==four_signal:
+                state["bias_count"]=int(state.get("bias_count",0) or 0)+1
+            else:
+                state["bias_direction"]=four_signal
+                state["bias_count"]=1
+        elif state.get("bias_count",0):
+            # 방향 자체를 중립으로 만들지는 않되, 연속 확인은 끊는다.
+            state["bias_count"]=0
+            state["bias_direction"]=None
+
+        # 급변도 연속 횟수만 기록하고 실제 전환에는 사용하지 않는다.
+        if rapid_signal:
+            if state.get("rapid_direction")==rapid_signal:
+                state["rapid_count"]=int(state.get("rapid_count",0) or 0)+1
+            else:
+                state["rapid_direction"]=rapid_signal
+                state["rapid_count"]=1
+        else:
+            state["rapid_direction"]=None
+            state["rapid_count"]=0
+
+        # 10분 극값 후보
         candidate=str(state.get("candidate") or "").upper()
         extreme=state.get("extreme_price")
-
         recent=closes.tail(lookback)
         recent_low=float(recent.min())
         recent_high=float(recent.max())
 
         if c1<=recent_low:
             if candidate=="BOTTOM" and extreme is not None and c1<float(extreme):
-                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+                state.update({
+                    "extreme_price":c1,
+                    "candidate_bar":bar_key,
+                    "watch_bars":0,
+                })
             elif candidate!="BOTTOM":
-                state.update({"candidate":"BOTTOM","extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+                state.update({
+                    "candidate":"BOTTOM",
+                    "extreme_price":c1,
+                    "candidate_bar":bar_key,
+                    "watch_bars":0,
+                })
         elif c1>=recent_high:
             if candidate=="TOP" and extreme is not None and c1>float(extreme):
-                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+                state.update({
+                    "extreme_price":c1,
+                    "candidate_bar":bar_key,
+                    "watch_bars":0,
+                })
             elif candidate!="TOP":
-                state.update({"candidate":"TOP","extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+                state.update({
+                    "candidate":"TOP",
+                    "extreme_price":c1,
+                    "candidate_bar":bar_key,
+                    "watch_bars":0,
+                })
 
         candidate=str(state.get("candidate") or "").upper()
         extreme=state.get("extreme_price")
+
         if candidate in ("BOTTOM","TOP") and state.get("candidate_bar")!=bar_key:
             state["watch_bars"]=int(state.get("watch_bars",0) or 0)+1
+
         watch=int(state.get("watch_bars",0) or 0)
 
         if candidate=="BOTTOM" and extreme is not None:
             if c1<float(extreme):
-                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+                state.update({
+                    "extreme_price":c1,
+                    "candidate_bar":bar_key,
+                    "watch_bars":0,
+                })
             elif watch>=confirm_step and len(closes)>=rise_bars+1:
                 rr=closes.tail(rise_bars)
-                rising=all(float(rr.iloc[i])<float(rr.iloc[i+1]) for i in range(len(rr)-1))
+                rising=all(
+                    float(rr.iloc[i])<float(rr.iloc[i+1])
+                    for i in range(len(rr)-1)
+                )
                 rebound=((c1-float(extreme))/float(extreme))*100.0 if float(extreme) else 0.0
                 if rising and rebound>=reversal_min:
                     reversal_signal="BULLISH"
-                    reversal_detail=f"10분 최저={float(extreme):.2f} | 관찰={watch}분 | 반등={rebound:+.3f}% | 최근 {rise_bars}봉 상승"
-                    state.update({"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0})
+                    reversal_detail=(
+                        f"10분 최저={float(extreme):.2f} | "
+                        f"관찰={watch}분 | 반등={rebound:+.3f}% | "
+                        f"최근 {rise_bars}봉 상승"
+                    )
+                    state.update({
+                        "candidate":None,
+                        "extreme_price":None,
+                        "candidate_bar":None,
+                        "watch_bars":0,
+                    })
+
         elif candidate=="TOP" and extreme is not None:
             if c1>float(extreme):
-                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+                state.update({
+                    "extreme_price":c1,
+                    "candidate_bar":bar_key,
+                    "watch_bars":0,
+                })
             elif watch>=confirm_step and len(closes)>=drain_bars+1:
                 rr=closes.tail(drain_bars)
-                falling=all(float(rr.iloc[i])>float(rr.iloc[i+1]) for i in range(len(rr)-1))
+                falling=all(
+                    float(rr.iloc[i])>float(rr.iloc[i+1])
+                    for i in range(len(rr)-1)
+                )
                 drawdown=((c1-float(extreme))/float(extreme))*100.0 if float(extreme) else 0.0
                 if falling and drawdown<=-reversal_min:
                     reversal_signal="BEARISH"
-                    reversal_detail=f"10분 최고={float(extreme):.2f} | 관찰={watch}분 | 하락={drawdown:+.3f}% | 최근 {drain_bars}봉 하락"
-                    state.update({"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0})
+                    reversal_detail=(
+                        f"10분 최고={float(extreme):.2f} | "
+                        f"관찰={watch}분 | 하락={drawdown:+.3f}% | "
+                        f"최근 {drain_bars}봉 하락"
+                    )
+                    state.update({
+                        "candidate":None,
+                        "extreme_price":None,
+                        "candidate_bar":None,
+                        "watch_bars":0,
+                    })
 
-    current=str(LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
-    if current not in ("BULLISH","BEARISH","NEUTRAL"): current="NEUTRAL"
+        # 반대 방향 급변은 조기 후보로만 보관
+        current_before=str(state.get("direction") or "NEUTRAL").upper()
+        if rapid_signal in ("BULLISH","BEARISH"):
+            if current_before in ("BULLISH","BEARISH") and rapid_signal!=current_before:
+                state["rapid_candidate"]=rapid_signal
+            elif current_before=="NEUTRAL":
+                state["rapid_candidate"]=rapid_signal
+            else:
+                state["rapid_candidate"]=None
 
-    # 3번(극값 반전)을 우선하고, 다음 1분 급변, 마지막으로 4봉 추세를 적용한다.
+    current=str(state.get("direction") or LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
+    if current not in ("BULLISH","BEARISH","NEUTRAL"):
+        current="NEUTRAL"
+
+    # 실제 방향 변경은 ③ 극값 반전 또는 ① 최초 방향 확정만 허용한다.
     if reversal_signal:
         direction,trigger=reversal_signal,"REVERSAL"
-        reason=f"🔄 [PRICE PATTERN 반전] {reversal_detail}"
-    elif rapid_signal:
-        direction,trigger=rapid_signal,"RAPID"
-        reason=f"⚡ [PRICE PATTERN 급변] 1분={change_1m:+.3f}% (기준 {rapid_threshold:.2f}%)"
-    elif four_bull:
-        direction,trigger="BULLISH","4BAR"
-        reason=f"📈 [PRICE PATTERN 4봉상승] C[-4]<C[-3], C[-2]<C[-1], C[-4]<C[-1] | 시작→끝={((c1/c4)-1.0)*100.0:+.3f}%"
-    elif four_bear:
-        direction,trigger="BEARISH","4BAR"
-        reason=f"📉 [PRICE PATTERN 4봉하락] C[-4]>C[-3], C[-2]>C[-1], C[-4]>C[-1] | 시작→끝={((c1/c4)-1.0)*100.0:+.3f}%"
+        reason=f"🔄 [PRICE PATTERN 반전확정] {reversal_detail}"
+    elif current=="NEUTRAL" and state.get("bias_count",0)>=bias_confirm_bars:
+        direction,trigger=str(state.get("bias_direction")),"4BAR_CONFIRM"
+        reason=(
+            f"🧭 [PRICE PATTERN 4봉확정] "
+            f"{direction} | 연속확인={int(state.get('bias_count',0))}회"
+        )
     else:
         direction,trigger=current,"HOLD"
         cand=str(state.get("candidate") or "").upper()
         ep=state.get("extreme_price")
         wb=int(state.get("watch_bars",0) or 0)
-        reason=(f"👀 [PRICE PATTERN 관찰] {'저점' if cand=='BOTTOM' else '고점'}={float(ep):.2f} | 관찰={wb}분 | 5분 단위 연장"
-                if cand in ("BOTTOM","TOP") and ep is not None else "🧭 [PRICE PATTERN] 확정 트리거 없음 → 기존 방향 유지")
+        rapid_text=(
+            f" | 급변후보={state.get('rapid_candidate')}"
+            if state.get("rapid_candidate") in ("BULLISH","BEARISH")
+            else ""
+        )
+        if cand in ("BOTTOM","TOP") and ep is not None:
+            reason=(
+                f"👀 [PRICE PATTERN 관찰] "
+                f"{'저점' if cand=='BOTTOM' else '고점'}={float(ep):.2f} | "
+                f"관찰={wb}분 | 5분 단위 연장{rapid_text}"
+            )
+        else:
+            reason=(
+                f"🧭 [PRICE PATTERN] 확정 트리거 없음 → 기존 방향 유지"
+                f"{rapid_text}"
+            )
+
+    state["direction"]=direction
 
     LIVE_CONFIG.update({
         "TREND_DIRECTION":direction,
@@ -5139,12 +5340,18 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         "PRICE_PATTERN_1M_PCT":change_1m,
         "PRICE_PATTERN_4BAR_BULL":four_bull,
         "PRICE_PATTERN_4BAR_BEAR":four_bear,
+        "PRICE_PATTERN_4BAR_BIAS_DIRECTION":state.get("bias_direction"),
+        "PRICE_PATTERN_4BAR_BIAS_COUNT":int(state.get("bias_count",0) or 0),
+        "PRICE_PATTERN_RAPID_DIRECTION":rapid_signal,
+        "PRICE_PATTERN_RAPID_COUNT":int(state.get("rapid_count",0) or 0),
+        "PRICE_PATTERN_RAPID_CANDIDATE":state.get("rapid_candidate"),
         "PRICE_PATTERN_CANDIDATE":state.get("candidate"),
         "PRICE_PATTERN_EXTREME_PRICE":state.get("extreme_price"),
         "PRICE_PATTERN_WATCH_BARS":int(state.get("watch_bars",0) or 0),
         "RESOLVED_ENGINE":"PRICE_PATTERN",
         "CURRENT_RESOLVED_MARKET_TYPE":"PRICE_PATTERN",
     })
+
     return {
         "MARKET_STATE":"PRICE_PATTERN",
         "TREND_DIRECTION":direction,
@@ -5152,6 +5359,11 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         "PRICE_PATTERN_1M_PCT":change_1m,
         "PRICE_PATTERN_4BAR_BULL":four_bull,
         "PRICE_PATTERN_4BAR_BEAR":four_bear,
+        "PRICE_PATTERN_4BAR_BIAS_DIRECTION":state.get("bias_direction"),
+        "PRICE_PATTERN_4BAR_BIAS_COUNT":int(state.get("bias_count",0) or 0),
+        "PRICE_PATTERN_RAPID_DIRECTION":rapid_signal,
+        "PRICE_PATTERN_RAPID_COUNT":int(state.get("rapid_count",0) or 0),
+        "PRICE_PATTERN_RAPID_CANDIDATE":state.get("rapid_candidate"),
         "PRICE_PATTERN_CANDIDATE":state.get("candidate"),
         "PRICE_PATTERN_EXTREME_PRICE":state.get("extreme_price"),
         "PRICE_PATTERN_WATCH_BARS":int(state.get("watch_bars",0) or 0),
@@ -5160,8 +5372,6 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         "SUPER_TREND_VALUE":None,
         "REASON":reason,
     }
-
-
 
 def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
@@ -15892,7 +16102,7 @@ def data_thread():
             # 9.22.13: QUANT-ONLY 실시간 매매
             #
             # 장중 자동매매에서는 Gemini를 호출하지 않는다.
-            # Quant/Supertrend가 실제 매매 방향을 결정한다.
+            # PRICE_PATTERN이 실제 매매 방향을 결정한다.
             # 장전 KOR/USA Gemini는 별도 premarket 경로에서만 유지한다.
             # AI_FINAL_DIRECTION / Google Sheet 컬럼은 기존 구조를 유지하되
             # 실제 장중 매매 방향을 Quant와 동일하게 기록한다.
@@ -15902,9 +16112,9 @@ def data_thread():
             # 9.23.01: 4봉 강제전환/후보 로직 제거.
             # EARLY REVERSAL은 작은 노이즈를 배제하고 초기 반전을 포착한다.
             # Supertrend/Quant와 충돌하면 즉시 방향을 뒤집지 않고 완료봉으로 확인한다.
-            # 10.03.07: 기존 Supertrend / EARLY REVERSAL / KOR TIMING을
+            # 10.03.10: 기존 Supertrend / EARLY REVERSAL / KOR TIMING을
             # 장중 자동매매 방향에서 완전히 분리한다.
-            # 가격패턴 CORE의 확정 방향만 사용한다.
+            # 가격패턴 CORE의 확정 방향만 사용하며, 4봉/급변은 단독 전환에 사용하지 않는다.
             early_trade_signal = None
 
             real_flip = (
@@ -16113,7 +16323,7 @@ def data_thread():
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
             # 9.22.62: 최종 확정 방향을 다음 루프의 기준 상태로 영속화한다.
-            # master_quant_engine()이 매 루프 TREND_DIRECTION을 Supertrend/Quant 원판단으로
+            # # master_quant_engine()이 매 루프 TREND_DIRECTION을 가격패턴 원판단으로
             # 갱신하더라도, 여기서는 실제 매매 판단에 사용한 FINAL 방향을 다시 저장한다.
             if new_signal in ("BULLISH", "BEARISH", "NEUTRAL"):
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
