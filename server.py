@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.16"
+VERSION = "10.03.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16365,6 +16365,7 @@ def data_thread():
                 and "⏳" not in str(reason)
             ):
                 # 10.03.09: Supertrend 근접 보조알림 비활성화
+                pass  # 비활성화된 근접 보조알림 블록의 빈 본문 방지
 
             # 10.01.01: 실제 주문 여부와 별개로 확정된 매수 판단 시점을 1회 알린다.
             #
