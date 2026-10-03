@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.13"
+VERSION = "10.03.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -299,11 +299,15 @@ LIVE_CONFIG = {
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 5분 Major Swing으로 전환.
     "MAJOR_SWING_5M_ENABLED": True,
+    # 10.03.14: 시장별 Major Swing 파라미터 분리.
     "MAJOR_SWING_5M_LEFT_BARS": 4,
     "MAJOR_SWING_5M_RIGHT_BARS": 3,
     "": 0.50,
-    "": 0.50,
     "MAJOR_SWING_5M_MIN_GAP_BARS": 6,
+    "MAJOR_SWING_5M_LEFT_BARS_USA": 3,
+    "MAJOR_SWING_5M_RIGHT_BARS_USA": 4,
+    "": 0.60,
+    "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
     "MAJOR_SWING_5M_STATE": {
         "KOR": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
         "USA": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
@@ -6339,10 +6343,8 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     10.03.12 MAJOR SWING 5M CORE.
 
     1분 원천 데이터를 5분 OHLC로 집계한 뒤 Major Swing High/Low를 찾는다.
-      - LEFT_BARS  : pivot 왼쪽 확인봉 수
-      - RIGHT_BARS : pivot 오른쪽 확인봉 수
-      - MIN_AMPLITUDE_PCT : 직전 확정 pivot 대비 최소 가격 차이
-      - MIN_GAP_BARS : 직전 확정 pivot 이후 최소 5분봉 간격
+      - KOR : L/R=4/3, 최소폭 0.50%, 최소간격 6봉(30분)
+      - USA : L/R=3/4, 최소폭 0.60%, 최소간격 8봉(40분)
 
     pivot은 오른쪽 확인봉이 모두 나온 뒤에만 확정한다.
     따라서 미래 데이터를 미리 사용하지 않고, 확인 완료 시점에 방향을 변경한다.
@@ -6508,18 +6510,20 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     hi=frame["high"].to_numpy(float)
     lo=frame["low"].to_numpy(float)
 
-    left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_LEFT_BARS",4) or 4))
-    right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_RIGHT_BARS",3) or 3))
-    amp_key=(
-        ""
-        if mode=="KOR"
-        else ""
-    )
+    if mode=="USA":
+        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_LEFT_BARS_USA",3) or 3))
+        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_RIGHT_BARS_USA",4) or 4))
+        amp_key=""
+        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_5M_MIN_GAP_BARS_USA",8) or 8))
+    else:
+        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_LEFT_BARS",4) or 4))
+        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_RIGHT_BARS",3) or 3))
+        amp_key=""
+        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_5M_MIN_GAP_BARS",6) or 6))
     min_amp=abs(float(LIVE_CONFIG.get(
         amp_key,
-        0.50 if mode=="KOR" else 0.50,
-    ) or (0.50 if mode=="KOR" else 0.50)))
-    gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_5M_MIN_GAP_BARS",6) or 6))
+        0.60 if mode=="USA" else 0.50,
+    ) or (0.60 if mode=="USA" else 0.50)))
 
     candidates=[]
     n=len(frame)
@@ -6646,7 +6650,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.12: 장중 방향판정은 5분 Major Swing만 사용한다."""
+    """10.03.14: 장중 방향판정은 시장별 5분 Major Swing만 사용한다."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
