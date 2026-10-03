@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.17"
+VERSION = "10.03.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -308,6 +308,18 @@ LIVE_CONFIG = {
     "MAJOR_SWING_5M_RIGHT_BARS_USA": 4,
     "": 0.60,
     "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
+    # 10.03.18: Major Swing 5M 진입 확인층. 방향판정과 신규진입 허용을 분리한다.
+    "MAJOR_SWING_ENTRY_FILTER_ENABLED": True,
+    "MAJOR_SWING_BOS_FILTER_ENABLED": True,
+    "MAJOR_SWING_EMA_FILTER_ENABLED": True,
+    "MAJOR_SWING_RSI2_FILTER_ENABLED": True,
+    "MAJOR_SWING_ENTRY_MIN_SCORE_KOR": 2,   # BOS / EMA20-50 / RSI2 중 2개
+    "MAJOR_SWING_ENTRY_MIN_SCORE_USA": 2,
+    "MAJOR_SWING_EMA_FAST": 20,
+    "MAJOR_SWING_EMA_SLOW": 50,
+    "MAJOR_SWING_EMA_SLOPE_LOOKBACK": 3,
+    "MAJOR_SWING_RSI2_MIDLINE": 50.0,
+    "MAJOR_SWING_BOS_BUFFER_PCT": 0.05,
     "MAJOR_SWING_5M_STATE": {
         "KOR": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
         "USA": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
@@ -6340,6 +6352,154 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
     return _calculate_kor_legacy_supertrend_signal(df)
 
 
+def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: str, direction: str, mode: str) -> dict:
+    """
+    10.03.18 MAJOR SWING 5M ENTRY FILTER.
+
+    Major Swing의 확정 방향 자체는 바꾸지 않고 신규진입 허용 여부만 판정한다.
+      1) BOS: 현재 완료봉 종가가 직전 반대 pivot을 돌파했는가
+      2) EMA20/50: 방향 정렬 + EMA20 기울기
+      3) RSI2: 50선 기준 방향 + 모멘텀 확인
+    세 조건 중 시장별 최소 점수(기본 2/3)를 만족하면 신규진입을 허용한다.
+    """
+    try:
+        direction = str(direction or "NEUTRAL").upper().strip()
+        mode = str(mode or "KOR").upper().strip()
+        result = {
+            "allowed": True,
+            "score": 0,
+            "min_score": 0,
+            "bos_ok": False,
+            "ema_ok": False,
+            "rsi2_ok": False,
+            "bos_level": None,
+            "ema20": None,
+            "ema50": None,
+            "ema20_slope_pct": None,
+            "rsi2": None,
+            "rsi2_prev": None,
+            "reason": "DISABLED",
+        }
+        if direction not in ("BULLISH", "BEARISH"):
+            return result
+        if not bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)):
+            return result
+
+        min_score = max(
+            1,
+            min(
+                3,
+                int(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_ENTRY_MIN_SCORE_USA"
+                        if mode == "USA"
+                        else "MAJOR_SWING_ENTRY_MIN_SCORE_KOR",
+                        2,
+                    )
+                    or 2
+                ),
+            ),
+        )
+        result["min_score"] = min_score
+
+        # ① BOS: 직전 반대 pivot 돌파
+        if bool(LIVE_CONFIG.get("MAJOR_SWING_BOS_FILTER_ENABLED", True)):
+            prior_opp = None
+            for item in reversed(chosen):
+                if item[0] < pivot_i and item[1] != ptype:
+                    prior_opp = item
+                    break
+            if prior_opp is not None and float(prior_opp[2]) > 0:
+                bos_level = float(prior_opp[2])
+                last_close = float(frame["close"].iloc[-1])
+                buffer_pct = max(
+                    0.0,
+                    float(LIVE_CONFIG.get("MAJOR_SWING_BOS_BUFFER_PCT", 0.05) or 0.05),
+                )
+                if direction == "BULLISH":
+                    threshold = bos_level * (1.0 + buffer_pct / 100.0)
+                    result["bos_ok"] = last_close >= threshold
+                else:
+                    threshold = bos_level * (1.0 - buffer_pct / 100.0)
+                    result["bos_ok"] = last_close <= threshold
+                result["bos_level"] = bos_level
+
+        # ② EMA20/50: 방향 정렬 + EMA20 기울기
+        if bool(LIVE_CONFIG.get("MAJOR_SWING_EMA_FILTER_ENABLED", True)):
+            fast_n = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_EMA_FAST", 20) or 20))
+            slow_n = max(fast_n + 1, int(LIVE_CONFIG.get("MAJOR_SWING_EMA_SLOW", 50) or 50))
+            slope_n = max(1, int(LIVE_CONFIG.get("MAJOR_SWING_EMA_SLOPE_LOOKBACK", 3) or 3))
+            if len(frame) >= slow_n + slope_n + 1:
+                ema_fast = frame["close"].ewm(span=fast_n, adjust=False).mean()
+                ema_slow = frame["close"].ewm(span=slow_n, adjust=False).mean()
+                ef_now = float(ema_fast.iloc[-1])
+                es_now = float(ema_slow.iloc[-1])
+                ef_prev = float(ema_fast.iloc[-1 - slope_n])
+                slope_pct = ((ef_now / ef_prev) - 1.0) * 100.0 if ef_prev else 0.0
+                result["ema20"] = ef_now
+                result["ema50"] = es_now
+                result["ema20_slope_pct"] = slope_pct
+                result["ema_ok"] = (
+                    ef_now > es_now and slope_pct >= 0.0
+                    if direction == "BULLISH"
+                    else ef_now < es_now and slope_pct <= 0.0
+                )
+
+        # ③ RSI2: 50선 + 모멘텀 방향
+        if bool(LIVE_CONFIG.get("MAJOR_SWING_RSI2_FILTER_ENABLED", True)):
+            rsi2 = _rsi_wilder(frame["close"].reset_index(drop=True), 2)
+            if len(rsi2) >= 2 and pd.notna(rsi2.iloc[-1]) and pd.notna(rsi2.iloc[-2]):
+                r_now = float(rsi2.iloc[-1])
+                r_prev = float(rsi2.iloc[-2])
+                mid = float(LIVE_CONFIG.get("MAJOR_SWING_RSI2_MIDLINE", 50.0) or 50.0)
+                result["rsi2"] = r_now
+                result["rsi2_prev"] = r_prev
+                result["rsi2_ok"] = (
+                    r_now >= mid and r_now >= r_prev
+                    if direction == "BULLISH"
+                    else r_now <= mid and r_now <= r_prev
+                )
+
+        enabled_checks = [
+            ("BOS", bool(LIVE_CONFIG.get("MAJOR_SWING_BOS_FILTER_ENABLED", True)), bool(result["bos_ok"])),
+            ("EMA", bool(LIVE_CONFIG.get("MAJOR_SWING_EMA_FILTER_ENABLED", True)), bool(result["ema_ok"])),
+            ("RSI2", bool(LIVE_CONFIG.get("MAJOR_SWING_RSI2_FILTER_ENABLED", True)), bool(result["rsi2_ok"])),
+        ]
+        score = sum(ok for _, enabled, ok in enabled_checks if enabled)
+        enabled_count = sum(enabled for _, enabled, _ in enabled_checks)
+        min_score = min(min_score, max(1, enabled_count)) if enabled_count else 0
+        result["score"] = int(score)
+        result["min_score"] = int(min_score)
+        result["allowed"] = bool(enabled_count == 0 or score >= min_score)
+
+        parts = []
+        for label, enabled, ok in enabled_checks:
+            if enabled:
+                parts.append(f"{label}={'Y' if ok else 'N'}")
+        result["reason"] = (
+            f"score={score}/{enabled_count} min={min_score} | " + " ".join(parts)
+            if enabled_count else "NO_FILTER"
+        )
+        return result
+    except Exception as e:
+        log_to_file(f"⚠️ [MAJOR SWING FILTER] 계산 오류: {type(e).__name__}: {e}")
+        return {
+            "allowed": False,
+            "score": 0,
+            "min_score": 2,
+            "bos_ok": False,
+            "ema_ok": False,
+            "rsi2_ok": False,
+            "bos_level": None,
+            "ema20": None,
+            "ema50": None,
+            "ema20_slope_pct": None,
+            "rsi2": None,
+            "rsi2_prev": None,
+            "reason": f"ERROR:{type(e).__name__}",
+        }
+
+
 def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
     10.03.12 MAJOR SWING 5M CORE.
@@ -6597,17 +6757,31 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     trigger="SWING_LOW" if ptype=="L" else "SWING_HIGH"
     swing_label="저점" if ptype=="L" else "고점"
 
+    # 10.03.18: 방향판정과 신규진입 허용을 분리한다.
+    entry_filter = _major_swing_entry_filter(
+        frame,
+        chosen,
+        pivot_i,
+        ptype,
+        direction,
+        mode,
+    )
+
     if is_new_confirm:
         reason=(
             f"🔄 [MAJOR SWING 5M] {swing_label} 확정 → {direction} | "
             f"Pivot={pivot_time} {pivot_price:.2f} | "
             f"확정={confirm_time} | "
-            f"L/R={left}/{right} | 최소폭={min_amp:.2f}% | 간격={gap}봉"
+            f"L/R={left}/{right} | 최소폭={min_amp:.2f}% | 간격={gap}봉 | "
+            f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
+            f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
         )
     else:
         reason=(
             f"🧭 [MAJOR SWING 5M] {swing_label} 유지 | "
-            f"Pivot={pivot_time} {pivot_price:.2f} | 확정={confirm_time}"
+            f"Pivot={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
+            f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
+            f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
         )
 
     LIVE_CONFIG.update({
@@ -6625,6 +6799,14 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_5M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_5M_CANDIDATES":len(candidates),
         "MAJOR_SWING_5M_CONFIRMED":is_new_confirm,
+        "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
+        "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
+        "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
+        "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_filter.get("min_score", 0) or 0),
+        "MAJOR_SWING_ENTRY_BOS_OK":bool(entry_filter.get("bos_ok", False)),
+        "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
+        "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
+        "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
         "RESOLVED_ENGINE":"MAJOR_SWING_5M",
         "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_5M",
     })
@@ -6644,6 +6826,14 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_5M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_5M_CANDIDATES":len(candidates),
         "MAJOR_SWING_5M_CONFIRMED":is_new_confirm,
+        "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
+        "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
+        "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
+        "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_filter.get("min_score", 0) or 0),
+        "MAJOR_SWING_ENTRY_BOS_OK":bool(entry_filter.get("bos_ok", False)),
+        "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
+        "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
+        "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
         "ENGINE":"MAJOR_SWING_5M",
         "SUPER_TREND_DIR":0,
         "SUPER_TREND_VALUE":None,
@@ -7060,6 +7250,7 @@ def execute_decision(
     initial_entry_signal=None,
     initial_entry_allowed=True,
     ignore_open_quiet=False,
+    entry_filter_allowed=True,
 ) -> bool:
     """
     자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
@@ -7090,6 +7281,7 @@ def execute_decision(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
     )
     entry_allowed = bool(initial_entry_allowed)
+    entry_filter_allowed = bool(entry_filter_allowed)
 
     # 10.01.31: USA는 매수/매도 시간대를 분리한다.
     # - 16:00~17:00 KST: 기존 포지션 매도만 허용
@@ -7299,6 +7491,32 @@ def execute_decision(
                 f"반대 포지션 유지 중 | {remain}s 후 재평가, 자동청산 보류"
             )
             return True
+
+    # ----------------------------------------------------------
+    # 2) Major Swing 진입필터 미충족 시 신규 스위칭/진입을 보류한다.
+    # 기존 반대 포지션을 억지로 청산하지 않고, 필터가 맞을 때까지 유지한다.
+    # 같은 방향 포지션 유지에는 영향을 주지 않는다.
+    # ----------------------------------------------------------
+    if (
+        trigger_signal in ("BULLISH", "BEARISH")
+        and not entry_filter_allowed
+    ):
+        if trigger_signal == "BULLISH" and inv_qty > 0:
+            log_to_file(
+                f"🛡️ [ENTRY FILTER WAIT] {mode} BULLISH "
+                f"→ 기존 {target_inv} 유지 | 신규진입/스위칭 보류"
+            )
+        elif trigger_signal == "BEARISH" and lev_qty > 0:
+            log_to_file(
+                f"🛡️ [ENTRY FILTER WAIT] {mode} BEARISH "
+                f"→ 기존 {target_lev} 유지 | 신규진입/스위칭 보류"
+            )
+        else:
+            log_to_file(
+                f"🛡️ [ENTRY FILTER WAIT] {mode} {trigger_signal} "
+                f"→ 필터 미충족, 신규진입 보류"
+            )
+        return True
 
     # ----------------------------------------------------------
     # 2) 현재 방향과 같은 대표 포지션만 보유 → 유지.
@@ -16446,7 +16664,9 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• PRICE PATTERN: {new_signal}\n"
+                        f"• MAJOR SWING 5M: {new_signal}\n"
+                        f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
+                        f"{'ALLOW' if quant_result.get('MAJOR_SWING_ENTRY_FILTER_ALLOWED', True) else 'WAIT'}\n"
                         f"{session_first_text}\n"
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
@@ -16551,6 +16771,9 @@ def data_thread():
                         bool(volume_gate.get("allowed", True))
                         if execution_signal == "BULLISH"
                         else True
+                    ),
+                    entry_filter_allowed=bool(
+                        quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
                     ),
                 )
 
