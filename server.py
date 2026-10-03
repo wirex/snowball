@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.14"
+VERSION = "10.03.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
