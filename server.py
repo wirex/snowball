@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.03.19
+# Version: 10.03.20
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.18"
+VERSION = "10.03.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6855,7 +6855,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.19: 장중 방향판정은 시장별 5분 Major Swing, 신규진입은 2/3 보조필터로 확인한다."""
+    """10.03.20: 장중 방향판정은 시장별 5분 Major Swing, 신규진입은 2/3 보조필터로 확인한다."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
@@ -16500,6 +16500,9 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+            entry_filter_allowed = bool(
+                quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
+            )
 
             # 10.03.04: 매 루프의 확정 신호를 JSONL로 보존해 사후 재생/백테스트 가능하게 한다.
             try:
@@ -16679,9 +16682,6 @@ def data_thread():
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
-            entry_filter_allowed = bool(
-                quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
-            )
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
