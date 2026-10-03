@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.10"
+VERSION = "10.03.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -297,6 +297,9 @@ LIVE_CONFIG = {
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 Supertrend/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
+    "PRICE_PATTERN_BASE_BARS": 10,
+    "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION_RATIO": 0.75,
+    "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION": 7,
     "PRICE_PATTERN_RAPID_MOVE_PCT_KOR": 0.30,
     "PRICE_PATTERN_RAPID_MOVE_PCT_USA": 0.60,
     "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
@@ -5016,19 +5019,22 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
 
 def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
     """
-    10.03.10 PRICE PATTERN CORE.
+    10.03.11 PRICE PATTERN CORE.
 
-    방향 전환을 매 봉마다 허용하지 않고 상태(state) 기반으로 제어한다.
-      1) 4봉 패턴은 '기본 방향 후보'로만 사용한다.
-         - 같은 방향이 연속 BIAS_CONFIRM_COUNT회 확인될 때 최초 방향을 확정한다.
-         - 현재 방향과 반대인 4봉 패턴은 즉시 전환시키지 않는다.
-      2) 1분 급변은 조기 후보/문맥 데이터로만 기록한다.
-         - 단독으로 신규 방향 전환을 발생시키지 않는다.
-      3) 10분 극값 → 5분 관찰 → 3봉 연속 반등/반락은 실제 방향 전환 트리거다.
-         - 새로운 저점/고점이 나오면 극값과 관찰시간을 즉시 다시 시작한다.
+    기본 방향은 N봉 가격패턴으로 판단한다.
+      - 기본 N봉 = config의 PRICE_PATTERN_BASE_BARS (현재 10봉)
+      - N-1개 가격변화 중 일정 비율 이상이 같은 방향이고
+        첫 봉→마지막 봉의 순방향이 일치할 때 기본 후보로 인정
+      - 동일 방향이 연속 BIAS_CONFIRM_BARS회 확인될 때 최초 방향만 확정
 
+    방향 전환은 10분 극값 반전 구조가 담당한다.
+      - 최근 EXTREME_LOOKBACK_BARS(현재 10분) 고점/저점 후보 생성
+      - 새로운 극값이 나오면 관찰시간을 다시 0으로 초기화
+      - 최소 5분 관찰 후 3개 완료봉 연속 반등/반락 + 최소 변동폭 충족 시 전환
+
+    1분 급변은 조기 후보/문맥 데이터로만 기록하고 단독 전환에는 사용하지 않는다.
     모든 방향 계산은 완료된 봉만 사용한다.
-    Supertrend / RSI / 구조 / 거래량 등 보조 방향필터는 이 함수에서 사용하지 않는다.
+    Supertrend / RSI / 구조 / 거래량 등 보조 방향필터는 사용하지 않는다.
     """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
@@ -5053,8 +5059,34 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         }
 
     closes=pd.to_numeric(work[price_col],errors="coerce").dropna().reset_index(drop=True)
-    lookback=max(10,int(LIVE_CONFIG.get("PRICE_PATTERN_EXTREME_LOOKBACK_BARS",10) or 10))
-    min_bars=max(lookback,4)
+
+    base_bars=max(
+        4,
+        int(LIVE_CONFIG.get("PRICE_PATTERN_BASE_BARS",10) or 10),
+    )
+    base_ratio=float(
+        LIVE_CONFIG.get("PRICE_PATTERN_BASE_MIN_SAME_DIRECTION_RATIO",0.75)
+        or 0.75
+    )
+    base_ratio=min(1.0,max(0.50,base_ratio))
+    default_same=int(np.ceil(base_ratio * (base_bars-1)))
+    base_min_same=max(
+        2,
+        min(
+            base_bars-1,
+            int(LIVE_CONFIG.get(
+                "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION",
+                default_same,
+            ) or default_same),
+        ),
+    )
+
+    lookback=max(
+        10,
+        int(LIVE_CONFIG.get("PRICE_PATTERN_EXTREME_LOOKBACK_BARS",10) or 10),
+    )
+    min_bars=max(lookback,base_bars,4)
+
     if len(closes)<min_bars:
         state=str(LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
         if state not in ("BULLISH","BEARISH","NEUTRAL"):
@@ -5066,22 +5098,27 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
             "REASON":f"⚠️ {mode} 완료봉 부족 ({len(closes)}/{min_bars})",
         }
 
-    c1,c2,c3,c4=[float(closes.iloc[-i]) for i in (1,2,3,4)]
+    c1,c2=[float(closes.iloc[-1]),float(closes.iloc[-2])]
     change_1m=((c1-c2)/c2)*100.0 if c2 else 0.0
 
     # ----------------------------------------------------------
-    # ① 4봉 기본 방향: 연속 확인이 있을 때만 최초 방향 확정
+    # ① N봉 기본 방향
     # ----------------------------------------------------------
-    four_bull=bool(c4<c3 and c2<c1 and c4<c1)
-    four_bear=bool(c4>c3 and c2>c1 and c4>c1)
-    four_signal = "BULLISH" if four_bull else ("BEARISH" if four_bear else None)
+    base_vals=closes.iloc[-base_bars:].to_numpy(float)
+    base_diffs=np.diff(base_vals)
+    base_up=int(np.sum(base_diffs>0))
+    base_down=int(np.sum(base_diffs<0))
+    base_bull=bool(base_up>=base_min_same and c1>float(base_vals[0]))
+    base_bear=bool(base_down>=base_min_same and c1<float(base_vals[0]))
+    base_signal="BULLISH" if base_bull else ("BEARISH" if base_bear else None)
+
     bias_confirm_bars=max(
         1,
         int(LIVE_CONFIG.get("PRICE_PATTERN_BIAS_CONFIRM_BARS",2) or 2),
     )
 
     # ----------------------------------------------------------
-    # ② 1분 급변: 방향 전환이 아니라 '조기 후보/문맥'으로만 기록
+    # ② 1분 급변: 실제 방향 전환에는 사용하지 않음
     # ----------------------------------------------------------
     rapid_key=(
         "PRICE_PATTERN_RAPID_MOVE_PCT_KOR"
@@ -5101,7 +5138,7 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
     )
 
     # ----------------------------------------------------------
-    # ③ 10분 극값 → 5분 관찰 → 3봉 반전 확인
+    # ③ 극값 반전: 현재 적용은 10분
     # ----------------------------------------------------------
     rev_key=(
         "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR"
@@ -5145,7 +5182,6 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
     for _k,_v in default_state.items():
         state.setdefault(_k,_v)
 
-    # 완료봉 식별
     bar_key=None
     for col in ("stck_cntg_hour","minute_key","datetime","timestamp"):
         if col in work.columns:
@@ -5162,19 +5198,18 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
     if new_bar:
         state["last_bar_key"]=bar_key
 
-        # 4봉 BIAS 연속 확인
-        if four_signal:
-            if state.get("bias_direction")==four_signal:
+        # N봉 기본 방향 연속 확인
+        if base_signal:
+            if state.get("bias_direction")==base_signal:
                 state["bias_count"]=int(state.get("bias_count",0) or 0)+1
             else:
-                state["bias_direction"]=four_signal
+                state["bias_direction"]=base_signal
                 state["bias_count"]=1
         elif state.get("bias_count",0):
-            # 방향 자체를 중립으로 만들지는 않되, 연속 확인은 끊는다.
             state["bias_count"]=0
             state["bias_direction"]=None
 
-        # 급변도 연속 횟수만 기록하고 실제 전환에는 사용하지 않는다.
+        # 급변은 후보로만 기록
         if rapid_signal:
             if state.get("rapid_direction")==rapid_signal:
                 state["rapid_count"]=int(state.get("rapid_count",0) or 0)+1
@@ -5185,7 +5220,7 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
             state["rapid_direction"]=None
             state["rapid_count"]=0
 
-        # 10분 극값 후보
+        # 최근 10분 극값 후보
         candidate=str(state.get("candidate") or "").upper()
         extreme=state.get("extreme_price")
         recent=closes.tail(lookback)
@@ -5285,7 +5320,6 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
                         "watch_bars":0,
                     })
 
-        # 반대 방향 급변은 조기 후보로만 보관
         current_before=str(state.get("direction") or "NEUTRAL").upper()
         if rapid_signal in ("BULLISH","BEARISH"):
             if current_before in ("BULLISH","BEARISH") and rapid_signal!=current_before:
@@ -5295,19 +5329,23 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
             else:
                 state["rapid_candidate"]=None
 
-    current=str(state.get("direction") or LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
+    current=str(
+        state.get("direction")
+        or LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL")
+        or "NEUTRAL"
+    ).upper()
     if current not in ("BULLISH","BEARISH","NEUTRAL"):
         current="NEUTRAL"
 
-    # 실제 방향 변경은 ③ 극값 반전 또는 ① 최초 방향 확정만 허용한다.
     if reversal_signal:
         direction,trigger=reversal_signal,"REVERSAL"
         reason=f"🔄 [PRICE PATTERN 반전확정] {reversal_detail}"
     elif current=="NEUTRAL" and state.get("bias_count",0)>=bias_confirm_bars:
-        direction,trigger=str(state.get("bias_direction")),"4BAR_CONFIRM"
+        direction,trigger=str(state.get("bias_direction")),"BASE_CONFIRM"
         reason=(
-            f"🧭 [PRICE PATTERN 4봉확정] "
-            f"{direction} | 연속확인={int(state.get('bias_count',0))}회"
+            f"🧭 [PRICE PATTERN {base_bars}봉확정] "
+            f"{direction} | 연속확인={int(state.get('bias_count',0))}회 | "
+            f"동일방향={max(base_up,base_down)}/{base_bars-1}"
         )
     else:
         direction,trigger=current,"HOLD"
@@ -5333,15 +5371,23 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
 
     state["direction"]=direction
 
+    base_meta={
+        "PRICE_PATTERN_BASE_BARS":base_bars,
+        "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION":base_min_same,
+        "PRICE_PATTERN_BASE_BULL":base_bull,
+        "PRICE_PATTERN_BASE_BEAR":base_bear,
+        "PRICE_PATTERN_BASE_SIGNAL":base_signal,
+        "PRICE_PATTERN_BASE_UP_COUNT":base_up,
+        "PRICE_PATTERN_BASE_DOWN_COUNT":base_down,
+    }
     LIVE_CONFIG.update({
         "TREND_DIRECTION":direction,
         "PRICE_PATTERN_DIRECTION":direction,
         "PRICE_PATTERN_TRIGGER":trigger,
         "PRICE_PATTERN_1M_PCT":change_1m,
-        "PRICE_PATTERN_4BAR_BULL":four_bull,
-        "PRICE_PATTERN_4BAR_BEAR":four_bear,
-        "PRICE_PATTERN_4BAR_BIAS_DIRECTION":state.get("bias_direction"),
-        "PRICE_PATTERN_4BAR_BIAS_COUNT":int(state.get("bias_count",0) or 0),
+        **base_meta,
+        "PRICE_PATTERN_BIAS_DIRECTION":state.get("bias_direction"),
+        "PRICE_PATTERN_BIAS_COUNT":int(state.get("bias_count",0) or 0),
         "PRICE_PATTERN_RAPID_DIRECTION":rapid_signal,
         "PRICE_PATTERN_RAPID_COUNT":int(state.get("rapid_count",0) or 0),
         "PRICE_PATTERN_RAPID_CANDIDATE":state.get("rapid_candidate"),
@@ -5357,10 +5403,9 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         "TREND_DIRECTION":direction,
         "PRICE_PATTERN_TRIGGER":trigger,
         "PRICE_PATTERN_1M_PCT":change_1m,
-        "PRICE_PATTERN_4BAR_BULL":four_bull,
-        "PRICE_PATTERN_4BAR_BEAR":four_bear,
-        "PRICE_PATTERN_4BAR_BIAS_DIRECTION":state.get("bias_direction"),
-        "PRICE_PATTERN_4BAR_BIAS_COUNT":int(state.get("bias_count",0) or 0),
+        **base_meta,
+        "PRICE_PATTERN_BIAS_DIRECTION":state.get("bias_direction"),
+        "PRICE_PATTERN_BIAS_COUNT":int(state.get("bias_count",0) or 0),
         "PRICE_PATTERN_RAPID_DIRECTION":rapid_signal,
         "PRICE_PATTERN_RAPID_COUNT":int(state.get("rapid_count",0) or 0),
         "PRICE_PATTERN_RAPID_CANDIDATE":state.get("rapid_candidate"),
@@ -5372,6 +5417,7 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         "SUPER_TREND_VALUE":None,
         "REASON":reason,
     }
+
 
 def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
     LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
