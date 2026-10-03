@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.02"
+VERSION = "10.03.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5921,6 +5921,7 @@ def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
     kor_strong_flip = False
     kor_strong_flip_score = 0
     kor_strong_flip_detail = ""
+    strong_flip_prefix = "KOR"
     if (
         market_mode == "KOR"
         and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True))
