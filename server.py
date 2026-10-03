@@ -868,7 +868,7 @@ def append_backtest_event(event_type: str, **fields):
             **fields,
         }
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\\n")
+            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
     except Exception as e:
         try:
             log_to_file(f"⚠️ [BACKTEST AUDIT] 기록 실패: {e}")
