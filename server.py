@@ -323,7 +323,9 @@ LIVE_CONFIG = {
     "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA": 0.10,
     "PRICE_PATTERN_CONFIRM_RISE_BARS": 3,
     "PRICE_PATTERN_CONFIRM_DRAIN_BARS": 3,
-    # 10.03.10: 4봉은 연속 확인 시 최초 방향만 확정하고, 반대 4봉은 즉시 전환하지 않는다.\n    "PRICE_PATTERN_BIAS_CONFIRM_BARS": 2,\n    "PRICE_PATTERN_STATE": {
+    # 10.03.10: 4봉은 연속 확인 시 최초 방향만 확정하고, 반대 4봉은 즉시 전환하지 않는다.
+    "PRICE_PATTERN_BIAS_CONFIRM_BARS": 2,
+    "PRICE_PATTERN_STATE": {
         "KOR": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
         "USA": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
     },
