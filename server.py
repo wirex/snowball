@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.01"
+VERSION = "10.03.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5051,9 +5051,10 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     strong_flip = False
     strong_flip_score = 0
     strong_flip_detail = ""
+    strong_flip_prefix = "KOR" if mode == "KOR" else "USA"
     if (
-        mode == "KOR"
-        and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True))
+        mode in ("KOR", "USA")
+        and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True) if mode == "KOR" else LIVE_CONFIG.get("USA_STRONG_FLIP_ENABLED", True))
         and raw_direction in ("BULLISH", "BEARISH")
         and raw_direction != state
     ):
@@ -5066,18 +5067,18 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
 
         direction_sign = 1.0 if raw_direction == "BULLISH" else -1.0
         aligned_1m = direction_sign * change_1bar >= float(
-            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15
+            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15
         )
         aligned_3m = direction_sign * change_3bar >= float(
-            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25
+            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25
         )
         aligned_st = direction_sign * st_gap_pct >= float(
-            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15
+            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15
         )
 
         strong_flip_score = int(aligned_1m) + int(aligned_3m) + int(aligned_st)
         strong_flip = strong_flip_score >= int(
-            LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_SCORE", 2) or 2
+            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_SCORE", 2) or 2
         )
         strong_flip_detail = (
             f"1M={change_1bar:+.3f}%({'Y' if aligned_1m else 'N'}) "
@@ -5128,9 +5129,9 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
 
     if direction != state:
-        if mode == "KOR" and strong_flip:
+        if strong_flip:
             reason = (
-                f"⚡ [KOR ST 강한 전환] {state} → {direction} | "
+                f"⚡ [{mode} ST 강한 전환] {state} → {direction} | "
                 f"ST={st_val:.2f} gap={st_gap:+.2f} | "
                 f"1봉 즉시 확정 | 강한반전 score={strong_flip_score}/3 | {strong_flip_detail}"
             )
@@ -5933,11 +5934,11 @@ def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
             change_3bar = ((c_now - c_3bar) / c_3bar) * 100.0 if c_3bar else 0.0
         st_gap_pct = ((c_now - st_val) / c_now) * 100.0 if c_now else 0.0
         direction_sign = 1.0 if raw_signal == "BULLISH" else -1.0
-        aligned_1m = direction_sign * change_1m >= float(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15)
-        aligned_3m = direction_sign * change_3bar >= float(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25)
-        aligned_st = direction_sign * st_gap_pct >= float(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15)
+        aligned_1m = direction_sign * change_1m >= float(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15)
+        aligned_3m = direction_sign * change_3bar >= float(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25)
+        aligned_st = direction_sign * st_gap_pct >= float(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15)
         kor_strong_flip_score = int(aligned_1m) + int(aligned_3m) + int(aligned_st)
-        kor_strong_flip = kor_strong_flip_score >= int(LIVE_CONFIG.get("KOR_STRONG_FLIP_MIN_SCORE", 2) or 2)
+        kor_strong_flip = kor_strong_flip_score >= int(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_SCORE", 2) or 2)
         kor_strong_flip_detail = f"1M={change_1m:+.3f}%({'Y' if aligned_1m else 'N'}) 3M={change_3bar:+.3f}%({'Y' if aligned_3m else 'N'}) STgap={st_gap_pct:+.3f}%({'Y' if aligned_st else 'N'})"
 
     pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
