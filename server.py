@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.03.22
+# Version: 10.03.23
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.22"
+VERSION = "10.03.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -211,6 +211,12 @@ MANUAL_PROTECTED_TICKERS = set()
 
 # 수동 지정가 매도 정정용 미체결 주문
 MANUAL_PENDING_SELL_ORDERS = {}
+
+# 10.03.23: 매도 후 동일 방향 자동 재진입 방지 상태.
+REENTRY_WAIT_STATE = {
+    "KOR": {"active": False, "blocked_direction": "", "ticker": "", "reason": ""},
+    "USA": {"active": False, "blocked_direction": "", "ticker": "", "reason": ""},
+}
 
 # 기타
 LAST_ORDER_TIMESTAMP = 0.0
@@ -1966,8 +1972,45 @@ def reset_daily_variables():
         STOP_LOSS_IN_PROGRESS = False
         STOP_LOSS_COOLDOWN_DICT = {}
         TODAY_CUMULATIVE_LOSS_PCT = 0.0
+        for _mode in ("KOR", "USA"):
+            REENTRY_WAIT_STATE[_mode] = {
+                "active": False, "blocked_direction": "", "ticker": "", "reason": ""
+            }
 
     log_to_all(COL_SUMM, "🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.")
+
+
+def arm_reentry_wait(mode: str, blocked_direction: str, ticker: str = "", reason: str = "SELL"):
+    """전량 매도 후 동일 방향 자동 재진입을 잠근다."""
+    mode = str(mode or "").upper().strip()
+    direction = _ai_norm_direction(blocked_direction)
+    if mode not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
+        return
+    REENTRY_WAIT_STATE[mode] = {
+        "active": True,
+        "blocked_direction": direction,
+        "ticker": str(ticker or "").upper().strip(),
+        "reason": str(reason or "SELL"),
+    }
+    log_to_file(
+        f"🛡️ [REENTRY WAIT] {mode} 매도 후 동일 방향 재진입 잠금 "
+        f"| blocked={direction} | ticker={ticker or '-'} | reason={reason}"
+    )
+
+
+def clear_reentry_wait(mode: str, reason: str = "NEW_SIGNAL"):
+    """새로운 반대방향 확정 신호가 나오면 재진입 잠금을 해제한다."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return
+    if not (REENTRY_WAIT_STATE.get(mode) or {}).get("active"):
+        return
+    REENTRY_WAIT_STATE[mode] = {
+        "active": False, "blocked_direction": "", "ticker": "", "reason": ""
+    }
+    log_to_file(
+        f"🔓 [REENTRY ARM] {mode} 새로운 방향 확정 → 재진입 잠금 해제 | reason={reason}"
+    )
 
 
 def record_full_sell_pnl(ticker, avg_p=0.0, cur_p=0.0, ret_pct=None, source="SELL") -> bool:
@@ -2039,6 +2082,9 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = False
     LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
     LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{_session_date(mode)}"
+    REENTRY_WAIT_STATE[mode] = {
+        "active": False, "blocked_direction": "", "ticker": "", "reason": ""
+    }
 
     try:
         save_engine_state()
@@ -2094,6 +2140,9 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         LIVE_CONFIG["_LAST_BUY_SIGNAL_NOTICE"] = signal_notices
 
         if mode == "KOR":
+            REENTRY_WAIT_STATE["KOR"] = {
+                "active": False, "blocked_direction": "", "ticker": "", "reason": ""
+            }
             LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
             LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
             LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = 0.0
@@ -2107,6 +2156,9 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
             LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
             save_engine_state()
         elif mode == "USA":
+            REENTRY_WAIT_STATE["USA"] = {
+                "active": False, "blocked_direction": "", "ticker": "", "reason": ""
+            }
             LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
             LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
             LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
@@ -7428,6 +7480,24 @@ def execute_decision(
             "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
         )
         return False
+
+    # 10.03.23: 매도 후 기존 방향이 유지되는 동안은 자동 재진입하지 않는다.
+    reentry_state = REENTRY_WAIT_STATE.get(mode) or {}
+    if bool(reentry_state.get("active", False)):
+        blocked_direction = _ai_norm_direction(reentry_state.get("blocked_direction", ""))
+        if (
+            trigger_signal in ("BULLISH", "BEARISH")
+            and blocked_direction in ("BULLISH", "BEARISH")
+            and trigger_signal != blocked_direction
+        ):
+            clear_reentry_wait(mode, reason=f"{blocked_direction}->{trigger_signal}")
+        else:
+            log_event_keepalive(
+                "REENTRY_WAIT",
+                f"🛡️ [REENTRY WAIT] {mode} 기존 매도방향={blocked_direction or '-'} "
+                f"| 현재={trigger_signal} → 새로운 방향 확정 전 자동 신규매수 대기",
+            )
+            entry_allowed = False
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
@@ -15028,6 +15098,9 @@ def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
         if str(res.get("rt_cd")) == "0":
             log_to_file(f"🔄 [MANUAL SELL REPLACE] 기존 주문 취소 성공 | {mode} {ticker} ODNO={order_no}")
             MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
+            state = REENTRY_WAIT_STATE.get(mode) or {}
+            if str(state.get("ticker") or "").upper() == ticker:
+                clear_reentry_wait(mode, reason="MANUAL_SELL_CANCELLED")
             return True
         msg = str(res.get("msg1") or res.get("msg_cd") or "취소 실패")
         log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 실패 | {mode} {ticker} ODNO={order_no} | {msg}")
@@ -15484,6 +15557,17 @@ def handle_telegram_command(text, chat_id):
                 if res:
                     success_count += 1
                     MANUAL_PROTECTED_TICKERS.discard(ticker)
+                    arm_reentry_wait(
+                        mode,
+                        blocked_direction=_ai_norm_direction(
+                            LIVE_CONFIG.get(
+                                "TREND_DIRECTION",
+                                LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""),
+                            )
+                        ),
+                        ticker=ticker,
+                        reason="MANUAL_SELL",
+                    )
                 else:
                     fail_count += 1
 
@@ -15558,6 +15642,17 @@ def handle_telegram_command(text, chat_id):
         order_status = str(order_result.get("status") or "").upper()
 
         if order_status == "PENDING" and order_result.get("order_no"):
+            arm_reentry_wait(
+                mode,
+                blocked_direction=_ai_norm_direction(
+                    LIVE_CONFIG.get(
+                        "TREND_DIRECTION",
+                        LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""),
+                    )
+                ),
+                ticker=ticker,
+                reason="MANUAL_SELL_PENDING",
+            )
             MANUAL_PENDING_SELL_ORDERS[ticker] = {
                 "order_no": str(order_result.get("order_no") or ""),
                 "order_orgno": str(order_result.get("order_orgno") or ""),
@@ -15574,6 +15669,18 @@ def handle_telegram_command(text, chat_id):
         else:
             MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
             MANUAL_PROTECTED_TICKERS.discard(ticker)
+            if res:
+                arm_reentry_wait(
+                    mode,
+                    blocked_direction=_ai_norm_direction(
+                        LIVE_CONFIG.get(
+                            "TREND_DIRECTION",
+                            LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""),
+                        )
+                    ),
+                    ticker=ticker,
+                    reason="MANUAL_SELL",
+                )
             send_telegram_message(
                 f"{'✅' if res else '❌'} [{ticker}] 지정가 매도 주문 "
                 f"{'성공' if res else '실패'}\n"
@@ -15698,6 +15805,13 @@ def _execute_early_reversal_exit(mode: str, signal: str) -> str:
                 f"⚠️ [EARLY REVERSAL EXIT] {ticker} 손익 기록 실패: "
                 f"{type(pnl_e).__name__}: {pnl_e}"
             )
+
+        arm_reentry_wait(
+            mode,
+            blocked_direction=signal,
+            ticker=ticker,
+            reason="EARLY_REVERSAL",
+        )
 
         return (
             f"⚡ 자동 청산 실행: {ticker} {order_qty:g}주\n"
