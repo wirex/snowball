@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.12"
+VERSION = "10.03.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6406,8 +6406,23 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
             work[col]=pd.to_numeric(work[col],errors="coerce")
 
         work=work.dropna(subset=[o_col,h_col,l_col,c_col])
+
+        # 10.03.13: USA는 정규장(09:30~16:00 ET) 데이터만
+        # Major Swing 계산에 사용한다. 프리마켓/애프터마켓은
+        # pivot 후보와 방향판정에서 완전히 제외한다.
+        if mode == "USA":
+            local_time=work["_ts"].dt.time
+            rth_start=dtime(9,30)
+            rth_end=dtime(16,0)
+            work=work[(local_time>=rth_start) & (local_time<rth_end)]
+
         if work.empty:
-            raise ValueError("OHLC numeric data empty")
+            return {
+                "MARKET_STATE":"MAJOR_SWING_5M",
+                "TREND_DIRECTION":"NEUTRAL",
+                "ENGINE":"MAJOR_SWING_5M",
+                "REASON":f"⏳ {mode} 정규장 데이터 대기 (09:30~16:00 ET)",
+            }
 
         grouped=work.set_index("_ts").resample("5min",label="left",closed="left")
         bars5=pd.DataFrame({
