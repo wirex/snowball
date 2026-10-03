@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.02.14"
+VERSION = "10.03.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5037,9 +5037,10 @@ def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
     candidate_bar = LIVE_CONFIG.get(candidate_bar_key)
     candidate_count = int(LIVE_CONFIG.get(candidate_count_key, 0) or 0)
 
-    # 기본 확인은 기존처럼 2개 완료봉이다.
-    # 단, KOR에서 방향 전환의 강도가 충분하면 1개 완료봉만으로 즉시 확정한다.
-    confirm_bars = 2
+    # 10.03.01:
+    # USA는 단기 휩소 억제를 위해 방향 전환 완료봉 3개를 확인한다.
+    # KOR은 기존 2봉 확인을 유지하고, 강한 전환 1봉 예외도 KOR에만 허용한다.
+    confirm_bars = 3 if mode == "USA" else 2
     current_bar_key = None
     for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
         if col in work.columns:
@@ -15736,6 +15737,11 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.03.01: Quant 확정 방향을 상태 표시의 단일 기준과 즉시 동기화.
+            # prev_signal은 위에서 이미 스냅샷했으므로 flip 비교는 유지된다.
+            if new_signal in ("BULLISH", "BEARISH", "NEUTRAL"):
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
 
             # 9.29.26: 서버 재시작 후 현재 방향 1회 상태 알림.
             # BULLISH / BEARISH 모두 동일하게 적용한다.
