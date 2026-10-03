@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.05"
+VERSION = "10.03.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -296,13 +296,14 @@ LIVE_CONFIG = {
     "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
-    # 10.01.25: KOR 강한 Supertrend 전환은 3개 강도조건 중 2개 이상이면 1봉 즉시 확정.
+    # 10.03.06: KOR 강한 Supertrend 전환은 3개 강도조건을 모두 만족할 때만 1봉 즉시 확정.
+    # 어느 하나라도 부족하면 기존처럼 서로 다른 완료봉 2회 확인으로 전환한다.
     # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.
     "KOR_STRONG_FLIP_ENABLED": True,
-    "KOR_STRONG_FLIP_MIN_1M_PCT": 0.15,
-    "KOR_STRONG_FLIP_MIN_3M_PCT": 0.25,
-    "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.15,
-    "KOR_STRONG_FLIP_MIN_SCORE": 2,
+    "KOR_STRONG_FLIP_MIN_1M_PCT": 0.20,
+    "KOR_STRONG_FLIP_MIN_3M_PCT": 0.35,
+    "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.20,
+    "KOR_STRONG_FLIP_MIN_SCORE": 3,
     "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
     "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
     "SUPER_TREND_ATR_LOOKBACK": 20,
