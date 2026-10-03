@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.03"
+VERSION = "10.03.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -853,6 +853,27 @@ def _should_print_terminal_log(msg):
         or any(k in text for k in TERMINAL_TRANSITION_KEYWORDS)
     )
 
+
+
+
+def append_backtest_event(event_type: str, **fields):
+    """Append machine-readable signal/trade audit events for reproducible backtests."""
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        path = os.path.join(LOG_DIR, f"backtest_events_{datetime.now().strftime('%Y%m%d')}.jsonl")
+        record = {
+            "ts_kst": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "event": str(event_type),
+            "version": VERSION,
+            **fields,
+        }
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False, default=str) + "\\n")
+    except Exception as e:
+        try:
+            log_to_file(f"⚠️ [BACKTEST AUDIT] 기록 실패: {e}")
+        except Exception:
+            pass
 
 def log_to_file(msg):
     """로그를 ~/src/trading/logs/server_YYYYMMDD.log 에 기록한다.
@@ -15739,6 +15760,19 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.03.04: 매 루프의 확정 신호를 JSONL로 보존해 사후 재생/백테스트 가능하게 한다.
+            try:
+                audit_close = float(df_lev["close"].iloc[-2] if len(df_lev) >= 2 else df_lev["close"].iloc[-1])
+                audit_bar_ts = str(df_lev.index[-2] if len(df_lev) >= 2 else df_lev.index[-1])
+            except Exception:
+                audit_close, audit_bar_ts = None, None
+            append_backtest_event(
+                "SIGNAL", market=mode, session=str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()) if mode == "USA" else "REGULAR",
+                prev_signal=str(prev_signal), signal=str(new_signal), price=audit_close, bar_ts=str(audit_bar_ts),
+                auto_trade=bool(LIVE_CONFIG.get("AUTO_TRADE", False)), observation_mode=bool(OBSERVATION_MODE),
+                reason=str(reason),
+            )
 
             # 10.03.01: Quant 확정 방향을 상태 표시의 단일 기준과 즉시 동기화.
             # prev_signal은 위에서 이미 스냅샷했으므로 flip 비교는 유지된다.
