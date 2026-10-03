@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.03.24
+# Version: 10.03.25
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.24"
+VERSION = "10.03.25"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1134,12 +1134,9 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     KOR:
       - BUY/SELL: 09:05~15:19:59 KST
     USA:
-      - DAY BUY:  KST 10:00~15:59:59
-      - DAY SELL: KST 10:00~16:59:59
-      - PREMARKET BUY: KST 17:10 이후
-      - PREMARKET SELL: KST 17:00까지만
-      - REGULAR: BUY/SELL 모두 허용
-      - AFTER/CLOSED: 자동매매 금지
+      - REGULAR 정규장(09:30~16:00 ET)에서만 자동 BUY/SELL 허용
+      - DAY/PREMARKET/AFTER/CLOSED: 모든 자동매매 금지
+      - REGULAR 종료 10분 전(15:50~16:00 ET): 신규 BUY/스위칭 금지, SELL만 허용
     side=None이면 해당 시각에 BUY 또는 SELL 중 하나라도 가능한지를 반환한다.
     수동 Telegram 주문은 이 게이트를 거치지 않는다.
     """
@@ -1162,23 +1159,13 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         kst_hm = now_kst.strftime("%H%M")
         session = get_usa_session(now_ny)
 
+        # 10.03.25: USA 자동매매는 미국 정규장(REGULAR)에서만 허용한다.
+        # DAY/PREMARKET/AFTER/CLOSED에서는 자동 BUY/SELL 모두 차단한다.
         if session == "REGULAR":
-            # 10.02.03: 미국 정규장 종료 10분 전부터 신규 매수/스위칭을 금지한다.
-            # 15:50~16:00 ET에는 청산(SELL)만 허용하고, 장마감 청산 루틴이
-            # 보유 레버리지/인버스를 전량 정리한다.
-            if ny_hm >= "1550":
+            # 정규장 종료 10분 전에는 신규 BUY/스위칭을 금지하고 SELL만 허용한다.
+            if now_ny.strftime("%H%M") >= "1550":
                 return side == "SELL"
             return True
-
-        if session == "DAY":
-            buy_ok = "1000" <= kst_hm < "1600"
-            sell_ok = "1000" <= kst_hm < "1700"
-            return buy_ok if side == "BUY" else sell_ok if side == "SELL" else (buy_ok or sell_ok)
-
-        if session == "PREMARKET":
-            buy_ok = kst_hm >= "1710"
-            sell_ok = kst_hm <= "1700"
-            return buy_ok if side == "BUY" else sell_ok if side == "SELL" else (buy_ok or sell_ok)
 
         return False
 
@@ -7425,11 +7412,8 @@ def execute_decision(
     entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
 
-    # 10.01.31: USA는 매수/매도 시간대를 분리한다.
-    # - 16:00~17:00 KST: 기존 포지션 매도만 허용
-    # - 17:00~17:15 KST: 자동주문 대기
-    # - 17:15 이후 PREMARKET: 신규 매수만 허용
-    # - REGULAR: 매수/매도 모두 허용
+    # 10.03.25: USA 자동매매는 REGULAR 정규장에서만 허용한다.
+    # DAY/PREMARKET/AFTER/CLOSED에서는 자동주문을 하지 않는다.
     auto_buy_allowed = is_regular_auto_trade_session(mode, "BUY")
     auto_sell_allowed = is_regular_auto_trade_session(mode, "SELL")
     if not is_observation_mode() and not auto_buy_allowed and not auto_sell_allowed:
@@ -8246,14 +8230,13 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         )
         return False
 
-    # 10.01.32: USA 자동주문은 매수/매도 시간대를 분리한다.
-    # 수동 Telegram 주문(is_manual=True)과 장마감 강제청산은 기존 정책을 유지한다.
-    # 10.01.33: EARLY REVERSAL 방어청산은 기존 포지션을 먼저 보호하기 위한
-    # 예외 경로이므로 PREMARKET에서도 SELL을 허용한다.
+    # 10.03.25: 자동주문은 REGULAR 정규장에서만 허용한다.
+    # 수동 Telegram 주문(is_manual=True)은 시간 게이트를 우회한다.
+    # EARLY REVERSAL/손절 등 자동 방어주문도 정규장 밖에서는 예외 없이 차단한다.
+    # 장마감 강제청산(is_market_close=True)은 정규장 종료 10분 구간에서만 호출된다.
     if (
         not is_manual
         and not is_market_close
-        and not is_early_reversal_exit
         and not is_observation_mode()
         and not is_regular_auto_trade_session(mode, side)
     ):
