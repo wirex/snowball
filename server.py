@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.02.07
+# Version: 10.03.19
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
@@ -6514,7 +6514,8 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
       Swing Low  -> BULLISH
       Swing High -> BEARISH
 
-    1분 급변, Supertrend, RSI, 시장구조, 거래량 등 보조 방향필터는 사용하지 않는다.
+    Major Swing 자체의 방향판정에는 보조 필터를 사용하지 않는다.
+    신규진입 허용 여부는 별도 Entry Filter(BOS/EMA20-50/RSI2)가 확인한다.
     """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
@@ -6807,6 +6808,12 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
         "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
         "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
+        "MAJOR_SWING_ENTRY_BOS_LEVEL":entry_filter.get("bos_level"),
+        "MAJOR_SWING_ENTRY_EMA20":entry_filter.get("ema20"),
+        "MAJOR_SWING_ENTRY_EMA50":entry_filter.get("ema50"),
+        "MAJOR_SWING_ENTRY_EMA20_SLOPE_PCT":entry_filter.get("ema20_slope_pct"),
+        "MAJOR_SWING_ENTRY_RSI2":entry_filter.get("rsi2"),
+        "MAJOR_SWING_ENTRY_RSI2_PREV":entry_filter.get("rsi2_prev"),
         "RESOLVED_ENGINE":"MAJOR_SWING_5M",
         "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_5M",
     })
@@ -6834,6 +6841,12 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
         "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
         "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
+        "MAJOR_SWING_ENTRY_BOS_LEVEL":entry_filter.get("bos_level"),
+        "MAJOR_SWING_ENTRY_EMA20":entry_filter.get("ema20"),
+        "MAJOR_SWING_ENTRY_EMA50":entry_filter.get("ema50"),
+        "MAJOR_SWING_ENTRY_EMA20_SLOPE_PCT":entry_filter.get("ema20_slope_pct"),
+        "MAJOR_SWING_ENTRY_RSI2":entry_filter.get("rsi2"),
+        "MAJOR_SWING_ENTRY_RSI2_PREV":entry_filter.get("rsi2_prev"),
         "ENGINE":"MAJOR_SWING_5M",
         "SUPER_TREND_DIR":0,
         "SUPER_TREND_VALUE":None,
@@ -6842,7 +6855,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.14: 장중 방향판정은 시장별 5분 Major Swing만 사용한다."""
+    """10.03.19: 장중 방향판정은 시장별 5분 Major Swing, 신규진입은 2/3 보조필터로 확인한다."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
@@ -7331,6 +7344,18 @@ def execute_decision(
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
 
+    # 10.03.19: 진입필터가 맞지 않으면 KIS 잔고조회/Preflight/스위칭을 시작하지 않는다.
+    # Raw Major Swing 방향은 유지하지만, 조건 충족 전에는 신규진입과 반대방향 스위칭을 보류한다.
+    if (
+        trigger_signal in ("BULLISH", "BEARISH")
+        and not entry_filter_allowed
+    ):
+        log_to_file(
+            f"🛡️ [ENTRY FILTER WAIT] {mode} {trigger_signal} "
+            f"→ BOS/EMA/RSI2 확인 미충족 | 신규진입/스위칭 보류"
+        )
+        return True
+
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
     if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
@@ -7491,32 +7516,6 @@ def execute_decision(
                 f"반대 포지션 유지 중 | {remain}s 후 재평가, 자동청산 보류"
             )
             return True
-
-    # ----------------------------------------------------------
-    # 2) Major Swing 진입필터 미충족 시 신규 스위칭/진입을 보류한다.
-    # 기존 반대 포지션을 억지로 청산하지 않고, 필터가 맞을 때까지 유지한다.
-    # 같은 방향 포지션 유지에는 영향을 주지 않는다.
-    # ----------------------------------------------------------
-    if (
-        trigger_signal in ("BULLISH", "BEARISH")
-        and not entry_filter_allowed
-    ):
-        if trigger_signal == "BULLISH" and inv_qty > 0:
-            log_to_file(
-                f"🛡️ [ENTRY FILTER WAIT] {mode} BULLISH "
-                f"→ 기존 {target_inv} 유지 | 신규진입/스위칭 보류"
-            )
-        elif trigger_signal == "BEARISH" and lev_qty > 0:
-            log_to_file(
-                f"🛡️ [ENTRY FILTER WAIT] {mode} BEARISH "
-                f"→ 기존 {target_lev} 유지 | 신규진입/스위칭 보류"
-            )
-        else:
-            log_to_file(
-                f"🛡️ [ENTRY FILTER WAIT] {mode} {trigger_signal} "
-                f"→ 필터 미충족, 신규진입 보류"
-            )
-        return True
 
     # ----------------------------------------------------------
     # 2) 현재 방향과 같은 대표 포지션만 보유 → 유지.
@@ -16566,7 +16565,10 @@ def data_thread():
             # 시스템 로그: 매 루프 파일 기록
             log_to_file(
                 f"🔍 [QUANT] {prev_signal} → {new_signal} | "
-                f"bars={len(df_lev)} | mode={mode}\n{reason}"
+                f"bars={len(df_lev)} | mode={mode} | "
+                f"entry_filter={quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/"
+                f"{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
+                f"{'ALLOW' if entry_filter_allowed else 'WAIT'}\n{reason}"
             )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
@@ -16642,6 +16644,7 @@ def data_thread():
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
+                and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
                 and (first_signal_for_session or new_signal != last_notice_direction)
                 and "⏳" not in str(reason)
             ):
@@ -16666,7 +16669,7 @@ def data_thread():
                         f"• 대상: {target_ticker}\n"
                         f"• MAJOR SWING 5M: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
-                        f"{'ALLOW' if quant_result.get('MAJOR_SWING_ENTRY_FILTER_ALLOWED', True) else 'WAIT'}\n"
+                        f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
                         f"{session_first_text}\n"
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
@@ -16676,9 +16679,13 @@ def data_thread():
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
+            entry_filter_allowed = bool(
+                quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
+            )
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
+                and entry_filter_allowed
                 and not open_quiet
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
@@ -16772,9 +16779,7 @@ def data_thread():
                         if execution_signal == "BULLISH"
                         else True
                     ),
-                    entry_filter_allowed=bool(
-                        quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
-                    ),
+                    entry_filter_allowed=entry_filter_allowed,
                 )
 
                 if real_flip or not exec_ok:
