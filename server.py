@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.06"
+VERSION = "10.03.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -295,6 +295,20 @@ LIVE_CONFIG = {
     "RESOLVED_ENGINE": "SUPERTREND",
     "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
+    # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 Supertrend/보조필터를 사용하지 않는다.
+    "PRICE_PATTERN_ENABLED": True,
+    "PRICE_PATTERN_RAPID_MOVE_PCT_KOR": 0.30,
+    "PRICE_PATTERN_RAPID_MOVE_PCT_USA": 0.60,
+    "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
+    "PRICE_PATTERN_CONFIRM_STEP_BARS": 5,
+    "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR": 0.05,
+    "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA": 0.10,
+    "PRICE_PATTERN_CONFIRM_RISE_BARS": 3,
+    "PRICE_PATTERN_CONFIRM_DRAIN_BARS": 3,
+    "PRICE_PATTERN_STATE": {
+        "KOR": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
+        "USA": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
+    },
     # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
     # 10.03.06: KOR 강한 Supertrend 전환은 3개 강도조건을 모두 만족할 때만 1봉 즉시 확정.
     # 어느 하나라도 부족하면 기존처럼 서로 다른 완료봉 2회 확인으로 전환한다.
@@ -1967,6 +1981,11 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["_STATE_RESTORED"] = False
     LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
 
+    # 10.03.07: 가격패턴 후보도 새 세션에서 초기화
+    pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
+    pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None}
+    LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
+
     # USA Supertrend 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
@@ -2005,7 +2024,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
     keys = (
         "CURRENT_MODE", "TREND_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
         "_LAST_BUY_SIGNAL_NOTICE",
-        "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS",
+        "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS", "_PRICE_PATTERN_STATE",
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
         "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
         "MARKET_CLOSE_NOTIFIED", "MARKET_CLOSE_IN_PROGRESS", "_ENGINE_SESSION",
@@ -4995,200 +5014,153 @@ def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float =
 
 
 
-def _calculate_simple_supertrend_signal(df: pd.DataFrame, mode: str) -> dict:
-    """KOR/USA 공통 핵심 엔진: 완료봉 Supertrend + 2개 완료봉 확인."""
-    mode = str(mode or "USA").upper().strip()
-    work = drop_forming_bar(df.copy()) if df is not None else None
-
-    if work is None or work.empty or len(work) < 5:
-        return {
-            "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": "NEUTRAL",
-            "REASON": f"⚠️ {mode} Supertrend 완료봉 부족",
-        }
-
-    price_col = next((x for x in ("stck_prpr", "close") if x in work.columns), None)
+def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
+    """10.03.07 가격패턴 CORE: 4봉 추세 + 1분 급변 + 10분 극값/5분 확인."""
+    mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
+    if mode not in ("KOR","USA"): mode="KOR"
+    work=drop_forming_bar(df.copy()) if df is not None else None
+    if work is None or work.empty:
+        return {"MARKET_STATE":"PRICE_PATTERN","TREND_DIRECTION":"NEUTRAL","ENGINE":"PRICE_PATTERN","REASON":f"⚠️ {mode} 가격패턴 데이터 부족"}
+    price_col=next((x for x in ("stck_prpr","close") if x in work.columns),None)
     if not price_col:
-        return {
-            "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": "NEUTRAL",
-            "REASON": f"⚠️ {mode} Supertrend 종가 컬럼 없음",
-        }
+        return {"MARKET_STATE":"PRICE_PATTERN","TREND_DIRECTION":"NEUTRAL","ENGINE":"PRICE_PATTERN","REASON":f"⚠️ {mode} 가격패턴 종가 없음"}
+    closes=pd.to_numeric(work[price_col],errors="coerce").dropna().reset_index(drop=True)
+    lookback=max(10,int(LIVE_CONFIG.get("PRICE_PATTERN_EXTREME_LOOKBACK_BARS",10) or 10))
+    if len(closes)<max(lookback,4):
+        state=str(LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
+        if state not in ("BULLISH","BEARISH","NEUTRAL"): state="NEUTRAL"
+        return {"MARKET_STATE":"PRICE_PATTERN","TREND_DIRECTION":state,"ENGINE":"PRICE_PATTERN","REASON":f"⚠️ {mode} 완료봉 부족 ({len(closes)}/{max(lookback,4)})"}
 
-    close = pd.to_numeric(work[price_col], errors="coerce")
-    valid = close.dropna()
-    period = max(5, int(LIVE_CONFIG.get("USA_SUPER_TREND_PERIOD", 12) or 12))
-    multiplier = float(LIVE_CONFIG.get("USA_SUPER_TREND_MULTIPLIER", 3.5) or 3.5)
+    c1,c2,c3,c4=[float(closes.iloc[-i]) for i in (1,2,3,4)]
+    change_1m=((c1-c2)/c2)*100.0 if c2 else 0.0
+    four_bull=bool(c4<c3 and c2<c1 and c4<c1)
+    four_bear=bool(c4>c3 and c2>c1 and c4>c1)
 
-    if len(valid) < period + 2:
-        state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
-        return {
-            "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": state if state in ("BULLISH", "BEARISH", "NEUTRAL") else "NEUTRAL",
-            "REASON": f"⚠️ {mode} Supertrend 완료봉 부족 ({len(valid)}/{period + 2})",
-        }
+    rapid_key="PRICE_PATTERN_RAPID_MOVE_PCT_KOR" if mode=="KOR" else "PRICE_PATTERN_RAPID_MOVE_PCT_USA"
+    rapid_threshold=abs(float(LIVE_CONFIG.get(rapid_key,0.30 if mode=="KOR" else 0.60) or (0.30 if mode=="KOR" else 0.60)))
+    rapid_signal="BULLISH" if change_1m>=rapid_threshold else ("BEARISH" if change_1m<=-rapid_threshold else None)
 
-    state = str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper()
-    if state not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        state = "NEUTRAL"
-    initial_trend = 1 if state == "BULLISH" else -1 if state == "BEARISH" else None
+    rev_key="PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR" if mode=="KOR" else "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_USA"
+    reversal_min=abs(float(LIVE_CONFIG.get(rev_key,0.05 if mode=="KOR" else 0.10) or (0.05 if mode=="KOR" else 0.10)))
+    rise_bars=max(2,int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_RISE_BARS",3) or 3))
+    drain_bars=max(2,int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_DRAIN_BARS",3) or 3))
+    confirm_step=max(1,int(LIVE_CONFIG.get("PRICE_PATTERN_CONFIRM_STEP_BARS",5) or 5))
 
-    st_line, trend = calculate_supertrend(
-        work, period=period, multiplier=multiplier, initial_trend=initial_trend
-    )
-    if st_line is None or trend is None:
-        return {
-            "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": state,
-            "REASON": f"⚠️ {mode} Supertrend 계산 실패",
-        }
-
-    c_now = float(valid.iloc[-1])
-    c_prev = float(valid.iloc[-2])
-    curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
-    prev_trend = int(trend.iloc[-2]) if pd.notna(trend.iloc[-2]) else curr_trend
-    st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
-    st_gap = c_now - st_val
-    change_1bar = ((c_now - c_prev) / c_prev) * 100.0 if c_prev else 0.0
-    raw_direction = "BULLISH" if curr_trend == 1 else "BEARISH" if curr_trend == -1 else state
-
-    candidate_key = f"_{mode}_ST_CANDIDATE"
-    candidate_bar_key = f"_{mode}_ST_CANDIDATE_BAR"
-    candidate_count_key = f"_{mode}_ST_CANDIDATE_COUNT"
-    candidate = LIVE_CONFIG.get(candidate_key)
-    candidate_bar = LIVE_CONFIG.get(candidate_bar_key)
-    candidate_count = int(LIVE_CONFIG.get(candidate_count_key, 0) or 0)
-
-    # 10.03.01:
-    # USA는 단기 휩소 억제를 위해 방향 전환 완료봉 3개를 확인한다.
-    # KOR은 기존 2봉 확인을 유지하고, 강한 전환 1봉 예외도 KOR에만 허용한다.
-    confirm_bars = 3 if mode == "USA" else 2
-    current_bar_key = None
-    for col in ("stck_cntg_hour", "minute_key", "datetime", "timestamp"):
+    states=LIVE_CONFIG.setdefault("_PRICE_PATTERN_STATE",{})
+    state=states.setdefault(mode,{"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None})
+    bar_key=None
+    for col in ("stck_cntg_hour","minute_key","datetime","timestamp"):
         if col in work.columns:
-            current_bar_key = str(work[col].iloc[-1])
-            break
-    current_bar_key = current_bar_key or str(len(work))
+            val=work[col].iloc[-1]
+            if val is not None and not pd.isna(val):
+                bar_key=str(val); break
+    bar_key=bar_key or str(len(work))
+    new_bar=state.get("last_bar_key")!=bar_key
 
-    strong_flip = False
-    strong_flip_score = 0
-    strong_flip_detail = ""
-    strong_flip_prefix = "KOR" if mode == "KOR" else "USA"
-    if (
-        mode in ("KOR", "USA")
-        and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True) if mode == "KOR" else LIVE_CONFIG.get("USA_STRONG_FLIP_ENABLED", True))
-        and raw_direction in ("BULLISH", "BEARISH")
-        and raw_direction != state
-    ):
-        # 완료 1분봉 기준 1M/3M 가격 움직임과 Supertrend 이격을 방향에 맞춰 평가한다.
-        change_3bar = 0.0
-        if len(valid) >= 4:
-            c_3bar = float(valid.iloc[-4])
-            change_3bar = ((c_now - c_3bar) / c_3bar) * 100.0 if c_3bar else 0.0
-        st_gap_pct = (st_gap / c_now) * 100.0 if c_now else 0.0
+    reversal_signal=None
+    reversal_detail=""
+    if new_bar:
+        state["last_bar_key"]=bar_key
+        candidate=str(state.get("candidate") or "").upper()
+        extreme=state.get("extreme_price")
 
-        direction_sign = 1.0 if raw_direction == "BULLISH" else -1.0
-        aligned_1m = direction_sign * change_1bar >= float(
-            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15
-        )
-        aligned_3m = direction_sign * change_3bar >= float(
-            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25
-        )
-        aligned_st = direction_sign * st_gap_pct >= float(
-            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15
-        )
+        recent=closes.tail(lookback)
+        recent_low=float(recent.min())
+        recent_high=float(recent.max())
 
-        strong_flip_score = int(aligned_1m) + int(aligned_3m) + int(aligned_st)
-        strong_flip = strong_flip_score >= int(
-            LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_SCORE", 2) or 2
-        )
-        strong_flip_detail = (
-            f"1M={change_1bar:+.3f}%({'Y' if aligned_1m else 'N'}) "
-            f"3M={change_3bar:+.3f}%({'Y' if aligned_3m else 'N'}) "
-            f"STgap={st_gap_pct:+.3f}%({'Y' if aligned_st else 'N'})"
-        )
+        if c1<=recent_low:
+            if candidate=="BOTTOM" and extreme is not None and c1<float(extreme):
+                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+            elif candidate!="BOTTOM":
+                state.update({"candidate":"BOTTOM","extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+        elif c1>=recent_high:
+            if candidate=="TOP" and extreme is not None and c1>float(extreme):
+                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+            elif candidate!="TOP":
+                state.update({"candidate":"TOP","extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
 
-    direction = state
-    if raw_direction == state:
-        candidate = candidate_bar = None
-        candidate_count = 0
-        direction = state
-    elif raw_direction in ("BULLISH", "BEARISH"):
-        if strong_flip:
-            # 강한 KOR 전환은 현재 완료봉에서 즉시 확정한다.
-            direction = raw_direction
-            candidate = candidate_bar = None
-            candidate_count = 0
-        else:
-            if candidate != raw_direction:
-                candidate = raw_direction
-                candidate_bar = current_bar_key
-                candidate_count = 1
-            elif candidate_bar != current_bar_key:
-                candidate_bar = current_bar_key
-                candidate_count += 1
+        candidate=str(state.get("candidate") or "").upper()
+        extreme=state.get("extreme_price")
+        if candidate in ("BOTTOM","TOP") and state.get("candidate_bar")!=bar_key:
+            state["watch_bars"]=int(state.get("watch_bars",0) or 0)+1
+        watch=int(state.get("watch_bars",0) or 0)
 
-            if candidate_count >= confirm_bars:
-                direction = raw_direction
-                candidate = candidate_bar = None
-                candidate_count = 0
-            else:
-                direction = state if state in ("BULLISH", "BEARISH") else "NEUTRAL"
+        if candidate=="BOTTOM" and extreme is not None:
+            if c1<float(extreme):
+                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+            elif watch>=confirm_step and len(closes)>=rise_bars+1:
+                rr=closes.tail(rise_bars)
+                rising=all(float(rr.iloc[i])<float(rr.iloc[i+1]) for i in range(len(rr)-1))
+                rebound=((c1-float(extreme))/float(extreme))*100.0 if float(extreme) else 0.0
+                if rising and rebound>=reversal_min:
+                    reversal_signal="BULLISH"
+                    reversal_detail=f"10분 최저={float(extreme):.2f} | 관찰={watch}분 | 반등={rebound:+.3f}% | 최근 {rise_bars}봉 상승"
+                    state.update({"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0})
+        elif candidate=="TOP" and extreme is not None:
+            if c1>float(extreme):
+                state.update({"extreme_price":c1,"candidate_bar":bar_key,"watch_bars":0})
+            elif watch>=confirm_step and len(closes)>=drain_bars+1:
+                rr=closes.tail(drain_bars)
+                falling=all(float(rr.iloc[i])>float(rr.iloc[i+1]) for i in range(len(rr)-1))
+                drawdown=((c1-float(extreme))/float(extreme))*100.0 if float(extreme) else 0.0
+                if falling and drawdown<=-reversal_min:
+                    reversal_signal="BEARISH"
+                    reversal_detail=f"10분 최고={float(extreme):.2f} | 관찰={watch}분 | 하락={drawdown:+.3f}% | 최근 {drain_bars}봉 하락"
+                    state.update({"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0})
 
-    LIVE_CONFIG[candidate_key] = candidate
-    LIVE_CONFIG[candidate_bar_key] = candidate_bar
-    LIVE_CONFIG[candidate_count_key] = candidate_count
-    LIVE_CONFIG["TREND_DIRECTION"] = direction
+    current=str(LIVE_CONFIG.get("TREND_DIRECTION","NEUTRAL") or "NEUTRAL").upper()
+    if current not in ("BULLISH","BEARISH","NEUTRAL"): current="NEUTRAL"
 
-    # 기존 Telegram/로그 소비 코드와의 호환용 상태값.
-    LIVE_CONFIG["USA_QUANT_FINAL_DIRECTION"] = direction
-    LIVE_CONFIG["USA_QUANT_RAW_DIRECTION"] = raw_direction
-    LIVE_CONFIG["USA_QUANT_CANDIDATE"] = candidate
-    LIVE_CONFIG["USA_QUANT_CANDIDATE_COUNT"] = candidate_count
-    LIVE_CONFIG["USA_QUANT_CONFIRM_BARS"] = confirm_bars
-    LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
-    LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
-    LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = multiplier
-
-    if direction != state:
-        if strong_flip:
-            reason = (
-                f"⚡ [{mode} ST 강한 전환] {state} → {direction} | "
-                f"ST={st_val:.2f} gap={st_gap:+.2f} | "
-                f"1봉 즉시 확정 | 강한반전 score={strong_flip_score}/3 | {strong_flip_detail}"
-            )
-        else:
-            reason = (
-                f"🔄 [{mode} ST 전환] {state} → {direction} | "
-                f"ST={st_val:.2f} gap={st_gap:+.2f} | 완료봉 {confirm_bars}회 확인"
-            )
-    elif raw_direction != state:
-        if mode == "KOR" and strong_flip_detail:
-            reason = (
-                f"🔄 [{mode} ST 전환 후보] {raw_direction} | "
-                f"확인={candidate_count}/{confirm_bars} | ST={st_val:.2f} gap={st_gap:+.2f} | "
-                f"강한반전 score={strong_flip_score}/3 | {strong_flip_detail}"
-            )
-        else:
-            reason = (
-                f"🔄 [{mode} ST 전환 후보] {raw_direction} | "
-                f"확인={candidate_count}/{confirm_bars} | ST={st_val:.2f} gap={st_gap:+.2f}"
-            )
+    # 3번(극값 반전)을 우선하고, 다음 1분 급변, 마지막으로 4봉 추세를 적용한다.
+    if reversal_signal:
+        direction,trigger=reversal_signal,"REVERSAL"
+        reason=f"🔄 [PRICE PATTERN 반전] {reversal_detail}"
+    elif rapid_signal:
+        direction,trigger=rapid_signal,"RAPID"
+        reason=f"⚡ [PRICE PATTERN 급변] 1분={change_1m:+.3f}% (기준 {rapid_threshold:.2f}%)"
+    elif four_bull:
+        direction,trigger="BULLISH","4BAR"
+        reason=f"📈 [PRICE PATTERN 4봉상승] C[-4]<C[-3], C[-2]<C[-1], C[-4]<C[-1] | 시작→끝={((c1/c4)-1.0)*100.0:+.3f}%"
+    elif four_bear:
+        direction,trigger="BEARISH","4BAR"
+        reason=f"📉 [PRICE PATTERN 4봉하락] C[-4]>C[-3], C[-2]>C[-1], C[-4]>C[-1] | 시작→끝={((c1/c4)-1.0)*100.0:+.3f}%"
     else:
-        reason = (
-            f"🛡️ [{mode} Supertrend] {direction} 유지 | "
-            f"ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
+        direction,trigger=current,"HOLD"
+        cand=str(state.get("candidate") or "").upper()
+        ep=state.get("extreme_price")
+        wb=int(state.get("watch_bars",0) or 0)
+        reason=(f"👀 [PRICE PATTERN 관찰] {'저점' if cand=='BOTTOM' else '고점'}={float(ep):.2f} | 관찰={wb}분 | 5분 단위 연장"
+                if cand in ("BOTTOM","TOP") and ep is not None else "🧭 [PRICE PATTERN] 확정 트리거 없음 → 기존 방향 유지")
 
-
+    LIVE_CONFIG.update({
+        "TREND_DIRECTION":direction,
+        "PRICE_PATTERN_DIRECTION":direction,
+        "PRICE_PATTERN_TRIGGER":trigger,
+        "PRICE_PATTERN_1M_PCT":change_1m,
+        "PRICE_PATTERN_4BAR_BULL":four_bull,
+        "PRICE_PATTERN_4BAR_BEAR":four_bear,
+        "PRICE_PATTERN_CANDIDATE":state.get("candidate"),
+        "PRICE_PATTERN_EXTREME_PRICE":state.get("extreme_price"),
+        "PRICE_PATTERN_WATCH_BARS":int(state.get("watch_bars",0) or 0),
+        "RESOLVED_ENGINE":"PRICE_PATTERN",
+        "CURRENT_RESOLVED_MARKET_TYPE":"PRICE_PATTERN",
+    })
     return {
-        "MARKET_STATE": "SUPERTREND",
-        "TREND_DIRECTION": direction,
-        "SUPER_TREND": st_val,
-        "SUPER_TREND_DIR": curr_trend,
-        "SUPER_TREND_PREV_DIR": prev_trend,
-        "REASON": reason,
+        "MARKET_STATE":"PRICE_PATTERN",
+        "TREND_DIRECTION":direction,
+        "PRICE_PATTERN_TRIGGER":trigger,
+        "PRICE_PATTERN_1M_PCT":change_1m,
+        "PRICE_PATTERN_4BAR_BULL":four_bull,
+        "PRICE_PATTERN_4BAR_BEAR":four_bear,
+        "PRICE_PATTERN_CANDIDATE":state.get("candidate"),
+        "PRICE_PATTERN_EXTREME_PRICE":state.get("extreme_price"),
+        "PRICE_PATTERN_WATCH_BARS":int(state.get("watch_bars",0) or 0),
+        "ENGINE":"PRICE_PATTERN",
+        "SUPER_TREND_DIR":0,
+        "SUPER_TREND_VALUE":None,
+        "REASON":reason,
     }
+
 
 
 def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
@@ -6093,24 +6065,10 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """
-    [MAIN] KOR / USA 공통 Supertrend 엔진.
-    USA 엔진을 기준으로 KOR도 동일한 판단 로직을 사용한다.
-    """
-    market_mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
-    sync_resolved_engine_display(market_mode)
-
-    if market_mode == "USA":
-        return calculate_usa_supertrend_signal(df)
-
-    if market_mode == "KOR":
-        return calculate_kor_supertrend_signal(df)
-
-    return {
-        "MARKET_STATE": "SUPERTREND",
-        "TREND_DIRECTION": str(LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")).upper(),
-        "REASON": f"⚠️ 지원하지 않는 시장 모드: {market_mode}",
-    }
+    """10.03.07: 장중 가격패턴 CORE만 사용한다."""
+    mode=str(LIVE_CONFIG.get("CURRENT_MODE","KOR") or CURRENT_MODE or "KOR").upper().strip()
+    if mode not in ("KOR","USA"): mode="KOR"
+    return _calculate_price_pattern_signal(df,mode)
 
 
 # ==============================================================================
@@ -15719,14 +15677,9 @@ def data_thread():
                 time.sleep(5)
                 continue
 
-            # USA 장전 1회 전략: 09:20~09:30 NY Gemini 판단으로 장당 1회 진입 후 보유
-            if mode == "USA" and LIVE_CONFIG.get("PREMARKET_HOLD_ACTIVE", False):
-                _run_premarket_one_shot_entry(mode, df=df_lev)
-                # 장전 판단이 있으면 장중 Quant/AI 방향전환 매매를 하지 않는다.
-                # 단, check_market_time()이 루프 상단에서 마감 전 전량청산을 계속 처리한다.
-                if LIVE_CONFIG.get("PREMARKET_ENTRY_ATTEMPTED", False):
-                    time.sleep(10)
-                    continue
+            # 10.03.07: 장전 AI 1회 진입은 새 가격패턴 CORE와 중복되므로 사용하지 않는다.
+            # 장전 데이터/Gemini 리포트는 유지하되, 실제 방향 및 주문은 가격패턴 CORE가 결정한다.
+            LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
 
             # 9.23.01: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
             # 직전 루프에서 확정한 FINAL 방향을 기준으로 한다.
@@ -15785,7 +15738,7 @@ def data_thread():
                         f"• 시장: {mode} | 세션: {session_name}\n"
                         f"• 현재 방향: {startup_display}\n"
                         f"• 목표: {startup_target}\n"
-                        f"• Quant/Supertrend: 현재 {startup_display}\n"
+                        f"• PRICE PATTERN: 현재 {startup_display}\n"
                         f"• 서버 재시작 후 현재 상태를 1회 알림합니다.\n"
                         f"• 이후 같은 방향 반복 알림은 하지 않습니다."
                     )
@@ -15900,7 +15853,7 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• Quant/Supertrend: {new_signal}\n"
+                        f"• PRICE PATTERN: {new_signal}\n"
                         f"{session_first_text}\n"
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
@@ -15949,39 +15902,16 @@ def data_thread():
             # 9.23.01: 4봉 강제전환/후보 로직 제거.
             # EARLY REVERSAL은 작은 노이즈를 배제하고 초기 반전을 포착한다.
             # Supertrend/Quant와 충돌하면 즉시 방향을 뒤집지 않고 완료봉으로 확인한다.
-            st_dir=int(quant_result.get("SUPER_TREND_DIR",0) or 0)
-            st_signal=("BULLISH" if st_dir==1 else "BEARISH" if st_dir==-1 else "NEUTRAL")
-
-            early_signal,early_reason=_detect_early_reversal(
-                df_lev,mode,st_signal=st_signal,quant_signal=new_signal
-            )
+            # 10.03.07: 기존 Supertrend / EARLY REVERSAL / KOR TIMING을
+            # 장중 자동매매 방향에서 완전히 분리한다.
+            # 가격패턴 CORE의 확정 방향만 사용한다.
             early_trade_signal = None
-            if early_signal in ("EARLY_BULLISH","EARLY_BEARISH"):
-                early_direction=("BULLISH" if early_signal=="EARLY_BULLISH" else "BEARISH")
-                if mode == "KOR":
-                    early_trade_signal = early_direction
-                    log_to_file(f"⚡ [KOR EARLY ENTRY CONFIRMED] {early_direction} | Quant/ST={new_signal} | {early_reason}")
-                else:
-                    log_to_file(f"🕯️ [EARLY SIGNAL 후보] {mode} {early_signal} → Quant={new_signal} | 후보방향={early_direction} | 추가 완료봉 확인")
-                reason = f"{reason} | {early_reason} | EARLY={early_direction}"
 
-            # 강제전환으로 실제 방향이 바뀐 경우도 SIGNAL flip으로 취급한다.
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
                 and not open_quiet
-                and "⏳" not in str(reason)
-                and "시초" not in str(reason)
             )
-
-            # 9.26.1: KOR 매매 시점 2단계 확인.
-            # EARLY 전환은 즉시 알리고, 실제 CONFIRMED는 다음 완료봉들의
-            # K200 선물 + 반도체 + Vertex 동시 확인 후에만 알린다.
-            if mode == "KOR" and bool(LIVE_CONFIG.get("KOR_TIMING_ENABLED", True)):
-                try:
-                    process_kor_timing_signal(new_signal, df_lev=df_lev, real_flip=real_flip)
-                except Exception as e:
-                    log_to_file("⚠️ [KOR TIMING] 처리 실패: %s: %s" % (type(e).__name__, e))
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
@@ -16001,28 +15931,9 @@ def data_thread():
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
             ):
-                # 9.24.07: USA 세션별 거래량 게이트.
-                # DAY/PREMARKET/AFTER는 거래량 부족을 이유로 신규진입을 막지 않는다.
-                # REGULAR에서만 RVOL이 충분한 BULLISH 신규진입을 허용한다.
-                volume_gate = {"allowed": True, "rvol": None, "reason": "N/A"}
-                if mode == "USA":
-                    # 9.26.12: AFTER는 신호 계산/알림은 허용하고 자동주문만 중앙
-                    # 정규장 게이트(execute_decision)에서 차단한다.
-                    if LIVE_CONFIG.get("USA_SESSION") == "AFTER":
-                        log_to_file("📢 [USA AFTER SIGNAL] AFTER 세션 → 신호만 알림, 자동주문 없음")
-                    volume_gate = get_usa_volume_confidence(
-                        df=df_lev,
-                        session=LIVE_CONFIG.get("USA_SESSION"),
-                        signal=new_signal,
-                    )
-
-                    if not volume_gate.get("allowed", True):
-                        log_to_file(
-                            f"🟡 [VOLUME GATE] USA {LIVE_CONFIG.get('USA_SESSION')} "
-                            f"{new_signal} 신규진입 보류 | "
-                            f"RVOL={volume_gate.get('rvol')} | "
-                            f"reason={volume_gate.get('reason')}"
-                        )
+                # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
+                # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
+                volume_gate = {"allowed": True, "rvol": None, "reason": "PRICE_PATTERN_CORE"}
 
                 # BEARISH 방어/청산 신호는 항상 실행한다.
                 # BULLISH의 경우에도 execute_decision() 자체는 실행하되,
