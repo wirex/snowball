@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.03.21
+# Version: 10.03.22
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.21"
+VERSION = "10.03.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -302,15 +302,15 @@ LIVE_CONFIG = {
     # 10.03.14: 시장별 Major Swing 파라미터 분리.
     "MAJOR_SWING_5M_LEFT_BARS": 4,
     "MAJOR_SWING_5M_RIGHT_BARS": 3,
-    "": 0.50,
-    "MAJOR_SWING_5M_MIN_GAP_BARS": 6,
+    "": 0.80,
+    "MAJOR_SWING_5M_MIN_GAP_BARS": 7,
     "MAJOR_SWING_5M_LEFT_BARS_USA": 3,
     "MAJOR_SWING_5M_RIGHT_BARS_USA": 4,
     "": 0.60,
     "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
-    # 10.03.21: Major Swing 5M 진입 확인층은 KOR에만 적용한다.
-    # USA는 최근 백테스트에서 Entry Filter가 진입 품질을 악화시켜 필터를 사용하지 않고
-    # Major Swing 5M 확정 방향만 그대로 신규진입에 사용한다.
+    # 10.03.22: KOR Major Swing 5M 진입 확인층.
+    # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
+    # 신규 방향 진입만 Entry Filter로 확인한다. USA는 Entry Filter를 사용하지 않는다.
     "MAJOR_SWING_ENTRY_FILTER_ENABLED": True,
     "MAJOR_SWING_ENTRY_FILTER_KOR_ONLY": True,
     "MAJOR_SWING_BOS_FILTER_ENABLED": True,
@@ -6501,7 +6501,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     10.03.12 MAJOR SWING 5M CORE.
 
     1분 원천 데이터를 5분 OHLC로 집계한 뒤 Major Swing High/Low를 찾는다.
-      - KOR : L/R=4/3, 최소폭 0.50%, 최소간격 6봉(30분)
+      - KOR : L/R=4/3, 최소폭 0.80%, 최소간격 7봉(35분)
       - USA : L/R=3/4, 최소폭 0.60%, 최소간격 8봉(40분)
 
     pivot은 오른쪽 확인봉이 모두 나온 뒤에만 확정한다.
@@ -6852,7 +6852,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.20: 장중 방향판정은 시장별 5분 Major Swing, 신규진입은 2/3 보조필터로 확인한다."""
+    """10.03.22: 장중 방향판정은 시장별 5분 Major Swing. KOR 신규진입만 2/3 보조필터로 확인한다."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
@@ -7341,17 +7341,19 @@ def execute_decision(
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
 
-    # 10.03.19: 진입필터가 맞지 않으면 KIS 잔고조회/Preflight/스위칭을 시작하지 않는다.
-    # Raw Major Swing 방향은 유지하지만, 조건 충족 전에는 신규진입과 반대방향 스위칭을 보류한다.
+    # 10.03.22: KOR Entry Filter는 신규진입에만 적용한다.
+    # 반대 Major Swing 방향이 확정되면 기존 포지션 청산은 즉시 수행하고,
+    # 필터 미충족 상태에서는 새 방향 신규진입만 현금 대기로 보류한다.
     if (
-        trigger_signal in ("BULLISH", "BEARISH")
+        mode == "KOR"
+        and trigger_signal in ("BULLISH", "BEARISH")
         and not entry_filter_allowed
     ):
+        entry_allowed = False
         log_to_file(
             f"🛡️ [ENTRY FILTER WAIT] {mode} {trigger_signal} "
-            f"→ BOS/EMA/RSI2 확인 미충족 | 신규진입/스위칭 보류"
+            f"→ BOS/EMA/RSI2 미충족 | 기존 반대 포지션은 청산, 신규진입만 대기"
         )
-        return True
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
@@ -16679,10 +16681,11 @@ def data_thread():
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
+            # 10.03.22: 반대 Major Swing 확정 자체는 항상 '진짜 전환'으로 취급한다.
+            # Entry Filter는 신규매수만 제한하며, 기존 반대 포지션 청산에는 영향을 주지 않는다.
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
-                and entry_filter_allowed
                 and not open_quiet
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
@@ -16910,15 +16913,18 @@ def data_thread():
                     # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
                     # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
-                    target_word = (
-                        "레버리지 매수 타이밍"
-                        if mode == "KOR" and execution_signal == "BULLISH"
-                        else "인버스 매수 / 레버리지 청산 타이밍"
-                        if mode == "KOR" and execution_signal == "BEARISH"
-                        else "SOXL 매수 타이밍"
-                        if mode == "USA" and new_signal == "BULLISH"
-                        else "SOXS 매수 / SOXL 청산 타이밍"
-                    )
+                    if mode == "KOR" and not entry_filter_allowed:
+                        target_word = "기존 포지션 청산 / 신규진입 대기"
+                    else:
+                        target_word = (
+                            "레버리지 매수 타이밍"
+                            if mode == "KOR" and execution_signal == "BULLISH"
+                            else "인버스 매수 / 레버리지 청산 타이밍"
+                            if mode == "KOR" and execution_signal == "BEARISH"
+                            else "SOXL 매수 타이밍"
+                            if mode == "USA" and new_signal == "BULLISH"
+                            else "SOXS 매수 / SOXL 청산 타이밍"
+                        )
                     timing_msg = (
                         f"🔄 [매매 타이밍] {mode}\n"
                         f"{prev_signal} → {signal_display}\n"
