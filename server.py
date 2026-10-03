@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.23"
+VERSION = "10.03.24"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -316,17 +316,29 @@ LIVE_CONFIG = {
     "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
     # 10.03.22: KOR Major Swing 5M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
-    # 신규 방향 진입만 Entry Filter로 확인한다. USA는 Entry Filter를 사용하지 않는다.
+    # 신규 방향 진입만 Entry Filter로 확인한다.
     "MAJOR_SWING_ENTRY_FILTER_ENABLED": True,
-    "MAJOR_SWING_ENTRY_FILTER_KOR_ONLY": True,
+    "MAJOR_SWING_ENTRY_FILTER_KOR_ONLY": False,
+    # KOR: 기존 2/3(BOS/EMA/RSI2)
     "MAJOR_SWING_BOS_FILTER_ENABLED": True,
     "MAJOR_SWING_EMA_FILTER_ENABLED": True,
     "MAJOR_SWING_RSI2_FILTER_ENABLED": True,
-    "MAJOR_SWING_ENTRY_MIN_SCORE_KOR": 2,   # BOS / EMA20-50 / RSI2 중 2개
+    "MAJOR_SWING_ENTRY_MIN_SCORE_KOR": 2,
     "MAJOR_SWING_EMA_FAST": 20,
     "MAJOR_SWING_EMA_SLOW": 50,
     "MAJOR_SWING_EMA_SLOPE_LOOKBACK": 3,
     "MAJOR_SWING_RSI2_MIDLINE": 50.0,
+    # 10.03.24: USA 전용 진입 전략.
+    # Major Swing 방향은 그대로 사용하되, 신규 BUY만 EMA20/50 + EMA20 slope + RSI2를 모두 확인한다.
+    # 반대 포지션 청산에는 영향을 주지 않는다.
+    "USA_ENTRY_FILTER_ENABLED": True,
+    "USA_ENTRY_FILTER_REQUIRE_EMA": True,
+    "USA_ENTRY_FILTER_REQUIRE_RSI2": True,
+    "USA_ENTRY_FILTER_REQUIRE_SLOPE": True,
+    "USA_ENTRY_EMA_FAST": 20,
+    "USA_ENTRY_EMA_SLOW": 50,
+    "USA_ENTRY_EMA_SLOPE_LOOKBACK": 3,
+    "USA_ENTRY_RSI2_MIDLINE": 50.0,
     "MAJOR_SWING_BOS_BUFFER_PCT": 0.05,
     "MAJOR_SWING_5M_STATE": {
         "KOR": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
@@ -6437,11 +6449,79 @@ def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: 
         if direction not in ("BULLISH", "BEARISH"):
             return result
 
-        # 10.03.21: Entry Filter는 KOR 전용.
-        # USA는 Major Swing 5M 확정 방향을 그대로 사용하고 별도 진입 필터를 적용하지 않는다.
-        if mode == "USA" and bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_KOR_ONLY", True)):
+        # 10.03.24: USA는 KOR 2/3 필터와 별도의 USA 전용 진입 확인층을 사용한다.
+        # 방향 전환 자체는 Major Swing이 결정하고, 신규진입만 엄격하게 필터링한다.
+        if mode == "USA":
+            if not bool(LIVE_CONFIG.get("USA_ENTRY_FILTER_ENABLED", True)):
+                result["allowed"] = True
+                result["reason"] = "USA_ENTRY_FILTER_DISABLED"
+                return result
+
+            ema_ok = True
+            rsi_ok = True
+            slope_ok = True
+
+            if bool(LIVE_CONFIG.get("USA_ENTRY_FILTER_REQUIRE_EMA", True)):
+                fast_n = max(2, int(LIVE_CONFIG.get("USA_ENTRY_EMA_FAST", 20) or 20))
+                slow_n = max(fast_n + 1, int(LIVE_CONFIG.get("USA_ENTRY_EMA_SLOW", 50) or 50))
+                if len(frame) >= slow_n + 2:
+                    ema_fast = frame["close"].ewm(span=fast_n, adjust=False).mean()
+                    ema_slow = frame["close"].ewm(span=slow_n, adjust=False).mean()
+                    result["ema20"] = float(ema_fast.iloc[-1])
+                    result["ema50"] = float(ema_slow.iloc[-1])
+                    if direction == "BULLISH":
+                        ema_ok = result["ema20"] >= result["ema50"]
+                    else:
+                        ema_ok = result["ema20"] <= result["ema50"]
+                else:
+                    ema_ok = False
+
+            if bool(LIVE_CONFIG.get("USA_ENTRY_FILTER_REQUIRE_SLOPE", True)):
+                slope_n = max(1, int(LIVE_CONFIG.get("USA_ENTRY_EMA_SLOPE_LOOKBACK", 3) or 3))
+                fast_n = max(2, int(LIVE_CONFIG.get("USA_ENTRY_EMA_FAST", 20) or 20))
+                if len(frame) >= fast_n + slope_n + 2:
+                    ema_fast = frame["close"].ewm(span=fast_n, adjust=False).mean()
+                    ef_now = float(ema_fast.iloc[-1])
+                    ef_prev = float(ema_fast.iloc[-1 - slope_n])
+                    slope_pct = ((ef_now / ef_prev) - 1.0) * 100.0 if ef_prev else 0.0
+                    result["ema20_slope_pct"] = slope_pct
+                    slope_ok = slope_pct >= 0.0 if direction == "BULLISH" else slope_pct <= 0.0
+                else:
+                    slope_ok = False
+
+            if bool(LIVE_CONFIG.get("USA_ENTRY_FILTER_REQUIRE_RSI2", True)):
+                rsi2 = _rsi_wilder(frame["close"].reset_index(drop=True), 2)
+                if len(rsi2) >= 2 and pd.notna(rsi2.iloc[-1]) and pd.notna(rsi2.iloc[-2]):
+                    r_now = float(rsi2.iloc[-1])
+                    r_prev = float(rsi2.iloc[-2])
+                    mid = float(LIVE_CONFIG.get("USA_ENTRY_RSI2_MIDLINE", 50.0) or 50.0)
+                    result["rsi2"] = r_now
+                    result["rsi2_prev"] = r_prev
+                    rsi_ok = (
+                        r_now >= mid and r_now >= r_prev
+                        if direction == "BULLISH"
+                        else r_now <= mid and r_now <= r_prev
+                    )
+                else:
+                    rsi_ok = False
+
+            result["ema_ok"] = bool(ema_ok)
+            result["rsi2_ok"] = bool(rsi_ok)
+            result["score"] = int(bool(ema_ok)) + int(bool(rsi_ok)) + int(bool(slope_ok))
+            result["min_score"] = 3
+            result["allowed"] = bool(ema_ok and rsi_ok and slope_ok)
+            result["reason"] = (
+                f"USA score={result['score']}/3 | "
+                f"EMA={'Y' if ema_ok else 'N'} "
+                f"SLOPE={'Y' if slope_ok else 'N'} "
+                f"RSI2={'Y' if rsi_ok else 'N'}"
+            )
+            return result
+
+        if bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_KOR_ONLY", False)):
+            # 호환용: 여기까지 도달하는 비-KOR 시장만 legacy bypass.
             result["allowed"] = True
-            result["reason"] = "USA_NO_ENTRY_FILTER"
+            result["reason"] = "NON_KOR_ENTRY_FILTER_BYPASS"
             return result
 
         if not bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)):
@@ -6904,7 +6984,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.22: 장중 방향판정은 시장별 5분 Major Swing. KOR 신규진입만 2/3 보조필터로 확인한다."""
+    """10.03.24: 장중 방향판정은 시장별 5분 Major Swing. KOR은 2/3, USA는 EMA/기울기/RSI2 전부 확인한다."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
@@ -7393,7 +7473,7 @@ def execute_decision(
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
 
-    # 10.03.22: KOR Entry Filter는 신규진입에만 적용한다.
+    # 10.03.24: 시장별 Entry Filter는 신규진입에만 적용한다.
     # 반대 Major Swing 방향이 확정되면 기존 포지션 청산은 즉시 수행하고,
     # 필터 미충족 상태에서는 새 방향 신규진입만 현금 대기로 보류한다.
     if (
