@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.04"
+VERSION = "10.03.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10727,12 +10727,17 @@ def send_premarket_bias(market, stage="OPEN"):
             # 정규장도 반도체 ETF(SOXX/SOXL)를 별도 입력으로 중복 사용하지 않는다.
             # 반도체 방향은 동일 기초지수의 상위 10개 구성종목으로만 계산한다.
             weights = {
-                "SEMICONDUCTOR_COMPONENTS": 0.75,
+                "SOXL": 0.22,
+                "SOXX": 0.18,
+                "NVDA": 0.16,
+                "MU": 0.16,
                 "QQQ": 0.10,
                 "NQ=F": 0.06,
                 "SKHY": 0.03,
                 "VIXY": 0.03,
                 "SMH": 0.02,
+                "AVGO": 0.02,
+                "TSM": 0.01,
                 "TLT": 0.01,
             }
         else:
@@ -10801,11 +10806,15 @@ def send_premarket_bias(market, stage="OPEN"):
             # ETF 자체를 별도 가중치로 넣어 동일 신호를 중복 집계하지 않는다.
             weights = {
                 "NQ=F": 0.30,
-                "SEMICONDUCTOR_COMPONENTS": 0.50,
+                "SOXX": 0.14,
+                "NVDA": 0.12,
+                "MU": 0.12,
+                "SOXL": 0.10,
                 "QQQ": 0.08,
                 "SKHY": 0.04,
                 "VIXY": 0.04,
                 "SMH": 0.03,
+                "AVGO": 0.02,
                 "CL=F": 0.01,
             }
 
@@ -10817,38 +10826,6 @@ def send_premarket_bias(market, stage="OPEN"):
         available_weight = 0.0
 
         for symbol, weight in weights.items():
-            # NYSE Semiconductor Index 상위 10종목은 실제 지수 비중으로 종합한다.
-            if symbol == "SEMICONDUCTOR_COMPONENTS":
-                component_score = 0.0
-                component_weight_available = 0.0
-
-                for component_symbol, index_weight in SEMICONDUCTOR_INDEX_TOP10_WEIGHTS.items():
-                    item = soxx_component_data.get(component_symbol)
-                    if not item:
-                        continue
-
-                    pct = item.get("pct")
-                    if pct is None:
-                        continue
-
-                    pct = float(pct)
-
-                    if pct >= 0.20:
-                        component_direction = min(pct / 0.50, 1.0)
-                    elif pct <= -0.20:
-                        component_direction = max(pct / 0.50, -1.0)
-                    else:
-                        component_direction = (pct / 0.20) * 0.25
-
-                    component_score += component_direction * index_weight
-                    component_weight_available += index_weight
-
-                if component_weight_available > 0:
-                    component_score /= component_weight_available
-                    weighted_score += component_score * weight
-                    available_weight += weight
-                continue
-
             item = usa_data.get(symbol)
             if not item:
                 continue
