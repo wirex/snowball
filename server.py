@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.07"
+VERSION = "10.03.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -291,7 +291,7 @@ LIVE_CONFIG = {
     "SESSION_CLOSE_RESET_KEY": "",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
-    "CURRENT_RESOLVED_MARKET_TYPE": "SUPERTREND",
+    "CURRENT_RESOLVED_MARKET_TYPE": "PRICE_PATTERN",
     "RESOLVED_ENGINE": "SUPERTREND",
     "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
@@ -4581,9 +4581,9 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode == "KOR":
-        engine = "SUPERTREND"
+        engine = "PRICE_PATTERN"
     elif mode == "USA":
-        engine = "SUPERTREND"
+        engine = "PRICE_PATTERN"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
