@@ -4600,7 +4600,7 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     if mode == "KOR":
         engine = "MAJOR_SWING_5M"
     elif mode == "USA":
-        engine = "PRICE_PATTERN"
+        engine = "MAJOR_SWING_5M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
