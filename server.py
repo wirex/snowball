@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.03.20
+# Version: 10.03.21
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.20"
+VERSION = "10.03.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -308,13 +308,15 @@ LIVE_CONFIG = {
     "MAJOR_SWING_5M_RIGHT_BARS_USA": 4,
     "": 0.60,
     "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
-    # 10.03.18: Major Swing 5M 진입 확인층. 방향판정과 신규진입 허용을 분리한다.
+    # 10.03.21: Major Swing 5M 진입 확인층은 KOR에만 적용한다.
+    # USA는 최근 백테스트에서 Entry Filter가 진입 품질을 악화시켜 필터를 사용하지 않고
+    # Major Swing 5M 확정 방향만 그대로 신규진입에 사용한다.
     "MAJOR_SWING_ENTRY_FILTER_ENABLED": True,
+    "MAJOR_SWING_ENTRY_FILTER_KOR_ONLY": True,
     "MAJOR_SWING_BOS_FILTER_ENABLED": True,
     "MAJOR_SWING_EMA_FILTER_ENABLED": True,
     "MAJOR_SWING_RSI2_FILTER_ENABLED": True,
     "MAJOR_SWING_ENTRY_MIN_SCORE_KOR": 2,   # BOS / EMA20-50 / RSI2 중 2개
-    "MAJOR_SWING_ENTRY_MIN_SCORE_USA": 2,
     "MAJOR_SWING_EMA_FAST": 20,
     "MAJOR_SWING_EMA_SLOW": 50,
     "MAJOR_SWING_EMA_SLOPE_LOOKBACK": 3,
@@ -6382,24 +6384,18 @@ def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: 
         }
         if direction not in ("BULLISH", "BEARISH"):
             return result
+
+        # 10.03.21: Entry Filter는 KOR 전용.
+        # USA는 Major Swing 5M 확정 방향을 그대로 사용하고 별도 진입 필터를 적용하지 않는다.
+        if mode == "USA" and bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_KOR_ONLY", True)):
+            result["allowed"] = True
+            result["reason"] = "USA_NO_ENTRY_FILTER"
+            return result
+
         if not bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)):
             return result
 
-        min_score = max(
-            1,
-            min(
-                3,
-                int(
-                    LIVE_CONFIG.get(
-                        "MAJOR_SWING_ENTRY_MIN_SCORE_USA"
-                        if mode == "USA"
-                        else "MAJOR_SWING_ENTRY_MIN_SCORE_KOR",
-                        2,
-                    )
-                    or 2
-                ),
-            ),
-        )
+        min_score = max(1, min(3, int(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_MIN_SCORE_KOR", 2) or 2)))
         result["min_score"] = min_score
 
         # ① BOS: 직전 반대 pivot 돌파
@@ -6515,7 +6511,8 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
       Swing High -> BEARISH
 
     Major Swing 자체의 방향판정에는 보조 필터를 사용하지 않는다.
-    신규진입 허용 여부는 별도 Entry Filter(BOS/EMA20-50/RSI2)가 확인한다.
+    KOR 신규진입만 Entry Filter(BOS/EMA20-50/RSI2)로 확인한다.
+    USA는 별도 Entry Filter 없이 Major Swing 확정 방향을 그대로 사용한다.
     """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
