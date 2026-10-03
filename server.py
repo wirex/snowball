@@ -6,7 +6,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.11"
+VERSION = "10.03.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -291,12 +291,23 @@ LIVE_CONFIG = {
     "SESSION_CLOSE_RESET_KEY": "",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
-    "CURRENT_RESOLVED_MARKET_TYPE": "PRICE_PATTERN",
-    "RESOLVED_ENGINE": "SUPERTREND",
+    "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_5M",
+    "RESOLVED_ENGINE": "MAJOR_SWING_5M",
     "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 Supertrend/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
+    # 10.03.12: 장중 CORE를 5분 Major Swing으로 전환.
+    "MAJOR_SWING_5M_ENABLED": True,
+    "MAJOR_SWING_5M_LEFT_BARS": 4,
+    "MAJOR_SWING_5M_RIGHT_BARS": 3,
+    "": 0.50,
+    "": 0.50,
+    "MAJOR_SWING_5M_MIN_GAP_BARS": 6,
+    "MAJOR_SWING_5M_STATE": {
+        "KOR": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
+        "USA": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
+    },
     "PRICE_PATTERN_BASE_BARS": 10,
     "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION_RATIO": 0.75,
     "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION": 7,
@@ -1987,6 +1998,9 @@ def reset_engine_session(mode: str, reason: str):
     # 10.03.07: 가격패턴 후보도 새 세션에서 초기화
     pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
     pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None,"direction":"NEUTRAL","bias_direction":None,"bias_count":0,"rapid_direction":None,"rapid_count":0,"rapid_candidate":None}
+    swing_state=LIVE_CONFIG.get("_MAJOR_SWING_5M_STATE") or {}
+    swing_state[mode]={"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}}
+    LIVE_CONFIG["_MAJOR_SWING_5M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
 
     # USA Supertrend 후보도 새 세션에서 초기화
@@ -4584,7 +4598,7 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode == "KOR":
-        engine = "PRICE_PATTERN"
+        engine = "MAJOR_SWING_5M"
     elif mode == "USA":
         engine = "PRICE_PATTERN"
     else:
@@ -6320,11 +6334,312 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
     return _calculate_kor_legacy_supertrend_signal(df)
 
 
+def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
+    """
+    10.03.12 MAJOR SWING 5M CORE.
+
+    1분 원천 데이터를 5분 OHLC로 집계한 뒤 Major Swing High/Low를 찾는다.
+      - LEFT_BARS  : pivot 왼쪽 확인봉 수
+      - RIGHT_BARS : pivot 오른쪽 확인봉 수
+      - MIN_AMPLITUDE_PCT : 직전 확정 pivot 대비 최소 가격 차이
+      - MIN_GAP_BARS : 직전 확정 pivot 이후 최소 5분봉 간격
+
+    pivot은 오른쪽 확인봉이 모두 나온 뒤에만 확정한다.
+    따라서 미래 데이터를 미리 사용하지 않고, 확인 완료 시점에 방향을 변경한다.
+
+      Swing Low  -> BULLISH
+      Swing High -> BEARISH
+
+    1분 급변, Supertrend, RSI, 시장구조, 거래량 등 보조 방향필터는 사용하지 않는다.
+    """
+    mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
+    if mode not in ("KOR","USA"):
+        mode="KOR"
+
+    raw=drop_forming_bar(df.copy()) if df is not None else None
+    if raw is None or raw.empty:
+        return {
+            "MARKET_STATE":"MAJOR_SWING_5M",
+            "TREND_DIRECTION":"NEUTRAL",
+            "ENGINE":"MAJOR_SWING_5M",
+            "REASON":f"⚠️ {mode} 5분 Swing 데이터 부족",
+        }
+
+    # ----------------------------------------------------------
+    # 원천 1분봉 → 완성된 5분봉 OHLC
+    # ----------------------------------------------------------
+    work=raw.copy()
+
+    try:
+        if isinstance(work.index, pd.DatetimeIndex):
+            ts=pd.to_datetime(work.index,errors="coerce")
+        elif "datetime" in work.columns:
+            ts=pd.to_datetime(work["datetime"],errors="coerce")
+        elif "minute_key" in work.columns:
+            ts=pd.to_datetime(
+                work["minute_key"].astype(str),
+                format="%Y%m%d%H%M",
+                errors="coerce",
+            )
+        elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
+            ts=pd.to_datetime(
+                work["stck_bsop_date"].astype(str)
+                + work["stck_cntg_hour"].astype(str).str[:4],
+                format="%Y%m%d%H%M",
+                errors="coerce",
+            )
+        else:
+            ts=pd.Series(pd.NaT,index=work.index)
+
+        work=work.copy()
+        work["_ts"]=ts
+        work=work.dropna(subset=["_ts"]).sort_values("_ts")
+
+        o_col=next((x for x in ("stck_oprc","open") if x in work.columns),None)
+        h_col=next((x for x in ("stck_hgpr","high") if x in work.columns),None)
+        l_col=next((x for x in ("stck_lwpr","low") if x in work.columns),None)
+        c_col=next((x for x in ("stck_prpr","close") if x in work.columns),None)
+        if not all((o_col,h_col,l_col,c_col)):
+            raise ValueError("OHLC column missing")
+
+        for col in (o_col,h_col,l_col,c_col):
+            work[col]=pd.to_numeric(work[col],errors="coerce")
+
+        work=work.dropna(subset=[o_col,h_col,l_col,c_col])
+        if work.empty:
+            raise ValueError("OHLC numeric data empty")
+
+        grouped=work.set_index("_ts").resample("5min",label="left",closed="left")
+        bars5=pd.DataFrame({
+            "open":grouped[o_col].first(),
+            "high":grouped[h_col].max(),
+            "low":grouped[l_col].min(),
+            "close":grouped[c_col].last(),
+            "count":grouped[c_col].count(),
+        }).dropna()
+
+        # 5분봉이 완성된 경우만 사용한다.
+        bars5=bars5[bars5["count"]>=5].drop(columns=["count"])
+        if bars5.empty:
+            return {
+                "MARKET_STATE":"MAJOR_SWING_5M",
+                "TREND_DIRECTION":"NEUTRAL",
+                "ENGINE":"MAJOR_SWING_5M",
+                "REASON":f"⚠️ {mode} 완성 5분봉 부족",
+            }
+    except Exception as e:
+        return {
+            "MARKET_STATE":"MAJOR_SWING_5M",
+            "TREND_DIRECTION":"NEUTRAL",
+            "ENGINE":"MAJOR_SWING_5M",
+            "REASON":f"⚠️ {mode} 5분 집계 오류: {type(e).__name__}",
+        }
+
+    # ----------------------------------------------------------
+    # 세션별 5분봉 누적. KOR API가 짧은 구간만 반환하더라도
+    # 서버가 살아있는 동안 최근 Swing history를 유지한다.
+    # ----------------------------------------------------------
+    states=LIVE_CONFIG.setdefault("_MAJOR_SWING_5M_STATE",{})
+    default_state={
+        "direction":"NEUTRAL",
+        "last_bar_key":None,
+        "last_confirmed_key":None,
+        "bars":{},
+    }
+    state=states.setdefault(mode,dict(default_state))
+    for k,v in default_state.items():
+        state.setdefault(k,v)
+
+    # 현재 날짜가 달라졌으면 해당 시장의 Swing history는 새 세션으로 시작.
+    latest_day=str(bars5.index[-1].date())
+    saved_day=str(state.get("session_date") or "")
+    if saved_day and saved_day!=latest_day:
+        state["bars"]={}
+        state["last_confirmed_key"]=None
+        state["direction"]="NEUTRAL"
+    state["session_date"]=latest_day
+
+    history=state.get("bars") or {}
+    for idx,row in bars5.iterrows():
+        key=idx.strftime("%Y-%m-%d %H:%M:%S")
+        history[key]={
+            "open":float(row["open"]),
+            "high":float(row["high"]),
+            "low":float(row["low"]),
+            "close":float(row["close"]),
+        }
+
+    # 최근 120개 5분봉만 유지 (10시간).
+    if len(history)>120:
+        for key in sorted(history)[:-120]:
+            history.pop(key,None)
+    state["bars"]=history
+
+    ordered_keys=sorted(history)
+    if len(ordered_keys)<8:
+        direction=str(state.get("direction") or "NEUTRAL").upper()
+        if direction not in ("BULLISH","BEARISH","NEUTRAL"):
+            direction="NEUTRAL"
+        return {
+            "MARKET_STATE":"MAJOR_SWING_5M",
+            "TREND_DIRECTION":direction,
+            "ENGINE":"MAJOR_SWING_5M",
+            "REASON":f"⏳ {mode} 5분봉 누적 중 ({len(ordered_keys)}/8)",
+        }
+
+    frame=pd.DataFrame.from_dict(history,orient="index")
+    frame.index=pd.to_datetime(frame.index)
+    frame=frame.sort_index()
+    hi=frame["high"].to_numpy(float)
+    lo=frame["low"].to_numpy(float)
+
+    left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_LEFT_BARS",4) or 4))
+    right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_RIGHT_BARS",3) or 3))
+    amp_key=(
+        ""
+        if mode=="KOR"
+        else ""
+    )
+    min_amp=abs(float(LIVE_CONFIG.get(
+        amp_key,
+        0.50 if mode=="KOR" else 0.50,
+    ) or (0.50 if mode=="KOR" else 0.50)))
+    gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_5M_MIN_GAP_BARS",6) or 6))
+
+    candidates=[]
+    n=len(frame)
+    for i in range(left,n-right):
+        is_low=(
+            lo[i] <= float(np.min(lo[i-left:i]))
+            and lo[i] < float(np.min(lo[i+1:i+right+1]))
+        )
+        is_high=(
+            hi[i] >= float(np.max(hi[i-left:i]))
+            and hi[i] > float(np.max(hi[i+1:i+right+1]))
+        )
+        if is_low:
+            candidates.append((i,"L",float(lo[i])))
+        if is_high:
+            candidates.append((i,"H",float(hi[i])))
+
+    candidates.sort(key=lambda x:(x[0],x[1]))
+
+    # Major pivot 필터: 같은 종류 중복을 제거하고,
+    # 최소 시간/최소 가격폭을 만족하는 교대 pivot만 선택.
+    chosen=[]
+    last_idx=None
+    last_type=None
+    last_price=None
+
+    for i,ptype,price in candidates:
+        if ptype==last_type:
+            continue
+        if last_idx is not None:
+            if i-last_idx < gap:
+                continue
+            if abs(price/last_price-1.0)*100.0 < min_amp:
+                continue
+        chosen.append((i,ptype,price))
+        last_idx=i
+        last_type=ptype
+        last_price=price
+
+    # 오른쪽 확인봉이 끝난 pivot만 실제 확정 방향으로 사용.
+    confirmed=[]
+    for i,ptype,price in chosen:
+        confirm_i=i+right
+        if confirm_i<n:
+            confirmed.append((confirm_i,i,ptype,price))
+
+    if not confirmed:
+        direction=str(state.get("direction") or "NEUTRAL").upper()
+        if direction not in ("BULLISH","BEARISH","NEUTRAL"):
+            direction="NEUTRAL"
+        reason=f"⏳ [MAJOR SWING 5M] 확정 Pivot 대기 | 후보={len(candidates)}"
+        return {
+            "MARKET_STATE":"MAJOR_SWING_5M",
+            "TREND_DIRECTION":direction,
+            "ENGINE":"MAJOR_SWING_5M",
+            "REASON":reason,
+        }
+
+    confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
+    confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
+    direction="BULLISH" if ptype=="L" else "BEARISH"
+    is_new_confirm=state.get("last_confirmed_key")!=confirm_key
+
+    state["direction"]=direction
+    state["last_confirmed_key"]=confirm_key
+
+    pivot_time=frame.index[pivot_i].strftime("%H:%M")
+    confirm_time=frame.index[confirm_i].strftime("%H:%M")
+    trigger="SWING_LOW" if ptype=="L" else "SWING_HIGH"
+    swing_label="저점" if ptype=="L" else "고점"
+
+    if is_new_confirm:
+        reason=(
+            f"🔄 [MAJOR SWING 5M] {swing_label} 확정 → {direction} | "
+            f"Pivot={pivot_time} {pivot_price:.2f} | "
+            f"확정={confirm_time} | "
+            f"L/R={left}/{right} | 최소폭={min_amp:.2f}% | 간격={gap}봉"
+        )
+    else:
+        reason=(
+            f"🧭 [MAJOR SWING 5M] {swing_label} 유지 | "
+            f"Pivot={pivot_time} {pivot_price:.2f} | 확정={confirm_time}"
+        )
+
+    LIVE_CONFIG.update({
+        "TREND_DIRECTION":direction,
+        "PRICE_PATTERN_DIRECTION":direction,
+        "PRICE_PATTERN_TRIGGER":trigger,
+        "MAJOR_SWING_5M_TRIGGER":trigger,
+        "MAJOR_SWING_5M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_5M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
+        "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
+        "MAJOR_SWING_5M_LEFT_BARS":left,
+        "MAJOR_SWING_5M_RIGHT_BARS":right,
+        "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_5M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_5M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_5M_CONFIRMED":is_new_confirm,
+        "RESOLVED_ENGINE":"MAJOR_SWING_5M",
+        "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_5M",
+    })
+
+    return {
+        "MARKET_STATE":"MAJOR_SWING_5M",
+        "TREND_DIRECTION":direction,
+        "PRICE_PATTERN_TRIGGER":trigger,
+        "MAJOR_SWING_5M_TRIGGER":trigger,
+        "MAJOR_SWING_5M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_5M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
+        "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
+        "MAJOR_SWING_5M_LEFT_BARS":left,
+        "MAJOR_SWING_5M_RIGHT_BARS":right,
+        "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_5M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_5M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_5M_CONFIRMED":is_new_confirm,
+        "ENGINE":"MAJOR_SWING_5M",
+        "SUPER_TREND_DIR":0,
+        "SUPER_TREND_VALUE":None,
+        "REASON":reason,
+    }
+
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.07: 장중 가격패턴 CORE만 사용한다."""
-    mode=str(LIVE_CONFIG.get("CURRENT_MODE","KOR") or CURRENT_MODE or "KOR").upper().strip()
-    if mode not in ("KOR","USA"): mode="KOR"
-    return _calculate_price_pattern_signal(df,mode)
+    """10.03.12: 장중 방향판정은 5분 Major Swing만 사용한다."""
+    mode=str(
+        LIVE_CONFIG.get("CURRENT_MODE","KOR")
+        or CURRENT_MODE
+        or "KOR"
+    ).upper().strip()
+    if mode not in ("KOR","USA"):
+        mode="KOR"
+    return _calculate_major_swing_5m_signal(df,mode)
 
 
 # ==============================================================================
@@ -15919,7 +16234,7 @@ def data_thread():
 
             now = datetime.now()
             if mode == "KOR" and now.hour < 9:
-                log_event_keepalive("KOR_BEFORE_OPEN", f"🕘 [KOR 장전] now={now.strftime('%H:%M:%S')} | 09:00부터 슈퍼트렌드")
+                log_event_keepalive("KOR_BEFORE_OPEN", f"🕘 [KOR 장전] now={now.strftime('%H:%M:%S')} | 09:00부터 5분 Major Swing")
                 time.sleep(5)
                 continue
 
