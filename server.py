@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.04.02
+# Version: 10.04.03
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
-3분봉 MAJOR SWING 전체 전환
+3분봉 MAJOR SWING 전체 전환 + Lower High V 대칭 반전
 """
 
-VERSION = "10.04.02"
+VERSION = "10.04.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -320,6 +320,12 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_HIGHER_LOW_V_MIN_DIFF_PCT": 0.00,
     "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT_KOR": 0.30,
     "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT_USA": 0.50,
+    # 10.04.03: Lower High V는 Higher Low V의 대칭 구조.
+    # BULLISH 중 낮아진 고점(Lower High) 후보 → 이전 Swing Low 이탈 → BEARISH 확정.
+    "MAJOR_SWING_3M_LOWER_HIGH_V_ENABLED": True,
+    "MAJOR_SWING_3M_LOWER_HIGH_V_MIN_DIFF_PCT": 0.00,
+    "MAJOR_SWING_3M_LOWER_HIGH_DROP_PCT_KOR": 0.30,
+    "MAJOR_SWING_3M_LOWER_HIGH_DROP_PCT_USA": 0.50,
     # 10.03.22: KOR Major Swing 3M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
     # 신규 방향 진입만 Entry Filter로 확인한다.
@@ -2067,7 +2073,25 @@ def reset_engine_session(mode: str, reason: str):
     pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
     pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None,"direction":"NEUTRAL","bias_direction":None,"bias_count":0,"rapid_direction":None,"rapid_count":0,"rapid_candidate":None}
     swing_state=LIVE_CONFIG.get("_MAJOR_SWING_3M_STATE") or {}
-    swing_state[mode]={"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}}
+    swing_state[mode]={
+        "direction":"NEUTRAL",
+        "last_bar_key":None,
+        "last_confirmed_key":None,
+        "session_date":"",
+        "bars":{},
+        "higher_low_pending":False,
+        "higher_low_pivot_key":"",
+        "higher_low_pivot_price":None,
+        "higher_low_break_level":None,
+        "higher_low_confirm_i":-1,
+        "higher_low_break_key":None,
+        "lower_high_pending":False,
+        "lower_high_pivot_key":"",
+        "lower_high_pivot_price":None,
+        "lower_high_break_level":None,
+        "lower_high_confirm_i":-1,
+        "lower_high_break_key":None,
+    }
     LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
 
@@ -6765,6 +6789,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         state["higher_low_break_level"]=None
         state["higher_low_confirm_i"]=-1
         state["higher_low_break_key"]=None
+        state["lower_high_pending"]=False
+        state["lower_high_pivot_key"]=""
+        state["lower_high_pivot_price"]=None
+        state["lower_high_break_level"]=None
+        state["lower_high_confirm_i"]=-1
+        state["lower_high_break_key"]=None
     state["session_date"]=latest_day
 
     history=state.get("bars") or {}
@@ -6879,10 +6909,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     prior_direction=str(state.get("direction") or "NEUTRAL").upper()
     pivot_is_new=state.get("last_confirmed_key")!=confirm_key
 
-    # 10.04.01: Higher Low V는 즉시 BULLISH로 전환하지 않는다.
-    # 1) BEARISH 중 이전 Swing Low보다 높은 V 저점 확정 → 반전 후보
-    # 2) V 저점→이전 Swing High 반등폭이 최소 기준 이상
-    # 3) 이후 완료 3분봉 종가가 이전 Swing High를 돌파 → BULLISH 확정
+    # 10.04.01 / 10.04.03: V자 시장구조 변화는 양방향 대칭으로 처리한다.
+    # 1) BEARISH 중 Higher Low V 후보 → 이전 Swing High 돌파 → BULLISH 확정.
+    # 2) BULLISH 중 Lower High V 후보 → 이전 Swing Low 이탈 → BEARISH 확정.
     higher_low_v=False
     higher_low_breakout=False
     higher_low_break_new=False
@@ -6892,11 +6921,26 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     higher_low_break_level=None
     higher_low_pivot_key=None
 
+    lower_high_v=False
+    lower_high_breakout=False
+    lower_high_break_new=False
+    previous_high_price=None
+    lower_high_diff_pct=None
+    lower_high_drop_pct=None
+    lower_high_break_level=None
+    lower_high_pivot_key=None
+
     pending_hl=bool(state.get("higher_low_pending", False))
     pending_hl_price=state.get("higher_low_pivot_price")
     pending_hl_key=str(state.get("higher_low_pivot_key") or "")
-    pending_break_level=state.get("higher_low_break_level")
+    pending_hl_break_level=state.get("higher_low_break_level")
     pending_hl_confirm_i=int(state.get("higher_low_confirm_i", -1) or -1)
+
+    pending_lh=bool(state.get("lower_high_pending", False))
+    pending_lh_price=state.get("lower_high_pivot_price")
+    pending_lh_key=str(state.get("lower_high_pivot_key") or "")
+    pending_lh_break_level=state.get("lower_high_break_level")
+    pending_lh_confirm_i=int(state.get("lower_high_confirm_i", -1) or -1)
 
     if ptype=="L":
         confirmed_lows=[x for x in confirmed if x[2]=="L"]
@@ -6932,21 +6976,76 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 higher_low_pivot_key=confirm_key
                 pending_hl=True
                 pending_hl_price=float(pivot_price)
-                pending_break_level=candidate_break_level
+                pending_hl_break_level=candidate_break_level
                 pending_hl_confirm_i=confirm_i
                 state["higher_low_pending"]=True
                 state["higher_low_pivot_key"]=confirm_key
                 state["higher_low_pivot_price"]=float(pivot_price)
                 state["higher_low_break_level"]=candidate_break_level
                 state["higher_low_confirm_i"]=confirm_i
+                # 반대 후보가 남아있다면 제거한다.
+                state["lower_high_pending"]=False
+                state["lower_high_pivot_key"]=""
+                state["lower_high_pivot_price"]=None
+                state["lower_high_break_level"]=None
+                state["lower_high_confirm_i"]=-1
 
-    # V 확정 이후 완료 3분봉이 직전 Swing High를 종가 기준으로 돌파했는지 확인.
-    if pending_hl and pending_hl_price is not None and pending_break_level is not None:
+    elif ptype=="H":
+        confirmed_highs=[x for x in confirmed if x[2]=="H"]
+        if len(confirmed_highs)>=2:
+            prev_high=confirmed_highs[-2]
+            previous_high_price=float(prev_high[3])
+            if previous_high_price>0:
+                lower_high_diff_pct=(float(pivot_price)/previous_high_price-1.0)*100.0
+
+        prior_lows=[x for x in confirmed if x[2]=="L" and x[1] < pivot_i]
+        prior_low=prior_lows[-1] if prior_lows else None
+
+        if (
+            bool(LIVE_CONFIG.get("MAJOR_SWING_3M_LOWER_HIGH_V_ENABLED", True))
+            and prior_direction=="BULLISH"
+            and previous_high_price is not None
+            and previous_high_price>0
+            and lower_high_diff_pct is not None
+            and lower_high_diff_pct <= -float(LIVE_CONFIG.get("MAJOR_SWING_3M_LOWER_HIGH_V_MIN_DIFF_PCT", 0.0) or 0.0)
+            and prior_low is not None
+            and float(pivot_price)>0
+        ):
+            candidate_break_level=float(prior_low[3])
+            drop_limit=0.30 if mode=="KOR" else 0.50
+            drop_limit=float(LIVE_CONFIG.get(
+                "MAJOR_SWING_3M_LOWER_HIGH_DROP_PCT_KOR" if mode=="KOR" else "MAJOR_SWING_3M_LOWER_HIGH_DROP_PCT_USA",
+                drop_limit,
+            ) or drop_limit)
+            lower_high_drop_pct=(float(pivot_price)/candidate_break_level-1.0)*100.0
+            # Lower High → 이전 Swing Low까지의 예상 하락 여유가 최소 기준 이상일 때 후보로 인정.
+            if lower_high_drop_pct<=-drop_limit:
+                lower_high_v=True
+                lower_high_break_level=candidate_break_level
+                lower_high_pivot_key=confirm_key
+                pending_lh=True
+                pending_lh_price=float(pivot_price)
+                pending_lh_break_level=candidate_break_level
+                pending_lh_confirm_i=confirm_i
+                state["lower_high_pending"]=True
+                state["lower_high_pivot_key"]=confirm_key
+                state["lower_high_pivot_price"]=float(pivot_price)
+                state["lower_high_break_level"]=candidate_break_level
+                state["lower_high_confirm_i"]=confirm_i
+                # 반대 후보가 남아있다면 제거한다.
+                state["higher_low_pending"]=False
+                state["higher_low_pivot_key"]=""
+                state["higher_low_pivot_price"]=None
+                state["higher_low_break_level"]=None
+                state["higher_low_confirm_i"]=-1
+
+    # Higher Low V 이후 완료 3분봉 종가가 직전 Swing High를 돌파했는지 확인.
+    if pending_hl and pending_hl_price is not None and pending_hl_break_level is not None:
         try:
             latest_i=len(frame)-1
             latest_close=float(frame["close"].iloc[-1])
             latest_low=float(frame["low"].iloc[-1])
-            if latest_i>pending_hl_confirm_i and latest_close>float(pending_break_level):
+            if latest_i>pending_hl_confirm_i and latest_close>float(pending_hl_break_level):
                 higher_low_breakout=True
                 higher_low_break_new=(state.get("higher_low_break_key") != pending_hl_key)
                 state["higher_low_break_key"]=pending_hl_key
@@ -6965,14 +7064,43 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         except Exception:
             pass
 
+    # Lower High V 이후 완료 3분봉 종가가 직전 Swing Low를 이탈했는지 확인.
+    if pending_lh and pending_lh_price is not None and pending_lh_break_level is not None:
+        try:
+            latest_i=len(frame)-1
+            latest_close=float(frame["close"].iloc[-1])
+            latest_high=float(frame["high"].iloc[-1])
+            if latest_i>pending_lh_confirm_i and latest_close<float(pending_lh_break_level):
+                lower_high_breakout=True
+                lower_high_break_new=(state.get("lower_high_break_key") != pending_lh_key)
+                state["lower_high_break_key"]=pending_lh_key
+                state["lower_high_pending"]=False
+                state["lower_high_pivot_key"]=""
+                state["lower_high_pivot_price"]=None
+                state["lower_high_break_level"]=None
+                state["lower_high_confirm_i"]=-1
+            elif latest_i>pending_lh_confirm_i and latest_high>float(pending_lh_price):
+                pending_lh=False
+                state["lower_high_pending"]=False
+                state["lower_high_pivot_key"]=""
+                state["lower_high_pivot_price"]=None
+                state["lower_high_break_level"]=None
+                state["lower_high_confirm_i"]=-1
+        except Exception:
+            pass
+
     if higher_low_breakout:
         direction="BULLISH"
+    elif lower_high_breakout:
+        direction="BEARISH"
     elif pending_hl:
         direction="BEARISH"
+    elif pending_lh:
+        direction="BULLISH"
     else:
         direction=base_direction
 
-    is_new_confirm=bool(pivot_is_new or higher_low_break_new)
+    is_new_confirm=bool(pivot_is_new or higher_low_break_new or lower_high_break_new)
 
     state["direction"]=direction
     state["last_confirmed_key"]=confirm_key
@@ -6984,9 +7112,15 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     if higher_low_breakout:
         trigger="HIGHER_LOW_BREAKOUT"
         swing_label="Higher Low V + 고점 돌파"
+    elif lower_high_breakout:
+        trigger="LOWER_HIGH_BREAKOUT"
+        swing_label="Lower High V + 저점 이탈"
     elif higher_low_v:
         trigger="HIGHER_LOW_V"
         swing_label="Higher Low V 후보"
+    elif lower_high_v:
+        trigger="LOWER_HIGH_V"
+        swing_label="Lower High V 후보"
 
     # 10.03.18: 방향판정과 신규진입 허용을 분리한다.
     entry_filter = _major_swing_entry_filter(
@@ -6998,12 +7132,18 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         mode,
     )
 
-    # Higher Low V 후보 구간에서는 기존 BEARISH 방향의 신규진입도 잠시 보류한다.
-    # V가 무효화되거나 반등 고점을 실제 돌파한 뒤에만 다시 진입 판단한다.
+    # V 후보 구간에서는 기존 추세 방향의 신규진입을 잠시 보류한다.
+    # Higher Low V: BEARISH 신규진입 보류.
+    # Lower High V: BULLISH 신규진입 보류.
     if pending_hl and not higher_low_breakout:
         entry_filter["allowed"] = False
         entry_filter["reason"] = (
             f"{entry_filter.get('reason','')} | HIGHER_LOW_V_PENDING"
+        ).strip()
+    elif pending_lh and not lower_high_breakout:
+        entry_filter["allowed"] = False
+        entry_filter["reason"] = (
+            f"{entry_filter.get('reason','')} | LOWER_HIGH_V_PENDING"
         ).strip()
 
     if is_new_confirm:
