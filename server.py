@@ -6629,9 +6629,9 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
       Swing Low  -> BULLISH
       Swing High -> BEARISH
 
-    Major Swing 자체의 방향판정에는 보조 필터를 사용하지 않는다.
-    KOR 신규진입만 Entry Filter(BOS/EMA20-50/RSI2)로 확인한다.
-    USA는 별도 Entry Filter 없이 Major Swing 확정 방향을 그대로 사용한다.
+    Major Swing 기본 pivot 판정에 더해, 하락 추세 중 이전 Swing Low보다 높은 V형 저점(Higher Low V)이
+    새로 확정되면 BULLISH 전환 신호로 인정한다.
+    KOR/USA 신규진입은 각 시장의 Entry Filter로 최종 확인한다.
     """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
@@ -6863,8 +6863,34 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
     confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
     confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
-    direction="BULLISH" if ptype=="L" else "BEARISH"
+    base_direction="BULLISH" if ptype=="L" else "BEARISH"
+    direction=base_direction
     is_new_confirm=state.get("last_confirmed_key")!=confirm_key
+
+    # 10.04.01: 하락 추세 중 더 높은 위치에서 V형 저점(Higher Low)이 새로 확정되면
+    # 기존 BEARISH를 BULLISH로 전환한다. V의 오른쪽 확인봉(right bars)까지
+    # 완료된 pivot만 사용하므로 미래 데이터를 미리 사용하지 않는다.
+    higher_low_v=False
+    previous_low_price=None
+    higher_low_diff_pct=None
+    if (
+        bool(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_ENABLED", True))
+        and ptype=="L"
+    ):
+        confirmed_lows=[x for x in confirmed if x[2]=="L"]
+        if len(confirmed_lows)>=2:
+            prev_low=confirmed_lows[-2]
+            previous_low_price=float(prev_low[3])
+            if previous_low_price>0:
+                higher_low_diff_pct=(float(pivot_price)/previous_low_price-1.0)*100.0
+                min_diff=float(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_MIN_DIFF_PCT", 0.0) or 0.0)
+                prior_direction=str(state.get("direction") or "NEUTRAL").upper()
+                higher_low_v=(
+                    prior_direction=="BEARISH"
+                    and higher_low_diff_pct>=min_diff
+                )
+                if higher_low_v:
+                    direction="BULLISH"
 
     state["direction"]=direction
     state["last_confirmed_key"]=confirm_key
@@ -6873,6 +6899,9 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     confirm_time=frame.index[confirm_i].strftime("%H:%M")
     trigger="SWING_LOW" if ptype=="L" else "SWING_HIGH"
     swing_label="저점" if ptype=="L" else "고점"
+    if higher_low_v:
+        trigger="HIGHER_LOW_V"
+        swing_label="상승 V 저점"
 
     # 10.03.18: 방향판정과 신규진입 허용을 분리한다.
     entry_filter = _major_swing_entry_filter(
@@ -6910,6 +6939,9 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_5M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
         "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
+        "MAJOR_SWING_5M_HIGHER_LOW_V":higher_low_v,
+        "MAJOR_SWING_5M_HIGHER_LOW_PREV_LOW":previous_low_price,
+        "MAJOR_SWING_5M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
         "MAJOR_SWING_5M_LEFT_BARS":left,
         "MAJOR_SWING_5M_RIGHT_BARS":right,
         "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
@@ -6943,6 +6975,9 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_5M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
         "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
+        "MAJOR_SWING_5M_HIGHER_LOW_V":higher_low_v,
+        "MAJOR_SWING_5M_HIGHER_LOW_PREV_LOW":previous_low_price,
+        "MAJOR_SWING_5M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
         "MAJOR_SWING_5M_LEFT_BARS":left,
         "MAJOR_SWING_5M_RIGHT_BARS":right,
         "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
@@ -6971,7 +7006,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.03.24: 장중 방향판정은 시장별 5분 Major Swing. KOR은 2/3, USA는 EMA/기울기/RSI2 전부 확인한다."""
+    """10.04.01: 장중 방향판정은 시장별 5분 Major Swing + Higher Low V 전환 감지."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
