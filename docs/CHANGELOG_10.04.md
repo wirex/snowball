@@ -1,3 +1,36 @@
+# 10.04.02 — MAJOR SWING 3M 전환
+
+## 주요 변경
+
+### 전체 MAJOR SWING 시간축을 5분봉 → 3분봉으로 전환
+- KOR / USA 장중 MAJOR SWING 전체 판단을 완료 3분봉 기준으로 변경.
+- 1분 원천 데이터를 3분 OHLC로 집계하고, 미완성 3분봉은 사용하지 않는다.
+- 기존 구조는 유지한다.
+  - KOR: L4 / R3, 최소폭 0.80%, 최소간격 7봉(21분)
+  - USA: L3 / R4, 최소폭 0.60%, 최소간격 8봉(24분)
+- Higher Low V도 별도 시간축이 아니라 동일한 3분 Major Swing 흐름에서 판정한다.
+- Higher Low V의 후보 → 이전 Swing High 돌파 → BULLISH 확정 구조와 KOR 0.30% / USA 0.50% 최소 반등 기준은 그대로 유지한다.
+- 최근 Swing history는 기존 10시간 범위를 유지하도록 3분봉 200개를 보관한다.
+
+### 유지되는 매매 정책
+- KOR Entry Filter: BOS / EMA20·50 / RSI2 중 2개 이상.
+- USA Entry Filter: EMA20·50 + EMA20 slope + RSI2 모두 확인.
+- REENTRY_WAIT 유지.
+- KOR 자동매매 09:05~15:20 KST 유지.
+- USA 자동매매는 정규장만 허용, 장마감 10분 전은 청산만 허용.
+- 프리마켓 / 애프터 / CLOSED는 자동매매 금지, 수동매매 허용.
+
+### 변수/표시명
+- 엔진 표시값을 MAJOR_SWING_3M으로 변경.
+- 내부 상태/트리거/설정 키도 MAJOR_SWING_3M_*로 통일.
+- 기존 AI용 1M/5M/15M 보조 분석과 기존 방어 로직의 별도 5M 계산은 이번 변경 대상이 아니다. 이번 변경은 장중 MAJOR SWING CORE 전체에 한정한다.
+
+## 10.04.01 Higher Low V와의 관계
+- 10.04.01에서 추가된 Higher Low V 2단계 확정 로직은 유지한다.
+- 10.04.02에서는 그 로직의 입력 시간축을 5분봉에서 3분봉으로 변경했다.
+
+---
+
 # 10.04.01 — MAJOR SWING 5M Higher Low V 보강
 
 ## 주요 변경
