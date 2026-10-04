@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.04.05
+# Version: 10.04.06
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.04.05"
+VERSION = "10.04.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -329,6 +329,14 @@ LIVE_CONFIG = {
     "USA_REFLIP_GUARD_MIN_HOLD_MINUTES": 120,
     "USA_REFLIP_GUARD_LOSS_PCT": -2.0,
     "USA_REFLIP_GUARD_PRE1_REL_PCT": 0.10,
+    # 10.04.06: 중기 보유 구간의 잡음성 FLIP 보호.
+    # 60~90분 보유 중 기존 포지션 손익이 -1.50%보다 양호하면
+    # 반대 FLIP을 바로 실행하지 않고 기존 포지션을 유지한다.
+    # -1.50% 이하에서는 기존 FLIP 로직을 그대로 통과한다.
+    "USA_FLIP_CHOP_GUARD_ENABLED": True,
+    "USA_FLIP_CHOP_GUARD_MIN_HOLD_MINUTES": 60,
+    "USA_FLIP_CHOP_GUARD_MAX_HOLD_MINUTES": 90,
+    "USA_FLIP_CHOP_GUARD_PNL_PCT": -1.50,
     # 10.03.22: KOR Major Swing 3M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
     # 신규 방향 진입만 Entry Filter로 확인한다.
@@ -8025,6 +8033,53 @@ def execute_decision(
                     f"{last_flip_dir}→{trigger_signal} 재전환 보류"
                 )
                 return True
+
+            # A-1) 10.04.06: 중기 보유구간 FLIP CHOP 보호.
+            # 60~90분 구간에서 기존 포지션이 아직 -1.50%보다 양호하면
+            # 반대 구조 신호를 잡음성 FLIP으로 보고 기존 포지션을 유지한다.
+            # 장기 손실(-2% 이하)은 아래 기존 LONG_LOSS GUARD가 처리하도록
+            # 이 조건에서는 막지 않는다.
+            if bool(LIVE_CONFIG.get("USA_FLIP_CHOP_GUARD_ENABLED", False)):
+                avg_p = float(current_info.get("avg_price", 0) or 0)
+                cur_p = float(current_info.get("current_price", 0) or 0)
+                position_entry_ts = float(
+                    LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0
+                )
+                chop_hold_min = (
+                    (time.time() - position_entry_ts) / 60.0
+                    if position_entry_ts > 0
+                    else 0.0
+                )
+                chop_min_hold = max(
+                    0.0,
+                    float(LIVE_CONFIG.get("USA_FLIP_CHOP_GUARD_MIN_HOLD_MINUTES", 60) or 60),
+                )
+                chop_max_hold = max(
+                    chop_min_hold,
+                    float(LIVE_CONFIG.get("USA_FLIP_CHOP_GUARD_MAX_HOLD_MINUTES", 90) or 90),
+                )
+                chop_pnl_thr = float(
+                    LIVE_CONFIG.get("USA_FLIP_CHOP_GUARD_PNL_PCT", -1.50) or -1.50
+                )
+                chop_old_pnl = (
+                    (cur_p / avg_p - 1.0) * 100.0
+                    if avg_p > 0 and cur_p > 0
+                    else None
+                )
+                if (
+                    chop_old_pnl is not None
+                    and chop_min_hold <= chop_hold_min < chop_max_hold
+                    and chop_old_pnl > chop_pnl_thr
+                ):
+                    log_event_keepalive(
+                        "USA_FLIP_CHOP_GUARD",
+                        f"🛡️ [USA FLIP CHOP GUARD] {current_ticker}→{target_ticker} "
+                        f"전환 보류 | 손익={chop_old_pnl:+.2f}% | "
+                        f"보유={chop_hold_min:.0f}분 | "
+                        f"허용구간={chop_min_hold:.0f}~{chop_max_hold:.0f}분 | "
+                        f"기준={chop_pnl_thr:+.2f}%"
+                    )
+                    return True
 
             # B) 장기 손실 + 약한 상대모멘텀 방어.
             if bool(LIVE_CONFIG.get("USA_REFLIP_GUARD_ENABLED", True)):
