@@ -1,3 +1,27 @@
+# 10.04.03 — Lower High V 대칭 반전 추가
+
+## 주요 변경
+
+### Lower High V 반전 감지
+- 기존 Higher Low V와 대칭되는 Lower High V를 추가했다.
+- BULLISH 추세에서 이전 Swing High보다 낮은 새 Swing High가 확정되면 반전 후보로 기록한다.
+- 즉시 BEARISH로 전환하지 않고, 후보 고점 아래의 이전 Swing Low를 완료 3분봉 종가로 이탈해야 BEARISH를 확정한다.
+- 후보 고점 대비 이전 Swing Low까지의 예상 하락폭 최소 기준:
+  - KOR: 0.30% 이상
+  - USA: 0.50% 이상
+- 후보 상태에서 가격이 Lower High 고점을 다시 돌파하면 후보를 무효화한다.
+- 후보 대기 중에는 기존 BULLISH 신규진입을 잠시 보류한다.
+
+### 양방향 V자 시장구조
+- BEARISH → Higher Low V → 이전 Swing High 돌파 → BULLISH
+- BULLISH → Lower High V → 이전 Swing Low 이탈 → BEARISH
+- 두 방향 모두 실제 반전 확정은 완료 3분봉 종가를 기준으로 한다.
+- 실제 신규매수는 기존 KOR/USA Entry Filter를 통과해야 한다.
+
+## 매매 의미
+- 상승 중 매수 → 매수 흐름에서 고점이 낮아지는 구조가 나타나고 하단 지지가 깨지면 인버스 매수(BEARISH) 방향으로 전환할 수 있다.
+- 반대로 하락 중 매도 → 매도 흐름에서 저점이 높아지고 상단 저항이 돌파되면 레버리지 매수(BULLISH) 방향으로 전환한다.
+
 # 10.04.02 — MAJOR SWING 3M 전환
 
 ## 주요 변경
