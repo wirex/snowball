@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.03.25
+# Version: 10.04.01
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 """
 
-VERSION = "10.03.25"
+VERSION = "10.04.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -314,6 +314,11 @@ LIVE_CONFIG = {
     "MAJOR_SWING_5M_RIGHT_BARS_USA": 4,
     "": 0.60,
     "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
+    # 10.04.01: Higher Low V는 후보 → 반등 고점 돌파 → BULLISH 확정의 2단계로 처리.
+    "MAJOR_SWING_5M_HIGHER_LOW_V_ENABLED": True,
+    "MAJOR_SWING_5M_HIGHER_LOW_V_MIN_DIFF_PCT": 0.00,
+    "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_KOR": 0.30,
+    "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_USA": 0.50,
     # 10.03.22: KOR Major Swing 5M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
     # 신규 방향 진입만 Entry Filter로 확인한다.
@@ -6864,33 +6869,103 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
     confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
     base_direction="BULLISH" if ptype=="L" else "BEARISH"
-    direction=base_direction
-    is_new_confirm=state.get("last_confirmed_key")!=confirm_key
+    prior_direction=str(state.get("direction") or "NEUTRAL").upper()
+    pivot_is_new=state.get("last_confirmed_key")!=confirm_key
 
-    # 10.04.01: 하락 추세 중 더 높은 위치에서 V형 저점(Higher Low)이 새로 확정되면
-    # 기존 BEARISH를 BULLISH로 전환한다. V의 오른쪽 확인봉(right bars)까지
-    # 완료된 pivot만 사용하므로 미래 데이터를 미리 사용하지 않는다.
+    # 10.04.01: Higher Low V는 즉시 BULLISH로 전환하지 않는다.
+    # 1) BEARISH 중 이전 Swing Low보다 높은 V 저점 확정 → 반전 후보
+    # 2) V 저점→이전 Swing High 반등폭이 최소 기준 이상
+    # 3) 이후 완료 5분봉 종가가 이전 Swing High를 돌파 → BULLISH 확정
     higher_low_v=False
+    higher_low_breakout=False
+    higher_low_break_new=False
     previous_low_price=None
     higher_low_diff_pct=None
-    if (
-        bool(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_ENABLED", True))
-        and ptype=="L"
-    ):
+    higher_low_rebound_pct=None
+    higher_low_break_level=None
+    higher_low_pivot_key=None
+
+    pending_hl=bool(state.get("higher_low_pending", False))
+    pending_hl_price=state.get("higher_low_pivot_price")
+    pending_hl_key=str(state.get("higher_low_pivot_key") or "")
+    pending_break_level=state.get("higher_low_break_level")
+    pending_hl_confirm_i=int(state.get("higher_low_confirm_i", -1) or -1)
+
+    if ptype=="L":
         confirmed_lows=[x for x in confirmed if x[2]=="L"]
         if len(confirmed_lows)>=2:
             prev_low=confirmed_lows[-2]
             previous_low_price=float(prev_low[3])
             if previous_low_price>0:
                 higher_low_diff_pct=(float(pivot_price)/previous_low_price-1.0)*100.0
-                min_diff=float(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_MIN_DIFF_PCT", 0.0) or 0.0)
-                prior_direction=str(state.get("direction") or "NEUTRAL").upper()
-                higher_low_v=(
-                    prior_direction=="BEARISH"
-                    and higher_low_diff_pct>=min_diff
-                )
-                if higher_low_v:
-                    direction="BULLISH"
+
+        prior_highs=[x for x in confirmed if x[2]=="H" and x[1] < pivot_i]
+        prior_high=prior_highs[-1] if prior_highs else None
+
+        if (
+            bool(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_ENABLED", True))
+            and prior_direction=="BEARISH"
+            and previous_low_price is not None
+            and previous_low_price>0
+            and higher_low_diff_pct is not None
+            and higher_low_diff_pct >= float(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_MIN_DIFF_PCT", 0.0) or 0.0)
+            and prior_high is not None
+            and float(pivot_price)>0
+        ):
+            candidate_break_level=float(prior_high[3])
+            rebound_limit=0.30 if mode=="KOR" else 0.50
+            rebound_limit=float(LIVE_CONFIG.get(
+                "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_KOR" if mode=="KOR" else "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_USA",
+                rebound_limit,
+            ) or rebound_limit)
+            higher_low_rebound_pct=((candidate_break_level/float(pivot_price))-1.0)*100.0
+            if higher_low_rebound_pct>=rebound_limit:
+                higher_low_v=True
+                higher_low_break_level=candidate_break_level
+                higher_low_pivot_key=confirm_key
+                pending_hl=True
+                pending_hl_price=float(pivot_price)
+                pending_break_level=candidate_break_level
+                pending_hl_confirm_i=confirm_i
+                state["higher_low_pending"]=True
+                state["higher_low_pivot_key"]=confirm_key
+                state["higher_low_pivot_price"]=float(pivot_price)
+                state["higher_low_break_level"]=candidate_break_level
+                state["higher_low_confirm_i"]=confirm_i
+
+    # V 확정 이후 완료 5분봉이 직전 Swing High를 종가 기준으로 돌파했는지 확인.
+    if pending_hl and pending_hl_price is not None and pending_break_level is not None:
+        try:
+            latest_i=len(frame)-1
+            latest_close=float(frame["close"].iloc[-1])
+            latest_low=float(frame["low"].iloc[-1])
+            if latest_i>pending_hl_confirm_i and latest_close>float(pending_break_level):
+                higher_low_breakout=True
+                higher_low_break_new=(state.get("higher_low_break_key") != pending_hl_key)
+                state["higher_low_break_key"]=pending_hl_key
+                state["higher_low_pending"]=False
+                state["higher_low_pivot_key"]=""
+                state["higher_low_pivot_price"]=None
+                state["higher_low_break_level"]=None
+                state["higher_low_confirm_i"]=-1
+            elif latest_i>pending_hl_confirm_i and latest_low<float(pending_hl_price):
+                pending_hl=False
+                state["higher_low_pending"]=False
+                state["higher_low_pivot_key"]=""
+                state["higher_low_pivot_price"]=None
+                state["higher_low_break_level"]=None
+                state["higher_low_confirm_i"]=-1
+        except Exception:
+            pass
+
+    if higher_low_breakout:
+        direction="BULLISH"
+    elif pending_hl:
+        direction="BEARISH"
+    else:
+        direction=base_direction
+
+    is_new_confirm=bool(pivot_is_new or higher_low_break_new)
 
     state["direction"]=direction
     state["last_confirmed_key"]=confirm_key
@@ -6899,9 +6974,12 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     confirm_time=frame.index[confirm_i].strftime("%H:%M")
     trigger="SWING_LOW" if ptype=="L" else "SWING_HIGH"
     swing_label="저점" if ptype=="L" else "고점"
-    if higher_low_v:
+    if higher_low_breakout:
+        trigger="HIGHER_LOW_BREAKOUT"
+        swing_label="Higher Low V + 고점 돌파"
+    elif higher_low_v:
         trigger="HIGHER_LOW_V"
-        swing_label="상승 V 저점"
+        swing_label="Higher Low V 후보"
 
     # 10.03.18: 방향판정과 신규진입 허용을 분리한다.
     entry_filter = _major_swing_entry_filter(
@@ -6921,6 +6999,18 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
             f"L/R={left}/{right} | 최소폭={min_amp:.2f}% | 간격={gap}봉 | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
+            + (
+                f" | HL-V 후보=YES | 이전저점={previous_low_price:.2f} "
+                f"저점차={higher_low_diff_pct:+.2f}% | 반등기준={higher_low_break_level:.2f} "
+                f"| 최소반등={higher_low_rebound_pct:.2f}%"
+                if higher_low_v and higher_low_break_level is not None
+                else ""
+            )
+            + (
+                f" | HL-V 돌파=YES | 돌파기준={pending_break_level:.2f}"
+                if higher_low_breakout and pending_break_level is not None
+                else ""
+            )
         )
     else:
         reason=(
@@ -6940,8 +7030,12 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
         "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
         "MAJOR_SWING_5M_HIGHER_LOW_V":higher_low_v,
+        "MAJOR_SWING_5M_HIGHER_LOW_BREAKOUT":higher_low_breakout,
+        "MAJOR_SWING_5M_HIGHER_LOW_PENDING":pending_hl,
         "MAJOR_SWING_5M_HIGHER_LOW_PREV_LOW":previous_low_price,
         "MAJOR_SWING_5M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
+        "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT":higher_low_rebound_pct,
+        "MAJOR_SWING_5M_HIGHER_LOW_BREAK_LEVEL":higher_low_break_level if higher_low_break_level is not None else pending_break_level,
         "MAJOR_SWING_5M_LEFT_BARS":left,
         "MAJOR_SWING_5M_RIGHT_BARS":right,
         "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
