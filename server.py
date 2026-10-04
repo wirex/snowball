@@ -7,7 +7,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.04.04"
+VERSION = "10.04.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -319,6 +319,16 @@ LIVE_CONFIG = {
     # 상승: HH + HL, 하락: LH + LL.
     # 반대 구조는 후보 → 기존 구조 레벨 종가 돌파/이탈로 확정한다.
     "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
+    # 10.04.05: USA는 반대 구조 후보(LH/HL) 확정 즉시 방향을 전환한다.
+    # KOR은 기존 구조 돌파 확정 규칙을 유지한다.
+    "USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH": True,
+    # USA 자동매매 전환 후 반대 후보 재전환 잠금(실제 전환 시각 기준).
+    "USA_REFLIP_LOCK_MINUTES": 12,
+    # USA 장기 손실 포지션의 약한 반대전환 방어.
+    "USA_REFLIP_GUARD_ENABLED": True,
+    "USA_REFLIP_GUARD_MIN_HOLD_MINUTES": 120,
+    "USA_REFLIP_GUARD_LOSS_PCT": -2.0,
+    "USA_REFLIP_GUARD_PRE1_REL_PCT": 0.10,
     # 10.03.22: KOR Major Swing 3M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
     # 신규 방향 진입만 Entry Filter로 확인한다.
@@ -420,6 +430,9 @@ LIVE_CONFIG = {
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
     "LAST_AI_SWITCH_TS": 0.0,
+    # 10.04.05: 실제 USA 포지션 전환(FLIP) 시각/방향. 최초 신규진입과 분리한다.
+    "USA_LAST_EXECUTED_FLIP_TS": 0.0,
+    "USA_LAST_EXECUTED_FLIP_DIRECTION": "NEUTRAL",
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
@@ -6929,18 +6942,37 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     if pivot_is_new:
         if prior_direction=="BULLISH":
             if ptype=="H" and high_label=="LH":
-                # 상승 추세 약화: Lower High 후보.
-                pending_direction="BEARISH"
-                pending_break_level=latest_low_price
-                pending_extreme_price=pivot_price
-                pending_confirm_i=confirm_i
-                pending_key=confirm_key
-                candidate_active=True
-                state["structure_pending_direction"]="BEARISH"
-                state["structure_pending_break_level"]=latest_low_price
-                state["structure_pending_extreme_price"]=pivot_price
-                state["structure_pending_confirm_i"]=confirm_i
-                state["structure_pending_key"]=confirm_key
+                # 상승 추세 약화: Lower High.
+                if mode=="USA" and bool(LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)):
+                    # USA: 반대 후보 확정 즉시 BEARISH로 전환.
+                    pending_direction=""
+                    pending_break_level=None
+                    pending_extreme_price=None
+                    pending_confirm_i=-1
+                    pending_key=""
+                    structure_break=True
+                    structure_break_new=True
+                    structure_trigger="STRUCTURE_BEARISH_CANDIDATE_FLIP"
+                    prior_direction="BEARISH"
+                    state["structure_pending_direction"]=""
+                    state["structure_pending_break_level"]=None
+                    state["structure_pending_extreme_price"]=None
+                    state["structure_pending_confirm_i"]=-1
+                    state["structure_pending_key"]=""
+                    state["structure_break_key"]=confirm_key
+                else:
+                    # KOR: 기존처럼 이전 HL 종가 이탈을 기다린다.
+                    pending_direction="BEARISH"
+                    pending_break_level=latest_low_price
+                    pending_extreme_price=pivot_price
+                    pending_confirm_i=confirm_i
+                    pending_key=confirm_key
+                    candidate_active=True
+                    state["structure_pending_direction"]="BEARISH"
+                    state["structure_pending_break_level"]=latest_low_price
+                    state["structure_pending_extreme_price"]=pivot_price
+                    state["structure_pending_confirm_i"]=confirm_i
+                    state["structure_pending_key"]=confirm_key
             elif ptype=="L" and low_label=="LL":
                 # 이전 HL 아래에 새 LL이 확정되면 하락 구조가 이미 성립.
                 pending_direction=""
@@ -6959,18 +6991,37 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 prior_direction="BEARISH"
         elif prior_direction=="BEARISH":
             if ptype=="L" and low_label=="HL":
-                # 하락 추세 약화: Higher Low 후보.
-                pending_direction="BULLISH"
-                pending_break_level=latest_high_price
-                pending_extreme_price=pivot_price
-                pending_confirm_i=confirm_i
-                pending_key=confirm_key
-                candidate_active=True
-                state["structure_pending_direction"]="BULLISH"
-                state["structure_pending_break_level"]=latest_high_price
-                state["structure_pending_extreme_price"]=pivot_price
-                state["structure_pending_confirm_i"]=confirm_i
-                state["structure_pending_key"]=confirm_key
+                # 하락 추세 약화: Higher Low.
+                if mode=="USA" and bool(LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)):
+                    # USA: 반대 후보 확정 즉시 BULLISH로 전환.
+                    pending_direction=""
+                    pending_break_level=None
+                    pending_extreme_price=None
+                    pending_confirm_i=-1
+                    pending_key=""
+                    structure_break=True
+                    structure_break_new=True
+                    structure_trigger="STRUCTURE_BULLISH_CANDIDATE_FLIP"
+                    prior_direction="BULLISH"
+                    state["structure_pending_direction"]=""
+                    state["structure_pending_break_level"]=None
+                    state["structure_pending_extreme_price"]=None
+                    state["structure_pending_confirm_i"]=-1
+                    state["structure_pending_key"]=""
+                    state["structure_break_key"]=confirm_key
+                else:
+                    # KOR: 기존처럼 이전 LH 종가 돌파를 기다린다.
+                    pending_direction="BULLISH"
+                    pending_break_level=latest_high_price
+                    pending_extreme_price=pivot_price
+                    pending_confirm_i=confirm_i
+                    pending_key=confirm_key
+                    candidate_active=True
+                    state["structure_pending_direction"]="BULLISH"
+                    state["structure_pending_break_level"]=latest_high_price
+                    state["structure_pending_extreme_price"]=pivot_price
+                    state["structure_pending_confirm_i"]=confirm_i
+                    state["structure_pending_key"]=confirm_key
             elif ptype=="H" and high_label=="HH":
                 # 이전 LH 위에 새 HH가 확정되면 상승 구조가 이미 성립.
                 pending_direction=""
@@ -7615,6 +7666,54 @@ def preflight_trade(
     return result
 
 
+def _get_usa_reflip_pre1_relative_pct(new_ticker: str, old_ticker: str):
+    """
+    10.04.05: 반대 전환 직전 1분 상대 모멘텀(%p).
+    (새 방향 1분 수익률 - 기존 방향 1분 수익률)
+    현재/직전 1분의 개장가를 사용해 미래 데이터 없이 계산한다.
+    """
+    try:
+        def _open_pair(ticker):
+            buf = USA_PRICE_BUFFER.get(str(ticker).strip().upper()) or []
+            valid = []
+            for row in buf:
+                if not isinstance(row, dict):
+                    continue
+                mk = str(row.get("minute_key") or "").strip()
+                if len(mk) != 12 or not mk.isdigit():
+                    continue
+                try:
+                    opx = float(row.get("stck_oprc", 0) or 0)
+                    if opx > 0:
+                        valid.append((mk, opx))
+                except Exception:
+                    continue
+            # 같은 minute_key 중복은 마지막 값만 사용.
+            uniq = {}
+            for mk, opx in valid:
+                uniq[mk] = opx
+            ordered = sorted(uniq.items())
+            if len(ordered) < 2:
+                return None
+            _, prev_open = ordered[-2]
+            _, curr_open = ordered[-1]
+            if prev_open <= 0:
+                return None
+            return (curr_open / prev_open - 1.0) * 100.0
+
+        new_m = _open_pair(new_ticker)
+        old_m = _open_pair(old_ticker)
+        if new_m is None or old_m is None:
+            return None
+        return float(new_m - old_m)
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [USA REFLIP] 직전 1분 상대 모멘텀 계산 실패: "
+            f"{type(e).__name__}: {e}"
+        )
+        return None
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -7860,6 +7959,114 @@ def execute_decision(
     raw_inv_qty = float(inv_info.get("qty", 0) or 0)
     lev_qty = int(raw_lev_qty) if mode == "KOR" else raw_lev_qty
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
+
+    # ----------------------------------------------------------
+    # 10.04.05 USA FLIP 보호
+    #   A) 실제 FLIP 후 12분 동안 반대 FLIP 재전환 금지
+    #   B) 보유 120분 이상 + 현재 손익 -2% 미만 + 직전 1분
+    #      상대 모멘텀 +0.10% 미만이면 반대 FLIP 자체를 보류
+    # ----------------------------------------------------------
+    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH"):
+        current_ticker = None
+        target_ticker = None
+        current_info = None
+        current_qty = 0.0
+        if trigger_signal == "BULLISH" and inv_qty > 0 and lev_qty <= 0:
+            current_ticker = target_inv
+            target_ticker = target_lev
+            current_info = inv_info
+            current_qty = inv_qty
+        elif trigger_signal == "BEARISH" and lev_qty > 0 and inv_qty <= 0:
+            current_ticker = target_lev
+            target_ticker = target_inv
+            current_info = lev_info
+            current_qty = lev_qty
+
+        if current_ticker and target_ticker and current_qty > 0:
+            # A) 마지막 실제 FLIP 후 12분 anti-reflip.
+            last_flip_ts = float(
+                LIVE_CONFIG.get("USA_LAST_EXECUTED_FLIP_TS", 0.0) or 0.0
+            )
+            last_flip_dir = _ai_norm_direction(
+                LIVE_CONFIG.get("USA_LAST_EXECUTED_FLIP_DIRECTION", "")
+            )
+            lock_min = max(
+                0.0,
+                float(LIVE_CONFIG.get("USA_REFLIP_LOCK_MINUTES", 12) or 12),
+            )
+            elapsed_min = (
+                (time.time() - last_flip_ts) / 60.0
+                if last_flip_ts > 0
+                else 999999.0
+            )
+            if (
+                last_flip_dir in ("BULLISH", "BEARISH")
+                and trigger_signal != last_flip_dir
+                and elapsed_min < lock_min
+            ):
+                log_event_keepalive(
+                    "USA_REFLIP_LOCK",
+                    f"🛡️ [USA REFLIP LOCK] {last_flip_dir} 전환 후 "
+                    f"{elapsed_min:.1f}/{lock_min:.0f}분 | "
+                    f"{last_flip_dir}→{trigger_signal} 재전환 보류"
+                )
+                return True
+
+            # B) 장기 손실 + 약한 상대모멘텀 방어.
+            if bool(LIVE_CONFIG.get("USA_REFLIP_GUARD_ENABLED", True)):
+                avg_p = float(current_info.get("avg_price", 0) or 0)
+                cur_p = float(current_info.get("current_price", 0) or 0)
+                position_entry_ts = float(
+                    LIVE_CONFIG.get("LAST_AI_SWITCH_TS", 0.0) or 0.0
+                )
+                hold_min = (
+                    (time.time() - position_entry_ts) / 60.0
+                    if position_entry_ts > 0
+                    else 0.0
+                )
+                loss_thr = float(
+                    LIVE_CONFIG.get("USA_REFLIP_GUARD_LOSS_PCT", -2.0) or -2.0
+                )
+                min_hold = max(
+                    0.0,
+                    float(
+                        LIVE_CONFIG.get(
+                            "USA_REFLIP_GUARD_MIN_HOLD_MINUTES", 120
+                        )
+                        or 120
+                    ),
+                )
+                pre1_thr = float(
+                    LIVE_CONFIG.get(
+                        "USA_REFLIP_GUARD_PRE1_REL_PCT", 0.10
+                    )
+                    or 0.10
+                )
+                old_pnl = (
+                    (cur_p / avg_p - 1.0) * 100.0
+                    if avg_p > 0 and cur_p > 0
+                    else None
+                )
+                if old_pnl is not None and old_pnl < loss_thr and hold_min >= min_hold:
+                    # 양쪽 버퍼가 없으면 이번 보호조건은 적용하지 않고 통과한다.
+                    # 데이터 부족 때문에 정상적인 FLIP을 막지 않는다.
+                    try:
+                        fetch_market_dataframe(current_ticker, mode="USA")
+                        fetch_market_dataframe(target_ticker, mode="USA")
+                    except Exception:
+                        pass
+                    pre1_rel = _get_usa_reflip_pre1_relative_pct(
+                        target_ticker,
+                        current_ticker,
+                    )
+                    if pre1_rel is not None and pre1_rel < pre1_thr:
+                        log_event_keepalive(
+                            "USA_REFLIP_GUARD",
+                            f"🛡️ [USA REFLIP GUARD] {current_ticker}→{target_ticker} "
+                            f"전환 보류 | 손익={old_pnl:+.2f}% | 보유={hold_min:.0f}분 | "
+                            f"직전1분 상대모멘텀={pre1_rel:+.3f}%p"
+                        )
+                        return True
 
     # ----------------------------------------------------------
     # 1) 관망 모드(레거시): 실제 자동 주문 금지.
@@ -8271,6 +8478,11 @@ def execute_decision(
         if buy_ok:
             LIVE_CONFIG["LAST_AI_SWITCH_TS"] = time.time()
             LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = trigger_signal
+            if mode == "USA":
+                # 실제 반대 포지션 청산 후 신규 방향 매수까지 완료된 경우만
+                # FLIP 시각을 기록한다. 최초 신규진입과는 분리한다.
+                LIVE_CONFIG["USA_LAST_EXECUTED_FLIP_TS"] = time.time()
+                LIVE_CONFIG["USA_LAST_EXECUTED_FLIP_DIRECTION"] = trigger_signal
             _set_ai_final_direction(trigger_signal)
 
             send_telegram_message(
