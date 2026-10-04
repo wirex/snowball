@@ -6660,10 +6660,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     시장구조:
       - HH + HL : 상승 추세 유지
       - LH + LL : 하락 추세 유지
-      - BULLISH 중 LH 발생 → BEARISH 후보
-        → 이전 HL을 완료 3분봉 종가로 이탈하면 BEARISH 확정
-      - BEARISH 중 HL 발생 → BULLISH 후보
-        → 이전 LH를 완료 3분봉 종가로 돌파하면 BULLISH 확정
+      - USA: BULLISH 중 LH 발생 → BEARISH 즉시 전환
+      - USA: BEARISH 중 HL 발생 → BULLISH 즉시 전환
+      - KOR: BULLISH 중 LH 발생 → 기존 HL 종가 이탈 후 BEARISH 확정
+      - KOR: BEARISH 중 HL 발생 → 기존 LH 종가 돌파 후 BULLISH 확정
       - BULLISH 중 LL 확정 → BEARISH 즉시 확정
       - BEARISH 중 HH 확정 → BULLISH 즉시 확정
 
