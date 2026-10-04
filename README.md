@@ -17,7 +17,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ### Quant Core
 
-The current intraday core is **MAJOR_SWING_3M**.
+The current intraday core is **MAJOR_SWING_3M + MARKET STRUCTURE (HH/HL/LH/LL)**.
 
 | Market | 3-minute Major Swing | Minimum Width | Minimum Gap |
 |---|---|---:|---:|
@@ -25,6 +25,16 @@ The current intraday core is **MAJOR_SWING_3M**.
 | USA | L3 / R4 | 0.60% | 8 bars (24 min) |
 
 USA Major Swing direction is calculated from **U.S. regular-market data only**.
+
+### Market Structure
+
+The 3-minute Major Swing pivots are classified symmetrically:
+- **HH + HL** → BULLISH trend structure continues.
+- **LH + LL** → BEARISH trend structure continues.
+- In BULLISH, **LH** creates a BEARISH candidate; a completed 3-minute close below the latest HL confirms BEARISH.
+- In BEARISH, **HL** creates a BULLISH candidate; a completed 3-minute close above the latest LH confirms BULLISH.
+- A newly confirmed **LL** during BULLISH or **HH** during BEARISH is treated as an immediate structural break.
+- No separate V-shape signal is used by the core.
 
 ### Entry Filters
 
@@ -123,7 +133,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.04.03**
+**10.04.04**
 
 ### Recent Version History
 
@@ -135,6 +145,7 @@ The `old/` directory contains historical source snapshots and is not the product
 - **10.04.01** — Added a two-step Higher Low V reversal condition to MAJOR_SWING_5M. In a BEARISH trend, a newly confirmed V-shaped Swing Low that is higher than the previous Swing Low becomes a reversal candidate. It does not immediately switch to BULLISH: the rebound must meet the market-specific minimum (KOR 0.30%, USA 0.50%) and a completed 5-minute close must break the previous Swing High. Only then is BULLISH confirmed; the existing entry filters remain in force.
 - **10.04.02** — Switched the entire MAJOR SWING intraday core from 5-minute bars to completed 3-minute bars for both KOR and USA. Higher Low V uses the same 3-minute Major Swing stream; L/R, amplitude, gap-bar, Entry Filter, REENTRY_WAIT, and session trading rules otherwise remain unchanged.
 - **10.04.03** — Added the symmetric Lower High V reversal to the 3-minute MAJOR SWING core. In a BULLISH trend, a newly confirmed Swing High lower than the previous Swing High becomes a reversal candidate; a completed 3-minute close below the previous Swing Low confirms BEARISH. Candidate states temporarily block new BULLISH entries, and the Lower High V can be invalidated by reclaiming the candidate high.
+- **10.04.04** — Replaced the separate Higher/Lower High V reversal logic with a symmetric **HH / HL / LH / LL market-structure model** on the 3-minute MAJOR SWING core. HH+HL maintains BULLISH, LH+LL maintains BEARISH; opposite structures become candidates and are confirmed by breaking the prior structural level on a completed 3-minute close. The existing Entry Filters and session rules remain unchanged.
 
 See the full version history in `docs/CHANGELOG_*.md`.
 
