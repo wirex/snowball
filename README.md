@@ -17,12 +17,12 @@ The current production entry point is `server.py`. The system combines market-da
 
 ### Quant Core
 
-The current intraday core is **MAJOR_SWING_5M**.
+The current intraday core is **MAJOR_SWING_3M**.
 
-| Market | Major Swing | Minimum Width | Minimum Gap |
+| Market | 3-minute Major Swing | Minimum Width | Minimum Gap |
 |---|---|---:|---:|
-| KOR | L4 / R3 | 0.80% | 7 bars |
-| USA | L3 / R4 | 0.60% | 8 bars |
+| KOR | L4 / R3 | 0.80% | 7 bars (21 min) |
+| USA | L3 / R4 | 0.60% | 8 bars (24 min) |
 
 USA Major Swing direction is calculated from **U.S. regular-market data only**.
 
@@ -123,7 +123,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.04.01**
+**10.04.02**
 
 ### Recent Version History
 
@@ -133,6 +133,7 @@ The `old/` directory contains historical source snapshots and is not the product
 - **10.03.24** — Added a separate USA entry strategy using EMA20/50 alignment, EMA20 slope, and RSI2.
 - **10.03.25** — Restricted USA automatic trading to the U.S. regular market only. DAY / PREMARKET / AFTER sessions are manual-only for trading.
 - **10.04.01** — Added a two-step Higher Low V reversal condition to MAJOR_SWING_5M. In a BEARISH trend, a newly confirmed V-shaped Swing Low that is higher than the previous Swing Low becomes a reversal candidate. It does not immediately switch to BULLISH: the rebound must meet the market-specific minimum (KOR 0.30%, USA 0.50%) and a completed 5-minute close must break the previous Swing High. Only then is BULLISH confirmed; the existing entry filters remain in force.
+- **10.04.02** — Switched the entire MAJOR SWING intraday core from 5-minute bars to completed 3-minute bars for both KOR and USA. Higher Low V uses the same 3-minute Major Swing stream; L/R, amplitude, gap-bar, Entry Filter, REENTRY_WAIT, and session trading rules otherwise remain unchanged.
 
 See the full version history in `docs/CHANGELOG_*.md`.
 
