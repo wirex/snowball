@@ -4,50 +4,102 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-The current production entry point is `server.py`. The system combines market-data analysis, Supertrend-based signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, Telegram control, and AI-assisted trade decisions.
+The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, Telegram control, and AI-assisted trade decisions.
 
 ## Supported Markets
 
-| Market | Long / Leveraged | Inverse |
+| Market | Bullish / Leveraged | Bearish / Inverse |
 |---|---|---|
 | KOR | KODEX 200 (`069500`) | KODEX Inverse 2X (`114800`) |
 | USA | SOXL | SOXS |
 
-## Main Components
+## Current Trading Engine
 
-### Quant / Signal Engine
-- KOR / USA market engines
-- Supertrend-based trend detection
-- Completed-bar confirmation
-- RSI2 as a supplementary filter
-- KAMA / ADX and MA20 filters
-- Early bearish detection
-- Automatic support / resistance assistance
-- Market-specific parameters
+### Quant Core
 
-### Risk & Execution
+The current intraday core is **MAJOR_SWING_5M**.
+
+| Market | Major Swing | Minimum Width | Minimum Gap |
+|---|---|---:|---:|
+| KOR | L4 / R3 | 0.80% | 7 bars |
+| USA | L3 / R4 | 0.60% | 8 bars |
+
+USA Major Swing direction is calculated from **U.S. regular-market data only**.
+
+### Entry Filters
+
+**KOR**
+- New entries use **2 of 3** confirmation checks:
+  - BOS
+  - EMA20 / EMA50
+  - RSI2
+
+**USA**
+- Uses a separate USA-specific entry strategy.
+- New entries require all of:
+  - EMA20 / EMA50 directional alignment
+  - EMA20 slope
+  - RSI2 direction / 50-line confirmation
+- The Major Swing direction determines the market direction; the USA Entry Filter only controls new entry.
+- An opposite confirmed direction can still trigger position exit even when the new-entry filter is not satisfied.
+
+### Position / Re-entry Behavior
+
+- After a full sell, **REENTRY_WAIT** prevents immediate same-direction automatic re-entry.
+- A new opposite-direction confirmation is required before the blocked direction becomes eligible again.
+- Buy execution can use the existing split-buy / fill-verification flow.
+
+## Automatic Trading Time Policy
+
+`/auto on` enables automatic trading, but it **does not bypass market-session gates**.
+
+### KOR — KST
+
+- **09:05~15:20**: automatic BUY/SELL allowed.
+- Before 09:05: automatic trading blocked.
+- **15:20~15:30**: normal automatic trading blocked; market-close liquidation handles the remaining position.
+
+### USA — KST
+
+Automatic trading is allowed **only during the U.S. regular market**.
+
+**Summer time**
+- **22:30~05:00**: automatic BUY/SELL allowed.
+- **04:50~05:00**: automatic BUY/switching blocked; automatic SELL / liquidation only.
+
+**Winter time**
+- **23:30~06:00**: automatic BUY/SELL allowed.
+- **05:50~06:00**: automatic BUY/switching blocked; automatic SELL / liquidation only.
+
+During USA DAY, PREMARKET, AFTER, and CLOSED sessions:
+- **Automatic trading: prohibited**
+- **Manual Telegram trading: allowed**
+
+## Risk & Execution
+
 - Hard / soft stop controls
-- Trend-exit confirmation
 - Daily loss protection
-- Consecutive-loss protection
 - Stop-loss cooldown
-- Split-buy execution
+- Re-entry protection
+- Final pre-flight / risk gate before automatic orders
 - Order-fill verification and reconciliation
+- Split-buy execution
 - KIS API request protection
 - Access-token cooldown protection
+- Market-close liquidation safety
 
-### AI BRAIN
+## AI BRAIN
 
 AI BRAIN is used as a verification and risk-control layer around the quantitative decision.
 
 - Quant direction and AI direction are evaluated together
-- Opposing AI/Quant directions can block a trade
-- Confidence and entry-quality thresholds are applied
+- Opposing AI / Quant directions can block a trade
+- Confidence and entry-quality checks are applied
 - AI-only entry is disabled by default
-- Gemini is used for AI analysis where configured
+- Gemini is used for configured AI analysis
 - Trade Journal and AI Trade Review provide historical execution context
 
-### Integrations
+## Integrations
 
 - Korea Investment Securities (KIS) Open API
 - Google Sheets
@@ -61,7 +113,7 @@ AI BRAIN is used as a verification and risk-control layer around the quantitativ
 ```text
 snowball/
 ├── server.py                 # Current production source
-├── README.md                 # Project overview
+├── README.md                 # Project overview and current operating policy
 ├── docs/                     # Documentation and CHANGELOG files
 ├── old/                      # Archived previous server sources
 └── ...
@@ -71,11 +123,17 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**9.20.7**
+**10.03.25**
 
-The current release adds a centralized Trade Intent → Pre-flight → Risk Gate layer before execution, while retaining the existing KIS fill verification/reconciliation flow. Google Sheets 429 protection and KIS AccessToken request cooldown protection remain included.
+### Recent Version History
 
-See the version history in `docs/`.
+- **10.03.21** — KOR Entry Filter introduced as a new-entry confirmation layer.
+- **10.03.22** — KOR Major Swing parameters updated to 0.80% minimum width / 7-bar minimum gap; exit-before-entry behavior separated.
+- **10.03.23** — Added REENTRY_WAIT to prevent same-direction automatic re-entry immediately after a full sell.
+- **10.03.24** — Added a separate USA entry strategy using EMA20/50 alignment, EMA20 slope, and RSI2.
+- **10.03.25** — Restricted USA automatic trading to the U.S. regular market only. DAY / PREMARKET / AFTER sessions are manual-only for trading.
+
+See the full version history in `docs/CHANGELOG_*.md`.
 
 ## Runtime
 
