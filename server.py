@@ -4,9 +4,10 @@ server.py - KOR / USA Unified Trading System
 # Version: 10.04.01
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
+3분봉 MAJOR SWING 전체 전환
 """
 
-VERSION = "10.04.01"
+VERSION = "10.04.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -297,29 +298,29 @@ LIVE_CONFIG = {
     "SESSION_CLOSE_RESET_KEY": "",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
-    "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_5M",
-    "RESOLVED_ENGINE": "MAJOR_SWING_5M",
+    "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
+    "RESOLVED_ENGINE": "MAJOR_SWING_3M",
     "USA_SUPER_TREND_PERIOD": 8,
     "USA_SUPER_TREND_MULTIPLIER": 3.5,
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 Supertrend/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
-    # 10.03.12: 장중 CORE를 5분 Major Swing으로 전환.
-    "MAJOR_SWING_5M_ENABLED": True,
+    # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
+    "MAJOR_SWING_3M_ENABLED": True,
     # 10.03.14: 시장별 Major Swing 파라미터 분리.
-    "MAJOR_SWING_5M_LEFT_BARS": 4,
-    "MAJOR_SWING_5M_RIGHT_BARS": 3,
-    "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT_KOR": 0.80,
-    "MAJOR_SWING_5M_MIN_GAP_BARS": 7,
-    "MAJOR_SWING_5M_LEFT_BARS_USA": 3,
-    "MAJOR_SWING_5M_RIGHT_BARS_USA": 4,
-    "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT_USA": 0.60,
-    "MAJOR_SWING_5M_MIN_GAP_BARS_USA": 8,
+    "MAJOR_SWING_3M_LEFT_BARS": 4,
+    "MAJOR_SWING_3M_RIGHT_BARS": 3,
+    "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR": 0.80,
+    "MAJOR_SWING_3M_MIN_GAP_BARS": 7,
+    "MAJOR_SWING_3M_LEFT_BARS_USA": 3,
+    "MAJOR_SWING_3M_RIGHT_BARS_USA": 4,
+    "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA": 0.60,
+    "MAJOR_SWING_3M_MIN_GAP_BARS_USA": 8,
     # 10.04.01: Higher Low V는 후보 → 반등 고점 돌파 → BULLISH 확정의 2단계로 처리.
-    "MAJOR_SWING_5M_HIGHER_LOW_V_ENABLED": True,
-    "MAJOR_SWING_5M_HIGHER_LOW_V_MIN_DIFF_PCT": 0.00,
-    "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_KOR": 0.30,
-    "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_USA": 0.50,
-    # 10.03.22: KOR Major Swing 5M 진입 확인층.
+    "MAJOR_SWING_3M_HIGHER_LOW_V_ENABLED": True,
+    "MAJOR_SWING_3M_HIGHER_LOW_V_MIN_DIFF_PCT": 0.00,
+    "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT_KOR": 0.30,
+    "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT_USA": 0.50,
+    # 10.03.22: KOR Major Swing 3M 진입 확인층.
     # 반대 Swing 확정 시 기존 포지션 청산은 필터와 무관하게 수행하고,
     # 신규 방향 진입만 Entry Filter로 확인한다.
     "MAJOR_SWING_ENTRY_FILTER_ENABLED": True,
@@ -345,7 +346,7 @@ LIVE_CONFIG = {
     "USA_ENTRY_EMA_SLOPE_LOOKBACK": 3,
     "USA_ENTRY_RSI2_MIDLINE": 50.0,
     "MAJOR_SWING_BOS_BUFFER_PCT": 0.05,
-    "MAJOR_SWING_5M_STATE": {
+    "MAJOR_SWING_3M_STATE": {
         "KOR": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
         "USA": {"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}},
     },
@@ -2065,9 +2066,9 @@ def reset_engine_session(mode: str, reason: str):
     # 10.03.07: 가격패턴 후보도 새 세션에서 초기화
     pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
     pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None,"direction":"NEUTRAL","bias_direction":None,"bias_count":0,"rapid_direction":None,"rapid_count":0,"rapid_candidate":None}
-    swing_state=LIVE_CONFIG.get("_MAJOR_SWING_5M_STATE") or {}
+    swing_state=LIVE_CONFIG.get("_MAJOR_SWING_3M_STATE") or {}
     swing_state[mode]={"direction":"NEUTRAL","last_bar_key":None,"last_confirmed_key":None,"session_date":"","bars":{}}
-    LIVE_CONFIG["_MAJOR_SWING_5M_STATE"]=swing_state
+    LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
 
     # USA Supertrend 후보도 새 세션에서 초기화
@@ -4674,9 +4675,9 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode == "KOR":
-        engine = "MAJOR_SWING_5M"
+        engine = "MAJOR_SWING_3M"
     elif mode == "USA":
-        engine = "MAJOR_SWING_5M"
+        engine = "MAJOR_SWING_3M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -6412,7 +6413,7 @@ def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
 
 def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: str, direction: str, mode: str) -> dict:
     """
-    10.03.18 MAJOR SWING 5M ENTRY FILTER.
+    10.03.18 MAJOR SWING 3M ENTRY FILTER.
 
     Major Swing의 확정 방향 자체는 바꾸지 않고 신규진입 허용 여부만 판정한다.
       1) BOS: 현재 완료봉 종가가 직전 반대 pivot을 돌파했는가
@@ -6620,13 +6621,13 @@ def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: 
         }
 
 
-def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
+def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
-    10.03.12 MAJOR SWING 5M CORE.
+    10.03.12 MAJOR SWING 3M CORE.
 
-    1분 원천 데이터를 5분 OHLC로 집계한 뒤 Major Swing High/Low를 찾는다.
-      - KOR : L/R=4/3, 최소폭 0.80%, 최소간격 7봉(35분)
-      - USA : L/R=3/4, 최소폭 0.60%, 최소간격 8봉(40분)
+    1분 원천 데이터를 3분 OHLC로 집계한 뒤 Major Swing High/Low를 찾는다.
+      - KOR : L/R=4/3, 최소폭 0.80%, 최소간격 7봉(33분)
+      - USA : L/R=3/4, 최소폭 0.60%, 최소간격 8봉(24분)
 
     pivot은 오른쪽 확인봉이 모두 나온 뒤에만 확정한다.
     따라서 미래 데이터를 미리 사용하지 않고, 확인 완료 시점에 방향을 변경한다.
@@ -6645,14 +6646,14 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     raw=drop_forming_bar(df.copy()) if df is not None else None
     if raw is None or raw.empty:
         return {
-            "MARKET_STATE":"MAJOR_SWING_5M",
+            "MARKET_STATE":"MAJOR_SWING_3M",
             "TREND_DIRECTION":"NEUTRAL",
-            "ENGINE":"MAJOR_SWING_5M",
-            "REASON":f"⚠️ {mode} 5분 Swing 데이터 부족",
+            "ENGINE":"MAJOR_SWING_3M",
+            "REASON":f"⚠️ {mode} 3분 Swing 데이터 부족",
         }
 
     # ----------------------------------------------------------
-    # 원천 1분봉 → 완성된 5분봉 OHLC
+    # 원천 1분봉 → 완성된 3분봉 OHLC
     # ----------------------------------------------------------
     work=raw.copy()
 
@@ -6704,14 +6705,14 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
         if work.empty:
             return {
-                "MARKET_STATE":"MAJOR_SWING_5M",
+                "MARKET_STATE":"MAJOR_SWING_3M",
                 "TREND_DIRECTION":"NEUTRAL",
-                "ENGINE":"MAJOR_SWING_5M",
+                "ENGINE":"MAJOR_SWING_3M",
                 "REASON":f"⏳ {mode} 정규장 데이터 대기 (09:30~16:00 ET)",
             }
 
-        grouped=work.set_index("_ts").resample("5min",label="left",closed="left")
-        bars5=pd.DataFrame({
+        grouped=work.set_index("_ts").resample("3min",label="left",closed="left")
+        bars3=pd.DataFrame({
             "open":grouped[o_col].first(),
             "high":grouped[h_col].max(),
             "low":grouped[l_col].min(),
@@ -6719,28 +6720,28 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
             "count":grouped[c_col].count(),
         }).dropna()
 
-        # 5분봉이 완성된 경우만 사용한다.
-        bars5=bars5[bars5["count"]>=5].drop(columns=["count"])
-        if bars5.empty:
+        # 3분봉이 완성된 경우만 사용한다.
+        bars3=bars3[bars3["count"]>=3].drop(columns=["count"])
+        if bars3.empty:
             return {
-                "MARKET_STATE":"MAJOR_SWING_5M",
+                "MARKET_STATE":"MAJOR_SWING_3M",
                 "TREND_DIRECTION":"NEUTRAL",
-                "ENGINE":"MAJOR_SWING_5M",
-                "REASON":f"⚠️ {mode} 완성 5분봉 부족",
+                "ENGINE":"MAJOR_SWING_3M",
+                "REASON":f"⚠️ {mode} 완성 3분봉 부족",
             }
     except Exception as e:
         return {
-            "MARKET_STATE":"MAJOR_SWING_5M",
+            "MARKET_STATE":"MAJOR_SWING_3M",
             "TREND_DIRECTION":"NEUTRAL",
-            "ENGINE":"MAJOR_SWING_5M",
-            "REASON":f"⚠️ {mode} 5분 집계 오류: {type(e).__name__}",
+            "ENGINE":"MAJOR_SWING_3M",
+            "REASON":f"⚠️ {mode} 3분 집계 오류: {type(e).__name__}",
         }
 
     # ----------------------------------------------------------
-    # 세션별 5분봉 누적. KOR API가 짧은 구간만 반환하더라도
+    # 세션별 3분봉 누적. KOR API가 짧은 구간만 반환하더라도
     # 서버가 살아있는 동안 최근 Swing history를 유지한다.
     # ----------------------------------------------------------
-    states=LIVE_CONFIG.setdefault("_MAJOR_SWING_5M_STATE",{})
+    states=LIVE_CONFIG.setdefault("_MAJOR_SWING_3M_STATE",{})
     default_state={
         "direction":"NEUTRAL",
         "last_bar_key":None,
@@ -6752,7 +6753,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         state.setdefault(k,v)
 
     # 현재 날짜가 달라졌으면 해당 시장의 Swing history는 새 세션으로 시작.
-    latest_day=str(bars5.index[-1].date())
+    latest_day=str(bars3.index[-1].date())
     saved_day=str(state.get("session_date") or "")
     if saved_day and saved_day!=latest_day:
         state["bars"]={}
@@ -6767,7 +6768,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     state["session_date"]=latest_day
 
     history=state.get("bars") or {}
-    for idx,row in bars5.iterrows():
+    for idx,row in bars3.iterrows():
         key=idx.strftime("%Y-%m-%d %H:%M:%S")
         history[key]={
             "open":float(row["open"]),
@@ -6776,7 +6777,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
             "close":float(row["close"]),
         }
 
-    # 최근 120개 5분봉만 유지 (10시간).
+    # 최근 120개 3분봉만 유지 (10시간).
     if len(history)>120:
         for key in sorted(history)[:-120]:
             history.pop(key,None)
@@ -6788,10 +6789,10 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         if direction not in ("BULLISH","BEARISH","NEUTRAL"):
             direction="NEUTRAL"
         return {
-            "MARKET_STATE":"MAJOR_SWING_5M",
+            "MARKET_STATE":"MAJOR_SWING_3M",
             "TREND_DIRECTION":direction,
-            "ENGINE":"MAJOR_SWING_5M",
-            "REASON":f"⏳ {mode} 5분봉 누적 중 ({len(ordered_keys)}/8)",
+            "ENGINE":"MAJOR_SWING_3M",
+            "REASON":f"⏳ {mode} 3분봉 누적 중 ({len(ordered_keys)}/8)",
         }
 
     frame=pd.DataFrame.from_dict(history,orient="index")
@@ -6801,15 +6802,15 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     lo=frame["low"].to_numpy(float)
 
     if mode=="USA":
-        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_LEFT_BARS_USA",3) or 3))
-        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_RIGHT_BARS_USA",4) or 4))
-        amp_key="MAJOR_SWING_5M_MIN_AMPLITUDE_PCT_USA"
-        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_5M_MIN_GAP_BARS_USA",8) or 8))
+        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS_USA",3) or 3))
+        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA",4) or 4))
+        amp_key="MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA"
+        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS_USA",8) or 8))
     else:
-        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_LEFT_BARS",4) or 4))
-        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_5M_RIGHT_BARS",3) or 3))
-        amp_key="MAJOR_SWING_5M_MIN_AMPLITUDE_PCT_KOR"
-        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_5M_MIN_GAP_BARS",6) or 6))
+        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS",4) or 4))
+        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS",3) or 3))
+        amp_key="MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR"
+        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS",6) or 6))
     min_amp=abs(float(LIVE_CONFIG.get(
         amp_key,
         0.60 if mode=="USA" else 0.50,
@@ -6864,11 +6865,11 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         direction=str(state.get("direction") or "NEUTRAL").upper()
         if direction not in ("BULLISH","BEARISH","NEUTRAL"):
             direction="NEUTRAL"
-        reason=f"⏳ [MAJOR SWING 5M] 확정 Pivot 대기 | 후보={len(candidates)}"
+        reason=f"⏳ [MAJOR SWING 3M] 확정 Pivot 대기 | 후보={len(candidates)}"
         return {
-            "MARKET_STATE":"MAJOR_SWING_5M",
+            "MARKET_STATE":"MAJOR_SWING_3M",
             "TREND_DIRECTION":direction,
-            "ENGINE":"MAJOR_SWING_5M",
+            "ENGINE":"MAJOR_SWING_3M",
             "REASON":reason,
         }
 
@@ -6881,7 +6882,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
     # 10.04.01: Higher Low V는 즉시 BULLISH로 전환하지 않는다.
     # 1) BEARISH 중 이전 Swing Low보다 높은 V 저점 확정 → 반전 후보
     # 2) V 저점→이전 Swing High 반등폭이 최소 기준 이상
-    # 3) 이후 완료 5분봉 종가가 이전 Swing High를 돌파 → BULLISH 확정
+    # 3) 이후 완료 3분봉 종가가 이전 Swing High를 돌파 → BULLISH 확정
     higher_low_v=False
     higher_low_breakout=False
     higher_low_break_new=False
@@ -6909,19 +6910,19 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         prior_high=prior_highs[-1] if prior_highs else None
 
         if (
-            bool(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_ENABLED", True))
+            bool(LIVE_CONFIG.get("MAJOR_SWING_3M_HIGHER_LOW_V_ENABLED", True))
             and prior_direction=="BEARISH"
             and previous_low_price is not None
             and previous_low_price>0
             and higher_low_diff_pct is not None
-            and higher_low_diff_pct >= float(LIVE_CONFIG.get("MAJOR_SWING_5M_HIGHER_LOW_V_MIN_DIFF_PCT", 0.0) or 0.0)
+            and higher_low_diff_pct >= float(LIVE_CONFIG.get("MAJOR_SWING_3M_HIGHER_LOW_V_MIN_DIFF_PCT", 0.0) or 0.0)
             and prior_high is not None
             and float(pivot_price)>0
         ):
             candidate_break_level=float(prior_high[3])
             rebound_limit=0.30 if mode=="KOR" else 0.50
             rebound_limit=float(LIVE_CONFIG.get(
-                "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_KOR" if mode=="KOR" else "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT_USA",
+                "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT_KOR" if mode=="KOR" else "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT_USA",
                 rebound_limit,
             ) or rebound_limit)
             higher_low_rebound_pct=((candidate_break_level/float(pivot_price))-1.0)*100.0
@@ -6939,7 +6940,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
                 state["higher_low_break_level"]=candidate_break_level
                 state["higher_low_confirm_i"]=confirm_i
 
-    # V 확정 이후 완료 5분봉이 직전 Swing High를 종가 기준으로 돌파했는지 확인.
+    # V 확정 이후 완료 3분봉이 직전 Swing High를 종가 기준으로 돌파했는지 확인.
     if pending_hl and pending_hl_price is not None and pending_break_level is not None:
         try:
             latest_i=len(frame)-1
@@ -7007,7 +7008,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
     if is_new_confirm:
         reason=(
-            f"🔄 [MAJOR SWING 5M] {swing_label} 확정 → {direction} | "
+            f"🔄 [MAJOR SWING 3M] {swing_label} 확정 → {direction} | "
             f"Pivot={pivot_time} {pivot_price:.2f} | "
             f"확정={confirm_time} | "
             f"L/R={left}/{right} | 최소폭={min_amp:.2f}% | 간격={gap}봉 | "
@@ -7028,7 +7029,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         )
     else:
         reason=(
-            f"🧭 [MAJOR SWING 5M] {swing_label} 유지 | "
+            f"🧭 [MAJOR SWING 3M] {swing_label} 유지 | "
             f"Pivot={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
@@ -7038,24 +7039,24 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "TREND_DIRECTION":direction,
         "PRICE_PATTERN_DIRECTION":direction,
         "PRICE_PATTERN_TRIGGER":trigger,
-        "MAJOR_SWING_5M_TRIGGER":trigger,
-        "MAJOR_SWING_5M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_5M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
-        "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
-        "MAJOR_SWING_5M_HIGHER_LOW_V":higher_low_v,
-        "MAJOR_SWING_5M_HIGHER_LOW_BREAKOUT":higher_low_breakout,
-        "MAJOR_SWING_5M_HIGHER_LOW_PENDING":pending_hl,
-        "MAJOR_SWING_5M_HIGHER_LOW_PREV_LOW":previous_low_price,
-        "MAJOR_SWING_5M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
-        "MAJOR_SWING_5M_HIGHER_LOW_REBOUND_PCT":higher_low_rebound_pct,
-        "MAJOR_SWING_5M_HIGHER_LOW_BREAK_LEVEL":higher_low_break_level if higher_low_break_level is not None else pending_break_level,
-        "MAJOR_SWING_5M_LEFT_BARS":left,
-        "MAJOR_SWING_5M_RIGHT_BARS":right,
-        "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
-        "MAJOR_SWING_5M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_5M_CANDIDATES":len(candidates),
-        "MAJOR_SWING_5M_CONFIRMED":is_new_confirm,
+        "MAJOR_SWING_3M_TRIGGER":trigger,
+        "MAJOR_SWING_3M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_3M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_3M_PIVOT_PRICE":pivot_price,
+        "MAJOR_SWING_3M_PIVOT_TYPE":ptype,
+        "MAJOR_SWING_3M_HIGHER_LOW_V":higher_low_v,
+        "MAJOR_SWING_3M_HIGHER_LOW_BREAKOUT":higher_low_breakout,
+        "MAJOR_SWING_3M_HIGHER_LOW_PENDING":pending_hl,
+        "MAJOR_SWING_3M_HIGHER_LOW_PREV_LOW":previous_low_price,
+        "MAJOR_SWING_3M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
+        "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT":higher_low_rebound_pct,
+        "MAJOR_SWING_3M_HIGHER_LOW_BREAK_LEVEL":higher_low_break_level if higher_low_break_level is not None else pending_break_level,
+        "MAJOR_SWING_3M_LEFT_BARS":left,
+        "MAJOR_SWING_3M_RIGHT_BARS":right,
+        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_3M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_3M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_3M_CONFIRMED":is_new_confirm,
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
         "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
@@ -7070,28 +7071,28 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_EMA20_SLOPE_PCT":entry_filter.get("ema20_slope_pct"),
         "MAJOR_SWING_ENTRY_RSI2":entry_filter.get("rsi2"),
         "MAJOR_SWING_ENTRY_RSI2_PREV":entry_filter.get("rsi2_prev"),
-        "RESOLVED_ENGINE":"MAJOR_SWING_5M",
-        "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_5M",
+        "RESOLVED_ENGINE":"MAJOR_SWING_3M",
+        "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_3M",
     })
 
     return {
-        "MARKET_STATE":"MAJOR_SWING_5M",
+        "MARKET_STATE":"MAJOR_SWING_3M",
         "TREND_DIRECTION":direction,
         "PRICE_PATTERN_TRIGGER":trigger,
-        "MAJOR_SWING_5M_TRIGGER":trigger,
-        "MAJOR_SWING_5M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_5M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_5M_PIVOT_PRICE":pivot_price,
-        "MAJOR_SWING_5M_PIVOT_TYPE":ptype,
-        "MAJOR_SWING_5M_HIGHER_LOW_V":higher_low_v,
-        "MAJOR_SWING_5M_HIGHER_LOW_PREV_LOW":previous_low_price,
-        "MAJOR_SWING_5M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
-        "MAJOR_SWING_5M_LEFT_BARS":left,
-        "MAJOR_SWING_5M_RIGHT_BARS":right,
-        "MAJOR_SWING_5M_MIN_AMPLITUDE_PCT":min_amp,
-        "MAJOR_SWING_5M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_5M_CANDIDATES":len(candidates),
-        "MAJOR_SWING_5M_CONFIRMED":is_new_confirm,
+        "MAJOR_SWING_3M_TRIGGER":trigger,
+        "MAJOR_SWING_3M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_3M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_3M_PIVOT_PRICE":pivot_price,
+        "MAJOR_SWING_3M_PIVOT_TYPE":ptype,
+        "MAJOR_SWING_3M_HIGHER_LOW_V":higher_low_v,
+        "MAJOR_SWING_3M_HIGHER_LOW_PREV_LOW":previous_low_price,
+        "MAJOR_SWING_3M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
+        "MAJOR_SWING_3M_LEFT_BARS":left,
+        "MAJOR_SWING_3M_RIGHT_BARS":right,
+        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_3M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_3M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_3M_CONFIRMED":is_new_confirm,
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
         "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
@@ -7106,7 +7107,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_EMA20_SLOPE_PCT":entry_filter.get("ema20_slope_pct"),
         "MAJOR_SWING_ENTRY_RSI2":entry_filter.get("rsi2"),
         "MAJOR_SWING_ENTRY_RSI2_PREV":entry_filter.get("rsi2_prev"),
-        "ENGINE":"MAJOR_SWING_5M",
+        "ENGINE":"MAJOR_SWING_3M",
         "SUPER_TREND_DIR":0,
         "SUPER_TREND_VALUE":None,
         "REASON":reason,
@@ -7114,7 +7115,7 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.04.01: 장중 방향판정은 시장별 5분 Major Swing + Higher Low V 전환 감지."""
+    """10.04.02: 장중 방향판정은 시장별 3분 Major Swing + Higher Low V 전환 감지."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
@@ -7122,7 +7123,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     ).upper().strip()
     if mode not in ("KOR","USA"):
         mode="KOR"
-    return _calculate_major_swing_5m_signal(df,mode)
+    return _calculate_major_swing_3m_signal(df,mode)
 
 
 # ==============================================================================
@@ -16989,7 +16990,7 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• MAJOR SWING 5M: {new_signal}\n"
+                        f"• MAJOR SWING 3M: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
                         f"{session_first_text}\n"
