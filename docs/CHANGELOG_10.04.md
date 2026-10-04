@@ -1,3 +1,33 @@
+# 10.04.04 — 3분봉 시장구조(HH/HL/LH/LL) 통합
+
+## 주요 변경
+
+### V자 전용 판단 제거
+- 10.04.01~10.04.03에서 사용하던 Higher Low / Lower High V 전용 후보 로직을 MAJOR SWING CORE에서 제거했다.
+- 별도 V 모양을 신호로 사용하지 않고, 동일한 3분 Major Swing pivot을 시장구조로 해석한다.
+
+### 양방향 시장구조 판정
+- **HH + HL**: BULLISH 추세 유지
+- **LH + LL**: BEARISH 추세 유지
+- BULLISH에서 새 **LH**가 나오면 BEARISH 후보로 대기하고, 최근 HL을 완료 3분봉 종가로 이탈하면 BEARISH 확정.
+- BEARISH에서 새 **HL**이 나오면 BULLISH 후보로 대기하고, 최근 LH를 완료 3분봉 종가로 돌파하면 BULLISH 확정.
+- BULLISH 중 **LL** 확정 또는 BEARISH 중 **HH** 확정은 구조가 이미 깨졌으므로 즉시 반대 방향으로 확정.
+- 후보 상태에서는 현재 추세 방향의 신규진입을 잠시 보류한다.
+
+### 유지되는 매매 정책
+- 3분봉 Major Swing: KOR L4/R3, 0.80%, 7봉 / USA L3/R4, 0.60%, 8봉.
+- KOR Entry Filter: BOS / EMA20·50 / RSI2 중 2개 이상.
+- USA Entry Filter: EMA20·50 + EMA20 slope + RSI2 모두 확인.
+- REENTRY_WAIT 유지.
+- KOR 자동매매 09:05~15:20 KST.
+- USA 자동매매는 정규장만 허용, 장마감 10분 전은 청산만 허용.
+
+### 핵심 의미
+- 이제 Snowball은 단순히 V 모양이 나왔는지를 보는 것이 아니라 **HH/HL/LH/LL이 계속 유지되는지, 또는 이전 구조 레벨이 깨지는지**로 추세 지속/종료를 판단한다.
+- 따라서 `매수 → 매수 → 매수`처럼 상승 흐름이 이어질 때는 HH/HL 구조가 유지되는 동안 BULLISH를 유지하고, `매수 → 매수 → 매도` 구조가 실제 하단 레벨까지 깨지면 BEARISH로 전환한다.
+- 반대 방향도 완전히 대칭으로 동작한다.
+
+---
 # 10.04.03 — Lower High V 대칭 반전 추가
 
 ## 주요 변경
