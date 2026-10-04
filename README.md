@@ -123,7 +123,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.03.25**
+**10.04.01**
 
 ### Recent Version History
 
@@ -132,6 +132,7 @@ The `old/` directory contains historical source snapshots and is not the product
 - **10.03.23** — Added REENTRY_WAIT to prevent same-direction automatic re-entry immediately after a full sell.
 - **10.03.24** — Added a separate USA entry strategy using EMA20/50 alignment, EMA20 slope, and RSI2.
 - **10.03.25** — Restricted USA automatic trading to the U.S. regular market only. DAY / PREMARKET / AFTER sessions are manual-only for trading.
+- **10.04.01** — Added a Higher Low V reversal condition to MAJOR_SWING_5M. During a bearish trend, when a newly confirmed V-shaped Swing Low forms at a higher price than the previous Swing Low, the Quant direction can switch to BULLISH. Existing pivot, width, gap, and market-specific entry filters remain in force.
 
 See the full version history in `docs/CHANGELOG_*.md`.
 
