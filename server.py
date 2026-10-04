@@ -6758,6 +6758,12 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         state["bars"]={}
         state["last_confirmed_key"]=None
         state["direction"]="NEUTRAL"
+        state["higher_low_pending"]=False
+        state["higher_low_pivot_key"]=""
+        state["higher_low_pivot_price"]=None
+        state["higher_low_break_level"]=None
+        state["higher_low_confirm_i"]=-1
+        state["higher_low_break_key"]=None
     state["session_date"]=latest_day
 
     history=state.get("bars") or {}
@@ -6990,6 +6996,14 @@ def _calculate_major_swing_5m_signal(df: pd.DataFrame, mode: str) -> dict:
         direction,
         mode,
     )
+
+    # Higher Low V 후보 구간에서는 기존 BEARISH 방향의 신규진입도 잠시 보류한다.
+    # V가 무효화되거나 반등 고점을 실제 돌파한 뒤에만 다시 진입 판단한다.
+    if pending_hl and not higher_low_breakout:
+        entry_filter["allowed"] = False
+        entry_filter["reason"] = (
+            f"{entry_filter.get('reason','')} | HIGHER_LOW_V_PENDING"
+        ).strip()
 
     if is_new_confirm:
         reason=(
