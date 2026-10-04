@@ -4,7 +4,7 @@ server.py - KOR / USA Unified Trading System
 # Version: 10.04.03
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
-3분봉 MAJOR SWING 전체 전환 + Lower High V 대칭 반전
+3분봉 MAJOR SWING 전체 전환 + Lower High V 대칭 반전 + Lower High V 대칭 반전
 """
 
 VERSION = "10.04.03"
@@ -6771,6 +6771,18 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "last_bar_key":None,
         "last_confirmed_key":None,
         "bars":{},
+        "higher_low_pending":False,
+        "higher_low_pivot_key":"",
+        "higher_low_pivot_price":None,
+        "higher_low_break_level":None,
+        "higher_low_confirm_i":-1,
+        "higher_low_break_key":None,
+        "lower_high_pending":False,
+        "lower_high_pivot_key":"",
+        "lower_high_pivot_price":None,
+        "lower_high_break_level":None,
+        "lower_high_confirm_i":-1,
+        "lower_high_break_key":None,
     }
     state=states.setdefault(mode,dict(default_state))
     for k,v in default_state.items():
@@ -7156,14 +7168,26 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
             + (
                 f" | HL-V 후보=YES | 이전저점={previous_low_price:.2f} "
-                f"저점차={higher_low_diff_pct:+.2f}% | 반등기준={higher_low_break_level:.2f} "
+                f"저점차={higher_low_diff_pct:+.2f}% | 돌파기준={higher_low_break_level:.2f} "
                 f"| 최소반등={higher_low_rebound_pct:.2f}%"
                 if higher_low_v and higher_low_break_level is not None
                 else ""
             )
             + (
-                f" | HL-V 돌파=YES | 돌파기준={pending_break_level:.2f}"
-                if higher_low_breakout and pending_break_level is not None
+                f" | LH-V 후보=YES | 이전고점={previous_high_price:.2f} "
+                f"고점차={lower_high_diff_pct:+.2f}% | 이탈기준={lower_high_break_level:.2f} "
+                f"| 최소하락={lower_high_drop_pct:.2f}%"
+                if lower_high_v and lower_high_break_level is not None
+                else ""
+            )
+            + (
+                f" | HL-V 돌파=YES | 돌파기준={pending_hl_break_level:.2f}"
+                if higher_low_breakout and pending_hl_break_level is not None
+                else ""
+            )
+            + (
+                f" | LH-V 이탈=YES | 이탈기준={pending_lh_break_level:.2f}"
+                if lower_high_breakout and pending_lh_break_level is not None
                 else ""
             )
         )
@@ -7190,7 +7214,14 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_HIGHER_LOW_PREV_LOW":previous_low_price,
         "MAJOR_SWING_3M_HIGHER_LOW_DIFF_PCT":higher_low_diff_pct,
         "MAJOR_SWING_3M_HIGHER_LOW_REBOUND_PCT":higher_low_rebound_pct,
-        "MAJOR_SWING_3M_HIGHER_LOW_BREAK_LEVEL":higher_low_break_level if higher_low_break_level is not None else pending_break_level,
+        "MAJOR_SWING_3M_HIGHER_LOW_BREAK_LEVEL":higher_low_break_level if higher_low_break_level is not None else pending_hl_break_level,
+        "MAJOR_SWING_3M_LOWER_HIGH_V":lower_high_v,
+        "MAJOR_SWING_3M_LOWER_HIGH_BREAKOUT":lower_high_breakout,
+        "MAJOR_SWING_3M_LOWER_HIGH_PENDING":pending_lh,
+        "MAJOR_SWING_3M_LOWER_HIGH_PREV_HIGH":previous_high_price,
+        "MAJOR_SWING_3M_LOWER_HIGH_DIFF_PCT":lower_high_diff_pct,
+        "MAJOR_SWING_3M_LOWER_HIGH_DROP_PCT":lower_high_drop_pct,
+        "MAJOR_SWING_3M_LOWER_HIGH_BREAK_LEVEL":lower_high_break_level if lower_high_break_level is not None else pending_lh_break_level,
         "MAJOR_SWING_3M_LEFT_BARS":left,
         "MAJOR_SWING_3M_RIGHT_BARS":right,
         "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":min_amp,
