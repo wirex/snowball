@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.04.04
+# Version: 10.04.05
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
@@ -6932,6 +6932,20 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     pending_extreme_price=state.get("structure_pending_extreme_price")
     pending_confirm_i=int(state.get("structure_pending_confirm_i",-1) or -1)
     pending_key=str(state.get("structure_pending_key") or "")
+
+    # 10.04.05: USA 즉시 후보전환 모드에서는 이전 버전의 pending 후보를
+    # 이어서 처리하지 않는다. KOR 기존 pending 구조에는 영향을 주지 않는다.
+    if mode=="USA" and bool(LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)):
+        pending_direction=""
+        pending_break_level=None
+        pending_extreme_price=None
+        pending_confirm_i=-1
+        pending_key=""
+        state["structure_pending_direction"]=""
+        state["structure_pending_break_level"]=None
+        state["structure_pending_extreme_price"]=None
+        state["structure_pending_confirm_i"]=-1
+        state["structure_pending_key"]=""
 
     structure_break=False
     structure_break_new=False
