@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.04.01
+# Version: 10.04.02
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING 전체 전환
@@ -6777,9 +6777,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             "close":float(row["close"]),
         }
 
-    # 최근 120개 3분봉만 유지 (10시간).
-    if len(history)>120:
-        for key in sorted(history)[:-120]:
+    # 최근 200개 3분봉만 유지 (10시간).
+    if len(history)>200:
+        for key in sorted(history)[:-200]:
             history.pop(key,None)
     state["bars"]=history
 
