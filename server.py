@@ -7,7 +7,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.04.06"
+VERSION = "10.04.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -400,6 +400,9 @@ LIVE_CONFIG = {
     # USA 프리마켓은 정규장보다 보수적으로 확인한다.
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
+    # 10.04.07: USA 자동매매 시작 시각(KST). 정규장 신호/분석은 계속 수행하고 자동주문만 이 시각부터 허용한다.
+    # DST: 23:40 KST = 10:40 ET, 표준시: 23:40 KST = 09:40 ET.
+    "USA_AUTO_TRADE_START_KST": "2340",
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
     # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
     "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
@@ -1188,6 +1191,26 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         # 10.03.25: USA 자동매매는 미국 정규장(REGULAR)에서만 허용한다.
         # DAY/PREMARKET/AFTER/CLOSED에서는 자동 BUY/SELL 모두 차단한다.
         if session == "REGULAR":
+            # 10.04.07: USA 자동매매는 지정 KST 시각 이전에는 OFF.
+            # 미국 정규장 개장 후 분석/신호 계산은 계속하지만 자동 BUY/SELL은 시작시각 이후만 허용한다.
+            # US trading date 기준의 KST cutoff를 만들기 때문에 자정 이후에도 같은 정규장에 정상 적용된다.
+            start_kst_hm = str(
+                LIVE_CONFIG.get("USA_AUTO_TRADE_START_KST", "2340") or "2340"
+            )
+            try:
+                sh = int(start_kst_hm[:2])
+                sm = int(start_kst_hm[2:4])
+            except Exception:
+                sh, sm = 23, 40
+            auto_start_kst = datetime.combine(
+                now_ny.date(),
+                dtime(sh, sm),
+                tzinfo=ZoneInfo("Asia/Seoul"),
+            )
+            auto_start_ny = auto_start_kst.astimezone(ZoneInfo("America/New_York"))
+            if now_ny < auto_start_ny:
+                return False
+
             # 정규장 종료 10분 전에는 신규 BUY/스위칭을 금지하고 SELL만 허용한다.
             if now_ny.strftime("%H%M") >= "1550":
                 return side == "SELL"
