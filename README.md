@@ -123,7 +123,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.04.02**
+**10.04.03**
 
 ### Recent Version History
 
@@ -134,6 +134,7 @@ The `old/` directory contains historical source snapshots and is not the product
 - **10.03.25** — Restricted USA automatic trading to the U.S. regular market only. DAY / PREMARKET / AFTER sessions are manual-only for trading.
 - **10.04.01** — Added a two-step Higher Low V reversal condition to MAJOR_SWING_5M. In a BEARISH trend, a newly confirmed V-shaped Swing Low that is higher than the previous Swing Low becomes a reversal candidate. It does not immediately switch to BULLISH: the rebound must meet the market-specific minimum (KOR 0.30%, USA 0.50%) and a completed 5-minute close must break the previous Swing High. Only then is BULLISH confirmed; the existing entry filters remain in force.
 - **10.04.02** — Switched the entire MAJOR SWING intraday core from 5-minute bars to completed 3-minute bars for both KOR and USA. Higher Low V uses the same 3-minute Major Swing stream; L/R, amplitude, gap-bar, Entry Filter, REENTRY_WAIT, and session trading rules otherwise remain unchanged.
+- **10.04.03** — Added the symmetric Lower High V reversal to the 3-minute MAJOR SWING core. In a BULLISH trend, a newly confirmed Swing High lower than the previous Swing High becomes a reversal candidate; a completed 3-minute close below the previous Swing Low confirms BEARISH. Candidate states temporarily block new BULLISH entries, and the Lower High V can be invalidated by reclaiming the candidate high.
 
 See the full version history in `docs/CHANGELOG_*.md`.
 
