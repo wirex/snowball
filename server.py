@@ -7030,8 +7030,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 drop_limit,
             ) or drop_limit)
             lower_high_drop_pct=(float(pivot_price)/candidate_break_level-1.0)*100.0
-            # Lower High → 이전 Swing Low까지의 예상 하락 여유가 최소 기준 이상일 때 후보로 인정.
-            if lower_high_drop_pct<=-drop_limit:
+            # Lower High → 이전 Swing Low까지의 예상 하락폭이 최소 기준 이상일 때 후보로 인정.
+            if lower_high_drop_pct>=drop_limit:
                 lower_high_v=True
                 lower_high_break_level=candidate_break_level
                 lower_high_pivot_key=confirm_key
