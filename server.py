@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.03
-# 10.06.03: USA 초기 구조 시동 판정 보완 (23~24시 신호 지연 완화)
+# Version: 10.06.04
+# 10.06.04: USA 자동매매 시작시각을 정규장 개장 시각(22:30 KST DST)으로 고정
 # 10.06.02: USA 구조 데이터 창 확대 + BUY SIGNAL Telegram 복구
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
 # 10.05.03: KOR 실제 SWITCH 이후 1/3/5/10/15/30분 성과 수집 강화
@@ -11,7 +11,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.03"
+VERSION = "10.06.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -411,8 +411,8 @@ LIVE_CONFIG = {
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
     # 10.04.07: USA 자동매매 시작 시각(KST). 정규장 신호/분석은 계속 수행하고 자동주문만 이 시각부터 허용한다.
-    # DST: 23:40 KST = 10:40 ET, 표준시: 23:40 KST = 09:40 ET.
-        # 10.04.08: USA 자동매매는 미국 정규장 시작 시각(KST)부터 허용한다.
+    # 10.06.04: USA 자동매매는 미국 정규장 시작 시각부터 허용한다.
+    # DST: 22:30 KST = 09:30 ET, 표준시: 23:30 KST = 09:30 ET.
     # DST=22:30 KST / 표준시=23:30 KST와 같은 "정규장 시작" 개념을 고정 KST 시각으로 두지 않고,
     # 아래 시간은 현재 운용 기준인 22:30 KST 시작값이다.
     "USA_AUTO_TRADE_START_KST": "2230",
@@ -1654,13 +1654,13 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
             # 미국 정규장 개장 후 분석/신호 계산은 계속하지만 자동 BUY/SELL은 시작시각 이후만 허용한다.
             # US trading date 기준의 KST cutoff를 만들기 때문에 자정 이후에도 같은 정규장에 정상 적용된다.
             start_kst_hm = str(
-                LIVE_CONFIG.get("USA_AUTO_TRADE_START_KST", "2340") or "2340"
+                LIVE_CONFIG.get("USA_AUTO_TRADE_START_KST", "2230") or "2230"
             )
             try:
                 sh = int(start_kst_hm[:2])
                 sm = int(start_kst_hm[2:4])
             except Exception:
-                sh, sm = 23, 40
+                sh, sm = 22, 30
             auto_start_kst = datetime.combine(
                 now_ny.date(),
                 dtime(sh, sm),
