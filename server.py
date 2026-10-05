@@ -17564,13 +17564,19 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         if raw is None or raw.empty or "close" not in raw.columns:
             return None, ""
 
-        close = pd.to_numeric(raw["close"], errors="coerce").dropna()
-        if len(close) < 11:
+        cols = ["close"]
+        if "high" in raw.columns and "low" in raw.columns:
+            cols = ["close", "high", "low"]
+        work = raw[cols].copy()
+        for col in cols:
+            work[col] = pd.to_numeric(work[col], errors="coerce")
+        work = work.dropna(subset=["close"])
+        if len(work) < 11:
             return None, ""
 
-        latest = float(close.iloc[-1])
-        prev1 = float(close.iloc[-2])
-        prev3 = float(close.iloc[-4])
+        latest = float(work["close"].iloc[-1])
+        prev1 = float(work["close"].iloc[-2])
+        prev3 = float(work["close"].iloc[-4])
         if min(latest, prev1, prev3) <= 0:
             return None, ""
 
@@ -17581,15 +17587,19 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
             5,
             int(LIVE_CONFIG.get("USA_DEEP_REVERSAL_LOOKBACK_BARS", 10) or 10),
         )
-        prior = close.iloc[-(lookback + 1):-1]
+        prior = work.iloc[-(lookback + 1):-1]
         if len(prior) < 5:
             return None, ""
 
         buffer_pct = abs(float(
             LIVE_CONFIG.get("USA_DEEP_REVERSAL_BREAK_BUFFER_PCT", 0.05) or 0.05
         ))
-        prior_low = float(prior.min())
-        prior_high = float(prior.max())
+        if "high" in prior.columns and "low" in prior.columns:
+            prior_high = float(prior["high"].max())
+            prior_low = float(prior["low"].min())
+        else:
+            prior_high = float(prior["close"].max())
+            prior_low = float(prior["close"].min())
         bullish_break = latest >= prior_high * (1.0 + buffer_pct / 100.0)
         bearish_break = latest <= prior_low * (1.0 - buffer_pct / 100.0)
 
