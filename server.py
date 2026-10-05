@@ -7757,6 +7757,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_3M_CANDIDATES":len(candidates),
         "MAJOR_SWING_3M_CONFIRMED":bool(pivot_is_new or structure_break_new),
+        # KOR SWITCH 허용 여부를 master_quant_engine 반환값으로도 명시한다.
+        # 메인 루프의 HARD GATE가 정상적인 구조 BREAK만 통과시키도록 한다.
+        "MAJOR_SWING_3M_FLIP_CONFIRMED":bool(
+            mode == "KOR" and structure_break and structure_break_new
+            and structure_trigger in ("STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK")
+        ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
         "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
