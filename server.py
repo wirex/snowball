@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.05.03
+# Version: 10.05.04
+# 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
 # 10.05.03: KOR 실제 SWITCH 이후 1/3/5/10/15/30분 성과 수집 강화
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.05.03"
+VERSION = "10.05.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7709,6 +7710,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_3M_CANDIDATES":len(candidates),
         "MAJOR_SWING_3M_CONFIRMED":bool(pivot_is_new or structure_break_new),
+        # KOR 실제 방향 전환은 구조 BREAK가 새로 확정된 경우에만 유효하다.
+        # pivot 확정 자체는 방향 전환 근거가 아니므로 별도 flag를 둔다.
+        "MAJOR_SWING_3M_FLIP_CONFIRMED":bool(
+            mode == "KOR" and structure_break and structure_break_new
+            and structure_trigger in ("STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK")
+        ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
         "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
@@ -17644,6 +17651,30 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.05.04 KOR SWITCH HARD GATE
+            # KOR에서는 Major Swing 3M의 실제 구조 BREAK 확정만 방향 전환으로 인정한다.
+            # Supertrend/후보/보조필터 등에서 실수로 반대 방향이 올라와도
+            # 실제 FINAL 방향 및 SWITCH까지 전달되지 않도록 메인 루프에서 한 번 더 차단한다.
+            if (
+                mode == "KOR"
+                and new_signal in ("BULLISH", "BEARISH")
+                and prev_signal in ("BULLISH", "BEARISH")
+                and new_signal != prev_signal
+                and not bool(quant_result.get("MAJOR_SWING_3M_FLIP_CONFIRMED", False))
+            ):
+                blocked_signal = new_signal
+                new_signal = prev_signal
+                quant_result["TREND_DIRECTION"] = prev_signal
+                quant_result["MAJOR_SWING_3M_FLIP_BLOCKED"] = True
+                reason = (
+                    f"🛡️ [KOR SWITCH HARD GATE] {prev_signal} → {blocked_signal} "
+                    f"차단 | Major Swing 3M 구조 BREAK 미확정"
+                    f" | 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
+                    f" | Trigger={quant_result.get('MAJOR_SWING_3M_TRIGGER', 'NONE')}"
+                )
+                log_to_file(reason)
+
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
