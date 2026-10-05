@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.04.06
+# Version: 10.05.01
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.04.08"
+VERSION = "10.05.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -965,6 +965,216 @@ def append_backtest_event(event_type: str, **fields):
             log_to_file(f"⚠️ [BACKTEST AUDIT] 기록 실패: {e}")
         except Exception:
             pass
+
+def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result=None, reason=""):
+    """SWITCH 순간의 시장환경 원자료를 JSONL로 기록한다.
+
+    주의:
+    - 매매 방향/주문 로직에는 전혀 관여하지 않는다.
+    - 향후 K200F/KOSPI200/USDKRW Regime 분석을 위한 관측 전용 로그다.
+    - 가능한 값만 기록하고, 데이터가 없으면 None으로 남긴다.
+    """
+    try:
+        mode = str(mode or CURRENT_MODE or "").upper().strip()
+        old_dir = str(prev_signal or "").upper().strip()
+        target_dir = str(new_signal or "").upper().strip()
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+
+        completed = None
+        close_series = pd.Series(dtype=float)
+        high_series = pd.Series(dtype=float)
+        low_series = pd.Series(dtype=float)
+        if df is not None and len(df) > 1:
+            try:
+                completed = drop_forming_bar(df)
+            except Exception:
+                completed = df.iloc[:-1].copy() if len(df) > 1 else df.copy()
+            if completed is not None and not completed.empty:
+                close_col = next((x for x in ("stck_prpr", "close") if x in completed.columns), None)
+                high_col = next((x for x in ("stck_hgpr", "high") if x in completed.columns), None)
+                low_col = next((x for x in ("stck_lwpr", "low") if x in completed.columns), None)
+                if close_col:
+                    close_series = pd.to_numeric(completed[close_col], errors="coerce").dropna()
+                if high_col:
+                    high_series = pd.to_numeric(completed[high_col], errors="coerce").dropna()
+                if low_col:
+                    low_series = pd.to_numeric(completed[low_col], errors="coerce").dropna()
+
+        def _series_change(s, n):
+            try:
+                if s is None or len(s) <= n:
+                    return None
+                base = float(s.iloc[-(n + 1)])
+                last = float(s.iloc[-1])
+                if base <= 0 or last <= 0:
+                    return None
+                return (last / base - 1.0) * 100.0
+            except Exception:
+                return None
+
+        kodex_5m = _series_change(close_series, 5)
+        kodex_15m = _series_change(close_series, 15)
+        last5 = kodex_5m
+        prev5 = None
+        try:
+            if len(close_series) > 10:
+                base = float(close_series.iloc[-11])
+                mid = float(close_series.iloc[-6])
+                if base > 0 and mid > 0:
+                    prev5 = (mid / base - 1.0) * 100.0
+        except Exception:
+            prev5 = None
+
+        range_15m_pct = None
+        try:
+            if len(high_series) >= 15 and len(low_series) >= 15:
+                h = float(high_series.tail(15).max())
+                l = float(low_series.tail(15).min())
+                if l > 0:
+                    range_15m_pct = (h / l - 1.0) * 100.0
+        except Exception:
+            range_15m_pct = None
+
+        trend_efficiency_15m = None
+        try:
+            if len(close_series) >= 16:
+                s15 = close_series.tail(16)
+                net = abs(float(s15.iloc[-1]) - float(s15.iloc[0]))
+                path = float(s15.diff().abs().sum())
+                if path > 0:
+                    trend_efficiency_15m = net / path
+        except Exception:
+            trend_efficiency_15m = None
+
+        k200f_price = None
+        k200f_prev = None
+        k200f_5m = None
+        k200f_basis_pct = None
+        kospi200_spot_5m = None
+        k200f_spot_5m_diff_pp = None
+        k200f_source = None
+
+        if mode == "KOR":
+            try:
+                k200f = fetch_k200_futures_quote()
+                if k200f:
+                    k200f_price = float(k200f.get("price") or 0.0) or None
+                    k200f_prev = float(k200f.get("prev") or 0.0) or None
+                    k200f_source = f"{k200f.get('session','')}/{k200f.get('market_div','')}"
+            except Exception as e:
+                log_to_file(f"⚠️ [SWITCH AUDIT] K200F 조회 실패: {type(e).__name__}: {e}")
+
+            try:
+                now_ts = time.time()
+                target_ts = now_ts - 300.0
+                base_item = None
+                best_dist = None
+                for item in KOR_DIVERGENCE_HISTORY[:-1]:
+                    ts = float(item.get("ts", 0.0) or 0.0)
+                    if ts <= 0 or ts > target_ts:
+                        continue
+                    dist = target_ts - ts
+                    if dist <= 180.0 and (best_dist is None or dist < best_dist):
+                        best_dist = dist
+                        base_item = item
+                if k200f_price is not None and base_item:
+                    base_k200 = float(base_item.get("k200", 0.0) or 0.0)
+                    if base_k200 > 0:
+                        k200f_5m = (k200f_price / base_k200 - 1.0) * 100.0
+            except Exception:
+                k200f_5m = None
+
+            try:
+                spot_ctx = fetch_yahoo_intraday_window_changes("^KS200", (5,))
+                spot = float(spot_ctx.get("current") or 0.0) if spot_ctx else 0.0
+                if spot > 0 and k200f_price is not None:
+                    k200f_basis_pct = (k200f_price / spot - 1.0) * 100.0
+                if spot_ctx and spot_ctx.get("change_5m_pct") is not None:
+                    kospi200_spot_5m = float(spot_ctx.get("change_5m_pct"))
+                if k200f_5m is not None and kospi200_spot_5m is not None:
+                    k200f_spot_5m_diff_pp = k200f_5m - kospi200_spot_5m
+            except Exception:
+                pass
+
+        usdk_rw = None
+        usdk_rw_5m = None
+        try:
+            fx_ctx = fetch_yahoo_intraday_window_changes("KRW=X", (5,))
+            if fx_ctx:
+                px = float(fx_ctx.get("current") or 0.0)
+                usdk_rw = px if px > 0 else None
+                if fx_ctx.get("change_5m_pct") is not None:
+                    usdk_rw_5m = float(fx_ctx.get("change_5m_pct"))
+        except Exception:
+            pass
+
+        divergence_state = (
+            str(KOR_DIVERGENCE_ACTIVE or LIVE_CONFIG.get("KOR_DIVERGENCE_ACTIVE") or "NONE").strip()
+            if mode == "KOR" else "N/A"
+        )
+        session = (
+            str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+            if mode == "USA" else "REGULAR"
+        )
+        session_date = _session_date(mode)
+        count_key = f"{mode}:{session_date}:{session}"
+        counts = LIVE_CONFIG.setdefault("_SWITCH_AUDIT_COUNT", {})
+        same_day_switch_count = int(counts.get(count_key, 0) or 0) + 1
+        counts[count_key] = same_day_switch_count
+        time_bucket = f"{now_kst.hour:02d}:00-{now_kst.hour:02d}:59"
+
+        append_backtest_event(
+            "SWITCH_CONTEXT",
+            market=mode,
+            session=session,
+            switch_signal_ts=now_kst.isoformat(timespec="seconds"),
+            signal_bar_ts=str(
+                df.index[-2] if df is not None and len(df) >= 2 else (df.index[-1] if df is not None and len(df) else "")
+            ),
+            old_dir=old_dir,
+            target_dir=target_dir,
+            signal_close=(float(close_series.iloc[-1]) if len(close_series) else None),
+            kodex200_change_5m_pct=kodex_5m,
+            kodex200_change_15m_pct=kodex_15m,
+            prior_5m_change_pct=prev5,
+            reversal_5m_pair_gap_pp=(last5 - prev5 if last5 is not None and prev5 is not None else None),
+            range_15m_pct=range_15m_pct,
+            trend_efficiency_15m=trend_efficiency_15m,
+            k200f_price=k200f_price,
+            k200f_prev=k200f_prev,
+            k200f_change_5m_pct=k200f_5m,
+            kospi200_spot_change_5m_pct=kospi200_spot_5m,
+            k200f_spot_basis_pct=k200f_basis_pct,
+            k200f_spot_5m_divergence_pp=k200f_spot_5m_diff_pp,
+            k200f_source=k200f_source,
+            usdk_rw=usdk_rw,
+            usdk_rw_change_5m_pct=usdk_rw_5m,
+            divergence_state=divergence_state,
+            same_day_switch_count=same_day_switch_count,
+            time_bucket=time_bucket,
+            entry_filter_allowed=bool((quant_result or {}).get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)),
+            entry_filter_score=(quant_result or {}).get("MAJOR_SWING_ENTRY_FILTER_SCORE"),
+            entry_filter_min_score=(quant_result or {}).get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"),
+            reason=str(reason),
+        )
+
+        log_to_file(
+            f"🧭 [SWITCH AUDIT] {mode} {old_dir}→{target_dir} | "
+            f"KODEX5={kodex_5m if kodex_5m is not None else 'NA'}% "
+            f"15m={kodex_15m if kodex_15m is not None else 'NA'}% "
+            f"range15={range_15m_pct if range_15m_pct is not None else 'NA'}% "
+            f"eff15={trend_efficiency_15m if trend_efficiency_15m is not None else 'NA'} | "
+            f"K200F5={k200f_5m if k200f_5m is not None else 'NA'}% "
+            f"basis={k200f_basis_pct if k200f_basis_pct is not None else 'NA'}% "
+            f"USDKRW5={usdk_rw_5m if usdk_rw_5m is not None else 'NA'}% "
+            f"DIV={divergence_state} | count={same_day_switch_count}"
+        )
+    except Exception as e:
+        try:
+            log_to_file(f"⚠️ [SWITCH AUDIT] 기록 예외: {type(e).__name__}: {e}")
+        except Exception:
+            pass
+
 
 def log_to_file(msg):
     """로그를 ~/src/trading/logs/server_YYYYMMDD.log 에 기록한다.
@@ -17362,6 +17572,23 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and "시초" not in str(reason)
             )
+            # 10.02.05: KOR 역방향 가상 비교 로그.
+            if real_flip and new_signal in ("BULLISH", "BEARISH"):
+                try:
+                    _record_switch_context_audit(
+                        mode,
+                        prev_signal,
+                        new_signal,
+                        df_lev,
+                        quant_result=quant_result,
+                        reason=reason,
+                    )
+                except Exception as audit_e:
+                    log_to_file(
+                        f"⚠️ [SWITCH AUDIT] {mode} 기록 호출 실패: "
+                        f"{type(audit_e).__name__}: {audit_e}"
+                    )
+
             # 10.02.05: KOR 역방향 가상 비교 로그.
             if mode == "KOR" and real_flip and new_signal in ("BULLISH", "BEARISH"):
                 shadow_signal = "BEARISH" if new_signal == "BULLISH" else "BULLISH"
