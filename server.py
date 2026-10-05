@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.02
+# Version: 10.06.03
+# 10.06.03: USA 초기 구조 시동 판정 보완 (23~24시 신호 지연 완화)
 # 10.06.02: USA 구조 데이터 창 확대 + BUY SIGNAL Telegram 복구
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
 # 10.05.03: KOR 실제 SWITCH 이후 1/3/5/10/15/30분 성과 수집 강화
@@ -10,7 +11,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.02"
+VERSION = "10.06.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7549,7 +7550,14 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 state["structure_pending_key"]=""
                 prior_direction="BULLISH"
         else:
-            # 초기 상태: HH+HL 또는 LH+LL이 처음 완성되면 방향을 잡는다.
+            # 초기 상태:
+            # 1) 기존 방식은 HH+HL / LH+LL 두 구조가 모두 완성될 때 방향 확정.
+            # 2) USA는 이 조건이 지나치게 늦어질 수 있으므로,
+            #    최근 확정 Major Swing 한 쌍(L→H / H→L)의 방향성과
+            #    현재 완료봉의 돌파/추세가 함께 확인되면 초기 방향을 먼저 잡는다.
+            #
+            #    이 보완은 "시동"에만 사용하며, 이후 방향 전환은
+            #    기존 HH/HL/LH/LL 구조 로직이 계속 담당한다.
             if high_label=="HH" and low_label=="HL":
                 prior_direction="BULLISH"
                 structure_break=True
@@ -7560,6 +7568,57 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 structure_break=True
                 structure_break_new=True
                 structure_trigger="STRUCTURE_BEARISH_START"
+            elif mode=="USA" and len(highs)>=1 and len(lows)>=1:
+                try:
+                    latest_close=float(frame["close"].iloc[-1])
+                    last_high_idx=int(highs[-1][1])
+                    last_low_idx=int(lows[-1][1])
+                    last_high_price=float(highs[-1][3])
+                    last_low_price=float(lows[-1][3])
+
+                    # 최근 확정 pivot 순서가 L→H이고 현재가가 그 상승 swing의
+                    # 중간 이상 + EMA20 상승이면 초기 BULLISH 시동.
+                    if last_low_idx < last_high_idx:
+                        swing_pct=(last_high_price/last_low_price-1.0)*100.0
+                        ema20=frame["close"].ewm(span=20,adjust=False).mean()
+                        ema20_now=float(ema20.iloc[-1])
+                        ema20_prev=float(ema20.iloc[-4]) if len(ema20)>=4 else float(ema20.iloc[0])
+                        ema20_slope=ema20_now/ema20_prev-1.0 if ema20_prev>0 else 0.0
+                        swing_mid=last_low_price + (last_high_price-last_low_price)*0.50
+                        breakout_buffer=max(0.05, min(0.20, abs(swing_pct)*0.10))
+                        if (
+                            swing_pct >= float(min_amp)
+                            and latest_close >= swing_mid
+                            and latest_close >= last_high_price*(1.0 + breakout_buffer/100.0)
+                            and ema20_slope > 0
+                        ):
+                            prior_direction="BULLISH"
+                            structure_break=True
+                            structure_break_new=True
+                            structure_trigger="STRUCTURE_USA_STARTUP_BULLISH"
+
+                    # 최근 확정 pivot 순서가 H→L이고 현재가가 그 하락 swing의
+                    # 중간 이하 + EMA20 하락이면 초기 BEARISH 시동.
+                    elif last_high_idx < last_low_idx:
+                        swing_pct=(last_low_price/last_high_price-1.0)*100.0
+                        ema20=frame["close"].ewm(span=20,adjust=False).mean()
+                        ema20_now=float(ema20.iloc[-1])
+                        ema20_prev=float(ema20.iloc[-4]) if len(ema20)>=4 else float(ema20.iloc[0])
+                        ema20_slope=ema20_now/ema20_prev-1.0 if ema20_prev>0 else 0.0
+                        swing_mid=last_high_price + (last_low_price-last_high_price)*0.50
+                        breakout_buffer=max(0.05, min(0.20, abs(swing_pct)*0.10))
+                        if (
+                            abs(swing_pct) >= float(min_amp)
+                            and latest_close <= swing_mid
+                            and latest_close <= last_low_price*(1.0 - breakout_buffer/100.0)
+                            and ema20_slope < 0
+                        ):
+                            prior_direction="BEARISH"
+                            structure_break=True
+                            structure_break_new=True
+                            structure_trigger="STRUCTURE_USA_STARTUP_BEARISH"
+                except Exception:
+                    pass
 
     # ----------------------------------------------------------
     # 후보 상태를 완료 3분봉 종가로 확정/무효화.
