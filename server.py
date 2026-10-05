@@ -1053,6 +1053,11 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
         kospi200_spot_5m = None
         k200f_spot_5m_diff_pp = None
         k200f_source = None
+        k200f_quote_time = None
+        k200f_quote_date = None
+        k200f_5m_base_ts = None
+        kospi200_spot_ts = None
+        usdk_rw_ts = None
 
         if mode == "KOR":
             try:
@@ -1061,6 +1066,8 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
                     k200f_price = float(k200f.get("price") or 0.0) or None
                     k200f_prev = float(k200f.get("prev") or 0.0) or None
                     k200f_source = f"{k200f.get('session','')}/{k200f.get('market_div','')}"
+                    k200f_quote_time = k200f.get("quote_time")
+                    k200f_quote_date = k200f.get("quote_date")
             except Exception as e:
                 log_to_file(f"⚠️ [SWITCH AUDIT] K200F 조회 실패: {type(e).__name__}: {e}")
 
@@ -1081,12 +1088,15 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
                     base_k200 = float(base_item.get("k200", 0.0) or 0.0)
                     if base_k200 > 0:
                         k200f_5m = (k200f_price / base_k200 - 1.0) * 100.0
+                        k200f_5m_base_ts = base_item.get("kst") or base_item.get("ts")
             except Exception:
                 k200f_5m = None
 
             try:
                 spot_ctx = fetch_yahoo_intraday_window_changes("^KS200", (5,))
                 spot = float(spot_ctx.get("current") or 0.0) if spot_ctx else 0.0
+                if spot_ctx:
+                    kospi200_spot_ts = spot_ctx.get("timestamp")
                 if spot > 0 and k200f_price is not None:
                     k200f_basis_pct = (k200f_price / spot - 1.0) * 100.0
                 if spot_ctx and spot_ctx.get("change_5m_pct") is not None:
@@ -1102,6 +1112,7 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
             fx_ctx = fetch_yahoo_intraday_window_changes("KRW=X", (5,))
             if fx_ctx:
                 px = float(fx_ctx.get("current") or 0.0)
+                usdk_rw_ts = fx_ctx.get("timestamp")
                 usdk_rw = px if px > 0 else None
                 if fx_ctx.get("change_5m_pct") is not None:
                     usdk_rw_5m = float(fx_ctx.get("change_5m_pct"))
@@ -1147,7 +1158,12 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
             k200f_spot_basis_pct=k200f_basis_pct,
             k200f_spot_5m_divergence_pp=k200f_spot_5m_diff_pp,
             k200f_source=k200f_source,
+            k200f_quote_time=k200f_quote_time,
+            k200f_quote_date=k200f_quote_date,
+            k200f_5m_base_ts=k200f_5m_base_ts,
+            kospi200_spot_ts=kospi200_spot_ts,
             usdk_rw=usdk_rw,
+            usdk_rw_ts=usdk_rw_ts,
             usdk_rw_change_5m_pct=usdk_rw_5m,
             divergence_state=divergence_state,
             same_day_switch_count=same_day_switch_count,
