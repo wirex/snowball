@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.05.02
+# Version: 10.05.03
+# 10.05.03: KOR 실제 SWITCH 이후 1/3/5/10/15/30분 성과 수집 강화
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.05.02"
+VERSION = "10.05.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -74,6 +75,13 @@ KOR_REGIME_SNAPSHOT_HISTORY = []
 KOR_REGIME_SNAPSHOT_LAST_TS = 0.0
 KOR_REGIME_SNAPSHOT_INTERVAL_SEC = 60.0
 KOR_REGIME_SNAPSHOT_MAX = 240
+
+# 10.05.03: 실제 KOR SWITCH 이후 사후 성과 관측 상태.
+# 매매/주문에는 전혀 관여하지 않으며, 실제 SWITCH마다
+# 목표 종목의 1/3/5/10/15/30분 수익률과 MAE/MFE를 수집한다.
+KOR_SWITCH_POST_OBSERVATIONS = []
+KOR_SWITCH_POST_OBSERVATION_MAX = 20
+KOR_SWITCH_POST_MILESTONES_MIN = (1, 3, 5, 10, 15, 30)
 
 KOR_DIVERGENCE_HISTORY = []
 KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
@@ -1062,6 +1070,146 @@ def _snapshot_change(current, base):
         return (current / base - 1.0) * 100.0
     except Exception:
         return None
+
+
+def _start_kor_switch_post_observation(old_dir, target_dir, switch_ts=None):
+    """실제 KOR SWITCH 직후 성과를 관측하기 위한 비거래 상태를 생성한다."""
+    try:
+        old_dir = str(old_dir or "").upper().strip()
+        target_dir = str(target_dir or "").upper().strip()
+        if old_dir not in ("BULLISH", "BEARISH") or target_dir not in ("BULLISH", "BEARISH"):
+            return
+        if old_dir == target_dir:
+            return
+
+        now_ts = float(switch_ts or time.time())
+        target_ticker = KOR_LEV if target_dir == "BULLISH" else KOR_INV
+        entry_price = None
+        try:
+            px = fetch_current_price(target_ticker, mode="KOR")
+            entry_price = float(px or 0.0) or None
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [SWITCH POST] 시작가격 조회 실패 {target_ticker}: "
+                f"{type(e).__name__}: {e}"
+            )
+
+        obs = {
+            "market": "KOR",
+            "switch_ts": now_ts,
+            "switch_kst": datetime.fromtimestamp(
+                now_ts, ZoneInfo("Asia/Seoul")
+            ).isoformat(timespec="seconds"),
+            "old_dir": old_dir,
+            "target_dir": target_dir,
+            "target_ticker": target_ticker,
+            "target_price_at_switch": entry_price,
+            "milestones_done": [],
+            "returns": {},
+            "mae_pct": 0.0,
+            "mfe_pct": 0.0,
+            "last_observed_price": entry_price,
+        }
+        KOR_SWITCH_POST_OBSERVATIONS.append(obs)
+        if len(KOR_SWITCH_POST_OBSERVATIONS) > KOR_SWITCH_POST_OBSERVATION_MAX:
+            del KOR_SWITCH_POST_OBSERVATIONS[:-KOR_SWITCH_POST_OBSERVATION_MAX]
+
+        append_backtest_event(
+            "SWITCH_POST_START",
+            market="KOR",
+            switch_kst=obs["switch_kst"],
+            old_dir=old_dir,
+            target_dir=target_dir,
+            target_ticker=target_ticker,
+            target_price_at_switch=entry_price,
+        )
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [SWITCH POST] 시작 기록 실패: {type(e).__name__}: {e}"
+        )
+
+
+def _update_kor_switch_post_observations():
+    """실제 SWITCH 후 1/3/5/10/15/30분 성과를 순차적으로 관측한다.
+
+    관측 전용이며 주문/방향 결정에는 사용하지 않는다.
+    """
+    try:
+        if not KOR_SWITCH_POST_OBSERVATIONS:
+            return
+
+        now_ts = time.time()
+        for obs in list(KOR_SWITCH_POST_OBSERVATIONS):
+            milestones = tuple(obs.get("milestones_done") or ())
+            next_m = next(
+                (
+                    int(m)
+                    for m in KOR_SWITCH_POST_MILESTONES_MIN
+                    if int(m) not in milestones
+                    and now_ts >= float(obs.get("switch_ts", 0.0) or 0.0) + int(m) * 60.0
+                ),
+                None,
+            )
+            if next_m is None:
+                continue
+
+            target_ticker = str(obs.get("target_ticker") or "").strip()
+            try:
+                px = fetch_current_price(target_ticker, mode="KOR")
+                current_price = float(px or 0.0) or None
+            except Exception as e:
+                log_to_file(
+                    f"⚠️ [SWITCH POST] 가격 조회 실패 {target_ticker}: "
+                    f"{type(e).__name__}: {e}"
+                )
+                continue
+
+            entry_price = float(obs.get("target_price_at_switch") or 0.0)
+            if current_price is None or entry_price <= 0:
+                # 시작 가격이 없으면 성과 계산은 하지 않고 다음 루프에서 재시도한다.
+                continue
+
+            ret_pct = (current_price / entry_price - 1.0) * 100.0
+            obs.setdefault("returns", {})[str(next_m)] = ret_pct
+            obs["mae_pct"] = min(
+                float(obs.get("mae_pct", 0.0) or 0.0),
+                ret_pct,
+            )
+            obs["mfe_pct"] = max(
+                float(obs.get("mfe_pct", 0.0) or 0.0),
+                ret_pct,
+            )
+            obs["last_observed_price"] = current_price
+            done = set(int(x) for x in (obs.get("milestones_done") or ()))
+            done.add(next_m)
+            obs["milestones_done"] = sorted(done)
+
+            append_backtest_event(
+                "SWITCH_POST_RESULT",
+                market="KOR",
+                switch_kst=obs.get("switch_kst"),
+                observed_kst=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="seconds"),
+                old_dir=obs.get("old_dir"),
+                target_dir=obs.get("target_dir"),
+                target_ticker=target_ticker,
+                target_price_at_switch=entry_price,
+                milestone_min=next_m,
+                target_price=current_price,
+                target_return_pct=ret_pct,
+                mae_pct=float(obs.get("mae_pct", 0.0) or 0.0),
+                mfe_pct=float(obs.get("mfe_pct", 0.0) or 0.0),
+            )
+
+            log_to_file(
+                f"📊 [SWITCH POST] {obs.get('old_dir')}→{obs.get('target_dir')} "
+                f"{next_m}m | {target_ticker}={current_price:.2f} "
+                f"RET={ret_pct:+.3f}% MAE={float(obs.get('mae_pct', 0.0) or 0.0):+.3f}% "
+                f"MFE={float(obs.get('mfe_pct', 0.0) or 0.0):+.3f}%"
+            )
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [SWITCH POST] 갱신 예외: {type(e).__name__}: {e}"
+        )
 
 
 def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result=None, reason=""):
@@ -17454,6 +17602,10 @@ def data_thread():
                     _collect_kor_regime_snapshot()
                 except Exception as regime_e:
                     log_to_file(f"⚠️ [REGIME SNAPSHOT] 호출 실패: {type(regime_e).__name__}: {regime_e}")
+                try:
+                    _update_kor_switch_post_observations()
+                except Exception as post_e:
+                    log_to_file(f"⚠️ [SWITCH POST] 관측 호출 실패: {type(post_e).__name__}: {post_e}")
 
             # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
             if mode == "KOR":
@@ -17698,6 +17850,21 @@ def data_thread():
                     log_to_file(
                         f"⚠️ [SWITCH AUDIT] {mode} 기록 호출 실패: "
                         f"{type(audit_e).__name__}: {audit_e}"
+                    )
+
+            # 10.05.03: 실제 SWITCH 이후 성과 관측 시작.
+            # 주문/방향 결정에는 사용하지 않는다.
+            if mode == "KOR" and real_flip and new_signal in ("BULLISH", "BEARISH"):
+                try:
+                    _start_kor_switch_post_observation(
+                        prev_signal,
+                        new_signal,
+                        switch_ts=time.time(),
+                    )
+                except Exception as post_start_e:
+                    log_to_file(
+                        f"⚠️ [SWITCH POST] 시작 호출 실패: "
+                        f"{type(post_start_e).__name__}: {post_start_e}"
                     )
 
             # 10.02.05: KOR 역방향 가상 비교 로그.
