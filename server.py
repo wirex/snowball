@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.05.01
+# Version: 10.05.02
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.05.01"
+VERSION = "10.05.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -67,6 +67,13 @@ TRADING_STATUS = {
 }
 LAST_TRADING_STATUS_LOG_TS = 0.0
 TRADING_STATUS_LOG_INTERVAL_SEC = 30.0
+
+# 10.05.02: SWITCH Regime 분석용 장중 시장환경 샘플 버퍼.
+# 60초마다 K200F / KOSPI200 현물 / USDKRW를 저장한다.
+KOR_REGIME_SNAPSHOT_HISTORY = []
+KOR_REGIME_SNAPSHOT_LAST_TS = 0.0
+KOR_REGIME_SNAPSHOT_INTERVAL_SEC = 60.0
+KOR_REGIME_SNAPSHOT_MAX = 240
 
 KOR_DIVERGENCE_HISTORY = []
 KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
@@ -966,6 +973,97 @@ def append_backtest_event(event_type: str, **fields):
         except Exception:
             pass
 
+def _collect_kor_regime_snapshot(force=False):
+    """국장 Regime 분석용 K200F/KOSPI200/USDKRW 60초 샘플을 저장한다.
+
+    관측 전용이며 매매 방향이나 주문에는 영향을 주지 않는다.
+    """
+    global KOR_REGIME_SNAPSHOT_LAST_TS
+    try:
+        now_ts = time.time()
+        if not force and now_ts - KOR_REGIME_SNAPSHOT_LAST_TS < KOR_REGIME_SNAPSHOT_INTERVAL_SEC:
+            return None
+
+        k200f = None
+        try:
+            k200f = fetch_k200_futures_quote()
+        except Exception:
+            k200f = None
+
+        spot_ctx = {}
+        try:
+            spot_ctx = fetch_yahoo_intraday_window_changes("^KS200", ()) or {}
+        except Exception:
+            spot_ctx = {}
+
+        fx_ctx = {}
+        try:
+            fx_ctx = fetch_yahoo_intraday_window_changes("KRW=X", ()) or {}
+        except Exception:
+            fx_ctx = {}
+
+        if not k200f and not spot_ctx and not fx_ctx:
+            return None
+
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        row = {
+            "ts": now_ts,
+            "kst": now_kst.isoformat(timespec="seconds"),
+            "session_date": now_kst.strftime("%Y-%m-%d"),
+            "k200f": float(k200f.get("price") or 0.0) if k200f else None,
+            "k200f_source": (
+                f"{k200f.get('session','')}/{k200f.get('market_div','')}"
+                if k200f else None
+            ),
+            "k200f_quote_time": k200f.get("quote_time") if k200f else None,
+            "k200f_quote_date": k200f.get("quote_date") if k200f else None,
+            "kospi200_spot": float(spot_ctx.get("current") or 0.0) if spot_ctx.get("current") else None,
+            "kospi200_spot_ts": spot_ctx.get("timestamp"),
+            "usdk_rw": float(fx_ctx.get("current") or 0.0) if fx_ctx.get("current") else None,
+            "usdk_rw_ts": fx_ctx.get("timestamp"),
+        }
+        KOR_REGIME_SNAPSHOT_HISTORY.append(row)
+        if len(KOR_REGIME_SNAPSHOT_HISTORY) > KOR_REGIME_SNAPSHOT_MAX:
+            del KOR_REGIME_SNAPSHOT_HISTORY[:-KOR_REGIME_SNAPSHOT_MAX]
+        KOR_REGIME_SNAPSHOT_LAST_TS = now_ts
+        append_backtest_event("REGIME_SNAPSHOT", market="KOR", **row)
+        return row
+    except Exception as e:
+        log_to_file(f"⚠️ [REGIME SNAPSHOT] KOR 기록 실패: {type(e).__name__}: {e}")
+        return None
+
+
+def _find_regime_base_snapshot(minutes=5, now_ts=None):
+    """최근 SNAPSHOT 중 목표 시각에 가장 가까운 과거 샘플을 찾는다."""
+    try:
+        now_ts = float(now_ts or time.time())
+        target = now_ts - float(minutes) * 60.0
+        best = None
+        best_dist = None
+        for row in KOR_REGIME_SNAPSHOT_HISTORY:
+            ts = float(row.get("ts", 0.0) or 0.0)
+            if ts <= 0 or ts > target:
+                continue
+            dist = target - ts
+            if dist <= 120.0 and (best_dist is None or dist < best_dist):
+                best = row
+                best_dist = dist
+        return best
+    except Exception:
+        return None
+
+
+def _snapshot_change(current, base):
+    try:
+        current = float(current)
+        base = float(base)
+        if current <= 0 or base <= 0:
+            return None
+        return (current / base - 1.0) * 100.0
+    except Exception:
+        return None
+
+
 def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result=None, reason=""):
     """SWITCH 순간의 시장환경 원자료를 JSONL로 기록한다.
 
@@ -1072,22 +1170,11 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
                 log_to_file(f"⚠️ [SWITCH AUDIT] K200F 조회 실패: {type(e).__name__}: {e}")
 
             try:
-                now_ts = time.time()
-                target_ts = now_ts - 300.0
-                base_item = None
-                best_dist = None
-                for item in KOR_DIVERGENCE_HISTORY[:-1]:
-                    ts = float(item.get("ts", 0.0) or 0.0)
-                    if ts <= 0 or ts > target_ts:
-                        continue
-                    dist = target_ts - ts
-                    if dist <= 180.0 and (best_dist is None or dist < best_dist):
-                        best_dist = dist
-                        base_item = item
+                base_item = _find_regime_base_snapshot(5)
                 if k200f_price is not None and base_item:
-                    base_k200 = float(base_item.get("k200", 0.0) or 0.0)
+                    base_k200 = float(base_item.get("k200f") or 0.0)
                     if base_k200 > 0:
-                        k200f_5m = (k200f_price / base_k200 - 1.0) * 100.0
+                        k200f_5m = _snapshot_change(k200f_price, base_k200)
                         k200f_5m_base_ts = base_item.get("kst") or base_item.get("ts")
             except Exception:
                 k200f_5m = None
@@ -17359,6 +17446,14 @@ def data_thread():
                         "USA_PREMARKET_ACTIVE",
                         f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | Quant/Supertrend 실행"
                     )
+
+            # 10.05.02: Regime 분석용 시장환경 60초 샘플
+            # K200F/현물/USDKRW의 장중 시계열을 별도로 축적한다.
+            if mode == "KOR":
+                try:
+                    _collect_kor_regime_snapshot()
+                except Exception as regime_e:
+                    log_to_file(f"⚠️ [REGIME SNAPSHOT] 호출 실패: {type(regime_e).__name__}: {regime_e}")
 
             # 국장 개장 직후 K200 선물 ↔ KODEX 실제 가격 방향 괴리 감시
             if mode == "KOR":
