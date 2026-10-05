@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.06
+# Version: 10.06.07
 # 10.06.04: USA 자동매매 시작시각을 정규장 개장 후 기준으로 조정
 # 10.06.07: USA 자동매매 시작시각 22:30 KST로 조정
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
@@ -11,7 +11,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.06"
+VERSION = "10.06.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
