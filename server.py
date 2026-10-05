@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.05.04
+# Version: 10.06.02
+# 10.06.02: USA 구조 데이터 창 확대 + BUY SIGNAL Telegram 복구
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
 # 10.05.03: KOR 실제 SWITCH 이후 1/3/5/10/15/30분 성과 수집 강화
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
@@ -9,7 +10,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.05.04"
+VERSION = "10.06.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -269,7 +270,7 @@ USA_PRICE_BUFFER = {}
 # 9.24.07: KIS 해외주식 현재가의 누적 거래량(tvol)으로 1분 거래량을 복원하기 위한 상태.
 USA_LIVE_QUOTE = {}
 USA_VOLUME_STATE = {}
-MAX_BUFFER_LEN = 60
+MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
 LIVE_CONFIG = {
@@ -4837,12 +4838,19 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # -----------------------------------------------------
         # 최대 버퍼 길이
         # -----------------------------------------------------
-        max_len = int(
+        configured_max_len = int(
             LIVE_CONFIG.get(
                 "MAX_BUFFER_LEN",
-                60,
+                180,
             )
-            or 60
+            or 180
+        )
+        # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
+        # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
+        max_len = (
+            max(180, configured_max_len)
+            if mode == "USA"
+            else configured_max_len
         )
 
         if len(buf) > max_len:
@@ -17858,8 +17866,14 @@ def data_thread():
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
                     )
-                    # 10.01.24: BUY SIGNAL은 내부 로그/시트에만 기록하고 Telegram에서는 제거.
+                    # 10.06.02: 확정 BUY SIGNAL은 내부 로그/시트와 Telegram에 모두 기록한다.
+                    # 실제 체결과는 분리하여 "판단 신호"임을 메시지에 명시한다.
                     log_to_all(COL_DECI, signal_msg)
+                    send_telegram_message(signal_msg)
+                    log_to_file(
+                        f"📨 [BUY SIGNAL] Telegram 전송 완료 | {mode} {new_signal} | "
+                        f"session={signal_session} | target={target_ticker}"
+                    )
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
