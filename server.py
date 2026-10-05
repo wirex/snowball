@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.07
+# Version: 10.06.08
 # 10.06.04: USA 자동매매 시작시각을 정규장 개장 후 기준으로 조정
 # 10.06.07: USA 자동매매 시작시각 22:30 KST로 조정
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
@@ -11,7 +11,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.07"
+VERSION = "10.06.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -414,6 +414,12 @@ LIVE_CONFIG = {
     # 10.06.07: USA 자동매매 시작시각은 KST 22:30.
     # 미국 정규장 분석/신호 계산은 계속 수행하며 실제 자동 BUY/SELL은 22:30 KST부터 허용한다.
     "USA_AUTO_TRADE_START_KST": "2230",
+    # 10.06.08: 급격한 Deep을 Major Swing 3M 확정 전 완료 1분봉으로 조기 감지.
+    "USA_DEEP_REVERSAL_ENABLED": True,
+    "USA_DEEP_REVERSAL_1M_PCT": 0.15,
+    "USA_DEEP_REVERSAL_3M_PCT": 0.25,
+    "USA_DEEP_REVERSAL_LOOKBACK_BARS": 10,
+    "USA_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.05,
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
     # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
     "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
@@ -17532,6 +17538,108 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
         return None,""
 
 
+def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
+    """
+    10.06.08: USA 급격한 Deep(급락/급등)을 Major Swing 3M 확정 전 조기 감지.
+    정상 추세 판단은 기존 Major Swing 3M이 담당하고,
+    아래 3개 조건 중 2개 이상이 완료 1분봉에서 충족될 때만
+    반대 방향의 긴급 신호를 반환한다.
+
+      1) 최근 1분 변화율: ±0.15%
+      2) 최근 3분 변화율: ±0.25%
+      3) 직전 10개 완료봉 고점/저점 돌파: ±0.05% buffer
+
+    forming bar는 사용하지 않는다.
+    반환값: (signal, reason) 또는 (None, "")
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("USA_DEEP_REVERSAL_ENABLED", True)):
+            return None, ""
+
+        direction = str(current_signal or "NEUTRAL").upper().strip()
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            direction = "NEUTRAL"
+
+        raw = drop_forming_bar(df.copy()) if df is not None else None
+        if raw is None or raw.empty or "close" not in raw.columns:
+            return None, ""
+
+        close = pd.to_numeric(raw["close"], errors="coerce").dropna()
+        if len(close) < 11:
+            return None, ""
+
+        latest = float(close.iloc[-1])
+        prev1 = float(close.iloc[-2])
+        prev3 = float(close.iloc[-4])
+        if min(latest, prev1, prev3) <= 0:
+            return None, ""
+
+        move_1m = (latest / prev1 - 1.0) * 100.0
+        move_3m = (latest / prev3 - 1.0) * 100.0
+
+        lookback = max(
+            5,
+            int(LIVE_CONFIG.get("USA_DEEP_REVERSAL_LOOKBACK_BARS", 10) or 10),
+        )
+        prior = close.iloc[-(lookback + 1):-1]
+        if len(prior) < 5:
+            return None, ""
+
+        buffer_pct = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_BREAK_BUFFER_PCT", 0.05) or 0.05
+        ))
+        prior_low = float(prior.min())
+        prior_high = float(prior.max())
+        bullish_break = latest >= prior_high * (1.0 + buffer_pct / 100.0)
+        bearish_break = latest <= prior_low * (1.0 - buffer_pct / 100.0)
+
+        min_1m = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_1M_PCT", 0.15) or 0.15
+        ))
+        min_3m = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_3M_PCT", 0.25) or 0.25
+        ))
+
+        bullish_score = (
+            int(move_1m >= min_1m)
+            + int(move_3m >= min_3m)
+            + int(bullish_break)
+        )
+        bearish_score = (
+            int(move_1m <= -min_1m)
+            + int(move_3m <= -min_3m)
+            + int(bearish_break)
+        )
+
+        signal = None
+        score = 0
+        if bearish_score >= 2 and direction != "BEARISH":
+            signal = "BEARISH"
+            score = bearish_score
+        elif bullish_score >= 2 and direction != "BULLISH":
+            signal = "BULLISH"
+            score = bullish_score
+
+        if signal is None:
+            return None, ""
+
+        break_hit = bearish_break if signal == "BEARISH" else bullish_break
+        reason = (
+            f"🚨 [USA DEEP REVERSAL] {direction} → {signal} | "
+            f"1m={move_1m:+.2f}% / 기준={min_1m:.2f}% | "
+            f"3m={move_3m:+.2f}% / 기준={min_3m:.2f}% | "
+            f"Break={'Y' if break_hit else 'N'} | "
+            f"조건={score}/3 | 완료 1분봉 조기감지"
+        )
+        return signal, reason
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [USA DEEP REVERSAL] 감지 오류: {type(e).__name__}: {e}"
+        )
+        return None, ""
+
+
+
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     log_boot_to_sheet()
@@ -17722,6 +17830,23 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.06.08: USA 급격한 Deep은 Major Swing 3M의 R4 확인을 기다리지 않고
+            # 완료 1분봉 2/3 조건으로 조기 감지한다. 정상 추세 판단은 기존 CORE를 유지한다.
+            if mode == "USA":
+                deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
+                if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
+                    new_signal = deep_signal
+                    quant_result["TREND_DIRECTION"] = deep_signal
+                    quant_result["USA_DEEP_REVERSAL"] = True
+                    quant_result["USA_DEEP_REVERSAL_DIRECTION"] = deep_signal
+                    quant_result["SIGNAL_ENGINE"] = "USA_DEEP_REVERSAL_1M"
+                    quant_result["REASON"] = deep_reason
+                    reason = deep_reason
+                    log_to_file(deep_reason)
+                else:
+                    quant_result["USA_DEEP_REVERSAL"] = False
+
 
             # 10.05.04 KOR SWITCH HARD GATE
             # KOR에서는 Major Swing 3M의 실제 구조 BREAK 확정만 방향 전환으로 인정한다.
@@ -17916,6 +18041,7 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
+                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M')}\n"
                         f"• MAJOR SWING 3M: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
