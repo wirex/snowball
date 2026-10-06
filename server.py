@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.08
+# Version: 10.06.09
 # 10.06.04: USA 자동매매 시작시각을 정규장 개장 후 기준으로 조정
 # 10.06.07: USA 자동매매 시작시각 22:30 KST로 조정
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
@@ -11,7 +11,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.08"
+VERSION = "10.06.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -420,6 +420,14 @@ LIVE_CONFIG = {
     "USA_DEEP_REVERSAL_3M_PCT": 0.25,
     "USA_DEEP_REVERSAL_LOOKBACK_BARS": 10,
     "USA_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.05,
+    # 10.06.09: KOR도 급락/급등 및 개장 후 지속추세를 조기 감지한다.
+    "KOR_DEEP_REVERSAL_ENABLED": True,
+    "KOR_DEEP_REVERSAL_1M_PCT": 0.15,
+    "KOR_DEEP_REVERSAL_3M_PCT": 0.25,
+    "KOR_DEEP_REVERSAL_LOOKBACK_BARS": 10,
+    "KOR_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.00,
+    "KOR_DEEP_REVERSAL_SUSTAINED_5M_PCT": 0.30,
+    "KOR_DEEP_REVERSAL_SUSTAINED_15M_PCT": 0.50,
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
     # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
     "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
@@ -17650,6 +17658,159 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
 
 
 
+
+def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
+    """
+    10.06.09: KOR 급격한 Deep + 개장 후 지속 하락/상승 추세 조기 감지.
+
+    급변:
+      1) 최근 1분 변화율 ±0.15%
+      2) 최근 3분 변화율 ±0.25%
+      3) 직전 10개 완료봉 고점/저점 돌파
+    위 3개 중 2개 이상이면 긴급 방향신호.
+
+    초기 NEUTRAL:
+      - 최근 5분/15분 수익률
+      - EMA20 기울기
+    가 동시에 같은 방향이면 Major Swing 구조가 완성되기 전에도
+    초기 방향을 잡는다.
+
+    forming bar는 사용하지 않는다.
+    반환값: (signal, reason) 또는 (None, "")
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_ENABLED", True)):
+            return None, ""
+
+        direction = str(current_signal or "NEUTRAL").upper().strip()
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            direction = "NEUTRAL"
+
+        raw = drop_forming_bar(df.copy()) if df is not None else None
+        if raw is None or len(raw) < 6:
+            return None, ""
+
+        c_col = next((x for x in ("stck_prpr", "close") if x in raw.columns), None)
+        h_col = next((x for x in ("stck_hgpr", "high") if x in raw.columns), None)
+        l_col = next((x for x in ("stck_lwpr", "low") if x in raw.columns), None)
+        if c_col is None:
+            return None, ""
+
+        work = pd.DataFrame({
+            "close": pd.to_numeric(raw[c_col], errors="coerce"),
+            "high": pd.to_numeric(raw[h_col], errors="coerce") if h_col else pd.to_numeric(raw[c_col], errors="coerce"),
+            "low": pd.to_numeric(raw[l_col], errors="coerce") if l_col else pd.to_numeric(raw[c_col], errors="coerce"),
+        }).dropna(subset=["close"])
+
+        if len(work) < 6:
+            return None, ""
+
+        latest = float(work["close"].iloc[-1])
+        prev1 = float(work["close"].iloc[-2])
+        prev3 = float(work["close"].iloc[-4])
+        if min(latest, prev1, prev3) <= 0:
+            return None, ""
+
+        move_1m = (latest / prev1 - 1.0) * 100.0
+        move_3m = (latest / prev3 - 1.0) * 100.0
+
+        five_pct = None
+        fifteen_pct = None
+        if len(work) >= 7:
+            base5 = float(work["close"].iloc[-6])
+            if base5 > 0:
+                five_pct = (latest / base5 - 1.0) * 100.0
+        if len(work) >= 17:
+            base15 = float(work["close"].iloc[-16])
+            if base15 > 0:
+                fifteen_pct = (latest / base15 - 1.0) * 100.0
+
+        ema_slope = None
+        if len(work) >= 23:
+            lb = max(1, int(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_EMA_SLOPE_LOOKBACK", 3) or 3))
+            ema20 = work["close"].ewm(span=20, adjust=False).mean()
+            now_ema = float(ema20.iloc[-1])
+            prev_ema = float(ema20.iloc[-1 - lb])
+            if prev_ema > 0:
+                ema_slope = (now_ema / prev_ema - 1.0) * 100.0
+
+        lookback = max(
+            5,
+            int(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_LOOKBACK_BARS", 10) or 10),
+        )
+        prior = work.iloc[-(lookback + 1):-1]
+        if len(prior) < 5:
+            return None, ""
+
+        buffer_pct = abs(float(
+            LIVE_CONFIG.get("KOR_DEEP_REVERSAL_BREAK_BUFFER_PCT", 0.0) or 0.0
+        ))
+        prior_high = float(prior["high"].max())
+        prior_low = float(prior["low"].min())
+        bullish_break = latest >= prior_high * (1.0 + buffer_pct / 100.0)
+        bearish_break = latest <= prior_low * (1.0 - buffer_pct / 100.0)
+
+        min_1m = abs(float(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_1M_PCT", 0.15) or 0.15))
+        min_3m = abs(float(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_3M_PCT", 0.25) or 0.25))
+        bear_score = int(move_1m <= -min_1m) + int(move_3m <= -min_3m) + int(bearish_break)
+        bull_score = int(move_1m >= min_1m) + int(move_3m >= min_3m) + int(bullish_break)
+
+        signal = None
+        score = 0
+        source = ""
+        if bear_score >= 2 and direction != "BEARISH":
+            signal = "BEARISH"
+            score = bear_score
+            source = "KOR_DEEP_REVERSAL_1M3M"
+        elif bull_score >= 2 and direction != "BULLISH":
+            signal = "BULLISH"
+            score = bull_score
+            source = "KOR_DEEP_REVERSAL_1M3M"
+
+        # 급변이 아니어도 개장 후 명확한 지속추세가 있으면 NEUTRAL을 끝낸다.
+        if signal is None and direction == "NEUTRAL":
+            sustained5 = abs(float(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_SUSTAINED_5M_PCT", 0.30) or 0.30))
+            sustained15 = abs(float(LIVE_CONFIG.get("KOR_DEEP_REVERSAL_SUSTAINED_15M_PCT", 0.50) or 0.50))
+            if (
+                five_pct is not None
+                and fifteen_pct is not None
+                and ema_slope is not None
+                and five_pct <= -sustained5
+                and fifteen_pct <= -sustained15
+                and ema_slope < 0
+            ):
+                signal = "BEARISH"
+                score = 3
+                source = "KOR_DEEP_REVERSAL_SUSTAINED"
+            elif (
+                five_pct is not None
+                and fifteen_pct is not None
+                and ema_slope is not None
+                and five_pct >= sustained5
+                and fifteen_pct >= sustained15
+                and ema_slope > 0
+            ):
+                signal = "BULLISH"
+                score = 3
+                source = "KOR_DEEP_REVERSAL_SUSTAINED"
+
+        if signal is None:
+            return None, ""
+
+        reason = (
+            f"🚨 [KOR DEEP REVERSAL] {direction} → {signal} | "
+            f"1m={move_1m:+.2f}% / 3m={move_3m:+.2f}% | "
+            f"5m={(f'{five_pct:+.2f}%' if five_pct is not None else 'NA')} / "
+            f"15m={(f'{fifteen_pct:+.2f}%' if fifteen_pct is not None else 'NA')} | "
+            f"EMA20 slope={(f'{ema_slope:+.3f}%' if ema_slope is not None else 'NA')} | "
+            f"조건={score}/3 | source={source} | 완료 1분봉"
+        )
+        return signal, reason
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR DEEP REVERSAL] 감지 오류: {type(e).__name__}: {e}")
+        return None, ""
+
+
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
     log_boot_to_sheet()
@@ -17851,11 +18012,32 @@ def data_thread():
                     quant_result["USA_DEEP_REVERSAL"] = True
                     quant_result["USA_DEEP_REVERSAL_DIRECTION"] = deep_signal
                     quant_result["SIGNAL_ENGINE"] = "USA_DEEP_REVERSAL_1M"
+                    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                    quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_DEEP_REVERSAL_1M"
                     quant_result["REASON"] = deep_reason
                     reason = deep_reason
                     log_to_file(deep_reason)
                 else:
                     quant_result["USA_DEEP_REVERSAL"] = False
+
+            # 10.06.09: KOR도 같은 보완 경로를 사용한다.
+            # KOR의 일반 SWITCH HARD GATE를 우회하는 것이 아니라,
+            # DEEP REVERSAL이 실제 확정된 경우에만 구조확정과 동등하게 취급한다.
+            if mode == "KOR":
+                deep_signal, deep_reason = _detect_kor_deep_reversal(df_lev, new_signal)
+                if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
+                    new_signal = deep_signal
+                    quant_result["TREND_DIRECTION"] = deep_signal
+                    quant_result["KOR_DEEP_REVERSAL"] = True
+                    quant_result["KOR_DEEP_REVERSAL_DIRECTION"] = deep_signal
+                    quant_result["SIGNAL_ENGINE"] = "KOR_DEEP_REVERSAL"
+                    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                    quant_result["MAJOR_SWING_3M_TRIGGER"] = "KOR_DEEP_REVERSAL"
+                    quant_result["REASON"] = deep_reason
+                    reason = deep_reason
+                    log_to_file(deep_reason)
+                else:
+                    quant_result["KOR_DEEP_REVERSAL"] = False
 
 
             # 10.05.04 KOR SWITCH HARD GATE
