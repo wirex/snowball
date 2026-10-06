@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.11
+# Version: 10.06.12
+# 10.06.12: MARKET STRUCTURE 로그를 고점/저점 이모지 형식으로 가독성 개선 (매매 로직 변경 없음)
 # 10.06.11: MARKET STRUCTURE NEUTRAL 사유를 구조 데이터 부족/미확정으로 구분 표시
 # 10.06.10: USA PREMARKET에서도 QUANT 방향판단을 수행하고 자동매매만 REGULAR에서 허용
 # 10.06.04: USA 자동매매 시작시각을 정규장 개장 후 기준으로 조정
@@ -13,7 +14,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.11"
+VERSION = "10.06.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7723,6 +7724,13 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     elif pending_direction=="BEARISH":
         structure_state += " | BEARISH_CANDIDATE"
 
+    # 10.06.12: 로그 전용 표시. 내부 상태값(structure_state)은 기존 형식을 유지한다.
+    structure_display=f"🔺 고점={high_label or '-'} | 🔻 저점={low_label or '-'}"
+    if pending_direction=="BULLISH":
+        structure_display += " | 🟢 상승후보"
+    elif pending_direction=="BEARISH":
+        structure_display += " | 🔴 하락후보"
+
     # 신규 pivot인데 별도 구조전환이 없으면 pivot 자체를 유지 신호로 기록.
     if pivot_is_new and structure_trigger=="NONE":
         if high_label=="HH" and low_label=="HL":
@@ -7756,7 +7764,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
     if pivot_is_new or structure_break_new or candidate_active:
         reason=(
-            f"🔄 [MARKET STRUCTURE 3M] {structure_state} → {direction} | "
+            f"🔄 [MARKET STRUCTURE 3M] {structure_display} → {direction} | "
             f"{pivot_label}={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
             f"Trigger={structure_trigger} | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
@@ -7790,7 +7798,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             neutral_reason = "DIRECTION_CONFIRMED"
 
         reason=(
-            f"🧭 [MARKET STRUCTURE 3M] {structure_state} → {direction} 유지 | "
+            f"🧭 [MARKET STRUCTURE 3M] {structure_display} → {direction} 유지 | "
             f"{neutral_reason} | "
             f"최근 {pivot_label}={pivot_time} {pivot_price:.2f} | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
