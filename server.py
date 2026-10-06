@@ -283,8 +283,6 @@ LIVE_CONFIG = {
     "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
     "SOFT_STOP_PERCENT_USA": 0.50,      # 미장 소프트스탑 (%)
     "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
-    "TREND_EXIT_ENABLED": True,          # ST 반전 시 별도 추세 청산
-    "TREND_EXIT_CONFIRM_COUNT": 2,       # 완료봉/감시주기 2회 확인
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
@@ -321,9 +319,7 @@ LIVE_CONFIG = {
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
     "RESOLVED_ENGINE": "MAJOR_SWING_3M",
-    "USA_SUPER_TREND_PERIOD": 8,
-    "USA_SUPER_TREND_MULTIPLIER": 3.5,
-    # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 Supertrend/보조필터를 사용하지 않는다.
+    # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
     "MAJOR_SWING_3M_ENABLED": True,
@@ -398,7 +394,7 @@ LIVE_CONFIG = {
         "USA": {"candidate": None, "extreme_price": None, "candidate_bar": None, "watch_bars": 0, "last_bar_key": None},
     },
     # 9.29.22: KOR 하락보호 해제 / 상승복귀 강도 기준
-    # 10.03.06: KOR 강한 Supertrend 전환은 3개 강도조건을 모두 만족할 때만 1봉 즉시 확정.
+    # 10.03.06: KOR 강한 레거시 추세엔진 전환은 3개 강도조건을 모두 만족할 때만 1봉 즉시 확정.
     # 어느 하나라도 부족하면 기존처럼 서로 다른 완료봉 2회 확인으로 전환한다.
     # 일반 전환은 기존대로 서로 다른 완료봉 2회 확인을 유지한다.
     "KOR_STRONG_FLIP_ENABLED": True,
@@ -406,9 +402,6 @@ LIVE_CONFIG = {
     "KOR_STRONG_FLIP_MIN_3M_PCT": 0.35,
     "KOR_STRONG_FLIP_MIN_ST_GAP_PCT": 0.20,
     "KOR_STRONG_FLIP_MIN_SCORE": 3,
-    "SUPER_TREND_MULT_HIGH": 3.0,       # ATR 높을 때
-    "SUPER_TREND_MULT_LOW": 2.5,        # ATR 낮을 때
-    "SUPER_TREND_ATR_LOOKBACK": 20,
     "SIGNAL_CONFIRM_COUNT": 2,         # 정규장 기본: 서로 다른 1분 완료봉 2회 확인
     # USA 프리마켓은 정규장보다 보수적으로 확인한다.
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
@@ -445,9 +438,9 @@ LIVE_CONFIG = {
     "USA_VOLUME_REGULAR_STRONG_RVOL": 1.50,
     "USA_VOLUME_LOOKBACK_BARS": 20,
     "EARLY_REVERSAL_MIN_MOVE_PCT": 0.30,  # 초기 반등/반락 최소 폭 (%)
-    # ★ 조기 하락전환: Supertrend가 아직 BULLISH여도 단기 고점 이탈을 감지
+    # ★ 조기 하락전환: 레거시 추세엔진가 아직 BULLISH여도 단기 고점 이탈을 감지
     # 9.30.1: 5분봉 EARLY BEARISH 보조엔진 제거.
-    # 방향 전환은 완료 1분봉 Supertrend + 세션별 확인봉으로 판단한다.
+    # 방향 전환은 완료 1분봉 레거시 추세엔진 + 세션별 확인봉으로 판단한다.
     # KAIROS식 AUTO 지지/저항 보조
     # ★ KOR CLEAR 전환 필터: 약한 4봉 반전을 줄이기 위해 KAMA 이격을 0.18%로 상향
     # STRONG(3봉)은 기존 조건을 그대로 유지한다.
@@ -458,7 +451,7 @@ LIVE_CONFIG = {
     "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
     # ==============================================================
     # AI / Gemini 표시 상태
-    # 장중 매매 결정은 Quant/Supertrend가 담당하고,
+    # 장중 매매 결정은 MAJOR_SWING_3M Quant가 담당하고,
     # Gemini는 장전·수동·사후복기 경로에서만 사용한다.
     # ==============================================================
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
@@ -487,7 +480,7 @@ LIVE_CONFIG = {
     "GEMINI_KOR_DAILY_QUOTA_DATE_PT": "",
     "GEMINI_KOR_QUOTA_BLOCKED": False,
     # 9.26.1: KOR 실시간 매매 시점 2단계 확인.
-    # EARLY = Quant/Supertrend 방향 전환 감지. 아직 매수/전환하지 않는다.
+    # EARLY = MAJOR_SWING_3M Quant 방향 전환 감지. 아직 매수/전환하지 않는다.
     # CONFIRMED = K200 선물 + 반도체 TOP10 + Vertex가 같은 방향으로
     # 서로 다른 완료봉에서 연속 확인될 때만 실제 매수 판단 구간으로 알린다.
     "KOR_TIMING_ENABLED": True,
@@ -579,7 +572,7 @@ def _usa_premarket_mode_active():
 
 
 def get_effective_signal_confirm_count(mode=None):
-    """KOR/USA 공통 Supertrend 완료봉 확인횟수."""
+    """KOR/USA 공통 레거시 추세엔진 완료봉 확인횟수."""
     return 2
 
 
@@ -840,12 +833,12 @@ def is_session_open_quiet(mode=None) -> bool:
     if minutes <= 0:
         return False
     # KOR: 시초 시간 가드를 사용하지 않는다.
-    #       KOR Supertrend는 시간 가드 없이 완료봉 확인만 사용한다.
+    #       KOR 레거시 추세엔진는 시간 가드 없이 완료봉 확인만 사용한다.
     if mode == "KOR":
         return False
     # USA도 장초반 관망을 사용하지 않는다.
     # 프리마켓에서 이미 자동매매가 가능하므로 정규장 09:30 ET 전환 시에도
-    # 동일한 Quant/Supertrend 실행 흐름을 그대로 이어간다.
+    # 동일한 MAJOR_SWING_3M Quant 실행 흐름을 그대로 이어간다.
     if mode == "USA":
         return False
     return False
@@ -963,13 +956,6 @@ def _should_print_terminal_log(msg):
     """
     text = str(msg or "")
     if not text:
-        return False
-
-    # Supertrend는 매 루프 파일에 기록되므로, 화면에는 실제 상태 변화만 표시한다.
-    if "[SUPERTREND]" in text:
-        m = re.search(r"이전=\s*([A-Z_]+)→\s*([A-Z_]+)", text)
-        if m:
-            return m.group(1) != m.group(2)
         return False
 
     return (
@@ -2602,7 +2588,7 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
 
-    # USA Supertrend 후보도 새 세션에서 초기화
+    # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
@@ -3147,15 +3133,7 @@ def sync_sheet_settings():
                 LIVE_CONFIG["SIGNAL_CONFIRM_COUNT"] = val
                 updated_keys.append(f"SignalConfirm={val}")
 
-        if "SUPER_TREND_MULT_HIGH" in row:
-            val = abs(parse_num(row["SUPER_TREND_MULT_HIGH"], 3.0))
-            if LIVE_CONFIG.get("SUPER_TREND_MULT_HIGH") != val:
-                LIVE_CONFIG["SUPER_TREND_MULT_HIGH"] = val
                 updated_keys.append(f"STMultHigh={val}")
-        if "SUPER_TREND_MULT_LOW" in row:
-            val = abs(parse_num(row["SUPER_TREND_MULT_LOW"], 2.5))
-            if LIVE_CONFIG.get("SUPER_TREND_MULT_LOW") != val:
-                LIVE_CONFIG["SUPER_TREND_MULT_LOW"] = val
                 updated_keys.append(f"STMultLow={val}")
 
         if updated_keys:
@@ -4369,7 +4347,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
         LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{today}"
 
-        # KOR/USA Supertrend 후보를 같은 세션에서 복원한다.
+        # KOR/USA 레거시 추세엔진 후보를 같은 세션에서 복원한다.
         # 구버전 파일은 USA 전용 키만 갖고 있다.
         candidate = saved.get("_ST_CANDIDATE")
         candidate_bar = saved.get("_ST_CANDIDATE_BAR")
@@ -4734,7 +4712,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
             # 세션(DAY/PRE/REG/AFTER) 전환만으로 가격 버퍼를 초기화하지 않는다.
             # 같은 미국 거래일 안에서는 DAY → PRE → REG → AFTER가 하나의 연속
-            # 추세 데이터로 이어져야 하며, 세션 전환 때문에 Supertrend bars가
+            # 추세 데이터로 이어져야 하며, 세션 전환 때문에 레거시 추세엔진 bars가
             # 2개로 줄어 BULLISH/BEARISH가 NEUTRAL로 바뀌는 문제를 막는다.
             # 실제 거래일이 바뀌었을 때만 기존 가격 버퍼를 초기화한다.
             if last_date != current_date:
@@ -5506,146 +5484,6 @@ def detect_auto_support_resistance(df: pd.DataFrame, price_col: str = None) -> d
         return result
 
 
-def _true_range_atr(df: pd.DataFrame, period: int = 10):
-    close_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
-    if not close_col:
-        return None
-    c = pd.to_numeric(df[close_col], errors="coerce")
-    high_col = next((x for x in ["stck_hgpr", "high"] if x in df.columns), None)
-    low_col = next((x for x in ["stck_lwpr", "low"] if x in df.columns), None)
-    h = pd.to_numeric(df[high_col], errors="coerce") if high_col else c
-    l = pd.to_numeric(df[low_col], errors="coerce") if low_col else c
-    aligned = pd.concat([c, h, l], axis=1).dropna()
-    aligned.columns = ["c", "h", "l"]
-    if len(aligned) < period + 2:
-        return None
-    prev_c = aligned["c"].shift(1)
-    tr = pd.concat([
-        (aligned["h"] - aligned["l"]).abs(),
-        (aligned["h"] - prev_c).abs(),
-        (aligned["l"] - prev_c).abs(),
-    ], axis=1).max(axis=1)
-    return tr.ewm(alpha=1.0 / period, min_periods=period, adjust=False).mean()
-
-
-def resolve_supertrend_multiplier(df: pd.DataFrame, period: int = 10) -> tuple:
-    """ATR/평균ATR. 1.10 이상=3.0, 0.90 이하=2.5, 중간은 직전 배수 유지."""
-    high = float(LIVE_CONFIG.get("SUPER_TREND_MULT_HIGH", 3.0) or 3.0)
-    low = float(LIVE_CONFIG.get("SUPER_TREND_MULT_LOW", 2.5) or 2.5)
-    lookback = max(10, int(LIVE_CONFIG.get("SUPER_TREND_ATR_LOOKBACK", 20) or 20))
-    prev = float(LIVE_CONFIG.get("SUPER_TREND_MULT_NOW", high) or high)
-    atr = _true_range_atr(df, period)
-    if atr is None or len(atr.dropna()) < lookback:
-        LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = prev
-        LIVE_CONFIG["SUPER_TREND_ATR_RATIO"] = 0.0
-        return prev, 0.0
-    atr_now = float(atr.iloc[-1])
-    atr_avg = float(atr.dropna().iloc[-lookback:].mean())
-    ratio = (atr_now / atr_avg) if atr_avg > 0 else 1.0
-    if ratio >= 1.10:
-        chosen = high
-    elif ratio <= 0.90:
-        chosen = low
-    else:
-        chosen = prev
-    LIVE_CONFIG["SUPER_TREND_MULT_NOW"] = chosen
-    LIVE_CONFIG["SUPER_TREND_ATR_RATIO"] = ratio
-    return chosen, ratio
-
-
-def calculate_supertrend(df: pd.DataFrame, period: int = 10, multiplier: float = 3.0, initial_trend: int | None = None):
-    """
-    OHLC Supertrend
-    True Range = max(H-L, |H-prevC|, |L-prevC|)
-    hl2 = (H+L)/2
-    반환: (supertrend_series, trend_series)
-      trend: 1 = BULLISH, -1 = BEARISH
-    """
-    close_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
-    if not close_col:
-        return None, None
-
-    c = pd.to_numeric(df[close_col], errors="coerce")
-    high_col = next((x for x in ["stck_hgpr", "high"] if x in df.columns), None)
-    low_col = next((x for x in ["stck_lwpr", "low"] if x in df.columns), None)
-    h = pd.to_numeric(df[high_col], errors="coerce") if high_col else c
-    l = pd.to_numeric(df[low_col], errors="coerce") if low_col else c
-
-    aligned = pd.concat([c, h, l], axis=1)
-    aligned.columns = ["c", "h", "l"]
-    aligned = aligned.dropna()
-    n = len(aligned)
-    if n < period + 2:
-        return None, None
-
-    c = aligned["c"]
-    h = aligned["h"]
-    l = aligned["l"]
-    prev_c = c.shift(1)
-
-    tr = pd.concat([
-        (h - l).abs(),
-        (h - prev_c).abs(),
-        (l - prev_c).abs(),
-    ], axis=1).max(axis=1)
-    atr = tr.ewm(alpha=1.0 / period, min_periods=period, adjust=False).mean()
-
-    hl2 = (h + l) / 2.0
-    basic_ub = hl2 + multiplier * atr
-    basic_lb = hl2 - multiplier * atr
-
-    final_ub = basic_ub.copy()
-    final_lb = basic_lb.copy()
-    st = pd.Series(index=c.index, dtype=float)
-    trend = pd.Series(index=c.index, dtype=float)
-
-    start = period
-    while start < n and (pd.isna(atr.iloc[start]) or pd.isna(basic_ub.iloc[start])):
-        start += 1
-    if start >= n:
-        return None, None
-
-    # 9.24.05: 첫 계산봉의 close/hl2 하나만으로 방향을 초기화하지 않는다.
-    # 호출부가 이미 확정된 방향을 전달하면 그 방향을 초기 시드로 사용한다.
-    # NEUTRAL일 때만 기존 close/hl2 기준으로 초기 방향을 결정한다.
-    if initial_trend in (1, -1):
-        trend.iloc[start] = int(initial_trend)
-    else:
-        trend.iloc[start] = 1 if c.iloc[start] >= hl2.iloc[start] else -1
-    st.iloc[start] = basic_lb.iloc[start] if trend.iloc[start] == 1 else basic_ub.iloc[start]
-    final_ub.iloc[start] = basic_ub.iloc[start]
-    final_lb.iloc[start] = basic_lb.iloc[start]
-
-    for i in range(start + 1, n):
-        if basic_ub.iloc[i] < final_ub.iloc[i - 1] or c.iloc[i - 1] > final_ub.iloc[i - 1]:
-            final_ub.iloc[i] = basic_ub.iloc[i]
-        else:
-            final_ub.iloc[i] = final_ub.iloc[i - 1]
-
-        if basic_lb.iloc[i] > final_lb.iloc[i - 1] or c.iloc[i - 1] < final_lb.iloc[i - 1]:
-            final_lb.iloc[i] = basic_lb.iloc[i]
-        else:
-            final_lb.iloc[i] = final_lb.iloc[i - 1]
-
-        if trend.iloc[i - 1] == 1:
-            if c.iloc[i] < final_lb.iloc[i]:
-                trend.iloc[i] = -1
-                st.iloc[i] = final_ub.iloc[i]
-            else:
-                trend.iloc[i] = 1
-                st.iloc[i] = final_lb.iloc[i]
-        else:
-            if c.iloc[i] > final_ub.iloc[i]:
-                trend.iloc[i] = 1
-                st.iloc[i] = final_lb.iloc[i]
-            else:
-                trend.iloc[i] = -1
-                st.iloc[i] = final_ub.iloc[i]
-
-    return st, trend
-
-
-
 def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
     """
     10.03.11 PRICE PATTERN CORE.
@@ -5663,7 +5501,7 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
 
     1분 급변은 조기 후보/문맥 데이터로만 기록하고 단독 전환에는 사용하지 않는다.
     모든 방향 계산은 완료된 봉만 사용한다.
-    Supertrend / RSI / 구조 / 거래량 등 보조 방향필터는 사용하지 않는다.
+    레거시 추세엔진 / RSI / 구조 / 거래량 등 보조 방향필터는 사용하지 않는다.
     """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
@@ -6042,16 +5880,8 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
         "PRICE_PATTERN_EXTREME_PRICE":state.get("extreme_price"),
         "PRICE_PATTERN_WATCH_BARS":int(state.get("watch_bars",0) or 0),
         "ENGINE":"PRICE_PATTERN",
-        "SUPER_TREND_DIR":0,
-        "SUPER_TREND_VALUE":None,
         "REASON":reason,
     }
-
-
-def calculate_usa_supertrend_signal(df: pd.DataFrame) -> dict:
-    LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
-    return _calculate_simple_supertrend_signal(df, "USA")
 
 
 def _calculate_kor_market_structure(df):
@@ -6226,7 +6056,7 @@ def _calculate_kor_sideways_filter(df, st_line=None):
     """
     9.26.10: KOR 횡보/휩소 보조필터.
     USA의 동일한 계산법을 사용하되 KOR 전용 설정값을 사용한다.
-    추세가 없는 좁은 박스에서는 Supertrend 방향 전환을 잠시 보류한다.
+    추세가 없는 좁은 박스에서는 레거시 추세엔진 방향 전환을 잠시 보류한다.
     """
     try:
         if not bool(LIVE_CONFIG.get("KOR_SIDEWAYS_FILTER_ENABLED", True)):
@@ -6312,641 +6142,6 @@ def _rsi_wilder(series: pd.Series, period: int = 2) -> pd.Series:
     rsi = rsi.where(avg_loss != 0.0, 100.0)
     rsi = rsi.where(~((avg_gain == 0.0) & (avg_loss == 0.0)), 50.0)
     return rsi
-
-
-def _calculate_kor_legacy_supertrend_signal(df: pd.DataFrame) -> dict:
-    # 이 함수는 KOR 전용이므로 legacy 코드가 참조하는 시장 모드를 명시한다.
-    market_mode = "KOR"
-    # 아래부터는 KOR Supertrend 전용 처리
-    if df is None or len(df) < 2:
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
-        return {"MARKET_STATE": "SUPERTREND", "TREND_DIRECTION": "NEUTRAL", "REASON": "⚠️ 데이터 부족"}
-
-    df = drop_forming_bar(df)
-
-    price_col = next((c for c in ["stck_prpr", "close"] if c in df.columns), None)
-    if not price_col:
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
-        return {"MARKET_STATE": "SUPERTREND", "TREND_DIRECTION": "NEUTRAL", "REASON": "⚠️ 종가 컬럼 없음"}
-
-    closes = pd.to_numeric(df[price_col], errors="coerce").dropna()
-    period = int(LIVE_CONFIG.get("SUPER_TREND_PERIOD", 10))
-    multiplier, atr_ratio = resolve_supertrend_multiplier(df, period=period)
-
-    if len(closes) < period + 2:
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
-        return {
-            "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"),
-            "REASON": f"⚠️ Supertrend 데이터 부족 (필요: {period + 2}봉, 현재: {len(closes)}봉)",
-        }
-
-    # KOR은 시초 시간 가드 없이 기존 저장 방향을 기준으로 Supertrend 확인을 시작한다.
-    now = datetime.now(ZoneInfo("Asia/Seoul"))
-    prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-    if prev_signal not in ["BULLISH", "BEARISH", "NEUTRAL"]:
-        prev_signal = "NEUTRAL"
-
-    st_line, trend = calculate_supertrend(df, period=period, multiplier=multiplier)
-    if st_line is None or trend is None:
-        return {
-            "MARKET_STATE": "SUPERTREND",
-            "TREND_DIRECTION": prev_signal,
-            "REASON": "⚠️ Supertrend 계산 실패",
-        }
-
-    c_now = float(closes.iloc[-1])
-    c_prev = float(closes.iloc[-2])
-    change_1m = ((c_now - c_prev) / c_prev) * 100.0 if c_prev != 0 else 0.0
-
-    curr_trend = int(trend.iloc[-1]) if pd.notna(trend.iloc[-1]) else 0
-    prev_trend = int(trend.iloc[-2]) if len(trend) >= 2 and pd.notna(trend.iloc[-2]) else curr_trend
-    st_val = float(st_line.iloc[-1]) if pd.notna(st_line.iloc[-1]) else c_now
-    st_gap = c_now - st_val
-
-    # ★ KOR RSI2: Supertrend 방향은 유지하고, 진입 타이밍/과열 여부를 보조한다.
-    kor_rsi2 = _rsi_wilder(closes.reset_index(drop=True), int(LIVE_CONFIG.get("KOR_RSI2_LENGTH", 2) or 2))
-    kor_rsi_now = float(kor_rsi2.iloc[-1]) if len(kor_rsi2) and pd.notna(kor_rsi2.iloc[-1]) else np.nan
-    kor_rsi_prev = float(kor_rsi2.iloc[-2]) if len(kor_rsi2) >= 2 and pd.notna(kor_rsi2.iloc[-2]) else np.nan
-    kor_rsi_support = "NONE"
-    if bool(LIVE_CONFIG.get("KOR_RSI2_FILTER_ENABLED", True)) and np.isfinite(kor_rsi_now) and np.isfinite(kor_rsi_prev):
-        kor_os = float(LIVE_CONFIG.get("KOR_RSI2_OVERSOLD", 10.0) or 10.0)
-        kor_ob = float(LIVE_CONFIG.get("KOR_RSI2_OVERBOUGHT", 90.0) or 90.0)
-        if curr_trend == 1 and kor_rsi_now <= kor_os and kor_rsi_now > kor_rsi_prev:
-            kor_rsi_support = "BULLISH_OVERSOLD"
-        elif curr_trend == -1 and kor_rsi_now >= kor_ob and kor_rsi_now < kor_rsi_prev:
-            kor_rsi_support = "BEARISH_OVERBOUGHT"
-        elif curr_trend == 1 and kor_rsi_now >= kor_ob:
-            kor_rsi_support = "BULLISH_OVERBOUGHT"
-        elif curr_trend == -1 and kor_rsi_now <= kor_os:
-            kor_rsi_support = "BEARISH_OVERSOLD"
-
-    LIVE_CONFIG["RSI2_VALUE_KOR"] = kor_rsi_now if np.isfinite(kor_rsi_now) else None
-    LIVE_CONFIG["RSI2_PREV_KOR"] = kor_rsi_prev if np.isfinite(kor_rsi_prev) else None
-
-    # ★ EARLY BEARISH: Supertrend가 아직 BULLISH여도 단기 하락이 명확하면
-    # 먼저 BEARISH 후보로 잡는다. 최종 확정은 2개의 완성봉 확인을 거친다.
-    early_bearish = False
-    early_bearish_reason = ""
-    if (
-        bool(LIVE_CONFIG.get("EARLY_BEARISH_ENABLED", True))
-        and market_mode == "KOR"
-        and prev_signal == "BULLISH"
-        and curr_trend == 1
-        and len(closes) >= 6
-    ):
-        drop_1m_th = abs(float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_1M", 0.18) or 0.18))
-        drop_5m_th = abs(float(LIVE_CONFIG.get("EARLY_BEARISH_DROP_5M", 0.30) or 0.30))
-        peak_lb = max(3, int(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_LOOKBACK", 10) or 10))
-        peak_drop_th = abs(float(LIVE_CONFIG.get("EARLY_BEARISH_PEAK_DROP", 0.35) or 0.35))
-
-        c5 = float(closes.iloc[-6])
-        change_5m = ((c_now - c5) / c5) * 100.0 if c5 != 0 else 0.0
-        if "stck_hgpr" in df.columns:
-            highs = pd.to_numeric(df["stck_hgpr"], errors="coerce").dropna()
-        elif "high" in df.columns:
-            highs = pd.to_numeric(df["high"], errors="coerce").dropna()
-        else:
-            highs = closes
-        recent_peak = float(highs.tail(min(len(highs), peak_lb)).max()) if len(highs) else c_now
-        peak_drop = ((c_now - recent_peak) / recent_peak) * 100.0 if recent_peak != 0 else 0.0
-
-        ma5_now = float(closes.tail(5).mean())
-        ma5_prev = float(closes.iloc[-6:-1].mean())
-        ma5_down = ma5_now < ma5_prev
-        below_ma5 = c_now < ma5_now
-
-        cond_fast = change_1m <= -drop_1m_th and change_5m <= -drop_5m_th
-        cond_peak = peak_drop <= -peak_drop_th and ma5_down
-        cond_ma = (
-            bool(LIVE_CONFIG.get("EARLY_BEARISH_MA_CONFIRM", True))
-            and change_1m <= -drop_1m_th
-            and below_ma5
-            and ma5_down
-        )
-        if cond_fast or cond_peak or cond_ma:
-            early_bearish = True
-            reasons = []
-            if cond_fast:
-                reasons.append(f"1분 {change_1m:+.3f}%/5분 {change_5m:+.3f}%")
-            if cond_peak:
-                reasons.append(f"고점대비 {peak_drop:+.3f}%")
-            if cond_ma:
-                reasons.append("MA5 하향/가격<MA5")
-            early_bearish_reason = " | ".join(reasons)
-
-    if curr_trend == 1:
-        raw_signal = "BULLISH"
-    elif curr_trend == -1:
-        raw_signal = "BEARISH"
-    else:
-        raw_signal = prev_signal
-
-    if early_bearish:
-        raw_signal = "BEARISH"
-
-    if curr_trend != prev_trend:
-        if curr_trend == 1:
-            raw_reason = f"🚀 [ST 상승전환] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
-        else:
-            raw_reason = f"💧 [ST 하락전환] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
-    else:
-        if curr_trend == 1:
-            raw_reason = f"🚀 [ST 상승유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
-        else:
-            raw_reason = f"🛡️ [ST 하락유지] ST={st_val:.2f} gap={st_gap:+.2f} 1봉={change_1m:+.3f}%"
-
-    if early_bearish:
-        raw_reason = (
-            f"⚠️ [EARLY BEARISH] {early_bearish_reason} "
-            f"→ Supertrend보다 선행 하락감지"
-        )
-
-    # 9.26.10: KOR 횡보/휩소 보조필터.
-    # 좁은 박스에서는 EARLY BEARISH 포함 방향 전환을 잠시 보류한다.
-    kor_sideways_ctx = _calculate_kor_sideways_filter(df, st_line=st_line)
-    kor_sideways = bool(kor_sideways_ctx.get("active", False))
-    LIVE_CONFIG["KOR_SIDEWAYS_FILTER_ACTIVE"] = kor_sideways
-    LIVE_CONFIG["KOR_SIDEWAYS_FILTER_REASON"] = str(kor_sideways_ctx.get("reason", ""))
-
-    if kor_sideways:
-        raw_signal = prev_signal
-        raw_reason = (
-            f"⏸️ [KOR 횡보구간 필터] 방향 유지 | "
-            f"{kor_sideways_ctx.get('reason', '')} | ST={st_val:.2f} gap={st_gap:+.2f}"
-        )
-
-    # 9.26.11: KOR 실제 Swing Point 시장구조.
-    kor_structure = _calculate_kor_market_structure(df)
-    kor_structure_direction = str(kor_structure.get("direction", "NEUTRAL")).upper()
-    kor_structure_reason = str(kor_structure.get("reason", ""))
-    kor_structure_lower_high = bool(kor_structure.get("lower_high", False))
-    kor_structure_lower_low = bool(kor_structure.get("lower_low", False))
-    kor_structure_higher_high = bool(kor_structure.get("higher_high", False))
-    kor_structure_higher_low = bool(kor_structure.get("higher_low", False))
-    kor_structure_bull_confirmed = bool(
-        kor_structure_lower_high is False
-        and kor_structure_higher_high
-        and kor_structure_higher_low
-    )
-    kor_structure_bear_confirmed = bool(
-        kor_structure_lower_high and kor_structure_lower_low
-    )
-    kor_structure_conflict = bool(
-        kor_structure.get("expanding_conflict", False)
-        or kor_structure.get("contracting_conflict", False)
-    )
-
-    LIVE_CONFIG["KOR_STRUCTURE_DIRECTION"] = kor_structure_direction
-    LIVE_CONFIG["KOR_STRUCTURE_REASON"] = kor_structure_reason
-
-    # 구조는 Supertrend의 보조필터다.
-    # HH+HL이면 BULLISH 상태의 약한 ST 하락을 되돌림으로 보고,
-    # LH+LL이면 BULLISH 상태의 BEARISH 후보를 강화한다.
-    # LL 단독 / LH+HL / HH+LL은 방향을 강제로 뒤집지 않는다.
-    if not kor_sideways and kor_structure_bull_confirmed and prev_signal == "BULLISH":
-        if raw_signal == "BEARISH":
-            raw_signal = prev_signal
-            raw_reason = (
-                f"🛡️ [KOR 상승구조 보호] HH+HL 유지 → BULLISH 유지 | "
-                f"{kor_structure_reason}"
-            )
-    elif not kor_sideways and kor_structure_bear_confirmed and prev_signal == "BULLISH":
-        raw_signal = "BEARISH"
-        raw_reason = (
-            f"⚠️ [KOR 시장구조 조기하락] LH+LL 확인 → BEARISH 후보 | "
-            f"{kor_structure_reason}"
-        )
-
-    # BEARISH 상태에서 HH+HL이 확인되어도 즉시 BULLISH로 복귀시키지 않는다.
-    # Supertrend가 BULLISH가 된 뒤 기존 2봉 확인 절차를 거치게 한다.
-
-    # 9.29.22: KOR BULLISH 추세 보호는 실제 하락 시작까지만 작동한다.
-    # ST/MA20의 명확한 하향 이탈이 나오면 보호를 해제하고 BEARISH 후보를 허용한다.
-    kor_bearish_protect = False
-    kor_bearish_protect_reason = ""
-    kor_protect_broken = bool(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_BROKEN", False))
-    if prev_signal != "BULLISH":
-        LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
-        kor_protect_broken = False
-
-    if (
-        not kor_sideways
-        and not early_bearish
-        and bool(LIVE_CONFIG.get("KOR_BEARISH_TREND_PROTECT_ENABLED", True))
-        and prev_signal == "BULLISH"
-        and raw_signal == "BEARISH"
-        and curr_trend == -1
-        and len(closes) >= 22
-    ):
-        p5_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_5M_DROP_PCT", 0.45) or 0.45))
-        peak_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_PEAK_DROP_PCT", 0.60) or 0.60))
-        ma20_break_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MA20_BREAK_PCT", 0.10) or 0.10))
-        p1_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_MIN_1M_DROP_PCT", 0.15) or 0.15))
-        strong_5m_th = abs(float(LIVE_CONFIG.get("USA_BEARISH_PROTECT_STRONG_5M_DROP_PCT", 0.70) or 0.70))
-        st_break = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_ST_GAP_BREAK_PCT", 0.20) or 0.20))
-        ma20_strong = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_STRONG_MA20_BREAK_PCT", 0.20) or 0.20))
-        peak_break = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_PEAK_BREAK_PCT", 0.50) or 0.50))
-
-        p5_base = float(closes.iloc[-6])
-        move_5m = ((c_now - p5_base) / p5_base) * 100.0 if p5_base else 0.0
-        recent_peak = float(closes.tail(min(len(closes), 20)).max())
-        peak_drop = ((c_now - recent_peak) / recent_peak) * 100.0 if recent_peak else 0.0
-
-        ma20 = closes.rolling(20).mean()
-        ma20_now = float(ma20.iloc[-1]) if pd.notna(ma20.iloc[-1]) else c_now
-        ma20_prev = float(ma20.iloc[-6]) if len(ma20) >= 6 and pd.notna(ma20.iloc[-6]) else ma20_now
-        ma20_gap = ((c_now / ma20_now) - 1.0) * 100.0 if ma20_now else 0.0
-        ma20_slope = ((ma20_now - ma20_prev) / ma20_prev) * 100.0 if ma20_prev else 0.0
-        ma20_break = c_now <= ma20_now * (1.0 - ma20_break_th / 100.0)
-        st_gap = ((c_now / st_val) - 1.0) * 100.0 if st_val else 0.0
-
-        strong_fast = move_5m <= -strong_5m_th
-        confirmed_break = move_5m <= -p5_th and ma20_break and ma20_slope <= 0.0
-        confirmed_peak_break = peak_drop <= -peak_th and ma20_break and change_1m <= -p1_th
-
-        # 9.30.13: KOR BULLISH → BEARISH 하락보호를 강화한다.
-        # 단순 ST 이탈/고점 이탈만으로 보호를 해제하면 09:20~09:23 사례처럼
-        # RSI2 과매도 + MA20 기울기 거의 횡보인 V자 반등 구간에서
-        # BEARISH가 먼저 확정될 수 있다.
-        strong_trend_break = (
-            st_gap <= -st_break
-            or (ma20_gap <= -ma20_strong and ma20_slope <= -0.05)
-            or (peak_drop <= -peak_break and ma20_break and ma20_slope <= -0.05)
-            or strong_fast
-            or confirmed_break
-            or confirmed_peak_break
-        )
-
-        # 과매도 상태에서 MA20이 아직 평평/상승이고 1분 급락도 아니면
-        # 하락 후보를 한 번 더 보류한다. LH+LL 구조가 확인된 경우는 예외.
-        oversold_rsi = abs(float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_OVERSOLD_RSI", 10.0) or 10.0))
-        min_ma20_slope = float(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_MIN_MA20_SLOPE_PCT", -0.05) or -0.05)
-        oversold_rebound_guard = (
-            kor_rsi_now <= oversold_rsi
-            and not kor_structure_bear_confirmed
-            and ma20_slope > min_ma20_slope
-            and move_5m > -strong_5m_th
-            and change_1m > -p1_th
-        )
-        protection_break = bool(strong_trend_break and not oversold_rebound_guard)
-
-        if protection_break:
-            LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = True
-            kor_protect_broken = True
-            kor_bearish_protect_reason = (
-                f"보호해제 | ST이격={st_gap:+.3f}% 5분={move_5m:+.3f}% "
-                f"고점대비={peak_drop:+.3f}% MA20이격={ma20_gap:+.3f}% "
-                f"MA20기울기={ma20_slope:+.3f}%"
-            )
-            raw_reason = (
-                f"⚠️ [KOR 하락보호 해제] 실제 하락 시작 확인 → BEARISH 후보 허용 | "
-                f"{kor_bearish_protect_reason}"
-            )
-        else:
-            # 9.30.13: 보호해제 상태를 이전 봉에서 latch하지 않는다.
-            # 현재 봉에서 실제 하락 강도가 다시 충족되지 않으면 BULLISH 보호를 즉시 복원한다.
-            LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
-            kor_protect_broken = False
-            kor_bearish_protect = True
-            if oversold_rebound_guard:
-                raw_reason = (
-                    f"🛡️ [KOR V자반등 보호] RSI2={kor_rsi_now:.1f} 과매도 + "
-                    f"MA20기울기={ma20_slope:+.3f}% + 구조={kor_structure_direction} "
-                    f"→ BEARISH 전환 보류"
-                )
-            else:
-                raw_reason = (
-                    f"🛡️ [KOR 상승추세 보호] 실제 하락강도 부족 → BULLISH 유지 | "
-                    f"ST이격={st_gap:+.3f}% 5분={move_5m:+.3f}% "
-                    f"고점대비={peak_drop:+.3f}% MA20이격={ma20_gap:+.3f}% "
-                    f"MA20기울기={ma20_slope:+.3f}%"
-                )
-            raw_signal = prev_signal
-            kor_bearish_protect = True
-            kor_bearish_protect_reason = (
-                f"5분={move_5m:+.3f}% 고점대비={peak_drop:+.3f}% "
-                f"MA20이격={ma20_gap:+.3f}% MA20기울기={ma20_slope:+.3f}%"
-            )
-            raw_signal = prev_signal
-            raw_reason = (
-                f"🛡️ [KOR 상승추세 보호] BULLISH 유지 | 약한 하락전환 차단 | "
-                f"{kor_bearish_protect_reason}"
-            )
-
-    # ★ AUTO-SR 계산
-    # 필터에서 사용하기 전에 반드시 계산한다. 계산 실패 시 빈 dict로 두어
-    # 기존 Supertrend / EARLY-BEARISH 로직에는 영향을 주지 않는다.
-    auto_sr = {}
-    if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
-        try:
-            auto_sr = detect_auto_support_resistance(df, price_col=price_col) or {}
-            if not isinstance(auto_sr, dict):
-                auto_sr = {}
-        except Exception as e:
-            auto_sr = {}
-            log_to_file(f"⚠️ [AUTO-SR] 계산 실패 → 기본 추세 로직 유지: {e}")
-
-    # ★ AUTO-SR 전환 필터
-    # 매수 신호가 바로 위 저항선에 막히거나, 매도 신호가 바로 아래 지지선에
-    # 막히는 경우에는 Supertrend 단독 전환을 한 봉 더 기다린다.
-    # 단, 실제 저항 돌파/지지 이탈이면 필터를 통과시킨다.
-    auto_sr_block = float(LIVE_CONFIG.get("AUTO_SR_BLOCK_PCT", 0.12) or 0.12)
-
-    # 9.30.15: KOR BEARISH→BULLISH 강한 상승복귀는 AUTO-SR 저항 대기로 막지 않는다.
-    # 09:27 사례처럼 Supertrend가 trend=+1로 상승전환하고
-    # ST 이격/1분 상승폭까지 충분한데 AUTO-SR가 먼저 raw_signal을
-    # BEARISH로 되돌리면, 이후 BULLISH 2봉 확인 자체가 시작되지 않는다.
-    kor_strong_bullish_reversal = False
-    if (
-        market_mode == "KOR"
-        and prev_signal == "BEARISH"
-        and curr_trend == 1
-        and st_val
-        and len(closes) >= 6
-    ):
-        reversal_st_gap = ((c_now / st_val) - 1.0) * 100.0
-        reversal_gap_min = abs(float(
-            LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT", 0.20) or 0.20
-        ))
-        reversal_1m_min = abs(float(
-            LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT", 0.03) or 0.03
-        ))
-        kor_strong_bullish_reversal = (
-            reversal_st_gap >= reversal_gap_min
-            and change_1m >= reversal_1m_min
-        )
-
-    if LIVE_CONFIG.get("AUTO_SR_ENABLED", True):
-        if (
-            raw_signal == "BULLISH"
-            and prev_signal == "BEARISH"
-            and auto_sr.get("resistance") is not None
-            and auto_sr.get("resistance_distance_pct") is not None
-            and float(auto_sr["resistance_distance_pct"]) <= auto_sr_block
-            and not auto_sr.get("resistance_break", False)
-            and not kor_strong_bullish_reversal
-        ):
-            raw_signal = prev_signal
-            raw_reason = (
-                f"⛔ AUTO 저항선 {float(auto_sr['resistance']):.2f} "
-                f"(거리 {float(auto_sr['resistance_distance_pct']):.3f}%) 앞 "
-                f"→ 상승전환 대기 | {raw_reason}"
-            )
-        elif (
-            raw_signal == "BEARISH"
-            and prev_signal == "BULLISH"
-            and not early_bearish
-            and auto_sr.get("support") is not None
-            and auto_sr.get("support_distance_pct") is not None
-            and float(auto_sr["support_distance_pct"]) <= auto_sr_block
-            and not auto_sr.get("support_break", False)
-        ):
-            raw_signal = prev_signal
-            raw_reason = (
-                f"⛔ AUTO 지지선 {float(auto_sr['support']):.2f} "
-                f"(거리 {float(auto_sr['support_distance_pct']):.3f}%) 위 "
-                f"→ 하락전환 대기 | {raw_reason}"
-            )
-
-    # 9.30.16: KOR BEARISH→BULLISH 전환 확인 중에는 후속 봉의 1분 조정으로
-    # BULLISH 후보를 다시 BEARISH로 되돌리지 않는다.
-    # 첫 후보를 시작할 때만 ST 이격 + 1분 상승폭을 요구하고,
-    # 이미 BULLISH pending이 생성된 뒤에는 Supertrend trend=+1 및 ST 상단 유지가
-    # 확인되면 2봉 확인을 계속한다. AUTO-SR는 방향 후보가 아니라 실제 진입 필터다.
-    kor_bullish_reversal_block = False
-    kor_bullish_reversal_reason = ""
-    pending_bullish_confirmation = (
-        prev_signal == "BEARISH"
-        and LIVE_CONFIG.get("PENDING_SIGNAL") == "BULLISH"
-        and int(LIVE_CONFIG.get("PENDING_COUNT", 0) or 0) >= 1
-    )
-    if (
-        not kor_sideways
-        and prev_signal == "BEARISH"
-        and raw_signal == "BULLISH"
-        and curr_trend == 1
-        and len(closes) >= 6
-        and not pending_bullish_confirmation
-    ):
-        bull_gap = abs(float(LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_ST_GAP_PCT", 0.20) or 0.20))
-        bull_1m = abs(float(LIVE_CONFIG.get("KOR_BULLISH_REVERSAL_MIN_1M_UP_PCT", 0.03) or 0.03))
-        st_gap = ((c_now / st_val) - 1.0) * 100.0 if st_val else 0.0
-        if st_gap < bull_gap or change_1m < bull_1m:
-            kor_bullish_reversal_block = True
-            kor_bullish_reversal_reason = (
-                f"ST이격={st_gap:+.3f}% (필요 +{bull_gap:.2f}%) "
-                f"1봉={change_1m:+.3f}% (필요 +{bull_1m:.2f}%)"
-            )
-            raw_signal = prev_signal
-            raw_reason = f"⏳ [KOR 상승복귀 강도부족] BULLISH 대기 | {kor_bullish_reversal_reason}"
-    elif pending_bullish_confirmation and curr_trend == 1:
-        # 이미 1차 BULLISH 후보가 시작된 상태에서는 후속 봉의 단기 조정으로
-        # 후보를 취소하지 않는다. Supertrend가 계속 상승이면 2봉 확인을 진행한다.
-        kor_bullish_reversal_reason = (
-            f"후보 유지 | ST trend=+1 gap={((c_now / st_val) - 1.0) * 100.0:+.3f}% "
-            f"1봉={change_1m:+.3f}%"
-        )
-        raw_signal = "BULLISH"
-        raw_reason = f"⏳ [KOR 상승복귀 후보 유지] {kor_bullish_reversal_reason}"
-
-    if raw_signal == prev_signal and prev_signal == "BULLISH":
-        LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
-
-    if "stck_cntg_hour" in df.columns:
-        bar_key = str(df["stck_cntg_hour"].iloc[-1])
-    elif "minute_key" in df.columns:
-        bar_key = str(df["minute_key"].iloc[-1])
-    else:
-        bar_key = now.strftime("%Y%m%d%H%M")
-
-    kor_open = market_mode == "KOR" and now.hour == 9 and now.minute < 20
-    if market_mode == "USA":
-        min_flip = float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_USA", 0.25) or 0.25)
-    elif kor_open:
-        min_flip = float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR_OPEN", 0.25) or 0.25)
-    else:
-        min_flip = float(LIVE_CONFIG.get("SUPER_TREND_MIN_FLIP_KOR", 0.20) or 0.20)
-    # 9.26.10: KOR 1봉 최소변화율 필터는 0.00%로 비활성화.
-    # 횡보필터 + 상승추세보호 + 서로 다른 완료봉 2회 확인으로 검증한다.
-
-    # 9.29.20: KOR은 1봉 변화율(min_flip)로 방향 전환을 차단하지 않는다.
-    # KOR 방향 전환은 서로 다른 완료봉 2회 확인 + 기존 KOR 구조/AUTO-SR 보호필터로 검증한다.
-    # Google Sheet에 과거 0.20% 값이 남아 있어도 KOR에서는 이 필터를 사용하지 않는다.
-    if (
-        market_mode == "USA"
-        and prev_signal != "NEUTRAL"
-        and raw_signal != prev_signal
-        and not early_bearish
-        and min_flip > 0.0
-        and abs(change_1m) < min_flip
-    ):
-        raw_signal = prev_signal
-        raw_reason = f"⛔ 1봉={change_1m:+.3f}% < {min_flip:.2f}% 전환 무시 | {raw_reason}"
-
-    # KOR: 시초 포함 항상 서로 다른 완료 1분봉 2개 확인.
-    # 별도의 5/10분 시간 가드는 사용하지 않는다.
-    # 9.28.17: master_quant_engine()의 현재 시장 변수는 market_mode이다.
-    # AUTO 전환으로 KOR 엔진이 호출될 때 정의되지 않은 mode를 참조하면
-    # NameError로 전체 DATA_THREAD가 중단되므로 market_mode를 사용한다.
-    base_required_count = get_effective_signal_confirm_count(market_mode)
-
-    # 조기 하락은 기본 확인 횟수보다 완화하지 않는다.
-    # 설정값을 2로 두어 13:10~13:12 같은 급락을 잡되 1봉 오판은 방지한다.
-    if early_bearish:
-        base_required_count = max(2, int(LIVE_CONFIG.get("EARLY_BEARISH_CONFIRM_COUNT", 2) or 2))
-    # 10.02.14: 실제 Legacy KOR 경로에도 강한 전환 1봉 확정을 적용한다.
-    # 상위 횡보/구조/추세보호/AUTO-SR 필터를 통과한 raw_signal에만 적용한다.
-    kor_strong_flip = False
-    kor_strong_flip_score = 0
-    kor_strong_flip_detail = ""
-    strong_flip_prefix = "KOR"
-    if (
-        market_mode == "KOR"
-        and bool(LIVE_CONFIG.get("KOR_STRONG_FLIP_ENABLED", True))
-        and prev_signal in ("BULLISH", "BEARISH")
-        and raw_signal in ("BULLISH", "BEARISH")
-        and raw_signal != prev_signal
-    ):
-        change_3bar = 0.0
-        if len(closes) >= 4:
-            c_3bar = float(closes.iloc[-4])
-            change_3bar = ((c_now - c_3bar) / c_3bar) * 100.0 if c_3bar else 0.0
-        st_gap_pct = ((c_now - st_val) / c_now) * 100.0 if c_now else 0.0
-        direction_sign = 1.0 if raw_signal == "BULLISH" else -1.0
-        aligned_1m = direction_sign * change_1m >= float(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_1M_PCT", 0.15) or 0.15)
-        aligned_3m = direction_sign * change_3bar >= float(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_3M_PCT", 0.25) or 0.25)
-        aligned_st = direction_sign * st_gap_pct >= float(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_ST_GAP_PCT", 0.15) or 0.15)
-        kor_strong_flip_score = int(aligned_1m) + int(aligned_3m) + int(aligned_st)
-        kor_strong_flip = kor_strong_flip_score >= int(LIVE_CONFIG.get(f"{strong_flip_prefix}_STRONG_FLIP_MIN_SCORE", 2) or 2)
-        kor_strong_flip_detail = f"1M={change_1m:+.3f}%({'Y' if aligned_1m else 'N'}) 3M={change_3bar:+.3f}%({'Y' if aligned_3m else 'N'}) STgap={st_gap_pct:+.3f}%({'Y' if aligned_st else 'N'})"
-
-    pending_signal = LIVE_CONFIG.get("PENDING_SIGNAL", None)
-    pending_count = int(LIVE_CONFIG.get("PENDING_COUNT", 0))
-    pending_bar = LIVE_CONFIG.get("PENDING_BAR_KEY")
-
-    if kor_strong_flip:
-        final_signal = raw_signal
-        LIVE_CONFIG["PENDING_SIGNAL"] = None
-        LIVE_CONFIG["PENDING_COUNT"] = 0
-        LIVE_CONFIG["PENDING_BAR_KEY"] = None
-        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_signal
-        LIVE_CONFIG["ST_FLIP_TS"] = time.time()
-        final_reason = f"⚡ [KOR ST 강한 전환] {prev_signal} → {raw_signal} | 완료봉 1개 즉시 확정 | score={kor_strong_flip_score}/3 | {kor_strong_flip_detail} | {raw_reason}"
-        logger.info(f"✅ [SIGNAL CONFIRMED] KOR {prev_signal} → {raw_signal} (강한 전환 1봉 확정) | 가격={c_now:.2f} ST={st_val:.2f} | score={kor_strong_flip_score}/3 | {kor_strong_flip_detail}")
-    elif raw_signal == prev_signal:
-        LIVE_CONFIG["PENDING_SIGNAL"] = None
-        LIVE_CONFIG["PENDING_COUNT"] = 0
-        LIVE_CONFIG["PENDING_BAR_KEY"] = None
-        final_signal = prev_signal
-        final_reason = raw_reason
-    elif raw_signal != pending_signal:
-        LIVE_CONFIG["PENDING_SIGNAL"] = raw_signal
-        LIVE_CONFIG["PENDING_COUNT"] = 1
-        LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
-        final_signal = prev_signal
-        final_reason = f"⏳ {prev_signal} → {raw_signal} (1/{base_required_count}봉) | {raw_reason}"
-    elif pending_bar == bar_key:
-        final_signal = prev_signal
-        final_reason = f"⏳ {prev_signal} → {raw_signal} ({pending_count}/{base_required_count}봉, 같은 봉)"
-    else:
-        pending_count += 1
-        LIVE_CONFIG["PENDING_COUNT"] = pending_count
-        LIVE_CONFIG["PENDING_BAR_KEY"] = bar_key
-        if pending_count >= base_required_count:
-            LIVE_CONFIG["PENDING_SIGNAL"] = None
-            LIVE_CONFIG["PENDING_COUNT"] = 0
-            LIVE_CONFIG["PENDING_BAR_KEY"] = None
-            LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = raw_signal
-            LIVE_CONFIG["ST_FLIP_TS"] = time.time()
-            final_signal = raw_signal
-            final_reason = f"{raw_reason} → {pending_count}봉 확정"
-            # 9.30.17: 신호 확정 순간을 별도 로그로 명확하게 남긴다.
-            # 기존 final_reason은 상세 사유를 유지하고, 이 로그는 실제 방향 확정 시점만 식별한다.
-            logger.info(
-                f"✅ [SIGNAL CONFIRMED] KOR {prev_signal} → {raw_signal} "
-                f"({pending_count}/{base_required_count}봉 확정) | "
-                f"가격={c_now:.2f} ST={st_val:.2f} "
-                f"ST gap={((c_now / st_val) - 1.0) * 100.0:+.3f}% "
-                f"1봉={change_1m:+.3f}% | 최종={final_signal}"
-            )
-        else:
-            final_signal = prev_signal
-            final_reason = f"⏳ {prev_signal} → {raw_signal} ({pending_count}/{base_required_count}봉)"
-
-    LIVE_CONFIG["TREND_DIRECTION"] = final_signal
-    if final_signal == "BEARISH":
-        LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
-    sync_resolved_engine_display("KOR")
-    LIVE_CONFIG["SUPER_TREND_VALUE"] = st_val
-    LIVE_CONFIG["SUPER_TREND_DIR"] = curr_trend
-    LIVE_CONFIG["LAST_PRICE"] = c_now
-    LIVE_CONFIG["AUTO_SR_SUPPORT"] = auto_sr.get("support")
-    LIVE_CONFIG["AUTO_SR_RESISTANCE"] = auto_sr.get("resistance")
-    LIVE_CONFIG["AUTO_SR_SUPPORT_SCORE"] = auto_sr.get("support_score", 0.0)
-    LIVE_CONFIG["AUTO_SR_RESISTANCE_SCORE"] = auto_sr.get("resistance_score", 0.0)
-    LIVE_CONFIG["AUTO_SR_STATE"] = auto_sr.get("auto_sr_state", "NONE")
-
-    # 9.26.13: 실제 Swing Point 시장구조를 SUPERTREND 로그에 명시한다.
-    kor_structure_log = (
-        f"📐 [KOR STRUCTURE] {kor_structure_direction} | "
-        f"HH={'Y' if kor_structure_higher_high else 'N'} "
-        f"HL={'Y' if kor_structure_higher_low else 'N'} "
-        f"LH={'Y' if kor_structure_lower_high else 'N'} "
-        f"LL={'Y' if kor_structure_lower_low else 'N'} | "
-        f"H={kor_structure.get('prior_high', 'NA')}→{kor_structure.get('recent_high', 'NA')} "
-        f"L={kor_structure.get('prior_low', 'NA')}→{kor_structure.get('recent_low', 'NA')}"
-    )
-    final_reason = f"{final_reason} | {kor_structure_log}"
-
-    # 시스템 로그: Supertrend는 매 루프 파일에 기록 (시트/텔레그램 없음)
-    log_to_file(
-        f"🔍 [SUPERTREND] 이전={prev_signal}→{final_signal} | 현재={c_now:.2f} "
-        f"| ST={st_val:.2f} gap={st_gap:+.2f} trend={curr_trend} | 1봉={change_1m:+.3f}% "
-        f"| period={period} mult={multiplier:.1f} atr={atr_ratio:.2f}"
-        f" | EARLY_BEARISH={early_bearish}"
-        f" | KOR_SIDEWAYS={kor_sideways}"
-        f" | KOR_BEARISH_PROTECT={kor_bearish_protect}"
-        f" | KOR_PROTECT_BROKEN={bool(LIVE_CONFIG.get("KOR_BEARISH_PROTECT_BROKEN", False))}"
-        f" | KOR_BULLISH_REVERSAL_BLOCK={kor_bullish_reversal_block}"
-        f" | KOR_STRUCTURE={kor_structure_direction}"
-        f" | AUTO-SR S={auto_sr.get('support')}({auto_sr.get('support_score', 0):.0f})"
-        f" R={auto_sr.get('resistance')}({auto_sr.get('resistance_score', 0):.0f})"
-        f" state={auto_sr.get('auto_sr_state', 'NONE')}"
-        f" | RSI2={kor_rsi_now:.1f}/{kor_rsi_prev:.1f} 보조={kor_rsi_support}"
-        f" | {final_reason}"
-    )
-
-    return {
-        "MARKET_STATE": f"SUPERTREND_{market_mode}",
-        "TREND_DIRECTION": final_signal,
-        "REASON": final_reason,
-        "AUTO_SR_SUPPORT": auto_sr.get("support"),
-        "AUTO_SR_RESISTANCE": auto_sr.get("resistance"),
-        "AUTO_SR_SUPPORT_SCORE": auto_sr.get("support_score", 0.0),
-        "AUTO_SR_RESISTANCE_SCORE": auto_sr.get("resistance_score", 0.0),
-        "AUTO_SR_SUPPORT_TOUCHES": auto_sr.get("support_touches", 0),
-        "AUTO_SR_RESISTANCE_TOUCHES": auto_sr.get("resistance_touches", 0),
-        "AUTO_SR_STATE": auto_sr.get("auto_sr_state", "NONE"),
-        "KOR_STRUCTURE_DIRECTION": kor_structure_direction,
-        "KOR_STRUCTURE_REASON": kor_structure_reason,
-        "KOR_STRUCTURE_BULL_CONFIRMED": kor_structure_bull_confirmed,
-        "KOR_STRUCTURE_BEAR_CONFIRMED": kor_structure_bear_confirmed,
-        "KOR_STRUCTURE_CONFLICT": kor_structure_conflict,
-        "RSI2": kor_rsi_now if np.isfinite(kor_rsi_now) else None,
-        "RSI2_PREV": kor_rsi_prev if np.isfinite(kor_rsi_prev) else None,
-        "RSI2_SUPPORT": kor_rsi_support,
-    }
-
-
-
-
-
-
-def calculate_kor_supertrend_signal(df: pd.DataFrame) -> dict:
-    LIVE_CONFIG["RESOLVED_ENGINE"] = "SUPERTREND"
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SUPERTREND"
-    return _calculate_kor_legacy_supertrend_signal(df)
 
 
 def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: str, direction: str, mode: str) -> dict:
@@ -7890,8 +7085,6 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
         "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
         "ENGINE":"MAJOR_SWING_3M",
-        "SUPER_TREND_DIR":0,
-        "SUPER_TREND_VALUE":None,
         "REASON":reason,
     }
 
@@ -10214,67 +9407,6 @@ def stop_loss_thread():
                 if ticker in MANUAL_PROTECTED_TICKERS:
                     MANUAL_PROTECTED_TICKERS.discard(ticker)
 
-                # ==========================================================
-                # ★ 9.18.11 TREND EXIT
-                # 기존 STOP_SKIP은 "손실 중인 포지션의 소프트스탑" 보호용이다.
-                # 그러나 QUANT가 BULLISH에 머무는 동안 Supertrend가 확실히
-                # 반전하면 수익 포지션도 계속 들고 가는 문제가 생긴다.
-                #
-                # 따라서:
-                #   LEV  : ST=-1 + 가격<ST  → 하락전환 후보
-                #   INV  : ST=+1 + 가격>ST  → 상승전환 후보
-                # 를 별도로 확인하고, 완료봉 기준 N회 연속 확인되면 청산한다.
-                # Hard/Soft Stop보다 우선순위가 낮으며, 기존 손절 로직은 그대로 둔다.
-                # ==========================================================
-                trend_exit_enabled = bool(
-                    LIVE_CONFIG.get("TREND_EXIT_ENABLED", True)
-                )
-                trend_exit_confirm = max(
-                    1,
-                    int(LIVE_CONFIG.get("TREND_EXIT_CONFIRM_COUNT", 2) or 2),
-                )
-
-                st_dir_raw = LIVE_CONFIG.get("SUPER_TREND_DIR")
-                try:
-                    st_dir_num = int(float(st_dir_raw))
-                except (TypeError, ValueError):
-                    st_dir_num = 0
-
-                try:
-                    last_px = float(LIVE_CONFIG.get("LAST_PRICE") or 0)
-                    st_value = float(LIVE_CONFIG.get("SUPER_TREND_VALUE") or 0)
-                except (TypeError, ValueError):
-                    last_px, st_value = 0.0, 0.0
-
-                lev_set, inv_set = _lev_inv_sets()
-
-                if trend_exit_enabled and last_px > 0 and st_value > 0:
-                    trend_exit_candidate = (
-                        (ticker in lev_set and st_dir_num == -1 and last_px < st_value)
-                        or
-                        (ticker in inv_set and st_dir_num == 1 and last_px > st_value)
-                    )
-
-                    key = f"{bal_mode}:{ticker}"
-                    if trend_exit_candidate:
-                        count_key = "_TREND_EXIT_COUNTS"
-                        counts = LIVE_CONFIG.setdefault(count_key, {})
-                        counts[key] = int(counts.get(key, 0) or 0) + 1
-
-                        if counts[key] >= trend_exit_confirm:
-                            log_to_all(
-                                COL_SUMM,
-                                f"📉 [TREND_EXIT] {ticker} ST 반전 확정 "
-                                f"(ST_DIR={st_dir_num}, PRICE={last_px:.2f}, ST={st_value:.2f}, "
-                                f"확인={counts[key]}/{trend_exit_confirm}) → 전량 매도",
-                            )
-                            if _stop_and_cool("trend_exit"):
-                                counts.pop(key, None)
-                            continue
-                    else:
-                        counts = LIVE_CONFIG.setdefault("_TREND_EXIT_COUNTS", {})
-                        counts.pop(key, None)
-
                 # Soft Stop
                 if current_ret <= soft_stop_pct:
                     trend_ok = check_market_trend_reversal(ticker, mode=bal_mode)
@@ -11831,7 +10963,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
 # ==============================================================================
 # 12-1. 장전/수동 Gemini 분석 유틸리티
 # ==============================================================================
-# 장중 자동매매는 Quant/Supertrend가 결정한다.
+# 장중 자동매매는 MAJOR_SWING_3M Quant가 결정한다.
 # Gemini는 현재 장전 최종판단, 수동 분석, 사후 복기 경로에서만 사용한다.
 # ==============================================================================
 
@@ -13649,7 +12781,7 @@ def check_market_time():
 
         if usa_session in ("DAY", "PREMARKET", "REGULAR"):
             # 9.25.5: 시장 분석과 자동주문 세션을 분리한다.
-            # DAY/PREMARKET에서도 Quant/Supertrend는 계속 계산한다.
+            # DAY/PREMARKET에서도 MAJOR_SWING_3M Quant는 계속 계산한다.
             # 실제 자동주문은 execute_decision() / 주문 함수의
             # is_regular_auto_trade_session()에서 REGULAR만 허용한다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
@@ -14509,8 +13641,7 @@ def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
 
 def _build_ai_quant_context():
     keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
-            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "SUPER_TREND_DIR",
-            "SUPER_TREND_VALUE", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
+            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
             "USA_BEARISH_PROTECT_ACTIVE", "USA_BULLISH_REVERSAL_BLOCKED",
             "USA_LATE_CLOSE_BLOCKED", "USA_SIDEWAYS_ACTIVE")
     return {k: LIVE_CONFIG.get(k) for k in keys}
@@ -14583,8 +13714,7 @@ def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
 
 def _build_ai_quant_context():
     keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
-            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "SUPER_TREND_DIR",
-            "SUPER_TREND_VALUE", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
+            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
             "USA_BEARISH_PROTECT_ACTIVE", "USA_BULLISH_REVERSAL_BLOCKED",
             "USA_LATE_CLOSE_BLOCKED", "USA_SIDEWAYS_ACTIVE")
     return {k: LIVE_CONFIG.get(k) for k in keys}
@@ -14758,7 +13888,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"⏸️ [VERTEX AI] {ticker} 분석 생략\n"
             f"• Vertex AI 호출 한도 초과(429) 보호 중입니다.\n"
             f"• 약 {remaining}초 후 다시 호출할 수 있습니다.\n"
-            "• Quant/Supertrend 자동매매 방향에는 영향을 주지 않습니다."
+            "• MAJOR_SWING_3M Quant 자동매매 방향에는 영향을 주지 않습니다."
         )
         return False
 
@@ -14877,7 +14007,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "반도체 상위종목의 실제 지수비중 가중 방향을 함께 평가하라. "
             "일봉 추세와 장중 단기 추세를 반드시 분리해서 판단하라. "
             "단기 판단 우선순위는 SOXL 15M → SOXL VWAP 이격 → SOXX/반도체 breadth → NQ/VIX → "
-            "Snowball QUANT/Supertrend/구조 → 일봉 지표 순이다. "
+            "Snowball QUANT/레거시 추세엔진/구조 → 일봉 지표 순이다. "
             "특히 SOXL 15M이 BEARISH이고 SOXL이 VWAP 아래이며 SOXX 15M과 반도체 breadth가 음수이면 "
             "일봉 MACD/SMA가 상승이어도 단기 약세 정렬로 명시하고 BULLISH 신뢰도를 높이지 마라. "
             "반대로 SOXL 15M 상승 + VWAP 상회 + SOXX/반도체 breadth 상승이 함께 확인될 때만 "
@@ -14890,7 +14020,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 분류하라. "
             "중요: RSI2 과매수만을 이유로 BULLISH 단기 방향을 NEUTRAL로 낮추지 마라. "
             "RSI2는 방향(Bias)이 아니라 별도의 ENTRY_RISK(진입위험) 판단에 사용한다. "
-            "SOXL 단기 Bias와 QUANT/Supertrend가 BULLISH로 정렬되어 있으면 RSI2가 85/95 이상이어도 방향은 BULLISH로 유지하고 "
+            "SOXL 단기 Bias와 QUANT/레거시 추세엔진가 BULLISH로 정렬되어 있으면 RSI2가 85/95 이상이어도 방향은 BULLISH로 유지하고 "
             "ENTRY_RISK만 OVERBOUGHT/EXTREME_OVERBOUGHT로 표시하라. "
             "RSI2 과매수는 BULLISH를 자동으로 BEARISH로 뒤집는 조건이 아니라 추격매수 위험 요인으로 reason에 반영하라. "
             "SOXL과 NQ의 마지막 완료봉 시각 차이가 10분 이상이면 NQ 데이터가 오래된 것으로 보고 영향도를 낮춰라. "
@@ -15288,7 +14418,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"⏸️ [VERTEX AI] {ticker} 호출 한도 초과\n"
                 "• Vertex AI가 429 RESOURCE_EXHAUSTED를 반환했습니다.\n"
                 f"• 약 {remaining}초 동안 추가 Vertex 호출을 차단합니다.\n"
-                "• Quant/Supertrend 자동매매 방향에는 영향을 주지 않습니다."
+                "• MAJOR_SWING_3M Quant 자동매매 방향에는 영향을 주지 않습니다."
             )
         else:
             log_to_file(
@@ -16017,7 +15147,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
     # 4) 핵심 조건 + 보조 점수
     #
     # 핵심:
-    #   Quant/Supertrend 방향 = 현재 direction (호출 자체가 이를 보장)
+    #   MAJOR_SWING_3M Quant 방향 = 현재 direction (호출 자체가 이를 보장)
     #   K200 현재 방향
     #
     # 보조:
@@ -16295,7 +15425,7 @@ def handle_telegram_command(text, chat_id):
             "• /help : 전체 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태/잔고/포지션 조회\n"
             "• /sync : 구글 시트 설정 즉시 동기화\n"
-            "• /reset : 당일 셧다운/손절횟수/보호상태 초기화\n"            "• /reset kor : KOR 신호/보호/타이밍 상태 초기화\n"            "• /reset usa : USA 신호/Supertrend 후보 상태 초기화\n"
+            "• /reset : 당일 셧다운/손절횟수/보호상태 초기화\n"            "• /reset kor : KOR 신호/보호/타이밍 상태 초기화\n"            "• /reset usa : USA 신호/레거시 추세엔진 후보 상태 초기화\n"
             "\n"
             "⚙️ 자동매매 제어\n"
             "• /auto : 현재 자동매매 상태 조회\n"
@@ -16417,7 +15547,7 @@ def handle_telegram_command(text, chat_id):
             market = "KOR"
         else:
             # 9.29.29: 인자 없는 /ai는 현재 실제 적용 시장(target_mode)을 사용한다.
-            # CURRENT_RESOLVED_MARKET_TYPE은 "SUPERTREND" 같은 엔진 표시값이므로
+            # CURRENT_RESOLVED_MARKET_TYPE은 "ENGINE" 같은 엔진 표시값이므로
             # 시장 판정에 사용하면 안 된다.
             # resolve_session_mode()가 수동 /mode KOR|USA와 AUTO 시간판정을
             # 모두 반영하므로 /ai = 현재 국장/미장 모드와 정확히 일치한다.
@@ -16888,258 +16018,6 @@ def handle_telegram_command(text, chat_id):
 
 
 # ====================
-
-def _execute_early_reversal_exit(mode: str, signal: str) -> str:
-    """
-    EARLY REVERSAL을 자동매매에서 '선행 매수'가 아니라 '기존 포지션 방어청산'으로 사용한다.
-
-    - BEARISH 유지 중 반전 경고 → SOXS 청산
-    - BULLISH 유지 중 하락 경고 → SOXL 청산
-    - 반대 ETF를 즉시 매수하지 않는다.
-    - 이후 Quant/Supertrend의 확정 전환이 발생하면 기존 execute_decision()이
-      반대 방향 신규진입을 수행한다.
-    """
-    mode = str(mode or CURRENT_MODE or "").upper().strip()
-    signal = _ai_norm_direction(signal)
-
-    if mode not in ("KOR", "USA") or signal not in ("BULLISH", "BEARISH"):
-        return "❌ 자동 청산 대상/방향을 확인할 수 없습니다."
-
-    if is_observation_mode():
-        return "👁️ 관망모드 → 선행 경고만 표시, 자동 청산 없음"
-
-    ticker = (
-        (USA_LEV if mode == "USA" else KOR_LEV)
-        if signal == "BULLISH"
-        else
-        (USA_INV if mode == "USA" else KOR_INV)
-    )
-
-    try:
-        _, _, holdings = account_balance(mode=mode, force=True)
-        holdings = holdings or {}
-        info = holdings.get(ticker, {}) if isinstance(holdings, dict) else {}
-        qty = float((info or {}).get("qty", 0) or 0)
-        avg_p = float((info or {}).get("avg_price", 0) or 0)
-        cur_p = float((info or {}).get("current_price", 0) or 0)
-
-        if qty <= 0:
-            return f"ℹ️ 자동 청산: {ticker} 현재 보유 없음"
-
-        order_qty = int(qty) if mode == "KOR" else qty
-        log_to_file(
-            f"⚡ [EARLY REVERSAL EXIT] {mode} {ticker} {order_qty}주 "
-            f"| 현재 방향={signal} | 선행 반전 경고"
-        )
-
-        ok = execute_order(
-            ticker,
-            "SELL",
-            order_qty,
-            mode=mode,
-            is_early_reversal_exit=True,
-        )
-
-        if not ok:
-            return f"🛑 자동 청산 보류/실패: {ticker} {order_qty:g}주"
-
-        try:
-            record_full_sell_pnl(
-                ticker,
-                avg_p=avg_p,
-                cur_p=cur_p,
-                source="EARLY_REVERSAL",
-            )
-        except Exception as pnl_e:
-            log_to_file(
-                f"⚠️ [EARLY REVERSAL EXIT] {ticker} 손익 기록 실패: "
-                f"{type(pnl_e).__name__}: {pnl_e}"
-            )
-
-        arm_reentry_wait(
-            mode,
-            blocked_direction=signal,
-            ticker=ticker,
-            reason="EARLY_REVERSAL",
-        )
-
-        return (
-            f"⚡ 자동 청산 실행: {ticker} {order_qty:g}주\n"
-            f"• 현재 방향={signal}\n"
-            f"• 반대 ETF는 아직 매수하지 않습니다."
-        )
-
-    except Exception as e:
-        log_to_file(
-            f"❌ [EARLY REVERSAL EXIT] {mode} {ticker} 예외: "
-            f"{type(e).__name__}: {e}"
-        )
-        return f"❌ 자동 청산 오류: {ticker} — {type(e).__name__}"
-
-
-def maybe_ask_human_near_st(df, mode: str, signal: str, reason: str):
-    """
-    ST는 아직 반전되지 않았지만 가격이 ST 근처에서
-    현재 엔진 방향과 반대로 움직일 때 선행 반전 경고를 보낸다.
-
-    Auto ON:
-      1) 현재 보유 중인 엔진 방향 포지션을 먼저 청산한다.
-      2) 반대 ETF는 즉시 매수하지 않는다.
-      3) 실제 BULLISH/BEARISH 확정 전환은 기존 Quant/Supertrend가 담당한다.
-
-    Auto OFF:
-      - 기존과 동일하게 경고만 표시한다.
-    """
-    if signal not in ("BULLISH", "BEARISH"):
-        return
-
-    if "⏳" in str(reason):
-        return
-
-    last_ts = float(
-        LIVE_CONFIG.get("HUMAN_ASK_TS", 0) or 0
-    )
-
-    # 같은 참고 알림/자동청산 반복 방지: 20분
-    if last_ts and (time.time() - last_ts) < 1200:
-        return
-
-    price_col = next(
-        (
-            c
-            for c in ["stck_prpr", "close"]
-            if c in df.columns
-        ),
-        None,
-    )
-
-    if not price_col:
-        return
-
-    closes = pd.to_numeric(
-        df[price_col],
-        errors="coerce",
-    ).dropna()
-
-    if len(closes) < 6:
-        return
-
-    st_val = float(
-        LIVE_CONFIG.get("SUPER_TREND_VALUE") or 0
-    )
-
-    curr = float(closes.iloc[-1])
-
-    if st_val <= 0 or curr <= 0:
-        return
-
-    gap = curr - st_val
-    gap_pct = (gap / curr) * 100.0
-
-    near_lim = 0.60 if mode == "USA" else 0.40
-    if abs(gap_pct) > near_lim:
-        return
-
-    move_n = (
-        (float(closes.iloc[-1]) - float(closes.iloc[-6]))
-        / float(closes.iloc[-6])
-    ) * 100.0
-
-    move_need = 0.45 if mode == "USA" else 0.30
-    st_risk_gap = 0.08 if mode == "USA" else 0.06
-    against = False
-
-    if signal == "BEARISH" and gap < 0 and gap_pct >= -st_risk_gap and move_n >= move_need:
-        against = True
-        hold_name = "인버스(하락)"
-        situation = "ST 아래에서 반등 폭이 커져 반전 위험이 증가했습니다. 아직 BULLISH 확정 전환은 아닙니다."
-    elif signal == "BULLISH" and gap > 0 and gap_pct <= st_risk_gap and move_n <= -move_need:
-        against = True
-        hold_name = "레버리지(상승)"
-        situation = "ST 위에서 하락 폭이 커져 ST 이탈 위험이 증가했습니다. 아직 BEARISH 확정 전환은 아닙니다."
-
-    if not against:
-        return
-
-    LIVE_CONFIG["HUMAN_ASK_TS"] = time.time()
-
-    market = "국장" if mode == "KOR" else "미장"
-    auto_exit_text = ""
-
-    # Auto ON이면 선행 신호를 실제 '방어청산'으로 사용한다.
-    # 단, 반대 방향 신규매수는 하지 않는다.
-    if not is_observation_mode():
-        auto_exit_text = _execute_early_reversal_exit(mode, signal)
-
-    msg = (
-        f"⚠️ [경고] {hold_name} 유지 중 — 단기 반대 움직임 감지\n"
-        f"• {market}\n"
-        f"  현재 {curr:,.2f} / ST {st_val:,.2f}\n"
-        f"  간격 {gap_pct:+.2f}%\n"
-        f"• 최근 5분 {move_n:+.2f}%\n"
-        f"  {situation}\n"
-        f"• 현재 엔진 방향: {signal}\n"
-        f"• 확정 전환은 기존 Quant/Supertrend가 판단합니다.\n"
-    )
-
-    if is_observation_mode():
-        msg += (
-            "• 관망모드: 실제 매매 없음\n"
-            "• 수동으로 바꾸려면: /sw\n"
-            "• 그대로 유지: 무시"
-        )
-    else:
-        msg += (
-            f"• 🤖 Auto ON: {auto_exit_text}\n"
-            "• 반대 ETF는 아직 매수하지 않습니다.\n"
-            "• 이후 확정 전환 시에만 반대 방향 진입합니다."
-        )
-
-    log_to_all(COL_SUMM, msg)
-    send_telegram_message(msg)
-
-    # /fast는 관망/수동 테스트용으로만 기존 자동 스위칭을 유지한다.
-    # Auto ON에서는 위의 '선행 청산 → 확정 전환 후 신규진입' 흐름을 우선한다.
-    if not is_observation_mode() or not bool(LIVE_CONFIG.get("FAST_SWITCH_ENABLED", False)):
-        return
-
-    new_dir = "BEARISH" if signal == "BULLISH" else "BULLISH"
-    buy_ticker = (
-        (KOR_INV if mode == "KOR" else USA_INV)
-        if new_dir == "BEARISH"
-        else
-        (KOR_LEV if mode == "KOR" else USA_LEV)
-    )
-    label = "인버스" if new_dir == "BEARISH" else "레버리지"
-    LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = new_dir
-    LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = time.time() + 1200
-
-    def _fast_switch():
-        try:
-            ok = run_switch(mode, buy_ticker, label, source="FAST")
-            if not ok:
-                LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
-                LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
-                log_to_file(
-                    f"⚠️ [FAST SWITCH] {mode} {label} 전환 실패 → 엔진 재전환 보류 해제"
-                )
-        except Exception as fast_e:
-            LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
-            LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
-            log_to_file(
-                f"❌ [FAST SWITCH] {mode} 전환 예외: "
-                f"{type(fast_e).__name__}: {fast_e}"
-            )
-            send_telegram_message(
-                f"❌ [FAST SWITCH] {mode} 자동 전환 실패: {fast_e}"
-            )
-
-    threading.Thread(
-        target=_fast_switch,
-        name="FastSwitch",
-        daemon=True,
-    ).start()
-
 
 def telegram_command_thread():
     log_to_file("📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작\n")
@@ -17867,7 +16745,7 @@ def data_thread():
     #         REGULAR 시작 시 1회 리셋,
     #         AFTER 시작 시 다시 1회 리셋한다.
     #
-    # QUANT/Supertrend 자체의 상태는 건드리지 않는다.
+    # QUANT/레거시 추세엔진 자체의 상태는 건드리지 않는다.
     buy_signal_seen_session = {}
 
     while True:
@@ -17980,7 +16858,7 @@ def data_thread():
                     log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)
                 continue
-            # 9.25.5: PREMARKET에서도 Quant/Supertrend 분석은 계속한다.
+            # 9.25.5: PREMARKET에서도 MAJOR_SWING_3M Quant 분석은 계속한다.
             # 자동주문은 is_regular_auto_trade_session()에서 차단한다.
             if mode == "USA" and not force_test_active:
                 usa_session = get_usa_session()
@@ -17988,7 +16866,7 @@ def data_thread():
                 if usa_session == "PREMARKET":
                     log_event_keepalive(
                         "USA_PREMARKET_ACTIVE",
-                        f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | Quant/Supertrend 실행"
+                        f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | MAJOR_SWING_3M Quant 실행"
                     )
 
             # 10.05.02: Regime 분석용 시장환경 60초 샘플
@@ -18081,7 +16959,7 @@ def data_thread():
 
             # 10.05.04 KOR SWITCH HARD GATE
             # KOR에서는 Major Swing 3M의 실제 구조 BREAK 확정만 방향 전환으로 인정한다.
-            # Supertrend/후보/보조필터 등에서 실수로 반대 방향이 올라와도
+            # 레거시 추세엔진/후보/보조필터 등에서 실수로 반대 방향이 올라와도
             # 실제 FINAL 방향 및 SWITCH까지 전달되지 않도록 메인 루프에서 한 번 더 차단한다.
             if (
                 mode == "KOR"
@@ -18189,7 +17067,7 @@ def data_thread():
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
             ):
-                # 10.03.09: Supertrend 근접 보조알림 비활성화
+                # 10.03.09: 레거시 추세엔진 근접 보조알림 비활성화
                 pass  # 비활성화된 근접 보조알림 블록의 빈 본문 방지
 
             # 10.01.01: 실제 주문 여부와 별개로 확정된 매수 판단 시점을 1회 알린다.
@@ -18363,8 +17241,8 @@ def data_thread():
 
             # 9.23.01: 4봉 강제전환/후보 로직 제거.
             # EARLY REVERSAL은 작은 노이즈를 배제하고 초기 반전을 포착한다.
-            # Supertrend/Quant와 충돌하면 즉시 방향을 뒤집지 않고 완료봉으로 확인한다.
-            # 10.03.10: 기존 Supertrend / EARLY REVERSAL / KOR TIMING을
+            # MAJOR_SWING_3M Quant와 충돌하면 즉시 방향을 뒤집지 않고 완료봉으로 확인한다.
+            # 10.03.10: 기존 레거시 추세엔진 / EARLY REVERSAL / KOR TIMING을
             # 장중 자동매매 방향에서 완전히 분리한다.
             # 가격패턴 CORE의 확정 방향만 사용하며, 4봉/급변은 단독 전환에 사용하지 않는다.
             early_trade_signal = None
