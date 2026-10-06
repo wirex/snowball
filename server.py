@@ -15,7 +15,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.13"
+VERSION = "10.06.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16731,6 +16731,15 @@ def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
 
 def data_thread():
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
+    # 10.06.14: 서버 시작 시 당일 BACKTEST AUDIT 파일을 즉시 생성한다.
+    # SIGNAL/SWITCH 이벤트가 아직 없어도 backtest_events_YYYYMMDD.jsonl이 존재하도록
+    # BOOT 이벤트 1건을 먼저 기록해 일자별 실전 데이터 수집 여부를 명확히 한다.
+    append_backtest_event(
+        "BOOT",
+        market="SYSTEM",
+        engine="MAJOR_SWING_3M",
+        version=VERSION,
+    )
     log_boot_to_sheet()
     last_sheet_sync_time = 0
     state_applied_sessions = {}
