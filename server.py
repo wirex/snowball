@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.13
-# 10.06.13: USA MARKET STRUCTURE Pivot 최소폭을 0.60%→0.40%로 완화해 상승/하락 구조 갱신이 멈추는 현상 개선
+# Version: 10.06.12
 # 10.06.12: MARKET STRUCTURE 로그를 고점/저점 이모지 형식으로 가독성 개선 (매매 로직 변경 없음)
 # 10.06.11: MARKET STRUCTURE NEUTRAL 사유를 구조 데이터 부족/미확정으로 구분 표시
 # 10.06.10: USA PREMARKET에서도 QUANT 방향판단을 수행하고 자동매매만 REGULAR에서 허용
@@ -15,7 +14,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.13"
+VERSION = "10.06.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -335,7 +334,7 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_MIN_GAP_BARS": 7,
     "MAJOR_SWING_3M_LEFT_BARS_USA": 3,
     "MAJOR_SWING_3M_RIGHT_BARS_USA": 4,
-    "": 0.40,
+    "": 0.60,
     "MAJOR_SWING_3M_MIN_GAP_BARS_USA": 8,
     # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
     # 상승: HH + HL, 하락: LH + LL.
@@ -7168,7 +7167,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     최근 확정 pivot을 HH / HL / LH / LL 시장구조로 해석한다.
 
       - KOR : L/R=4/3, 최소폭 0.80%, 최소간격 7봉(21분)
-      - USA : L/R=3/4, 최소폭 0.40%, 최소간격 8봉(24분)
+      - USA : L/R=3/4, 최소폭 0.60%, 최소간격 8봉(24분)
 
     시장구조:
       - HH + HL : 상승 추세 유지
@@ -7360,7 +7359,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS",7) or 7))
     min_amp=abs(float(LIVE_CONFIG.get(
         amp_key,
-        0.40 if mode=="USA" else 0.80,
+        0.60 if mode=="USA" else 0.80,
     ) or (0.60 if mode=="USA" else 0.80)))
 
     candidates=[]
