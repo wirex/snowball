@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.10
+# Version: 10.06.11
+# 10.06.11: MARKET STRUCTURE NEUTRAL 사유를 구조 데이터 부족/미확정으로 구분 표시
 # 10.06.10: USA PREMARKET에서도 QUANT 방향판단을 수행하고 자동매매만 REGULAR에서 허용
 # 10.06.04: USA 자동매매 시작시각을 정규장 개장 후 기준으로 조정
 # 10.06.07: USA 자동매매 시작시각 22:30 KST로 조정
@@ -12,7 +13,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.10"
+VERSION = "10.06.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7766,8 +7767,31 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         elif pending_direction=="BEARISH" and pending_break_level is not None:
             reason += f" | 하락확정={float(pending_break_level):.2f} 종가이탈 대기"
     else:
+        # 10.06.11: NEUTRAL을 단순히 "중립"으로만 표시하면
+        # 실제 중립인지, HH/LH/HL/LL 구조가 아직 충분히 만들어지지 않은 것인지
+        # 로그만 보고 구분할 수 없다.
+        # 현재 Major Swing 로직에서 NEUTRAL은 방향 미확정 상태이며,
+        # 특히 고점/저점 Pivot이 각각 2개 미만이면 HH/LH 또는 HL/LL 자체를
+        # 계산할 수 없으므로 DATA_INSUFFICIENT로 명시한다.
+        high_count = len(highs)
+        low_count = len(lows)
+        if direction == "NEUTRAL":
+            if high_count < 2 or low_count < 2:
+                neutral_reason = (
+                    f"STRUCTURE_DATA_INSUFFICIENT "
+                    f"(HighPivot={high_count}/2, LowPivot={low_count}/2)"
+                )
+            else:
+                neutral_reason = (
+                    f"STRUCTURE_UNCONFIRMED "
+                    f"(High={high_label or '-'}, Low={low_label or '-'})"
+                )
+        else:
+            neutral_reason = "DIRECTION_CONFIRMED"
+
         reason=(
             f"🧭 [MARKET STRUCTURE 3M] {structure_state} → {direction} 유지 | "
+            f"{neutral_reason} | "
             f"최근 {pivot_label}={pivot_time} {pivot_price:.2f} | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
