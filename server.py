@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.09
+# Version: 10.06.10
+# 10.06.10: USA PREMARKET에서도 QUANT 방향판단을 수행하고 자동매매만 REGULAR에서 허용
 # 10.06.04: USA 자동매매 시작시각을 정규장 개장 후 기준으로 조정
 # 10.06.07: USA 자동매매 시작시각 22:30 KST로 조정
 # 10.05.04: KOR SWITCH는 Major Swing 3M 구조 BREAK 확정시에만 허용하는 이중 안전장치
@@ -11,7 +12,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.09"
+VERSION = "10.06.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7234,19 +7235,25 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
         work=work.dropna(subset=[o_col,h_col,l_col,c_col])
 
-        # USA는 정규장만 사용.
+        # USA는 PREMARKET(04:00~09:30 ET)부터 방향을 분석하고
+        # REGULAR(09:30~16:00 ET)에서도 같은 QUANT를 계속 갱신한다.
+        # 자동매매 시간 게이트는 별도의 is_regular_auto_trade_session()에서
+        # 처리하므로, PREMARKET에서는 방향판단만 수행하고 주문은 실행하지 않는다.
         if mode == "USA":
             local_time=work["_ts"].dt.time
-            rth_start=dtime(9,30)
-            rth_end=dtime(16,0)
-            work=work[(local_time>=rth_start) & (local_time<rth_end)]
+            analysis_start=dtime(4,0)
+            analysis_end=dtime(16,0)
+            work=work[
+                (local_time>=analysis_start) &
+                (local_time<analysis_end)
+            ]
 
         if work.empty:
             return {
                 "MARKET_STATE":"MAJOR_SWING_3M",
                 "TREND_DIRECTION":"NEUTRAL",
                 "ENGINE":"MAJOR_SWING_3M",
-                "REASON":f"⏳ {mode} 정규장 데이터 대기 (09:30~16:00 ET)",
+                "REASON":f"⏳ {mode} 분석 데이터 대기 (04:00~16:00 ET)",
             }
 
         grouped=work.set_index("_ts").resample("3min",label="left",closed="left")
