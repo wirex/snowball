@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.06.13
-# 10.06.13: 레거시 Supertrend 엔진/출력/추세청산 경로 제거, MAJOR_SWING_3M 단일 엔진으로 통일
+# 10.06.13: 레거시 추세엔진/출력/추세청산 경로 제거, MAJOR_SWING_3M 단일 엔진으로 통일
 # 10.06.12: MARKET STRUCTURE 로그를 고점/저점 이모지 형식으로 가독성 개선 (매매 로직 변경 없음)
 # 10.06.11: MARKET STRUCTURE NEUTRAL 사유를 구조 데이터 부족/미확정으로 구분 표시
 # 10.06.10: USA PREMARKET에서도 QUANT 방향판단을 수행하고 자동매매만 REGULAR에서 허용
