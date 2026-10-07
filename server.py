@@ -16784,7 +16784,7 @@ def data_thread():
 
                     log_to_file(
                         f"✅ [TIMING ALERT] {mode} Telegram 전송 | "
-                        f"day_count={timing_count + 1} | direction={new_signal}
+                        f"day_count={timing_count + 1} | direction={new_signal}"
                     )
 
             if (
