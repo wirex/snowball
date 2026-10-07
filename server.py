@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.06.16
+# 10.07.02: KOR EARLY STRUCTURE REVERSAL 추가 — 1분 완료봉의 HL/LH + 단기 BOS로 초기 반전 선행 감지
 # 10.06.16: 동일 방향/주문실패 반복으로 인한 중복 매매 타이밍 Telegram 알림 차단
 # 10.06.12: MARKET STRUCTURE 로그를 고점/저점 이모지 형식으로 가독성 개선 (매매 로직 변경 없음)
 # 10.06.11: MARKET STRUCTURE NEUTRAL 사유를 구조 데이터 부족/미확정으로 구분 표시
@@ -15,7 +16,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.07.01"
+VERSION = "10.07.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -427,6 +428,17 @@ LIVE_CONFIG = {
     "KOR_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.00,
     "KOR_DEEP_REVERSAL_SUSTAINED_5M_PCT": 0.30,
     "KOR_DEEP_REVERSAL_SUSTAINED_15M_PCT": 0.50,
+    # 10.07.02: KOR 초기 반전 선행 감지. 기존 Deep/Major Swing보다 앞서 구조 변화를 포착한다.
+    # 최근 완료 1분봉에서 확인된 swing low/high 이후 단기 구조 돌파(BOS)와 3/5분 모멘텀을 결합한다.
+    "KOR_EARLY_STRUCTURE_ENABLED": True,
+    "KOR_EARLY_STRUCTURE_PIVOT_LEFT": 2,
+    "KOR_EARLY_STRUCTURE_PIVOT_RIGHT": 2,
+    "KOR_EARLY_STRUCTURE_LOOKBACK_BARS": 12,
+    "KOR_EARLY_STRUCTURE_BREAK_BUFFER_PCT": 0.02,
+    "KOR_EARLY_STRUCTURE_MIN_3M_PCT": 0.10,
+    "KOR_EARLY_STRUCTURE_MIN_5M_PCT": 0.15,
+    "KOR_EARLY_STRUCTURE_MIN_1M_PCT": 0.05,
+    "KOR_EARLY_STRUCTURE_EMA_SLOPE_MIN_PCT": -0.03,
     "USA_PREMARKET_EARLY_REVERSAL_CONFIRM_COUNT": 3,
     # 9.24.23: 프리마켓 EARLY REVERSAL은 선행 경보만 허용하고 최종 방향 전환은 ST 확인 후 허용.
     "USA_PREMARKET_EARLY_REVERSAL_REQUIRE_ST": True,
@@ -15389,6 +15401,240 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
 
 
 
+
+def _detect_kor_early_structure_reversal(
+    df: pd.DataFrame,
+    current_signal: str,
+    previous_signal: str = "NEUTRAL",
+):
+    """
+    10.07.02: KOR EARLY STRUCTURE REVERSAL.
+
+    목적:
+      - 기존 Major Swing 3M이 충분히 큰 swing을 기다리는 동안 발생하는
+        V자/단기 추세 전환을 1분 완료봉 구조로 먼저 포착한다.
+      - 단순 1~3분 급등/급락만으로 방향을 뒤집지 않는다.
+
+    BULLISH:
+      1) 최근 확정 pivot low가 형성되고,
+      2) pivot 이후 higher-low 성격을 유지하며,
+      3) pivot 이후 단기 고점/BOS를 종가가 돌파하고,
+      4) 최근 3분 또는 5분 모멘텀이 최소 기준을 충족하며,
+      5) EMA20 slope가 급격한 하락이 아니면
+         BEARISH/NEUTRAL → BULLISH 후보를 반환한다.
+
+    BEARISH:
+      위 조건의 완전 대칭.
+
+    forming bar는 사용하지 않는다.
+    반환값: (signal, reason) 또는 (None, "").
+    """
+    try:
+        if not bool(LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_ENABLED", True)):
+            return None, ""
+
+        current = str(current_signal or "NEUTRAL").upper().strip()
+        previous = str(previous_signal or "NEUTRAL").upper().strip()
+        if current not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            current = "NEUTRAL"
+        if previous not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            previous = "NEUTRAL"
+
+        # 이미 같은 방향이면 재신호하지 않는다.
+        if current == previous and current in ("BULLISH", "BEARISH"):
+            return None, ""
+
+        raw = drop_forming_bar(df.copy()) if df is not None else None
+        if raw is None or raw.empty:
+            return None, ""
+
+        c_col = next((x for x in ("stck_prpr", "close") if x in raw.columns), None)
+        h_col = next((x for x in ("stck_hgpr", "high") if x in raw.columns), None)
+        l_col = next((x for x in ("stck_lwpr", "low") if x in raw.columns), None)
+        if c_col is None:
+            return None, ""
+
+        work = pd.DataFrame({
+            "close": pd.to_numeric(raw[c_col], errors="coerce"),
+            "high": (
+                pd.to_numeric(raw[h_col], errors="coerce")
+                if h_col else pd.to_numeric(raw[c_col], errors="coerce")
+            ),
+            "low": (
+                pd.to_numeric(raw[l_col], errors="coerce")
+                if l_col else pd.to_numeric(raw[c_col], errors="coerce")
+            ),
+        }).dropna(subset=["close", "high", "low"])
+
+        if len(work) < 10:
+            return None, ""
+
+        left = max(1, int(LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_PIVOT_LEFT", 2) or 2))
+        right = max(1, int(LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_PIVOT_RIGHT", 2) or 2))
+        lookback = max(
+            left + right + 3,
+            int(LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_LOOKBACK_BARS", 12) or 12),
+        )
+
+        # 최근 완료봉을 기준으로 pivot 후보를 찾는다.
+        # 마지막 right개는 pivot이 아직 확정되지 않은 구간이므로 제외한다.
+        pivot_end = len(work) - right
+        pivot_start = max(left, pivot_end - lookback)
+        if pivot_end <= pivot_start:
+            return None, ""
+
+        highs = []
+        lows = []
+        for i in range(pivot_start, pivot_end):
+            lo = float(work["low"].iloc[i])
+            hi = float(work["high"].iloc[i])
+            left_lows = work["low"].iloc[i-left:i]
+            right_lows = work["low"].iloc[i+1:i+1+right]
+            left_highs = work["high"].iloc[i-left:i]
+            right_highs = work["high"].iloc[i+1:i+1+right]
+
+            if len(left_lows) == left and len(right_lows) == right:
+                if lo <= float(left_lows.min()) and lo <= float(right_lows.min()):
+                    lows.append((i, lo))
+            if len(left_highs) == left and len(right_highs) == right:
+                if hi >= float(left_highs.max()) and hi >= float(right_highs.max()):
+                    highs.append((i, hi))
+
+        if not lows or not highs:
+            return None, ""
+
+        latest_idx = len(work) - 1
+        latest_close = float(work["close"].iloc[latest_idx])
+        if latest_close <= 0:
+            return None, ""
+
+        latest_low_i, latest_low = lows[-1]
+        latest_high_i, latest_high = highs[-1]
+
+        # 현재 반대 추세의 초기 반전은 가장 최근 pivot을 기준으로 판단한다.
+        bull_pivot = latest_low_i
+        bear_pivot = latest_high_i
+
+        # pivot 이후 실제로 반대 방향 구조가 만들어졌는지 확인.
+        bull_after = work.iloc[bull_pivot + 1:latest_idx + 1]
+        bear_after = work.iloc[bear_pivot + 1:latest_idx + 1]
+        if bull_after.empty or bear_after.empty:
+            return None, ""
+
+        bull_break_level = float(bull_after["high"].iloc[:-1].max()) if len(bull_after) > 1 else latest_low
+        bear_break_level = float(bear_after["low"].iloc[:-1].min()) if len(bear_after) > 1 else latest_high
+
+        # 최근 pivot이 너무 오래된 경우에는 'early' 신호가 아니다.
+        bull_age = latest_idx - bull_pivot
+        bear_age = latest_idx - bear_pivot
+        max_age = lookback
+        if bull_age > max_age:
+            bull_pivot = None
+        if bear_age > max_age:
+            bear_pivot = None
+
+        buffer_pct = abs(float(
+            LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_BREAK_BUFFER_PCT", 0.02) or 0.02
+        ))
+        min_1m = abs(float(
+            LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_MIN_1M_PCT", 0.05) or 0.05
+        ))
+        min_3m = abs(float(
+            LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_MIN_3M_PCT", 0.10) or 0.10
+        ))
+        min_5m = abs(float(
+            LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_MIN_5M_PCT", 0.15) or 0.15
+        ))
+
+        move_1m = (
+            (latest_close / float(work["close"].iloc[-2]) - 1.0) * 100.0
+            if len(work) >= 2 and float(work["close"].iloc[-2]) > 0
+            else None
+        )
+        move_3m = (
+            (latest_close / float(work["close"].iloc[-4]) - 1.0) * 100.0
+            if len(work) >= 4 and float(work["close"].iloc[-4]) > 0
+            else None
+        )
+        move_5m = (
+            (latest_close / float(work["close"].iloc[-6]) - 1.0) * 100.0
+            if len(work) >= 6 and float(work["close"].iloc[-6]) > 0
+            else None
+        )
+
+        ema_slope = None
+        if len(work) >= 23:
+            ema20 = work["close"].ewm(span=20, adjust=False).mean()
+            lb = 3
+            prev_ema = float(ema20.iloc[-1-lb])
+            now_ema = float(ema20.iloc[-1])
+            if prev_ema > 0:
+                ema_slope = (now_ema / prev_ema - 1.0) * 100.0
+
+        ema_min = float(
+            LIVE_CONFIG.get("KOR_EARLY_STRUCTURE_EMA_SLOPE_MIN_PCT", -0.03) or -0.03
+        )
+
+        bullish_bos = (
+            bull_pivot is not None
+            and len(bull_after) >= 2
+            and latest_close >= bull_break_level * (1.0 + buffer_pct / 100.0)
+        )
+        bearish_bos = (
+            bear_pivot is not None
+            and len(bear_after) >= 2
+            and latest_close <= bear_break_level * (1.0 - buffer_pct / 100.0)
+        )
+
+        bull_momentum = (
+            int(move_1m is not None and move_1m >= min_1m)
+            + int(move_3m is not None and move_3m >= min_3m)
+            + int(move_5m is not None and move_5m >= min_5m)
+        )
+        bear_momentum = (
+            int(move_1m is not None and move_1m <= -min_1m)
+            + int(move_3m is not None and move_3m <= -min_3m)
+            + int(move_5m is not None and move_5m <= -min_5m)
+        )
+
+        bull_ema_ok = ema_slope is None or ema_slope >= ema_min
+        bear_ema_ok = ema_slope is None or ema_slope <= -ema_min
+
+        # 현재/직전 방향이 반대일 때만 EARLY가 실제 방향을 바꾼다.
+        allow_bull = previous != "BULLISH" and current != "BULLISH"
+        allow_bear = previous != "BEARISH" and current != "BEARISH"
+
+        signal = None
+        score = 0
+        if allow_bull and bullish_bos and bull_momentum >= 1 and bull_ema_ok:
+            signal = "BULLISH"
+            score = 2 + bull_momentum + int(ema_slope is not None and ema_slope >= 0)
+        elif allow_bear and bearish_bos and bear_momentum >= 1 and bear_ema_ok:
+            signal = "BEARISH"
+            score = 2 + bear_momentum + int(ema_slope is not None and ema_slope <= 0)
+
+        if signal is None:
+            return None, ""
+
+        pivot_price = latest_low if signal == "BULLISH" else latest_high
+        break_level = bull_break_level if signal == "BULLISH" else bear_break_level
+        age = bull_age if signal == "BULLISH" else bear_age
+        momentum_text = (
+            f"1m={move_1m:+.2f}% 3m={move_3m:+.2f}% 5m={move_5m:+.2f}%"
+            if move_1m is not None and move_3m is not None and move_5m is not None
+            else "모멘텀=NA"
+        )
+        reason = (
+            f"⚡ [KOR EARLY STRUCTURE] {previous}/{current} → {signal} | "
+            f"Pivot={'L' if signal == 'BULLISH' else 'H'} {pivot_price:.2f} | "
+            f"BOS={break_level:.2f} → {latest_close:.2f} | "
+            f"{momentum_text} | EMA20 slope="
+            f"{(f'{ema_slope:+.3f}%' if ema_slope is not None else 'NA')} | "
+            f"조건={score} | 완료 1분봉"
+        )
+        return signal, reason
+
+
 def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
     """
     10.06.09: KOR 급격한 Deep + 개장 후 지속 하락/상승 추세 조기 감지.
@@ -15759,6 +16005,29 @@ def data_thread():
                     log_to_file(deep_reason)
                 else:
                     quant_result["USA_DEEP_REVERSAL"] = False
+
+            # 10.07.02: KOR EARLY STRUCTURE REVERSAL
+            # Deep Reversal보다 먼저 1분 완료봉의 pivot + BOS를 검사한다.
+            # 단순 급등/급락이 아니라 구조 돌파가 있어야 방향을 선행 전환한다.
+            if mode == "KOR":
+                early_signal, early_reason = _detect_kor_early_structure_reversal(
+                    df_lev,
+                    new_signal,
+                    previous_signal=prev_signal,
+                )
+                if early_signal in ("BULLISH", "BEARISH") and early_signal != str(new_signal).upper():
+                    new_signal = early_signal
+                    quant_result["TREND_DIRECTION"] = early_signal
+                    quant_result["KOR_EARLY_STRUCTURE_REVERSAL"] = True
+                    quant_result["KOR_EARLY_STRUCTURE_DIRECTION"] = early_signal
+                    quant_result["SIGNAL_ENGINE"] = "KOR_EARLY_STRUCTURE_REVERSAL"
+                    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                    quant_result["MAJOR_SWING_3M_TRIGGER"] = "KOR_EARLY_STRUCTURE"
+                    quant_result["REASON"] = early_reason
+                    reason = early_reason
+                    log_to_file(early_reason)
+                else:
+                    quant_result["KOR_EARLY_STRUCTURE_REVERSAL"] = False
 
             # 10.06.09: KOR도 같은 보완 경로를 사용한다.
             # KOR의 일반 SWITCH HARD GATE를 우회하는 것이 아니라,
