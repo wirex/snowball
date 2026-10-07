@@ -19,7 +19,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.01"
+VERSION = "10.08.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
