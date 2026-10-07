@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.03
+# Version: 10.08.04
+# 10.08.04: Vertex AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
 # 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
 # 10.08.01: USA PREMARKET→REGULAR 신호 연속 유지. 정규장 OPEN RESET 제거 + 동일 신호 재매매 방지
 # 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 + 10분 재전환 쿨다운 + 상태 영속화
@@ -20,7 +21,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.03"
+VERSION = "10.08.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13326,6 +13327,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"⚠️ 수동 /ai 분석 결과이며 자동매매 방향은 변경하지 않습니다."
         )
 
+        # 10.08.04: Telegram으로 보내는 Vertex AI 전체 메시지를
+        # 날짜별 server_YYYYMMDD.log에도 원문 그대로 보존한다.
+        # 이후 AI vs Quant 성과/판단 비교를 위해 분석 당시의 모든 근거를 재현할 수 있게 한다.
+        log_to_file(
+            f"🧠 [VERTEX AI FULL] {ticker} 전체 분석 원문 시작\n{msg}\n"
+            f"🧠 [VERTEX AI FULL] {ticker} 전체 분석 원문 끝"
+        )
         log_to_file(
             f"🧠 [VERTEX AI] {ticker} bias={bias} "
             f"confidence={confidence} target={target_price} "
