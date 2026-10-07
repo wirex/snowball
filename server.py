@@ -15,7 +15,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.06.16"
+VERSION = "10.07.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -319,6 +319,8 @@ LIVE_CONFIG = {
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
     "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
+    # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
+    "_LAST_TIMING_ALERT_DIRECTION": {},
     "RESOLVED_ENGINE": "MAJOR_SWING_3M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
@@ -2556,6 +2558,7 @@ def reset_engine_session(mode: str, reason: str):
         return
 
     LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+    LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
     LIVE_CONFIG["AI_TREND_DIRECTION"] = "NEUTRAL"
     _set_ai_final_direction("NEUTRAL")
     LIVE_CONFIG["PENDING_SIGNAL"] = None
@@ -4136,6 +4139,12 @@ def save_engine_state():
                 "TREND_DIRECTION": _ai_norm_direction(
                     LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
                 ),
+                "FINAL_SIGNAL_DIRECTION": _ai_norm_direction(
+                    LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION", LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"))
+                ),
+                "LAST_TIMING_ALERT_DIRECTION": dict(
+                    LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
+                ),
                 "AI_TREND_DIRECTION": _ai_norm_direction(
                     LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
                 ),
@@ -4308,6 +4317,13 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
 
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
+        saved_final = _ai_norm_direction(saved.get("FINAL_SIGNAL_DIRECTION", saved_trend))
+        if saved_final not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            saved_final = saved_trend
+        LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_final
+        LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = dict(
+            saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}
+        )
 
         # Gemini 최종 방향은 상태 파일을 1순위로 복원한다.
         # 구버전 상태 파일처럼 AI 방향이 없거나 NEUTRAL이면
@@ -16060,6 +16076,19 @@ def data_thread():
                 and not open_quiet
             )
 
+            # 10.07.01: 동일 방향 [매매 타이밍]은 시장+거래일별 1회만 허용.
+            timing_alert_key = f"{mode}:{_session_date(mode)}"
+            timing_alert_map = LIVE_CONFIG.setdefault("_LAST_TIMING_ALERT_DIRECTION", {})
+            timing_alert_allowed = (
+                real_flip
+                and timing_alert_map.get(timing_alert_key) != new_signal
+            )
+            if real_flip and not timing_alert_allowed:
+                log_to_file(
+                    f"ℹ️ [TIMING DEDUP] {mode} 동일 방향 Telegram 중복 차단 | "
+                    f"direction={new_signal} | key={timing_alert_key} | prev={prev_signal}"
+                )
+
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
             # usa_after 변수를 여기서 다시 명시적으로 계산한다.
@@ -16109,7 +16138,7 @@ def data_thread():
                     entry_filter_allowed=entry_filter_allowed,
                 )
 
-                if real_flip:
+                if timing_alert_allowed:
                     action_text = signal_action_text(execution_signal, mode)
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
@@ -16260,6 +16289,7 @@ def data_thread():
                     )
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
+                    timing_alert_map[timing_alert_key] = new_signal
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
