@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.07.04
+# Version: 10.08.01
+# 10.08.01: USA PREMARKET→REGULAR 신호 연속 유지. 정규장 OPEN RESET 제거 + 동일 신호 재매매 방지
 # 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 + 10분 재전환 쿨다운 + 상태 영속화
 # 10.07.03: KOR EARLY STRUCTURE 감지 함수의 누락된 except 보완 — SyntaxError 수정
 # 10.07.02: KOR EARLY STRUCTURE REVERSAL 추가 — 1분 완료봉의 HL/LH + 단기 BOS로 초기 반전 선행 감지
@@ -18,7 +19,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.07.04"
+VERSION = "10.08.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2727,8 +2728,11 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
 
 def process_market_session_boundaries(mode: str):
     """
-    10.01.02: 정규장 시작/종료를 QUANT 신호 상태의 명확한 경계로 만든다.
-    장중 늦게 서버가 시작해도 해당 세션의 시작 리셋이 없으면 NEUTRAL에서 시작한다.
+    10.08.01:
+    - KOR은 기존대로 정규장 시작/종료를 상태 경계로 사용한다.
+    - USA는 정규장 시작/종료에서 신호 상태를 리셋하지 않는다.
+      KIS DAY 마켓 종료(KST 17:00)에서만 다음 거래일을 시작한다.
+      따라서 USA PREMARKET → REGULAR → AFTER 동안 QUANT 방향/구조 상태를 연속 유지한다.
     """
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
@@ -2743,34 +2747,38 @@ def process_market_session_boundaries(mode: str):
             close_key = f"KOR:{session_date}:CLOSE"
             open_due = hm >= "0900" and hm < "1530"
             close_due = hm >= "1530"
-        else:
-            now_ny = datetime.now(ZoneInfo("America/New_York"))
-            hm = now_ny.strftime("%H%M")
-            session_date = now_ny.strftime("%Y-%m-%d")
-            open_key = f"USA:{session_date}:OPEN"
-            close_key = f"USA:{session_date}:CLOSE"
-            open_due = hm >= "0930" and hm < "1600"
-            close_due = hm >= "1600"
 
-        if open_due and str(LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or "") != open_key:
-            reset_engine_session(mode, "정규장 시작")
-            LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = open_key
-            LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = ""
-            save_engine_state()
-            log_to_all(
-                COL_SUMM,
-                f"🟢 [SESSION OPEN RESET] {mode} 정규장 시작 → 신호 NEUTRAL 초기화 | {open_key}"
-            )
+            if open_due and str(
+                LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
+            ) != open_key:
+                reset_engine_session(mode, "정규장 시작")
+                LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = open_key
+                LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = ""
+                save_engine_state()
+                log_to_all(
+                    COL_SUMM,
+                    f"🟢 [SESSION OPEN RESET] {mode} 정규장 시작 → 신호 NEUTRAL 초기화 | {open_key}"
+                )
+                return
+
+            if close_due and str(
+                LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
+            ) != close_key:
+                reset_engine_session(mode, "정규장 종료")
+                LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = close_key
+                save_engine_state()
+                log_to_all(
+                    COL_SUMM,
+                    f"🔴 [SESSION CLOSE RESET] {mode} 정규장 종료 → 신호 NEUTRAL 초기화 | {close_key}"
+                )
+
+        else:
+            # USA는 09:30 ET 정규장 시작/16:00 ET 정규장 종료에서
+            # QUANT 신호를 NEUTRAL로 되돌리지 않는다.
+            # 거래일 리셋은 main loop → maybe_rollover_engine_session()
+            # 을 통해 KST 17:00 DAY 마켓 종료 후 한 번만 수행한다.
             return
 
-        if close_due and str(LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or "") != close_key:
-            reset_engine_session(mode, "정규장 종료")
-            LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = close_key
-            save_engine_state()
-            log_to_all(
-                COL_SUMM,
-                f"🔴 [SESSION CLOSE RESET] {mode} 정규장 종료 → 신호 NEUTRAL 초기화 | {close_key}"
-            )
     except Exception as e:
         log_to_file(
             f"⚠️ [SESSION BOUNDARY] {mode} 처리 실패: {type(e).__name__}: {e}"
@@ -2788,8 +2796,9 @@ def maybe_rollover_engine_session(mode: str):
         if now.hour < 8 or (now.hour == 8 and now.minute < 30):
             return
     else:
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
-        if now_ny.hour < 9 or (now_ny.hour == 9 and now_ny.minute < 20):
+        # USA는 KIS DAY 마켓 종료인 KST 17:00에서 새 거래일로 전환한다.
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        if now_kst.hour < 17:
             return
 
     today = _session_date(mode)
@@ -16255,7 +16264,8 @@ def data_thread():
             last_notice_direction = notice_map.get(signal_notice_key)
 
             if (
-                not open_quiet
+                mode != "USA"
+                and not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
                 and (first_signal_for_session or new_signal != last_notice_direction)
@@ -16381,6 +16391,24 @@ def data_thread():
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
                 and not open_quiet
+                and "⏳" not in str(reason)
+                and "시초" not in str(reason)
+            )
+
+            usa_session_now = (
+                str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+                if mode == "USA"
+                else ""
+            )
+            usa_premarket_flip = (
+                mode == "USA"
+                and usa_session_now == "PREMARKET"
+                and real_flip
+            )
+            usa_regular_flip = (
+                mode == "USA"
+                and usa_session_now == "REGULAR"
+                and real_flip
             )
 
             # 10.07.04: [매매 타이밍]은 하루 2회 정도를 기본으로 허용하되,
@@ -16452,14 +16480,21 @@ def data_thread():
                 and not timing_cooldown
             )
 
-            if timing_count >= 4:
+            if mode == "USA":
+                # 10.08.01: USA는 실제 방향 전환이면 알림 대상이다.
+                # PREMARKET/REGULAR의 genuine FLIP을 2~4회/10분 정책으로 차단하지 않는다.
+                timing_alert_allowed = (
+                    usa_premarket_flip or usa_regular_flip
+                )
+
+            if mode != "USA" and timing_count >= 4:
                 timing_alert_allowed = False
                 if real_flip:
                     log_to_file(
                         f"ℹ️ [TIMING LIMIT] {mode} 일일 매매 타이밍 4회 도달 → 추가 Telegram 차단 | "
                         f"direction={new_signal} | count={timing_count}"
                     )
-            elif timing_count == 3:
+            elif mode != "USA" and timing_count == 3:
                 if not timing_very_strong:
                     timing_alert_allowed = False
                     if real_flip:
@@ -16468,7 +16503,7 @@ def data_thread():
                             f"direction={new_signal} | count={timing_count} | "
                             f"deep={timing_deep_reversal} | early={timing_early_reversal}"
                         )
-            elif timing_count == 2:
+            elif mode != "USA" and timing_count == 2:
                 if not timing_strong:
                     timing_alert_allowed = False
                     if real_flip:
@@ -16478,16 +16513,54 @@ def data_thread():
                             f"deep={timing_deep_reversal} | early={timing_early_reversal}"
                         )
 
-            if real_flip and timing_same_direction:
+            if mode != "USA" and real_flip and timing_same_direction:
                 log_to_file(
                     f"ℹ️ [TIMING DEDUP] {mode} 동일 방향 Telegram 중복 차단 | "
                     f"direction={new_signal} | key={timing_alert_key} | prev={prev_signal}"
                 )
-            elif real_flip and timing_cooldown:
+            elif mode != "USA" and real_flip and timing_cooldown:
                 log_to_file(
                     f"ℹ️ [TIMING COOLDOWN] {mode} 최근 Telegram 후 10분 이내 재전환 차단 | "
                     f"direction={new_signal} | elapsed={max(0.0, timing_now - timing_last_ts):.0f}s"
                 )
+
+            # 10.08.01: USA PREMARKET 방향 전환은 발생 사실만 알린다.
+            # PREMARKET에서는 자동매매가 켜져 있어도 주문을 내지 않는다.
+            if usa_premarket_flip:
+                try:
+                    pre_target = USA_LEV if new_signal == "BULLISH" else USA_INV
+                    pre_dir = (
+                        "BULLISH (상승)" if new_signal == "BULLISH"
+                        else "BEARISH (하락)"
+                    )
+                    try:
+                        soxl_price = fetch_current_price("SOXL", mode="USA")
+                        soxs_price = fetch_current_price("SOXS", mode="USA")
+                        pre_price_text = (
+                            f"💵 SOXL={float(soxl_price):.2f} | "
+                            f"SOXS={float(soxs_price):.2f}"
+                        )
+                    except Exception:
+                        pre_price_text = "💵 SOXL/SOXS 가격 조회 실패"
+
+                    premarket_msg = (
+                        f"🎯 [PREMARKET SIGNAL] USA\n"
+                        f"{prev_signal} → {pre_dir}\n"
+                        f"🎯 방향: {pre_target}\n"
+                        f"{pre_price_text}\n"
+                        f"• 프리마켓에서 새로운 신호가 발생했습니다.\n"
+                        f"• 정규장까지 같은 신호가 유지되면 추가 알림/매매는 하지 않습니다."
+                    )
+                    log_to_all(COL_SUMM, premarket_msg)
+                    send_telegram_message(premarket_msg)
+                    log_to_file(
+                        f"📨 [PREMARKET SIGNAL] USA {prev_signal}->{new_signal} 전환 사실 알림 완료"
+                    )
+                except Exception as pm_e:
+                    log_to_file(
+                        f"⚠️ [PREMARKET SIGNAL] USA 알림 실패: "
+                        f"{type(pm_e).__name__}: {pm_e}"
+                    )
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
@@ -16506,6 +16579,7 @@ def data_thread():
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
+                and (mode != "USA" or usa_regular_flip)
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
@@ -16681,11 +16755,22 @@ def data_thread():
                             if mode == "USA" and new_signal == "BULLISH"
                             else "SOXS 매수 / SOXL 청산 타이밍"
                         )
+                    if mode == "USA":
+                        if is_observation_mode():
+                            usa_action_status = "👁️ 관망모드 → 정규장 신호만 알림"
+                        elif usa_regular_flip and exec_ok:
+                            usa_action_status = "✅ 정규장 새로운 방향 → 자동매매 실행"
+                        else:
+                            usa_action_status = "⏳ 자동매매 미실행"
+                    else:
+                        usa_action_status = ""
+
                     timing_msg = (
                         f"🔄 [매매 타이밍] {mode}\n"
                         f"{prev_signal} → {signal_display}\n"
                         f"🎯 {target_word}\n"
                         f"{signal_price_text}"
+                        + (f"\n{usa_action_status}" if usa_action_status else "")
                     )
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
@@ -16699,8 +16784,20 @@ def data_thread():
 
                     log_to_file(
                         f"✅ [TIMING ALERT] {mode} Telegram 전송 | "
-                        f"day_count={timing_count + 1}/4 | direction={new_signal}"
+                        f"day_count={timing_count + 1} | direction={new_signal}
                     )
+
+            if (
+                mode == "USA"
+                and usa_session_now == "REGULAR"
+                and new_signal == prev_signal
+                and new_signal in ("BULLISH", "BEARISH")
+            ):
+                log_event_keepalive(
+                    "USA_SAME_SIGNAL_HOLD",
+                    f"ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → "
+                    f"재알림/재매매 없음 | direction={new_signal}"
+                )
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
@@ -16780,19 +16877,23 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # 미국장 리셋: KST 17:00 이후 1회만
-            # ★ 중요: 오전/낮 KOR 장중에는 USA 일일 변수를 절대 초기화하지 않음
-            # ★ Equity 기준값은 USA 정규장 09:30 ET 직전/직후에 별도로 1회 캡처한다.
+            # 10.08.01: 미국 DAY 마켓 종료(KST 17:00) 직후 한 번만 USA 거래일 리셋.
+            # 그 이후 PREMARKET → REGULAR → AFTER 동안은 같은 Quant 신호를 연속 유지한다.
             kst_hm = now_kr.strftime("%H%M")
             if (kst_hm >= "1700"
                     and not us_reset_done_today):
                 log_to_all(
                     COL_SUMM,
-                    f"🇺🇸 [SYSTEM] 미국 프리마켓 일일 변수 초기화 (KST {now_kr.strftime('%H:%M')})"
+                    f"🇺🇸 [SYSTEM] 미국 DAY 마켓 종료 → 새 PREMARKET 거래일 초기화 "
+                    f"(KST {now_kr.strftime('%H:%M')})"
                 )
                 reset_daily_variables()
                 maybe_rollover_engine_session("USA")
+                LIVE_CONFIG["_TIMING_ALERT_DATE"] = _session_date("USA")
+                LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
+                LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
                 sync_sheet_settings()
+                save_engine_state()
                 us_reset_done_today = True
 
             # ★ 9.20.9: Equity 기준값은 거래일 시작/재시작 시점이 아니라
