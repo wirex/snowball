@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.07.03
+# Version: 10.07.04
+# 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 + 10분 재전환 쿨다운 + 상태 영속화
 # 10.07.03: KOR EARLY STRUCTURE 감지 함수의 누락된 except 보완 — SyntaxError 수정
 # 10.07.02: KOR EARLY STRUCTURE REVERSAL 추가 — 1분 완료봉의 HL/LH + 단기 BOS로 초기 반전 선행 감지
 # 10.06.16: 동일 방향/주문실패 반복으로 인한 중복 매매 타이밍 Telegram 알림 차단
@@ -17,7 +18,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.07.03"
+VERSION = "10.07.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -323,6 +324,10 @@ LIVE_CONFIG = {
     "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
+    # 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 상태.
+    "_TIMING_ALERT_DATE": "",
+    "_TIMING_ALERT_COUNT": 0,
+    "_TIMING_ALERT_LAST_TS": 0.0,
     "RESOLVED_ENGINE": "MAJOR_SWING_3M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
@@ -4158,6 +4163,15 @@ def save_engine_state():
                 "LAST_TIMING_ALERT_DIRECTION": dict(
                     LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
                 ),
+                "TIMING_ALERT_DATE": str(
+                    LIVE_CONFIG.get("_TIMING_ALERT_DATE", "") or ""
+                ),
+                "TIMING_ALERT_COUNT": int(
+                    LIVE_CONFIG.get("_TIMING_ALERT_COUNT", 0) or 0
+                ),
+                "TIMING_ALERT_LAST_TS": float(
+                    LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
+                ),
                 "AI_TREND_DIRECTION": _ai_norm_direction(
                     LIVE_CONFIG.get("AI_TREND_DIRECTION", "NEUTRAL")
                 ),
@@ -4337,6 +4351,23 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = dict(
             saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}
         )
+
+        # 10.07.04: 같은 거래일의 [매매 타이밍] 횟수/마지막 알림 시각 복원.
+        saved_timing_date = str(
+            saved.get("TIMING_ALERT_DATE", "") or ""
+        ).strip()
+        if saved_timing_date == today:
+            LIVE_CONFIG["_TIMING_ALERT_DATE"] = saved_timing_date
+            LIVE_CONFIG["_TIMING_ALERT_COUNT"] = max(
+                0, int(saved.get("TIMING_ALERT_COUNT", 0) or 0)
+            )
+            LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = float(
+                saved.get("TIMING_ALERT_LAST_TS", 0) or 0
+            )
+        else:
+            LIVE_CONFIG["_TIMING_ALERT_DATE"] = today
+            LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
+            LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
 
         # Gemini 최종 방향은 상태 파일을 1순위로 복원한다.
         # 구버전 상태 파일처럼 AI 방향이 없거나 NEUTRAL이면
@@ -16352,17 +16383,110 @@ def data_thread():
                 and not open_quiet
             )
 
-            # 10.07.01: 동일 방향 [매매 타이밍]은 시장+거래일별 1회만 허용.
+            # 10.07.04: [매매 타이밍]은 하루 2회 정도를 기본으로 허용하되,
+            # 3~4회째는 강한 반전일 때만 추가 허용한다.
+            # 같은 방향 중복과 10분 이내 급격한 재전환은 차단한다.
             timing_alert_key = f"{mode}:{_session_date(mode)}"
-            timing_alert_map = LIVE_CONFIG.setdefault("_LAST_TIMING_ALERT_DIRECTION", {})
+            timing_alert_map = LIVE_CONFIG.setdefault(
+                "_LAST_TIMING_ALERT_DIRECTION", {}
+            )
+            timing_now = time.time()
+            timing_today = _session_date(mode)
+
+            if LIVE_CONFIG.get("_TIMING_ALERT_DATE") != timing_today:
+                LIVE_CONFIG["_TIMING_ALERT_DATE"] = timing_today
+                LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
+                LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+
+            timing_count = max(
+                0,
+                int(LIVE_CONFIG.get("_TIMING_ALERT_COUNT", 0) or 0),
+            )
+            timing_last_ts = float(
+                LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
+            )
+
+            timing_same_direction = (
+                timing_alert_map.get(timing_alert_key) == new_signal
+            )
+            timing_cooldown = (
+                timing_last_ts > 0
+                and (timing_now - timing_last_ts)
+                < 600.0
+            )
+
+            # 3회째부터는 기존 Quant가 실제 급변/초기반전으로 판단한 경우만 추가 허용.
+            timing_early_reversal = bool(
+                quant_result.get("KOR_EARLY_STRUCTURE_REVERSAL", False)
+            )
+            timing_deep_reversal = bool(
+                quant_result.get("USA_DEEP_REVERSAL", False)
+                or quant_result.get("KOR_DEEP_REVERSAL", False)
+            )
+            timing_trigger = str(
+                quant_result.get("MAJOR_SWING_3M_TRIGGER", "")
+                or ""
+            ).upper()
+
+            timing_strong = (
+                timing_early_reversal
+                or timing_deep_reversal
+                or "DEEP_REVERSAL" in timing_trigger
+                or "EARLY_STRUCTURE" in timing_trigger
+            )
+            timing_very_strong = (
+                timing_deep_reversal
+                or (
+                    timing_early_reversal
+                    and bool(
+                        quant_result.get(
+                            "MAJOR_SWING_3M_STRUCTURE_BREAK", False
+                        )
+                    )
+                )
+            )
+
             timing_alert_allowed = (
                 real_flip
-                and timing_alert_map.get(timing_alert_key) != new_signal
+                and not timing_same_direction
+                and not timing_cooldown
             )
-            if real_flip and not timing_alert_allowed:
+
+            if timing_count >= 4:
+                timing_alert_allowed = False
+                if real_flip:
+                    log_to_file(
+                        f"ℹ️ [TIMING LIMIT] {mode} 일일 매매 타이밍 4회 도달 → 추가 Telegram 차단 | "
+                        f"direction={new_signal} | count={timing_count}"
+                    )
+            elif timing_count == 3:
+                if not timing_very_strong:
+                    timing_alert_allowed = False
+                    if real_flip:
+                        log_to_file(
+                            f"ℹ️ [TIMING LIMIT] {mode} 4회째는 매우 강한 반전에서만 허용 | "
+                            f"direction={new_signal} | count={timing_count} | "
+                            f"deep={timing_deep_reversal} | early={timing_early_reversal}"
+                        )
+            elif timing_count == 2:
+                if not timing_strong:
+                    timing_alert_allowed = False
+                    if real_flip:
+                        log_to_file(
+                            f"ℹ️ [TIMING LIMIT] {mode} 3회째는 강한 반전에서만 허용 | "
+                            f"direction={new_signal} | count={timing_count} | "
+                            f"deep={timing_deep_reversal} | early={timing_early_reversal}"
+                        )
+
+            if real_flip and timing_same_direction:
                 log_to_file(
                     f"ℹ️ [TIMING DEDUP] {mode} 동일 방향 Telegram 중복 차단 | "
                     f"direction={new_signal} | key={timing_alert_key} | prev={prev_signal}"
+                )
+            elif real_flip and timing_cooldown:
+                log_to_file(
+                    f"ℹ️ [TIMING COOLDOWN] {mode} 최근 Telegram 후 10분 이내 재전환 차단 | "
+                    f"direction={new_signal} | elapsed={max(0.0, timing_now - timing_last_ts):.0f}s"
                 )
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
@@ -16566,6 +16690,17 @@ def data_thread():
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
+
+                    # 10.07.04: 실제 Telegram 전송 횟수/시각을 영속 상태에 반영.
+                    LIVE_CONFIG["_TIMING_ALERT_DATE"] = timing_today
+                    LIVE_CONFIG["_TIMING_ALERT_COUNT"] = timing_count + 1
+                    LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
+                    save_engine_state()
+
+                    log_to_file(
+                        f"✅ [TIMING ALERT] {mode} Telegram 전송 | "
+                        f"day_count={timing_count + 1}/4 | direction={new_signal}"
+                    )
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
