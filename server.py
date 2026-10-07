@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.04
+# Version: 10.08.05
+# 10.08.05: 사용하지 않는 구형 장전 엔진 로그/표시 문구 제거. 현재 MAJOR_SWING_3M 기준으로 통일
 # 10.08.04: Vertex AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
 # 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
 # 10.08.01: USA PREMARKET→REGULAR 신호 연속 유지. 정규장 OPEN RESET 제거 + 동일 신호 재매매 방지
@@ -21,7 +22,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.04"
+VERSION = "10.08.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16042,7 +16043,7 @@ def data_thread():
                     if "1520" <= hm < "1530":
                         log_event_keepalive("KOR_CLOSE_SETTLE", f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간")
                     elif hm < "0900":
-                        log_event_keepalive("KOR_PREOPEN", f"🕘 [KOR 장전] now={now_s} | 09:00부터 슈퍼트렌드")
+                        log_event_keepalive("KOR_PREOPEN", f"🕘 [KOR 장전] now={now_s} | 09:00부터 MAJOR_SWING_3M 분석")
                     else:
                         log_event_keepalive("KOR_AFTER", f"🛑 [KOR 장마감 후] now={now_s} | 정규장 종료")
                 elif mode == "USA":
@@ -16835,15 +16836,6 @@ def data_thread():
                         "[EARLY BEARISH]",
                         "[EARLY BEARISH] (조기 하락 감지)",
                     )
-                    reason_display = reason_display.replace(
-                        "[USA ST 상승유지]",
-                        "[USA ST 상승유지] (미국 슈퍼트렌드 상승 유지)",
-                    )
-                    reason_display = reason_display.replace(
-                        "[USA ST 하락유지]",
-                        "[USA ST 하락유지] (미국 슈퍼트렌드 하락 유지)",
-                    )
-
                     signal_display = {
                         "BULLISH": "BULLISH (상승)",
                         "BEARISH": "BEARISH (하락)",
