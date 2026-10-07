@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.07.02
+# Version: 10.07.03
+# 10.07.03: KOR EARLY STRUCTURE 감지 함수의 누락된 except 보완 — SyntaxError 수정
 # 10.07.02: KOR EARLY STRUCTURE REVERSAL 추가 — 1분 완료봉의 HL/LH + 단기 BOS로 초기 반전 선행 감지
 # 10.06.16: 동일 방향/주문실패 반복으로 인한 중복 매매 타이밍 Telegram 알림 차단
 # 10.06.12: MARKET STRUCTURE 로그를 고점/저점 이모지 형식으로 가독성 개선 (매매 로직 변경 없음)
@@ -16,7 +17,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.07.02"
+VERSION = "10.07.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15633,6 +15634,12 @@ def _detect_kor_early_structure_reversal(
             f"조건={score} | 완료 1분봉"
         )
         return signal, reason
+
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [KOR EARLY STRUCTURE] 감지 오류: {type(e).__name__}: {e}"
+        )
+        return None, ""
 
 
 def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
