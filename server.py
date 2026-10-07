@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.06.16
+# Version: 10.07.02
 # 10.07.02: KOR EARLY STRUCTURE REVERSAL 추가 — 1분 완료봉의 HL/LH + 단기 BOS로 초기 반전 선행 감지
 # 10.06.16: 동일 방향/주문실패 반복으로 인한 중복 매매 타이밍 Telegram 알림 차단
 # 10.06.12: MARKET STRUCTURE 로그를 고점/저점 이모지 형식으로 가독성 개선 (매매 로직 변경 없음)
