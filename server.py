@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.05
+# Version: 10.08.06
+# 10.08.06: KOR 장전 AI 1회 저장 + 실제 Quant 신규 전환 AI 70% 이상 검증 + 장중 KOR Vertex 재호출 제거
 # 10.08.05: 사용하지 않는 구형 장전 엔진 로그/표시 문구 제거. 현재 MAJOR_SWING_3M 기준으로 통일
 # 10.08.04: Vertex AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
 # 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
@@ -22,7 +23,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.05"
+VERSION = "10.08.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -547,6 +548,12 @@ LIVE_CONFIG = {
     "USA_PREMARKET_AI_TS": 0.0,
     "USA_PREMARKET_AI_SESSION_DATE": "",
     "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
+    "KOR_PREMARKET_AI_DIRECTION": "",
+    "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
+    "KOR_PREMARKET_AI_REASON": "",
+    "KOR_PREMARKET_AI_TS": 0.0,
+    "KOR_PREMARKET_AI_SESSION_DATE": "",
+    "KOR_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
     # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
@@ -7662,6 +7669,67 @@ def _get_usa_premarket_ai_gate(quant_direction):
         return result
 
 
+def _get_kor_premarket_ai_gate(quant_direction):
+    """KOR 정규장 신규 Quant 방향 전환에만 당일 장전 AI를 검증자로 사용한다."""
+    quant_direction = str(quant_direction or "").upper().strip()
+    result = {
+        "allowed": True,
+        "status": "AI_NA",
+        "ai_direction": "",
+        "confidence": 0.0,
+        "reason": "",
+    }
+    if quant_direction not in ("BULLISH", "BEARISH"):
+        return result
+    try:
+        current_session_date = datetime.now(
+            ZoneInfo("Asia/Seoul")
+        ).strftime("%Y-%m-%d")
+        ai_session_date = str(
+            LIVE_CONFIG.get("KOR_PREMARKET_AI_SESSION_DATE") or ""
+        ).strip()
+        ai_direction = str(
+            LIVE_CONFIG.get("KOR_PREMARKET_AI_DIRECTION") or ""
+        ).upper().strip()
+        confidence = float(
+            LIVE_CONFIG.get("KOR_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0
+        )
+        reason = str(
+            LIVE_CONFIG.get("KOR_PREMARKET_AI_REASON") or ""
+        ).strip()
+        min_confidence = float(
+            LIVE_CONFIG.get("KOR_PREMARKET_AI_MIN_CONFIDENCE", 0.70) or 0.70
+        )
+        min_confidence = max(0.0, min(1.0, min_confidence))
+        result.update({
+            "ai_direction": ai_direction,
+            "confidence": confidence,
+            "reason": reason,
+        })
+        if ai_session_date != current_session_date:
+            result["status"] = "AI_STALE"
+            return result
+        if ai_direction not in ("BULLISH", "BEARISH"):
+            result["status"] = "AI_NEUTRAL"
+            return result
+        if confidence < min_confidence:
+            result["status"] = "AI_LOW_CONF"
+            return result
+        if ai_direction == quant_direction:
+            result["status"] = "AI_MATCH"
+            return result
+        result["allowed"] = False
+        result["status"] = "AI_CONFLICT"
+        return result
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [KOR AI GATE] 계산 실패 → 기존 Quant 유지 | "
+            f"{type(e).__name__}: {e}"
+        )
+        result["status"] = "AI_ERROR"
+        return result
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -11612,7 +11680,30 @@ def check_pre_market_time():
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
         send_telegram_message("📡 [KOR 장전 최종] /ai와 동일한 실시간 AI 분석을 실행합니다.")
-        run_manual_ai_brain("KOR")
+        ai_ok = run_manual_ai_brain("KOR")
+        if ai_ok:
+            LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = str(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or ""
+            ).upper().strip()
+            LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = float(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
+            )
+            LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = str(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or ""
+            ).strip()
+            LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = float(
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time()
+            )
+            LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = now_kst.strftime("%Y-%m-%d")
+            log_to_file(
+                f"🧠 [KOR AI SESSION] 장전 AI 저장 | "
+                f"direction={LIVE_CONFIG['KOR_PREMARKET_AI_DIRECTION']} | "
+                f"confidence={LIVE_CONFIG['KOR_PREMARKET_AI_CONFIDENCE']:.3f} | "
+                f"date={LIVE_CONFIG['KOR_PREMARKET_AI_SESSION_DATE']}"
+            )
+            save_engine_state()
+        else:
+            log_to_file("⚠️ [KOR AI SESSION] 장전 AI 결과 저장 실패 → 이번 거래일은 Quant 단독 사용")
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
@@ -13830,6 +13921,17 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             except Exception:
                 pass
             return True
+        if chat_id is None:
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = bias
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = confidence
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = reason
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_PRICE"] = target_price
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_TICKER"] = target_ticker
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_LABEL"] = target_label
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TARGET_CURRENT_PRICE"] = target_current
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_HORIZON"] = horizon
+            LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = time.time()
+
         send_telegram_message(
             f"🧠 [VERTEX AI] KOSPI200 향방 분석\n"
             f"• 판단: {emoji} {bias} ({bias_ko}) → ({target_label})\n"
@@ -13981,27 +14083,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
         }
         LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = state
 
-        # 전환 순간 Vertex 1차 확인.
-        try:
-            last_vertex = float(
-                LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0
-            )
-            cooldown = float(
-                LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120
-            )
-            if now_ts - last_vertex >= cooldown:
-                LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = now_ts
-                run_vertex_kor_ai_brain(
-                    signal_direction=direction,
-                    signal_alert=True,
-                )
-        except Exception as e:
-            # Vertex 오류는 후보 자체를 취소하지 않는다.
-            log_to_file(
-                "⚠️ [KOR TIMING] EARLY Vertex 확인 실패: "
-                f"{type(e).__name__}: {e}"
-            )
-
+        # 10.08.06: 장전 AI 1회 결과만 사용한다. 장중 Vertex 재호출 없음.
         vbias = str(
             LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A"
         ).upper()
@@ -14179,34 +14261,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
     if state["count"] < required_bars:
         return
 
-    # ------------------------------------------------------------
-    # 5) CONFIRMED 직전 Vertex 재확인
-    # ------------------------------------------------------------
-    try:
-        last_vertex = float(
-            LIVE_CONFIG.get("KOR_TIMING_LAST_VERTEX_TS", 0.0) or 0.0
-        )
-        cooldown = float(
-            LIVE_CONFIG.get("KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC", 120) or 120
-        )
-        if time.time() - last_vertex >= cooldown:
-            LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = time.time()
-            run_vertex_kor_ai_brain(
-                signal_direction=direction,
-                signal_alert=True,
-            )
-            vbias = str(
-                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "N/A"
-            ).upper()
-            vconf = float(
-                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
-            )
-    except Exception as e:
-        log_to_file(
-            "⚠️ [KOR TIMING] CONFIRMED Vertex 재확인 실패: "
-            f"{type(e).__name__}: {e}"
-        )
-
+    # 10.08.06: CONFIRMED에서도 장전 1회 AI 결과만 사용한다.
     # Vertex가 사용 가능하고 반대 방향이면 이번 확인만 실패.
     # N/A/오류는 전체 CONFIRM을 취소하지 않는다.
     if vbias in ("BULLISH", "BEARISH") and vbias != direction:
@@ -16665,6 +16720,32 @@ def data_thread():
                 "confidence": 0.0,
                 "reason": "",
             }
+            kor_ai_gate = {
+                "allowed": True,
+                "status": "NOT_APPLICABLE",
+                "ai_direction": "",
+                "confidence": 0.0,
+                "reason": "",
+            }
+            if mode == "KOR" and real_flip:
+                kor_ai_gate = _get_kor_premarket_ai_gate(new_signal)
+                if kor_ai_gate["status"] == "AI_MATCH":
+                    log_to_file(
+                        f"✅ [KOR AI GATE] Quant={new_signal} == AI={kor_ai_gate['ai_direction']} | "
+                        f"confidence={kor_ai_gate['confidence'] * 100:.1f}% → 자동매매 허용"
+                    )
+                elif kor_ai_gate["status"] == "AI_CONFLICT":
+                    log_to_file(
+                        f"🛑 [KOR AI GATE] Quant={new_signal} ↔ AI={kor_ai_gate['ai_direction']} | "
+                        f"confidence={kor_ai_gate['confidence'] * 100:.1f}% → 자동매매 차단 | "
+                        f"reason={kor_ai_gate['reason'] or 'N/A'}"
+                    )
+                else:
+                    log_to_file(
+                        f"ℹ️ [KOR AI GATE] Quant={new_signal} | status={kor_ai_gate['status']} | "
+                        f"AI={kor_ai_gate['ai_direction'] or 'N/A'} | "
+                        f"confidence={kor_ai_gate['confidence'] * 100:.1f}% → Quant 사용"
+                    )
             if mode == "USA" and usa_regular_flip:
                 usa_ai_gate = _get_usa_premarket_ai_gate(new_signal)
                 if usa_ai_gate["status"] == "AI_MATCH":
@@ -16691,6 +16772,7 @@ def data_thread():
                 and "⏳" not in str(reason)
                 and (mode != "USA" or usa_regular_flip)
                 and (mode != "USA" or usa_ai_gate["allowed"])
+                and (mode != "KOR" or kor_ai_gate["allowed"])
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
@@ -16976,6 +17058,15 @@ if __name__ == "__main__":
                 log_to_all(COL_SUMM, "🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화")
                 reset_daily_variables()
                 maybe_rollover_engine_session("KOR")
+                LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = ""
+                LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = 0.0
+                LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = ""
+                LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = 0.0
+                LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = ""
+                LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = ""
+                LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = 0.0
+                LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = ""
+                LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = 0.0
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
