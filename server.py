@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.01
+# Version: 10.08.03
+# 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
 # 10.08.01: USA PREMARKET→REGULAR 신호 연속 유지. 정규장 OPEN RESET 제거 + 동일 신호 재매매 방지
 # 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 + 10분 재전환 쿨다운 + 상태 영속화
 # 10.07.03: KOR EARLY STRUCTURE 감지 함수의 누락된 except 보완 — SyntaxError 수정
@@ -19,7 +20,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.02"
+VERSION = "10.08.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -537,6 +538,13 @@ LIVE_CONFIG = {
     "PREMARKET_ENTRY_ATTEMPTED": False,
     "PREMARKET_HOLD_ACTIVE": False,
     "PREMARKET_SESSION_DATE": "",
+    # 10.08.03: USA 자동 장전 AI는 하루 1회 결과를 거래일 단위로 저장한다.
+    "USA_PREMARKET_AI_DIRECTION": "",
+    "USA_PREMARKET_AI_CONFIDENCE": 0.0,
+    "USA_PREMARKET_AI_REASON": "",
+    "USA_PREMARKET_AI_TS": 0.0,
+    "USA_PREMARKET_AI_SESSION_DATE": "",
+    "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
     # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
@@ -7609,6 +7617,49 @@ def _get_usa_reflip_pre1_relative_pct(new_ticker: str, old_ticker: str):
         return None
 
 
+def _get_usa_premarket_ai_gate(quant_direction):
+    """USA 정규장 새로운 Quant 방향 전환에만 장전 AI를 검증자로 사용한다."""
+    quant_direction = str(quant_direction or "").upper().strip()
+    result = {
+        "allowed": True,
+        "status": "AI_NA",
+        "ai_direction": "",
+        "confidence": 0.0,
+        "reason": "",
+    }
+    if quant_direction not in ("BULLISH", "BEARISH"):
+        return result
+    try:
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session_date = now_ny.strftime("%Y-%m-%d")
+        ai_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
+        ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "").upper().strip()
+        confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
+        reason = str(LIVE_CONFIG.get("USA_PREMARKET_AI_REASON") or "").strip()
+        min_conf = float(LIVE_CONFIG.get("USA_PREMARKET_AI_MIN_CONFIDENCE", 0.70) or 0.70)
+        min_conf = max(0.0, min(1.0, min_conf))
+        result.update({"ai_direction": ai_direction, "confidence": confidence, "reason": reason})
+        if ai_date != session_date:
+            result["status"] = "AI_STALE"
+            return result
+        if ai_direction not in ("BULLISH", "BEARISH"):
+            result["status"] = "AI_NEUTRAL"
+            return result
+        if confidence < min_conf:
+            result["status"] = "AI_LOW_CONF"
+            return result
+        if ai_direction == quant_direction:
+            result["status"] = "AI_MATCH"
+            return result
+        result["allowed"] = False
+        result["status"] = "AI_CONFLICT"
+        return result
+    except Exception as e:
+        log_to_file(f"⚠️ [USA AI GATE] 계산 실패 → 기존 Quant 유지 | {type(e).__name__}: {e}")
+        result["status"] = "AI_ERROR"
+        return result
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -11589,7 +11640,30 @@ def check_pre_market_time():
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
         send_telegram_message("📡 [USA 장전 최종] /ai와 동일한 실시간 AI 분석을 실행합니다.")
-        run_manual_ai_brain("USA")
+        ai_ok = run_manual_ai_brain("USA")
+        if ai_ok:
+            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = str(
+                LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or ""
+            ).upper().strip()
+            LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = float(
+                LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0
+            )
+            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(
+                LIVE_CONFIG.get("VERTEX_AI_REASON") or ""
+            ).strip()
+            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(
+                LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()
+            )
+            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
+            log_to_file(
+                f"🧠 [USA AI SESSION] 장전 AI 저장 | "
+                f"direction={LIVE_CONFIG['USA_PREMARKET_AI_DIRECTION']} | "
+                f"confidence={LIVE_CONFIG['USA_PREMARKET_AI_CONFIDENCE']:.3f} | "
+                f"date={LIVE_CONFIG['USA_PREMARKET_AI_SESSION_DATE']}"
+            )
+            save_engine_state()
+        else:
+            log_to_file("⚠️ [USA AI SESSION] 장전 AI 결과 저장 실패 → 이번 거래일은 Quant 단독 사용")
         USA_OPEN_NOTIFY_DONE = True
 
 
@@ -16575,11 +16649,39 @@ def data_thread():
             # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
             # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
             # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
+            usa_ai_gate = {
+                "allowed": True,
+                "status": "NOT_APPLICABLE",
+                "ai_direction": "",
+                "confidence": 0.0,
+                "reason": "",
+            }
+            if mode == "USA" and usa_regular_flip:
+                usa_ai_gate = _get_usa_premarket_ai_gate(new_signal)
+                if usa_ai_gate["status"] == "AI_MATCH":
+                    log_to_file(
+                        f"✅ [USA AI GATE] Quant={new_signal} == AI={usa_ai_gate['ai_direction']} | "
+                        f"confidence={usa_ai_gate['confidence'] * 100:.1f}% → 자동매매 허용"
+                    )
+                elif usa_ai_gate["status"] == "AI_CONFLICT":
+                    log_to_file(
+                        f"🛑 [USA AI GATE] Quant={new_signal} ↔ AI={usa_ai_gate['ai_direction']} | "
+                        f"confidence={usa_ai_gate['confidence'] * 100:.1f}% → 자동매매 차단 | "
+                        f"reason={usa_ai_gate['reason'] or 'N/A'}"
+                    )
+                else:
+                    log_to_file(
+                        f"ℹ️ [USA AI GATE] Quant={new_signal} | status={usa_ai_gate['status']} | "
+                        f"AI={usa_ai_gate['ai_direction'] or 'N/A'} | "
+                        f"confidence={usa_ai_gate['confidence'] * 100:.1f}% → Quant 사용"
+                    )
+
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
                 and (mode != "USA" or usa_regular_flip)
+                and (mode != "USA" or usa_ai_gate["allowed"])
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
@@ -16892,6 +16994,11 @@ if __name__ == "__main__":
                 LIVE_CONFIG["_TIMING_ALERT_DATE"] = _session_date("USA")
                 LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
                 LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+                LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ""
+                LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = 0.0
+                LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = ""
+                LIVE_CONFIG["USA_PREMARKET_AI_TS"] = 0.0
+                LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = ""
                 sync_sheet_settings()
                 save_engine_state()
                 us_reset_done_today = True
