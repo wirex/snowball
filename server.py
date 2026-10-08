@@ -11488,7 +11488,7 @@ def collect_premarket_snapshot(market):
                         )
                     snapshot["data"][label] = item
             except Exception as e:
-                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e")
+                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
 
         try:
             nq = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30, 60, 120))
