@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.02
+# Version: 10.09.03
+# 10.09.03: USA AI 분석에 SOXL·SOXS 기준가와 목표가/예상 변동률을 동시에 표시
 # 10.09.02: 미국 10년물 국채금리(^TNX) 실측값/변화폭을 KOR·USA AI 분석에 추가
 # 10.09.01: 실시간 방향/주문에서 AI 게이트 제거 + USA 정규장 시작 상태 1회 알림
 # 10.08.12: USA 방향전환 Telegram에도 10분 재전환 쿨다운 적용
@@ -30,7 +31,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.02"
+VERSION = "10.09.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13230,12 +13231,19 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         latest = work.iloc[-1]
         last_close = float(latest["Close"])
         current_price = live_price if live_price > 0 else last_close
-        # 방향별 실제 매매 대상 가격: BULLISH=SOXL, BEARISH=SOXS
-        soxl_current = current_price
+        # SOXL / SOXS는 각자의 실시간 기준가를 독립적으로 조회한다.
+        try:
+            soxl_current = float(fetch_current_price(USA_LEV, mode="USA") or 0)
+        except Exception:
+            soxl_current = 0.0
         try:
             soxs_current = float(fetch_current_price(USA_INV, mode="USA") or 0)
         except Exception:
             soxs_current = 0.0
+        if soxl_current <= 0 and ticker == USA_LEV:
+            soxl_current = current_price
+        if soxs_current <= 0 and ticker == USA_INV:
+            soxs_current = current_price
 
         rows = []
         for _, row in model_df.iterrows():
@@ -13303,17 +13311,19 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "SOXL과 NQ의 마지막 완료봉 시각 차이가 10분 이상이면 NQ 데이터가 오래된 것으로 보고 영향도를 낮춰라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
-            "keys=bias,confidence,target_price,horizon,reason,entry_risk. "
-            "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. "
-            "confidence는 0~1 숫자. "
-            "target_price는 bias에 맞는 실제 목표 매매종목 가격 숫자. 계산하기 어려우면 null을 사용하라. "
-            "horizon은 반드시 1D이다. 다른 값(3D/5D)은 반환하지 않는다. "
-            "reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. " 
+            "keys=bias,confidence,target_price,target_price_soxl,target_price_soxs,horizon,reason,entry_risk. "
+            "bias는 BULLISH|BEARISH|NEUTRAL 중 하나. confidence는 0~1 숫자. "
+            "target_price_soxl과 target_price_soxs는 다음 1거래일의 각 종목 목표가격이며, 각 종목 현재가를 기준으로 독립적으로 예측하라. "
+            "두 종목은 레버리지/인버스 ETF이므로 서로 정확한 역방향 수익률이라고 가정하지 마라. 산출 근거가 부족한 종목은 null을 반환하라. "
+            "target_price는 기존 호환용 필드로, BULLISH이면 target_price_soxl, BEARISH이면 target_price_soxs와 같은 가격을 반환하라. NEUTRAL이면 SOXL 목표가를 사용하라. "
+            "horizon은 반드시 1D이다. reason은 한국어 한 줄(최대 120자). 내부 계산과정은 출력하지 않는다. "
             "entry_risk는 NORMAL|OVERBOUGHT|EXTREME_OVERBOUGHT|OVERSOLD|EXTREME_OVERSOLD 중 하나이다. "
-            "BULLISH이면 목표종목은 SOXL, BEARISH이면 목표종목은 SOXS로 한다. "
-            "target_price는 반드시 해당 목표종목의 현재가를 기준으로 한 다음 1거래일 목표가격이다.\n\n"
-            "현재 목표종목 가격:\n"
-            + json.dumps({"SOXL": round(soxl_current, 4), "SOXS": round(soxs_current, 4)}, ensure_ascii=False)
+            "두 목표가는 반드시 각각의 종목 현재가를 기준으로 산출하라.\n\n"
+            "현재 두 종목 기준가(USD):\n"
+            + json.dumps({
+                "SOXL": round(soxl_current, 4) if soxl_current > 0 else None,
+                "SOXS": round(soxs_current, 4) if soxs_current > 0 else None,
+            }, ensure_ascii=False)
             + "\n\n현재 기술지표:\n"
             + json.dumps(recent_context, ensure_ascii=False)
             + "\n\n최근 30개 일봉:\n"
@@ -13349,6 +13359,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                         "confidence",
                         "horizon",
                         "reason",
+                        "target_price_soxl",
+                        "target_price_soxs",
                     ],
                     "properties": {
                         "bias": {
@@ -13359,6 +13371,14 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                             "type": "NUMBER",
                         },
                         "target_price": {
+                            "type": "NUMBER",
+                            "nullable": True,
+                        },
+                        "target_price_soxl": {
+                            "type": "NUMBER",
+                            "nullable": True,
+                        },
+                        "target_price_soxs": {
                             "type": "NUMBER",
                             "nullable": True,
                         },
@@ -13584,27 +13604,54 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             return False
 
-        target_price = result.get("target_price")
-        try:
-            target_price = float(target_price)
-        except Exception:
-            target_price = None
+        def _safe_positive_price(value):
+            try:
+                parsed = float(value)
+                return parsed if np.isfinite(parsed) and parsed > 0 else None
+            except Exception:
+                return None
+
+        target_price_soxl = _safe_positive_price(result.get("target_price_soxl"))
+        target_price_soxs = _safe_positive_price(result.get("target_price_soxs"))
+        target_price = _safe_positive_price(result.get("target_price"))
+        if target_price is None:
+            target_price = (
+                target_price_soxs if bias == "BEARISH" else target_price_soxl
+            )
 
         target_info = _ai_target_instrument_info("USA", bias)
         target_ticker = target_info["ticker"]
         target_label = target_info["label"]
         target_current = float(target_info["price"] or 0)
-        # KIS 현재가 조회가 실패하면 모델 입력에 제공한 SOXL/SOXS 현재가를 사용한다.
+        # KIS 현재가 조회가 실패하면 종목별 실측 기준가를 사용한다.
         if target_current <= 0:
-            target_current = soxl_current if bias != "BEARISH" else soxs_current
+            target_current = soxs_current if bias == "BEARISH" else soxl_current
         target_text = (
-            f"{target_price:.2f}"
+            f"${target_price:,.2f}"
             if target_price is not None
             else "N/A"
         )
         if target_price is not None and target_current > 0:
             target_change = (target_price / target_current - 1.0) * 100.0
             target_text += f" ({target_change:+.2f}%)"
+
+        def _format_pair_target(symbol, target, current):
+            if target is None:
+                return "N/A (목표가 산출 불가)"
+            text = f"${target:,.2f}"
+            if current > 0:
+                change_pct = (target / current - 1.0) * 100.0
+                text += f" ({change_pct:+.2f}%)"
+            else:
+                text += " (기준가 조회 불가)"
+            return text
+
+        soxl_target_text = _format_pair_target(
+            "SOXL", target_price_soxl, soxl_current
+        )
+        soxs_target_text = _format_pair_target(
+            "SOXS", target_price_soxs, soxs_current
+        )
 
         bias_label = {
             "BULLISH": "🟢 BULLISH (상승)",
@@ -13637,12 +13684,15 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
         LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
 
+        soxl_current_text = f"${soxl_current:,.2f}" if soxl_current > 0 else "N/A"
+        soxs_current_text = f"${soxs_current:,.2f}" if soxs_current > 0 else "N/A"
         msg = (
             f"🧠 [VERTEX AI] {ticker} 향방 분석\n"
             f"• 판단: {bias_label} → ({target_label})\n"
-            f"• 분석 기준가: {ticker} {current_price:.2f}\n"
-            f"• 목표종목: {target_label}\n"
-            f"• 목표가: {target_text}\n"
+            f"• 분석 기준가: SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
+            f"• 목표가 ({horizon}):\n"
+            f"  - SOXL 목표가 {soxl_target_text}\n"
+            f"  - SOXS 목표가 {soxs_target_text}\n"
             f"• 전망기간: {horizon}\n"
             f"• 신뢰도: {confidence_text}\n"
             f"• 진입위험: {entry_risk}\n"
@@ -13673,6 +13723,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         log_to_file(
             f"🧠 [VERTEX AI] {ticker} bias={bias} "
             f"confidence={confidence} target={target_price} "
+            f"target_soxl={target_price_soxl} target_soxs={target_price_soxs} "
             f"horizon={horizon} model={cfg['model']}"
         )
         try:
