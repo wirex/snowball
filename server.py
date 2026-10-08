@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.11
+# Version: 10.08.12
+# 10.08.12: USA 방향전환 Telegram에도 10분 재전환 쿨다운 적용
 # 10.08.11: 실제 KOR 방향전환 Telegram 중복방지 오류 수정 — 당일 재전환도 알림
 # 10.08.10: 일시적 NEUTRAL의 상태저장 덮어쓰기 방지 + 마지막 방향 우선 복원
 # 10.08.09: 프로그램 재시작 시 복원된 이전 시장 방향을 Telegram으로 1회 알림
@@ -27,7 +28,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.11"
+VERSION = "10.08.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16651,9 +16652,13 @@ def data_thread():
             )
 
             if mode == "USA":
-                # USA는 PREMARKET/REGULAR의 genuine FLIP을 동일하게 알린다.
+                # 10.08.12:
+                # USA도 KOR와 동일하게 실제 방향전환(real_flip)만 Telegram으로 알린다.
+                # PREMARKET/REGULAR에서만 genuine FLIP을 인정하고,
+                # 마지막 Telegram 후 10분 이내의 급격한 재전환은 차단한다.
                 timing_alert_allowed = (
-                    usa_premarket_flip or usa_regular_flip
+                    (usa_premarket_flip or usa_regular_flip)
+                    and not timing_cooldown
                 )
 
             if mode != "USA" and real_flip and timing_cooldown:
