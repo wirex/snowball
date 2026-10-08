@@ -11471,10 +11471,10 @@ def collect_premarket_snapshot(market):
                     symbol,
                     reference_mode=ref_mode,
                 )
-                if pct is not None:
+                if pct is not None or (symbol == "^TNX" and price is not None):
                     item = {
                         "price": float(price) if price is not None else None,
-                        "pct": float(pct),
+                        "pct": float(pct) if pct is not None else None,
                     }
                     if symbol == "^TNX":
                         item["yield_pct"] = float(price) if price is not None else None
@@ -11536,10 +11536,10 @@ def collect_premarket_snapshot(market):
                 )
                 if pct is None:
                     pct = fetch_yahoo_daily_change(symbol)
-                if pct is not None:
+                if pct is not None or (symbol == "^TNX" and price is not None):
                     item = {
                         "price": float(price) if price is not None else None,
-                        "pct": float(pct),
+                        "pct": float(pct) if pct is not None else None,
                     }
                     if symbol == "^TNX":
                         item["yield_pct"] = float(price) if price is not None else None
