@@ -11519,10 +11519,21 @@ def collect_premarket_snapshot(market):
                 if pct is None:
                     pct = fetch_yahoo_daily_change(symbol)
                 if pct is not None:
-                    snapshot["data"][label] = {
+                    item = {
                         "price": float(price) if price is not None else None,
                         "pct": float(pct),
                     }
+                    if symbol == "^TNX":
+                        item["yield_pct"] = float(price) if price is not None else None
+                        item["change_pp"] = (
+                            float(price) - float(ref)
+                            if price is not None and ref is not None else None
+                        )
+                        item["change_bp"] = (
+                            (float(price) - float(ref)) * 100.0
+                            if price is not None and ref is not None else None
+                        )
+                    snapshot["data"][label] = item
             except Exception as e:
                 log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR {symbol} 실패: {e}")
 
@@ -13180,6 +13191,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "SOXL 단기 Bias와 QUANT/레거시 추세엔진가 BULLISH로 정렬되어 있으면 RSI2가 85/95 이상이어도 방향은 BULLISH로 유지하고 "
             "ENTRY_RISK만 OVERBOUGHT/EXTREME_OVERBOUGHT로 표시하라. "
             "RSI2 과매수는 BULLISH를 자동으로 BEARISH로 뒤집는 조건이 아니라 추격매수 위험 요인으로 reason에 반영하라. "
+            "미국 10년물 국채수익률(us10y_treasury_yield)을 반드시 확인하라. 현재 금리, 전일 대비 변화(%p/bp), 5/15/30/60/120분 변화가 제공되면 함께 평가하라. "
+            "금리가 단시간에 급등하고 NQ 선물과 SOXX가 함께 하락하면 금리발 위험회피(risk-off)로 판단 근거에 명시하고 하락 위험을 높여라. "
+            "금리 데이터가 누락되면 값을 추정하지 말고 unavailable로 취급하라. "
             "SOXL과 NQ의 마지막 완료봉 시각 차이가 10분 이상이면 NQ 데이터가 오래된 것으로 보고 영향도를 낮춰라. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용하라.\n\n"
             "반드시 JSON 하나만 반환한다. "
@@ -13745,6 +13759,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
             "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
             "하이닉스 ADR과 VIXY도 보조지표로 사용한다. "
+            "미국 10년물 국채수익률(us10y_treasury_yield)도 보조지표로 확인하고, 최근 금리가 급등하면서 미국 반도체/NQ가 하락하면 글로벌 위험회피 압력을 하락 근거로 반영한다. "
+            "금리 데이터가 누락되면 값을 추정하지 말고 unavailable로 취급한다. "
             "전일 KODEX200 수익률이나 과거 정규장 수익률은 제공되지 않았으므로 추정하지 않는다. "
             "데이터가 충돌하면 KOSPI200 선물의 최신 단기 모멘텀을 우선한다. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용한다.\n\n"
