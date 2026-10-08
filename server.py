@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.12
+# Version: 10.09.01
+# 10.09.01: 실시간 방향/주문에서 AI 게이트 제거 + USA 정규장 시작 상태 1회 알림
 # 10.08.12: USA 방향전환 Telegram에도 10분 재전환 쿨다운 적용
 # 10.08.11: 실제 KOR 방향전환 Telegram 중복방지 오류 수정 — 당일 재전환도 알림
 # 10.08.10: 일시적 NEUTRAL의 상태저장 덮어쓰기 방지 + 마지막 방향 우선 복원
@@ -28,7 +29,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.12"
+VERSION = "10.09.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12128,6 +12129,56 @@ def update_hybrid_market_mode():
                     log_to_all(COL_SUMM, msg)
                     send_telegram_message(msg)
                     LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
+
+                    # 10.09.01: PREMARKET→REGULAR 전환 시 현재 Quant 방향/매매 모드를 한 번 보고한다.
+                    # 상태 보고 전용이며, 중복 주문이나 신규 신호를 만들지 않는다.
+                    if usa_session == "REGULAR" and prev_usa_session == "PREMARKET":
+                        current_direction = str(
+                            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                            or LIVE_CONFIG.get("TREND_DIRECTION")
+                            or "NEUTRAL"
+                        ).upper().strip()
+                        if current_direction not in ("BULLISH", "BEARISH"):
+                            current_direction = "NEUTRAL"
+                        current_target = (
+                            USA_LEV if current_direction == "BULLISH"
+                            else USA_INV if current_direction == "BEARISH"
+                            else "대기"
+                        )
+                        try:
+                            _soxl = fetch_current_price("SOXL", mode="USA")
+                            _soxs = fetch_current_price("SOXS", mode="USA")
+                            _price_line = (
+                                f"💵 SOXL={float(_soxl):.2f} | SOXS={float(_soxs):.2f}"
+                                if _soxl and _soxs and float(_soxl) > 0 and float(_soxs) > 0
+                                else "💵 SOXL/SOXS 현재가 조회 실패"
+                            )
+                        except Exception:
+                            _price_line = "💵 SOXL/SOXS 현재가 조회 실패"
+                        _auto_status = (
+                            "👁️ 관망 모드 — 실제 주문 없음"
+                            if is_observation_mode()
+                            else "🤖 자동매매 ON — Quant 신호와 기존 시간/리스크 게이트에 따라 처리"
+                        )
+                        _direction_label = {
+                            "BULLISH": "BULLISH (상승)",
+                            "BEARISH": "BEARISH (하락)",
+                            "NEUTRAL": "NEUTRAL (대기)",
+                        }[current_direction]
+                        _open_status_msg = (
+                            "📊 [REGULAR OPEN STATUS] USA 정규장 진입 상태\n"
+                            f"• 현재 Quant 방향: {_direction_label}\n"
+                            f"• 대상: {current_target}\n"
+                            f"{_price_line}\n"
+                            f"• 매매 모드: {_auto_status}\n"
+                            "• 상태 보고이며, 이 메시지로 주문하지 않습니다."
+                        )
+                        log_to_all(COL_SUMM, _open_status_msg)
+                        send_telegram_message(_open_status_msg)
+                        log_to_file(
+                            f"📨 [REGULAR OPEN STATUS] direction={current_direction} "
+                            f"target={current_target} observation={is_observation_mode()}"
+                        )
                 LIVE_CONFIG["USA_SESSION"] = usa_session
             log_mode_keepalive(CURRENT_MODE, raw_mode)
 
@@ -16669,7 +16720,7 @@ def data_thread():
 
             # 10.08.01: USA PREMARKET 방향 전환은 발생 사실만 알린다.
             # PREMARKET에서는 자동매매가 켜져 있어도 주문을 내지 않는다.
-            if usa_premarket_flip:
+            if usa_premarket_flip and not timing_cooldown:
                 try:
                     pre_target = USA_LEV if new_signal == "BULLISH" else USA_INV
                     pre_dir = (
@@ -16692,10 +16743,14 @@ def data_thread():
                         f"🎯 방향: {pre_target}\n"
                         f"{pre_price_text}\n"
                         f"• 프리마켓에서 새로운 신호가 발생했습니다.\n"
-                        f"• 정규장까지 같은 신호가 유지되면 추가 알림/매매는 하지 않습니다."
+                        f"• 같은 방향이 정규장까지 유지되면 반복 알림/재매매는 하지 않습니다.\n"
+                        f"• 정규장 시작 시 현재 방향/매매 상태를 별도로 1회 안내합니다."
                     )
                     log_to_all(COL_SUMM, premarket_msg)
                     send_telegram_message(premarket_msg)
+                    timing_alert_map[timing_alert_key] = new_signal
+                    LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
+                    save_engine_state()
                     log_to_file(
                         f"📨 [PREMARKET SIGNAL] USA {prev_signal}->{new_signal} 전환 사실 알림 완료"
                     )
@@ -16718,66 +16773,13 @@ def data_thread():
             # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
             # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
             # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
-            usa_ai_gate = {
-                "allowed": True,
-                "status": "NOT_APPLICABLE",
-                "ai_direction": "",
-                "confidence": 0.0,
-                "reason": "",
-            }
-            kor_ai_gate = {
-                "allowed": True,
-                "status": "NOT_APPLICABLE",
-                "ai_direction": "",
-                "confidence": 0.0,
-                "reason": "",
-            }
-            if mode == "KOR" and real_flip:
-                kor_ai_gate = _get_kor_premarket_ai_gate(new_signal)
-                if kor_ai_gate["status"] == "AI_MATCH":
-                    log_to_file(
-                        f"✅ [KOR AI GATE] Quant={new_signal} == AI={kor_ai_gate['ai_direction']} | "
-                        f"confidence={kor_ai_gate['confidence'] * 100:.1f}% → 자동매매 허용"
-                    )
-                elif kor_ai_gate["status"] == "AI_CONFLICT":
-                    log_to_file(
-                        f"🛑 [KOR AI GATE] Quant={new_signal} ↔ AI={kor_ai_gate['ai_direction']} | "
-                        f"confidence={kor_ai_gate['confidence'] * 100:.1f}% → 자동매매 차단 | "
-                        f"reason={kor_ai_gate['reason'] or 'N/A'}"
-                    )
-                else:
-                    log_to_file(
-                        f"ℹ️ [KOR AI GATE] Quant={new_signal} | status={kor_ai_gate['status']} | "
-                        f"AI={kor_ai_gate['ai_direction'] or 'N/A'} | "
-                        f"confidence={kor_ai_gate['confidence'] * 100:.1f}% → Quant 사용"
-                    )
-            if mode == "USA" and usa_regular_flip:
-                usa_ai_gate = _get_usa_premarket_ai_gate(new_signal)
-                if usa_ai_gate["status"] == "AI_MATCH":
-                    log_to_file(
-                        f"✅ [USA AI GATE] Quant={new_signal} == AI={usa_ai_gate['ai_direction']} | "
-                        f"confidence={usa_ai_gate['confidence'] * 100:.1f}% → 자동매매 허용"
-                    )
-                elif usa_ai_gate["status"] == "AI_CONFLICT":
-                    log_to_file(
-                        f"🛑 [USA AI GATE] Quant={new_signal} ↔ AI={usa_ai_gate['ai_direction']} | "
-                        f"confidence={usa_ai_gate['confidence'] * 100:.1f}% → 자동매매 차단 | "
-                        f"reason={usa_ai_gate['reason'] or 'N/A'}"
-                    )
-                else:
-                    log_to_file(
-                        f"ℹ️ [USA AI GATE] Quant={new_signal} | status={usa_ai_gate['status']} | "
-                        f"AI={usa_ai_gate['ai_direction'] or 'N/A'} | "
-                        f"confidence={usa_ai_gate['confidence'] * 100:.1f}% → Quant 사용"
-                    )
-
+            # 10.09.01: 장중 방향/알림/주문은 MAJOR_SWING_3M Quant만 결정한다.
+            # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
                 not open_quiet
                 and new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
                 and (mode != "USA" or usa_regular_flip)
-                and (mode != "USA" or usa_ai_gate["allowed"])
-                and (mode != "KOR" or kor_ai_gate["allowed"])
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
@@ -16797,6 +16799,8 @@ def data_thread():
                 execution_signal = (early_trade_signal if mode == "KOR" and early_trade_signal in ("BULLISH", "BEARISH") else new_signal)
                 if mode == "KOR" and execution_signal != new_signal:
                     log_to_file(f"⚡ [KOR EARLY ENTRY] Quant/ST={new_signal} → 진입 방향={execution_signal}")
+                # AI와의 방향 일치 여부는 주문 실행에 관여하지 않는다.
+                # 자동주문 가능 여부는 관망모드/세션시간/리스크 및 기존 주문 게이트만 적용한다.
                 exec_ok = execute_decision(
                     execution_signal,
                     df=df_lev,
