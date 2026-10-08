@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.01
+# Version: 10.09.02
+# 10.09.02: 미국 10년물 국채금리(^TNX) 실측값/변화폭을 KOR·USA AI 분석에 추가
 # 10.09.01: 실시간 방향/주문에서 AI 게이트 제거 + USA 정규장 시작 상태 1회 알림
 # 10.08.12: USA 방향전환 Telegram에도 10분 재전환 쿨다운 적용
 # 10.08.11: 실제 KOR 방향전환 Telegram 중복방지 오류 수정 — 당일 재전환도 알림
@@ -29,7 +30,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.01"
+VERSION = "10.09.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9784,6 +9785,10 @@ def fetch_yahoo_intraday_window_changes(
             if before is None:
                 continue
             out[f"change_{int(mins)}m_pct"] = (current / before - 1.0) * 100.0
+            if symbol == "^TNX":
+                delta_pp = current - before
+                out[f"change_{int(mins)}m_pp"] = delta_pp
+                out[f"change_{int(mins)}m_bp"] = delta_pp * 100.0
 
         return out
     except Exception as e:
@@ -11456,6 +11461,7 @@ def collect_premarket_snapshot(market):
             ("NVDA", "NVDA"),
             ("MU", "MU"),
             ("^VIX", "VIX"),
+            ("^TNX", "US10Y"),
             ("SOXL", "SOXL"),
         ]
         for symbol, label in symbols:
@@ -11466,12 +11472,23 @@ def collect_premarket_snapshot(market):
                     reference_mode=ref_mode,
                 )
                 if pct is not None:
-                    snapshot["data"][label] = {
+                    item = {
                         "price": float(price) if price is not None else None,
                         "pct": float(pct),
                     }
+                    if symbol == "^TNX":
+                        item["yield_pct"] = float(price) if price is not None else None
+                        item["change_pp"] = (
+                            float(price) - float(ref)
+                            if price is not None and ref is not None else None
+                        )
+                        item["change_bp"] = (
+                            (float(price) - float(ref)) * 100.0
+                            if price is not None and ref is not None else None
+                        )
+                    snapshot["data"][label] = item
             except Exception as e:
-                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
+                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e")
 
         try:
             nq = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30, 60, 120))
@@ -11507,6 +11524,7 @@ def collect_premarket_snapshot(market):
             ("NVDA", "NVDA"),
             ("SOXL", "SOXL"),
             ("VIXY", "VIXY"),
+            ("^TNX", "US10Y"),
             ("QQQ", "QQQ"),
         ]
         for symbol, label in symbols:
@@ -11629,7 +11647,7 @@ def format_premarket_history(market):
     observe_minutes = 120 if str(market).upper() == "USA" else 60
     lines = [f"[{market} 장전 {observe_minutes}분 추세]"]
     if market == "USA":
-        labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "SOXL"]
+        labels = ["NQ", "SOXX", "NVDA", "MU", "VIX", "US10Y", "SOXL"]
 
         # 2시간 관찰 전체 구간의 NQ 모멘텀을 Gemini에게 별도로 전달한다.
         nq_window = _premarket_window_changes("USA", "NQ", (5, 15, 30, 60, 120))
@@ -11642,7 +11660,7 @@ def format_premarket_history(market):
             if wbits:
                 lines.append("NQ 모멘텀 | " + " | ".join(wbits))
     else:
-        labels = ["K200F", "SOXX", "NVDA", "MU", "SKHY", "SOXL", "VIXY"]
+        labels = ["K200F", "SOXX", "NVDA", "MU", "SKHY", "SOXL", "VIXY", "US10Y"]
 
         k200_window = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
         if k200_window:
@@ -11659,7 +11677,17 @@ def format_premarket_history(market):
         parts = [snap.get("kst", "--:--")]
         for label in labels:
             item = d.get(label)
-            if item and item.get("pct") is not None:
+            if not item:
+                continue
+            if label == "US10Y":
+                yield_pct = item.get("yield_pct", item.get("price"))
+                change_pp = item.get("change_pp")
+                if yield_pct is not None:
+                    yield_text = f"US10Y {float(yield_pct):.3f}%"
+                    if change_pp is not None:
+                        yield_text += f" ({float(change_pp):+.3f}%p)"
+                    parts.append(yield_text)
+            elif item.get("pct") is not None:
                 parts.append(f"{label} {float(item['pct']):+.2f}%")
         if market == "USA":
             nw = d.get("NQ_WINDOW") or {}
@@ -12888,6 +12916,64 @@ def _build_ai_quant_context():
     return {k: LIVE_CONFIG.get(k) for k in keys}
 
 
+def _build_us10y_yield_context():
+    """Yahoo Finance ^TNX의 미국 10년물 국채수익률과 변화폭을 반환한다."""
+    out = {
+        "data_available": False,
+        "symbol": "^TNX",
+        "label": "미국 10년물 국채수익률",
+        "unit": "%",
+        "change_unit": "%p",
+        "basis_point_unit": "bp",
+    }
+    try:
+        current, previous, relative_pct, ts = fetch_yahoo_last_change(
+            "^TNX", reference_mode="index"
+        )
+        if current is not None and float(current) > 0:
+            current = float(current)
+            out["data_available"] = True
+            out["current_yield_pct"] = round(current, 4)
+            if previous is not None and float(previous) > 0:
+                previous = float(previous)
+                change_pp = current - previous
+                out.update({
+                    "previous_close_yield_pct": round(previous, 4),
+                    "change_pp": round(change_pp, 4),
+                    "change_bp": round(change_pp * 100.0, 1),
+                })
+            if relative_pct is not None:
+                out["relative_change_pct"] = round(float(relative_pct), 4)
+            if ts:
+                out["timestamp_utc"] = datetime.fromtimestamp(
+                    int(ts), tz=timezone.utc
+                ).isoformat()
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [US10Y] 현재/전일 금리 조회 실패: {type(e).__name__}: {e}"
+        )
+
+    try:
+        window = fetch_yahoo_intraday_window_changes(
+            "^TNX", minutes=(5, 15, 30, 60, 120)
+        )
+        intraday = {
+            key: round(float(value), 4 if key.endswith("_pp") else 1)
+            for key, value in window.items()
+            if key.endswith("_pp") or key.endswith("_bp")
+        }
+        if intraday:
+            out["intraday"] = intraday
+        if window.get("current") is not None:
+            out.setdefault("data_available", True)
+            out.setdefault("current_yield_pct", round(float(window["current"]), 4))
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [US10Y] 단기 금리 변화 조회 실패: {type(e).__name__}: {e}"
+        )
+    return out
+
+
 def _build_ai_usa_context():
     syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC")]
     d={s:_build_ai_intraday_features(s,l) for s,l in syms}
@@ -12900,6 +12986,7 @@ def _build_ai_usa_context():
     soxx_vwap = _build_ai_vwap_context("SOXX")
     breadth = _build_ai_semiconductor_breadth()
     quant_state = _build_ai_quant_context()
+    us10y_yield = _build_us10y_yield_context()
     rsi2 = quant_state.get("USA_RSI2_VALUE")
     if rsi2 is not None:
         rsi2 = float(rsi2)
@@ -12932,6 +13019,7 @@ def _build_ai_usa_context():
         "primary_soxl": d["SOXL"],
         "semiconductor_index": d["SOXX"],
         "nq_futures": d["NQ=F"],
+        "us10y_treasury_yield": us10y_yield,
         "semiconductor_leaders": [d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")],
         "momentum_alignment": {
             "SOXL": soxl_momentum,
@@ -12957,9 +13045,27 @@ def _build_ai_usa_context():
 
 
 def _build_ai_kor_context():
-    intraday=_build_ai_intraday_features("069500.KS","KODEX200");daily=_build_ai_daily_features("069500.KS","6mo")
-    f=fetch_k200_futures_quote();w=_premarket_window_changes("KOR","K200F",(5,15,30,60))
-    return {"kodex200_intraday":intraday,"kodex200_daily":daily,"k200_futures":({"price":round(float(f["price"]),4),"change_pct":round(float(f["pct"]),4),"change_pt":round(float(f["pt"]),4),"session":str(f.get("session") or ""),"recent_change_pct":{k:round(float(v),4) for k,v in w.items() if v is not None}} if f else {"data_available":False})}
+    intraday = _build_ai_intraday_features("069500.KS", "KODEX200")
+    daily = _build_ai_daily_features("069500.KS", "6mo")
+    f = fetch_k200_futures_quote()
+    w = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+    return {
+        "kodex200_intraday": intraday,
+        "kodex200_daily": daily,
+        "k200_futures": (
+            {
+                "price": round(float(f["price"]), 4),
+                "change_pct": round(float(f["pct"]), 4),
+                "change_pt": round(float(f["pt"]), 4),
+                "session": str(f.get("session") or ""),
+                "recent_change_pct": {
+                    k: round(float(v), 4) for k, v in w.items() if v is not None
+                },
+            }
+            if f else {"data_available": False}
+        ),
+        "us10y_treasury_yield": _build_us10y_yield_context(),
+    }
 
 
 
