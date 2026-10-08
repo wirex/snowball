@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.09
+# Version: 10.08.10
+# 10.08.10: 일시적 NEUTRAL의 상태저장 덮어쓰기 방지 + 마지막 방향 우선 복원
 # 10.08.09: 프로그램 재시작 시 복원된 이전 시장 방향을 Telegram으로 1회 알림
 # 10.08.08: Telegram [매매 타이밍] 일일 횟수 제한 제거 + KOR 일시적 NEUTRAL 상태 안정화
 # 10.08.07: Telegram은 [매매 타이밍]만 전송. SERVER START STATUS / BUY SIGNAL은 로그에만 기록
@@ -25,7 +26,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.09"
+VERSION = "10.08.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2649,7 +2650,8 @@ def reset_engine_session(mode: str, reason: str):
     }
 
     try:
-        save_engine_state()
+        # 새 거래일 세션의 의도적인 NEUTRAL 초기화는 그대로 저장한다.
+        save_engine_state(preserve_last_direction=False)
     except Exception:
         pass
 
@@ -4153,8 +4155,14 @@ def _load_engine_state_document():
         return default_state
 
 
-def save_engine_state():
-    """KOR/USA 확정 신호를 각각 저장해 재시작 시 다른 시장 상태를 덮어쓰지 않는다."""
+def save_engine_state(preserve_last_direction=True):
+    """KOR/USA 확정 신호를 저장한다.
+
+    같은 거래일에 현재 런타임 값이 일시적으로 NEUTRAL로 흔들려도
+    이미 확정된 BULLISH/BEARISH 방향을 저장 파일에서 잃지 않는다.
+    단, 새 거래일 세션 초기화에서는 preserve_last_direction=False로
+    의도적인 NEUTRAL 상태를 저장한다.
+    """
     # data_thread / main loop / 기타 스레드가 동시에 상태를 저장할 수 있다.
     # 하나의 고정된 .tmp 파일을 공유하면 한 스레드가 os.replace()한 직후
     # 다른 스레드의 os.replace()가 FileNotFoundError가 될 수 있으므로
@@ -4175,17 +4183,60 @@ def save_engine_state():
     
             now = time.time()
             session_date = _session_date(mode)
-    
-            # 현재 시장의 상태만 갱신한다.
+
+            current_trend = _ai_norm_direction(
+                LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+            )
+            current_final = _ai_norm_direction(
+                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION", "NEUTRAL")
+            )
+            current_last_confirmed = _ai_norm_direction(
+                LIVE_CONFIG.get("LAST_CONFIRMED_SIGNAL", "NEUTRAL")
+            )
+
+            previous = sessions.get(mode) if isinstance(sessions.get(mode), dict) else {}
+            previous_date = str(previous.get("session_date") or "").strip()
+
+            previous_direction = "NEUTRAL"
+            for _key in (
+                "LAST_DIRECTIONAL_SIGNAL",
+                "FINAL_SIGNAL_DIRECTION",
+                "TREND_DIRECTION",
+                "LAST_CONFIRMED_SIGNAL",
+            ):
+                _candidate = _ai_norm_direction(previous.get(_key, "NEUTRAL"))
+                if _candidate in ("BULLISH", "BEARISH"):
+                    previous_direction = _candidate
+                    break
+
+            effective_direction = "NEUTRAL"
+            for _candidate in (
+                current_final,
+                current_trend,
+                current_last_confirmed,
+            ):
+                if _candidate in ("BULLISH", "BEARISH"):
+                    effective_direction = _candidate
+                    break
+
+            if (
+                effective_direction == "NEUTRAL"
+                and preserve_last_direction
+                and previous_date == session_date
+                and previous_direction in ("BULLISH", "BEARISH")
+            ):
+                effective_direction = previous_direction
+                log_to_file(
+                    f"🛡️ [STATE SAVE] {mode} 일시적 NEUTRAL 저장 방지 → "
+                    f"기존 {previous_direction} 유지"
+                )
+
             sessions[mode] = {
                 "ts": now,
                 "session_date": session_date,
-                "TREND_DIRECTION": _ai_norm_direction(
-                    LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-                ),
-                "FINAL_SIGNAL_DIRECTION": _ai_norm_direction(
-                    LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION", LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL"))
-                ),
+                "TREND_DIRECTION": effective_direction,
+                "FINAL_SIGNAL_DIRECTION": effective_direction,
+                "LAST_DIRECTIONAL_SIGNAL": effective_direction,
                 "LAST_TIMING_ALERT_DIRECTION": dict(
                     LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
                 ),
@@ -4333,21 +4384,31 @@ def apply_saved_engine_state(current_mode: str) -> str:
         saved_trend = _ai_norm_direction(
             saved.get("TREND_DIRECTION", "NEUTRAL")
         )
-
-        # 현재 TREND가 이미 NEUTRAL로 저장됐더라도 같은 날짜에
-        # 마지막 확정신호가 남아 있으면 그것을 복구용으로 우선 사용한다.
+        saved_final = _ai_norm_direction(
+            saved.get("FINAL_SIGNAL_DIRECTION", "NEUTRAL")
+        )
+        saved_last_directional = _ai_norm_direction(
+            saved.get("LAST_DIRECTIONAL_SIGNAL", "NEUTRAL")
+        )
         last_confirmed = _ai_norm_direction(
             saved.get("LAST_CONFIRMED_SIGNAL", "NEUTRAL")
         )
-        if (
-            saved_trend == "NEUTRAL"
-            and last_confirmed in ("BULLISH", "BEARISH")
-            and saved_date == today
+
+        # 10.08.10: 같은 거래일에 저장된 실제 방향을 우선 복원한다.
+        # 일시적인 NEUTRAL이 저장되어 있어도 마지막 BULLISH/BEARISH를 되살린다.
+        saved_trend = "NEUTRAL"
+        recovered_from = "NONE"
+        for _candidate, _source in (
+            (saved_final, "FINAL_SIGNAL_DIRECTION"),
+            (saved_last_directional, "LAST_DIRECTIONAL_SIGNAL"),
+            (last_confirmed, "LAST_CONFIRMED_SIGNAL"),
+            (saved.get("TREND_DIRECTION", "NEUTRAL"), "TREND_DIRECTION"),
         ):
-            saved_trend = last_confirmed
-            recovered_from = "LAST_CONFIRMED_SIGNAL"
-        else:
-            recovered_from = "TREND_DIRECTION"
+            _candidate = _ai_norm_direction(_candidate)
+            if _candidate in ("BULLISH", "BEARISH"):
+                saved_trend = _candidate
+                recovered_from = _source
+                break
 
         if saved_date and saved_date != today:
             log_to_file(
@@ -4367,10 +4428,12 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
 
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
-        saved_final = _ai_norm_direction(saved.get("FINAL_SIGNAL_DIRECTION", saved_trend))
-        if saved_final not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            saved_final = saved_trend
-        LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_final
+        LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_trend
+        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = (
+            saved_trend
+            if saved_trend in ("BULLISH", "BEARISH")
+            else None
+        )
         LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = dict(
             saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}
         )
@@ -4409,9 +4472,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["ST_FLIP_TS"] = float(
             saved.get("ST_FLIP_TS", 0) or 0
         )
-        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = saved.get(
-            "LAST_CONFIRMED_SIGNAL"
-        )
+        # LAST_CONFIRMED_SIGNAL은 위에서 방향성 값으로 정규화해 복원했다.
         LIVE_CONFIG["SESSION_OPEN_RESET_KEY"] = str(
             saved.get("SESSION_OPEN_RESET_KEY", "") or ""
         )
