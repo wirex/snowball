@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.08
+# Version: 10.08.09
+# 10.08.09: 프로그램 재시작 시 복원된 이전 시장 방향을 Telegram으로 1회 알림
 # 10.08.08: Telegram [매매 타이밍] 일일 횟수 제한 제거 + KOR 일시적 NEUTRAL 상태 안정화
 # 10.08.07: Telegram은 [매매 타이밍]만 전송. SERVER START STATUS / BUY SIGNAL은 로그에만 기록
 # 10.08.05: 사용하지 않는 구형 장전 엔진 로그/표시 문구 제거. 현재 MAJOR_SWING_3M 기준으로 통일
@@ -24,7 +25,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.07"
+VERSION = "10.08.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -4295,7 +4296,7 @@ def _load_last_ai_direction_from_sheet(mode: str) -> str:
     return "NEUTRAL"
 
 
-def apply_saved_engine_state(current_mode: str) -> str:
+# 10.08.09: 프로세스 재시작 시 복원 상태 Telegram은 한 번만 전송한다.\n_STATE_RESTORE_TELEGRAM_SENT = False\n\n\ndef apply_saved_engine_state(current_mode: str) -> str:
     """같은 거래일의 해당 시장 상태만 복원하고, 다른 시장 상태는 절대 건드리지 않는다."""
     mode = str(current_mode or "").upper().strip()
 
@@ -4437,11 +4438,35 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
         LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
 
-        log_to_all(
-            COL_SUMM,
+        restore_msg = (
             f"✅ [STATE] {age}초 전 상태 복원 | "
-            f"{mode} {saved_trend} | {today} | from={recovered_from}",
+            f"{mode} {saved_trend} | {today} | from={recovered_from}"
         )
+        log_to_all(COL_SUMM, restore_msg)
+
+        # 10.08.09: 프로세스 재시작 후 복원된 방향을 딱 1회 Telegram으로 알린다.
+        # 이후 실제 BULLISH↔BEARISH 전환 알림은 기존 로직이 담당한다.
+        global _STATE_RESTORE_TELEGRAM_SENT
+        if not _STATE_RESTORE_TELEGRAM_SENT:
+            try:
+                sent = send_telegram_message(restore_msg)
+                if sent:
+                    _STATE_RESTORE_TELEGRAM_SENT = True
+                    log_to_file(
+                        f"✅ [STATE] 복원 상태 Telegram 1회 전송 | "
+                        f"{mode} {saved_trend}"
+                    )
+                else:
+                    log_to_file(
+                        f"⚠️ [STATE] 복원 상태 Telegram 전송 실패 | "
+                        f"{mode} {saved_trend}"
+                    )
+            except Exception as telegram_e:
+                log_to_file(
+                    f"⚠️ [STATE] 복원 상태 Telegram 예외: "
+                    f"{type(telegram_e).__name__}: {telegram_e}"
+                )
+
         return "restored"
 
     except Exception as e:
