@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.05
+# Version: 10.09.06
+# 10.09.06: Vertex AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
 # 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
 # 10.09.04: Quant와 장전 Vertex AI 방향 불일치 시 주문은 유지하고 Vertex 재분석+Telegram 보고
 # 10.09.03: USA AI 분석에 SOXL·SOXS 기준가와 목표가/예상 변동률을 동시에 표시
@@ -33,7 +34,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.05"
+VERSION = "10.09.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13712,7 +13713,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         msg = (
             f"🧠 [VERTEX AI] {ticker} 향방 분석\n"
             f"• 판단: {bias_label} → ({target_label})\n"
-            f"• 분석 기준가: SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
+            f"• 분석 기준가:\n"
+            f"  SOXL {soxl_current_text}\n"
+            f"  SOXS {soxs_current_text}\n"
             f"• 목표가 ({horizon}):\n"
             f"  - SOXL 목표가 {soxl_target_text}\n"
             f"  - SOXS 목표가 {soxs_target_text}\n"
