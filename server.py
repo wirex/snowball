@@ -4296,7 +4296,10 @@ def _load_last_ai_direction_from_sheet(mode: str) -> str:
     return "NEUTRAL"
 
 
-# 10.08.09: 프로세스 재시작 시 복원 상태 Telegram은 한 번만 전송한다.\n_STATE_RESTORE_TELEGRAM_SENT = False\n\n\ndef apply_saved_engine_state(current_mode: str) -> str:
+# 10.08.09: 프로세스 재시작 시 복원 상태 Telegram은 한 번만 전송한다.
+_STATE_RESTORE_TELEGRAM_SENT = False
+
+def apply_saved_engine_state(current_mode: str) -> str:
     """같은 거래일의 해당 시장 상태만 복원하고, 다른 시장 상태는 절대 건드리지 않는다."""
     mode = str(current_mode or "").upper().strip()
 
