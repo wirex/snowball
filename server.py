@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.07
+# Version: 10.08.08
+# 10.08.08: Telegram [매매 타이밍] 일일 횟수 제한 제거 + KOR 일시적 NEUTRAL 상태 안정화
 # 10.08.07: Telegram은 [매매 타이밍]만 전송. SERVER START STATUS / BUY SIGNAL은 로그에만 기록
 # 10.08.05: 사용하지 않는 구형 장전 엔진 로그/표시 문구 제거. 현재 MAJOR_SWING_3M 기준으로 통일
 # 10.08.04: Vertex AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
 # 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
 # 10.08.01: USA PREMARKET→REGULAR 신호 연속 유지. 정규장 OPEN RESET 제거 + 동일 신호 재매매 방지
-# 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 + 10분 재전환 쿨다운 + 상태 영속화
+# 10.07.04: [매매 타이밍] 중복/재전환 방지 + 상태 영속화
 # 10.07.03: KOR EARLY STRUCTURE 감지 함수의 누락된 except 보완 — SyntaxError 수정
 # 10.07.02: KOR EARLY STRUCTURE REVERSAL 추가 — 1분 완료봉의 HL/LH + 단기 BOS로 초기 반전 선행 감지
 # 10.06.16: 동일 방향/주문실패 반복으로 인한 중복 매매 타이밍 Telegram 알림 차단
@@ -329,9 +330,7 @@ LIVE_CONFIG = {
     "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
-    # 10.07.04: [매매 타이밍] 일일 2~4회 탄력 제한 상태.
-    "_TIMING_ALERT_DATE": "",
-    "_TIMING_ALERT_COUNT": 0,
+    # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
     "RESOLVED_ENGINE": "MAJOR_SWING_3M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
@@ -4189,12 +4188,6 @@ def save_engine_state():
                 "LAST_TIMING_ALERT_DIRECTION": dict(
                     LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
                 ),
-                "TIMING_ALERT_DATE": str(
-                    LIVE_CONFIG.get("_TIMING_ALERT_DATE", "") or ""
-                ),
-                "TIMING_ALERT_COUNT": int(
-                    LIVE_CONFIG.get("_TIMING_ALERT_COUNT", 0) or 0
-                ),
                 "TIMING_ALERT_LAST_TS": float(
                     LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
                 ),
@@ -4378,22 +4371,11 @@ def apply_saved_engine_state(current_mode: str) -> str:
             saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}
         )
 
-        # 10.07.04: 같은 거래일의 [매매 타이밍] 횟수/마지막 알림 시각 복원.
-        saved_timing_date = str(
-            saved.get("TIMING_ALERT_DATE", "") or ""
-        ).strip()
-        if saved_timing_date == today:
-            LIVE_CONFIG["_TIMING_ALERT_DATE"] = saved_timing_date
-            LIVE_CONFIG["_TIMING_ALERT_COUNT"] = max(
-                0, int(saved.get("TIMING_ALERT_COUNT", 0) or 0)
-            )
-            LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = float(
-                saved.get("TIMING_ALERT_LAST_TS", 0) or 0
-            )
-        else:
-            LIVE_CONFIG["_TIMING_ALERT_DATE"] = today
-            LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
-            LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
+        # 10.08.08: 횟수 제한 상태는 복원하지 않는다.
+        # 10분 재전환 쿨다운에 필요한 마지막 Telegram 시각만 복원한다.
+        LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = float(
+            saved.get("TIMING_ALERT_LAST_TS", 0) or 0
+        )
 
         # Gemini 최종 방향은 상태 파일을 1순위로 복원한다.
         # 구버전 상태 파일처럼 AI 방향이 없거나 NEUTRAL이면
@@ -16274,9 +16256,10 @@ def data_thread():
                 reason=str(reason),
             )
 
-            # 10.03.01: Quant 확정 방향을 상태 표시의 단일 기준과 즉시 동기화.
-            # prev_signal은 위에서 이미 스냅샷했으므로 flip 비교는 유지된다.
-            if new_signal in ("BULLISH", "BEARISH", "NEUTRAL"):
+            # 10.08.08: 일시적인 NEUTRAL(구조 데이터 부족)은 마지막 확정 방향을 덮어쓰지 않는다.
+            # 실제 방향 비교는 마지막 BULLISH/BEARISH를 유지해
+            # NEUTRAL → 반대방향의 가짜 신규신호가 생기지 않도록 한다.
+            if new_signal in ("BULLISH", "BEARISH"):
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
 
             # 9.29.26: 서버 재시작 후 현재 방향 1회 상태 알림.
@@ -16549,25 +16532,13 @@ def data_thread():
                 and real_flip
             )
 
-            # 10.07.04: [매매 타이밍]은 하루 2회 정도를 기본으로 허용하되,
-            # 3~4회째는 강한 반전일 때만 추가 허용한다.
-            # 같은 방향 중복과 10분 이내 급격한 재전환은 차단한다.
+            # 10.08.08: [매매 타이밍]은 실제 방향 전환마다 허용한다.
+            # 일일 횟수 제한은 제거하고, 동일 방향 중복과 10분 이내 재전환만 차단한다.
             timing_alert_key = f"{mode}:{_session_date(mode)}"
             timing_alert_map = LIVE_CONFIG.setdefault(
                 "_LAST_TIMING_ALERT_DIRECTION", {}
             )
             timing_now = time.time()
-            timing_today = _session_date(mode)
-
-            if LIVE_CONFIG.get("_TIMING_ALERT_DATE") != timing_today:
-                LIVE_CONFIG["_TIMING_ALERT_DATE"] = timing_today
-                LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
-                LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
-
-            timing_count = max(
-                0,
-                int(LIVE_CONFIG.get("_TIMING_ALERT_COUNT", 0) or 0),
-            )
             timing_last_ts = float(
                 LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
             )
@@ -16577,39 +16548,7 @@ def data_thread():
             )
             timing_cooldown = (
                 timing_last_ts > 0
-                and (timing_now - timing_last_ts)
-                < 600.0
-            )
-
-            # 3회째부터는 기존 Quant가 실제 급변/초기반전으로 판단한 경우만 추가 허용.
-            timing_early_reversal = bool(
-                quant_result.get("KOR_EARLY_STRUCTURE_REVERSAL", False)
-            )
-            timing_deep_reversal = bool(
-                quant_result.get("USA_DEEP_REVERSAL", False)
-                or quant_result.get("KOR_DEEP_REVERSAL", False)
-            )
-            timing_trigger = str(
-                quant_result.get("MAJOR_SWING_3M_TRIGGER", "")
-                or ""
-            ).upper()
-
-            timing_strong = (
-                timing_early_reversal
-                or timing_deep_reversal
-                or "DEEP_REVERSAL" in timing_trigger
-                or "EARLY_STRUCTURE" in timing_trigger
-            )
-            timing_very_strong = (
-                timing_deep_reversal
-                or (
-                    timing_early_reversal
-                    and bool(
-                        quant_result.get(
-                            "MAJOR_SWING_3M_STRUCTURE_BREAK", False
-                        )
-                    )
-                )
+                and (timing_now - timing_last_ts) < 600.0
             )
 
             timing_alert_allowed = (
@@ -16619,37 +16558,10 @@ def data_thread():
             )
 
             if mode == "USA":
-                # 10.08.01: USA는 실제 방향 전환이면 알림 대상이다.
-                # PREMARKET/REGULAR의 genuine FLIP을 2~4회/10분 정책으로 차단하지 않는다.
+                # USA는 PREMARKET/REGULAR의 genuine FLIP을 동일하게 알린다.
                 timing_alert_allowed = (
                     usa_premarket_flip or usa_regular_flip
                 )
-
-            if mode != "USA" and timing_count >= 4:
-                timing_alert_allowed = False
-                if real_flip:
-                    log_to_file(
-                        f"ℹ️ [TIMING LIMIT] {mode} 일일 매매 타이밍 4회 도달 → 추가 Telegram 차단 | "
-                        f"direction={new_signal} | count={timing_count}"
-                    )
-            elif mode != "USA" and timing_count == 3:
-                if not timing_very_strong:
-                    timing_alert_allowed = False
-                    if real_flip:
-                        log_to_file(
-                            f"ℹ️ [TIMING LIMIT] {mode} 4회째는 매우 강한 반전에서만 허용 | "
-                            f"direction={new_signal} | count={timing_count} | "
-                            f"deep={timing_deep_reversal} | early={timing_early_reversal}"
-                        )
-            elif mode != "USA" and timing_count == 2:
-                if not timing_strong:
-                    timing_alert_allowed = False
-                    if real_flip:
-                        log_to_file(
-                            f"ℹ️ [TIMING LIMIT] {mode} 3회째는 강한 반전에서만 허용 | "
-                            f"direction={new_signal} | count={timing_count} | "
-                            f"deep={timing_deep_reversal} | early={timing_early_reversal}"
-                        )
 
             if mode != "USA" and real_flip and timing_same_direction:
                 log_to_file(
@@ -16960,15 +16872,13 @@ def data_thread():
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
 
-                    # 10.07.04: 실제 Telegram 전송 횟수/시각을 영속 상태에 반영.
-                    LIVE_CONFIG["_TIMING_ALERT_DATE"] = timing_today
-                    LIVE_CONFIG["_TIMING_ALERT_COUNT"] = timing_count + 1
+                    # 10.08.08: 마지막 Telegram 시각만 저장해 10분 재전환 쿨다운을 유지한다.
                     LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
                     save_engine_state()
 
                     log_to_file(
                         f"✅ [TIMING ALERT] {mode} Telegram 전송 | "
-                        f"day_count={timing_count + 1} | direction={new_signal}"
+                        f"direction={new_signal}"
                     )
 
             if (
@@ -16985,10 +16895,11 @@ def data_thread():
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
-            # 9.22.62: 최종 확정 방향을 다음 루프의 기준 상태로 영속화한다.
-            # # master_quant_engine()이 매 루프 TREND_DIRECTION을 가격패턴 원판단으로
-            # 갱신하더라도, 여기서는 실제 매매 판단에 사용한 FINAL 방향을 다시 저장한다.
-            if new_signal in ("BULLISH", "BEARISH", "NEUTRAL"):
+            # 9.22.62 / 10.08.08:
+            # 일시적인 NEUTRAL은 마지막 확정 방향을 유지한다.
+            # 그래야 구조 데이터 부족 순간마다 BEARISH/BULLISH의 기준점이
+            # NEUTRAL로 리셋되어 가짜 방향전환이 만들어지지 않는다.
+            if new_signal in ("BULLISH", "BEARISH"):
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
@@ -17063,6 +16974,7 @@ if __name__ == "__main__":
                 LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = ""
                 LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = 0.0
                 LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = ""
+                LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
                 LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = ""
                 LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = 0.0
                 LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = ""
@@ -17082,8 +16994,6 @@ if __name__ == "__main__":
                 )
                 reset_daily_variables()
                 maybe_rollover_engine_session("USA")
-                LIVE_CONFIG["_TIMING_ALERT_DATE"] = _session_date("USA")
-                LIVE_CONFIG["_TIMING_ALERT_COUNT"] = 0
                 LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
                 LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ""
                 LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = 0.0
