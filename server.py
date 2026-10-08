@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.04
+# Version: 10.09.05
+# 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
 # 10.09.04: Quant와 장전 Vertex AI 방향 불일치 시 주문은 유지하고 Vertex 재분석+Telegram 보고
 # 10.09.03: USA AI 분석에 SOXL·SOXS 기준가와 목표가/예상 변동률을 동시에 표시
 # 10.09.02: 미국 10년물 국채금리(^TNX) 실측값/변화폭을 KOR·USA AI 분석에 추가
@@ -32,7 +33,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.04"
+VERSION = "10.09.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -77,10 +78,23 @@ VERTEX_QUOTA_LOCK = threading.Lock()
 
 # 10.09.04: Quant ↔ 장전 Vertex 불일치 재분석 중복 방지 상태.
 AI_QUANT_MISMATCH_RECHECK_STATE = {
-    "KOR": {"last_key": "", "active": False},
-    "USA": {"last_key": "", "active": False},
+    "KOR": {"last_key": "", "active": False, "pending_key": "", "pending_direction": ""},
+    "USA": {"last_key": "", "active": False, "pending_key": "", "pending_direction": ""},
 }
 AI_QUANT_MISMATCH_RECHECK_LOCK = threading.Lock()
+# 10.09.05: Vertex 호출과 결과 스냅샷을 원자적으로 처리해 동시 AI 호출 간 결과 혼선을 방지한다.
+VERTEX_ANALYSIS_LOCK = threading.RLock()
+AI_QUANT_MISMATCH_SKIP_LOG_STATE = {"KOR": "", "USA": ""}
+
+
+def _serialize_vertex_analysis(func):
+    """Vertex 분석 함수 실행 전체를 직렬화한다. 재진입 가능한 Lock을 사용한다."""
+    def _wrapped(*args, **kwargs):
+        with VERTEX_ANALYSIS_LOCK:
+            return func(*args, **kwargs)
+    _wrapped.__name__ = getattr(func, "__name__", "vertex_analysis")
+    _wrapped.__doc__ = getattr(func, "__doc__", None)
+    return _wrapped
 
 # 10.01.15: 아래 런타임 상태가 없으면 log_to_all / 장전 / 괴리 / EARLY REVERSAL이
 # NameError로 죽어서, 신호 루프가 주문 전에 반복 중단된다.
@@ -13152,6 +13166,7 @@ def _ai_target_instrument_info(market, bias):
     return {"ticker": ticker, "label": label, "price": price, "mode": mode}
 
 
+@_serialize_vertex_analysis
 def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     """
     /ai USA 수동 분석.
@@ -13776,6 +13791,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         return False
 
 
+@_serialize_vertex_analysis
 def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False) -> bool:
     """KOR 수동 /ai 전용 Vertex AI 분석.
     KOSPI200 야간선물을 최우선으로 하고 미국 반도체 장전 데이터를 보조로 사용한다.
@@ -14689,23 +14705,43 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
             ai_confidence = float(LIVE_CONFIG.get("KOR_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
             ai_reason = str(LIVE_CONFIG.get("KOR_PREMARKET_AI_REASON") or "").strip()
 
-        # 오래된 장전 AI 예측은 현재 Quant 결과와 비교하지 않는다.
-        if ai_date != expected_date or ai_direction not in ("BULLISH", "BEARISH"):
+        # 10.09.05: 비교를 생략하는 이유는 파일 로그에 사유별 1회 기록한다.
+        # 장전 AI가 없거나 오래되었더라도 실시간 Quant/주문 흐름은 그대로 유지한다.
+        skip_reason = ""
+        if ai_date != expected_date:
+            skip_reason = f"PREMARKET_AI_DATE_MISMATCH expected={expected_date} actual={ai_date or 'EMPTY'}"
+        elif ai_direction not in ("BULLISH", "BEARISH"):
+            skip_reason = f"PREMARKET_AI_DIRECTION_UNUSABLE direction={ai_direction or 'EMPTY'}"
+        if skip_reason:
+            skip_key = f"{market}:{expected_date}:{skip_reason}"
+            with AI_QUANT_MISMATCH_RECHECK_LOCK:
+                should_log_skip = AI_QUANT_MISMATCH_SKIP_LOG_STATE.get(market) != skip_key
+                if should_log_skip:
+                    AI_QUANT_MISMATCH_SKIP_LOG_STATE[market] = skip_key
+            if should_log_skip:
+                log_to_file(
+                    f"ℹ️ [AI QUANT COMPARE SKIPPED] market={market} "
+                    f"quant={quant_direction} reason={skip_reason}"
+                )
             return
 
         comparison_key = f"{market}:{ai_date}:{ai_direction}:{quant_direction}"
         state = AI_QUANT_MISMATCH_RECHECK_STATE.setdefault(
-            market, {"last_key": "", "active": False}
+            market, {"last_key": "", "active": False, "pending_key": "", "pending_direction": ""}
         )
         with AI_QUANT_MISMATCH_RECHECK_LOCK:
             if quant_direction == ai_direction:
                 # 일치 상태를 기록해, 이후 다시 불일치로 바뀌면 새 사건으로 감지한다.
                 state["last_key"] = comparison_key
+                state["pending_key"] = ""
+                state["pending_direction"] = ""
                 return
             if state.get("last_key") == comparison_key:
                 return
             if state.get("active"):
-                # 활성 호출 중 방향이 다시 바뀌면 다음 루프에서 확인하도록 key를 남기지 않는다.
+                # 10.09.05: 진행 중 다른 방향 조합이 들어오면 최신 상태를 대기열에 저장한다.
+                state["pending_key"] = comparison_key
+                state["pending_direction"] = quant_direction
                 return
             state["last_key"] = comparison_key
             state["active"] = True
@@ -14723,7 +14759,19 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
                     + "• Vertex에 최신 데이터로 재분석을 요청합니다.\n"
                     + "• 이 확인은 알림용이며 Quant 신호/자동매매 주문을 차단하지 않습니다."
                 )
-                ai_ok = run_manual_ai_brain(market)
+                # 10.09.05: Vertex 호출과 결과 스냅샷을 같은 RLock 구간에서 수행한다.
+                # 다른 수동/실시간 AI 요청이 공용 LIVE_CONFIG 값을 덮어쓰는 것을 방지한다.
+                with VERTEX_ANALYSIS_LOCK:
+                    ai_ok = run_manual_ai_brain(market)
+                    if ai_ok:
+                        if market == "USA":
+                            fresh_direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "").upper().strip()
+                            fresh_confidence = float(LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0)
+                            fresh_reason = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip()
+                        else:
+                            fresh_direction = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "").upper().strip()
+                            fresh_confidence = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
+                            fresh_reason = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or "").strip()
 
                 if not ai_ok:
                     send_telegram_message(
@@ -14733,15 +14781,6 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
                         "• 자동매매는 AI 응답을 기다리거나 AI 결과로 취소하지 않습니다."
                     )
                     return
-
-                if market == "USA":
-                    fresh_direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "").upper().strip()
-                    fresh_confidence = float(LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0)
-                    fresh_reason = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip()
-                else:
-                    fresh_direction = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "").upper().strip()
-                    fresh_confidence = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
-                    fresh_reason = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or "").strip()
 
                 fresh_label = {
                     "BULLISH": "BULLISH (상승)",
@@ -14782,10 +14821,23 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
                 except Exception:
                     pass
             finally:
+                pending_direction = ""
                 with AI_QUANT_MISMATCH_RECHECK_LOCK:
                     current = AI_QUANT_MISMATCH_RECHECK_STATE.get(market)
                     if current is not None:
                         current["active"] = False
+                        pending_key = str(current.get("pending_key") or "")
+                        pending_direction = str(current.get("pending_direction") or "")
+                        current["pending_key"] = ""
+                        current["pending_direction"] = ""
+                        # pending_key가 있으면 최신 상태를 다음 호출로 넘긴다.
+                        if pending_key and pending_direction in ("BULLISH", "BEARISH"):
+                            log_to_file(
+                                f"🔁 [AI QUANT RECHECK] 대기 방향 재확인 예약 | "
+                                f"market={market} direction={pending_direction}"
+                            )
+                if pending_direction in ("BULLISH", "BEARISH"):
+                    _schedule_vertex_recheck_on_mismatch(market, pending_direction)
 
         threading.Thread(
             target=_worker,
