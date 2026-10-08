@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.06
-# 10.08.06: KOR 장전 AI 1회 저장 + 실제 Quant 신규 전환 AI 70% 이상 검증 + 장중 KOR Vertex 재호출 제거
+# Version: 10.08.07
+# 10.08.07: Telegram은 [매매 타이밍]만 전송. SERVER START STATUS / BUY SIGNAL은 로그에만 기록
 # 10.08.05: 사용하지 않는 구형 장전 엔진 로그/표시 문구 제거. 현재 MAJOR_SWING_3M 기준으로 통일
 # 10.08.04: Vertex AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
 # 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
@@ -23,7 +23,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.06"
+VERSION = "10.08.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16311,9 +16311,10 @@ def data_thread():
                         f"• 서버 재시작 후 현재 상태를 1회 알림합니다.\n"
                         f"• 이후 같은 방향 반복 알림은 하지 않습니다."
                     )
-                    send_telegram_message(startup_msg)
+                    # 10.08.07: 서버 시작 상태는 로그에만 기록하고 Telegram에서는 전송하지 않는다.
+                    log_to_file(startup_msg)
                     log_to_file(
-                        f"🚀 [SERVER START STATUS] {mode} {new_signal} 1회 Telegram 알림 완료"
+                        f"🚀 [SERVER START STATUS] {mode} {new_signal} 1회 상태 로그 기록 완료 | Telegram 전송 생략"
                     )
                     startup_signal_sent_sessions[startup_session_key] = True
                 except Exception as startup_e:
@@ -16436,13 +16437,12 @@ def data_thread():
                         f"• 상태: {state_text}\n"
                         f"• 이 메시지는 매수 판단이며 실제 체결을 의미하지 않습니다."
                     )
-                    # 10.06.02: 확정 BUY SIGNAL은 내부 로그/시트와 Telegram에 모두 기록한다.
-                    # 실제 체결과는 분리하여 "판단 신호"임을 메시지에 명시한다.
+                    # 10.08.07: 확정 BUY SIGNAL은 내부 로그/시트에만 기록하고 Telegram에서는 전송하지 않는다.
+                    # 실제 매매 타이밍 Telegram은 아래 [매매 타이밍]에서만 전송한다.
                     log_to_all(COL_DECI, signal_msg)
-                    send_telegram_message(signal_msg)
                     log_to_file(
-                        f"📨 [BUY SIGNAL] Telegram 전송 완료 | {mode} {new_signal} | "
-                        f"session={signal_session} | target={target_ticker}"
+                        f"📨 [BUY SIGNAL] 로그 기록 완료 | {mode} {new_signal} | "
+                        f"session={signal_session} | target={target_ticker} | Telegram 전송 생략"
                     )
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
