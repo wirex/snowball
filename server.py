@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.08.10
+# Version: 10.08.11
+# 10.08.11: 실제 KOR 방향전환 Telegram 중복방지 오류 수정 — 당일 재전환도 알림
 # 10.08.10: 일시적 NEUTRAL의 상태저장 덮어쓰기 방지 + 마지막 방향 우선 복원
 # 10.08.09: 프로그램 재시작 시 복원된 이전 시장 방향을 Telegram으로 1회 알림
 # 10.08.08: Telegram [매매 타이밍] 일일 횟수 제한 제거 + KOR 일시적 NEUTRAL 상태 안정화
@@ -26,7 +27,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.08.10"
+VERSION = "10.08.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16640,9 +16641,12 @@ def data_thread():
                 and (timing_now - timing_last_ts) < 600.0
             )
 
+            # 10.08.11:
+            # 실제 방향전환(real_flip)은 당일 몇 번째인지와 무관하게 Telegram으로 알린다.
+            # 동일 방향 재확인 차단은 real_flip 자체가 false인 반복 신호에서 이미 처리되므로
+            # timing_alert_map의 "KOR:날짜" 기록이 실제 재전환을 막으면 안 된다.
             timing_alert_allowed = (
                 real_flip
-                and not timing_same_direction
                 and not timing_cooldown
             )
 
@@ -16652,12 +16656,7 @@ def data_thread():
                     usa_premarket_flip or usa_regular_flip
                 )
 
-            if mode != "USA" and real_flip and timing_same_direction:
-                log_to_file(
-                    f"ℹ️ [TIMING DEDUP] {mode} 동일 방향 Telegram 중복 차단 | "
-                    f"direction={new_signal} | key={timing_alert_key} | prev={prev_signal}"
-                )
-            elif mode != "USA" and real_flip and timing_cooldown:
+            if mode != "USA" and real_flip and timing_cooldown:
                 log_to_file(
                     f"ℹ️ [TIMING COOLDOWN] {mode} 최근 Telegram 후 10분 이내 재전환 차단 | "
                     f"direction={new_signal} | elapsed={max(0.0, timing_now - timing_last_ts):.0f}s"
