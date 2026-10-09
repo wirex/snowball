@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.11
+# Version: 10.09.12
+# 10.09.12: 3분봉 진입 필터 이력 분리 저장 + 구조 로그의 완료 확인시각 추가
 # 10.09.11: KOR/USA 시장구조 HH/LH/HL/LL은 완료 1분봉으로 판단, 진입 확인층은 기존 3분봉 유지
 # 10.09.10: USA Lower High 신호 추가 조기화 — 3분봉 pivot 오른쪽 확인봉 2개→1개로 단축
 # 10.09.09: USA Lower High 조기 감지 — 3분봉 pivot 오른쪽 확인봉 4개→2개로 단축
@@ -36,10 +37,10 @@ server.py - KOR / USA Unified Trading System
 # 10.05.03: KOR 실제 SWITCH 이후 1/3/5/10/15/30분 성과 수집 강화
 Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 중복 log print 문 수정
-3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
+1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.11"
+VERSION = "10.09.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6743,6 +6744,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "last_bar_key": None,
         "last_confirmed_key": None,
         "bars": {},
+        "entry_bars": {},
         "structure_high_label": None,
         "structure_low_label": None,
         "structure_pending_direction": "",
@@ -6786,6 +6788,26 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         for key in sorted(history)[:-600]:
             history.pop(key, None)
     state["bars"] = history
+
+    # 3분봉 진입필터 이력은 1분 구조 이력과 분리해 기존처럼 최대 200개를 보관한다.
+    entry_history = state.get("entry_bars") or {}
+    for idx, row in bars3.iterrows():
+        key = idx.strftime("%Y-%m-%d %H:%M:%S")
+        entry_history[key] = {
+            "open": float(row["open"]),
+            "high": float(row["high"]),
+            "low": float(row["low"]),
+            "close": float(row["close"]),
+        }
+    if len(entry_history) > 200:
+        for key in sorted(entry_history)[:-200]:
+            entry_history.pop(key, None)
+    state["entry_bars"] = entry_history
+
+    entry_frame = pd.DataFrame.from_dict(entry_history, orient="index")
+    if not entry_frame.empty:
+        entry_frame.index = pd.to_datetime(entry_frame.index)
+        entry_frame = entry_frame.sort_index()
 
     ordered_keys = sorted(history)
     if len(ordered_keys) < 8:
@@ -7057,7 +7079,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                     pass
 
     # ----------------------------------------------------------
-    # 후보 상태를 완료 3분봉 종가로 확정/무효화.
+    # 후보 상태는 완료 1분봉 종가로 확정/무효화.
     # ----------------------------------------------------------
     try:
         latest_i=len(frame)-1
@@ -7158,7 +7180,6 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             structure_trigger="STRUCTURE_BULLISH_CANDIDATE"
 
     # 진입 확인 필터는 기존 3분봉 frame/pivot을 사용해 구조 타임프레임 변경과 분리한다.
-    entry_frame = bars3.sort_index()
     if mode == "USA":
         entry_left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS_USA", 3) or 3))
         entry_right = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA", 4) or 4))
@@ -7268,6 +7289,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
         "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_STRUCTURE_1M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_3M_LEFT_BARS":entry_left,
         "MAJOR_SWING_3M_RIGHT_BARS":entry_right,
         "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":entry_amp,
@@ -7323,6 +7345,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
         "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_STRUCTURE_1M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_3M_LEFT_BARS":entry_left,
         "MAJOR_SWING_3M_RIGHT_BARS":entry_right,
         "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":entry_amp,
