@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.13
+# Version: 10.09.14
+# 10.09.14: USA DAY(10:00 KST)·PREMARKET(세션 시작)마다 신호/구조/가격버퍼 초기화 후 새 세션만 재판정
 # 10.09.13: USA DAY/AFTER 세션도 구조 분석에 포함 — 장외 구간 데이터 필터 오류 수정
 # 10.09.12: 3분봉 진입 필터 이력 분리 저장 + 구조 로그의 완료 확인시각 추가
 # 10.09.11: KOR/USA 시장구조 HH/LH/HL/LL은 완료 1분봉으로 판단, 진입 확인층은 기존 3분봉 유지
@@ -41,7 +42,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.13"
+VERSION = "10.09.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -4847,6 +4848,56 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             if current_session == "DAY"
             else now.strftime("%Y%m%d")
         )
+
+        # 10.09.14: KIS DAY 시작(한국 10:00)과 PREMARKET 시작마다
+        # 이전 세션의 가격버퍼/HH-LH-HL-LL 상태를 버리고 새 세션 데이터로 재판정한다.
+        # REGULAR/AFTER 전환은 리셋하지 않아 PREMARKET→REGULAR→AFTER 방향 연속성을 유지한다.
+        current_analysis_key = f"{current_date}:{current_session}"
+        previous_analysis_key = str(
+            LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
+        ).strip()
+        if previous_analysis_key != current_analysis_key:
+            session_buffer_already_exists = any(
+                isinstance(saved_rows, list)
+                and bool(saved_rows)
+                and str(saved_rows[-1].get("session_date") or "").strip() == current_date
+                and str(saved_rows[-1].get("session") or "").upper().strip() == current_session
+                for saved_rows in USA_PRICE_BUFFER.values()
+            )
+            is_reset_boundary = current_session in ("DAY", "PRE")
+            do_session_reset = (
+                is_reset_boundary
+                and (
+                    bool(previous_analysis_key)
+                    or not session_buffer_already_exists
+                )
+            )
+
+            if do_session_reset:
+                previous_session_label = previous_analysis_key or "저장된 세션 키 없음"
+                new_session_label = (
+                    "DAY 주간거래 (KST 10:00)"
+                    if current_session == "DAY"
+                    else "PREMARKET (미장 프리마켓 시작)"
+                )
+
+                # 모든 USA ticker 버퍼를 비워야 SOXL/SOXS나 다른 ticker의 이전 세션
+                # 가격이 구조 판단에 섞이지 않는다. 현재 ticker는 빈 버퍼로 다시 만든다.
+                USA_PRICE_BUFFER.clear()
+                USA_PRICE_BUFFER[ticker] = []
+                save_usa_buffer()
+
+                # 신호 방향, pivot, pending 전환 후보, 재진입 대기, 가격패턴 상태도 초기화.
+                reset_engine_session(
+                    "USA",
+                    f"{new_session_label} 세션 재계산",
+                )
+                log_to_file(
+                    f"🔄 [USA SESSION RESET] {previous_session_label} → "
+                    f"{new_session_label} | buffer/state cleared | 새 데이터로 BULLISH/BEARISH 재판정"
+                )
+
+            LIVE_CONFIG["_USA_ANALYSIS_SESSION_KEY"] = current_analysis_key
 
         buf = USA_PRICE_BUFFER[ticker]
 
