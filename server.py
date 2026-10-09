@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.10.03
+# Version: 10.10.04
+# 10.10.04: Google Sheets TRADING 행은 비동기 저장 시점이 아닌 이벤트 발생 시점의 Quant 방향/시장 타입을 기록
 # 10.10.03: 최신 Vertex 중립 결과만 비교 기준으로 허용하고 장전/KOR의 기존 유효 방향 검사는 유지
 # 10.10.02: AI↔Quant 비교는 최신 Vertex 재분석 결과를 우선 사용하고 같은 비교 조합의 중복 재분석을 억제
 # 10.10.01: USA 정규장 반대방향 전환은 완료 1분봉 2회 확인 후 확정, 4/5 Deep Reversal은 빠른 전환 예외
@@ -50,7 +51,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.10.03"
+VERSION = "10.10.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3291,6 +3292,44 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     if not log_msg.strip():
         return False
 
+    # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
+    # 기존 구현은 비동기 worker 안에서 LIVE_CONFIG를 읽어, worker 실행 전에 방향이 바뀌면
+    # 요약 메시지와 B열 TREND_DIRECTION이 서로 다른 값으로 저장될 수 있었다.
+    sheet_trend_direction = str(
+        LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL") or "NEUTRAL"
+    ).upper().strip()
+    if sheet_trend_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        sheet_trend_direction = "NEUTRAL"
+
+    # 관망모드/매매타이밍은 메시지 자체에 이벤트 방향이 명시되어 있으므로 이를 우선한다.
+    _obs_direction_match = re.search(
+        r"\[관망 모드\]\s*(BULLISH|BEARISH)\s*진입 후보",
+        log_msg,
+        flags=re.IGNORECASE,
+    )
+    if _obs_direction_match:
+        sheet_trend_direction = _obs_direction_match.group(1).upper()
+    elif "[매매 타이밍]" in log_msg or "[PREMARKET SIGNAL]" in log_msg:
+        _transition_match = re.search(
+            r"(BULLISH|BEARISH)\s*(?:→|->)\s*(BULLISH|BEARISH)",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+        if _transition_match:
+            sheet_trend_direction = _transition_match.group(2).upper()
+    else:
+        _status_direction_match = re.search(
+            r"(?:현재 방향|현재 Quant|최종 방향)\s*:?\s*(BULLISH|BEARISH|NEUTRAL)",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+        if _status_direction_match:
+            sheet_trend_direction = _status_direction_match.group(1).upper()
+
+    sheet_market_type = str(
+        LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "") or ""
+    )
+
     try:
         ttl = float(
             SHEET_LOG_DEDUP_TTL_SEC if dedup_sec is None else dedup_sec
@@ -3325,7 +3364,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
             # 실제 worker가 실행되기 전에 먼저 점유
             SHEET_LOG_DEDUP[dedup_key] = now_ts
 
-    def _worker(time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl):
+    def _worker(
+        time_stamp, target_col_idx, log_msg, reserved_key, dedup_ttl,
+        event_trend_direction, event_market_type,
+    ):
         inserted = False
         try:
             if _sheet_quota_is_blocked():
@@ -3347,10 +3389,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                     new_row_data[idx] = val
 
                 new_row_data[0] = str(time_stamp)
-                # B열 = Quant 추세 방향
-                new_row_data[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-                # C열 = 실제 적용 엔진/시장 타입
-                new_row_data[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
+                # B열 = 이벤트 발생 시점의 Quant 추세 방향 (비동기 실행 중 값 변경 방지)
+                new_row_data[1] = event_trend_direction
+                # C열 = 이벤트 발생 시점의 실제 적용 엔진/시장 타입
+                new_row_data[2] = event_market_type
                 # 9.22.14: 기존 B(AI_FINAL_DIRECTION) / E(AI DECISION) 컬럼 제거
 
                 # SETTING의 CURRENT_MODE는 Auto일 수 있으므로
@@ -3394,7 +3436,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
 
     threading.Thread(
         target=_worker,
-        args=(now_str, c_idx, log_msg, dedup_key, ttl),
+        args=(
+            now_str, c_idx, log_msg, dedup_key, ttl,
+            sheet_trend_direction, sheet_market_type,
+        ),
         daemon=True,
     ).start()
     return True
