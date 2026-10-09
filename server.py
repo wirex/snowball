@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.08
+# Version: 10.09.09
+# 10.09.09: USA Lower High 조기 감지 — 3분봉 pivot 오른쪽 확인봉 4개→2개로 단축
+# 10.09.08: AUTO에서 국장 휴장 시 미장으로 전환 + 휴장 반복 로그 제한
 # 10.09.07: USA 5분·10분 누적 급락을 조기 반전 감지에 추가
 # 10.09.06: Vertex AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
 # 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
@@ -35,7 +37,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.08"
+VERSION = "10.09.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -374,7 +376,7 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR": 0.80,
     "MAJOR_SWING_3M_MIN_GAP_BARS": 7,
     "MAJOR_SWING_3M_LEFT_BARS_USA": 3,
-    "MAJOR_SWING_3M_RIGHT_BARS_USA": 4,
+    "MAJOR_SWING_3M_RIGHT_BARS_USA": 2,
     "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA": 0.60,
     "MAJOR_SWING_3M_MIN_GAP_BARS_USA": 8,
     # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
@@ -6552,7 +6554,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     최근 확정 pivot을 HH / HL / LH / LL 시장구조로 해석한다.
 
       - KOR : L/R=4/3, 최소폭 0.80%, 최소간격 7봉(21분)
-      - USA : L/R=3/4, 최소폭 0.60%, 최소간격 8봉(24분)
+      - USA : L/R=3/2, 최소폭 0.60%, 최소간격 8봉(24분)
+      - USA는 LH pivot 확인 지연을 줄이기 위해 오른쪽 확인봉을 4개에서 2개로 단축
 
     시장구조:
       - HH + HL : 상승 추세 유지
@@ -6734,7 +6737,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
     if mode=="USA":
         left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS_USA",3) or 3))
-        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA",4) or 4))
+        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA",2) or 2))
         amp_key="MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA"
         gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS_USA",8) or 8))
     else:
