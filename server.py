@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.06
+# Version: 10.09.07
+# 10.09.07: USA 5분·10분 누적 급락을 조기 반전 감지에 추가
 # 10.09.06: Vertex AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
 # 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
 # 10.09.04: Quant와 장전 Vertex AI 방향 불일치 시 주문은 유지하고 Vertex 재분석+Telegram 보고
@@ -34,7 +35,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.06"
+VERSION = "10.09.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -458,6 +459,9 @@ LIVE_CONFIG = {
     "USA_DEEP_REVERSAL_ENABLED": True,
     "USA_DEEP_REVERSAL_1M_PCT": 0.15,
     "USA_DEEP_REVERSAL_3M_PCT": 0.25,
+    # 10.09.07: 5/10분 누적 하락도 조기 반전 조건으로 확인.
+    "USA_DEEP_REVERSAL_5M_PCT": 0.60,
+    "USA_DEEP_REVERSAL_10M_PCT": 1.20,
     "USA_DEEP_REVERSAL_LOOKBACK_BARS": 10,
     "USA_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.05,
     # 10.06.09: KOR도 급락/급등 및 개장 후 지속추세를 조기 감지한다.
