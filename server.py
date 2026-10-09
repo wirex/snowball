@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.16
+# Version: 10.09.17
+# 10.09.17: 서버 시작 후 현재 확정 방향을 Telegram으로 1회 전송하고 세션 시작 알림과 중복 방지
 # 10.09.16: USA DAY/PREMARKET 세션 리셋 후 첫 확정 BULLISH/BEARISH 신호를 세션당 1회 Telegram 전송
 # 10.09.15: 세션 리셋 시 저장 버퍼 행 형식 방어
 # 10.09.14: USA DAY(10:00 KST)·PREMARKET(세션 시작)마다 신호/구조/가격버퍼 초기화 후 새 세션만 재판정
@@ -44,7 +45,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.16"
+VERSION = "10.09.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -17003,6 +17004,7 @@ def data_thread():
             # BULLISH / BEARISH 모두 동일하게 적용한다.
             # 실제 방향 전환(real_flip) 알림과 분리하여,
             # 재시작 직후 "아무 응답이 없는 것처럼 보이는" 문제를 방지한다.
+            startup_status_sent_this_cycle = False
             startup_session_key = f"{mode}:{_session_date(mode)}"
             if (
                 startup_signal_sent_sessions.get(startup_session_key) != True
@@ -17031,11 +17033,32 @@ def data_thread():
                         f"• 서버 재시작 후 현재 상태를 1회 알림합니다.\n"
                         f"• 이후 같은 방향 반복 알림은 하지 않습니다."
                     )
-                    # 10.08.07: 서버 시작 상태는 로그에만 기록하고 Telegram에서는 전송하지 않는다.
+                    # 10.09.17: 서버 시작 후 방향이 확정되면 현재 상태를 Telegram으로 1회 보낸다.
                     log_to_file(startup_msg)
+                    send_telegram_message(startup_msg)
+                    startup_status_sent_this_cycle = True
                     log_to_file(
-                        f"🚀 [SERVER START STATUS] {mode} {new_signal} 1회 상태 로그 기록 완료 | Telegram 전송 생략"
+                        f"📨 [SERVER START STATUS] {mode} {new_signal} 1회 현재 상태 Telegram 전송 호출 완료"
                     )
+
+                    # DAY/PREMARKET 세션 첫 확정 알림과 동일 루프 중복 발송을 막는다.
+                    if mode == "USA":
+                        _startup_usa_session = str(
+                            LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
+                        ).upper().strip()
+                        _pending_key = str(
+                            LIVE_CONFIG.get("_USA_SESSION_SIGNAL_PENDING") or ""
+                        ).strip()
+                        _active_key = str(
+                            LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
+                        ).strip()
+                        if (
+                            _startup_usa_session in ("DAY", "PREMARKET")
+                            and _pending_key
+                            and _pending_key == _active_key
+                        ):
+                            LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+
                     startup_signal_sent_sessions[startup_session_key] = True
                 except Exception as startup_e:
                     log_to_file(
@@ -17265,6 +17288,7 @@ def data_thread():
             if (
                 mode == "USA"
                 and usa_session_now in ("DAY", "PREMARKET")
+                and not startup_status_sent_this_cycle
                 and new_signal in ("BULLISH", "BEARISH")
             ):
                 pending_session_signal = str(
