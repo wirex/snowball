@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.18
+# Version: 10.09.19
+# 10.09.19: USA DAY/PREMARKET 세션 전환 시 버퍼/추세상태 리셋 제거, 직전 방향 기준 알림 및 반대 방향 전환만 알림
 # 10.09.18: USA DAY/PREMARKET 세션 시작 때 직전 방향을 1회 재알림, 같은 방향 반복 억제, 반대 방향만 전환 알림
 # 10.09.17: 서버 시작 후 현재 확정 방향을 Telegram으로 1회 전송하고 세션 시작 알림과 중복 방지
 # 10.09.16: USA DAY/PREMARKET 세션 리셋 후 첫 확정 BULLISH/BEARISH 신호를 세션당 1회 Telegram 전송
@@ -46,7 +47,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.18"
+VERSION = "10.09.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -4853,33 +4854,15 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             else now.strftime("%Y%m%d")
         )
 
-        # 10.09.14: KIS DAY 시작(한국 10:00)과 PREMARKET 시작마다
-        # 이전 세션의 가격버퍼/HH-LH-HL-LL 상태를 버리고 새 세션 데이터로 재판정한다.
-        # REGULAR/AFTER 전환은 리셋하지 않아 PREMARKET→REGULAR→AFTER 방향 연속성을 유지한다.
+        # 10.09.19: DAY/PREMARKET 세션이 바뀌어도 가격버퍼·구조상태·추세방향을 리셋하지 않는다.
+        # 기존 흐름을 그대로 이어가며, 직전 확정 방향을 세션 시작에 1회 재알림 기준으로 사용한다.
         current_analysis_key = f"{current_date}:{current_session}"
         previous_analysis_key = str(
             LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
         ).strip()
         if previous_analysis_key != current_analysis_key:
-            session_buffer_already_exists = any(
-                isinstance(saved_rows, list)
-                and bool(saved_rows)
-                and isinstance(saved_rows[-1], dict)
-                and str(saved_rows[-1].get("session_date") or "").strip() == current_date
-                and str(saved_rows[-1].get("session") or "").upper().strip() == current_session
-                for saved_rows in USA_PRICE_BUFFER.values()
-            )
-            is_reset_boundary = current_session in ("DAY", "PRE")
-            do_session_reset = (
-                is_reset_boundary
-                and (
-                    bool(previous_analysis_key)
-                    or not session_buffer_already_exists
-                )
-            )
-
-            if do_session_reset:
-                # 10.09.18: 구조 상태는 리셋하되, 직전 USA 방향은 세션 시작 알림/전환 비교 기준으로 보존한다.
+            is_session_notice_boundary = current_session in ("DAY", "PRE")
+            if is_session_notice_boundary:
                 previous_session_direction = str(
                     LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL") or ""
                 ).upper().strip()
@@ -4897,42 +4880,28 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                             previous_session_direction = _previous_candidate
                             break
 
-                previous_session_label = previous_analysis_key or "저장된 세션 키 없음"
                 new_session_label = (
                     "DAY 주간거래 (KST 10:00)"
                     if current_session == "DAY"
                     else "PREMARKET (미장 프리마켓 시작)"
                 )
 
-                # 모든 USA ticker 버퍼를 비워야 SOXL/SOXS나 다른 ticker의 이전 세션
-                # 가격이 구조 판단에 섞이지 않는다. 현재 ticker는 빈 버퍼로 다시 만든다.
-                USA_PRICE_BUFFER.clear()
-                USA_PRICE_BUFFER[ticker] = []
-                save_usa_buffer()
-
-                # 신호 방향, pivot, pending 전환 후보, 재진입 대기, 가격패턴 상태도 초기화.
-                reset_engine_session(
-                    "USA",
-                    f"{new_session_label} 세션 재계산",
-                )
-
-                # 방향/구조 계산 상태는 NEUTRAL로 초기화하지만,
-                # FINAL_SIGNAL_DIRECTION은 직전 방향으로 유지해 같은 방향의 재확인을 중복 전환으로 취급하지 않는다.
                 if previous_session_direction in ("BULLISH", "BEARISH"):
-                    LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = previous_session_direction
+                    # 기존 방향을 건드리지 않고 세션 시작에 한 번 재알림한다.
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = previous_session_direction
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = current_analysis_key
+                    # 직전 방향이 있으므로 첫 확정방향용 알림은 비활성화한다.
+                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
                 else:
+                    # 기존 확정 방향이 없는 경우에만, 이후 처음 확정된 방향을 1회 알린다.
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = current_analysis_key
 
-                # 기존 첫 방향 알림은 이전 방향 알림을 보낼 수 없는 경우의 fallback으로 유지한다.
-                LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = current_analysis_key
                 log_to_file(
-                    f"🔄 [USA SESSION RESET] {previous_session_label} → "
-                    f"{new_session_label} | buffer/structure cleared | "
-                    f"previous_direction={previous_session_direction} | "
-                    f"new-session baseline preserved for notification"
+                    f"🔁 [USA SESSION CONTINUITY] {previous_analysis_key or '시작 상태 미기록'} → "
+                    f"{new_session_label} | no buffer/state reset | "
+                    f"baseline={previous_session_direction}"
                 )
 
             LIVE_CONFIG["_USA_ANALYSIS_SESSION_KEY"] = current_analysis_key
