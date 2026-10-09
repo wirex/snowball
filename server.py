@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.12
+# Version: 10.09.13
+# 10.09.13: USA DAY/AFTER 세션도 구조 분석에 포함 — 장외 구간 데이터 필터 오류 수정
 # 10.09.12: 3분봉 진입 필터 이력 분리 저장 + 구조 로그의 완료 확인시각 추가
 # 10.09.11: KOR/USA 시장구조 HH/LH/HL/LL은 완료 1분봉으로 판단, 진입 확인층은 기존 3분봉 유지
 # 10.09.10: USA Lower High 신호 추가 조기화 — 3분봉 pivot 오른쪽 확인봉 2개→1개로 단축
@@ -40,7 +41,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.12"
+VERSION = "10.09.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6684,25 +6685,24 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
         work=work.dropna(subset=[o_col,h_col,l_col,c_col])
 
-        # USA는 PREMARKET(04:00~09:30 ET)부터 방향을 분석하고
-        # REGULAR(09:30~16:00 ET)에서도 같은 QUANT를 계속 갱신한다.
-        # 자동매매 시간 게이트는 별도의 is_regular_auto_trade_session()에서
-        # 처리하므로, PREMARKET에서는 방향판단만 수행하고 주문은 실행하지 않는다.
-        if mode == "USA":
-            local_time=work["_ts"].dt.time
-            analysis_start=dtime(4,0)
-            analysis_end=dtime(16,0)
-            work=work[
-                (local_time>=analysis_start) &
-                (local_time<analysis_end)
-            ]
+        # 10.09.13: USA 구조 분석은 데이터 행에 기록된 세션을 기준으로 필터링한다.
+        # DAY는 KST 주간거래이며 NY 시각으로는 전날 21:00~당일 04:00에 해당하므로
+        # 고정된 04:00~16:00 ET 시간 필터를 적용하면 DAY 데이터가 전부 빠질 수 있다.
+        # AFTER도 방향 분석은 허용하되 실제 자동주문은 별도 정규장 게이트가 차단한다.
+        if mode == "USA" and "session" in work.columns:
+            session_values = work["session"].fillna("").astype(str).str.upper().str.strip()
+            allowed_sessions = {"DAY", "PRE", "REG", "AFTER", "PREMARKET", "REGULAR"}
+            work = work[session_values.isin(allowed_sessions)]
 
         if work.empty:
             return {
                 "MARKET_STATE":"MAJOR_SWING_3M",
                 "TREND_DIRECTION":"NEUTRAL",
                 "ENGINE":"MAJOR_SWING_3M",
-                "REASON":f"⏳ {mode} 분석 데이터 대기 (04:00~16:00 ET)",
+                "REASON":(
+                    f"⏳ {mode} 세션 분석 데이터 대기 "
+                    "(DAY/PRE/REG/AFTER)"
+                ),
             }
 
         bars1 = work.set_index("_ts")[[o_col, h_col, l_col, c_col]].copy()
