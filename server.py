@@ -15977,8 +15977,8 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
     """
     10.06.08: USA 급격한 Deep(급락/급등)을 Major Swing 3M 확정 전 조기 감지.
     정상 추세 판단은 기존 Major Swing 3M이 담당하고,
-    아래 3개 조건 중 2개 이상이 완료 1분봉에서 충족될 때만
-    반대 방향의 긴급 신호를 반환한다.
+    아래 5개 조건 중 2개 이상이 완료 1분봉에서 충족되면 반대 방향의 긴급 신호를 반환한다.
+    순간 낙폭뿐 아니라 5분/10분 누적 낙폭도 확인해 완만하게 이어지는 급락을 조기에 감지한다.
 
       1) 최근 1분 변화율: ±0.15%
       2) 최근 3분 변화율: ±0.25%
@@ -16080,6 +16080,21 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
             score = bullish_score
 
         if signal is None:
+            # 10.09.07: trigger가 발생하지 않을 때 가격창/점수를 1분마다 파일 로그에 남겨
+            # 데이터 지연인지, 변동률 조건 미충족인지 다음 장중 로그로 구분한다.
+            diag_now = time.time()
+            diag_key = f"_USA_DEEP_REVERSAL_LAST_DIAG_{direction}"
+            diag_last = float(LIVE_CONFIG.get(diag_key, 0.0) or 0.0)
+            if direction in ("BULLISH", "BEARISH") and diag_now - diag_last >= 60.0:
+                LIVE_CONFIG[diag_key] = diag_now
+                log_to_file(
+                    f"ℹ️ [USA DEEP REVERSAL WATCH] direction={direction} "
+                    f"last_bar={work.index[-1]} price={latest:.2f} "
+                    f"1m={move_1m:+.2f}% 3m={move_3m:+.2f}% "
+                    f"5m={move_5m:+.2f}% 10m={move_10m:+.2f}% "
+                    f"break={'Y' if (bearish_break if direction == 'BULLISH' else bullish_break) else 'N'} "
+                    f"bearish_score={bearish_score}/5 bullish_score={bullish_score}/5"
+                )
             return None, ""
 
         break_hit = bearish_break if signal == "BEARISH" else bullish_break
