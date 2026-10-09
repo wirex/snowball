@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.10.02
+# Version: 10.10.03
+# 10.10.03: 최신 Vertex 중립 결과만 비교 기준으로 허용하고 장전/KOR의 기존 유효 방향 검사는 유지
 # 10.10.02: AI↔Quant 비교는 최신 Vertex 재분석 결과를 우선 사용하고 같은 비교 조합의 중복 재분석을 억제
 # 10.10.01: USA 정규장 반대방향 전환은 완료 1분봉 2회 확인 후 확정, 4/5 Deep Reversal은 빠른 전환 예외
 # 10.09.19: USA DAY/PREMARKET 세션 전환 시 버퍼/추세상태 리셋 제거, 직전 방향 기준 알림 및 반대 방향 전환만 알림
@@ -49,7 +50,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.10.02"
+VERSION = "10.10.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14950,7 +14951,13 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
                 f"VERTEX_REFERENCE_DATE_MISMATCH expected={expected_date} "
                 f"actual={ai_date or 'EMPTY'} source={ai_source}"
             )
-        elif ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        elif ai_direction not in ("BULLISH", "BEARISH") and not (
+            market == "USA"
+            and ai_source == "LATEST_VERTEX_RECHECK"
+            and ai_direction == "NEUTRAL"
+        ):
+            # 장전/KOR AI는 기존처럼 BULLISH/BEARISH만 비교 기준으로 인정한다.
+            # 중립은 최신 USA 재분석 결과인 경우에만 이전 장전 방향으로 되돌아가는 것을 막기 위해 허용한다.
             skip_reason = (
                 f"VERTEX_REFERENCE_DIRECTION_UNUSABLE direction={ai_direction or 'EMPTY'} "
                 f"source={ai_source}"
