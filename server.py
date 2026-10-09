@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.14
+# Version: 10.09.15
+# 10.09.15: 세션 리셋 시 저장 버퍼 행 형식 방어
 # 10.09.14: USA DAY(10:00 KST)·PREMARKET(세션 시작)마다 신호/구조/가격버퍼 초기화 후 새 세션만 재판정
 # 10.09.13: USA DAY/AFTER 세션도 구조 분석에 포함 — 장외 구간 데이터 필터 오류 수정
 # 10.09.12: 3분봉 진입 필터 이력 분리 저장 + 구조 로그의 완료 확인시각 추가
@@ -42,7 +43,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.14"
+VERSION = "10.09.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -4860,6 +4861,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             session_buffer_already_exists = any(
                 isinstance(saved_rows, list)
                 and bool(saved_rows)
+                and isinstance(saved_rows[-1], dict)
                 and str(saved_rows[-1].get("session_date") or "").strip() == current_date
                 and str(saved_rows[-1].get("session") or "").upper().strip() == current_session
                 for saved_rows in USA_PRICE_BUFFER.values()
