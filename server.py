@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.15
+# Version: 10.09.16
+# 10.09.16: USA DAY/PREMARKET 세션 리셋 후 첫 확정 BULLISH/BEARISH 신호를 세션당 1회 Telegram 전송
 # 10.09.15: 세션 리셋 시 저장 버퍼 행 형식 방어
 # 10.09.14: USA DAY(10:00 KST)·PREMARKET(세션 시작)마다 신호/구조/가격버퍼 초기화 후 새 세션만 재판정
 # 10.09.13: USA DAY/AFTER 세션도 구조 분석에 포함 — 장외 구간 데이터 필터 오류 수정
@@ -43,7 +44,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.15"
+VERSION = "10.09.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -4894,6 +4895,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     "USA",
                     f"{new_session_label} 세션 재계산",
                 )
+                # 세션의 첫 확정 방향이 나오면 자동 주문 여부와 무관하게 방향 신호를 1회 보고한다.
+                LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = current_analysis_key
                 log_to_file(
                     f"🔄 [USA SESSION RESET] {previous_session_label} → "
                     f"{new_session_label} | buffer/state cleared | 새 데이터로 BULLISH/BEARISH 재판정"
@@ -17255,10 +17258,83 @@ def data_thread():
                 if mode == "USA"
                 else ""
             )
+
+            # 10.09.16: DAY/PREMARKET 리셋 후 방향이 처음 확정되면 세션당 한 번 알린다.
+            # 일반 real_flip 및 10분 쿨다운과 분리해, 같은 방향이 새 세션에서 재확정돼도 알림한다.
+            usa_session_start_signal_sent = False
+            if (
+                mode == "USA"
+                and usa_session_now in ("DAY", "PREMARKET")
+                and new_signal in ("BULLISH", "BEARISH")
+            ):
+                pending_session_signal = str(
+                    LIVE_CONFIG.get("_USA_SESSION_SIGNAL_PENDING") or ""
+                ).strip()
+                active_analysis_session = str(
+                    LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
+                ).strip()
+                if pending_session_signal and pending_session_signal == active_analysis_session:
+                    try:
+                        session_label = (
+                            "DAY 주간거래 (KST 10:00)"
+                            if usa_session_now == "DAY"
+                            else "PREMARKET 시작 (현재 서머타임 KST 17:00 / 표준시 KST 18:00)"
+                        )
+                        signal_target = USA_LEV if new_signal == "BULLISH" else USA_INV
+                        signal_direction = (
+                            "BULLISH (상승)" if new_signal == "BULLISH"
+                            else "BEARISH (하락)"
+                        )
+                        try:
+                            _session_soxl = fetch_current_price("SOXL", mode="USA")
+                            _session_soxs = fetch_current_price("SOXS", mode="USA")
+                            _session_prices = (
+                                f"💵 SOXL={float(_session_soxl):.2f} | SOXS={float(_session_soxs):.2f}"
+                                if _session_soxl and _session_soxs and float(_session_soxl) > 0 and float(_session_soxs) > 0
+                                else "💵 SOXL/SOXS 현재가 조회 실패"
+                            )
+                        except Exception:
+                            _session_prices = "💵 SOXL/SOXS 현재가 조회 실패"
+
+                        _session_entry_allowed = bool(
+                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", False)
+                        )
+                        _session_entry_score = int(
+                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_SCORE", 0) or 0
+                        )
+                        _session_entry_min = int(
+                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE", 0) or 0
+                        )
+                        session_signal_msg = (
+                            f"🎯 [USA 세션 시작 신호] {session_label}\n"
+                            f"• 새 세션 방향 재판정: {signal_direction}\n"
+                            f"• 판단 대상: {signal_target}\n"
+                            f"{_session_prices}\n"
+                            f"• 진입 필터: {_session_entry_score}/{_session_entry_min} "
+                            f"{'ALLOW' if _session_entry_allowed else 'WAIT'}\n"
+                            "• 세션 시작 후 새로 수집한 데이터로 판단한 1회 알림입니다.\n"
+                            "• DAY/PREMARKET에서는 자동 주문하지 않습니다."
+                        )
+                        log_to_all(COL_SUMM, session_signal_msg)
+                        send_telegram_message(session_signal_msg)
+                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                        usa_session_start_signal_sent = True
+                        log_to_file(
+                            f"📨 [USA SESSION SIGNAL] session={usa_session_now} direction={new_signal} "
+                            f"entry_filter={_session_entry_score}/{_session_entry_min} "
+                            f"{'ALLOW' if _session_entry_allowed else 'WAIT'} | Telegram 전송 완료"
+                        )
+                    except Exception as session_signal_error:
+                        log_to_file(
+                            f"⚠️ [USA SESSION SIGNAL] 전송 실패: "
+                            f"{type(session_signal_error).__name__}: {session_signal_error}"
+                        )
+
             usa_premarket_flip = (
                 mode == "USA"
                 and usa_session_now == "PREMARKET"
                 and real_flip
+                and not usa_session_start_signal_sent
             )
             usa_regular_flip = (
                 mode == "USA"
