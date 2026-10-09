@@ -15984,6 +15984,9 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
       2) 최근 3분 변화율: ±0.25%
       3) 직전 10개 완료봉 고점/저점 돌파: ±0.05% buffer
 
+    4) 최근 5분 변화율: USA_DEEP_REVERSAL_5M_PCT (기본 0.60%)
+    5) 최근 10분 변화율: USA_DEEP_REVERSAL_10M_PCT (기본 1.20%)
+
     forming bar는 사용하지 않는다.
     반환값: (signal, reason) 또는 (None, "")
     """
@@ -16101,7 +16104,9 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         reason = (
             f"🚨 [USA DEEP REVERSAL] {direction} → {signal} | "
             f"1m={move_1m:+.2f}% / 기준={min_1m:.2f}% | "
-            f"3m={move_3m:+.2f}% | 5m={move_5m:+.2f}% | 10m={move_10m:+.2f}% | "
+            f"3m={move_3m:+.2f}%/{min_3m:.2f}% | "
+            f"5m={move_5m:+.2f}%/{min_5m:.2f}% | "
+            f"10m={move_10m:+.2f}%/{min_10m:.2f}% | "
             f"Break={'Y' if break_hit else 'N'} | "
             f"조건={score}/5 | 완료 1분봉 조기감지"
         )
