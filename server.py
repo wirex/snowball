@@ -16012,11 +16012,15 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         latest = float(work["close"].iloc[-1])
         prev1 = float(work["close"].iloc[-2])
         prev3 = float(work["close"].iloc[-4])
-        if min(latest, prev1, prev3) <= 0:
+        prev5 = float(work["close"].iloc[-6])
+        prev10 = float(work["close"].iloc[-11])
+        if min(latest, prev1, prev3, prev5, prev10) <= 0:
             return None, ""
 
         move_1m = (latest / prev1 - 1.0) * 100.0
         move_3m = (latest / prev3 - 1.0) * 100.0
+        move_5m = (latest / prev5 - 1.0) * 100.0
+        move_10m = (latest / prev10 - 1.0) * 100.0
 
         lookback = max(
             5,
@@ -16044,15 +16048,25 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         min_3m = abs(float(
             LIVE_CONFIG.get("USA_DEEP_REVERSAL_3M_PCT", 0.25) or 0.25
         ))
+        min_5m = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_5M_PCT", 0.60) or 0.60
+        ))
+        min_10m = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_10M_PCT", 1.20) or 1.20
+        ))
 
         bullish_score = (
             int(move_1m >= min_1m)
             + int(move_3m >= min_3m)
+            + int(move_5m >= min_5m)
+            + int(move_10m >= min_10m)
             + int(bullish_break)
         )
         bearish_score = (
             int(move_1m <= -min_1m)
             + int(move_3m <= -min_3m)
+            + int(move_5m <= -min_5m)
+            + int(move_10m <= -min_10m)
             + int(bearish_break)
         )
 
@@ -16072,9 +16086,9 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         reason = (
             f"🚨 [USA DEEP REVERSAL] {direction} → {signal} | "
             f"1m={move_1m:+.2f}% / 기준={min_1m:.2f}% | "
-            f"3m={move_3m:+.2f}% / 기준={min_3m:.2f}% | "
+            f"3m={move_3m:+.2f}% | 5m={move_5m:+.2f}% | 10m={move_10m:+.2f}% | "
             f"Break={'Y' if break_hit else 'N'} | "
-            f"조건={score}/3 | 완료 1분봉 조기감지"
+            f"조건={score}/5 | 완료 1분봉 조기감지"
         )
         return signal, reason
     except Exception as e:
