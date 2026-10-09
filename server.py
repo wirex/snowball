@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.06
+# Version: 10.09.07
+# 10.09.07: USA 5분·10분 누적 급락을 조기 반전 감지에 추가
 # 10.09.06: Vertex AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
 # 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
 # 10.09.04: Quant와 장전 Vertex AI 방향 불일치 시 주문은 유지하고 Vertex 재분석+Telegram 보고
@@ -34,7 +35,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.06"
+VERSION = "10.09.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -458,6 +459,9 @@ LIVE_CONFIG = {
     "USA_DEEP_REVERSAL_ENABLED": True,
     "USA_DEEP_REVERSAL_1M_PCT": 0.15,
     "USA_DEEP_REVERSAL_3M_PCT": 0.25,
+    # 10.09.07: 5/10분 누적 하락도 조기 반전 조건으로 확인.
+    "USA_DEEP_REVERSAL_5M_PCT": 0.60,
+    "USA_DEEP_REVERSAL_10M_PCT": 1.20,
     "USA_DEEP_REVERSAL_LOOKBACK_BARS": 10,
     "USA_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.05,
     # 10.06.09: KOR도 급락/급등 및 개장 후 지속추세를 조기 감지한다.
@@ -15973,12 +15977,15 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
     """
     10.06.08: USA 급격한 Deep(급락/급등)을 Major Swing 3M 확정 전 조기 감지.
     정상 추세 판단은 기존 Major Swing 3M이 담당하고,
-    아래 3개 조건 중 2개 이상이 완료 1분봉에서 충족될 때만
-    반대 방향의 긴급 신호를 반환한다.
+    아래 5개 조건 중 2개 이상이 완료 1분봉에서 충족되면 반대 방향의 긴급 신호를 반환한다.
+    순간 낙폭뿐 아니라 5분/10분 누적 낙폭도 확인해 완만하게 이어지는 급락을 조기에 감지한다.
 
       1) 최근 1분 변화율: ±0.15%
       2) 최근 3분 변화율: ±0.25%
       3) 직전 10개 완료봉 고점/저점 돌파: ±0.05% buffer
+
+    4) 최근 5분 변화율: USA_DEEP_REVERSAL_5M_PCT (기본 0.60%)
+    5) 최근 10분 변화율: USA_DEEP_REVERSAL_10M_PCT (기본 1.20%)
 
     forming bar는 사용하지 않는다.
     반환값: (signal, reason) 또는 (None, "")
@@ -16008,11 +16015,15 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         latest = float(work["close"].iloc[-1])
         prev1 = float(work["close"].iloc[-2])
         prev3 = float(work["close"].iloc[-4])
-        if min(latest, prev1, prev3) <= 0:
+        prev5 = float(work["close"].iloc[-6])
+        prev10 = float(work["close"].iloc[-11])
+        if min(latest, prev1, prev3, prev5, prev10) <= 0:
             return None, ""
 
         move_1m = (latest / prev1 - 1.0) * 100.0
         move_3m = (latest / prev3 - 1.0) * 100.0
+        move_5m = (latest / prev5 - 1.0) * 100.0
+        move_10m = (latest / prev10 - 1.0) * 100.0
 
         lookback = max(
             5,
@@ -16040,15 +16051,25 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         min_3m = abs(float(
             LIVE_CONFIG.get("USA_DEEP_REVERSAL_3M_PCT", 0.25) or 0.25
         ))
+        min_5m = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_5M_PCT", 0.60) or 0.60
+        ))
+        min_10m = abs(float(
+            LIVE_CONFIG.get("USA_DEEP_REVERSAL_10M_PCT", 1.20) or 1.20
+        ))
 
         bullish_score = (
             int(move_1m >= min_1m)
             + int(move_3m >= min_3m)
+            + int(move_5m >= min_5m)
+            + int(move_10m >= min_10m)
             + int(bullish_break)
         )
         bearish_score = (
             int(move_1m <= -min_1m)
             + int(move_3m <= -min_3m)
+            + int(move_5m <= -min_5m)
+            + int(move_10m <= -min_10m)
             + int(bearish_break)
         )
 
@@ -16062,15 +16083,32 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
             score = bullish_score
 
         if signal is None:
+            # 10.09.07: trigger가 발생하지 않을 때 가격창/점수를 1분마다 파일 로그에 남겨
+            # 데이터 지연인지, 변동률 조건 미충족인지 다음 장중 로그로 구분한다.
+            diag_now = time.time()
+            diag_key = f"_USA_DEEP_REVERSAL_LAST_DIAG_{direction}"
+            diag_last = float(LIVE_CONFIG.get(diag_key, 0.0) or 0.0)
+            if direction in ("BULLISH", "BEARISH") and diag_now - diag_last >= 60.0:
+                LIVE_CONFIG[diag_key] = diag_now
+                log_to_file(
+                    f"ℹ️ [USA DEEP REVERSAL WATCH] direction={direction} "
+                    f"last_bar={work.index[-1]} price={latest:.2f} "
+                    f"1m={move_1m:+.2f}% 3m={move_3m:+.2f}% "
+                    f"5m={move_5m:+.2f}% 10m={move_10m:+.2f}% "
+                    f"break={'Y' if (bearish_break if direction == 'BULLISH' else bullish_break) else 'N'} "
+                    f"bearish_score={bearish_score}/5 bullish_score={bullish_score}/5"
+                )
             return None, ""
 
         break_hit = bearish_break if signal == "BEARISH" else bullish_break
         reason = (
             f"🚨 [USA DEEP REVERSAL] {direction} → {signal} | "
             f"1m={move_1m:+.2f}% / 기준={min_1m:.2f}% | "
-            f"3m={move_3m:+.2f}% / 기준={min_3m:.2f}% | "
+            f"3m={move_3m:+.2f}%/{min_3m:.2f}% | "
+            f"5m={move_5m:+.2f}%/{min_5m:.2f}% | "
+            f"10m={move_10m:+.2f}%/{min_10m:.2f}% | "
             f"Break={'Y' if break_hit else 'N'} | "
-            f"조건={score}/3 | 완료 1분봉 조기감지"
+            f"조건={score}/5 | 완료 1분봉 조기감지"
         )
         return signal, reason
     except Exception as e:
