@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.07
+# Version: 10.09.08
 # 10.09.07: USA 5분·10분 누적 급락을 조기 반전 감지에 추가
 # 10.09.06: Vertex AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
 # 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
@@ -35,7 +35,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.07"
+VERSION = "10.09.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12004,10 +12004,33 @@ def resolve_session_mode():
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     kst_wd = now_kst.weekday()
     kst_t = now_kst.strftime("%H%M")
-    # 9.30.12: CURRENT_MODE/AUTO의 KOR 전환 시작을 KST 08:50 → 07:00으로 변경.
-    # 실제 한국거래소 정규장 개장시간(09:00)은 변경하지 않는다.
+    # 9.30.12: KOR AUTO 전환 시간은 KST 07:00~15:30.
+    # 10.09.08: KOR 휴장일에는 USA가 거래일인 경우 USA 표시/엔진으로 전환한다.
+    # 두 시장 모두 휴장이면 기존 적용 상태를 유지하며 임의로 다른 시장을 선택하지 않는다.
     if kst_wd < 5 and "0700" <= kst_t < "1530":
-        return "AUTO", "KOR"
+        kor_open, kor_reason = is_trading_day(mode="KOR")
+        if kor_open:
+            return "AUTO", "KOR"
+
+        usa_open, usa_reason = is_trading_day(mode="USA")
+        if usa_open:
+            log_event_keepalive(
+                "AUTO_KOR_HOLIDAY_TO_USA",
+                f"🇺🇸 [AUTO] 국장 휴장({kor_reason}) → 미장 표시로 전환"
+            )
+            return "AUTO", "USA"
+
+        # 미장도 휴장인 날은 현재 적용 중인 시장을 강제로 바꾸지 않는다.
+        current_resolved = str(
+            LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+            or LIVE_CONFIG.get("CURRENT_MODE")
+            or CURRENT_MODE
+            or "NONE"
+        ).upper().strip()
+        if current_resolved in ("KOR", "USA", "NONE"):
+            return "AUTO", current_resolved
+        return "AUTO", "NONE"
+
     if get_usa_session(now_ny) in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
         return "AUTO", "USA"
     return "AUTO", "NONE"
@@ -16621,7 +16644,11 @@ def data_thread():
             if mode in ("KOR", "USA") and not force_test_active:
                 is_open, reason = is_trading_day(mode=mode)
                 if not is_open:
-                    log_to_file(f"🛑 [{mode} 장 휴장] {reason} — 60초 후 재확인")
+                    log_event_keepalive(
+                        f"{mode}_MARKET_CLOSED",
+                        f"🛑 [{mode} 장 휴장] {reason} — 60초마다 재확인",
+                        interval_sec=3600
+                    )
                     time.sleep(60)
                     continue
 
