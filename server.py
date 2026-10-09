@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.10
+# Version: 10.09.11
+# 10.09.11: KOR/USA 시장구조 HH/LH/HL/LL은 완료 1분봉으로 판단, 진입 확인층은 기존 3분봉 유지
 # 10.09.10: USA Lower High 신호 추가 조기화 — 3분봉 pivot 오른쪽 확인봉 2개→1개로 단축
 # 10.09.09: USA Lower High 조기 감지 — 3분봉 pivot 오른쪽 확인봉 4개→2개로 단축
 # 10.09.08: AUTO에서 국장 휴장 시 미장으로 전환 + 휴장 반복 로그 제한
@@ -38,7 +39,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 3분봉 MAJOR SWING + HH/HL/LH/LL 시장구조 전환
 """
 
-VERSION = "10.09.10"
+VERSION = "10.09.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -377,9 +378,16 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR": 0.80,
     "MAJOR_SWING_3M_MIN_GAP_BARS": 7,
     "MAJOR_SWING_3M_LEFT_BARS_USA": 3,
-    "MAJOR_SWING_3M_RIGHT_BARS_USA": 1,
+    "MAJOR_SWING_3M_RIGHT_BARS_USA": 4,
     "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA": 0.60,
     "MAJOR_SWING_3M_MIN_GAP_BARS_USA": 8,
+    # 10.09.11: 양 시장의 구조 판정은 1분 완료봉 기준. 3분봉 진입 확인 설정과 분리한다.
+    "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS": 2,
+    "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.20,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 7,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 8,
     # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
     # 상승: HH + HL, 하락: LH + LL.
     # 반대 구조는 후보 → 기존 구조 레벨 종가 돌파/이탈로 확정한다.
@@ -6547,16 +6555,65 @@ def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: 
         }
 
 
+def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp: float, gap: int):
+    """확정 OHLC에서 pivot 후보/필터링 pivot/완료 pivot을 계산한다."""
+    candidates = []
+    n = len(frame)
+    hi = frame["high"].to_numpy(float)
+    lo = frame["low"].to_numpy(float)
+
+    for i in range(left, n - right):
+        is_low = (
+            lo[i] <= float(np.min(lo[i-left:i]))
+            and lo[i] < float(np.min(lo[i+1:i+right+1]))
+        )
+        is_high = (
+            hi[i] >= float(np.max(hi[i-left:i]))
+            and hi[i] > float(np.max(hi[i+1:i+right+1]))
+        )
+        if is_low:
+            candidates.append((i, "L", float(lo[i])))
+        if is_high:
+            candidates.append((i, "H", float(hi[i])))
+
+    candidates.sort(key=lambda x: (x[0], x[1]))
+
+    chosen = []
+    last_idx = None
+    last_type = None
+    last_price = None
+    for i, ptype, price in candidates:
+        if ptype == last_type:
+            continue
+        if last_idx is not None:
+            if i - last_idx < gap:
+                continue
+            if abs(price / last_price - 1.0) * 100.0 < min_amp:
+                continue
+        chosen.append((i, ptype, price))
+        last_idx = i
+        last_type = ptype
+        last_price = price
+
+    confirmed = []
+    for i, ptype, price in chosen:
+        confirm_i = i + right
+        if confirm_i < n:
+            confirmed.append((confirm_i, i, ptype, price))
+
+    return candidates, chosen, confirmed
+
+
 def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
     10.04.04 MAJOR SWING 3M + MARKET STRUCTURE CORE.
 
-    1분 원천 데이터를 완료된 3분 OHLC로 집계한 뒤 Major Swing High/Low를 찾고,
-    최근 확정 pivot을 HH / HL / LH / LL 시장구조로 해석한다.
+    완료된 1분 OHLC로 HH / HL / LH / LL 시장구조를 판정한다.
+    신규 진입 확인층(BOS/EMA/RSI2)은 종전 3분 OHLC 기준을 유지한다.
 
-      - KOR : L/R=4/3, 최소폭 0.80%, 최소간격 7봉(21분)
-      - USA : L/R=3/1, 최소폭 0.60%, 최소간격 8봉(24분)
-      - USA는 LH를 조기에 확정하기 위해 오른쪽 확인봉 1개만 확인 (약 3분 지연)
+      - KOR 구조 1분봉 : L/R=2/1, 최소폭 0.20%, 최소간격 7봉
+      - USA 구조 1분봉 : L/R=2/1, 최소폭 0.20%, 최소간격 8봉
+      - pivot은 오른쪽 완료봉 1개로 확인하므로 구조 감지 지연을 줄인다
 
     시장구조:
       - HH + HL : 상승 추세 유지
@@ -6647,6 +6704,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 "REASON":f"⏳ {mode} 분석 데이터 대기 (04:00~16:00 ET)",
             }
 
+        bars1 = work.set_index("_ts")[[o_col, h_col, l_col, c_col]].copy()
+        bars1.columns = ["open", "high", "low", "close"]
+        bars1 = bars1[~bars1.index.duplicated(keep="last")].sort_index()
+
         grouped=work.set_index("_ts").resample("3min",label="left",closed="left")
         bars3=pd.DataFrame({
             "open":grouped[o_col].first(),
@@ -6674,126 +6735,91 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         }
 
     # ----------------------------------------------------------
-    # 세션별 3분봉 누적
+    # 세션별 1분봉 구조 이력
     # ----------------------------------------------------------
-    states=LIVE_CONFIG.setdefault("_MAJOR_SWING_3M_STATE",{})
-    default_state={
-        "direction":"NEUTRAL",
-        "last_bar_key":None,
-        "last_confirmed_key":None,
-        "bars":{},
-        "structure_high_label":None,
-        "structure_low_label":None,
-        "structure_pending_direction":"",
-        "structure_pending_break_level":None,
-        "structure_pending_extreme_price":None,
-        "structure_pending_confirm_i":-1,
-        "structure_pending_key":"",
-        "structure_break_key":None,
+    states = LIVE_CONFIG.setdefault("_MAJOR_SWING_3M_STATE", {})
+    default_state = {
+        "direction": "NEUTRAL",
+        "last_bar_key": None,
+        "last_confirmed_key": None,
+        "bars": {},
+        "structure_high_label": None,
+        "structure_low_label": None,
+        "structure_pending_direction": "",
+        "structure_pending_break_level": None,
+        "structure_pending_extreme_price": None,
+        "structure_pending_confirm_i": -1,
+        "structure_pending_key": "",
+        "structure_break_key": None,
     }
-    state=states.setdefault(mode,dict(default_state))
-    for k,v in default_state.items():
-        state.setdefault(k,v)
+    state = states.setdefault(mode, dict(default_state))
 
-    latest_day=str(bars3.index[-1].date())
-    saved_day=str(state.get("session_date") or "")
-    if saved_day and saved_day!=latest_day:
+    # 이전 버전은 state["bars"]에 3분봉을 저장했다.
+    # 시간 단위가 섞이지 않도록 최초 1회만 구조 상태를 초기화한다.
+    if state.get("structure_timeframe") != "1m":
         state.clear()
-        state.update(default_state)
-    state["session_date"]=latest_day
+        state.update(dict(default_state))
+    state["structure_timeframe"] = "1m"
+    for k, v in default_state.items():
+        state.setdefault(k, v)
 
-    history=state.get("bars") or {}
-    for idx,row in bars3.iterrows():
-        key=idx.strftime("%Y-%m-%d %H:%M:%S")
-        history[key]={
-            "open":float(row["open"]),
-            "high":float(row["high"]),
-            "low":float(row["low"]),
-            "close":float(row["close"]),
+    latest_day = str(bars1.index[-1].date())
+    saved_day = str(state.get("session_date") or "")
+    if saved_day and saved_day != latest_day:
+        state.clear()
+        state.update(dict(default_state))
+        state["structure_timeframe"] = "1m"
+    state["session_date"] = latest_day
+
+    history = state.get("bars") or {}
+    for idx, row in bars1.iterrows():
+        key = idx.strftime("%Y-%m-%d %H:%M:%S")
+        history[key] = {
+            "open": float(row["open"]),
+            "high": float(row["high"]),
+            "low": float(row["low"]),
+            "close": float(row["close"]),
         }
 
-    # 최근 200개 3분봉만 유지 (약 10시간).
-    if len(history)>200:
-        for key in sorted(history)[:-200]:
-            history.pop(key,None)
-    state["bars"]=history
+    # 기존 약 10시간 이력에 맞춰 최대 600개 1분봉을 보관한다.
+    if len(history) > 600:
+        for key in sorted(history)[:-600]:
+            history.pop(key, None)
+    state["bars"] = history
 
-    ordered_keys=sorted(history)
-    if len(ordered_keys)<8:
-        direction=str(state.get("direction") or "NEUTRAL").upper()
-        if direction not in ("BULLISH","BEARISH","NEUTRAL"):
-            direction="NEUTRAL"
+    ordered_keys = sorted(history)
+    if len(ordered_keys) < 8:
+        direction = str(state.get("direction") or "NEUTRAL").upper()
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            direction = "NEUTRAL"
         return {
-            "MARKET_STATE":"MAJOR_SWING_3M",
-            "TREND_DIRECTION":direction,
-            "ENGINE":"MAJOR_SWING_3M",
-            "REASON":f"⏳ {mode} 3분봉 누적 중 ({len(ordered_keys)}/8)",
+            "MARKET_STATE": "MAJOR_SWING_3M",
+            "TREND_DIRECTION": direction,
+            "ENGINE": "MAJOR_SWING_3M",
+            "REASON": f"⏳ {mode} 1분봉 구조 누적 중 ({len(ordered_keys)}/8)",
         }
 
-    frame=pd.DataFrame.from_dict(history,orient="index")
-    frame.index=pd.to_datetime(frame.index)
-    frame=frame.sort_index()
-    hi=frame["high"].to_numpy(float)
-    lo=frame["low"].to_numpy(float)
+    frame = pd.DataFrame.from_dict(history, orient="index")
+    frame.index = pd.to_datetime(frame.index)
+    frame = frame.sort_index()
 
-    if mode=="USA":
-        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS_USA",3) or 3))
-        right=max(1,int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA",1) or 1))
-        amp_key="MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA"
-        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS_USA",8) or 8))
-    else:
-        left=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS",4) or 4))
-        right=max(2,int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS",3) or 3))
-        amp_key="MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR"
-        gap=max(0,int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS",7) or 7))
-    min_amp=abs(float(LIVE_CONFIG.get(
-        amp_key,
-        0.60 if mode=="USA" else 0.80,
-    ) or (0.60 if mode=="USA" else 0.80)))
-
-    candidates=[]
-    n=len(frame)
-    for i in range(left,n-right):
-        is_low=(
-            lo[i] <= float(np.min(lo[i-left:i]))
-            and lo[i] < float(np.min(lo[i+1:i+right+1]))
-        )
-        is_high=(
-            hi[i] >= float(np.max(hi[i-left:i]))
-            and hi[i] > float(np.max(hi[i+1:i+right+1]))
-        )
-        if is_low:
-            candidates.append((i,"L",float(lo[i])))
-        if is_high:
-            candidates.append((i,"H",float(hi[i])))
-
-    candidates.sort(key=lambda x:(x[0],x[1]))
-
-    # Major pivot 필터: 같은 종류 중복 제거 + 최소 간격/가격폭.
-    chosen=[]
-    last_idx=None
-    last_type=None
-    last_price=None
-    for i,ptype,price in candidates:
-        if ptype==last_type:
-            continue
-        if last_idx is not None:
-            if i-last_idx < gap:
-                continue
-            if abs(price/last_price-1.0)*100.0 < min_amp:
-                continue
-        chosen.append((i,ptype,price))
-        last_idx=i
-        last_type=ptype
-        last_price=price
-
-    # 오른쪽 확인봉이 끝난 pivot만 확정.
-    confirmed=[]
-    for i,ptype,price in chosen:
-        confirm_i=i+right
-        if confirm_i<n:
-            confirmed.append((confirm_i,i,ptype,price))
-
+    left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LEFT_BARS", 2) or 2))
+    right = max(1, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS", 1) or 1))
+    amp_key = (
+        "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA"
+        if mode == "USA"
+        else "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR"
+    )
+    gap_key = (
+        "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA"
+        if mode == "USA"
+        else "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR"
+    )
+    min_amp = abs(float(LIVE_CONFIG.get(amp_key, 0.20) or 0.20))
+    gap = max(0, int(LIVE_CONFIG.get(gap_key, 8 if mode == "USA" else 7) or (8 if mode == "USA" else 7)))
+    candidates, chosen, confirmed = _find_major_swing_pivots(
+        frame, left, right, min_amp, gap
+    )
     if not confirmed:
         direction=str(state.get("direction") or "NEUTRAL").upper()
         if direction not in ("BULLISH","BEARISH","NEUTRAL"):
@@ -7131,11 +7157,34 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         elif low_label=="HL":
             structure_trigger="STRUCTURE_BULLISH_CANDIDATE"
 
+    # 진입 확인 필터는 기존 3분봉 frame/pivot을 사용해 구조 타임프레임 변경과 분리한다.
+    entry_frame = bars3.sort_index()
+    if mode == "USA":
+        entry_left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS_USA", 3) or 3))
+        entry_right = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA", 4) or 4))
+        entry_amp = abs(float(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_USA", 0.60) or 0.60))
+        entry_gap = max(0, int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS_USA", 8) or 8))
+    else:
+        entry_left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS", 4) or 4))
+        entry_right = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS", 3) or 3))
+        entry_amp = abs(float(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_AMPLITUDE_PCT_KOR", 0.80) or 0.80))
+        entry_gap = max(0, int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS", 7) or 7))
+
+    entry_candidates, entry_chosen, entry_confirmed = _find_major_swing_pivots(
+        entry_frame, entry_left, entry_right, entry_amp, entry_gap
+    )
+    if entry_confirmed:
+        _entry_confirm_i, entry_pivot_i, entry_ptype, _entry_pivot_price = entry_confirmed[-1]
+    else:
+        entry_pivot_i = max(0, len(entry_frame) - 1)
+        entry_ptype = ptype
+        entry_chosen = []
+
     entry_filter=_major_swing_entry_filter(
-        frame,
-        chosen,
-        pivot_i,
-        ptype,
+        entry_frame,
+        entry_chosen,
+        entry_pivot_i,
+        entry_ptype,
         direction,
         mode,
     )
@@ -7153,7 +7202,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
     if pivot_is_new or structure_break_new or candidate_active:
         reason=(
-            f"🔄 [MARKET STRUCTURE 3M] {structure_display} → {direction} | "
+            f"🔄 [MARKET STRUCTURE 1M] {structure_display} → {direction} | "
             f"{pivot_label}={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
             f"Trigger={structure_trigger} | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
@@ -7187,7 +7236,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             neutral_reason = "DIRECTION_CONFIRMED"
 
         reason=(
-            f"🧭 [MARKET STRUCTURE 3M] {structure_display} → {direction} 유지 | "
+            f"🧭 [MARKET STRUCTURE 1M] {structure_display} → {direction} 유지 | "
             f"{neutral_reason} | "
             f"최근 {pivot_label}={pivot_time} {pivot_price:.2f} | "
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
@@ -7211,11 +7260,19 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_STRUCTURE_PENDING_EXTREME":pending_extreme_price,
         "MAJOR_SWING_3M_STRUCTURE_BREAK":structure_break,
         "MAJOR_SWING_3M_STRUCTURE_TRIGGER":structure_trigger,
-        "MAJOR_SWING_3M_LEFT_BARS":left,
-        "MAJOR_SWING_3M_RIGHT_BARS":right,
-        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":min_amp,
-        "MAJOR_SWING_3M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_3M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_STRUCTURE_TIMEFRAME":"1M",
+        "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS":left,
+        "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
+        "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_3M_LEFT_BARS":entry_left,
+        "MAJOR_SWING_3M_RIGHT_BARS":entry_right,
+        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":entry_amp,
+        "MAJOR_SWING_3M_MIN_GAP_BARS":entry_gap,
+        "MAJOR_SWING_3M_CANDIDATES":len(entry_candidates),
         "MAJOR_SWING_3M_CONFIRMED":bool(pivot_is_new or structure_break_new),
         # KOR 실제 방향 전환은 구조 BREAK가 새로 확정된 경우에만 유효하다.
         # pivot 확정 자체는 방향 전환 근거가 아니므로 별도 flag를 둔다.
@@ -7258,11 +7315,19 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_STRUCTURE_PENDING_EXTREME":pending_extreme_price,
         "MAJOR_SWING_3M_STRUCTURE_BREAK":structure_break,
         "MAJOR_SWING_3M_STRUCTURE_TRIGGER":structure_trigger,
-        "MAJOR_SWING_3M_LEFT_BARS":left,
-        "MAJOR_SWING_3M_RIGHT_BARS":right,
-        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":min_amp,
-        "MAJOR_SWING_3M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_3M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_STRUCTURE_TIMEFRAME":"1M",
+        "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS":left,
+        "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
+        "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
+        "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
+        "MAJOR_SWING_3M_LEFT_BARS":entry_left,
+        "MAJOR_SWING_3M_RIGHT_BARS":entry_right,
+        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":entry_amp,
+        "MAJOR_SWING_3M_MIN_GAP_BARS":entry_gap,
+        "MAJOR_SWING_3M_CANDIDATES":len(entry_candidates),
         "MAJOR_SWING_3M_CONFIRMED":bool(pivot_is_new or structure_break_new),
         # KOR SWITCH 허용 여부를 master_quant_engine 반환값으로도 명시한다.
         # 메인 루프의 HARD GATE가 정상적인 구조 BREAK만 통과시키도록 한다.
@@ -7284,7 +7349,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """10.04.04: 장중 방향판정은 3분 Major Swing + HH/HL/LH/LL 시장구조 전환 감지."""
+    """장중 방향은 완료 1분봉 HH/HL/LH/LL 구조로 판단하고, 진입 확인층은 3분봉을 사용한다."""
     mode=str(
         LIVE_CONFIG.get("CURRENT_MODE","KOR")
         or CURRENT_MODE
