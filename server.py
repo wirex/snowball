@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.09.19
+# Version: 10.10.01
+# 10.10.01: USA 정규장 반대방향 전환은 완료 1분봉 2회 확인 후 확정, 4/5 Deep Reversal은 빠른 전환 예외
 # 10.09.19: USA DAY/PREMARKET 세션 전환 시 버퍼/추세상태 리셋 제거, 직전 방향 기준 알림 및 반대 방향 전환만 알림
 # 10.09.18: USA DAY/PREMARKET 세션 시작 때 직전 방향을 1회 재알림, 같은 방향 반복 억제, 반대 방향만 전환 알림
 # 10.09.17: 서버 시작 후 현재 확정 방향을 Telegram으로 1회 전송하고 세션 시작 알림과 중복 방지
@@ -47,7 +48,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.09.19"
+VERSION = "10.10.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16899,6 +16900,10 @@ def data_thread():
                     quant_result["TREND_DIRECTION"] = deep_signal
                     quant_result["USA_DEEP_REVERSAL"] = True
                     quant_result["USA_DEEP_REVERSAL_DIRECTION"] = deep_signal
+                    _deep_score_match = re.search(r"조건=(\d+)/5", str(deep_reason))
+                    quant_result["USA_DEEP_REVERSAL_SCORE"] = (
+                        int(_deep_score_match.group(1)) if _deep_score_match else 0
+                    )
                     quant_result["SIGNAL_ENGINE"] = "USA_DEEP_REVERSAL_1M"
                     quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
                     quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_DEEP_REVERSAL_1M"
@@ -16907,6 +16912,7 @@ def data_thread():
                     log_to_file(deep_reason)
                 else:
                     quant_result["USA_DEEP_REVERSAL"] = False
+                    quant_result["USA_DEEP_REVERSAL_SCORE"] = 0
 
             # 10.07.02: KOR EARLY STRUCTURE REVERSAL
             # Deep Reversal보다 먼저 1분 완료봉의 pivot + BOS를 검사한다.
@@ -16950,6 +16956,157 @@ def data_thread():
                 else:
                     quant_result["KOR_DEEP_REVERSAL"] = False
 
+
+            # 10.10.01: USA 정규장 방향전환 안정화.
+            # 서로 다른 완료 1분봉에서 동일한 반대 방향이 2회 연속 확인되어야 전환한다.
+            # 단, Deep Reversal이 4/5 이상이면 강한 급반전으로 보고 즉시 허용한다.
+            # 이 가드는 USA REGULAR에만 적용하며 KOR/PREMARKET/DAY/AFTER 로직은 변경하지 않는다.
+            if mode == "USA":
+                _usa_regular_session = str(
+                    LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
+                ).upper().strip()
+                _flip_state = LIVE_CONFIG.setdefault(
+                    "_USA_REGULAR_FLIP_CONFIRM_STATE",
+                    {"direction": "", "count": 0, "last_bar_key": ""},
+                )
+                if not isinstance(_flip_state, dict):
+                    _flip_state = {
+                        "direction": "", "count": 0, "last_bar_key": ""
+                    }
+                    LIVE_CONFIG["_USA_REGULAR_FLIP_CONFIRM_STATE"] = _flip_state
+
+                if _usa_regular_session == "REGULAR":
+                    _completed_bar_ref = (
+                        df_lev.index[-2] if len(df_lev) >= 2 else df_lev.index[-1]
+                    )
+                    _completed_bar_key = str(_completed_bar_ref)
+                    _previous_seen_bar_key = str(_flip_state.get("last_bar_key") or "")
+                    _candidate_direction = str(
+                        _flip_state.get("direction") or ""
+                    ).upper().strip()
+                    _candidate_count = max(
+                        0, int(_flip_state.get("count", 0) or 0)
+                    )
+
+                    if (
+                        prev_signal in ("BULLISH", "BEARISH")
+                        and new_signal in ("BULLISH", "BEARISH")
+                        and new_signal != prev_signal
+                    ):
+                        _new_completed_bar = _completed_bar_key != _previous_seen_bar_key
+                        if _new_completed_bar:
+                            _consecutive_completed_bar = False
+                            if _candidate_direction == new_signal and _candidate_count > 0:
+                                try:
+                                    _previous_bar_ts = pd.Timestamp(_previous_seen_bar_key)
+                                    _current_bar_ts = pd.Timestamp(_completed_bar_key)
+                                    _bar_delta = _current_bar_ts - _previous_bar_ts
+                                    _consecutive_completed_bar = (
+                                        _bar_delta == pd.Timedelta(minutes=1)
+                                    )
+                                except Exception:
+                                    _consecutive_completed_bar = False
+
+                            _candidate_count = (
+                                _candidate_count + 1
+                                if _candidate_direction == new_signal
+                                and _candidate_count > 0
+                                and _consecutive_completed_bar
+                                else 1
+                            )
+                            _candidate_direction = new_signal
+                            _flip_state.update({
+                                "direction": _candidate_direction,
+                                "count": _candidate_count,
+                                "last_bar_key": _completed_bar_key,
+                            })
+                            _flip_state["_last_logged_bar_key"] = _completed_bar_key
+
+                        elif _candidate_direction != new_signal:
+                            # 같은 완료봉 안에서 반대 방향 후보가 바뀌면 확인 횟수를 누적하지 않는다.
+                            _candidate_direction = new_signal
+                            _candidate_count = 0
+                            _flip_state.update({
+                                "direction": _candidate_direction,
+                                "count": 0,
+                                "last_bar_key": _completed_bar_key,
+                            })
+
+                        _required_flip_count = max(
+                            2,
+                            int(LIVE_CONFIG.get("USA_REGULAR_SIGNAL_CONFIRM_COUNT", 2) or 2),
+                        )
+                        _deep_reversal_score = int(
+                            quant_result.get("USA_DEEP_REVERSAL_SCORE", 0) or 0
+                        )
+                        _strong_deep_reversal = (
+                            bool(quant_result.get("USA_DEEP_REVERSAL", False))
+                            and _deep_reversal_score >= 4
+                        )
+
+                        if _strong_deep_reversal:
+                            log_to_file(
+                                f"⚡ [USA REGULAR FLIP FAST-PASS] "
+                                f"{prev_signal}→{new_signal} | Deep Reversal score="
+                                f"{_deep_reversal_score}/5"
+                            )
+                            _flip_state.update({
+                                "direction": "",
+                                "count": 0,
+                                "last_bar_key": _completed_bar_key,
+                            })
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_PENDING"] = False
+
+                        elif _candidate_count < _required_flip_count:
+                            _blocked_direction = new_signal
+                            new_signal = prev_signal
+                            quant_result["TREND_DIRECTION"] = prev_signal
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_PENDING"] = True
+                            quant_result["USA_REGULAR_FLIP_CANDIDATE"] = _blocked_direction
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_COUNT"] = _candidate_count
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_REQUIRED"] = _required_flip_count
+                            LIVE_CONFIG["TREND_DIRECTION"] = prev_signal
+                            LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = prev_signal
+                            reason = (
+                                f"{reason} | 🛡️ [USA REGULAR FLIP CONFIRM] "
+                                f"{prev_signal}→{_blocked_direction} 보류 | "
+                                f"완료 1분봉 {_candidate_count}/{_required_flip_count} 확인"
+                            )
+                            quant_result["REASON"] = reason
+                            if _new_completed_bar:
+                                log_to_file(
+                                    f"🛡️ [USA REGULAR FLIP CONFIRM] "
+                                    f"{prev_signal}→{_blocked_direction} 보류 | "
+                                    f"completed_bar={_completed_bar_key} "
+                                    f"count={_candidate_count}/{_required_flip_count}"
+                                )
+
+                        else:
+                            log_to_file(
+                                f"✅ [USA REGULAR FLIP CONFIRMED] "
+                                f"{prev_signal}→{new_signal} | "
+                                f"완료 1분봉 {_candidate_count}/{_required_flip_count}"
+                            )
+                            _flip_state.update({
+                                "direction": "",
+                                "count": 0,
+                                "last_bar_key": _completed_bar_key,
+                            })
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_PENDING"] = False
+
+                    else:
+                        # 방향이 기존 추세와 같거나 NEUTRAL이면 반대 후보의 연속 확인을 끊는다.
+                        _flip_state.update({
+                            "direction": "",
+                            "count": 0,
+                            "last_bar_key": _completed_bar_key,
+                        })
+                        quant_result["USA_REGULAR_FLIP_CONFIRM_PENDING"] = False
+                else:
+                    # 다른 세션에서는 확인 상태만 비우고 기존 방향 전환 로직을 그대로 사용한다.
+                    _flip_state.update({
+                        "direction": "", "count": 0, "last_bar_key": ""
+                    })
 
             # 10.05.04 KOR SWITCH HARD GATE
             # KOR에서는 Major Swing 3M의 실제 구조 BREAK 확정만 방향 전환으로 인정한다.
