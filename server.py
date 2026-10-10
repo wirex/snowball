@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.10.04
+# Version: 10.10.05
+# 10.10.05: BOOT 행도 스레드 시작 시점의 방향/시간을 캡처해 부팅 뒤 첫 신호가 부팅 상태처럼 기록되는 문제 수정
 # 10.10.04: Google Sheets TRADING 행은 비동기 저장 시점이 아닌 이벤트 발생 시점의 Quant 방향/시장 타입을 기록
 # 10.10.03: 최신 Vertex 중립 결과만 비교 기준으로 허용하고 장전/KOR의 기존 유효 방향 검사는 유지
 # 10.10.02: AI↔Quant 비교는 최신 Vertex 재분석 결과를 우선 사용하고 같은 비교 조합의 중복 재분석을 억제
@@ -51,7 +52,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.10.04"
+VERSION = "10.10.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3447,6 +3448,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
 
 def log_boot_to_sheet():
     """TRADING 2행에 빈 줄 넣은 뒤 BOOT를 그 위에 기록 (이전 세션과 한 칸 띄움)."""
+    # 10.10.05: worker가 실행될 때의 상태가 아니라, BOOT 이벤트가 시작된 시점의 스냅샷을 고정한다.
+    boot_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    boot_direction = str(
+        LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL") or "NEUTRAL"
+    ).upper().strip()
+    if boot_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        boot_direction = "NEUTRAL"
+    boot_market_type = str(
+        LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "") or ""
+    )
+    boot_version = VERSION
+
     def _worker():
         try:
             # 부팅 시 현재 세션의 실제 엔진을 먼저 확정하여 C열에 기록한다.
@@ -3456,13 +3469,17 @@ def log_boot_to_sheet():
             except Exception:
                 sync_resolved_engine_display(LIVE_CONFIG.get("CURRENT_MODE", "KOR"))
 
+            # C열은 실제 엔진 표시 결과를 사용하되, B열 방향과 A열 시간은
+            # 비동기 worker 시작 전에 캡처한 BOOT 이벤트 값으로 유지한다.
+            resolved_market_type = str(
+                LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", boot_market_type) or boot_market_type
+            )
             client = get_gspread_client()
             if not client:
                 return
             sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
             width = max(len(sheet.row_values(2) or []), 14)
             sheet.insert_row([""] * width, 2, value_input_option="USER_ENTERED")
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             boot_row = [""] * width
             # 9.22.14: AI_FINAL_DIRECTION(B) / AI DECISION(E) 컬럼 제거
             # B=TREND_DIRECTION / C=MARKET_TYPE
@@ -3472,15 +3489,15 @@ def log_boot_to_sheet():
             except Exception as header_err:
                 log_to_file(f"⚠️ [TRADING_SHEET] B/C 헤더 갱신 실패: {header_err}")
 
-            boot_row[0] = now_str
-            boot_row[1] = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
-            boot_row[2] = LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "")
-            boot_row[13] = f"🚀 [BOOT] {VERSION}"
+            boot_row[0] = boot_time_str
+            boot_row[1] = boot_direction
+            boot_row[2] = resolved_market_type
+            boot_row[13] = f"🚀 [BOOT] {boot_version}"
             sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
         except Exception as err:
             log_to_file(f"❌ [TRADING_SHEET] BOOT 저장 에러: {err}")
 
-    log_to_file(f"🚀 [BOOT] {VERSION}")
+    log_to_file(f"🚀 [BOOT] {boot_version} | captured_direction={boot_direction}")
     threading.Thread(target=_worker, daemon=True).start()
 
 
