@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.10.05
+# Version: 10.10.06
+# 10.10.06: NY 20:00 이후 CLOSED 판정 통일, 장외의 잘못된 DAY/PREMARKET 기준 알림 방지 및 주말 세션 안내 수정
 # 10.10.05: BOOT 행도 스레드 시작 시점의 방향/시간을 캡처해 부팅 뒤 첫 신호가 부팅 상태처럼 기록되는 문제 수정
 # 10.10.04: Google Sheets TRADING 행은 비동기 저장 시점이 아닌 이벤트 발생 시점의 Quant 방향/시장 타입을 기록
 # 10.10.03: 최신 Vertex 중립 결과만 비교 기준으로 허용하고 장전/KOR의 기존 유효 방향 검사는 유지
@@ -52,7 +53,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.10.05"
+VERSION = "10.10.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -812,7 +813,8 @@ def get_usa_session(now_ny=None) -> str:
         return "PREMARKET"
     if "0930" <= hm < "1600":
         return "REGULAR"
-    if "1600" <= hm <= "2000":
+    # NY 20:00은 애프터마켓 종료 시각이므로 AFTER에 포함하지 않는다.
+    if "1600" <= hm < "2000":
         return "AFTER"
     return "CLOSED"
 
@@ -4901,22 +4903,20 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # session_date가 20260927로 남아 있는 기존 버퍼를
         # 20260928로 잘못 판단하여 초기화하는 문제가 발생하지 않는다.
         # -----------------------------------------------------
-        current_minutes = (
-            now.hour * 60
-            + now.minute
-        )
+        # 10.10.06: 모든 USA 데이터 경로에서 get_usa_session()을 단일 기준으로 쓴다.
+        # 기존 else -> DAY 분류는 NY 20:00~04:00 및 주말에도 DAY를 만들어,
+        # 휴장 시간에 잘못된 DAY/PREMARKET baseline 대기 상태를 만들 수 있었다.
+        public_session = get_usa_session(now)
+        current_session = {
+            "DAY": "DAY",
+            "PREMARKET": "PRE",
+            "REGULAR": "REG",
+            "AFTER": "AFTER",
+            "CLOSED": "CLOSED",
+        }.get(public_session, "CLOSED")
 
-        if 4 * 60 <= current_minutes < 9 * 60 + 30:
-            current_session = "PRE"
-
-        elif 9 * 60 + 30 <= current_minutes < 16 * 60:
-            current_session = "REG"
-
-        elif 16 * 60 <= current_minutes < 20 * 60:
-            current_session = "AFTER"
-
-        else:
-            current_session = "DAY"
+        if current_session == "CLOSED":
+            return pd.DataFrame()
 
         # 거래일 키는 세션 기준으로 결정한다.
         # DAY만 KST 날짜, 나머지는 NY 날짜를 사용한다.
@@ -12369,7 +12369,8 @@ def update_hybrid_market_mode():
                     "PREMARKET": "USA 프리마켓",
                     "REGULAR": "USA 정규장",
                     "AFTER": "USA 애프터마켓",
-                }.get(usa_session, usa_session)
+                    "CLOSED": "USA 장외/휴장",
+                }.get(usa_session, "USA 장외/휴장")
 
                 session_time_label = {
                     "DAY": "KST 10:00~17:00/18:00",
@@ -12382,28 +12383,46 @@ def update_hybrid_market_mode():
                     LIVE_CONFIG.get("LAST_USA_SESSION") or ""
                 ).upper()
 
-                if prev_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
-                    prev_label = {
-                        "DAY": "USA 주간거래",
-                        "PREMARKET": "USA 프리마켓",
-                        "REGULAR": "USA 정규장",
-                        "AFTER": "USA 애프터마켓",
-                    }.get(prev_usa_session, prev_usa_session)
-                    msg = (
-                        f"🇺🇸 [SESSION] {prev_label} → "
-                        f"{session_label_short}"
-                        f"{f' ({session_time_label})' if session_time_label else ''}"
-                    )
+                if usa_session == "CLOSED":
+                    # 주말/장외는 새 세션이 아니다. 실제 활성 세션에서 닫힌 경우만 종료 알림을 보낸다.
+                    if prev_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                        prev_label = {
+                            "DAY": "USA 주간거래",
+                            "PREMARKET": "USA 프리마켓",
+                            "REGULAR": "USA 정규장",
+                            "AFTER": "USA 애프터마켓",
+                        }.get(prev_usa_session, prev_usa_session)
+                        msg = f"🇺🇸 [SESSION] {prev_label} 종료 → USA 장외/휴장"
+                        log_to_all(COL_SUMM, msg)
+                        send_telegram_message(msg)
+                    else:
+                        log_to_file("ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략")
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
                 else:
-                    msg = (
-                        f"🇺🇸 [SESSION] {session_label_short} 시작"
-                        f"{f' ({session_time_label})' if session_time_label else ''}"
-                    )
+                    if prev_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
+                        prev_label = {
+                            "DAY": "USA 주간거래",
+                            "PREMARKET": "USA 프리마켓",
+                            "REGULAR": "USA 정규장",
+                            "AFTER": "USA 애프터마켓",
+                        }.get(prev_usa_session, prev_usa_session)
+                        msg = (
+                            f"🇺🇸 [SESSION] {prev_label} → "
+                            f"{session_label_short}"
+                            f"{f' ({session_time_label})' if session_time_label else ''}"
+                        )
+                    else:
+                        msg = (
+                            f"🇺🇸 [SESSION] {session_label_short} 시작"
+                            f"{f' ({session_time_label})' if session_time_label else ''}"
+                        )
+
+                    log_to_all(COL_SUMM, msg)
+                    send_telegram_message(msg)
 
                 LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
-
-                log_to_all(COL_SUMM, msg)
-                send_telegram_message(msg)
 
             # =====================================================
             # NONE
@@ -12429,17 +12448,33 @@ def update_hybrid_market_mode():
                         "PREMARKET": "USA 프리마켓",
                         "REGULAR": "USA 정규장",
                         "AFTER": "USA 애프터마켓",
-                        "CLOSED": "USA 장외",
-                    }.get(usa_session, usa_session)
+                        "CLOSED": "USA 장외/휴장",
+                    }.get(usa_session, "USA 장외/휴장")
                     prev_label = {
                         "DAY": "USA 주간거래",
                         "PREMARKET": "USA 프리마켓",
                         "REGULAR": "USA 정규장",
                         "AFTER": "USA 애프터마켓",
-                    }.get(prev_usa_session, prev_usa_session)
-                    msg = f"🇺🇸 [SESSION] {prev_label} → {session_label}" if prev_label else f"🇺🇸 [SESSION] {session_label} 시작"
-                    log_to_all(COL_SUMM, msg)
-                    send_telegram_message(msg)
+                    }.get(prev_usa_session, "")
+                    if usa_session == "CLOSED":
+                        # 종료 시점의 알림은 가능하지만, CLOSED 자체를 '시작'으로 표현하지 않는다.
+                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
+                        if prev_label:
+                            msg = f"🇺🇸 [SESSION] {prev_label} 종료 → USA 장외/휴장"
+                            log_to_all(COL_SUMM, msg)
+                            send_telegram_message(msg)
+                        else:
+                            log_to_file("ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략")
+                    else:
+                        msg = (
+                            f"🇺🇸 [SESSION] {prev_label} → {session_label}"
+                            if prev_label
+                            else f"🇺🇸 [SESSION] {session_label} 시작"
+                        )
+                        log_to_all(COL_SUMM, msg)
+                        send_telegram_message(msg)
                     LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
 
                     # 10.09.01: PREMARKET→REGULAR 전환 시 현재 Quant 방향/매매 모드를 한 번 보고한다.
@@ -17376,20 +17411,29 @@ def data_thread():
                 _baseline_direction = str(
                     LIVE_CONFIG.get("_USA_SESSION_START_REPLAY_DIRECTION") or ""
                 ).upper().strip()
+                # 10.10.06: 세션 상태값 캐시가 아니라 현재 시각의 세션 함수를 기준으로 판단한다.
+                _baseline_session = get_usa_session()
+                LIVE_CONFIG["USA_SESSION"] = _baseline_session
+                _expected_baseline_suffix = {
+                    "DAY": "DAY",
+                    "PREMARKET": "PRE",
+                }.get(_baseline_session, "")
+                _pending_baseline_suffix = (
+                    _baseline_pending_key.rsplit(":", 1)[-1]
+                    if _baseline_pending_key else ""
+                )
                 if (
                     _baseline_pending_key
                     and _baseline_pending_key == _baseline_active_key
+                    and _baseline_session in ("DAY", "PREMARKET")
+                    and _pending_baseline_suffix == _expected_baseline_suffix
                     and _baseline_direction in ("BULLISH", "BEARISH")
                 ):
                     try:
-                        _baseline_session = str(
-                            LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
-                        ).upper().strip()
-                        _baseline_session_label = (
-                            "DAY 주간거래 (KST 10:00)"
-                            if _baseline_session == "DAY"
-                            else "PREMARKET 시작 (NY 04:00 / KST 서머타임 17:00·표준시 18:00)"
-                        )
+                        _baseline_session_label = {
+                            "DAY": "DAY 주간거래 (KST 10:00)",
+                            "PREMARKET": "PREMARKET 시작 (NY 04:00 / KST 서머타임 17:00·표준시 18:00)",
+                        }[_baseline_session]
                         _baseline_target = USA_LEV if _baseline_direction == "BULLISH" else USA_INV
                         _baseline_direction_label = (
                             "BULLISH (상승)" if _baseline_direction == "BULLISH"
@@ -17432,6 +17476,16 @@ def data_thread():
                             f"⚠️ [USA SESSION BASELINE] 알림 실패: "
                             f"{type(_baseline_error).__name__}: {_baseline_error}"
                         )
+                elif _baseline_pending_key:
+                    # 잘못된 세션/세션 키의 대기 알림은 이후 시간대까지 보관하지 않는다.
+                    log_to_file(
+                        f"⏭️ [USA SESSION BASELINE] 오래된/잘못된 세션 알림 폐기 | "
+                        f"pending={_baseline_pending_key} active={_baseline_active_key} "
+                        f"actual_session={_baseline_session}"
+                    )
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
 
             # 9.29.26: 서버 재시작 후 현재 방향 1회 상태 알림.
             # BULLISH / BEARISH 모두 동일하게 적용한다.
