@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.04
+# Version: 10.13.05
+# 10.13.05: 개장 워밍업 10분 중 수동/자동 주문 경로도 차단해 무음 구간의 주문 실행 방지
 # 10.13.04: 워밍업 종료 시 첫 방향 신호와 서버 시작 상태 알림이 중복되지 않도록 정리
 # 10.13.03: USA 정규장 첫 10분은 Quant 내부 계산만 수행, Telegram/자동주문 억제 후 NY 09:40 현재 방향 1회 신호
 # 10.13.02: USA 정규장 개장 직후 5분 워밍업 적용 — 신호/분석/자동주문은 NY 09:35부터 시작
@@ -57,7 +58,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.04"
+VERSION = "10.13.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9033,6 +9034,15 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
     if qty <= 0:
         log_to_file(f"⚠️ [EXECUTE] 수량 미달로 주문 취소: {ticker} ({qty}주)")
+        return False
+
+    # 10.13.05: 개장 워밍업 구간은 '계산 전용'이므로 수동/자동 모두 실제 주문 전송 금지.
+    # Telegram은 이 시간 동안 무음이므로 수동 주문도 조용히 실행되지 않도록 주문 경로에서 차단한다.
+    if mode == "USA" and is_usa_open_warmup_active() and not is_market_close:
+        log_to_file(
+            f"⏳ [USA OPEN WARMUP ORDER BLOCK] NY 09:30~09:39 | "
+            f"{'MANUAL' if is_manual else 'AUTO'} {side} {ticker} 주문 보류"
+        )
         return False
 
     update_trading_status(state="BUYING" if side=="BUY" else "SELLING", ticker=ticker, side=side, force=True)
