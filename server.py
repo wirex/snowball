@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.10.06
+# Version: 10.13.01
+# 10.13.01: USA 정규장 반대방향 확인봉 키를 행 인덱스에서 실제 minute_key로 변경해 FLIP_CONFIRM 0/2 고착 수정
 # 10.10.06: NY 20:00 이후 CLOSED 판정 통일, 장외의 잘못된 DAY/PREMARKET 기준 알림 방지 및 주말 세션 안내 수정
 # 10.10.05: BOOT 행도 스레드 시작 시점의 방향/시간을 캡처해 부팅 뒤 첫 신호가 부팅 상태처럼 기록되는 문제 수정
 # 10.10.04: Google Sheets TRADING 행은 비동기 저장 시점이 아닌 이벤트 발생 시점의 Quant 방향/시장 타입을 기록
@@ -53,7 +54,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.10.06"
+VERSION = "10.13.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -17214,10 +17215,17 @@ def data_thread():
                     LIVE_CONFIG["_USA_REGULAR_FLIP_CONFIRM_STATE"] = _flip_state
 
                 if _usa_regular_session == "REGULAR":
-                    _completed_bar_ref = (
-                        df_lev.index[-2] if len(df_lev) >= 2 else df_lev.index[-1]
-                    )
-                    _completed_bar_key = str(_completed_bar_ref)
+                    # 10.13.01: USA DataFrame은 pd.DataFrame(buf)로 생성되어
+                    # index가 0..179의 RangeIndex다. index[-2]를 쓰면 버퍼 길이가
+                    # 고정된 뒤 완료봉 키가 계속 '178'로 같아져 확인 카운터가 0/2에 고착된다.
+                    # 실제 미국 1분봉의 minute_key(YYYYMMDDHHMM)를 사용해 봉 진행을 추적한다.
+                    if len(df_lev) >= 2 and "minute_key" in df_lev.columns:
+                        _completed_bar_ref = df_lev["minute_key"].iloc[-2]
+                    else:
+                        _completed_bar_ref = (
+                            df_lev.index[-2] if len(df_lev) >= 2 else df_lev.index[-1]
+                        )
+                    _completed_bar_key = str(_completed_bar_ref).strip()
                     _previous_seen_bar_key = str(_flip_state.get("last_bar_key") or "")
                     _candidate_direction = str(
                         _flip_state.get("direction") or ""
@@ -17236,8 +17244,17 @@ def data_thread():
                             _consecutive_completed_bar = False
                             if _candidate_direction == new_signal and _candidate_count > 0:
                                 try:
-                                    _previous_bar_ts = pd.Timestamp(_previous_seen_bar_key)
-                                    _current_bar_ts = pd.Timestamp(_completed_bar_key)
+                                    # minute_key 형식은 YYYYMMDDHHMM이며 NY 현지시각 기준이다.
+                                    if re.fullmatch(r"\d{12}", _previous_seen_bar_key) and re.fullmatch(r"\d{12}", _completed_bar_key):
+                                        _previous_bar_ts = datetime.strptime(
+                                            _previous_seen_bar_key, "%Y%m%d%H%M"
+                                        )
+                                        _current_bar_ts = datetime.strptime(
+                                            _completed_bar_key, "%Y%m%d%H%M"
+                                        )
+                                    else:
+                                        _previous_bar_ts = pd.Timestamp(_previous_seen_bar_key)
+                                        _current_bar_ts = pd.Timestamp(_completed_bar_key)
                                     _bar_delta = _current_bar_ts - _previous_bar_ts
                                     _consecutive_completed_bar = (
                                         _bar_delta == pd.Timedelta(minutes=1)
