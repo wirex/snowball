@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.01
+# Version: 10.13.02
+# 10.13.02: USA 정규장 개장 직후 5분 워밍업 적용 — 신호/분석/자동주문은 NY 09:35부터 시작
 # 10.13.01: USA 정규장 반대방향 확인봉 키를 행 인덱스에서 실제 minute_key로 변경해 FLIP_CONFIRM 0/2 고착 수정
 # 10.10.06: NY 20:00 이후 CLOSED 판정 통일, 장외의 잘못된 DAY/PREMARKET 기준 알림 방지 및 주말 세션 안내 수정
 # 10.10.05: BOOT 행도 스레드 시작 시점의 방향/시간을 캡처해 부팅 뒤 첫 신호가 부팅 상태처럼 기록되는 문제 수정
@@ -54,7 +55,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.01"
+VERSION = "10.13.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1757,6 +1758,11 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         # 10.03.25: USA 자동매매는 미국 정규장(REGULAR)에서만 허용한다.
         # DAY/PREMARKET/AFTER/CLOSED에서는 자동 BUY/SELL 모두 차단한다.
         if session == "REGULAR":
+            # 10.13.02: 정규장 첫 5분은 opening noise 완화 구간 — 자동 주문도 금지.
+            # NY 09:30~09:34:59는 자동매매 불가, 09:35부터 기존 cutoff/주문 규칙 적용.
+            if now_ny.strftime("%H%M") < "0935":
+                return False
+
             # 10.04.07: USA 자동매매는 지정 KST 시각 이전에는 OFF.
             # 미국 정규장 개장 후 분석/신호 계산은 계속하지만 자동 BUY/SELL은 시작시각 이후만 허용한다.
             # US trading date 기준의 KST cutoff를 만들기 때문에 자정 이후에도 같은 정규장에 정상 적용된다.
@@ -12154,6 +12160,19 @@ def check_market_time():
         ny_hm = now_ny.strftime("%H%M")
 
         if usa_session == "REGULAR":
+            # 10.13.02: 개장 첫 5분은 가격발견/초기 변동 구간이므로
+            # Quant 분석·매매 타이밍 신호·자동주문을 모두 대기한다.
+            # 정규장 상태 알림은 개장 시각에 계속 보내되, 신호 분석은 NY 09:35부터 시작한다.
+            if "0930" <= ny_hm < "0935":
+                LIVE_CONFIG["USA_SESSION"] = usa_session
+                log_event_keepalive(
+                    "USA_OPEN_WARMUP",
+                    f"⏳ [USA OPEN WARMUP] 개장 직후 5분 안정화 대기 | "
+                    f"NY {now_ny.strftime('%H:%M:%S')} | 신호/분석/자동주문은 09:35부터",
+                    interval_sec=60,
+                )
+                return False
+
             if "1550" <= ny_hm < "1600":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
@@ -17059,12 +17078,21 @@ def data_thread():
                     else:
                         log_event_keepalive("KOR_AFTER", f"🛑 [KOR 장마감 후] now={now_s} | 정규장 종료")
                 elif mode == "USA":
-                    ny = datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M")
-                    log_event_keepalive(
-                        "USA_OUTSIDE",
-                        f"🛑 [USA 장외] now={now_s} NY={ny} | 정규장만 "
-                        f"(NY 09:30~16:00 / DST면 한국 22:30~05:00)"
-                    )
+                    ny_dt = datetime.now(ZoneInfo("America/New_York"))
+                    ny = ny_dt.strftime("%H:%M")
+                    if get_usa_session(ny_dt) == "REGULAR" and "0930" <= ny_dt.strftime("%H%M") < "0935":
+                        log_event_keepalive(
+                            "USA_OPEN_WARMUP",
+                            f"⏳ [USA OPEN WARMUP] 개장 직후 5분 안정화 대기 | "
+                            f"now={now_s} NY={ny} | 분석/신호/자동주문은 09:35부터",
+                            interval_sec=60,
+                        )
+                    else:
+                        log_event_keepalive(
+                            "USA_OUTSIDE",
+                            f"🛑 [USA 장외] now={now_s} NY={ny} | 정규장만 "
+                            f"(NY 09:30~16:00 / DST면 한국 22:30~05:00)"
+                        )
                 else:
                     log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
                 time.sleep(10)
