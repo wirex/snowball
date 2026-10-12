@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.02
+# Version: 10.13.03
+# 10.13.03: USA 정규장 첫 10분은 Quant 내부 계산만 수행, Telegram/자동주문 억제 후 NY 09:40 현재 방향 1회 신호
 # 10.13.02: USA 정규장 개장 직후 5분 워밍업 적용 — 신호/분석/자동주문은 NY 09:35부터 시작
 # 10.13.01: USA 정규장 반대방향 확인봉 키를 행 인덱스에서 실제 minute_key로 변경해 FLIP_CONFIRM 0/2 고착 수정
 # 10.10.06: NY 20:00 이후 CLOSED 판정 통일, 장외의 잘못된 DAY/PREMARKET 기준 알림 방지 및 주말 세션 안내 수정
@@ -55,7 +56,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.02"
+VERSION = "10.13.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -830,6 +831,22 @@ def is_usa_regular_hours(now_ny=None) -> bool:
     return get_usa_session(now_ny) == "REGULAR"
 
 
+def is_usa_open_warmup_active(now_ny=None) -> bool:
+    """USA 정규장 NY 09:30~09:39:59: 계산은 허용하고 신호/텔레그램/자동주문은 억제."""
+    try:
+        now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
+        if get_usa_session(now_ny) != "REGULAR":
+            return False
+        hm = now_ny.strftime("%H%M")
+        if not ("0930" <= hm < "0940"):
+            return False
+        if now_ny.weekday() >= 5 or now_ny.strftime("%Y-%m-%d") in USA_HOLIDAYS:
+            return False
+        return True
+    except Exception:
+        return False
+
+
 def is_usa_premarket_hours(now_ny=None) -> bool:
     """미국 프리마켓 여부. 세션 판정은 get_usa_session()을 단일 기준으로 사용."""
     return get_usa_session(now_ny) == "PREMARKET"
@@ -1592,6 +1609,16 @@ def _is_neutral_ai_telegram_message(msg):
 
 def send_telegram_message(msg):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
+    # 10.13.03: USA 정규장 개장 첫 10분은 Telegram을 전부 무음으로 유지한다.
+    # 해당 시간에도 data_thread는 Quant 계산을 계속 수행한다.
+    if is_usa_open_warmup_active():
+        log_event_keepalive(
+            "USA_OPEN_WARMUP_TELEGRAM_SUPPRESSED",
+            "⏭️ [USA OPEN WARMUP] 개장 10분 내부 계산 중 — Telegram 전송 생략",
+            interval_sec=60,
+        )
+        return False
+
     if _is_neutral_ai_telegram_message(msg):
         log_to_file("⏭️ [TELEGRAM] AI NEUTRAL/WAIT 판단 → Telegram 전송 생략")
         return False
@@ -1758,9 +1785,9 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         # 10.03.25: USA 자동매매는 미국 정규장(REGULAR)에서만 허용한다.
         # DAY/PREMARKET/AFTER/CLOSED에서는 자동 BUY/SELL 모두 차단한다.
         if session == "REGULAR":
-            # 10.13.02: 정규장 첫 5분은 opening noise 완화 구간 — 자동 주문도 금지.
-            # NY 09:30~09:34:59는 자동매매 불가, 09:35부터 기존 cutoff/주문 규칙 적용.
-            if now_ny.strftime("%H%M") < "0935":
+            # 10.13.03: NY 09:30~09:39:59는 워밍업 — 자동 BUY/SELL은 모두 금지.
+            # 내부 Quant 분석은 계속하고, NY 09:40부터 주문 가능 여부를 기존 게이트로 판단한다.
+            if now_ny.strftime("%H%M") < "0940":
                 return False
 
             # 10.04.07: USA 자동매매는 지정 KST 시각 이전에는 OFF.
@@ -12160,18 +12187,18 @@ def check_market_time():
         ny_hm = now_ny.strftime("%H%M")
 
         if usa_session == "REGULAR":
-            # 10.13.02: 개장 첫 5분은 가격발견/초기 변동 구간이므로
-            # Quant 분석·매매 타이밍 신호·자동주문을 모두 대기한다.
-            # 정규장 상태 알림은 개장 시각에 계속 보내되, 신호 분석은 NY 09:35부터 시작한다.
-            if "0930" <= ny_hm < "0935":
+            # 10.13.03: NY 09:30~09:39:59는 Quant 계산만 수행하는 10분 워밍업.
+            # return False 하지 않아 data_thread가 데이터를 모으고 방향을 계속 재평가한다.
+            # Telegram은 send_telegram_message()에서 억제하고 자동주문은 별도 시간 게이트로 막는다.
+            if "0930" <= ny_hm < "0940":
                 LIVE_CONFIG["USA_SESSION"] = usa_session
+                LIVE_CONFIG["_USA_OPEN_WARMUP_SESSION_KEY"] = now_ny.strftime("%Y-%m-%d")
                 log_event_keepalive(
                     "USA_OPEN_WARMUP",
-                    f"⏳ [USA OPEN WARMUP] 개장 직후 5분 안정화 대기 | "
-                    f"NY {now_ny.strftime('%H:%M:%S')} | 신호/분석/자동주문은 09:35부터",
+                    f"⏳ [USA OPEN WARMUP] 개장 후 10분 내부 계산 중 | "
+                    f"NY {now_ny.strftime('%H:%M:%S')} | Telegram/자동주문은 NY 09:40부터",
                     interval_sec=60,
                 )
-                return False
 
             if "1550" <= ny_hm < "1600":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
@@ -17080,11 +17107,11 @@ def data_thread():
                 elif mode == "USA":
                     ny_dt = datetime.now(ZoneInfo("America/New_York"))
                     ny = ny_dt.strftime("%H:%M")
-                    if get_usa_session(ny_dt) == "REGULAR" and "0930" <= ny_dt.strftime("%H%M") < "0935":
+                    if get_usa_session(ny_dt) == "REGULAR" and "0930" <= ny_dt.strftime("%H%M") < "0940":
                         log_event_keepalive(
                             "USA_OPEN_WARMUP",
-                            f"⏳ [USA OPEN WARMUP] 개장 직후 5분 안정화 대기 | "
-                            f"now={now_s} NY={ny} | 분석/신호/자동주문은 09:35부터",
+                            f"⏳ [USA OPEN WARMUP] 개장 후 10분 내부 계산 중 | "
+                            f"now={now_s} NY={ny} | Telegram/자동주문은 09:40부터",
                             interval_sec=60,
                         )
                     else:
@@ -17142,6 +17169,23 @@ def data_thread():
                 log_to_file(f"⚠️ [DATA] {mode} {CURRENT_LEV} 분봉 부족 (n={n})")
                 time.sleep(5)
                 continue
+
+            # 10.13.03: 개장 워밍업에서는 AI 재분석을 제외하고 Quant/가격 데이터 계산만 수행한다.
+            usa_open_warmup_active = (
+                mode == "USA" and is_usa_open_warmup_active()
+            )
+            _usa_open_warmup_now_ny = (
+                datetime.now(ZoneInfo("America/New_York")) if mode == "USA" else None
+            )
+            _usa_open_warmup_date_key = (
+                _usa_open_warmup_now_ny.strftime("%Y-%m-%d")
+                if _usa_open_warmup_now_ny is not None else ""
+            )
+            if usa_open_warmup_active and _usa_open_warmup_date_key:
+                LIVE_CONFIG["_USA_OPEN_WARMUP_SESSION_KEY"] = _usa_open_warmup_date_key
+                LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = str(
+                    LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or ""
+                ).upper().strip()
 
             # 10.03.07: 장전 AI 1회 진입은 새 가격패턴 CORE와 중복되므로 사용하지 않는다.
             # 장전 데이터/Gemini 리포트는 유지하되, 실제 방향 및 주문은 가격패턴 CORE가 결정한다.
@@ -17418,9 +17462,11 @@ def data_thread():
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
 
-            # 10.09.04: 장전 Vertex 방향과 Quant 방향이 다르면 백그라운드로 Vertex 재확인.
-            # 주문/Quant 신호에는 관여하지 않고, 불일치 및 새 Vertex 결과만 Telegram으로 보고한다.
-            _schedule_vertex_recheck_on_mismatch(mode, new_signal)
+            # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
+            if not usa_open_warmup_active:
+                # 10.09.04: 장전 Vertex 방향과 Quant 방향이 다르면 백그라운드로 Vertex 재확인.
+                # 주문/Quant 신호에는 관여하지 않고, 불일치 및 새 Vertex 결과만 Telegram으로 보고한다.
+                _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
             # 10.03.04: 매 루프의 확정 신호를 JSONL로 보존해 사후 재생/백테스트 가능하게 한다.
             try:
@@ -17539,7 +17585,8 @@ def data_thread():
             startup_status_sent_this_cycle = session_baseline_status_sent_this_cycle
             startup_session_key = f"{mode}:{_session_date(mode)}"
             if (
-                not startup_status_sent_this_cycle
+                not usa_open_warmup_active
+                and not startup_status_sent_this_cycle
                 and startup_signal_sent_sessions.get(startup_session_key) != True
                 and new_signal in ("BULLISH", "BEARISH")
             ):
@@ -17893,6 +17940,27 @@ def data_thread():
                             f"{type(session_signal_error).__name__}: {session_signal_error}"
                         )
 
+            # 10.13.03: 워밍업 10분 동안 관찰한 방향은 09:40 이후 첫 방향 알림으로 한 번 방출한다.
+            # 세션 키는 check_market_time()에서 NY 09:30~09:39 동안 기록한다.
+            usa_open_warmup_release = False
+            if (
+                mode == "USA"
+                and usa_session_now == "REGULAR"
+                and not usa_open_warmup_active
+                and _usa_open_warmup_date_key
+                and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_SESSION_KEY") or "").strip()
+                    == _usa_open_warmup_date_key
+                and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_RELEASED_KEY") or "").strip()
+                    != _usa_open_warmup_date_key
+                and new_signal in ("BULLISH", "BEARISH")
+            ):
+                usa_open_warmup_release = True
+                LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = new_signal
+                log_to_file(
+                    f"✅ [USA OPEN WARMUP RELEASE] NY 09:40 이후 첫 방향 방출 "
+                    f"| direction={new_signal} | source=warmup_quant"
+                )
+
             usa_premarket_flip = (
                 mode == "USA"
                 and usa_session_now == "PREMARKET"
@@ -17902,7 +17970,8 @@ def data_thread():
             usa_regular_flip = (
                 mode == "USA"
                 and usa_session_now == "REGULAR"
-                and real_flip
+                and not usa_open_warmup_active
+                and (real_flip or usa_open_warmup_release)
             )
 
             # 10.08.08: [매매 타이밍]은 실제 방향 전환마다 허용한다.
@@ -17931,16 +18000,16 @@ def data_thread():
             timing_alert_allowed = (
                 real_flip
                 and not timing_cooldown
+                and not usa_open_warmup_active
             )
 
             if mode == "USA":
-                # 10.08.12:
-                # USA도 KOR와 동일하게 실제 방향전환(real_flip)만 Telegram으로 알린다.
-                # PREMARKET/REGULAR에서만 genuine FLIP을 인정하고,
-                # 마지막 Telegram 후 10분 이내의 급격한 재전환은 차단한다.
+                # 10.13.03: 정규장 워밍업이 끝나면 최초 방향은 직전 타이밍 쿨다운과 무관하게 1회 알린다.
+                # 그 외 PREMARKET/REGULAR 전환은 기존 10분 쿨다운을 유지한다.
                 timing_alert_allowed = (
                     (usa_premarket_flip or usa_regular_flip)
-                    and not timing_cooldown
+                    and not usa_open_warmup_active
+                    and (usa_open_warmup_release or not timing_cooldown)
                 )
 
             if mode != "USA" and real_flip and timing_cooldown:
@@ -18189,16 +18258,25 @@ def data_thread():
                     else:
                         usa_action_status = ""
 
+                    _timing_from_signal = (
+                        "NEUTRAL"
+                        if usa_open_warmup_release and not real_flip
+                        else prev_signal
+                    )
                     timing_msg = (
                         f"🔄 [매매 타이밍] {mode}\n"
-                        f"{prev_signal} → {signal_display}\n"
-                        f"🎯 {target_word}\n"
+                        f"{_timing_from_signal} → {signal_display}\n"
+                        + ("• 개장 10분 안정화 후 첫 확정 방향\n" if usa_open_warmup_release else "")
+                        + f"🎯 {target_word}\n"
                         f"{signal_price_text}"
                         + (f"\n{usa_action_status}" if usa_action_status else "")
                     )
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
+                    if usa_open_warmup_release and _usa_open_warmup_date_key:
+                        LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _usa_open_warmup_date_key
+                        LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = ""
 
                     # 10.08.08: 마지막 Telegram 시각만 저장해 10분 재전환 쿨다운을 유지한다.
                     LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
