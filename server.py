@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.03
+# Version: 10.13.04
+# 10.13.04: 워밍업 종료 시 첫 방향 신호와 서버 시작 상태 알림이 중복되지 않도록 정리
 # 10.13.03: USA 정규장 첫 10분은 Quant 내부 계산만 수행, Telegram/자동주문 억제 후 NY 09:40 현재 방향 1회 신호
 # 10.13.02: USA 정규장 개장 직후 5분 워밍업 적용 — 신호/분석/자동주문은 NY 09:35부터 시작
 # 10.13.01: USA 정규장 반대방향 확인봉 키를 행 인덱스에서 실제 minute_key로 변경해 FLIP_CONFIRM 0/2 고착 수정
@@ -56,7 +57,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.03"
+VERSION = "10.13.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -17586,6 +17587,14 @@ def data_thread():
             startup_session_key = f"{mode}:{_session_date(mode)}"
             if (
                 not usa_open_warmup_active
+                and not (
+                    mode == "USA"
+                    and _usa_open_warmup_date_key
+                    and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_SESSION_KEY") or "").strip()
+                        == _usa_open_warmup_date_key
+                    and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_RELEASED_KEY") or "").strip()
+                        != _usa_open_warmup_date_key
+                )
                 and not startup_status_sent_this_cycle
                 and startup_signal_sent_sessions.get(startup_session_key) != True
                 and new_signal in ("BULLISH", "BEARISH")
