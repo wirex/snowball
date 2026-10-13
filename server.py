@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.11
+# Version: 10.14.12
+# 10.14.12: Google Sheets TRADING 탭에 [MODE]/[BOOT]/[SYSTEM]/[SESSION] 상태 로그도 기록
 # 10.14.11: KOR 구조엔진 교체 시 기존 방향/마지막 완료봉 키를 승계해 전환 하드게이트 고착 방지
 # 10.14.10: KOR도 HH/LH 스윙 구조 전환 적용, 미세 스위칭 억제; 기존 3분 진입 필터 유지
 # 10.14.09: X 지점 추가 요청 취소 — 10.14.07 USA 스윙 구조 판정 유지
@@ -83,7 +84,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.11"
+VERSION = "10.14.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3442,14 +3443,17 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     if not log_msg.strip():
         return False
 
-    # 10.14.01: TRADING 탭은 오직 [매매] 방향 신호와 실제 체결 결과만 기록한다.
-    # BOOT/SESSION/SYSTEM/AI/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 기록하지 않는다.
+    # 10.14.12: TRADING 탭은 매매 신호/체결 + 요청된 운영 상태 태그만 기록한다.
+    # 그 외 AI 분석/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 계속 제외한다.
     is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
-    if not (is_trade_signal_row or is_confirmed_fill_row):
+    is_operational_state_row = bool(
+        re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
+    )
+    if not (is_trade_signal_row or is_confirmed_fill_row or is_operational_state_row):
         return False
 
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
@@ -12716,13 +12720,11 @@ def log_mode_keepalive(mode, raw_mode=None):
         current_usa_session = get_usa_session(
             datetime.now(ZoneInfo("America/New_York"))
         )
-        log_to_file(
-            f"ℹ️ [MODE] 유지: USA | SESSION={current_usa_session} (MarketType=USA)"
-        )
+        msg = f"ℹ️ [MODE] 유지: USA | SESSION={current_usa_session} (MarketType=USA)"
     else:
-        log_to_file(
-            f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})"
-        )
+        msg = f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})"
+    log_to_file(msg)
+    log_to_sheet_col(COL_SUMM, msg)
 
 
 def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC):
@@ -12865,6 +12867,7 @@ def update_hybrid_market_mode():
                 )
 
                 log_to_file(msg)
+                log_to_sheet_col(COL_SUMM, msg)
 
         else:
             # 9.24.06: CURRENT_MODE가 USA로 유지되는 동안에도
@@ -12963,9 +12966,9 @@ def update_hybrid_market_mode():
             log_mode_keepalive(CURRENT_MODE, raw_mode)
 
     except Exception as e:
-        log_to_file(
-            f"❌ [MODE] update_hybrid_market_mode 오류: {e}"
-        )
+        _mode_error_msg = f"❌ [MODE] update_hybrid_market_mode 오류: {e}"
+        log_to_file(_mode_error_msg)
+        log_to_sheet_col(COL_SUMM, _mode_error_msg)
 
 
 
@@ -16028,7 +16031,9 @@ def handle_telegram_command(text, chat_id):
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = target_mode
                 LIVE_CONFIG["CURRENT_MODE"] = target_mode
                 update_hybrid_market_mode()
-                log_to_file(f"🔄 [MODE] 사용자 명령어에 의해 매매 모드가 {target_mode}로 변경됨")
+                _mode_msg = f"🔄 [MODE] 사용자 명령어에 의해 매매 모드가 {target_mode}로 변경됨"
+                log_to_file(_mode_msg)
+                log_to_sheet_col(COL_SUMM, _mode_msg)
                 send_telegram_message(
                     f"✅ 매매 모드가 수동 [{target_mode}] 모드로 변경되었습니다.\n"
                     f"• Target LEV: {CURRENT_LEV}\n"
@@ -16039,7 +16044,9 @@ def handle_telegram_command(text, chat_id):
                 LIVE_CONFIG["RAW_CURRENT_MODE"] = "AUTO"
                 LIVE_CONFIG["CURRENT_MODE"] = "AUTO"
                 update_hybrid_market_mode()
-                log_to_file(f"🔄 [MODE] 사용자 명령어에 의해 매매 모드가 AUTO로 전환됨")
+                _mode_msg = "🔄 [MODE] 사용자 명령어에 의해 매매 모드가 AUTO로 전환됨"
+                log_to_file(_mode_msg)
+                log_to_sheet_col(COL_SUMM, _mode_msg)
                 send_telegram_message(
                     f"🔄 매매 모드가 [AUTO]로 전환되었습니다.\n"
                     f"• 현재 판정 모드: {CURRENT_MODE}\n"
@@ -17390,7 +17397,9 @@ def data_thread():
         engine="MAJOR_SWING_3M",
         version=VERSION,
     )
-    log_to_file(f"🚀 [BOOT] {VERSION} | TRADING 시트에는 매매 신호/실제 체결만 기록")
+    _boot_msg = f"🚀 [BOOT] Snowball Engine 시작 | VERSION={VERSION}"
+    log_to_file(_boot_msg)
+    log_to_sheet_col(COL_SUMM, _boot_msg)
     last_sheet_sync_time = 0
     state_applied_sessions = {}
     # 9.29.26: 서버 재시작 후 첫 유효 Quant 방향(BULLISH/BEARISH)을 1회 알림.
@@ -18643,7 +18652,9 @@ if __name__ == "__main__":
     t_stop.start()
     t_tele.start()
 
-    log_to_file("🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.")
+    _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
+    log_to_file(_system_start_msg)
+    log_to_sheet_col(COL_SUMM, _system_start_msg)
 
     ny_tz = ZoneInfo("America/New_York")
     kr_reset_done_today = False
