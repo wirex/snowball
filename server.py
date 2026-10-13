@@ -424,11 +424,8 @@ LIVE_CONFIG = {
     # 상승: HH + HL, 하락: LH + LL.
     # 반대 구조는 후보 → 기존 구조 레벨 종가 돌파/이탈로 확정한다.
     "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
-    # 10.04.05: USA는 반대 구조 후보(LH/HL) 확정 즉시 방향을 전환한다.
-    # KOR은 기존 구조 돌파 확정 규칙을 유지한다.
-    "USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH": True,
-    # 10.13.11: 프리마켓은 LH/HL 반대 후보만으로 즉시 방향을 뒤집지 않고 구조 BREAK를 확인한다.
-    "USA_PREMARKET_IMMEDIATE_CANDIDATE_SWITCH": False,
+    # 10.13.15: KOR/USA/프리마켓 모두 같은 확정 스윙 방향 규칙을 사용한다.
+    # 별도의 시장/세션별 후보전환 지연 설정은 사용하지 않는다.
     # USA 자동매매 전환 후 반대 후보 재전환 잠금(실제 전환 시각 기준).
     "USA_REFLIP_LOCK_MINUTES": 12,
     # USA 장기 손실 포지션의 약한 반대전환 방어.
@@ -6879,20 +6876,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     if mode not in ("KOR","USA"):
         mode="KOR"
 
-    # 10.13.11: USA PREMARKET에서는 반대 LH/HL 후보만으로 즉시 방향을 뒤집지 않는다.
-    # 이후 완료봉 종가가 구조 BREAK 조건을 충족해야 전환을 확정한다.
-    _usa_structure_session = (
-        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
-        if mode == "USA" else ""
-    )
-    immediate_candidate_switch = bool(
-        LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)
-    )
-    if mode == "USA" and _usa_structure_session == "PREMARKET":
-        immediate_candidate_switch = bool(
-            LIVE_CONFIG.get("USA_PREMARKET_IMMEDIATE_CANDIDATE_SWITCH", False)
-        )
-
+    # 10.13.15: 방향 판정에는 세션별 후보전환 지연을 적용하지 않는다.
+    # 완성된 1분봉 피벗과 0.10% 스윙 기준으로 공통 방향을 결정한다.
     raw=drop_forming_bar(df.copy()) if df is not None else None
     if raw is None or raw.empty:
         return {
@@ -7157,7 +7142,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         if high_change_pct <= same_type_min_change_pct:
             high_label = None
             same_type_change_notes.append(
-                f"고점 변화 {high_change_pct:.3f}% < 기준 {same_type_min_change_pct:.2f}%"
+                f"고점 변화 {high_change_pct:.3f}% ≤ 기준 {same_type_min_change_pct:.2f}%"
             )
         else:
             high_label="HH" if latest_high_price>previous_high_price else "LH"
@@ -7171,7 +7156,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         if low_change_pct <= same_type_min_change_pct:
             low_label = None
             same_type_change_notes.append(
-                f"저점 변화 {low_change_pct:.3f}% < 기준 {same_type_min_change_pct:.2f}%"
+                f"저점 변화 {low_change_pct:.3f}% ≤ 기준 {same_type_min_change_pct:.2f}%"
             )
         else:
             low_label="HL" if latest_low_price>previous_low_price else "LL"
