@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.11
+# Version: 10.13.12
+# 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
 # 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
 # 10.13.09: KOR/USA Entry Filter WAIT를 신규진입 차단에 공통 적용하되 반대 포지션 청산은 허용
@@ -64,7 +65,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.11"
+VERSION = "10.13.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3399,7 +3400,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         )
         if _buy_signal_match:
             sheet_trend_direction = _buy_signal_match.group(1).upper()
-    elif "[매매 타이밍]" in log_msg or "[PREMARKET SIGNAL]" in log_msg:
+    elif "[매매]" in log_msg or "[매매 타이밍]" in log_msg or "[PREMARKET SIGNAL]" in log_msg:
         # NEUTRAL에서 처음 방향이 확정되는 경우도 포함해 전환 메시지의 목적 방향을 기록한다.
         _transition_match = re.search(
             r"(BULLISH|BEARISH|NEUTRAL)\s*(?:→|->)\s*(BULLISH|BEARISH|NEUTRAL)",
@@ -17629,197 +17630,26 @@ def data_thread():
                 if mode == "USA":
                     LIVE_CONFIG["_USA_LAST_DIRECTIONAL_SIGNAL"] = new_signal
 
-            # 10.09.18: USA DAY/PREMARKET 세션이 시작되면 직전 방향을 기준 신호로 1회 다시 알린다.
-            # 이후 같은 방향 확인은 생략하고, 반대 방향은 기존 real_flip 경로에서 별도 알림한다.
+            # 10.13.12: 세션 baseline은 이전 방향의 반복 알림이므로 별도 Telegram을 보내지 않는다.
+            # 실제로 새 방향이 확정된 경우에만 아래 단일 [매매] 알림이 발생한다.
             session_baseline_status_sent_this_cycle = False
             if mode == "USA":
                 _baseline_pending_key = str(
                     LIVE_CONFIG.get("_USA_SESSION_START_REPLAY_PENDING") or ""
                 ).strip()
-                _baseline_active_key = str(
-                    LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
-                ).strip()
-                _baseline_direction = str(
-                    LIVE_CONFIG.get("_USA_SESSION_START_REPLAY_DIRECTION") or ""
-                ).upper().strip()
-                # 10.10.06: 세션 상태값 캐시가 아니라 현재 시각의 세션 함수를 기준으로 판단한다.
-                _baseline_session = get_usa_session()
-                LIVE_CONFIG["USA_SESSION"] = _baseline_session
-                _expected_baseline_suffix = {
-                    "DAY": "DAY",
-                    "PREMARKET": "PRE",
-                }.get(_baseline_session, "")
-                _pending_baseline_suffix = (
-                    _baseline_pending_key.rsplit(":", 1)[-1]
-                    if _baseline_pending_key else ""
-                )
-                if (
-                    _baseline_pending_key
-                    and _baseline_pending_key == _baseline_active_key
-                    and _baseline_session in ("DAY", "PREMARKET")
-                    and _pending_baseline_suffix == _expected_baseline_suffix
-                    and _baseline_direction in ("BULLISH", "BEARISH")
-                    and new_signal in ("BULLISH", "BEARISH")
-                    and _baseline_direction == _ai_norm_direction(new_signal)
-                ):
-                    try:
-                        _baseline_session_label = {
-                            "DAY": "DAY 주간거래 (KST 10:00)",
-                            "PREMARKET": "PREMARKET 시작 (NY 04:00 / KST 서머타임 17:00·표준시 18:00)",
-                        }[_baseline_session]
-                        _baseline_target = USA_LEV if _baseline_direction == "BULLISH" else USA_INV
-                        _baseline_direction_label = (
-                            "BULLISH (상승)" if _baseline_direction == "BULLISH"
-                            else "BEARISH (하락)"
-                        )
-                        try:
-                            _baseline_soxl = fetch_current_price("SOXL", mode="USA")
-                            _baseline_soxs = fetch_current_price("SOXS", mode="USA")
-                            _baseline_prices = (
-                                f"💵 SOXL={float(_baseline_soxl):.2f} | SOXS={float(_baseline_soxs):.2f}"
-                                if _baseline_soxl and _baseline_soxs
-                                and float(_baseline_soxl) > 0 and float(_baseline_soxs) > 0
-                                else "💵 SOXL/SOXS 현재가 조회 실패"
-                            )
-                        except Exception:
-                            _baseline_prices = "💵 SOXL/SOXS 현재가 조회 실패"
-
-                        _baseline_msg = (
-                            f"🔁 [USA SESSION BASELINE] {_baseline_session_label}\n"
-                            f"• 직전 확정 방향을 새 세션 기준으로 재알림: {_baseline_direction_label}\n"
-                            f"• 기준 대상: {_baseline_target}\n"
-                            f"{_baseline_prices}\n"
-                            "• 이후 같은 방향 신호는 반복 알림하지 않습니다.\n"
-                            "• 반대 방향(BULLISH ↔ BEARISH)으로 전환 확정될 때만 새 신호를 보냅니다.\n"
-                            "• 상태/방향 알림이며, 이 메시지로 주문하지 않습니다."
-                        )
-                        log_to_all(COL_SUMM, _baseline_msg)
-                        send_telegram_message(_baseline_msg)
-                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
-                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
-                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_SENT_KEY"] = _baseline_pending_key
-                        startup_signal_sent_sessions[f"{mode}:{_session_date(mode)}"] = True
-                        session_baseline_status_sent_this_cycle = True
-                        log_to_file(
-                            f"📨 [USA SESSION BASELINE] session={_baseline_session} "
-                            f"direction={_baseline_direction} | baseline sent; same-direction repeats suppressed"
-                        )
-                    except Exception as _baseline_error:
-                        log_to_file(
-                            f"⚠️ [USA SESSION BASELINE] 알림 실패: "
-                            f"{type(_baseline_error).__name__}: {_baseline_error}"
-                        )
-                elif _baseline_pending_key:
-                    _baseline_context_valid = (
-                        _baseline_pending_key == _baseline_active_key
-                        and _baseline_session in ("DAY", "PREMARKET")
-                        and _pending_baseline_suffix == _expected_baseline_suffix
-                    )
-                    if _baseline_context_valid:
-                        # 세션/키는 맞지만 저장된 방향과 현재 Quant가 다르거나,
-                        # 현재 Quant가 NEUTRAL이면 저장 방향을 현재 방향으로 재알리지 않는다.
-                        log_to_file(
-                            f"⏭️ [USA SESSION BASELINE] 오래된 방향 기준선 생략 | "
-                            f"saved={_baseline_direction} current_quant={_ai_norm_direction(new_signal)} "
-                            f"| 최신 방향 확정 알림 대기"
-                        )
-                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
-                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
-                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = _baseline_active_key
-                    else:
-                        # 키/세션 자체가 오래되었으면 이후 시간대까지 보관하지 않는다.
-                        log_to_file(
-                            f"⏭️ [USA SESSION BASELINE] 오래된/잘못된 세션 알림 폐기 | "
-                            f"pending={_baseline_pending_key} active={_baseline_active_key} "
-                            f"actual_session={_baseline_session}"
-                        )
-                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
-                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
-                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
-
-            # 9.29.26: 서버 재시작 후 현재 방향 1회 상태 알림.
-            # BULLISH / BEARISH 모두 동일하게 적용한다.
-            # 실제 방향 전환(real_flip) 알림과 분리하여,
-            # 재시작 직후 "아무 응답이 없는 것처럼 보이는" 문제를 방지한다.
-            startup_status_sent_this_cycle = session_baseline_status_sent_this_cycle
-            startup_session_key = f"{mode}:{_session_date(mode)}"
-            if (
-                not usa_open_warmup_active
-                and not kor_open_warmup_active
-                # 개장 워밍업을 진행한 날에는 첫 [매매 타이밍]이 현재 방향 안내 역할을 한다.
-                # RELEASED_KEY가 설정된 뒤에도 SERVER START STATUS를 허용하면
-                # 다음 루프에서 동일 방향이 중복 전송되므로, 해당 날짜 전체에서 별도 상태 알림을 억제한다.
-                and not (
-                    mode == "USA"
-                    and _usa_open_warmup_date_key
-                    and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_SESSION_KEY") or "").strip()
-                        == _usa_open_warmup_date_key
-                )
-                and not (
-                    mode == "KOR"
-                    and _kor_open_warmup_date_key
-                    and str(LIVE_CONFIG.get("_KOR_OPEN_WARMUP_SESSION_KEY") or "").strip()
-                        == _kor_open_warmup_date_key
-                )
-                and not startup_status_sent_this_cycle
-                and startup_signal_sent_sessions.get(startup_session_key) != True
-                and new_signal in ("BULLISH", "BEARISH")
-            ):
-                try:
-                    session_name = (
-                        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper()
-                        if mode == "USA"
-                        else "REGULAR"
-                    )
-                    if mode == "USA":
-                        startup_target = USA_LEV if new_signal == "BULLISH" else USA_INV
-                    else:
-                        startup_target = KOR_LEV if new_signal == "BULLISH" else KOR_INV
-                    startup_display = (
-                        "BULLISH (상승)" if new_signal == "BULLISH"
-                        else "BEARISH (하락)"
-                    )
-                    startup_msg = (
-                        f"🚀 [SERVER START STATUS] {mode} 현재 방향 1회 알림\n"
-                        f"• 시장: {mode} | 세션: {session_name}\n"
-                        f"• 현재 방향: {startup_display}\n"
-                        f"• 목표: {startup_target}\n"
-                        f"• PRICE PATTERN: 현재 {startup_display}\n"
-                        f"• 서버 재시작 후 현재 상태를 1회 알림합니다.\n"
-                        f"• 이후 같은 방향 반복 알림은 하지 않습니다."
-                    )
-                    # 10.09.17: 서버 시작 후 방향이 확정되면 현재 상태를 Telegram으로 1회 보낸다.
-                    log_to_file(startup_msg)
-                    send_telegram_message(startup_msg)
-                    startup_status_sent_this_cycle = True
+                if _baseline_pending_key:
                     log_to_file(
-                        f"📨 [SERVER START STATUS] {mode} {new_signal} 1회 현재 상태 Telegram 전송 호출 완료"
+                        "ℹ️ [USA SESSION BASELINE] 상태성 Telegram 알림 생략 "
+                        "| 신규 방향 판단은 [매매] 알림으로 통일"
                     )
-
-                    # DAY/PREMARKET 세션 첫 확정 알림과 동일 루프 중복 발송을 막는다.
-                    if mode == "USA":
-                        _startup_usa_session = str(
-                            LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
-                        ).upper().strip()
-                        _pending_key = str(
-                            LIVE_CONFIG.get("_USA_SESSION_SIGNAL_PENDING") or ""
-                        ).strip()
-                        _active_key = str(
-                            LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
-                        ).strip()
-                        if (
-                            _startup_usa_session in ("DAY", "PREMARKET")
-                            and _pending_key
-                            and _pending_key == _active_key
-                        ):
-                            LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
-
-                    startup_signal_sent_sessions[startup_session_key] = True
-                except Exception as startup_e:
-                    log_to_file(
-                        f"⚠️ [SERVER START STATUS] Telegram 알림 실패: "
-                        f"{type(startup_e).__name__}: {startup_e}"
-                    )
+                LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
+                LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                LIVE_CONFIG["_USA_SESSION_START_REPLAY_SENT_KEY"] = ""
+ 
+            # 10.13.12: 재시작 후 저장된 방향을 현재 매매 판단처럼 별도 Telegram으로 보내지 않는다.
+            # 실제 신규 방향 전환/확정 알림은 [매매] 하나로 통일한다.
+            startup_status_sent_this_cycle = False
 
             # 시스템 로그: 매 루프 파일 기록
             log_to_file(
@@ -18037,83 +17867,17 @@ def data_thread():
                 else ""
             )
 
-            # 10.09.16: DAY/PREMARKET 리셋 후 방향이 처음 확정되면 세션당 한 번 알린다.
-            # 일반 real_flip 및 10분 쿨다운과 분리해, 같은 방향이 새 세션에서 재확정돼도 알림한다.
+            # 10.13.12: 별도 [USA 세션 시작 신호]를 보내지 않는다.
+            # PREMARKET/정규장의 신규 방향 전환은 아래 공통 [매매] 알림으로만 전달한다.
             usa_session_start_signal_sent = False
-            if (
-                mode == "USA"
-                and usa_session_now in ("DAY", "PREMARKET")
-                and not startup_status_sent_this_cycle
-                and not (
-                    str(LIVE_CONFIG.get("_USA_SESSION_START_REPLAY_PENDING") or "").strip()
-                    == str(LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or "").strip()
-                    and str(LIVE_CONFIG.get("_USA_SESSION_START_REPLAY_DIRECTION") or "").upper().strip()
-                    in ("BULLISH", "BEARISH")
+            if mode == "USA" and str(
+                LIVE_CONFIG.get("_USA_SESSION_SIGNAL_PENDING") or ""
+            ).strip():
+                log_to_file(
+                    f"ℹ️ [USA SESSION SIGNAL] 별도 Telegram 생략 "
+                    f"| direction={new_signal} | 통합 알림=[매매]"
                 )
-                and new_signal in ("BULLISH", "BEARISH")
-            ):
-                pending_session_signal = str(
-                    LIVE_CONFIG.get("_USA_SESSION_SIGNAL_PENDING") or ""
-                ).strip()
-                active_analysis_session = str(
-                    LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
-                ).strip()
-                if pending_session_signal and pending_session_signal == active_analysis_session:
-                    try:
-                        session_label = (
-                            "DAY 주간거래 (KST 10:00)"
-                            if usa_session_now == "DAY"
-                            else "PREMARKET 시작 (현재 서머타임 KST 17:00 / 표준시 KST 18:00)"
-                        )
-                        signal_target = USA_LEV if new_signal == "BULLISH" else USA_INV
-                        signal_direction = (
-                            "BULLISH (상승)" if new_signal == "BULLISH"
-                            else "BEARISH (하락)"
-                        )
-                        try:
-                            _session_soxl = fetch_current_price("SOXL", mode="USA")
-                            _session_soxs = fetch_current_price("SOXS", mode="USA")
-                            _session_prices = (
-                                f"💵 SOXL={float(_session_soxl):.2f} | SOXS={float(_session_soxs):.2f}"
-                                if _session_soxl and _session_soxs and float(_session_soxl) > 0 and float(_session_soxs) > 0
-                                else "💵 SOXL/SOXS 현재가 조회 실패"
-                            )
-                        except Exception:
-                            _session_prices = "💵 SOXL/SOXS 현재가 조회 실패"
-
-                        _session_entry_allowed = bool(
-                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", False)
-                        )
-                        _session_entry_score = int(
-                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_SCORE", 0) or 0
-                        )
-                        _session_entry_min = int(
-                            quant_result.get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE", 0) or 0
-                        )
-                        session_signal_msg = (
-                            f"🎯 [USA 세션 시작 신호] {session_label}\n"
-                            f"• 새 세션 방향 재판정: {signal_direction}\n"
-                            f"• 판단 대상: {signal_target}\n"
-                            f"{_session_prices}\n"
-                            f"• 진입 필터: {_session_entry_score}/{_session_entry_min} "
-                            f"{'ALLOW' if _session_entry_allowed else 'WAIT'}\n"
-                            "• 세션 시작 후 새로 수집한 데이터로 판단한 1회 알림입니다.\n"
-                            "• DAY/PREMARKET에서는 자동 주문하지 않습니다."
-                        )
-                        log_to_all(COL_SUMM, session_signal_msg)
-                        send_telegram_message(session_signal_msg)
-                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
-                        usa_session_start_signal_sent = True
-                        log_to_file(
-                            f"📨 [USA SESSION SIGNAL] session={usa_session_now} direction={new_signal} "
-                            f"entry_filter={_session_entry_score}/{_session_entry_min} "
-                            f"{'ALLOW' if _session_entry_allowed else 'WAIT'} | Telegram 전송 완료"
-                        )
-                    except Exception as session_signal_error:
-                        log_to_file(
-                            f"⚠️ [USA SESSION SIGNAL] 전송 실패: "
-                            f"{type(session_signal_error).__name__}: {session_signal_error}"
-                        )
+                LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
 
             # 10.13.03: 워밍업 10분 동안 관찰한 방향은 09:40 이후 첫 방향 알림으로 한 번 방출한다.
             # 세션 키는 check_market_time()에서 NY 09:30~09:39 동안 기록한다.
@@ -18219,47 +17983,8 @@ def data_thread():
                     f"direction={new_signal} | elapsed={max(0.0, timing_now - timing_last_ts):.0f}s"
                 )
 
-            # 10.08.01: USA PREMARKET 방향 전환은 발생 사실만 알린다.
-            # PREMARKET에서는 자동매매가 켜져 있어도 주문을 내지 않는다.
-            if usa_premarket_flip and not timing_cooldown:
-                try:
-                    pre_target = USA_LEV if new_signal == "BULLISH" else USA_INV
-                    pre_dir = (
-                        "BULLISH (상승)" if new_signal == "BULLISH"
-                        else "BEARISH (하락)"
-                    )
-                    try:
-                        soxl_price = fetch_current_price("SOXL", mode="USA")
-                        soxs_price = fetch_current_price("SOXS", mode="USA")
-                        pre_price_text = (
-                            f"💵 SOXL={float(soxl_price):.2f} | "
-                            f"SOXS={float(soxs_price):.2f}"
-                        )
-                    except Exception:
-                        pre_price_text = "💵 SOXL/SOXS 가격 조회 실패"
-
-                    premarket_msg = (
-                        f"🎯 [PREMARKET SIGNAL] USA\n"
-                        f"{prev_signal} → {pre_dir}\n"
-                        f"🎯 방향: {pre_target}\n"
-                        f"{pre_price_text}\n"
-                        f"• 프리마켓에서 새로운 신호가 발생했습니다.\n"
-                        f"• 같은 방향이 정규장까지 유지되면 반복 알림/재매매는 하지 않습니다.\n"
-                        f"• 정규장 시작 시 현재 방향/매매 상태를 별도로 1회 안내합니다."
-                    )
-                    log_to_all(COL_SUMM, premarket_msg)
-                    send_telegram_message(premarket_msg)
-                    timing_alert_map[timing_alert_key] = new_signal
-                    LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
-                    save_engine_state()
-                    log_to_file(
-                        f"📨 [PREMARKET SIGNAL] USA {prev_signal}->{new_signal} 전환 사실 알림 완료"
-                    )
-                except Exception as pm_e:
-                    log_to_file(
-                        f"⚠️ [PREMARKET SIGNAL] USA 알림 실패: "
-                        f"{type(pm_e).__name__}: {pm_e}"
-                    )
+            # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
+            # 확정된 신규 방향은 정규장 신호와 동일한 단일 [매매] 메시지로만 알린다.
 
             # 정규장 마감 후에는 자동매매를 실행하지 않는다.
             # 9.22.13 Quant-only 구조에서 기존 AI 블록과 함께 제거되었던
@@ -18467,13 +18192,44 @@ def data_thread():
                         if _any_open_warmup_release and not real_flip
                         else prev_signal
                     )
+                    _entry_score = int(
+                        quant_result.get("MAJOR_SWING_ENTRY_FILTER_SCORE", 0) or 0
+                    )
+                    _entry_min_score = int(
+                        quant_result.get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE", 0) or 0
+                    )
+                    _entry_status = "ALLOW" if entry_filter_allowed else "WAIT"
+                    _entry_reason = str(
+                        quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON", "") or ""
+                    ).strip()
+                    _session_display = (
+                        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper()
+                        if mode == "USA"
+                        else "REGULAR"
+                    )
+                    _trade_status = ""
+                    if is_observation_mode():
+                        _trade_status = "👁️ 관망모드 — 실제 주문 없음"
+                    elif not is_regular_auto_trade_session(
+                        mode, "BUY" if new_signal == "BULLISH" else "SELL"
+                    ):
+                        _trade_status = f"📢 신호만 알림 — {_session_display} 세션 자동주문 없음"
+                    elif not entry_filter_allowed:
+                        _trade_status = "🛡️ ENTRY FILTER WAIT — 신규진입 차단, 기존 반대 포지션 청산만 허용"
+                    elif exec_ok:
+                        _trade_status = "✅ 자동매매 로직 실행 — 실제 체결 여부는 주문/잔고 로그 확인"
+                    else:
+                        _trade_status = "⏸️ 매매 처리 보류/차단"
+
                     timing_msg = (
-                        f"🔄 [매매 타이밍] {mode}\n"
-                        f"{_timing_from_signal} → {signal_display}\n"
+                        f"📌 [매매] {mode} | {_session_display}\n"
+                        f"• 방향: {_timing_from_signal} → {signal_display}\n"
                         + ("• 개장 10분 안정화 후 첫 확정 방향\n" if _any_open_warmup_release else "")
-                        + f"🎯 {target_word}\n"
+                        + f"• 판단: {target_word}\n"
+                        f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
+                        + (f" | {_entry_reason}" if _entry_reason else "")
+                        + f"\n{_trade_status}\n"
                         f"{signal_price_text}"
-                        + (f"\n{usa_action_status}" if usa_action_status else "")
                     )
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
@@ -18490,7 +18246,7 @@ def data_thread():
                     save_engine_state()
 
                     log_to_file(
-                        f"✅ [TIMING ALERT] {mode} Telegram 전송 | "
+                        f"✅ [매매] {mode} 단일 매매 Telegram 전송 | "
                         f"direction={new_signal}"
                     )
 
