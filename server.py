@@ -7104,7 +7104,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             LIVE_CONFIG.get(
                 "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT",
                 0.10,
-            ) or 0.20
+            ) or 0.10
         ),
     )
     same_type_change_notes = []
