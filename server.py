@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.19
+# Version: 10.14.01
+# 10.14.01: 가드 시간에도 [매매] 방향 신호는 전송하고 실제 주문만 차단, TRADING 시트에는 신호/체결만 기록
 # 10.13.19: 방향 전환은 완료봉 고가 값으로 즉시 비교하고, 새 고점/저점 갱신 봉은 현재 방향 우선
 # 10.13.18: 새 극값 갱신을 우선하고, 완료봉의 반대 방향 움직임이 0.10% 초과일 때 즉시 전환
 # 10.13.17: 스윙 반전은 완료봉의 고가/저가로 비교해 종가 기준 지연 없이 즉시 판단
@@ -72,7 +73,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.19"
+VERSION = "10.14.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -888,7 +889,7 @@ def is_usa_regular_hours(now_ny=None) -> bool:
 
 
 def is_usa_open_warmup_active(now_ny=None) -> bool:
-    """USA 정규장 NY 09:30~09:39:59: 계산은 허용하고 신호/텔레그램/자동주문은 억제."""
+    """USA 정규장 NY 09:30~09:39:59: 계산/방향 신호는 허용하고 실제 자동주문만 차단."""
     try:
         now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
         if get_usa_session(now_ny) != "REGULAR":
@@ -904,7 +905,7 @@ def is_usa_open_warmup_active(now_ny=None) -> bool:
 
 
 def is_kor_open_warmup_active(now_kst=None) -> bool:
-    """KOR 정규장 KST 09:00~09:09:59: 내부 계산만 허용하는 개장 10분 워밍업."""
+    """KOR 정규장 KST 09:00~09:09:59: 방향 신호는 허용하고 실제 자동주문만 차단."""
     try:
         now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
         if now_kst.weekday() >= 5 or now_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
@@ -1697,14 +1698,14 @@ def send_telegram_message(msg):
     _opening_warmup_mode = str(
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
     ).upper().strip()
-    if is_market_opening_warmup_active(_opening_warmup_mode):
+    if is_market_opening_warmup_active(_opening_warmup_mode) and "[매매]" not in str(msg):
         _opening_warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if _opening_warmup_mode == "USA"
             else "KOR KST 09:00~09:09"
         )
         log_event_keepalive(
             f"{_opening_warmup_mode}_OPEN_WARMUP_TELEGRAM_SUPPRESSED",
-            f"⏭️ [{_opening_warmup_mode} OPEN WARMUP] {_opening_warmup_label} 내부 계산 중 — Telegram 전송 생략",
+            f"⏭️ [{_opening_warmup_mode} OPEN WARMUP] {_opening_warmup_label} — 비매매 Telegram 전송 생략",
             interval_sec=60,
         )
         return False
@@ -3419,6 +3420,16 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     if not log_msg.strip():
         return False
 
+    # 10.14.01: TRADING 탭은 오직 [매매] 방향 신호와 실제 체결 결과만 기록한다.
+    # BOOT/SESSION/SYSTEM/AI/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 기록하지 않는다.
+    is_trade_signal_row = bool(re.search(r"\[매매\]", log_msg))
+    is_confirmed_fill_row = (
+        bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
+        and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
+    )
+    if not (is_trade_signal_row or is_confirmed_fill_row):
+        return False
+
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
     # 기존 구현은 비동기 worker 안에서 LIVE_CONFIG를 읽어, worker 실행 전에 방향이 바뀌면
     # 요약 메시지와 B열 TREND_DIRECTION이 서로 다른 값으로 저장될 수 있었다.
@@ -3584,58 +3595,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
 
 
 def log_boot_to_sheet():
-    """TRADING 2행에 빈 줄 넣은 뒤 BOOT를 그 위에 기록 (이전 세션과 한 칸 띄움)."""
-    # 10.10.05: worker가 실행될 때의 상태가 아니라, BOOT 이벤트가 시작된 시점의 스냅샷을 고정한다.
-    boot_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    boot_direction = str(
-        LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL") or "NEUTRAL"
-    ).upper().strip()
-    if boot_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        boot_direction = "NEUTRAL"
-    boot_market_type = str(
-        LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "") or ""
-    )
-    boot_version = VERSION
-
-    def _worker():
-        try:
-            # 부팅 시 현재 세션의 실제 엔진을 먼저 확정하여 C열에 기록한다.
-            try:
-                _, detected_mode = resolve_session_mode()
-                sync_resolved_engine_display(detected_mode)
-            except Exception:
-                sync_resolved_engine_display(LIVE_CONFIG.get("CURRENT_MODE", "KOR"))
-
-            # C열은 실제 엔진 표시 결과를 사용하되, B열 방향과 A열 시간은
-            # 비동기 worker 시작 전에 캡처한 BOOT 이벤트 값으로 유지한다.
-            resolved_market_type = str(
-                LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", boot_market_type) or boot_market_type
-            )
-            client = get_gspread_client()
-            if not client:
-                return
-            sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
-            width = max(len(sheet.row_values(2) or []), 14)
-            sheet.insert_row([""] * width, 2, value_input_option="USER_ENTERED")
-            boot_row = [""] * width
-            # 9.22.14: AI_FINAL_DIRECTION(B) / AI DECISION(E) 컬럼 제거
-            # B=TREND_DIRECTION / C=MARKET_TYPE
-            try:
-                sheet.update_cell(1, 2, "TREND_DIRECTION")
-                sheet.update_cell(1, 3, "MARKET_TYPE")
-            except Exception as header_err:
-                log_to_file(f"⚠️ [TRADING_SHEET] B/C 헤더 갱신 실패: {header_err}")
-
-            boot_row[0] = boot_time_str
-            boot_row[1] = boot_direction
-            boot_row[2] = resolved_market_type
-            boot_row[13] = f"🚀 [BOOT] {boot_version}"
-            sheet.insert_row(boot_row, 2, value_input_option="USER_ENTERED")
-        except Exception as err:
-            log_to_file(f"❌ [TRADING_SHEET] BOOT 저장 에러: {err}")
-
-    log_to_file(f"🚀 [BOOT] {boot_version} | captured_direction={boot_direction}")
-    threading.Thread(target=_worker, daemon=True).start()
+    """10.14.01: BOOT/상태 행은 TRADING 탭에 기록하지 않는다."""
+    return
 
 
 # ==============================================================================
@@ -12324,15 +12285,16 @@ def check_market_time():
 
     if mode == "KOR":
         if "1520" <= kst_str <= "1530":
-            if LIVE_CONFIG.get("MARKET_CLOSE_DONE"):
-                return False
-            if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED"):
-                close_msg = "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시"
-                log_to_all(COL_SUMM, close_msg)
-                send_telegram_message(close_msg)
-                LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
-            close_all_positions_at_market_close()
-            return False
+            # 장마감 강제청산은 기존대로 한 번 수행하되, 이 가드 시간에도
+            # Quant 분석/매매 신호 처리는 계속한다. 일반 매매는 주문 시간 게이트가 막는다.
+            if not LIVE_CONFIG.get("MARKET_CLOSE_DONE"):
+                if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED"):
+                    close_msg = "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시"
+                    log_to_all(COL_SUMM, close_msg)
+                    send_telegram_message(close_msg)
+                    LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
+                close_all_positions_at_market_close()
+            return True
         elif kst_str < "0900":
             return False
         elif kst_str > "1530":
@@ -12372,12 +12334,10 @@ def check_market_time():
                     close_all_positions_at_market_close()
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
 
-                # 10.02.04: 미국 정규장 마감 10분 전부터는 정상 분석/스위칭도 중단한다.
-                # 15:50~16:00 NY 구간의 유일한 자동 주문은
-                # close_all_positions_at_market_close()의 강제청산 SELL이다.
-                # 따라서 check_market_time()도 False를 반환해 execute_decision()이
-                # 늦은 시각에 스위칭을 시도할 기회 자체를 차단한다.
-                return False
+                # 10.14.01: 마감 10분 가드에서도 Quant 분석/신호 알림은 계속한다.
+                # 일반 스위칭/신규 주문은 data_thread의 execution_time_allowed가 차단한다.
+                # 장마감 강제청산만 위에서 기존 정책대로 수행한다.
+                return True
 
             LIVE_CONFIG["USA_SESSION"] = usa_session
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
@@ -17836,12 +17796,11 @@ def data_thread():
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
             # 10.03.22: 반대 Major Swing 확정 자체는 항상 '진짜 전환'으로 취급한다.
             # Entry Filter는 신규매수만 제한하며, 기존 반대 포지션 청산에는 영향을 주지 않는다.
+            # 10.14.01: 방향 전환 인식은 거래 가드와 분리한다.
+            # 가드 시간에도 real_flip으로 신호/Telegram을 만들고, 주문은 별도 시간 게이트가 차단한다.
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
-                and not open_quiet
-                and "⏳" not in str(reason)
-                and "시초" not in str(reason)
             )
             # 10.02.05: KOR 역방향 가상 비교 로그.
             if real_flip and new_signal in ("BULLISH", "BEARISH"):
@@ -17912,12 +17871,11 @@ def data_thread():
             # 가격패턴 CORE의 확정 방향만 사용하며, 4봉/급변은 단독 전환에 사용하지 않는다.
             early_trade_signal = None
 
+            # 10.14.01: 방향 전환 인식은 거래 가드와 분리한다.
+            # 가드 시간에도 real_flip으로 신호/Telegram을 만들고, 주문은 별도 시간 게이트가 차단한다.
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
-                and not open_quiet
-                and "⏳" not in str(reason)
-                and "시초" not in str(reason)
             )
 
             usa_session_now = (
@@ -18009,32 +17967,16 @@ def data_thread():
                 and (timing_now - timing_last_ts) < 600.0
             )
 
-            # 10.08.11:
-            # 실제 방향전환(real_flip)은 당일 몇 번째인지와 무관하게 Telegram으로 알린다.
-            # 동일 방향 재확인 차단은 real_flip 자체가 false인 반복 신호에서 이미 처리되므로
-            # timing_alert_map의 "KOR:날짜" 기록이 실제 재전환을 막으면 안 된다.
-            timing_alert_allowed = (
-                real_flip
-                and not timing_cooldown
-                and not usa_open_warmup_active
-                and not kor_open_warmup_active
+            # 10.14.01: KOR/USA, 정규장/장외, 개장/마감 가드 구분 없이
+            # 새 방향 전환은 신호로 알린다. 실제 주문 가능 여부와 무관하다.
+            _unsent_warmup_release = (
+                (kor_open_warmup_release or usa_open_warmup_release)
+                and timing_alert_map.get(timing_alert_key) != new_signal
             )
-
-            if mode == "USA":
-                # 10.13.03: 정규장 워밍업이 끝나면 최초 방향은 직전 타이밍 쿨다운과 무관하게 1회 알린다.
-                # 그 외 PREMARKET/REGULAR 전환은 기존 10분 쿨다운을 유지한다.
-                timing_alert_allowed = (
-                    (usa_premarket_flip or usa_regular_flip)
-                    and not usa_open_warmup_active
-                    and (usa_open_warmup_release or not timing_cooldown)
-                )
-            elif mode == "KOR":
-                # 개장 10분 뒤 첫 확정 방향은 기존 타이밍 쿨다운과 무관하게 1회 알린다.
-                timing_alert_allowed = (
-                    (real_flip or kor_open_warmup_release)
-                    and not kor_open_warmup_active
-                    and (kor_open_warmup_release or not timing_cooldown)
-                )
+            timing_alert_allowed = (
+                (real_flip and not timing_cooldown)
+                or bool(_unsent_warmup_release)
+            )
 
             if mode != "USA" and real_flip and timing_cooldown:
                 log_to_file(
@@ -18061,10 +18003,8 @@ def data_thread():
             # 10.09.01: 장중 방향/알림/주문은 MAJOR_SWING_3M Quant만 결정한다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
-                not open_quiet
-                and new_signal in ("BULLISH", "BEARISH")
+                new_signal in ("BULLISH", "BEARISH")
                 and "⏳" not in str(reason)
-                and (mode != "USA" or usa_regular_flip)
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
@@ -18086,18 +18026,58 @@ def data_thread():
                     log_to_file(f"⚡ [KOR EARLY ENTRY] Quant/ST={new_signal} → 진입 방향={execution_signal}")
                 # AI와의 방향 일치 여부는 주문 실행에 관여하지 않는다.
                 # 자동주문 가능 여부는 관망모드/세션시간/리스크 및 기존 주문 게이트만 적용한다.
-                exec_ok = execute_decision(
-                    execution_signal,
-                    df=df_lev,
-                    quant_result=quant_result,
-                    initial_entry_signal=execution_signal,
-                    initial_entry_allowed=(
-                        bool(volume_gate.get("allowed", True))
-                        if execution_signal == "BULLISH"
-                        else True
-                    ),
-                    entry_filter_allowed=entry_filter_allowed,
+                exec_ok = False
+                execution_side = "BUY" if execution_signal == "BULLISH" else "SELL"
+                execute_time_allowed = (
+                    not open_quiet
+                    and not is_market_opening_warmup_active(mode)
+                    and is_regular_auto_trade_session(mode, execution_side)
+                    and (mode != "USA" or usa_regular_flip)
                 )
+
+                # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
+                # 별도의 close_all_positions_at_market_close() 강제청산은 그대로 유지한다.
+                if mode == "USA":
+                    _exec_now_ny = datetime.now(ZoneInfo("America/New_York"))
+                    if (
+                        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(_exec_now_ny)).upper() == "REGULAR"
+                        and "1550" <= _exec_now_ny.strftime("%H%M") < "1600"
+                    ):
+                        execute_time_allowed = False
+
+                if is_observation_mode():
+                    # 관망모드는 기존 상태 추적 경로를 유지하되 실주문은 실행하지 않는다.
+                    exec_ok = execute_decision(
+                        execution_signal,
+                        df=df_lev,
+                        quant_result=quant_result,
+                        initial_entry_signal=execution_signal,
+                        initial_entry_allowed=(
+                            bool(volume_gate.get("allowed", True))
+                            if execution_signal == "BULLISH"
+                            else True
+                        ),
+                        entry_filter_allowed=entry_filter_allowed,
+                    )
+                elif execute_time_allowed:
+                    exec_ok = execute_decision(
+                        execution_signal,
+                        df=df_lev,
+                        quant_result=quant_result,
+                        initial_entry_signal=execution_signal,
+                        initial_entry_allowed=(
+                            bool(volume_gate.get("allowed", True))
+                            if execution_signal == "BULLISH"
+                            else True
+                        ),
+                        entry_filter_allowed=entry_filter_allowed,
+                    )
+                else:
+                    log_to_file(
+                        f"📢 [SIGNAL ONLY] {mode} {execution_signal} | "
+                        f"session={LIVE_CONFIG.get('USA_SESSION', 'REGULAR') if mode == 'USA' else 'REGULAR'} "
+                        f"| 거래 가드 시간 → 실제 주문 차단"
+                    )
 
                 if timing_alert_allowed:
                     action_text = signal_action_text(execution_signal, mode)
@@ -18269,10 +18249,8 @@ def data_thread():
                     _trade_status = ""
                     if is_observation_mode():
                         _trade_status = "👁️ 관망모드 — 실제 주문 없음"
-                    elif not is_regular_auto_trade_session(
-                        mode, "BUY" if new_signal == "BULLISH" else "SELL"
-                    ):
-                        _trade_status = f"📢 신호만 알림 — {_session_display} 세션 자동주문 없음"
+                    elif not execute_time_allowed:
+                        _trade_status = f"📢 신호만 알림 — {_session_display} 가드 시간/세션, 실제 주문 차단"
                     elif not entry_filter_allowed:
                         _trade_status = "🛡️ ENTRY FILTER WAIT — 신규진입 차단, 기존 반대 포지션 청산만 허용"
                     elif exec_ok:
