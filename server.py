@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.13
-# 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.10% 미만이면 구조 방향 신호에서 제외
+# Version: 10.13.14
+# 10.13.14: NY 시간이 표시되는 세션/워밍업/장마감 안내에 KST를 함께 표시
 # 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
 # 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
@@ -66,7 +66,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.13"
+VERSION = "10.13.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -835,6 +835,45 @@ def get_usa_session(now_ny=None) -> str:
     if "1600" <= hm < "2000":
         return "AFTER"
     return "CLOSED"
+
+
+def _usa_ny_kst_time_label(now_ny=None, include_seconds=False) -> str:
+    """실제 뉴욕 시각과 같은 순간의 한국 시각을 함께 표시한다."""
+    try:
+        ny_tz = ZoneInfo("America/New_York")
+        kst_tz = ZoneInfo("Asia/Seoul")
+        current_ny = now_ny or datetime.now(ny_tz)
+        if current_ny.tzinfo is None:
+            current_ny = current_ny.replace(tzinfo=ny_tz)
+        current_kst = current_ny.astimezone(kst_tz)
+        time_fmt = "%H:%M:%S" if include_seconds else "%H:%M"
+        return (
+            f"NY {current_ny.strftime(time_fmt)} / "
+            f"KST {current_kst.strftime(time_fmt)}"
+        )
+    except Exception:
+        return f"NY {datetime.now().strftime('%H:%M:%S' if include_seconds else '%H:%M')}"
+
+
+def _usa_session_time_range_label(session) -> str:
+    """미국 세션의 NY 시간과 KST 환산(서머타임/표준시)을 함께 표시한다."""
+    session = str(session or "").upper().strip()
+    labels = {
+        "DAY": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
+        "PREMARKET": (
+            "NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / "
+            "18:00~23:30 (표준시)"
+        ),
+        "REGULAR": (
+            "NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / "
+            "23:30~06:00 익일 (표준시)"
+        ),
+        "AFTER": (
+            "NY 16:00~20:00 / KST 05:00~09:00 익일 (서머타임) / "
+            "06:00~10:00 익일 (표준시)"
+        ),
+    }
+    return labels.get(session, "")
 
 
 def is_usa_day_hours(now_ny=None) -> bool:
@@ -1658,7 +1697,7 @@ def send_telegram_message(msg):
     ).upper().strip()
     if is_market_opening_warmup_active(_opening_warmup_mode):
         _opening_warmup_label = (
-            "USA NY 09:30~09:39" if _opening_warmup_mode == "USA"
+            "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if _opening_warmup_mode == "USA"
             else "KOR KST 09:00~09:09"
         )
         log_event_keepalive(
@@ -5033,7 +5072,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 new_session_label = (
                     "DAY 주간거래 (KST 10:00)"
                     if current_session == "DAY"
-                    else "PREMARKET (미장 프리마켓 시작)"
+                    else (
+                        f"PREMARKET (미장 프리마켓 시작 | "
+                        f"{_usa_session_time_range_label('PREMARKET')})"
+                    )
                 )
 
                 if previous_session_direction in ("BULLISH", "BEARISH"):
@@ -8222,7 +8264,7 @@ def execute_decision(
     # 10.13.06: 개장 10분은 Quant 계산만 수행하고 매매 의사결정/주문 실행은 유예한다.
     if is_market_opening_warmup_active(mode):
         _warmup_label = (
-            "USA NY 09:30~09:39" if mode == "USA"
+            "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KOR KST 09:00~09:09"
         )
         log_event_keepalive(
@@ -9176,7 +9218,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     # 10.13.06: 개장 워밍업 구간은 계산 전용. 수동/자동 모두 실제 주문 전송을 막는다.
     if is_market_opening_warmup_active(mode) and not is_market_close:
         _warmup_order_window = (
-            "NY 09:30~09:39" if mode == "USA"
+            "NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KST 09:00~09:09"
         )
         log_to_file(
@@ -9262,7 +9304,11 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 _ny_now = datetime.now(ZoneInfo("America/New_York"))
                 _ny_hm = _ny_now.hour * 100 + _ny_now.minute
                 close_window = 1550 <= _ny_hm < 1600
-                close_label = f"NY {_ny_now.strftime('%H:%M')} (15:50~16:00)"
+                close_label = (
+                    f"{_usa_ny_kst_time_label(_ny_now)} "
+                    f"(매매 차단: NY 15:50~16:00 / "
+                    f"KST 04:50~05:00 익일 서머타임 · 05:50~06:00 익일 표준시)"
+                )
             else:
                 _kst_now = datetime.now(ZoneInfo("Asia/Seoul"))
                 _kst_hm = _kst_now.hour * 100 + _kst_now.minute
@@ -12347,7 +12393,7 @@ def check_market_time():
                 log_event_keepalive(
                     "USA_OPEN_WARMUP",
                     f"⏳ [USA OPEN WARMUP] 개장 후 10분 내부 계산 중 | "
-                    f"NY {now_ny.strftime('%H:%M:%S')} | Telegram/자동주문은 NY 09:40부터",
+                    f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | Telegram/자동주문은 NY 09:40 / KST 22:40 (서머타임) · 23:40 (표준시)부터",
                     interval_sec=60,
                 )
 
@@ -12355,7 +12401,9 @@ def check_market_time():
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
                         f"⏰ [장마감 청산] 미국 정규장 종료 임박 "
-                        f"(뉴욕 {now_ny.strftime('%H:%M')}) → 전량 청산"
+                        f"({_usa_ny_kst_time_label(now_ny)}) → 전량 청산 | "
+                        f"종료 임박 구간: NY 15:50~16:00 / "
+                        f"KST 04:50~05:00 익일 (서머타임) · 05:50~06:00 익일 (표준시)"
                     )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
@@ -12389,7 +12437,7 @@ def check_market_time():
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
             log_event_keepalive(
                 "USA_AFTER_BLOCK",
-                f"🛑 [USA AFTER] 자동주문 차단 | NY {now_ny.strftime('%H:%M')} | 분석 계속"
+                f"🛑 [USA AFTER] 자동주문 차단 | {_usa_ny_kst_time_label(now_ny)} | 분석 계속"
             )
             return True
 
@@ -12554,9 +12602,9 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 session_label = {
                     "DAY": "USA 주간거래 (KST 10:00~17:00/18:00)",
-                    "PREMARKET": "USA 프리마켓 (NY 04:00~09:30)",
-                    "REGULAR": "USA 정규장 (NY 09:30~16:00)",
-                    "AFTER": "USA 애프터마켓 (NY 16:00~20:00)",
+                    "PREMARKET": f"USA 프리마켓 ({_usa_session_time_range_label('PREMARKET')})",
+                    "REGULAR": f"USA 정규장 ({_usa_session_time_range_label('REGULAR')})",
+                    "AFTER": f"USA 애프터마켓 ({_usa_session_time_range_label('AFTER')})",
                     "CLOSED": "USA 장외",
                 }.get(usa_session, "USA 장외")
 
@@ -12570,12 +12618,7 @@ def update_hybrid_market_mode():
                     "CLOSED": "USA 장외/휴장",
                 }.get(usa_session, "USA 장외/휴장")
 
-                session_time_label = {
-                    "DAY": "KST 10:00~17:00/18:00",
-                    "PREMARKET": "NY 04:00~09:30",
-                    "REGULAR": "NY 09:30~16:00",
-                    "AFTER": "NY 16:00~20:00",
-                }.get(usa_session, "")
+                session_time_label = _usa_session_time_range_label(usa_session)
 
                 prev_usa_session = str(
                     LIVE_CONFIG.get("LAST_USA_SESSION") or ""
@@ -12666,11 +12709,14 @@ def update_hybrid_market_mode():
                         else:
                             log_to_file("ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략")
                     else:
+                        _session_range = _usa_session_time_range_label(usa_session)
                         msg = (
                             f"🇺🇸 [SESSION] {prev_label} → {session_label}"
                             if prev_label
                             else f"🇺🇸 [SESSION] {session_label} 시작"
                         )
+                        if _session_range:
+                            msg += f" ({_session_range})"
                         log_to_all(COL_SUMM, msg)
                         send_telegram_message(msg)
                     LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
@@ -17270,14 +17316,17 @@ def data_thread():
                         log_event_keepalive(
                             "USA_OPEN_WARMUP",
                             f"⏳ [USA OPEN WARMUP] 개장 후 10분 내부 계산 중 | "
-                            f"now={now_s} NY={ny} | Telegram/자동주문은 09:40부터",
+                            f"KST={datetime.now(ZoneInfo('Asia/Seoul')).strftime('%H:%M:%S')} | "
+                            f"{_usa_ny_kst_time_label(ny_dt)} | "
+                            f"Telegram/자동주문은 NY 09:40 / KST 22:40 (서머타임) · 23:40 (표준시)부터",
                             interval_sec=60,
                         )
                     else:
                         log_event_keepalive(
                             "USA_OUTSIDE",
-                            f"🛑 [USA 장외] now={now_s} NY={ny} | 정규장만 "
-                            f"(NY 09:30~16:00 / DST면 한국 22:30~05:00)"
+                            f"🛑 [USA 장외] now KST={datetime.now(ZoneInfo('Asia/Seoul')).strftime('%H:%M:%S')} | "
+                            f"{_usa_ny_kst_time_label(ny_dt)} | 정규장만 "
+                            f"({_usa_session_time_range_label('REGULAR')})"
                         )
                 else:
                     log_event_keepalive(f"{mode}_OUTSIDE", f"🛑 [{mode} 장외] now={now_s}")
@@ -17302,7 +17351,9 @@ def data_thread():
                 if usa_session == "PREMARKET":
                     log_event_keepalive(
                         "USA_PREMARKET_ACTIVE",
-                        f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY {datetime.now(ZoneInfo('America/New_York')).strftime('%H:%M')} | MAJOR_SWING_3M Quant 실행"
+                        f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | "
+                        f"{_usa_ny_kst_time_label(datetime.now(ZoneInfo('America/New_York')))} | "
+                        f"MAJOR_SWING_3M Quant 실행"
                     )
 
             # 10.05.02: Regime 분석용 시장환경 60초 샘플
@@ -17960,7 +18011,7 @@ def data_thread():
                 usa_open_warmup_release = True
                 LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = new_signal
                 log_to_file(
-                    f"✅ [USA OPEN WARMUP RELEASE] NY 09:40 이후 첫 방향 방출 "
+                    f"✅ [USA OPEN WARMUP RELEASE] NY 09:40 / KST 22:40 (서머타임) · 23:40 (표준시) 이후 첫 방향 방출 "
                     f"| direction={new_signal} | source=warmup_quant"
                 )
 
