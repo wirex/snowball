@@ -419,14 +419,13 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.10,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.10,
-    # 10.13.15: 고점↔고점/저점↔저점 비교와 인접 스윙 변화 모두 0.10% 초과일 때 유효.
-    # 구조 판단 간격은 최소 1봉으로 줄여 반전 감지를 빠르게 한다.
+    # 10.13.19: same-type pivot labels and live swing switching share the 0.10% threshold.
+    # Live direction uses each completed 1m candle; these right/gap settings only affect auxiliary pivots.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.10,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 1,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 1,
-    # 10.13.15: V 모양이나 여러 봉우리를 추가로 기다리는 방식 대신, 새 확정 스윙을 빠르게 반영한다.
-    # 고점 HH/LH와 저점 HL/LL을 각각 직전 같은 유형 스윙과 비교해 공통 방향을 결정한다.
-    # 비교 변화율이 0.10% 이하이면 방향 근거로 인정하지 않는다.
+    # 10.13.19: KOR/USA direction is updated from completed-candle extreme values without waiting for a right pivot.
+    # A fresh extreme keeps the current direction; a reverse move strictly greater than 0.10% flips it.
     "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
     # 10.13.15: KOR/USA/프리마켓 모두 같은 확정 스윙 방향 규칙을 사용한다.
     # 별도의 시장/세션별 후보전환 지연 설정은 사용하지 않는다.
@@ -7070,20 +7069,20 @@ def _update_major_swing_direction_from_completed_1m(
 
 def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
-    10.04.04 MAJOR SWING 3M + MARKET STRUCTURE CORE.
+    10.13.19 MAJOR SWING FAST DIRECTION CORE.
 
-    완료된 1분 OHLC로 HH / HL / LH / LL 시장구조를 판정한다.
-    신규 진입 확인층(BOS/EMA/RSI2)은 종전 3분 OHLC 기준을 유지한다.
+    완료된 1분봉만 순서대로 처리하고 활성 스윙의 극값을 계속 추적한다.
+      - 상승 중에는 최고 고점을 갱신한다. 새 고점이 아닌 완료봉의 고가가
+        추적 고점보다 0.10% 초과 낮으면 BEARISH로 즉시 전환한다.
+      - 하락 중에는 최저 저점을 갱신한다. 새 저점이 아닌 완료봉의 고가가
+        추적 저점보다 0.10% 초과 높으면 BULLISH로 즉시 전환한다.
+      - 다음 봉의 피벗 확인을 방향 판단에 요구하지 않는다.
+      - KOR/USA/프리마켓은 같은 방향 규칙을 사용한다.
+      - 피벗 L/R 및 최소 간격 값은 부가 구조 라벨/진입필터용이며,
+        실시간 방향 전환을 지연시키지 않는다.
 
-      - KOR/USA 구조 1분봉 : L/R=2/1, 스윙 변화율 0.10% 초과, 최소 간격 1봉
-      - pivot은 오른쪽 완료봉 1개로 확인한다
-      - 새 확정 고점 HH → BULLISH, LH → BEARISH
-      - 새 확정 저점 HL → BULLISH, LL → BEARISH
-      - 국장·미장·프리마켓 모두 동일한 방향 전환 원칙을 사용한다
-      - 다만 미완료봉은 방향 확정에 사용하지 않고, 신규 주문에는 기존 Entry Filter/시간/위험 게이트를 적용한다
-
-    V 모양 자체를 별도 신호로 사용하지 않는다.
-    실제 신규진입은 기존 KOR/USA Entry Filter로 최종 확인한다.
+    신규진입 확인층(BOS/EMA/RSI2)은 기존 3분봉 기준을 유지하고,
+    실제 주문에는 기존 Entry Filter/시간/위험 게이트를 계속 적용한다.
     """
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
@@ -7338,9 +7337,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     previous_high_price=float(highs[-2][3]) if len(highs)>=2 else None
     previous_low_price=float(lows[-2][3]) if len(lows)>=2 else None
 
-    # 10.13.13: 국장·미장 모두 같은 유형 피벗의 상대 변화율이 최소 0.10%여야
-    # HH/LH/HL/LL로 분류한다. 0.10% 이하의 작은 움직임은 구조 전환 근거로 사용하지 않는다.
-    # 기존 MIN_AMPLITUDE는 인접한 서로 다른 유형의 피벗 사이를 검사하며, 이 조건과 별개다.
+    # 부가 피벗 라벨 계산: 같은 유형 피벗의 0.10% 이하 변화는 HH/LH/HL/LL 라벨 근거에서 제외한다.
+    # 실제 실시간 방향 전환은 아래 완료봉 극값 추적기의 동일 임계값을 사용한다.
     same_type_min_change_pct = max(
         0.0,
         float(
