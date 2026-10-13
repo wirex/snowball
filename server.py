@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.08
+# Version: 10.13.09
+# 10.13.09: KOR/USA Entry Filter WAIT를 신규진입 차단에 공통 적용하되 반대 포지션 청산은 허용
 # 10.13.08: 개장 워밍업 첫 [매매 타이밍] 이후 같은 날 [SERVER START STATUS] 중복 알림 차단
 # 10.13.07: TRADING 시트 새 로그 행에 직전 행 메시지를 복사하지 않아 서로 다른 방향/시각의 이벤트가 한 행에 섞이는 문제 수정
 # 10.13.06: KOR 정규장 09:00~09:09도 USA와 동일하게 10분 계산 전용, Telegram/AI 재분석/주문 억제 후 첫 방향 1회 알림
@@ -61,7 +62,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.08"
+VERSION = "10.13.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8191,6 +8192,15 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
+    # 10.13.09: 파라미터와 quant_result가 다를 때도 WAIT를 놓치지 않도록
+    # 두 값 중 하나라도 False이면 신규진입 차단으로 취급한다.
+    if isinstance(quant_result, dict):
+        entry_filter_allowed = entry_filter_allowed and bool(
+            quant_result.get(
+                "MAJOR_SWING_ENTRY_FILTER_ALLOWED",
+                entry_filter_allowed,
+            )
+        )
 
     # 10.03.25: USA 자동매매는 REGULAR 정규장에서만 허용한다.
     # DAY/PREMARKET/AFTER/CLOSED에서는 자동주문을 하지 않는다.
@@ -8237,18 +8247,26 @@ def execute_decision(
         update_trading_status(state="OBSERVATION", side="BUY", attempt=0, filled_qty=0, force=True)
         return True
 
-    # 10.03.24: 시장별 Entry Filter는 신규진입에만 적용한다.
-    # 반대 Major Swing 방향이 확정되면 기존 포지션 청산은 즉시 수행하고,
-    # 필터 미충족 상태에서는 새 방향 신규진입만 현금 대기로 보류한다.
+    # 10.13.09: KOR/USA 모두 Entry Filter WAIT이면 실제 신규진입을 차단한다.
+    # 이 값은 entry_allowed에만 반영하므로, 반대 포지션 청산/리스크 관리는 계속 허용한다.
+    # 관망모드는 위에서 주문 없이 반환하고, 이 블록은 실주문 경로에 적용된다.
     if (
-        mode == "KOR"
+        mode in ("KOR", "USA")
         and trigger_signal in ("BULLISH", "BEARISH")
         and not entry_filter_allowed
     ):
         entry_allowed = False
+        _filter_data = quant_result if isinstance(quant_result, dict) else {}
+        _filter_score = _filter_data.get("MAJOR_SWING_ENTRY_FILTER_SCORE", "N/A")
+        _filter_min_score = _filter_data.get("MAJOR_SWING_ENTRY_FILTER_MIN_SCORE", "N/A")
+        _filter_reason = str(
+            _filter_data.get("MAJOR_SWING_ENTRY_FILTER_REASON") or "기준 미충족"
+        ).strip()
         log_to_file(
             f"🛡️ [ENTRY FILTER WAIT] {mode} {trigger_signal} "
-            f"→ BOS/EMA/RSI2 미충족 | 기존 반대 포지션은 청산, 신규진입만 대기"
+            f"| score={_filter_score}/{_filter_min_score} WAIT "
+            f"| {_filter_reason} "
+            f"| 반대 포지션 청산 허용 / 신규진입 차단"
         )
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
@@ -18389,8 +18407,8 @@ def data_thread():
                     # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
                     # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
-                    if mode == "KOR" and not entry_filter_allowed:
-                        target_word = "기존 포지션 청산 / 신규진입 대기"
+                    if mode in ("KOR", "USA") and not entry_filter_allowed:
+                        target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
                     else:
                         target_word = (
                             "레버리지 매수 타이밍"
