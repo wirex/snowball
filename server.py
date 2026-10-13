@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.18
+# Version: 10.13.19
+# 10.13.19: 방향 전환은 완료봉 고가 값으로 즉시 비교하고, 새 고점/저점 갱신 봉은 현재 방향 우선
 # 10.13.18: 새 극값 갱신을 우선하고, 완료봉의 반대 방향 움직임이 0.10% 초과일 때 즉시 전환
 # 10.13.17: 스윙 반전은 완료봉의 고가/저가로 비교해 종가 기준 지연 없이 즉시 판단
 # 10.13.16: 완료 1분봉에서 활성 극값 추적, 0.10% 초과 반대 움직임이면 다음 봉 확인 없이 즉시 방향 전환
@@ -71,7 +72,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.18"
+VERSION = "10.13.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6867,7 +6868,7 @@ def _update_major_swing_direction_from_completed_1m(
     완료된 1분봉만 순서대로 처리하는 즉시 스윙 방향 추적기.
 
     상승 구간에서는 완료봉의 최고 고점을 추적한다. 새 고점을 만든 봉에서는
-    상승을 우선하며, 새 고점이 없는 완료봉의 저가가 추적 고점보다
+    상승을 우선하며, 새 고점이 없는 완료봉의 고가가 추적 고점보다
     threshold_pct를 초과해 낮으면 BEARISH로 전환한다.
     하락 구간에서는 완료봉의 최저 저점을 추적한다. 새 저점을 만든 봉에서는
     하락을 우선하며, 새 저점이 없는 완료봉의 고가가 추적 저점보다
@@ -6995,7 +6996,7 @@ def _update_major_swing_direction_from_completed_1m(
                 extreme_high = bar_high
             else:
                 pullback_pct = (
-                    (extreme_high - bar_low) / extreme_high * 100.0
+                    (extreme_high - bar_high) / extreme_high * 100.0
                     if extreme_high > 0 else 0.0
                 )
                 if pullback_pct > threshold_pct:
