@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.01
+# Version: 10.14.02
+# 10.14.02: TRADING 시트 신호행을 표준 📌 [매매] 메시지로만 한정해 설명 로그의 오기록 방지
 # 10.14.01: 가드 시간에도 [매매] 방향 신호는 전송하고 실제 주문만 차단, TRADING 시트에는 신호/체결만 기록
 # 10.13.19: 방향 전환은 완료봉 고가 값으로 즉시 비교하고, 새 고점/저점 갱신 봉은 현재 방향 우선
 # 10.13.18: 새 극값 갱신을 우선하고, 완료봉의 반대 방향 움직임이 0.10% 초과일 때 즉시 전환
@@ -73,7 +74,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.01"
+VERSION = "10.14.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3422,7 +3423,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
 
     # 10.14.01: TRADING 탭은 오직 [매매] 방향 신호와 실제 체결 결과만 기록한다.
     # BOOT/SESSION/SYSTEM/AI/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 기록하지 않는다.
-    is_trade_signal_row = bool(re.search(r"\[매매\]", log_msg))
+    is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
