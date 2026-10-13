@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.06
+# Version: 10.14.07
+# 10.14.07: USA 상승 전환은 직전 유효 봉우리 돌파로 제한하고 날짜 전환 시 구조 상태 초기화 보완
 # 10.14.06: USA는 완료 1분봉 스윙 고점 구조로 전환 판단 — HH 돌파 / LH 형성 후 하락 확인, 미세 스위칭 억제
 # 10.14.05: 동일 방향 [매매] 중복 알림 차단, 실제 방향 변경은 10분 쿨다운 없이 즉시 알림
 # 10.14.04: 자동 AI API 호출/장전 분석/불일치 재분석/장마감 복기 중단, /ai 수동 요청만 허용
@@ -78,7 +79,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.06"
+VERSION = "10.14.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7181,9 +7182,13 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 high_relation = "LH"
 
         latest_high_price = float(latest_high[3]) if latest_high else None
+        # HH 돌파가 아니면 이전의 더 높은 봉우리를 넘기 전까지 상승 전환하지 않는다.
+        bullish_reference_price = latest_high_price
+        if previous_high is not None and latest_high_price is not None:
+            bullish_reference_price = max(latest_high_price, float(previous_high[3]))
         bullish_break = bool(
-            latest_high_price
-            and bar_high > latest_high_price * (1.0 + threshold_pct / 100.0)
+            bullish_reference_price
+            and bar_high > bullish_reference_price * (1.0 + threshold_pct / 100.0)
         )
 
         latest_high_key = ""
@@ -7273,17 +7278,14 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
 def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
-    10.13.19 MAJOR SWING FAST DIRECTION CORE.
+    10.14.07 MAJOR SWING CORE.
 
-    완료된 1분봉만 순서대로 처리하고 활성 스윙의 극값을 계속 추적한다.
-      - 상승 중에는 최고 고점을 갱신한다. 새 고점이 아닌 완료봉의 고가가
-        추적 고점보다 0.10% 초과 낮으면 BEARISH로 즉시 전환한다.
-      - 하락 중에는 최저 저점을 갱신한다. 새 저점이 아닌 완료봉의 고가가
-        추적 저점보다 0.10% 초과 높으면 BULLISH로 즉시 전환한다.
-      - 다음 봉의 피벗 확인을 방향 판단에 요구하지 않는다.
-      - KOR/USA/프리마켓은 같은 방향 규칙을 사용한다.
-      - 피벗 L/R 및 최소 간격 값은 부가 구조 라벨/진입필터용이며,
-        실시간 방향 전환을 지연시키지 않는다.
+    USA는 완료된 1분봉의 확정 스윙 고점을 사용한다.
+      - 최근 두 유효 고점 중 더 높은 레벨을 0.20% 이상 돌파해야 BULLISH 전환한다.
+      - 이전 고점보다 0.20% 이상 낮은 LH가 확정되고, 그 고점에서 0.20% 이상
+        하락한 완료봉이 나와야 BEARISH 전환한다.
+      - 같은 LH는 한 번만 하락 전환 근거로 사용해 반복 스위칭을 막는다.
+    KOR은 기존 완료봉 극값 추적 규칙을 유지한다.
 
     신규진입 확인층(BOS/EMA/RSI2)은 기존 3분봉 기준을 유지하고,
     실제 주문에는 기존 Entry Filter/시간/위험 게이트를 계속 적용한다.
@@ -7448,6 +7450,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         state.clear()
         state.update(dict(default_state))
         state["structure_timeframe"] = "1m"
+        state["structure_algorithm"] = _expected_structure_algorithm
     state["session_date"] = latest_day
 
     history = state.get("bars") or {}
