@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.06
+# Version: 10.13.07
+# 10.13.07: TRADING 시트 새 로그 행에 직전 행 메시지를 복사하지 않아 서로 다른 방향/시각의 이벤트가 한 행에 섞이는 문제 수정
 # 10.13.06: KOR 정규장 09:00~09:09도 USA와 동일하게 10분 계산 전용, Telegram/AI 재분석/주문 억제 후 첫 방향 1회 알림
 # 10.13.05: 개장 워밍업 10분 중 수동/자동 주문 경로도 차단해 무음 구간의 주문 실행 방지
 # 10.13.04: 워밍업 종료 시 첫 방향 신호와 서버 시작 상태 알림이 중복되지 않도록 정리
@@ -59,7 +60,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.06"
+VERSION = "10.13.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3383,9 +3384,19 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     )
     if _obs_direction_match:
         sheet_trend_direction = _obs_direction_match.group(1).upper()
+    elif "[BUY SIGNAL]" in log_msg:
+        # BUY SIGNAL은 메시지에 적힌 Quant 방향을 사용한다.
+        _buy_signal_match = re.search(
+            r"\[BUY SIGNAL\]\s*(?:KOR|USA)\s+(BULLISH|BEARISH)",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+        if _buy_signal_match:
+            sheet_trend_direction = _buy_signal_match.group(1).upper()
     elif "[매매 타이밍]" in log_msg or "[PREMARKET SIGNAL]" in log_msg:
+        # NEUTRAL에서 처음 방향이 확정되는 경우도 포함해 전환 메시지의 목적 방향을 기록한다.
         _transition_match = re.search(
-            r"(BULLISH|BEARISH)\s*(?:→|->)\s*(BULLISH|BEARISH)",
+            r"(BULLISH|BEARISH|NEUTRAL)\s*(?:→|->)\s*(BULLISH|BEARISH|NEUTRAL)",
             log_msg,
             flags=re.IGNORECASE,
         )
@@ -3455,12 +3466,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
 
             # 여러 비동기 로그가 동시에 들어와도 insert 순서를 보호
             with SHEET_LOG_INSERT_LOCK:
-                existing_row_2 = sheet.row_values(2) or []
-                max_len = max(target_col_idx, len(existing_row_2), 14)
+                # 10.13.07: 행 2의 기존 메시지를 복사하지 않는다.
+                # 서로 다른 이벤트의 DECISION/SUMMARY를 한 행에 합치면,
+                # BULLISH와 BEARISH가 동시에 발생한 것처럼 보일 수 있다.
+                # 헤더의 폭만 참고하고, 각 이벤트는 독립된 새 행으로 기록한다.
+                header_values = sheet.row_values(1) or []
+                max_len = max(target_col_idx, len(header_values), 14)
                 new_row_data = [""] * max_len
-
-                for idx, val in enumerate(existing_row_2):
-                    new_row_data[idx] = val
 
                 new_row_data[0] = str(time_stamp)
                 # B열 = 이벤트 발생 시점의 Quant 추세 방향 (비동기 실행 중 값 변경 방지)
