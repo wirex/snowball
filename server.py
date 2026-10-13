@@ -3,6 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 10.13.14
 # 10.13.14: NY 시간이 표시되는 세션/워밍업/장마감 안내에 KST를 함께 표시
+# 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.10% 미만이면 구조 방향 신호에서 제외
 # 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
 # 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
