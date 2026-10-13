@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.15
+# Version: 10.13.16
+# 10.13.16: 완료 1분봉에서 활성 극값 추적, 0.10% 초과 반대 움직임이면 다음 봉 확인 없이 즉시 방향 전환
 # 10.13.15: KOR/USA 공통 빠른 스윙 전환으로 변경, 확정 피벗 변화가 0.10% 초과일 때만 방향 판단
 # 10.13.14: NY 시간이 표시되는 세션/워밍업/장마감 안내에 KST를 함께 표시
 # 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.10% 미만이면 구조 방향 신호에서 제외
@@ -68,7 +69,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.15"
+VERSION = "10.13.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6855,6 +6856,209 @@ def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp
     return candidates, chosen, confirmed
 
 
+def _update_major_swing_direction_from_completed_1m(
+    frame: pd.DataFrame,
+    state: dict,
+    threshold_pct: float = 0.10,
+) -> dict:
+    """
+    완료된 1분봉만 순서대로 처리하는 즉시 스윙 방향 추적기.
+
+    상승 구간에서는 완료봉의 최고 고점을 추적하고, 종가가 그 고점에서
+    threshold_pct를 초과해 하락하면 BEARISH로 전환한다.
+    하락 구간에서는 완료봉의 최저 저점을 추적하고, 종가가 그 저점에서
+    threshold_pct를 초과해 반등하면 BULLISH로 전환한다.
+    반대 방향의 다음 봉을 기다려 고점/저점을 확정하지 않는다.
+    """
+    valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
+    threshold_pct = max(0.0, float(threshold_pct or 0.10))
+    if frame is None or frame.empty:
+        return {
+            "direction": str(state.get("swing_direction") or state.get("direction") or "NEUTRAL"),
+            "changed": False,
+            "trigger": "STRUCTURE_WAIT_DATA",
+            "event_key": None,
+            "processed_key": state.get("swing_last_processed_key"),
+            "extreme_high": state.get("swing_extreme_high"),
+            "extreme_low": state.get("swing_extreme_low"),
+        }
+
+    work = frame[["high", "low", "close"]].copy().sort_index()
+    work = work.apply(pd.to_numeric, errors="coerce").dropna()
+    if work.empty:
+        return {
+            "direction": str(state.get("swing_direction") or state.get("direction") or "NEUTRAL"),
+            "changed": False,
+            "trigger": "STRUCTURE_WAIT_DATA",
+            "event_key": None,
+            "processed_key": state.get("swing_last_processed_key"),
+            "extreme_high": state.get("swing_extreme_high"),
+            "extreme_low": state.get("swing_extreme_low"),
+        }
+
+    initialized = bool(state.get("swing_initialized"))
+    last_key = str(state.get("swing_last_processed_key") or "")
+    last_ts = pd.to_datetime(last_key, errors="coerce") if last_key else pd.NaT
+    first_ts = work.index[0]
+    latest_ts = work.index[-1]
+
+    # 새로 실행되었거나 보관 이력보다 오래된 상태라면 최근 완료봉을 재생해
+    # 현재 스윙 방향/극값을 복원한다. 과거 전환은 현재 신호로 재발송하지 않는다.
+    replay = (
+        not initialized
+        or pd.isna(last_ts)
+        or last_ts < first_ts
+        or last_ts > latest_ts
+    )
+    if replay:
+        rows = work
+        direction = "NEUTRAL"
+        extreme_high = float(work.iloc[0]["high"])
+        extreme_low = float(work.iloc[0]["low"])
+        anchor_high = extreme_high
+        anchor_low = extreme_low
+        previous_close = float(work.iloc[0]["close"])
+        event_key = None
+        switched_keys = []
+        first_index = 1
+    else:
+        rows = work[work.index > last_ts]
+        direction = str(state.get("swing_direction") or state.get("direction") or "NEUTRAL").upper()
+        if direction not in valid_directions:
+            direction = "NEUTRAL"
+        extreme_high = state.get("swing_extreme_high")
+        extreme_low = state.get("swing_extreme_low")
+        anchor_high = state.get("swing_anchor_high")
+        anchor_low = state.get("swing_anchor_low")
+        if extreme_high is None:
+            extreme_high = float(work.iloc[0]["high"])
+        if extreme_low is None:
+            extreme_low = float(work.iloc[0]["low"])
+        if anchor_high is None:
+            anchor_high = float(extreme_high)
+        if anchor_low is None:
+            anchor_low = float(extreme_low)
+        extreme_high = float(extreme_high)
+        extreme_low = float(extreme_low)
+        anchor_high = float(anchor_high)
+        anchor_low = float(anchor_low)
+        previous_close = float(work.loc[last_ts, "close"]) if last_ts in work.index else float(work.iloc[0]["close"])
+        event_key = None
+        switched_keys = []
+        first_index = 0
+
+    for ts, row in rows.iloc[first_index:].iterrows():
+        bar_high = float(row["high"])
+        bar_low = float(row["low"])
+        bar_close = float(row["close"])
+        switched = False
+
+        if direction == "NEUTRAL":
+            if bar_high > extreme_high:
+                extreme_high = bar_high
+            if bar_low < extreme_low:
+                extreme_low = bar_low
+
+            up_pct = (extreme_high / anchor_high - 1.0) * 100.0 if anchor_high > 0 else 0.0
+            down_pct = (anchor_low / extreme_low - 1.0) * 100.0 if extreme_low > 0 else 0.0
+            up_ready = up_pct > threshold_pct
+            down_ready = down_pct > threshold_pct
+
+            if up_ready and down_ready:
+                direction = "BULLISH" if bar_close >= previous_close else "BEARISH"
+                switched = True
+            elif up_ready:
+                direction = "BULLISH"
+                switched = True
+            elif down_ready:
+                direction = "BEARISH"
+                switched = True
+
+            if switched:
+                if direction == "BULLISH":
+                    extreme_high = max(extreme_high, bar_high)
+                    anchor_high = extreme_high
+                    extreme_low = min(extreme_low, bar_low)
+                else:
+                    extreme_low = min(extreme_low, bar_low)
+                    anchor_low = extreme_low
+                    extreme_high = max(extreme_high, bar_high)
+
+        elif direction == "BULLISH":
+            # 새로운 고점이 이어지는 동안 최고점을 계속 갱신한다.
+            if bar_high > extreme_high:
+                extreme_high = bar_high
+            pullback_pct = (
+                (extreme_high - bar_close) / extreme_high * 100.0
+                if extreme_high > 0 else 0.0
+            )
+            if pullback_pct > threshold_pct:
+                direction = "BEARISH"
+                extreme_low = bar_low
+                anchor_low = extreme_low
+                switched = True
+
+        elif direction == "BEARISH":
+            # 새로운 저점이 이어지는 동안 최저점을 계속 갱신한다.
+            if bar_low < extreme_low:
+                extreme_low = bar_low
+            rebound_pct = (
+                (bar_close - extreme_low) / extreme_low * 100.0
+                if extreme_low > 0 else 0.0
+            )
+            if rebound_pct > threshold_pct:
+                direction = "BULLISH"
+                extreme_high = bar_high
+                anchor_high = extreme_high
+                switched = True
+
+        if switched:
+            event_key = ts.strftime("%Y-%m-%d %H:%M:%S")
+            switched_keys.append(event_key)
+
+        previous_close = bar_close
+
+    processed_key = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
+    changed = bool(event_key and event_key == processed_key) if replay else bool(switched_keys)
+
+    state["swing_initialized"] = True
+    state["swing_direction"] = direction
+    state["swing_extreme_high"] = float(extreme_high)
+    state["swing_extreme_low"] = float(extreme_low)
+    state["swing_anchor_high"] = float(anchor_high)
+    state["swing_anchor_low"] = float(anchor_low)
+    state["swing_last_processed_key"] = processed_key
+    if event_key:
+        state["swing_last_switch_key"] = event_key
+    elif replay:
+        state["swing_last_switch_key"] = None
+
+    if changed:
+        trigger = (
+            "STRUCTURE_BULLISH_BREAK"
+            if direction == "BULLISH"
+            else "STRUCTURE_BEARISH_BREAK"
+            if direction == "BEARISH"
+            else "STRUCTURE_WAIT_MIN_CHANGE"
+        )
+    elif direction == "BULLISH":
+        trigger = "STRUCTURE_BULLISH_CONTINUE"
+    elif direction == "BEARISH":
+        trigger = "STRUCTURE_BEARISH_CONTINUE"
+    else:
+        trigger = "STRUCTURE_WAIT_MIN_CHANGE"
+
+    return {
+        "direction": direction,
+        "changed": changed,
+        "trigger": trigger,
+        "event_key": event_key if changed else None,
+        "processed_key": processed_key,
+        "extreme_high": float(extreme_high),
+        "extreme_low": float(extreme_low),
+    }
+
+
 def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
     10.04.04 MAJOR SWING 3M + MARKET STRUCTURE CORE.
@@ -6997,6 +7201,14 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "structure_pending_confirm_i": -1,
         "structure_pending_key": "",
         "structure_break_key": None,
+        "swing_initialized": False,
+        "swing_direction": "NEUTRAL",
+        "swing_last_processed_key": None,
+        "swing_last_switch_key": None,
+        "swing_extreme_high": None,
+        "swing_extreme_low": None,
+        "swing_anchor_high": None,
+        "swing_anchor_low": None,
     }
     state = states.setdefault(mode, dict(default_state))
 
@@ -7086,23 +7298,23 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     candidates, chosen, confirmed = _find_major_swing_pivots(
         frame, left, right, min_amp, gap
     )
-    if not confirmed:
-        direction=str(state.get("direction") or "NEUTRAL").upper()
-        if direction not in ("BULLISH","BEARISH","NEUTRAL"):
-            direction="NEUTRAL"
-        return {
-            "MARKET_STATE":"MAJOR_SWING_3M",
-            "TREND_DIRECTION":direction,
-            "ENGINE":"MAJOR_SWING_3M",
-            "REASON":f"⏳ [MAJOR SWING 3M] 확정 Pivot 대기 | 후보={len(candidates)}",
-        }
+    if confirmed:
+        confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
+        confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
+        pivot_is_new=state.get("last_confirmed_key")!=confirm_key
+    else:
+        # 방향 판정은 아래 완료 1분봉 극값 추적기가 담당한다.
+        # 피벗이 아직 없더라도 진입필터/로그가 사용할 기준 봉은 현재 완료봉으로 둔다.
+        confirm_i=max(0,len(frame)-1)
+        pivot_i=confirm_i
+        ptype="H" if float(frame["close"].iloc[-1])>=float(frame["open"].iloc[-1]) else "L"
+        pivot_price=float(frame["high"].iloc[-1] if ptype=="H" else frame["low"].iloc[-1])
+        confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
+        pivot_is_new=False
 
-    confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
-    confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
     prior_direction=str(state.get("direction") or "NEUTRAL").upper()
     if prior_direction not in ("BULLISH","BEARISH","NEUTRAL"):
         prior_direction="NEUTRAL"
-    pivot_is_new=state.get("last_confirmed_key")!=confirm_key
 
     # ----------------------------------------------------------
     # 10.04.04 시장구조 판정
@@ -7165,8 +7377,22 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         state["structure_high_label"]=high_label
         state["structure_low_label"]=low_label
 
-    # 10.13.15: 공통 빠른 스윙 방향 판단.
-    # 이전 pending 후보/세션별 지연 규칙은 사용하지 않는다. 기존 상태가 남아 있어도 청소한다.
+    # 10.13.16: 방향은 완료된 1분봉의 활성 극값과 0.10% 반대 움직임으로 즉시 판단한다.
+    swing_result = _update_major_swing_direction_from_completed_1m(
+        frame,
+        state,
+        same_type_min_change_pct,
+    )
+    direction = str(swing_result.get("direction") or "NEUTRAL").upper()
+    if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        direction = "NEUTRAL"
+
+    structure_break_new = bool(swing_result.get("changed"))
+    structure_break = structure_break_new
+    structure_trigger = str(swing_result.get("trigger") or "STRUCTURE_WAIT_MIN_CHANGE")
+    candidate_active = False
+
+    # 기존 pending 상태는 이 즉시 스윙 알고리즘에서는 사용하지 않는다.
     pending_direction = ""
     pending_break_level = None
     pending_extreme_price = None
@@ -7178,62 +7404,13 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     state["structure_pending_confirm_i"] = -1
     state["structure_pending_key"] = ""
 
-    structure_break = False
-    structure_break_new = False
-    structure_trigger = "NONE"
-    candidate_active = False
-
-    # 새로 확정된 피벗의 같은 유형 비교 결과만 사용한다.
-    # 고점: HH면 BULLISH, LH면 BEARISH
-    # 저점: HL이면 BULLISH, LL이면 BEARISH
-    # 변화율이 0.10% 이하이면 label이 None이므로 기존 방향을 유지한다.
-    if pivot_is_new:
-        target_direction = ""
-        if ptype == "H":
-            if high_label == "HH":
-                target_direction = "BULLISH"
-            elif high_label == "LH":
-                target_direction = "BEARISH"
-        elif ptype == "L":
-            if low_label == "HL":
-                target_direction = "BULLISH"
-            elif low_label == "LL":
-                target_direction = "BEARISH"
-
-        if target_direction:
-            if target_direction != prior_direction:
-                structure_break = True
-                structure_break_new = True
-                structure_trigger = (
-                    "STRUCTURE_BULLISH_BREAK"
-                    if target_direction == "BULLISH"
-                    else "STRUCTURE_BEARISH_BREAK"
-                )
-                prior_direction = target_direction
-                state["structure_break_key"] = confirm_key
-            else:
-                structure_trigger = (
-                    "STRUCTURE_BULLISH_CONTINUE"
-                    if target_direction == "BULLISH"
-                    else "STRUCTURE_BEARISH_CONTINUE"
-                )
-        elif same_type_change_notes:
-            structure_trigger = "STRUCTURE_WAIT_MIN_CHANGE"
-
-    if structure_break:
-        direction = prior_direction
-    elif prior_direction in ("BULLISH", "BEARISH"):
-        direction = prior_direction
-    else:
-        direction = "NEUTRAL"
-
-    state["structure_pending_direction"] = ""
-    state["structure_pending_break_level"] = None
-    state["structure_pending_extreme_price"] = None
-    state["structure_pending_confirm_i"] = -1
-    state["structure_pending_key"] = ""
+    if structure_break_new:
+        state["structure_break_key"] = swing_result.get("event_key")
+    state["structure_high_label"] = high_label if pivot_is_new else state.get("structure_high_label")
+    state["structure_low_label"] = low_label if pivot_is_new else state.get("structure_low_label")
     state["direction"] = direction
-    state["last_confirmed_key"] = confirm_key
+    if confirmed:
+        state["last_confirmed_key"] = confirm_key
 
     structure_state = f"{high_label or '-'} + {low_label or '-'}"
     structure_display = f"🔺 고점={high_label or '-'} | 🔻 저점={low_label or '-'}"
@@ -7285,13 +7462,26 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     pivot_label={"H":"고점","L":"저점"}.get(ptype,ptype)
 
     if pivot_is_new or structure_break_new or candidate_active:
-        reason=(
-            f"🔄 [MARKET STRUCTURE 1M] {structure_display} → {direction} | "
-            f"{pivot_label}={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
-            f"Trigger={structure_trigger} | "
-            f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
-            f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
-        )
+        if structure_break_new:
+            decision_time = str(swing_result.get("event_key") or swing_result.get("processed_key") or "")
+            reason=(
+                f"⚡ [MARKET STRUCTURE 1M 즉시전환] {prior_direction} → {direction} | "
+                f"완료봉={decision_time} | "
+                f"활성고점={float(swing_result.get('extreme_high') or 0.0):.4f} "
+                f"활성저점={float(swing_result.get('extreme_low') or 0.0):.4f} | "
+                f"반대 움직임 기준>{same_type_min_change_pct:.2f}% | "
+                f"Trigger={structure_trigger} | "
+                f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
+                f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
+            )
+        else:
+            reason=(
+                f"🔄 [MARKET STRUCTURE 1M] {structure_display} → {direction} | "
+                f"{pivot_label}={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
+                f"Trigger={structure_trigger} | "
+                f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
+                f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
+            )
         if pending_direction=="BULLISH" and pending_break_level is not None:
             reason += f" | 상승확정={float(pending_break_level):.2f} 종가돌파 대기"
         elif pending_direction=="BEARISH" and pending_break_level is not None:
@@ -7353,6 +7543,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
         "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_DIRECTION_DECISION_TIME":swing_result.get("event_key") or swing_result.get("processed_key"),
+        "MAJOR_SWING_ACTIVE_EXTREME_HIGH":swing_result.get("extreme_high"),
+        "MAJOR_SWING_ACTIVE_EXTREME_LOW":swing_result.get("extreme_low"),
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
         "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
