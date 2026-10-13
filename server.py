@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.12
+# Version: 10.13.13
+# 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.10% 미만이면 구조 방향 신호에서 제외
 # 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
 # 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
@@ -65,7 +66,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.12"
+VERSION = "10.13.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -412,6 +413,9 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.20,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
+    # 10.13.13: 같은 유형 고점끼리/저점끼리 비교하는 최소 변화율 0.10%. 국장·미장 공통 적용.
+    # 기존 서로 다른 유형 피벗 사이의 MIN_AMPLITUDE 설정과 별개.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.10,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 7,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 8,
     # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
@@ -7091,10 +7095,49 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     previous_high_price=float(highs[-2][3]) if len(highs)>=2 else None
     previous_low_price=float(lows[-2][3]) if len(lows)>=2 else None
 
+    # 10.13.13: 국장·미장 모두 같은 유형 피벗의 상대 변화율이 최소 0.10%여야
+    # HH/LH/HL/LL로 분류한다. 0.10% 미만의 작은 움직임은 구조 전환 근거로 사용하지 않는다.
+    # 기존 MIN_AMPLITUDE는 인접한 서로 다른 유형의 피벗 사이를 검사하며, 이 조건과 별개다.
+    same_type_min_change_pct = max(
+        0.0,
+        float(
+            LIVE_CONFIG.get(
+                "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT",
+                0.10,
+            ) or 0.20
+        ),
+    )
+    same_type_change_notes = []
+    high_change_pct = None
+    low_change_pct = None
+
     if len(highs)>=2:
-        high_label="HH" if latest_high_price>previous_high_price else "LH"
+        high_change_pct = (
+            abs(latest_high_price / previous_high_price - 1.0) * 100.0
+            if previous_high_price and previous_high_price > 0
+            else 0.0
+        )
+        if high_change_pct < same_type_min_change_pct:
+            high_label = None
+            same_type_change_notes.append(
+                f"고점 변화 {high_change_pct:.3f}% < 기준 {same_type_min_change_pct:.2f}%"
+            )
+        else:
+            high_label="HH" if latest_high_price>previous_high_price else "LH"
+
     if len(lows)>=2:
-        low_label="HL" if latest_low_price>previous_low_price else "LL"
+        low_change_pct = (
+            abs(latest_low_price / previous_low_price - 1.0) * 100.0
+            if previous_low_price and previous_low_price > 0
+            else 0.0
+        )
+        if low_change_pct < same_type_min_change_pct:
+            low_label = None
+            same_type_change_notes.append(
+                f"저점 변화 {low_change_pct:.3f}% < 기준 {same_type_min_change_pct:.2f}%"
+            )
+        else:
+            low_label="HL" if latest_low_price>previous_low_price else "LL"
 
     if pivot_is_new:
         state["structure_high_label"]=high_label
@@ -7481,6 +7524,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
         )
+
+    if pivot_is_new and same_type_change_notes:
+        reason += " | [SAME-TYPE MIN CHANGE] " + "; ".join(same_type_change_notes)
 
     LIVE_CONFIG.update({
         "TREND_DIRECTION":direction,
