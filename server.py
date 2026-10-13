@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.14
+# Version: 10.13.15
+# 10.13.15: KOR/USA 공통 빠른 스윙 전환으로 변경, 확정 피벗 변화가 0.10% 초과일 때만 방향 판단
 # 10.13.14: NY 시간이 표시되는 세션/워밍업/장마감 안내에 KST를 함께 표시
 # 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.10% 미만이면 구조 방향 신호에서 제외
 # 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
@@ -67,7 +68,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.14"
+VERSION = "10.13.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -412,13 +413,13 @@ LIVE_CONFIG = {
     # 10.09.11: 양 시장의 구조 판정은 1분 완료봉 기준. 3분봉 진입 확인 설정과 분리한다.
     "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS": 2,
     "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
-    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.20,
-    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
-    # 10.13.13: 같은 유형 고점끼리/저점끼리 비교하는 최소 변화율 0.10%. 국장·미장 공통 적용.
-    # 기존 서로 다른 유형 피벗 사이의 MIN_AMPLITUDE 설정과 별개.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.10,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.10,
+    # 10.13.15: 고점↔고점/저점↔저점 비교와 인접 스윙 변화 모두 0.10% 초과일 때 유효.
+    # 구조 판단 간격은 최소 1봉으로 줄여 반전 감지를 빠르게 한다.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.10,
-    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 7,
-    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 8,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 1,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 1,
     # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
     # 상승: HH + HL, 하락: LH + LL.
     # 반대 구조는 후보 → 기존 구조 레벨 종가 돌파/이탈로 확정한다.
@@ -6841,7 +6842,7 @@ def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp
         if last_idx is not None:
             if i - last_idx < gap:
                 continue
-            if abs(price / last_price - 1.0) * 100.0 < min_amp:
+            if abs(price / last_price - 1.0) * 100.0 <= min_amp:
                 continue
         chosen.append((i, ptype, price))
         last_idx = i
@@ -6864,19 +6865,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     완료된 1분 OHLC로 HH / HL / LH / LL 시장구조를 판정한다.
     신규 진입 확인층(BOS/EMA/RSI2)은 종전 3분 OHLC 기준을 유지한다.
 
-      - KOR 구조 1분봉 : L/R=2/1, 최소폭 0.20%, 최소간격 7봉
-      - USA 구조 1분봉 : L/R=2/1, 최소폭 0.20%, 최소간격 8봉
-      - pivot은 오른쪽 완료봉 1개로 확인하므로 구조 감지 지연을 줄인다
-
-    시장구조:
-      - HH + HL : 상승 추세 유지
-      - LH + LL : 하락 추세 유지
-      - USA DAY/REGULAR/AFTER: BULLISH 중 LH, BEARISH 중 HL 후보를 빠르게 반영
-      - USA PREMARKET 기본값: LH/HL 반대 후보만으로 즉시 전환하지 않고 구조 BREAK 종가 확인
-      - KOR: BULLISH 중 LH 발생 → 기존 HL 종가 이탈 후 BEARISH 확정
-      - KOR: BEARISH 중 HL 발생 → 기존 LH 종가 돌파 후 BULLISH 확정
-      - BULLISH 중 LL 확정 → BEARISH 즉시 확정
-      - BEARISH 중 HH 확정 → BULLISH 즉시 확정
+      - KOR/USA 구조 1분봉 : L/R=2/1, 스윙 변화율 0.10% 초과, 최소 간격 1봉
+      - pivot은 오른쪽 완료봉 1개로 확인한다
+      - 새 확정 고점 HH → BULLISH, LH → BEARISH
+      - 새 확정 저점 HL → BULLISH, LL → BEARISH
+      - 국장·미장·프리마켓 모두 동일한 방향 전환 원칙을 사용한다
+      - 다만 미완료봉은 방향 확정에 사용하지 않고, 신규 주문에는 기존 Entry Filter/시간/위험 게이트를 적용한다
 
     V 모양 자체를 별도 신호로 사용하지 않는다.
     실제 신규진입은 기존 KOR/USA Entry Filter로 최종 확인한다.
@@ -7131,15 +7125,15 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     highs=[x for x in confirmed if x[2]=="H"]
     lows=[x for x in confirmed if x[2]=="L"]
 
-    high_label=state.get("structure_high_label")
-    low_label=state.get("structure_low_label")
+    high_label=None
+    low_label=None
     latest_high_price=float(highs[-1][3]) if highs else None
     latest_low_price=float(lows[-1][3]) if lows else None
     previous_high_price=float(highs[-2][3]) if len(highs)>=2 else None
     previous_low_price=float(lows[-2][3]) if len(lows)>=2 else None
 
     # 10.13.13: 국장·미장 모두 같은 유형 피벗의 상대 변화율이 최소 0.10%여야
-    # HH/LH/HL/LL로 분류한다. 0.10% 미만의 작은 움직임은 구조 전환 근거로 사용하지 않는다.
+    # HH/LH/HL/LL로 분류한다. 0.10% 이하의 작은 움직임은 구조 전환 근거로 사용하지 않는다.
     # 기존 MIN_AMPLITUDE는 인접한 서로 다른 유형의 피벗 사이를 검사하며, 이 조건과 별개다.
     same_type_min_change_pct = max(
         0.0,
@@ -7160,7 +7154,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             if previous_high_price and previous_high_price > 0
             else 0.0
         )
-        if high_change_pct < same_type_min_change_pct:
+        if high_change_pct <= same_type_min_change_pct:
             high_label = None
             same_type_change_notes.append(
                 f"고점 변화 {high_change_pct:.3f}% < 기준 {same_type_min_change_pct:.2f}%"
@@ -7174,7 +7168,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             if previous_low_price and previous_low_price > 0
             else 0.0
         )
-        if low_change_pct < same_type_min_change_pct:
+        if low_change_pct <= same_type_min_change_pct:
             low_label = None
             same_type_change_notes.append(
                 f"저점 변화 {low_change_pct:.3f}% < 기준 {same_type_min_change_pct:.2f}%"
@@ -7186,302 +7180,82 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         state["structure_high_label"]=high_label
         state["structure_low_label"]=low_label
 
-    pending_direction=str(state.get("structure_pending_direction") or "").upper()
-    pending_break_level=state.get("structure_pending_break_level")
-    pending_extreme_price=state.get("structure_pending_extreme_price")
-    pending_confirm_i=int(state.get("structure_pending_confirm_i",-1) or -1)
-    pending_key=str(state.get("structure_pending_key") or "")
+    # 10.13.15: 공통 빠른 스윙 방향 판단.
+    # 이전 pending 후보/세션별 지연 규칙은 사용하지 않는다. 기존 상태가 남아 있어도 청소한다.
+    pending_direction = ""
+    pending_break_level = None
+    pending_extreme_price = None
+    pending_confirm_i = -1
+    pending_key = ""
+    state["structure_pending_direction"] = ""
+    state["structure_pending_break_level"] = None
+    state["structure_pending_extreme_price"] = None
+    state["structure_pending_confirm_i"] = -1
+    state["structure_pending_key"] = ""
 
-    # 10.04.05: USA 즉시 후보전환 모드에서는 이전 버전의 pending 후보를
-    # 이어서 처리하지 않는다. KOR 기존 pending 구조에는 영향을 주지 않는다.
-    if mode=="USA" and immediate_candidate_switch:
-        pending_direction=""
-        pending_break_level=None
-        pending_extreme_price=None
-        pending_confirm_i=-1
-        pending_key=""
-        state["structure_pending_direction"]=""
-        state["structure_pending_break_level"]=None
-        state["structure_pending_extreme_price"]=None
-        state["structure_pending_confirm_i"]=-1
-        state["structure_pending_key"]=""
+    structure_break = False
+    structure_break_new = False
+    structure_trigger = "NONE"
+    candidate_active = False
 
-    structure_break=False
-    structure_break_new=False
-    structure_trigger="NONE"
-    candidate_active=False
-
-    # 구조 후보/직접 전환은 새 pivot 확정 때만 생성한다.
+    # 새로 확정된 피벗의 같은 유형 비교 결과만 사용한다.
+    # 고점: HH면 BULLISH, LH면 BEARISH
+    # 저점: HL이면 BULLISH, LL이면 BEARISH
+    # 변화율이 0.10% 이하이면 label이 None이므로 기존 방향을 유지한다.
     if pivot_is_new:
-        if prior_direction=="BULLISH":
-            if ptype=="H" and high_label=="LH":
-                # 상승 추세 약화: Lower High.
-                if mode=="USA" and immediate_candidate_switch:
-                    # USA: 반대 후보 확정 즉시 BEARISH로 전환.
-                    pending_direction=""
-                    pending_break_level=None
-                    pending_extreme_price=None
-                    pending_confirm_i=-1
-                    pending_key=""
-                    structure_break=True
-                    structure_break_new=True
-                    structure_trigger="STRUCTURE_BEARISH_CANDIDATE_FLIP"
-                    prior_direction="BEARISH"
-                    state["structure_pending_direction"]=""
-                    state["structure_pending_break_level"]=None
-                    state["structure_pending_extreme_price"]=None
-                    state["structure_pending_confirm_i"]=-1
-                    state["structure_pending_key"]=""
-                    state["structure_break_key"]=confirm_key
-                else:
-                    # KOR: 기존처럼 이전 HL 종가 이탈을 기다린다.
-                    pending_direction="BEARISH"
-                    pending_break_level=latest_low_price
-                    pending_extreme_price=pivot_price
-                    pending_confirm_i=confirm_i
-                    pending_key=confirm_key
-                    candidate_active=True
-                    state["structure_pending_direction"]="BEARISH"
-                    state["structure_pending_break_level"]=latest_low_price
-                    state["structure_pending_extreme_price"]=pivot_price
-                    state["structure_pending_confirm_i"]=confirm_i
-                    state["structure_pending_key"]=confirm_key
-            elif ptype=="L" and low_label=="LL":
-                # 이전 HL 아래에 새 LL이 확정되면 하락 구조가 이미 성립.
-                pending_direction=""
-                pending_break_level=None
-                pending_extreme_price=None
-                pending_confirm_i=-1
-                pending_key=""
-                structure_break=True
-                structure_break_new=True
-                structure_trigger="STRUCTURE_BEARISH_BREAK"
-                state["structure_pending_direction"]=""
-                state["structure_pending_break_level"]=None
-                state["structure_pending_extreme_price"]=None
-                state["structure_pending_confirm_i"]=-1
-                state["structure_pending_key"]=""
-                prior_direction="BEARISH"
-        elif prior_direction=="BEARISH":
-            if ptype=="L" and low_label=="HL":
-                # 하락 추세 약화: Higher Low.
-                if mode=="USA" and immediate_candidate_switch:
-                    # USA: 반대 후보 확정 즉시 BULLISH로 전환.
-                    pending_direction=""
-                    pending_break_level=None
-                    pending_extreme_price=None
-                    pending_confirm_i=-1
-                    pending_key=""
-                    structure_break=True
-                    structure_break_new=True
-                    structure_trigger="STRUCTURE_BULLISH_CANDIDATE_FLIP"
-                    prior_direction="BULLISH"
-                    state["structure_pending_direction"]=""
-                    state["structure_pending_break_level"]=None
-                    state["structure_pending_extreme_price"]=None
-                    state["structure_pending_confirm_i"]=-1
-                    state["structure_pending_key"]=""
-                    state["structure_break_key"]=confirm_key
-                else:
-                    # KOR: 기존처럼 이전 LH 종가 돌파를 기다린다.
-                    pending_direction="BULLISH"
-                    pending_break_level=latest_high_price
-                    pending_extreme_price=pivot_price
-                    pending_confirm_i=confirm_i
-                    pending_key=confirm_key
-                    candidate_active=True
-                    state["structure_pending_direction"]="BULLISH"
-                    state["structure_pending_break_level"]=latest_high_price
-                    state["structure_pending_extreme_price"]=pivot_price
-                    state["structure_pending_confirm_i"]=confirm_i
-                    state["structure_pending_key"]=confirm_key
-            elif ptype=="H" and high_label=="HH":
-                # 이전 LH 위에 새 HH가 확정되면 상승 구조가 이미 성립.
-                pending_direction=""
-                pending_break_level=None
-                pending_extreme_price=None
-                pending_confirm_i=-1
-                pending_key=""
-                structure_break=True
-                structure_break_new=True
-                structure_trigger="STRUCTURE_BULLISH_BREAK"
-                state["structure_pending_direction"]=""
-                state["structure_pending_break_level"]=None
-                state["structure_pending_extreme_price"]=None
-                state["structure_pending_confirm_i"]=-1
-                state["structure_pending_key"]=""
-                prior_direction="BULLISH"
-        else:
-            # 초기 상태:
-            # 1) 기존 방식은 HH+HL / LH+LL 두 구조가 모두 완성될 때 방향 확정.
-            # 2) USA는 이 조건이 지나치게 늦어질 수 있으므로,
-            #    최근 확정 Major Swing 한 쌍(L→H / H→L)의 방향성과
-            #    현재 완료봉의 돌파/추세가 함께 확인되면 초기 방향을 먼저 잡는다.
-            #
-            #    이 보완은 "시동"에만 사용하며, 이후 방향 전환은
-            #    기존 HH/HL/LH/LL 구조 로직이 계속 담당한다.
-            if high_label=="HH" and low_label=="HL":
-                prior_direction="BULLISH"
-                structure_break=True
-                structure_break_new=True
-                structure_trigger="STRUCTURE_BULLISH_START"
-            elif high_label=="LH" and low_label=="LL":
-                prior_direction="BEARISH"
-                structure_break=True
-                structure_break_new=True
-                structure_trigger="STRUCTURE_BEARISH_START"
-            elif mode=="USA" and len(highs)>=1 and len(lows)>=1:
-                try:
-                    latest_close=float(frame["close"].iloc[-1])
-                    last_high_idx=int(highs[-1][1])
-                    last_low_idx=int(lows[-1][1])
-                    last_high_price=float(highs[-1][3])
-                    last_low_price=float(lows[-1][3])
+        target_direction = ""
+        if ptype == "H":
+            if high_label == "HH":
+                target_direction = "BULLISH"
+            elif high_label == "LH":
+                target_direction = "BEARISH"
+        elif ptype == "L":
+            if low_label == "HL":
+                target_direction = "BULLISH"
+            elif low_label == "LL":
+                target_direction = "BEARISH"
 
-                    # 최근 확정 pivot 순서가 L→H이고 현재가가 그 상승 swing의
-                    # 중간 이상 + EMA20 상승이면 초기 BULLISH 시동.
-                    if last_low_idx < last_high_idx:
-                        swing_pct=(last_high_price/last_low_price-1.0)*100.0
-                        ema20=frame["close"].ewm(span=20,adjust=False).mean()
-                        ema20_now=float(ema20.iloc[-1])
-                        ema20_prev=float(ema20.iloc[-4]) if len(ema20)>=4 else float(ema20.iloc[0])
-                        ema20_slope=ema20_now/ema20_prev-1.0 if ema20_prev>0 else 0.0
-                        swing_mid=last_low_price + (last_high_price-last_low_price)*0.50
-                        breakout_buffer=max(0.05, min(0.20, abs(swing_pct)*0.10))
-                        if (
-                            swing_pct >= float(min_amp)
-                            and latest_close >= swing_mid
-                            and latest_close >= last_high_price*(1.0 + breakout_buffer/100.0)
-                            and ema20_slope > 0
-                        ):
-                            prior_direction="BULLISH"
-                            structure_break=True
-                            structure_break_new=True
-                            structure_trigger="STRUCTURE_USA_STARTUP_BULLISH"
-
-                    # 최근 확정 pivot 순서가 H→L이고 현재가가 그 하락 swing의
-                    # 중간 이하 + EMA20 하락이면 초기 BEARISH 시동.
-                    elif last_high_idx < last_low_idx:
-                        swing_pct=(last_low_price/last_high_price-1.0)*100.0
-                        ema20=frame["close"].ewm(span=20,adjust=False).mean()
-                        ema20_now=float(ema20.iloc[-1])
-                        ema20_prev=float(ema20.iloc[-4]) if len(ema20)>=4 else float(ema20.iloc[0])
-                        ema20_slope=ema20_now/ema20_prev-1.0 if ema20_prev>0 else 0.0
-                        swing_mid=last_high_price + (last_low_price-last_high_price)*0.50
-                        breakout_buffer=max(0.05, min(0.20, abs(swing_pct)*0.10))
-                        if (
-                            abs(swing_pct) >= float(min_amp)
-                            and latest_close <= swing_mid
-                            and latest_close <= last_low_price*(1.0 - breakout_buffer/100.0)
-                            and ema20_slope < 0
-                        ):
-                            prior_direction="BEARISH"
-                            structure_break=True
-                            structure_break_new=True
-                            structure_trigger="STRUCTURE_USA_STARTUP_BEARISH"
-                except Exception:
-                    pass
-
-    # ----------------------------------------------------------
-    # 후보 상태는 완료 1분봉 종가로 확정/무효화.
-    # ----------------------------------------------------------
-    try:
-        latest_i=len(frame)-1
-        latest_close=float(frame["close"].iloc[-1])
-        latest_high=float(frame["high"].iloc[-1])
-        latest_low=float(frame["low"].iloc[-1])
-
-        if pending_direction=="BULLISH" and pending_break_level is not None and pending_extreme_price is not None:
-            if latest_i>pending_confirm_i and latest_close>float(pending_break_level):
-                structure_break=True
-                structure_break_new=(state.get("structure_break_key") != pending_key)
-                structure_trigger="STRUCTURE_BULLISH_BREAK"
-                prior_direction="BULLISH"
-                pending_direction=""
-                pending_break_level=None
-                pending_extreme_price=None
-                pending_confirm_i=-1
-                pending_key=""
-            elif latest_i>pending_confirm_i and latest_low<float(pending_extreme_price):
-                # Higher Low가 다시 깨지면 상승 후보 무효화.
-                pending_direction=""
-                pending_break_level=None
-                pending_extreme_price=None
-                pending_confirm_i=-1
-                pending_key=""
-                structure_trigger="STRUCTURE_BULLISH_CANDIDATE_INVALIDATED"
-
-        elif pending_direction=="BEARISH" and pending_break_level is not None and pending_extreme_price is not None:
-            if latest_i>pending_confirm_i and latest_close<float(pending_break_level):
-                structure_break=True
-                structure_break_new=(state.get("structure_break_key") != pending_key)
-                structure_trigger="STRUCTURE_BEARISH_BREAK"
-                prior_direction="BEARISH"
-                pending_direction=""
-                pending_break_level=None
-                pending_extreme_price=None
-                pending_confirm_i=-1
-                pending_key=""
-            elif latest_i>pending_confirm_i and latest_high>float(pending_extreme_price):
-                # Lower High가 다시 깨지면 하락 후보 무효화.
-                pending_direction=""
-                pending_break_level=None
-                pending_extreme_price=None
-                pending_confirm_i=-1
-                pending_key=""
-                structure_trigger="STRUCTURE_BEARISH_CANDIDATE_INVALIDATED"
-    except Exception:
-        pass
+        if target_direction:
+            if target_direction != prior_direction:
+                structure_break = True
+                structure_break_new = True
+                structure_trigger = (
+                    "STRUCTURE_BULLISH_BREAK"
+                    if target_direction == "BULLISH"
+                    else "STRUCTURE_BEARISH_BREAK"
+                )
+                prior_direction = target_direction
+                state["structure_break_key"] = confirm_key
+            else:
+                structure_trigger = (
+                    "STRUCTURE_BULLISH_CONTINUE"
+                    if target_direction == "BULLISH"
+                    else "STRUCTURE_BEARISH_CONTINUE"
+                )
+        elif same_type_change_notes:
+            structure_trigger = "STRUCTURE_WAIT_MIN_CHANGE"
 
     if structure_break:
-        if structure_trigger.startswith("STRUCTURE_BULLISH"):
-            direction="BULLISH"
-        elif structure_trigger.startswith("STRUCTURE_BEARISH"):
-            direction="BEARISH"
-        else:
-            direction=prior_direction
-        if structure_break_new and pending_key:
-            state["structure_break_key"]=pending_key
-    elif prior_direction in ("BULLISH","BEARISH"):
-        direction=prior_direction
+        direction = prior_direction
+    elif prior_direction in ("BULLISH", "BEARISH"):
+        direction = prior_direction
     else:
-        direction="NEUTRAL"
+        direction = "NEUTRAL"
 
-    # 후보가 살아 있으면 현재 추세는 유지하되 신규진입만 보류.
-    if pending_direction in ("BULLISH","BEARISH"):
-        candidate_active=True
+    state["structure_pending_direction"] = ""
+    state["structure_pending_break_level"] = None
+    state["structure_pending_extreme_price"] = None
+    state["structure_pending_confirm_i"] = -1
+    state["structure_pending_key"] = ""
+    state["direction"] = direction
+    state["last_confirmed_key"] = confirm_key
 
-    state["structure_pending_direction"]=pending_direction
-    state["structure_pending_break_level"]=pending_break_level
-    state["structure_pending_extreme_price"]=pending_extreme_price
-    state["structure_pending_confirm_i"]=pending_confirm_i
-    state["structure_pending_key"]=pending_key
-    state["direction"]=direction
-    state["last_confirmed_key"]=confirm_key
+    structure_state = f"{high_label or '-'} + {low_label or '-'}"
+    structure_display = f"🔺 고점={high_label or '-'} | 🔻 저점={low_label or '-'}"
 
-    structure_state=f"{high_label or '-'} + {low_label or '-'}"
-    if pending_direction=="BULLISH":
-        structure_state += " | BULLISH_CANDIDATE"
-    elif pending_direction=="BEARISH":
-        structure_state += " | BEARISH_CANDIDATE"
-
-    # 10.06.12: 로그 전용 표시. 내부 상태값(structure_state)은 기존 형식을 유지한다.
-    structure_display=f"🔺 고점={high_label or '-'} | 🔻 저점={low_label or '-'}"
-    if pending_direction=="BULLISH":
-        structure_display += " | 🟢 상승후보"
-    elif pending_direction=="BEARISH":
-        structure_display += " | 🔴 하락후보"
-
-    # 신규 pivot인데 별도 구조전환이 없으면 pivot 자체를 유지 신호로 기록.
-    if pivot_is_new and structure_trigger=="NONE":
-        if high_label=="HH" and low_label=="HL":
-            structure_trigger="STRUCTURE_BULLISH_CONTINUE"
-        elif high_label=="LH" and low_label=="LL":
-            structure_trigger="STRUCTURE_BEARISH_CONTINUE"
-        elif high_label=="LH":
-            structure_trigger="STRUCTURE_BEARISH_CANDIDATE"
-        elif low_label=="HL":
-            structure_trigger="STRUCTURE_BULLISH_CANDIDATE"
+    pivot_time = frame.index[pivot_i].strftime("%H:%M")
+    confirm_time = frame.index[confirm_i].strftime("%H:%M")
+    pivot_label = {"H": "고점", "L": "저점"}.get(ptype, ptype)
 
     # 진입 확인 필터는 기존 3분봉 frame/pivot을 사용해 구조 타임프레임 변경과 분리한다.
     if mode == "USA":
@@ -7592,6 +7366,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS":left,
         "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
         "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
@@ -7648,6 +7423,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS":left,
         "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
         "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
