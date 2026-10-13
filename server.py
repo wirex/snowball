@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.09
+# Version: 10.13.10
+# 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
 # 10.13.09: KOR/USA Entry Filter WAIT를 신규진입 차단에 공통 적용하되 반대 포지션 청산은 허용
 # 10.13.08: 개장 워밍업 첫 [매매 타이밍] 이후 같은 날 [SERVER START STATUS] 중복 알림 차단
 # 10.13.07: TRADING 시트 새 로그 행에 직전 행 메시지를 복사하지 않아 서로 다른 방향/시각의 이벤트가 한 행에 섞이는 문제 수정
@@ -62,7 +63,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.09"
+VERSION = "10.13.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8320,15 +8321,24 @@ def execute_decision(
                 "MARKET_DATA",
                 "ORDER_LOCK_AVAILABLE",
             }
-            # 매수 사전검사 실패로 반대 포지션 청산까지 막지 않는다.
-            # /exit(BUY_DISABLED), 일일 횟수, 쿨다운은 신규진입만 보류한다.
-            if hard_blocks or not entry_allowed:
+            # 전역 안전 차단은 기존과 같이 주문 실행을 중단한다.
+            # 그 외 PRE-FLIGHT 차단은 신규 BUY만 제한한다. 특히 Entry Filter WAIT로
+            # entry_allowed=False인 경우, 여기서 조기 반환하면 반대 포지션 청산까지
+            # 건너뛸 수 있으므로 보유 포지션 관리 경로를 계속 진행한다.
+            if hard_blocks:
                 return False
-            entry_allowed = False
-            log_to_file(
-                "🟡 [DECISION] PRE-FLIGHT 차단 → 신규진입만 보류, "
-                "반대 포지션 청산은 계속"
-            )
+
+            if entry_allowed:
+                entry_allowed = False
+                log_to_file(
+                    "🟡 [DECISION] PRE-FLIGHT 차단 → 신규진입만 보류, "
+                    "반대 포지션 청산은 계속"
+                )
+            else:
+                log_to_file(
+                    "🟡 [DECISION] PRE-FLIGHT 신규진입 차단 확인 "
+                    "| 신규 BUY 대기 상태 유지 / 기존 포지션 청산 경로 계속"
+                )
 
     if is_session_open_quiet(mode) and not ignore_open_quiet:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
