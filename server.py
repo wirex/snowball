@@ -420,9 +420,9 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.10,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 1,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 1,
-    # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
-    # 상승: HH + HL, 하락: LH + LL.
-    # 반대 구조는 후보 → 기존 구조 레벨 종가 돌파/이탈로 확정한다.
+    # 10.13.15: V 모양이나 여러 봉우리를 추가로 기다리는 방식 대신, 새 확정 스윙을 빠르게 반영한다.
+    # 고점 HH/LH와 저점 HL/LL을 각각 직전 같은 유형 스윙과 비교해 공통 방향을 결정한다.
+    # 비교 변화율이 0.10% 이하이면 방향 근거로 인정하지 않는다.
     "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
     # 10.13.15: KOR/USA/프리마켓 모두 같은 확정 스윙 방향 규칙을 사용한다.
     # 별도의 시장/세션별 후보전환 지연 설정은 사용하지 않는다.
