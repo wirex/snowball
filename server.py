@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.12
+# Version: 10.14.13
+# 10.14.13: 파일 전용 [SESSION] 재시작/장외 상태 안내도 Google Sheets에 기록
 # 10.14.12: Google Sheets TRADING 탭에 [MODE]/[BOOT]/[SYSTEM]/[SESSION] 상태 로그도 기록
 # 10.14.11: KOR 구조엔진 교체 시 기존 방향/마지막 완료봉 키를 승계해 전환 하드게이트 고착 방지
 # 10.14.10: KOR도 HH/LH 스윙 구조 전환 적용, 미세 스위칭 억제; 기존 3분 진입 필터 유지
@@ -84,7 +85,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.12"
+VERSION = "10.14.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3051,10 +3052,12 @@ def maybe_rollover_engine_session(mode: str):
     # 같은 시장/같은 거래일이면 현재 메모리 세션만 연결한다.
     if saved_date == today or saved_sess == key:
         LIVE_CONFIG["_ENGINE_SESSION"] = key
-        log_to_file(
+        _session_resume_msg = (
             f"ℹ️ [SESSION] {mode} 장중 재시작 — "
             f"해당 시장 신호 유지 예정 ({key})"
         )
+        log_to_file(_session_resume_msg)
+        log_to_sheet_col(COL_SUMM, _session_resume_msg)
         return
 
     # 다른 시장 상태는 건드리지 않고, 현재 시장만 새 세션으로 초기화한다.
@@ -12828,7 +12831,9 @@ def update_hybrid_market_mode():
                         log_to_all(COL_SUMM, msg)
                         send_telegram_message(msg)
                     else:
-                        log_to_file("ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략")
+                        _session_skip_msg = "ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략"
+                        log_to_file(_session_skip_msg)
+                        log_to_sheet_col(COL_SUMM, _session_skip_msg)
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
                     LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
@@ -12899,7 +12904,9 @@ def update_hybrid_market_mode():
                             log_to_all(COL_SUMM, msg)
                             send_telegram_message(msg)
                         else:
-                            log_to_file("ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략")
+                            _session_skip_msg = "ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략"
+                            log_to_file(_session_skip_msg)
+                            log_to_sheet_col(COL_SUMM, _session_skip_msg)
                     else:
                         _session_range = _usa_session_time_range_label(usa_session)
                         msg = (
