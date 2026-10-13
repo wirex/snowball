@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.10
+# Version: 10.14.11
+# 10.14.11: KOR 구조엔진 교체 시 기존 방향/마지막 완료봉 키를 승계해 전환 하드게이트 고착 방지
 # 10.14.10: KOR도 HH/LH 스윙 구조 전환 적용, 미세 스위칭 억제; 기존 3분 진입 필터 유지
 # 10.14.09: X 지점 추가 요청 취소 — 10.14.07 USA 스윙 구조 판정 유지
 # 10.14.08: USA 구조 판정은 필터에서 탈락한 연속 고점도 별도 추적해 X 위치의 LH 스윙을 포착
@@ -82,7 +83,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.10"
+VERSION = "10.14.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7436,12 +7437,19 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     _expected_structure_algorithm = (
         "USA_HH_LH_SWING_V1" if mode == "USA" else "KOR_HH_LH_SWING_V1"
     )
-    if (
-        state.get("structure_timeframe") != "1m"
-        or state.get("structure_algorithm") != _expected_structure_algorithm
-    ):
+    _existing_structure_algorithm = str(state.get("structure_algorithm") or "")
+    if state.get("structure_timeframe") != "1m":
         state.clear()
         state.update(dict(default_state))
+    elif _existing_structure_algorithm != _expected_structure_algorithm:
+        if mode == "KOR" and _existing_structure_algorithm == "KOR_LEGACY_FAST_SWING_V1":
+            # KOR 엔진을 바꾸더라도 직전 확정 방향과 마지막 처리봉 키는 승계한다.
+            # 초기화하면 현재 구조 방향이 하드게이트에 막힌 채 다음 전환까지 고착될 수 있다.
+            state["structure_algorithm"] = _expected_structure_algorithm
+            state.setdefault("swing_last_bearish_pivot_key", "")
+        else:
+            state.clear()
+            state.update(dict(default_state))
     state["structure_timeframe"] = "1m"
     state["structure_algorithm"] = _expected_structure_algorithm
     for k, v in default_state.items():
