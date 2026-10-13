@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.07
+# Version: 10.13.08
+# 10.13.08: 개장 워밍업 첫 [매매 타이밍] 이후 같은 날 [SERVER START STATUS] 중복 알림 차단
 # 10.13.07: TRADING 시트 새 로그 행에 직전 행 메시지를 복사하지 않아 서로 다른 방향/시각의 이벤트가 한 행에 섞이는 문제 수정
 # 10.13.06: KOR 정규장 09:00~09:09도 USA와 동일하게 10분 계산 전용, Telegram/AI 재분석/주문 억제 후 첫 방향 1회 알림
 # 10.13.05: 개장 워밍업 10분 중 수동/자동 주문 경로도 차단해 무음 구간의 주문 실행 방지
@@ -60,7 +61,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.07"
+VERSION = "10.13.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -17697,21 +17698,20 @@ def data_thread():
             if (
                 not usa_open_warmup_active
                 and not kor_open_warmup_active
+                # 개장 워밍업을 진행한 날에는 첫 [매매 타이밍]이 현재 방향 안내 역할을 한다.
+                # RELEASED_KEY가 설정된 뒤에도 SERVER START STATUS를 허용하면
+                # 다음 루프에서 동일 방향이 중복 전송되므로, 해당 날짜 전체에서 별도 상태 알림을 억제한다.
                 and not (
                     mode == "USA"
                     and _usa_open_warmup_date_key
                     and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_SESSION_KEY") or "").strip()
                         == _usa_open_warmup_date_key
-                    and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_RELEASED_KEY") or "").strip()
-                        != _usa_open_warmup_date_key
                 )
                 and not (
                     mode == "KOR"
                     and _kor_open_warmup_date_key
                     and str(LIVE_CONFIG.get("_KOR_OPEN_WARMUP_SESSION_KEY") or "").strip()
                         == _kor_open_warmup_date_key
-                    and str(LIVE_CONFIG.get("_KOR_OPEN_WARMUP_RELEASED_KEY") or "").strip()
-                        != _kor_open_warmup_date_key
                 )
                 and not startup_status_sent_this_cycle
                 and startup_signal_sent_sessions.get(startup_session_key) != True
