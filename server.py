@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.13.13
-# 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.20% 미만이면 구조 방향 신호에서 제외
+# 10.13.13: 국장·미장 모두 같은 유형 고점/저점 변화율이 0.10% 미만이면 구조 방향 신호에서 제외
 # 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
 # 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
@@ -413,9 +413,9 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.20,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
-    # 10.13.13: 같은 유형 고점끼리/저점끼리 비교하는 최소 변화율. 국장·미장 공통 적용.
+    # 10.13.13: 같은 유형 고점끼리/저점끼리 비교하는 최소 변화율 0.10%. 국장·미장 공통 적용.
     # 기존 서로 다른 유형 피벗 사이의 MIN_AMPLITUDE 설정과 별개.
-    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.20,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.10,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 7,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 8,
     # 10.04.04: V 모양을 별도 신호로 사용하지 않고 HH/HL/LH/LL 시장구조로 방향을 판정한다.
@@ -7095,15 +7095,15 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     previous_high_price=float(highs[-2][3]) if len(highs)>=2 else None
     previous_low_price=float(lows[-2][3]) if len(lows)>=2 else None
 
-    # 10.13.13: 국장·미장 모두 같은 유형 피벗의 상대 변화율이 최소 0.20%여야
-    # HH/LH/HL/LL로 분류한다. 0.20% 미만의 작은 움직임은 구조 전환 근거로 사용하지 않는다.
+    # 10.13.13: 국장·미장 모두 같은 유형 피벗의 상대 변화율이 최소 0.10%여야
+    # HH/LH/HL/LL로 분류한다. 0.10% 미만의 작은 움직임은 구조 전환 근거로 사용하지 않는다.
     # 기존 MIN_AMPLITUDE는 인접한 서로 다른 유형의 피벗 사이를 검사하며, 이 조건과 별개다.
     same_type_min_change_pct = max(
         0.0,
         float(
             LIVE_CONFIG.get(
                 "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT",
-                0.20,
+                0.10,
             ) or 0.20
         ),
     )
