@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.13
+# Version: 10.14.14
+# 10.14.14: 동일한 [MODE] 유지 로그를 Google Sheets에서 제외하고 실제 전환만 기록
 # 10.14.13: 파일 전용 [SESSION] 재시작/장외 상태 안내도 Google Sheets에 기록
 # 10.14.12: Google Sheets TRADING 탭에 [MODE]/[BOOT]/[SYSTEM]/[SESSION] 상태 로그도 기록
 # 10.14.11: KOR 구조엔진 교체 시 기존 방향/마지막 완료봉 키를 승계해 전환 하드게이트 고착 방지
@@ -85,7 +86,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.13"
+VERSION = "10.14.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12727,7 +12728,7 @@ def log_mode_keepalive(mode, raw_mode=None):
     else:
         msg = f"ℹ️ [MODE] 유지: {display_mode} (MarketType={display_mode})"
     log_to_file(msg)
-    log_to_sheet_col(COL_SUMM, msg)
+    # 10.14.14: 같은 모드 유지(keepalive)는 파일 로그에만 남기고 Google Sheets에는 기록하지 않는다.
 
 
 def log_event_keepalive(key, msg, interval_sec=EVENT_KEEPALIVE_LOG_INTERVAL_SEC):
