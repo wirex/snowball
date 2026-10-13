@@ -3,6 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 10.13.12
 # 10.13.12: 방향성 텔레그램을 [매매]로 통일하고 PREMARKET/BASELINE/START STATUS 중복 알림 제거
+# 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
 # 10.13.09: KOR/USA Entry Filter WAIT를 신규진입 차단에 공통 적용하되 반대 포지션 청산은 허용
 # 10.13.08: 개장 워밍업 첫 [매매 타이밍] 이후 같은 날 [SERVER START STATUS] 중복 알림 차단
