@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.04
+# Version: 10.14.05
+# 10.14.05: 동일 방향 [매매] 중복 알림 차단, 실제 방향 변경은 10분 쿨다운 없이 즉시 알림
 # 10.14.04: 자동 AI API 호출/장전 분석/불일치 재분석/장마감 복기 중단, /ai 수동 요청만 허용
 # 10.14.03: 가드 중 방향 전환 신호는 계속 알리고, 판정 대기 사유가 있을 때 실행 경로만 차단
 # 10.14.02: TRADING 시트 신호행을 표준 📌 [매매] 메시지로만 한정해 설명 로그의 오기록 방지
@@ -76,7 +77,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.04"
+VERSION = "10.14.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -17977,41 +17978,49 @@ def data_thread():
                 and (real_flip or usa_open_warmup_release)
             )
 
-            # 10.08.08: [매매 타이밍]은 실제 방향 전환마다 허용한다.
-            # 일일 횟수 제한은 제거하고, 동일 방향 중복과 10분 이내 재전환만 차단한다.
-            timing_alert_key = f"{mode}:{_session_date(mode)}"
+            # 10.14.05: 마지막 알림 방향은 시장별로 보관하며 날짜/세션이 바뀌어도 유지한다.
+            # 레거시 MODE:DATE 키는 이전 버전에서 저장한 값 복구에만 사용한다.
+            # 방향이 바뀌지 않았다면 재알림하지 않는다. 실제 반전은 10분 쿨다운으로 막지 않는다.
             timing_alert_map = LIVE_CONFIG.setdefault(
                 "_LAST_TIMING_ALERT_DIRECTION", {}
             )
+            timing_alert_key = mode
             timing_now = time.time()
-            timing_last_ts = float(
-                LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
-            )
+            last_notified_direction = str(
+                timing_alert_map.get(timing_alert_key) or ""
+            ).upper().strip()
+
+            if last_notified_direction not in ("BULLISH", "BEARISH"):
+                # 구버전 저장 데이터와의 호환: 이 시장의 가장 최근 레거시 방향을 찾는다.
+                legacy_keys = [
+                    key for key in timing_alert_map
+                    if str(key).upper().startswith(f"{mode}:")
+                ]
+                for legacy_key in reversed(legacy_keys):
+                    legacy_direction = str(
+                        timing_alert_map.get(legacy_key) or ""
+                    ).upper().strip()
+                    if legacy_direction in ("BULLISH", "BEARISH"):
+                        last_notified_direction = legacy_direction
+                        break
 
             timing_same_direction = (
-                timing_alert_map.get(timing_alert_key) == new_signal
+                last_notified_direction == str(new_signal or "").upper().strip()
             )
-            timing_cooldown = (
-                timing_last_ts > 0
-                and (timing_now - timing_last_ts) < 600.0
-            )
-
-            # 10.14.01: KOR/USA, 정규장/장외, 개장/마감 가드 구분 없이
-            # 새 방향 전환은 신호로 알린다. 실제 주문 가능 여부와 무관하다.
             _unsent_warmup_release = (
                 (kor_open_warmup_release or usa_open_warmup_release)
-                and timing_alert_map.get(timing_alert_key) != new_signal
-            )
-            timing_alert_allowed = (
-                (real_flip and not timing_cooldown)
-                or bool(_unsent_warmup_release)
+                and new_signal in ("BULLISH", "BEARISH")
+                and not timing_same_direction
             )
 
-            if mode != "USA" and real_flip and timing_cooldown:
-                log_to_file(
-                    f"ℹ️ [TIMING COOLDOWN] {mode} 최근 Telegram 후 10분 이내 재전환 차단 | "
-                    f"direction={new_signal} | elapsed={max(0.0, timing_now - timing_last_ts):.0f}s"
-                )
+            # 신호 알림은 실제 방향이 달라졌을 때만 허용한다.
+            # 워밍업/장외/매매 가드 여부는 알림을 차단하지 않으며,
+            # 해당 조건은 execute_time_allowed에서 실제 주문에만 적용한다.
+            timing_alert_allowed = (
+                new_signal in ("BULLISH", "BEARISH")
+                and not timing_same_direction
+                and (real_flip or bool(_unsent_warmup_release))
+            )
 
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
             # 확정된 신규 방향은 정규장 신호와 동일한 단일 [매매] 메시지로만 알린다.
@@ -18298,6 +18307,7 @@ def data_thread():
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
+                    # 다음 루프/세션 전환/서버 재시작 후에도 같은 방향을 재알림하지 않도록 저장한다.
                     if usa_open_warmup_release and _usa_open_warmup_date_key:
                         LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _usa_open_warmup_date_key
                         LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = ""
