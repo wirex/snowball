@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.07
+# Version: 10.14.08
+# 10.14.08: USA 구조 판정은 필터에서 탈락한 연속 고점도 별도 추적해 X 위치의 LH 스윙을 포착
 # 10.14.07: USA 상승 전환은 직전 유효 봉우리 돌파로 제한하고 날짜 전환 시 구조 상태 초기화 보완
 # 10.14.06: USA는 완료 1분봉 스윙 고점 구조로 전환 판단 — HH 돌파 / LH 형성 후 하락 확인, 미세 스위칭 억제
 # 10.14.05: 동일 방향 [매매] 중복 알림 차단, 실제 방향 변경은 10분 쿨다운 없이 즉시 알림
@@ -79,7 +80,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.07"
+VERSION = "10.14.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6788,7 +6789,7 @@ def _major_swing_entry_filter(frame: pd.DataFrame, chosen, pivot_i: int, ptype: 
         }
 
 
-def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp: float, gap: int):
+def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp: float, gap: int, allow_same_type: bool = False):
     """확정 OHLC에서 pivot 후보/필터링 pivot/완료 pivot을 계산한다."""
     candidates = []
     n = len(frame)
@@ -6816,7 +6817,7 @@ def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp
     last_type = None
     last_price = None
     for i, ptype, price in candidates:
-        if ptype == last_type:
+        if ptype == last_type and not allow_same_type:
             continue
         if last_idx is not None:
             if i - last_idx < gap:
@@ -7522,6 +7523,15 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     candidates, chosen, confirmed = _find_major_swing_pivots(
         frame, left, right, min_amp, gap
     )
+    # USA 방향판정용으로는 연속 고점 후보도 보존한다.
+    # 기존 alternating pivot은 진입필터/표시용으로 유지하되, 별도 구조 이력은 X 위치처럼
+    # 중간 저점이 작거나 걸러져도 Lower High(HH/LH)를 비교할 수 있게 한다.
+    if mode == "USA":
+        _structure_candidates, _structure_chosen, confirmed_for_direction = _find_major_swing_pivots(
+            frame, left, right, min_amp, gap, allow_same_type=True
+        )
+    else:
+        confirmed_for_direction = confirmed
     if confirmed:
         confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
         confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
@@ -7613,7 +7623,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             frame,
             state,
             same_type_min_change_pct,
-            confirmed_pivots=confirmed,
+            confirmed_pivots=confirmed_for_direction,
         )
     else:
         swing_result = _update_major_swing_direction_from_completed_1m_legacy(
