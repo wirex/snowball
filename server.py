@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.14
+# Version: 10.14.15
+# 10.14.15: 미국 정규장 시작 10분 전 Vertex AI를 거래일당 1회 자동 호출
 # 10.14.14: 동일한 [MODE] 유지 로그를 Google Sheets에서 제외하고 실제 전환만 기록
 # 10.14.13: 파일 전용 [SESSION] 재시작/장외 상태 안내도 Google Sheets에 기록
 # 10.14.12: Google Sheets TRADING 탭에 [MODE]/[BOOT]/[SYSTEM]/[SESSION] 상태 로그도 기록
@@ -12,6 +13,7 @@ server.py - KOR / USA Unified Trading System
 # 10.14.07: USA 상승 전환은 직전 유효 봉우리 돌파로 제한하고 날짜 전환 시 구조 상태 초기화 보완
 # 10.14.06: USA는 완료 1분봉 스윙 고점 구조로 전환 판단 — HH 돌파 / LH 형성 후 하락 확인, 미세 스위칭 억제
 # 10.14.05: 동일 방향 [매매] 중복 알림 차단, 실제 방향 변경은 10분 쿨다운 없이 즉시 알림
+# 10.14.15: 일반 AI 자동 호출은 계속 차단하되, USA 정규장 시작 전 Vertex는 거래일당 1회 예외 허용
 # 10.14.04: 자동 AI API 호출/장전 분석/불일치 재분석/장마감 복기 중단, /ai 수동 요청만 허용
 # 10.14.03: 가드 중 방향 전환 신호는 계속 알리고, 판정 대기 사유가 있을 때 실행 경로만 차단
 # 10.14.02: TRADING 시트 신호행을 표준 📌 [매매] 메시지로만 한정해 설명 로그의 오기록 방지
@@ -86,7 +88,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.14"
+VERSION = "10.14.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1090,7 +1092,7 @@ except Exception:
 _VERTEX_AI_AVAILABLE = None
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
-# 10.14.04: AI는 자동 호출/매매 판단에 사용하지 않고 사용자가 /ai로 직접 요청할 때만 허용한다.
+# 기본적으로 AI는 수동 /ai 전용. 10.14.15에서 USA 정규장 시작 전 Vertex 1회만 별도 허용한다.
 AI_MANUAL_ONLY = True
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
 GEMINI_API_KEY2 = str(CONFIG.get("GEMINI_API_KEY2") or "").strip()
@@ -12382,6 +12384,48 @@ def format_premarket_history(market):
     return "\n".join(lines)
 
 
+def _claim_usa_preopen_vertex_once(session_date):
+    """NY 거래일 기준 USA 정규장 전 Vertex 호출을 하루 1회만 허용한다."""
+    session_date = str(session_date or "").strip()
+    if not session_date:
+        return False
+
+    state_path = f"{STATE_PATH}.usa_preopen_vertex.json"
+    with STATE_SAVE_LOCK:
+        # 같은 프로세스 내 재진입/반복 호출 차단
+        if str(LIVE_CONFIG.get("_USA_PREOPEN_VERTEX_ATTEMPT_DATE") or "") == session_date:
+            return False
+
+        try:
+            state = {}
+            if os.path.exists(state_path):
+                with open(state_path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        state = loaded
+            if str(state.get("attempt_date") or "") == session_date:
+                LIVE_CONFIG["_USA_PREOPEN_VERTEX_ATTEMPT_DATE"] = session_date
+                return False
+
+            # API 호출보다 먼저 기록해 서버 재시작/스케줄 재진입 시 중복 호출을 막는다.
+            state["attempt_date"] = session_date
+            state["attempt_ts"] = time.time()
+            tmp_path = state_path + ".tmp"
+            os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(state, f, ensure_ascii=False, indent=2)
+            os.replace(tmp_path, state_path)
+        except Exception as e:
+            # 파일 기록 실패 시에도 현재 프로세스에서는 중복 호출하지 않는다.
+            log_to_file(
+                f"⚠️ [USA PREOPEN VERTEX] 1회 호출 마커 저장 실패: "
+                f"{type(e).__name__}: {e}"
+            )
+
+        LIVE_CONFIG["_USA_PREOPEN_VERTEX_ATTEMPT_DATE"] = session_date
+        return True
+
+
 def check_pre_market_time():
     """KOR/USA 장전 데이터 관찰 및 리포트 스케줄.
 
@@ -12520,12 +12564,38 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             collect_premarket_snapshot("USA")
 
-    if (not AI_MANUAL_ONLY) and usa_trade_day and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
+    # 10.14.15: USA 정규장 시작 전(뉴욕 09:20~09:29) Vertex 분석을 거래일당 1회만 실행.
+    # 다른 자동 AI 기능은 계속 비활성화하며, 분석 결과는 자동매매 판단/주문에 사용하지 않는다.
+    usa_preopen_session_date = now_ny.strftime("%Y-%m-%d")
+    if (
+        usa_trade_day
+        and "0920" <= ny_time < "0930"
+        and _claim_usa_preopen_vertex_once(usa_preopen_session_date)
+    ):
+        USA_OPEN_NOTIFY_DONE = True
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_preopen_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        send_telegram_message("📡 [USA 장전 최종] /ai와 동일한 실시간 AI 분석을 실행합니다.")
-        ai_ok = run_manual_ai_brain("USA")
+
+        log_to_file(
+            f"🧠 [USA PREOPEN VERTEX] 정규장 시작 전 1회 분석 시작 | "
+            f"NY={ny_time} | date={usa_preopen_session_date}"
+        )
+        previous_ai_output_allowed = bool(
+            LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)
+        )
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            ai_ok = run_manual_ai_brain("USA")
+        except Exception as e:
+            ai_ok = False
+            log_to_file(
+                f"⚠️ [USA PREOPEN VERTEX] 호출 예외: "
+                f"{type(e).__name__}: {e}"
+            )
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_ai_output_allowed
+
         if ai_ok:
             LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = str(
                 LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or ""
@@ -12539,17 +12609,19 @@ def check_pre_market_time():
             LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(
                 LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()
             )
-            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
+            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = usa_preopen_session_date
             log_to_file(
-                f"🧠 [USA AI SESSION] 장전 AI 저장 | "
+                f"🧠 [USA AI SESSION] 장전 Vertex 분석 결과 저장 | "
                 f"direction={LIVE_CONFIG['USA_PREMARKET_AI_DIRECTION']} | "
                 f"confidence={LIVE_CONFIG['USA_PREMARKET_AI_CONFIDENCE']:.3f} | "
                 f"date={LIVE_CONFIG['USA_PREMARKET_AI_SESSION_DATE']}"
             )
             save_engine_state()
         else:
-            log_to_file("⚠️ [USA AI SESSION] 장전 AI 결과 저장 실패 → 이번 거래일은 Quant 단독 사용")
-        USA_OPEN_NOTIFY_DONE = True
+            log_to_file(
+                "⚠️ [USA PREOPEN VERTEX] 오늘 예정된 1회 호출이 성공하지 않았습니다. "
+                "중복 호출 방지를 위해 자동 재시도하지 않습니다."
+            )
 
 
 def check_market_time():
