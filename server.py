@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.03
+# Version: 10.14.04
+# 10.14.04: 자동 AI API 호출/장전 분석/불일치 재분석/장마감 복기 중단, /ai 수동 요청만 허용
 # 10.14.03: 가드 중 방향 전환 신호는 계속 알리고, 판정 대기 사유가 있을 때 실행 경로만 차단
 # 10.14.02: TRADING 시트 신호행을 표준 📌 [매매] 메시지로만 한정해 설명 로그의 오기록 방지
 # 10.14.01: 가드 시간에도 [매매] 방향 신호는 전송하고 실제 주문만 차단, TRADING 시트에는 신호/체결만 기록
@@ -75,7 +76,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.03"
+VERSION = "10.14.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1080,6 +1081,8 @@ except Exception:
 _VERTEX_AI_AVAILABLE = None
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
+# 10.14.04: AI는 자동 호출/매매 판단에 사용하지 않고 사용자가 /ai로 직접 요청할 때만 허용한다.
+AI_MANUAL_ONLY = True
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
 GEMINI_API_KEY2 = str(CONFIG.get("GEMINI_API_KEY2") or "").strip()
 GEMINI_API_KEY_PAYED = str(CONFIG.get("GEMINI_API_KEY_PAYED") or "").strip()
@@ -1700,7 +1703,15 @@ def send_telegram_message(msg):
     _opening_warmup_mode = str(
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
     ).upper().strip()
-    if is_market_opening_warmup_active(_opening_warmup_mode) and "[매매]" not in str(msg):
+    _msg_lower = str(msg or "").lower()
+    _manual_ai_output = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)) and (
+        "/ai" in _msg_lower or "[vertex ai]" in _msg_lower or "수동 /ai" in _msg_lower
+    )
+    if (
+        is_market_opening_warmup_active(_opening_warmup_mode)
+        and "[매매]" not in str(msg)
+        and not _manual_ai_output
+    ):
         _opening_warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if _opening_warmup_mode == "USA"
             else "KOR KST 09:00~09:09"
@@ -1712,8 +1723,8 @@ def send_telegram_message(msg):
         )
         return False
 
-    if _is_neutral_ai_telegram_message(msg):
-        log_to_file("⏭️ [TELEGRAM] AI NEUTRAL/WAIT 판단 → Telegram 전송 생략")
+    if _is_neutral_ai_telegram_message(msg) and not _manual_ai_output:
+        log_to_file("⏭️ [TELEGRAM] AI NEUTRAL/WAIT 판단 → 자동 Telegram 전송 생략")
         return False
 
     token = CONFIG.get("TELEGRAM_TOKEN")
@@ -2387,7 +2398,10 @@ def log_ai_review_input_trace(market_type, snapshot):
 
 
 def _schedule_post_close_ai_review(mode, delay_sec=5.0):
-    """시장별 장마감 AI 복기를 1회 예약한다."""
+    """시장별 장마감 AI 복기를 예약한다. 10.14.04에서는 자동 AI 호출을 하지 않는다."""
+    if AI_MANUAL_ONLY:
+        log_to_file("⏭️ [AI REVIEW] 자동 장마감 복기 비활성화 — 수동 AI 요청만 허용")
+        return False
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return False
@@ -2429,10 +2443,10 @@ def _schedule_post_close_ai_review(mode, delay_sec=5.0):
 
 
 def run_post_close_ai_review(mode):
-    """
-    장마감 후 실제 완료거래를 Gemini가 복기한다.
-    복기 결과는 다음 장전 판단의 참고자료로만 사용한다.
-    """
+    """장마감 AI 복기 함수. 수동 전용 정책에서는 자동/직접 호출 모두 수행하지 않는다."""
+    if AI_MANUAL_ONLY:
+        log_to_file("⏭️ [AI REVIEW] AI_MANUAL_ONLY — 장마감 복기 호출 취소")
+        return False
     market_type = str(mode or "").upper().strip()
     if market_type not in ("KOR", "USA"):
         return False
@@ -7815,18 +7829,7 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
             "다른 주문 실행 중" if not acquired else "clear",
         )
 
-    if side == "BUY" and not is_manual and intent:
-        intent_signal = _ai_norm_direction(intent.get("signal", "NEUTRAL"))
-        ai_final = _ai_norm_direction(
-            LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
-        )
-        if intent_signal in ("BULLISH", "BEARISH") and ai_final in ("BULLISH", "BEARISH"):
-            check(
-                "AI_FINAL_DIRECTION",
-                intent_signal == ai_final,
-                f"intent={intent_signal}, final={ai_final}",
-            )
-
+    # 10.14.04: AI_FINAL_DIRECTION은 수동 /ai 표시용 메타데이터일 뿐 자동매매 게이트로 사용하지 않는다.
     allowed = not blocks
     result = {
         "allowed": allowed,
@@ -11405,6 +11408,10 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
            애프터/장전 최신값 + KOSPI200 선물을 우선.
     - KOR의 전일 KODEX200 일변화율은 오늘 09:00 방향 판단 근거에서 제외.
     """
+    if AI_MANUAL_ONLY:
+        log_to_file("⏭️ [GEMINI PREMARKET] 자동 AI 호출 비활성화 — 수동 /ai만 허용")
+        return "중립", "AI_MANUAL_ONLY"
+
     market_type = str(market or "").strip().upper()
     LIVE_CONFIG["PREMARKET_SIGNAL_STRENGTH"] = "WAIT"
     journal_context = get_trade_journal_context(market_type, limit=8)
@@ -12194,7 +12201,7 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    if kor_trade_day and "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
+    if (not AI_MANUAL_ONLY) and kor_trade_day and "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_kst.strftime("%Y-%m-%d")
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
@@ -12247,7 +12254,7 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             collect_premarket_snapshot("USA")
 
-    if usa_trade_day and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
+    if (not AI_MANUAL_ONLY) and usa_trade_day and "0920" <= ny_time < "0930" and not USA_OPEN_NOTIFY_DONE:
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_ny.strftime("%Y-%m-%d")
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
@@ -13629,6 +13636,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     """
     global _VERTEX_AI_AVAILABLE
 
+    if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+        log_to_file("⏭️ [VERTEX AI] 수동 /ai 요청 플래그 없음 — API 호출 차단")
+        return False
+
     market = str(market or "USA").upper().strip()
     ticker = str(ticker or "SOXL").upper().strip()
     cfg = _get_vertex_ai_config()
@@ -14252,6 +14263,10 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     KOSPI200 야간선물을 최우선으로 하고 미국 반도체 장전 데이터를 보조로 사용한다.
     분석 결과는 수동 참고용이며 자동매매 방향에는 영향을 주지 않는다.
     """
+    if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+        log_to_file("⏭️ [VERTEX AI KOR] 수동 /ai 요청 플래그 없음 — API 호출 차단")
+        return False
+
     ticker = "KOSPI200"
     try:
         cfg = _get_vertex_ai_config()
@@ -15105,6 +15120,10 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     - KOR → Vertex AI + KOSPI200 선물/반도체 장전 분석
     - 실제 자동매매 신호/포지션은 변경하지 않는다.
     """
+    if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+        log_to_file("⏭️ [AI] 수동 /ai 요청 플래그 없음 — AI 호출 차단")
+        return False
+
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
         market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
@@ -15139,6 +15158,8 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
     USA는 당일 최신 재분석 결과를 장전 결과보다 우선 비교 기준으로 사용한다.
     주문/Quant 방향은 이 함수에서 변경하지 않으며, 같은 비교 조합은 중복 호출하지 않는다.
     """
+    if AI_MANUAL_ONLY:
+        return
     market = str(market or "").upper().strip()
     quant_direction = str(quant_direction or "").upper().strip()
     if market not in ("KOR", "USA") or quant_direction not in ("BULLISH", "BEARISH"):
@@ -15657,10 +15678,17 @@ def handle_telegram_command(text, chat_id):
 
             market = resolved_mode if resolved_mode in ("KOR", "USA") else "KOR"
 
-        send_telegram_message(
-            f"🧠 /ai 즉시 재평가 | {market} | KST {now_kst.strftime('%H:%M')}"
+        _previous_manual_ai_output_allowed = bool(
+            LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)
         )
-        run_manual_ai_brain(market, chat_id=chat_id)
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            send_telegram_message(
+                f"🧠 /ai 즉시 재평가 | {market} | KST {now_kst.strftime('%H:%M')}"
+            )
+            run_manual_ai_brain(market, chat_id=chat_id)
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = _previous_manual_ai_output_allowed
     elif cmd in ["/auto", "/at"]:
         # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
         global OBSERVATION_MODE
@@ -17104,7 +17132,7 @@ def data_thread():
         engine="MAJOR_SWING_3M",
         version=VERSION,
     )
-    log_boot_to_sheet()
+    log_to_file(f"🚀 [BOOT] {VERSION} | TRADING 시트에는 매매 신호/실제 체결만 기록")
     last_sheet_sync_time = 0
     state_applied_sessions = {}
     # 9.29.26: 서버 재시작 후 첫 유효 Quant 방향(BULLISH/BEARISH)을 1회 알림.
@@ -17625,9 +17653,8 @@ def data_thread():
             )
 
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
-            if not usa_open_warmup_active and not kor_open_warmup_active:
-                # 10.09.04: 장전 Vertex 방향과 Quant 방향이 다르면 백그라운드로 Vertex 재확인.
-                # 주문/Quant 신호에는 관여하지 않고, 불일치 및 새 Vertex 결과만 Telegram으로 보고한다.
+            if (not AI_MANUAL_ONLY) and not usa_open_warmup_active and not kor_open_warmup_active:
+                # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
             # 10.03.04: 매 루프의 확정 신호를 JSONL로 보존해 사후 재생/백테스트 가능하게 한다.
