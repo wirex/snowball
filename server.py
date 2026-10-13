@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.13.10
+# Version: 10.13.11
+# 10.13.11: USA PREMARKET 반대 후보는 구조 확인 후 전환, 저장된 방향만으로 현재 상태 알림하지 않음
 # 10.13.10: Entry Filter WAIT 상태에서 비전역 PRE-FLIGHT 차단이 보유 포지션 청산까지 막지 않도록 수정
 # 10.13.09: KOR/USA Entry Filter WAIT를 신규진입 차단에 공통 적용하되 반대 포지션 청산은 허용
 # 10.13.08: 개장 워밍업 첫 [매매 타이밍] 이후 같은 날 [SERVER START STATUS] 중복 알림 차단
@@ -63,7 +64,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.13.10"
+VERSION = "10.13.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -419,6 +420,8 @@ LIVE_CONFIG = {
     # 10.04.05: USA는 반대 구조 후보(LH/HL) 확정 즉시 방향을 전환한다.
     # KOR은 기존 구조 돌파 확정 규칙을 유지한다.
     "USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH": True,
+    # 10.13.11: 프리마켓은 LH/HL 반대 후보만으로 즉시 방향을 뒤집지 않고 구조 BREAK를 확인한다.
+    "USA_PREMARKET_IMMEDIATE_CANDIDATE_SWITCH": False,
     # USA 자동매매 전환 후 반대 후보 재전환 잠금(실제 전환 시각 기준).
     "USA_REFLIP_LOCK_MINUTES": 12,
     # USA 장기 손실 포지션의 약한 반대전환 방어.
@@ -4558,8 +4561,7 @@ def _load_last_ai_direction_from_sheet(mode: str) -> str:
     return "NEUTRAL"
 
 
-# 10.08.09: 프로세스 재시작 시 복원 상태 Telegram은 한 번만 전송한다.
-_STATE_RESTORE_TELEGRAM_SENT = False
+# 10.13.11: 저장된 방향 복원은 내부 연속성용이며, 현재 신호 알림은 최신 Quant 결과로 판단한다.
 
 def apply_saved_engine_state(current_mode: str) -> str:
     """같은 거래일의 해당 시장 상태만 복원하고, 다른 시장 상태는 절대 건드리지 않는다."""
@@ -4719,28 +4721,13 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
         log_to_all(COL_SUMM, restore_msg)
 
-        # 10.08.09: 프로세스 재시작 후 복원된 방향을 딱 1회 Telegram으로 알린다.
-        # 이후 실제 BULLISH↔BEARISH 전환 알림은 기존 로직이 담당한다.
-        global _STATE_RESTORE_TELEGRAM_SENT
-        if not _STATE_RESTORE_TELEGRAM_SENT:
-            try:
-                sent = send_telegram_message(restore_msg)
-                if sent:
-                    _STATE_RESTORE_TELEGRAM_SENT = True
-                    log_to_file(
-                        f"✅ [STATE] 복원 상태 Telegram 1회 전송 | "
-                        f"{mode} {saved_trend}"
-                    )
-                else:
-                    log_to_file(
-                        f"⚠️ [STATE] 복원 상태 Telegram 전송 실패 | "
-                        f"{mode} {saved_trend}"
-                    )
-            except Exception as telegram_e:
-                log_to_file(
-                    f"⚠️ [STATE] 복원 상태 Telegram 예외: "
-                    f"{type(telegram_e).__name__}: {telegram_e}"
-                )
+        # 10.13.11: 복원 방향은 직전 저장값일 뿐 현재 방향이 아니다.
+        # 서버 재시작 직후 저장된 BULLISH/BEARISH를 Telegram 현재 상태처럼 보내지 않고,
+        # 최신 Quant 계산으로 방향이 확인된 경우에만 별도 상태/전환 알림을 보낸다.
+        log_to_file(
+            f"ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | "
+            f"{mode} {saved_trend} | 최신 Quant 확인 후 현재 방향 알림"
+        )
 
         return "restored"
 
@@ -6836,8 +6823,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     시장구조:
       - HH + HL : 상승 추세 유지
       - LH + LL : 하락 추세 유지
-      - USA: BULLISH 중 LH 발생 → BEARISH 즉시 전환
-      - USA: BEARISH 중 HL 발생 → BULLISH 즉시 전환
+      - USA DAY/REGULAR/AFTER: BULLISH 중 LH, BEARISH 중 HL 후보를 빠르게 반영
+      - USA PREMARKET 기본값: LH/HL 반대 후보만으로 즉시 전환하지 않고 구조 BREAK 종가 확인
       - KOR: BULLISH 중 LH 발생 → 기존 HL 종가 이탈 후 BEARISH 확정
       - KOR: BEARISH 중 HL 발생 → 기존 LH 종가 돌파 후 BULLISH 확정
       - BULLISH 중 LL 확정 → BEARISH 즉시 확정
@@ -6849,6 +6836,20 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR","USA"):
         mode="KOR"
+
+    # 10.13.11: USA PREMARKET에서는 반대 LH/HL 후보만으로 즉시 방향을 뒤집지 않는다.
+    # 이후 완료봉 종가가 구조 BREAK 조건을 충족해야 전환을 확정한다.
+    _usa_structure_session = (
+        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+        if mode == "USA" else ""
+    )
+    immediate_candidate_switch = bool(
+        LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)
+    )
+    if mode == "USA" and _usa_structure_session == "PREMARKET":
+        immediate_candidate_switch = bool(
+            LIVE_CONFIG.get("USA_PREMARKET_IMMEDIATE_CANDIDATE_SWITCH", False)
+        )
 
     raw=drop_forming_bar(df.copy()) if df is not None else None
     if raw is None or raw.empty:
@@ -7106,7 +7107,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
     # 10.04.05: USA 즉시 후보전환 모드에서는 이전 버전의 pending 후보를
     # 이어서 처리하지 않는다. KOR 기존 pending 구조에는 영향을 주지 않는다.
-    if mode=="USA" and bool(LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)):
+    if mode=="USA" and immediate_candidate_switch:
         pending_direction=""
         pending_break_level=None
         pending_extreme_price=None
@@ -7128,7 +7129,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         if prior_direction=="BULLISH":
             if ptype=="H" and high_label=="LH":
                 # 상승 추세 약화: Lower High.
-                if mode=="USA" and bool(LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)):
+                if mode=="USA" and immediate_candidate_switch:
                     # USA: 반대 후보 확정 즉시 BEARISH로 전환.
                     pending_direction=""
                     pending_break_level=None
@@ -7177,7 +7178,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         elif prior_direction=="BEARISH":
             if ptype=="L" and low_label=="HL":
                 # 하락 추세 약화: Higher Low.
-                if mode=="USA" and bool(LIVE_CONFIG.get("USA_MAJOR_SWING_IMMEDIATE_CANDIDATE_SWITCH", True)):
+                if mode=="USA" and immediate_candidate_switch:
                     # USA: 반대 후보 확정 즉시 BULLISH로 전환.
                     pending_direction=""
                     pending_break_level=None
@@ -17658,6 +17659,8 @@ def data_thread():
                     and _baseline_session in ("DAY", "PREMARKET")
                     and _pending_baseline_suffix == _expected_baseline_suffix
                     and _baseline_direction in ("BULLISH", "BEARISH")
+                    and new_signal in ("BULLISH", "BEARISH")
+                    and _baseline_direction == _ai_norm_direction(new_signal)
                 ):
                     try:
                         _baseline_session_label = {
@@ -17707,15 +17710,32 @@ def data_thread():
                             f"{type(_baseline_error).__name__}: {_baseline_error}"
                         )
                 elif _baseline_pending_key:
-                    # 잘못된 세션/세션 키의 대기 알림은 이후 시간대까지 보관하지 않는다.
-                    log_to_file(
-                        f"⏭️ [USA SESSION BASELINE] 오래된/잘못된 세션 알림 폐기 | "
-                        f"pending={_baseline_pending_key} active={_baseline_active_key} "
-                        f"actual_session={_baseline_session}"
+                    _baseline_context_valid = (
+                        _baseline_pending_key == _baseline_active_key
+                        and _baseline_session in ("DAY", "PREMARKET")
+                        and _pending_baseline_suffix == _expected_baseline_suffix
                     )
-                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
-                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
-                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
+                    if _baseline_context_valid:
+                        # 세션/키는 맞지만 저장된 방향과 현재 Quant가 다르거나,
+                        # 현재 Quant가 NEUTRAL이면 저장 방향을 현재 방향으로 재알리지 않는다.
+                        log_to_file(
+                            f"⏭️ [USA SESSION BASELINE] 오래된 방향 기준선 생략 | "
+                            f"saved={_baseline_direction} current_quant={_ai_norm_direction(new_signal)} "
+                            f"| 최신 방향 확정 알림 대기"
+                        )
+                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
+                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = _baseline_active_key
+                    else:
+                        # 키/세션 자체가 오래되었으면 이후 시간대까지 보관하지 않는다.
+                        log_to_file(
+                            f"⏭️ [USA SESSION BASELINE] 오래된/잘못된 세션 알림 폐기 | "
+                            f"pending={_baseline_pending_key} active={_baseline_active_key} "
+                            f"actual_session={_baseline_session}"
+                        )
+                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
+                        LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
+                        LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
 
             # 9.29.26: 서버 재시작 후 현재 방향 1회 상태 알림.
             # BULLISH / BEARISH 모두 동일하게 적용한다.
