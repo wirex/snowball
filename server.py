@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.02
+# Version: 10.14.03
+# 10.14.03: 가드 중 방향 전환 신호는 계속 알리고, 판정 대기 사유가 있을 때 실행 경로만 차단
 # 10.14.02: TRADING 시트 신호행을 표준 📌 [매매] 메시지로만 한정해 설명 로그의 오기록 방지
 # 10.14.01: 가드 시간에도 [매매] 방향 신호는 전송하고 실제 주문만 차단, TRADING 시트에는 신호/체결만 기록
 # 10.13.19: 방향 전환은 완료봉 고가 값으로 즉시 비교하고, 새 고점/저점 갱신 봉은 현재 방향 우선
@@ -74,7 +75,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.02"
+VERSION = "10.14.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18003,10 +18004,7 @@ def data_thread():
             # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
             # 10.09.01: 장중 방향/알림/주문은 MAJOR_SWING_3M Quant만 결정한다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
-            if (
-                new_signal in ("BULLISH", "BEARISH")
-                and "⏳" not in str(reason)
-            ):
+            if new_signal in ("BULLISH", "BEARISH"):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
                 volume_gate = {"allowed": True, "rvol": None, "reason": "PRICE_PATTERN_CORE"}
@@ -18034,6 +18032,7 @@ def data_thread():
                     and not is_market_opening_warmup_active(mode)
                     and is_regular_auto_trade_session(mode, execution_side)
                     and (mode != "USA" or usa_regular_flip)
+                    and "⏳" not in str(reason)
                 )
 
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
@@ -18073,11 +18072,11 @@ def data_thread():
                         ),
                         entry_filter_allowed=entry_filter_allowed,
                     )
-                else:
+                elif real_flip or timing_alert_allowed:
                     log_to_file(
                         f"📢 [SIGNAL ONLY] {mode} {execution_signal} | "
                         f"session={LIVE_CONFIG.get('USA_SESSION', 'REGULAR') if mode == 'USA' else 'REGULAR'} "
-                        f"| 거래 가드 시간 → 실제 주문 차단"
+                        f"| 거래 가드/판정 대기 → 실제 주문 차단"
                     )
 
                 if timing_alert_allowed:
