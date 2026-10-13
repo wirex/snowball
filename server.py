@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.09
+# Version: 10.14.10
+# 10.14.10: KOR도 HH/LH 스윙 구조 전환 적용, 미세 스위칭 억제; 기존 3분 진입 필터 유지
 # 10.14.09: X 지점 추가 요청 취소 — 10.14.07 USA 스윙 구조 판정 유지
 # 10.14.08: USA 구조 판정은 필터에서 탈락한 연속 고점도 별도 추적해 X 위치의 LH 스윙을 포착
 # 10.14.07: USA 상승 전환은 직전 유효 봉우리 돌파로 제한하고 날짜 전환 시 구조 상태 초기화 보완
@@ -81,7 +82,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.09"
+VERSION = "10.14.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -426,14 +427,14 @@ LIVE_CONFIG = {
     # 10.09.11: 양 시장의 구조 판정은 1분 완료봉 기준. 3분봉 진입 확인 설정과 분리한다.
     "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS": 2,
     "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
-    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.10,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
-    # 10.14.06: USA filters tiny 1m pivots before evaluating high-to-high market structure.
-    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.10,
+    # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
-    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 1,
+    "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 2,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 3,
-    # 10.14.06: USA direction uses meaningful completed 1m swing levels; KOR retains its existing fast-swing rule.
+    # 10.14.10: KOR/USA both use completed 1m HH/LH structure; KOR thresholds are slightly faster.
     "MAJOR_SWING_3M_MARKET_STRUCTURE_ENABLED": True,
     # 10.13.15: KOR/USA/프리마켓 모두 같은 확정 스윙 방향 규칙을 사용한다.
     # 별도의 시장/세션별 후보전환 지연 설정은 사용하지 않는다.
@@ -518,7 +519,7 @@ LIVE_CONFIG = {
     "USA_DEEP_REVERSAL_LOOKBACK_BARS": 10,
     "USA_DEEP_REVERSAL_BREAK_BUFFER_PCT": 0.05,
     # 10.06.09: KOR도 급락/급등 및 개장 후 지속추세를 조기 감지한다.
-    "KOR_DEEP_REVERSAL_ENABLED": True,
+    "KOR_DEEP_REVERSAL_ENABLED": False,  # 10.14.10: 방향은 통합 HH/LH 구조 엔진에서 결정
     "KOR_DEEP_REVERSAL_1M_PCT": 0.15,
     "KOR_DEEP_REVERSAL_3M_PCT": 0.25,
     "KOR_DEEP_REVERSAL_LOOKBACK_BARS": 10,
@@ -527,7 +528,7 @@ LIVE_CONFIG = {
     "KOR_DEEP_REVERSAL_SUSTAINED_15M_PCT": 0.50,
     # 10.07.02: KOR 초기 반전 선행 감지. 기존 Deep/Major Swing보다 앞서 구조 변화를 포착한다.
     # 최근 완료 1분봉에서 확인된 swing low/high 이후 단기 구조 돌파(BOS)와 3/5분 모멘텀을 결합한다.
-    "KOR_EARLY_STRUCTURE_ENABLED": True,
+    "KOR_EARLY_STRUCTURE_ENABLED": False,  # 10.14.10: 방향은 통합 HH/LH 구조 엔진에서 결정
     "KOR_EARLY_STRUCTURE_PIVOT_LEFT": 2,
     "KOR_EARLY_STRUCTURE_PIVOT_RIGHT": 2,
     "KOR_EARLY_STRUCTURE_LOOKBACK_BARS": 12,
@@ -7056,13 +7057,13 @@ def _update_major_swing_direction_from_completed_1m_structure(
     confirmed_pivots=None,
 ) -> dict:
     """
-    USA 구조 기반 1분 방향 추적기.
+    KOR/USA 공통 구조 기반 1분 방향 추적기.
 
     - 이전에 확정된 스윙 고점을 완료봉 고가가 유효 폭 이상 돌파하면 BULLISH 후보.
     - 이전 고점보다 충분히 낮은 Lower High(LH)가 확정되고, 그 고점에서
       유효 폭 이상 하락한 완료봉이 나오면 BEARISH 후보.
     - 동일 LH는 한 번만 하락 전환 근거로 사용한다.
-    - forming bar를 사용하지 않으며, KOR의 기존 빠른 스윙 로직은 별도 유지한다.
+    - forming bar는 사용하지 않는다. KOR/USA 임계값은 호출부 설정으로 분리한다.
     """
     valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
     threshold_pct = max(0.0, float(threshold_pct or 0.20))
@@ -7433,7 +7434,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     # 이전 버전은 state["bars"]에 3분봉을 저장했다.
     # 시간 단위가 섞이지 않도록 최초 1회만 구조 상태를 초기화한다.
     _expected_structure_algorithm = (
-        "USA_HH_LH_SWING_V1" if mode == "USA" else "KOR_LEGACY_FAST_SWING_V1"
+        "USA_HH_LH_SWING_V1" if mode == "USA" else "KOR_HH_LH_SWING_V1"
     )
     if (
         state.get("structure_timeframe") != "1m"
@@ -7608,21 +7609,14 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         state["structure_high_label"]=high_label
         state["structure_low_label"]=low_label
 
-    # 10.14.06: USA는 유효 스윙 고점 돌파 / LH 후 하락 확인으로 판단한다.
-    # KOR은 검증된 기존 완료봉 극값 추적 로직을 그대로 유지한다.
-    if mode == "USA":
-        swing_result = _update_major_swing_direction_from_completed_1m_structure(
-            frame,
-            state,
-            same_type_min_change_pct,
-            confirmed_pivots=confirmed,
-        )
-    else:
-        swing_result = _update_major_swing_direction_from_completed_1m_legacy(
-            frame,
-            state,
-            same_type_min_change_pct,
-        )
+    # 10.14.10: KOR/USA 공통 HH/LH 스윙 구조로 방향을 판정한다.
+    # 시장별 차이는 임계값과 기존 USA 정규장 반대전환 확인 게이트에서 관리한다.
+    swing_result = _update_major_swing_direction_from_completed_1m_structure(
+        frame,
+        state,
+        same_type_min_change_pct,
+        confirmed_pivots=confirmed,
+    )
     direction = str(swing_result.get("direction") or "NEUTRAL").upper()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
         direction = "NEUTRAL"
