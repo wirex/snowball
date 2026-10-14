@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.21
+# Version: 10.14.22
+# 10.14.22: 복원 방향을 KOR 하드게이트에서 별도 인식하고 일반 구조 로그 분기 유지
 # 10.14.21: 과거봉 재생에 의한 방향 복원과 실시간 완료봉 전환을 로그/시각에서 분리
 # 10.14.20: 핵심 Major Swing 방향이 저장 FINAL 방향과 다르면 CONTINUE라도 방향 상태 즉시 동기화
 # 10.14.19: 재시작 후 구조 재계산이 저장 방향과 다르면 HARD GATE가 막지 않고 즉시 동기화
@@ -95,7 +96,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.21"
+VERSION = "10.14.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7746,7 +7747,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     structure_restored_direction = bool(
         structure_replayed and direction in ("BULLISH", "BEARISH")
     )
-    structure_break_new = bool(swing_result.get("changed"))
+    # 과거 재생에서 방향을 복원한 것은 신규 실시간 BREAK가 아니다.
+    structure_break_new = bool(swing_result.get("changed")) and not structure_replayed
     structure_break = structure_break_new
     structure_trigger = str(swing_result.get("trigger") or "STRUCTURE_WAIT_MIN_CHANGE")
     candidate_active = False
@@ -7865,6 +7867,32 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             reason += f" | 상승확정={float(pending_break_level):.2f} 종가돌파 대기"
         elif pending_direction=="BEARISH" and pending_break_level is not None:
             reason += f" | 하락확정={float(pending_break_level):.2f} 종가이탈 대기"
+    else:
+        # 일반 장중 반복 루프: 새로운 Pivot/전환/재생이 없을 때도 진단 사유를 유지한다.
+        high_count = len(highs)
+        low_count = len(lows)
+        if direction == "NEUTRAL":
+            if high_count < 2 or low_count < 2:
+                neutral_reason = (
+                    f"STRUCTURE_DATA_INSUFFICIENT "
+                    f"(HighPivot={high_count}/2, LowPivot={low_count}/2)"
+                )
+            else:
+                neutral_reason = (
+                    f"STRUCTURE_UNCONFIRMED "
+                    f"(High={high_label or '-'}, Low={low_label or '-'})"
+                )
+        else:
+            neutral_reason = "DIRECTION_CONFIRMED"
+
+        reason = (
+            f"🧭 [MARKET STRUCTURE 1M] {structure_display} → {direction} 유지 | "
+            f"{neutral_reason} | "
+            f"최근 {pivot_label}={pivot_time} {pivot_price:.2f} | "
+            f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
+            f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
+        )
+
     if pivot_is_new and same_type_change_notes:
         reason += " | [SAME-TYPE MIN CHANGE] " + "; ".join(same_type_change_notes)
 
@@ -18106,18 +18134,29 @@ def data_thread():
                 and _kor_core_trigger in (
                     "STRUCTURE_BULLISH_CONTINUE",
                     "STRUCTURE_BEARISH_CONTINUE",
+                    "STRUCTURE_BULLISH_RESTORED",
+                    "STRUCTURE_BEARISH_RESTORED",
                 )
             )
 
             if _kor_core_direction_reconcile:
-                # Core 구조 엔진이 현재 계산한 방향과 FINAL 저장 방향을 바로 동기화한다.
+                # Core 구조 엔진이 현재 계산한 방향과 FINAL 저장 방향을 동기화한다.
                 quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
                 quant_result["MAJOR_SWING_3M_DIRECTION_RECONCILED"] = True
-                log_to_file(
-                    f"🔄 [KOR DIRECTION RECONCILE] {prev_signal} → {new_signal} 허용 "
-                    f"| engine={_kor_core_engine} | Trigger={_kor_core_trigger} "
-                    f"| 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
-                )
+                if _kor_core_trigger.endswith("_RESTORED"):
+                    log_to_file(
+                        f"🧭 [KOR DIRECTION RESTORE] {prev_signal} → {new_signal} 동기화 "
+                        f"| 과거봉 재생 복원이며 실시간 신규 전환 아님 "
+                        f"| replay={quant_result.get('MAJOR_SWING_3M_HISTORY_REPLAY_FROM', '-')}"
+                        f"~{quant_result.get('MAJOR_SWING_3M_HISTORY_REPLAY_TO', '-')} "
+                        f"| 과거 마지막 전환봉={quant_result.get('MAJOR_SWING_3M_HISTORY_LAST_SWITCH_TIME') or '기록 없음'}"
+                    )
+                else:
+                    log_to_file(
+                        f"🔄 [KOR DIRECTION RECONCILE] {prev_signal} → {new_signal} 허용 "
+                        f"| engine={_kor_core_engine} | Trigger={_kor_core_trigger} "
+                        f"| 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
+                    )
 
             # 레거시 추세엔진/후보/보조필터에서 올라온 방향은 기존처럼 차단한다.
             if (
