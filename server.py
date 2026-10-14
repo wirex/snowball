@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.16
+# Version: 10.14.17
+# 10.14.17: BEARISH 상태에서는 최근 LH 돌파로 조기 BULLISH 전환, 완료봉 배치 처리 시 전환 누락 방지
 # 10.14.16: 같은 유형 연속 피봇에서 더 극단적인 고점/저점을 갱신해 KOR 낮은 고점 하락전환 지연 개선
 # 10.14.16: 개장 워밍업 해제는 1회만 처리하고 거래일 상태 파일에 저장
 # 10.14.15: 미국 정규장 시작 10분 전 Vertex AI를 거래일당 1회 자동 호출
@@ -90,7 +91,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.16"
+VERSION = "10.14.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7168,6 +7169,10 @@ def _update_major_swing_direction_from_completed_1m_structure(
             direction = "NEUTRAL"
         first_row_i = int(work.index.get_loc(rows.index[0])) if not rows.empty else len(work)
 
+    # 처리 시작 방향을 보관한다. 새로 수집된 완료봉이 여러 개여도
+    # 그 중 전환이 발생해 최종 방향이 달라졌다면 구조 BREAK로 인정한다.
+    starting_direction = direction
+
     if rows.empty:
         return {
             "direction": direction,
@@ -7238,9 +7243,14 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 high_relation = "LH"
 
         latest_high_price = float(latest_high[3]) if latest_high else None
-        # HH 돌파가 아니면 이전의 더 높은 봉우리를 넘기 전까지 상승 전환하지 않는다.
+        # 10.14.17: 방향별 상승 돌파 기준을 분리한다.
+        # 이미 BEARISH라면 하락 추세를 정의하는 최근 LH를 임계값만큼 돌파할 때
+        # BULLISH로 전환한다. 이전의 더 높은 봉우리까지 기다리면 반전 인식이 늦어진다.
+        # BULLISH/NEUTRAL 상태에서는 기존의 높은 기준을 유지해 무리한 추격 전환을 막는다.
         bullish_reference_price = latest_high_price
-        if previous_high is not None and latest_high_price is not None:
+        if direction == "BEARISH":
+            bullish_reference_price = latest_high_price
+        elif previous_high is not None and latest_high_price is not None:
             bullish_reference_price = max(latest_high_price, float(previous_high[3]))
         bullish_break = bool(
             bullish_reference_price
@@ -7293,7 +7303,10 @@ def _update_major_swing_direction_from_completed_1m_structure(
             extreme_low = bar_low
 
     processed_key = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
-    changed = bool(event_key and event_key == processed_key)
+    # 초기 히스토리 재생은 신규 전환으로 알리지 않는다. 반면 실시간 처리에서
+    # 한 번에 여러 완료봉을 처리했다면 마지막 봉이 전환봉이 아니더라도
+    # 시작 방향과 최종 방향이 달라진 사실을 놓치지 않는다.
+    changed = bool(not replay and direction != starting_direction)
 
     state["swing_initialized"] = True
     state["swing_direction"] = direction
