@@ -98,7 +98,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.23"
+VERSION = "10.15.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18483,8 +18483,6 @@ def data_thread():
 
             # 10.15.01: 유예 종료 자체로는 기준 방향 알림을 만들지 않는다.
             # 워밍업 중 내부 계산은 유지하며, 유예 이후 실제 방향 전환만 알림/주문 판단으로 전달한다.
-            kor_open_warmup_release = False
-            usa_open_warmup_release = False
 
             usa_premarket_flip = (
                 mode == "USA"
