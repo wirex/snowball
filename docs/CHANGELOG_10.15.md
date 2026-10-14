@@ -1,0 +1,12 @@
+# SnowBall Change Log — 10.15
+
+## 10.15.01 — Opening warmup alert removal and USA whipsaw reduction
+
+- Removed the forced BULLISH/BEARISH baseline alert that was emitted solely because the KOR/USA 10-minute opening warmup had ended.
+- Kept opening-warmup internal market calculations running and preserved the order/session gates.
+- After warmup, the unified Telegram trading alert is allowed only for a genuine direction change; same-direction baseline alerts are not emitted.
+- Split the USA 1-minute opposite-direction reversal threshold from the same-type pivot-label threshold.
+- Set the USA opposite-direction reversal threshold to **0.30%** for initial testing while retaining the **0.20%** same-type pivot-change threshold.
+- Kept the existing USA regular-session confirmation of two completed 1-minute bars and the existing deep-reversal fast path unchanged.
+- KOR structure and reversal thresholds remain unchanged.
+- This parameter change is a test candidate, not a claimed optimal value; compare reversal count, signal delay, return, and drawdown against the previous setting before further tuning.
