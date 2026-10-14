@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.20
+# Version: 10.14.21
+# 10.14.21: 과거봉 재생에 의한 방향 복원과 실시간 완료봉 전환을 로그/시각에서 분리
 # 10.14.20: 핵심 Major Swing 방향이 저장 FINAL 방향과 다르면 CONTINUE라도 방향 상태 즉시 동기화
 # 10.14.19: 재시작 후 구조 재계산이 저장 방향과 다르면 HARD GATE가 막지 않고 즉시 동기화
 # 10.14.18: 돌파는 완료봉 종가로 확인하고 BULLISH 중 고점대비 종가 하락 시 BEARISH 즉시 재평가
@@ -94,7 +95,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.20"
+VERSION = "10.14.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7354,7 +7355,11 @@ def _update_major_swing_direction_from_completed_1m_structure(
     elif replay:
         state["swing_last_switch_key"] = None
 
-    if changed:
+    if replay and direction in ("BULLISH", "BEARISH"):
+        # 과거 완료봉 재생으로 현재 방향을 복원한 경우. event_key는 과거의
+        # 마지막 전환 봉이며, 지금 실시간으로 발생한 전환 시각이 아니다.
+        trigger = f"STRUCTURE_{direction}_RESTORED"
+    elif changed:
         trigger = (
             "STRUCTURE_BULLISH_BREAK"
             if direction == "BULLISH"
@@ -7373,7 +7378,13 @@ def _update_major_swing_direction_from_completed_1m_structure(
         "direction": direction,
         "changed": changed,
         "trigger": trigger,
-        "event_key": event_key if changed else None,
+        # 실시간 전환일 때만 event_key를 live-event timestamp로 제공한다.
+        "event_key": event_key if changed and not replay else None,
+        # 재시작/초기화 시 재생한 과거 히스토리의 기간과 마지막 과거 전환 시각.
+        "replayed": bool(replay),
+        "replay_start_key": first_ts.strftime("%Y-%m-%d %H:%M:%S"),
+        "replay_end_key": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
+        "history_event_key": event_key if replay else None,
         "processed_key": processed_key,
         "extreme_high": float(extreme_high),
         "extreme_low": float(extreme_low),
@@ -7729,6 +7740,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
         direction = "NEUTRAL"
 
+    # 10.14.21: 과거 완료봉 재생에서 계산된 방향도 결과로는 유효하지만,
+    # 그 과거 전환을 현재 실시간 전환 이벤트로 기록하지 않도록 재생 메타를 분리한다.
+    structure_replayed = bool(swing_result.get("replayed", False))
+    structure_restored_direction = bool(
+        structure_replayed and direction in ("BULLISH", "BEARISH")
+    )
     structure_break_new = bool(swing_result.get("changed"))
     structure_break = structure_break_new
     structure_trigger = str(swing_result.get("trigger") or "STRUCTURE_WAIT_MIN_CHANGE")
@@ -7803,12 +7820,32 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     confirm_time=frame.index[confirm_i].strftime("%H:%M")
     pivot_label={"H":"고점","L":"저점"}.get(ptype,ptype)
 
-    if pivot_is_new or structure_break_new or candidate_active:
-        if structure_break_new:
+    if pivot_is_new or structure_break_new or candidate_active or structure_replayed:
+        if structure_replayed:
+            _saved_final_direction = str(
+                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                or LIVE_CONFIG.get("TREND_DIRECTION")
+                or "NEUTRAL"
+            ).upper().strip()
+            _history_switch_key = str(swing_result.get("history_event_key") or "").strip()
+            _history_switch_text = _history_switch_key if _history_switch_key else "기록 없음"
+            reason = (
+                f"🧭 [MARKET STRUCTURE 1M HISTORY RESTORE] "
+                f"저장방향={_saved_final_direction} → 재계산방향={direction} | "
+                f"재생구간={swing_result.get('replay_start_key') or '-'}"
+                f"~{swing_result.get('replay_end_key') or '-'} | "
+                f"과거 마지막 전환봉={_history_switch_text} | "
+                f"최신 계산봉={swing_result.get('processed_key') or '-'} | "
+                f"과거봉 재생 결과이며 실시간 신규 전환 아님 | "
+                f"Trigger={structure_trigger} | "
+                f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
+                f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
+            )
+        elif structure_break_new:
             decision_time = str(swing_result.get("event_key") or swing_result.get("processed_key") or "")
-            reason=(
-                f"⚡ [MARKET STRUCTURE 1M 즉시전환] {prior_direction} → {direction} | "
-                f"완료봉={decision_time} | "
+            reason = (
+                f"⚡ [MARKET STRUCTURE 1M LIVE SWITCH] {prior_direction} → {direction} | "
+                f"실시간 완료봉={decision_time} | "
                 f"활성고점={float(swing_result.get('extreme_high') or 0.0):.4f} "
                 f"활성저점={float(swing_result.get('extreme_low') or 0.0):.4f} | "
                 f"반대 움직임 기준>{same_type_min_change_pct:.2f}% | "
@@ -7817,7 +7854,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
             )
         else:
-            reason=(
+            reason = (
                 f"🔄 [MARKET STRUCTURE 1M] {structure_display} → {direction} | "
                 f"{pivot_label}={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
                 f"Trigger={structure_trigger} | "
@@ -7828,37 +7865,6 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             reason += f" | 상승확정={float(pending_break_level):.2f} 종가돌파 대기"
         elif pending_direction=="BEARISH" and pending_break_level is not None:
             reason += f" | 하락확정={float(pending_break_level):.2f} 종가이탈 대기"
-    else:
-        # 10.06.11: NEUTRAL을 단순히 "중립"으로만 표시하면
-        # 실제 중립인지, HH/LH/HL/LL 구조가 아직 충분히 만들어지지 않은 것인지
-        # 로그만 보고 구분할 수 없다.
-        # 현재 Major Swing 로직에서 NEUTRAL은 방향 미확정 상태이며,
-        # 특히 고점/저점 Pivot이 각각 2개 미만이면 HH/LH 또는 HL/LL 자체를
-        # 계산할 수 없으므로 DATA_INSUFFICIENT로 명시한다.
-        high_count = len(highs)
-        low_count = len(lows)
-        if direction == "NEUTRAL":
-            if high_count < 2 or low_count < 2:
-                neutral_reason = (
-                    f"STRUCTURE_DATA_INSUFFICIENT "
-                    f"(HighPivot={high_count}/2, LowPivot={low_count}/2)"
-                )
-            else:
-                neutral_reason = (
-                    f"STRUCTURE_UNCONFIRMED "
-                    f"(High={high_label or '-'}, Low={low_label or '-'})"
-                )
-        else:
-            neutral_reason = "DIRECTION_CONFIRMED"
-
-        reason=(
-            f"🧭 [MARKET STRUCTURE 1M] {structure_display} → {direction} 유지 | "
-            f"{neutral_reason} | "
-            f"최근 {pivot_label}={pivot_time} {pivot_price:.2f} | "
-            f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
-            f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
-        )
-
     if pivot_is_new and same_type_change_notes:
         reason += " | [SAME-TYPE MIN CHANGE] " + "; ".join(same_type_change_notes)
 
@@ -7867,6 +7873,11 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "PRICE_PATTERN_DIRECTION":direction,
         "PRICE_PATTERN_TRIGGER":structure_trigger,
         "MAJOR_SWING_3M_TRIGGER":structure_trigger,
+        "MAJOR_SWING_3M_HISTORY_REPLAYED":bool(swing_result.get("replayed", False)),
+        "MAJOR_SWING_3M_DIRECTION_RESTORED":bool(structure_restored_direction),
+        "MAJOR_SWING_3M_HISTORY_REPLAY_FROM":swing_result.get("replay_start_key"),
+        "MAJOR_SWING_3M_HISTORY_REPLAY_TO":swing_result.get("replay_end_key"),
+        "MAJOR_SWING_3M_HISTORY_LAST_SWITCH_TIME":swing_result.get("history_event_key"),
         "MAJOR_SWING_3M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_3M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_3M_PIVOT_PRICE":pivot_price,
@@ -7885,7 +7896,11 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
         "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_DIRECTION_DECISION_TIME":swing_result.get("event_key") or swing_result.get("processed_key"),
+        "MAJOR_SWING_DIRECTION_DECISION_TIME":(
+            swing_result.get("processed_key")
+            if swing_result.get("replayed")
+            else (swing_result.get("event_key") or swing_result.get("processed_key"))
+        ),
         "MAJOR_SWING_ACTIVE_EXTREME_HIGH":swing_result.get("extreme_high"),
         "MAJOR_SWING_ACTIVE_EXTREME_LOW":swing_result.get("extreme_low"),
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
@@ -7927,6 +7942,11 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "TREND_DIRECTION":direction,
         "ENGINE":"MAJOR_SWING_3M",
         "MAJOR_SWING_3M_TRIGGER":structure_trigger,
+        "MAJOR_SWING_3M_HISTORY_REPLAYED":bool(swing_result.get("replayed", False)),
+        "MAJOR_SWING_3M_DIRECTION_RESTORED":bool(structure_restored_direction),
+        "MAJOR_SWING_3M_HISTORY_REPLAY_FROM":swing_result.get("replay_start_key"),
+        "MAJOR_SWING_3M_HISTORY_REPLAY_TO":swing_result.get("replay_end_key"),
+        "MAJOR_SWING_3M_HISTORY_LAST_SWITCH_TIME":swing_result.get("history_event_key"),
         "MAJOR_SWING_3M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_3M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
         "MAJOR_SWING_3M_PIVOT_PRICE":pivot_price,
