@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.18
+# Version: 10.14.19
+# 10.14.19: 재시작 후 구조 재계산이 저장 방향과 다르면 HARD GATE가 막지 않고 즉시 동기화
 # 10.14.18: 돌파는 완료봉 종가로 확인하고 BULLISH 중 고점대비 종가 하락 시 BEARISH 즉시 재평가
 # 10.14.17: BEARISH 상태에서는 최근 LH 돌파로 조기 BULLISH 전환, 완료봉 배치 처리 시 전환 누락 방지
 # 10.14.16: 같은 유형 연속 피봇에서 더 극단적인 고점/저점을 갱신해 KOR 낮은 고점 하락전환 지연 개선
@@ -92,7 +93,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.18"
+VERSION = "10.14.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7333,10 +7334,13 @@ def _update_major_swing_direction_from_completed_1m_structure(
             extreme_low = bar_low
 
     processed_key = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
-    # 초기 히스토리 재생은 신규 전환으로 알리지 않는다. 반면 실시간 처리에서
-    # 한 번에 여러 완료봉을 처리했다면 마지막 봉이 전환봉이 아니더라도
-    # 시작 방향과 최종 방향이 달라진 사실을 놓치지 않는다.
-    changed = bool(not replay and direction != starting_direction)
+    # 10.14.19: 재시작 시 히스토리를 재생해 산출한 최종 구조방향은 상위 FINAL 방향과
+    # 동기화해야 한다. replay라는 이유만으로 changed=False 처리하면
+    # STRUCTURE_BEARISH_CONTINUE/BULLISH_CONTINUE로 반환되어 KOR HARD GATE가
+    # 저장된 FINAL_SIGNAL_DIRECTION과의 불일치를 영구 차단할 수 있다.
+    # 상위 루프는 prev_signal과 new_signal을 비교해 실제 방향 전환만 알리므로,
+    # 구조 히스토리 복원 시 changed를 허용해도 동일 방향 중복 알림은 발생하지 않는다.
+    changed = bool(direction != starting_direction)
 
     state["swing_initialized"] = True
     state["swing_direction"] = direction
