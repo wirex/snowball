@@ -17,7 +17,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ### Quant Core
 
-The current intraday core is **MAJOR_SWING_3M + MARKET STRUCTURE (HH/HL/LH/LL)**.
+The current intraday core is **1-minute MARKET STRUCTURE for direction + 3-minute entry filters**.
 
 | Market | 3-minute Major Swing | Minimum Width | Minimum Gap |
 |---|---|---:|---:|
@@ -28,12 +28,12 @@ USA Major Swing direction is calculated from **U.S. regular-market data only**.
 
 ### Market Structure
 
-The 3-minute Major Swing pivots are classified symmetrically:
-- **HH + HL** → BULLISH trend structure continues.
-- **LH + LL** → BEARISH trend structure continues.
-- In BULLISH, **LH** creates a BEARISH candidate; a completed 3-minute close below the latest HL confirms BEARISH.
-- In BEARISH, **HL** creates a BULLISH candidate; a completed 3-minute close above the latest LH confirms BULLISH.
-- A newly confirmed **LL** during BULLISH or **HH** during BEARISH is treated as an immediate structural break.
+Direction is determined from **completed 1-minute bars**; the existing 3-minute stream is used for entry filters.
+- **HH / HL / LH / LL** pivot relationships are used to identify the active structure.
+- A direction change is evaluated from a completed-bar close, not a forming bar.
+- USA uses a **0.20% same-type pivot-change threshold** and a separately configured **0.30% opposite-direction reversal threshold** to reduce small back-and-forth flips.
+- USA regular-session opposite-direction changes still require **two completed 1-minute bars**, except for the existing strong deep-reversal fast path.
+- Entry filters remain independent of direction: a filter may block a new entry without redefining the market direction.
 - No separate V-shape signal is used by the core.
 
 ### Entry Filters
@@ -133,10 +133,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.04.04**
+**10.15.01**
 
 ### Recent Version History
 
+- **10.15.01** — Removed the forced first direction alert at the end of the 10-minute opening warmup; alerts now require a genuine direction change. Split the USA 1-minute opposite-direction reversal threshold from pivot labeling and set the reversal test to 0.30%, while retaining the 0.20% pivot-change threshold and two-completed-bar confirmation.
 - **10.03.21** — KOR Entry Filter introduced as a new-entry confirmation layer.
 - **10.03.22** — KOR Major Swing parameters updated to 0.80% minimum width / 7-bar minimum gap; exit-before-entry behavior separated.
 - **10.03.23** — Added REENTRY_WAIT to prevent same-direction automatic re-entry immediately after a full sell.
