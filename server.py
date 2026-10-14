@@ -8018,6 +8018,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
         "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
         "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
