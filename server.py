@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.23
+# Version: 10.15.01
+# 10.15.01: 개장 10분 유예 종료 기준 알림 제거, USA 1분 구조 반대전환 임계값 0.30% 분리 적용
 # 10.14.23: 개장 첫 10분 매매방향 알림 억제, 유예 종료 시 최신 확정 방향을 1회 기준 알림
 # 10.14.22: 복원 방향을 KOR 하드게이트에서 별도 인식하고 일반 구조 로그 분기 유지
 # 10.14.21: 과거봉 재생에 의한 방향 복원과 실시간 완료봉 전환을 로그/시각에서 분리
@@ -447,6 +448,8 @@ LIVE_CONFIG = {
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
+    # 10.15.01: USA 구조 피벗 변화 기준과 반대 방향 전환 기준을 분리해 미세 휩소를 줄인다.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT_USA": 0.30,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 2,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 3,
     # 10.14.10: KOR/USA both use completed 1m HH/LH structure; KOR thresholds are slightly faster.
@@ -7115,6 +7118,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
     state: dict,
     threshold_pct: float = 0.20,
     confirmed_pivots=None,
+    reversal_threshold_pct=None,
 ) -> dict:
     """
     KOR/USA 공통 구조 기반 1분 방향 추적기.
@@ -7123,10 +7127,14 @@ def _update_major_swing_direction_from_completed_1m_structure(
     - 이전 고점보다 충분히 낮은 Lower High(LH)가 확정되고, 그 고점에서
       유효 폭 이상 하락한 완료봉이 나오면 BEARISH 후보.
     - 동일 LH는 한 번만 하락 전환 근거로 사용한다.
-    - forming bar는 사용하지 않는다. KOR/USA 임계값은 호출부 설정으로 분리한다.
+    - forming bar는 사용하지 않는다. 피벗 관계 기준과 반대 방향 전환 기준을 분리할 수 있다.
     """
     valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
     threshold_pct = max(0.0, float(threshold_pct or 0.20))
+    reversal_threshold_pct = max(
+        0.0,
+        float(reversal_threshold_pct if reversal_threshold_pct is not None else threshold_pct),
+    )
 
     if frame is None or frame.empty:
         return {
@@ -7275,7 +7283,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
         # 완료봉 종가가 임계 수준 위에 있어야 돌파로 인정한다.
         bullish_break = bool(
             bullish_reference_price
-            and bar_close > bullish_reference_price * (1.0 + threshold_pct / 100.0)
+            and bar_close > bullish_reference_price * (1.0 + reversal_threshold_pct / 100.0)
         )
 
         # BULLISH 실행 중에는 LH가 새로 생길 때까지 기다리지 않는다.
@@ -7285,7 +7293,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
         bearish_close_reversal = bool(
             direction == "BULLISH"
             and active_peak_for_close > 0
-            and bar_close <= active_peak_for_close * (1.0 - threshold_pct / 100.0)
+            and bar_close <= active_peak_for_close * (1.0 - reversal_threshold_pct / 100.0)
         )
 
         latest_high_key = ""
@@ -7298,7 +7306,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             bearish_pullback = bool(
                 high_relation == "LH"
                 and latest_high_key != last_bearish_pivot_key
-                and bar_close <= latest_high_price * (1.0 - threshold_pct / 100.0)
+                and bar_close <= latest_high_price * (1.0 - reversal_threshold_pct / 100.0)
             )
 
         # LH 근거는 한 번만 소비한다. 같은 고점 때문에 반대 신호가 되풀이되지 않게 한다.
@@ -7730,13 +7738,29 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         state["structure_high_label"]=high_label
         state["structure_low_label"]=low_label
 
+    # 10.15.01: USA 반대 방향 전환 기준은 피벗 분류 임계값과 별도로 관리한다.
+    # KOR은 기존 기준을 유지하고, USA만 0.30%로 올려 작은 되돌림 전환을 줄인다.
+    reversal_threshold_pct = same_type_min_change_pct
+    if mode == "USA":
+        _reversal_threshold_default = 0.30
+        reversal_threshold_pct = max(
+            0.0,
+            float(
+                LIVE_CONFIG.get(
+                    "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT_USA",
+                    _reversal_threshold_default,
+                ) or _reversal_threshold_default
+            ),
+        )
+
     # 10.14.10: KOR/USA 공통 HH/LH 스윙 구조로 방향을 판정한다.
-    # 시장별 차이는 임계값과 기존 USA 정규장 반대전환 확인 게이트에서 관리한다.
+    # 시장별 차이는 피벗 임계값, 반대전환 임계값 및 USA 정규장 확인 게이트로 관리한다.
     swing_result = _update_major_swing_direction_from_completed_1m_structure(
         frame,
         state,
         same_type_min_change_pct,
         confirmed_pivots=confirmed,
+        reversal_threshold_pct=reversal_threshold_pct,
     )
     direction = str(swing_result.get("direction") or "NEUTRAL").upper()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -7851,7 +7875,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 f"실시간 완료봉={decision_time} | "
                 f"활성고점={float(swing_result.get('extreme_high') or 0.0):.4f} "
                 f"활성저점={float(swing_result.get('extreme_low') or 0.0):.4f} | "
-                f"반대 움직임 기준>{same_type_min_change_pct:.2f}% | "
+                f"반대전환 기준>{reversal_threshold_pct:.2f}% | 피벗 변화 기준>{same_type_min_change_pct:.2f}% | "
                 f"Trigger={structure_trigger} | "
                 f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
                 f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
@@ -7924,6 +7948,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
         "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
         "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_DIRECTION_DECISION_TIME":(
             swing_result.get("processed_key")
@@ -18456,51 +18481,10 @@ def data_thread():
                 )
                 LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
 
-            # 10.13.03: 워밍업 10분 동안 관찰한 방향은 09:40 이후 첫 방향 알림으로 한 번 방출한다.
-            # 세션 키는 check_market_time()에서 NY 09:30~09:39 동안 기록한다.
+            # 10.15.01: 유예 종료 자체로는 기준 방향 알림을 만들지 않는다.
+            # 워밍업 중 내부 계산은 유지하며, 유예 이후 실제 방향 전환만 알림/주문 판단으로 전달한다.
             kor_open_warmup_release = False
-            if (
-                mode == "KOR"
-                and not kor_open_warmup_active
-                and _kor_open_warmup_date_key
-                and str(LIVE_CONFIG.get("_KOR_OPEN_WARMUP_SESSION_KEY") or "").strip()
-                    == _kor_open_warmup_date_key
-                and str(LIVE_CONFIG.get("_KOR_OPEN_WARMUP_RELEASED_KEY") or "").strip()
-                    != _kor_open_warmup_date_key
-                and new_signal in ("BULLISH", "BEARISH")
-            ):
-                kor_open_warmup_release = True
-                LIVE_CONFIG["_KOR_OPEN_WARMUP_PENDING_DIRECTION"] = new_signal
-                # 조건 성립 순간 해제를 소비한다. 이후 동일 방향 때문에 Telegram이
-                # 생략되더라도 매 루프마다 OPEN WARMUP RELEASE가 반복되지 않는다.
-                LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = _kor_open_warmup_date_key
-                save_engine_state()
-                log_to_file(
-                    f"✅ [KOR OPEN WARMUP RELEASE] KST 09:10 이후 첫 방향 방출 "
-                    f"| direction={new_signal} | source=warmup_quant"
-                )
-
             usa_open_warmup_release = False
-            if (
-                mode == "USA"
-                and usa_session_now == "REGULAR"
-                and not usa_open_warmup_active
-                and _usa_open_warmup_date_key
-                and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_SESSION_KEY") or "").strip()
-                    == _usa_open_warmup_date_key
-                and str(LIVE_CONFIG.get("_USA_OPEN_WARMUP_RELEASED_KEY") or "").strip()
-                    != _usa_open_warmup_date_key
-                and new_signal in ("BULLISH", "BEARISH")
-            ):
-                usa_open_warmup_release = True
-                LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = new_signal
-                # USA도 해제 조건 성립 시 1회 소비해 반복 상태 로그를 방지한다.
-                LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _usa_open_warmup_date_key
-                save_engine_state()
-                log_to_file(
-                    f"✅ [USA OPEN WARMUP RELEASE] NY 09:40 / KST 22:40 (서머타임) · 23:40 (표준시) 이후 첫 방향 방출 "
-                    f"| direction={new_signal} | source=warmup_quant"
-                )
 
             usa_premarket_flip = (
                 mode == "USA"
@@ -18512,7 +18496,7 @@ def data_thread():
                 mode == "USA"
                 and usa_session_now == "REGULAR"
                 and not usa_open_warmup_active
-                and (real_flip or usa_open_warmup_release)
+                and real_flip
             )
 
             # 10.14.05: 마지막 알림 방향은 시장별로 보관하며 날짜/세션이 바뀌어도 유지한다.
@@ -18544,27 +18528,16 @@ def data_thread():
             timing_same_direction = (
                 last_notified_direction == str(new_signal or "").upper().strip()
             )
-            # 10.14.23: 개장 유예 종료 알림은 전날의 마지막 방향과 같더라도
-            # 새 거래일의 첫 기준 신호이므로 1회 방출한다. 이 조건은 현재 루프의
-            # *_OPEN_WARMUP_RELEASED_KEY로 1회만 성립한다.
-            _unsent_warmup_release = (
-                (kor_open_warmup_release or usa_open_warmup_release)
-                and new_signal in ("BULLISH", "BEARISH")
-            )
-
-            # 10.14.23: 개장 초기 10분은 매매방향 Telegram을 보내지 않고 내부 계산만 한다.
-            # 유예 종료 후에는 최신 방향 기준 신호 1회를 허용하며, 이후에는 동일 방향
-            # 중복을 막고 실제 방향 전환만 다시 알린다. 주문 게이트는 별도로 유지한다.
+            # 10.15.01: 개장 초기 10분은 내부 계산만 수행한다. 유예 종료 자체는 알림 사유가 아니다.
+            # 이후 Telegram은 직전 확정 방향과 다른 실제 BULLISH/BEARISH 전환만 허용한다.
             _market_open_warmup_quiet = bool(
                 kor_open_warmup_active or usa_open_warmup_active
             )
             timing_alert_allowed = (
                 new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
-                and (
-                    bool(_unsent_warmup_release)
-                    or (not timing_same_direction and real_flip)
-                )
+                and not timing_same_direction
+                and real_flip
             )
 
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
@@ -18804,14 +18777,7 @@ def data_thread():
                     else:
                         usa_action_status = ""
 
-                    _any_open_warmup_release = (
-                        usa_open_warmup_release or kor_open_warmup_release
-                    )
-                    _timing_from_signal = (
-                        "NEUTRAL"
-                        if _any_open_warmup_release and not real_flip
-                        else prev_signal
-                    )
+                    _timing_from_signal = prev_signal
                     _entry_score = int(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_SCORE", 0) or 0
                     )
@@ -18842,7 +18808,6 @@ def data_thread():
                     timing_msg = (
                         f"📌 [매매] {mode} | {_session_display}\n"
                         f"• 방향: {_timing_from_signal} → {signal_display}\n"
-                        + ("• 개장 10분 안정화 후 첫 확정 방향\n" if _any_open_warmup_release else "")
                         + f"• 판단: {target_word}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
                         + (f" | {_entry_reason}" if _entry_reason else "")
@@ -18853,12 +18818,6 @@ def data_thread():
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
                     # 다음 루프/세션 전환/서버 재시작 후에도 같은 방향을 재알림하지 않도록 저장한다.
-                    if usa_open_warmup_release and _usa_open_warmup_date_key:
-                        LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _usa_open_warmup_date_key
-                        LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = ""
-                    if kor_open_warmup_release and _kor_open_warmup_date_key:
-                        LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = _kor_open_warmup_date_key
-                        LIVE_CONFIG["_KOR_OPEN_WARMUP_PENDING_DIRECTION"] = ""
 
                     # 10.08.08: 마지막 Telegram 시각만 저장해 10분 재전환 쿨다운을 유지한다.
                     LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
