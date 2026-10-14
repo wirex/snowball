@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.22
+# Version: 10.14.23
+# 10.14.23: 개장 첫 10분 매매방향 알림 억제, 유예 종료 시 최신 확정 방향을 1회 기준 알림
 # 10.14.22: 복원 방향을 KOR 하드게이트에서 별도 인식하고 일반 구조 로그 분기 유지
 # 10.14.21: 과거봉 재생에 의한 방향 복원과 실시간 완료봉 전환을 로그/시각에서 분리
 # 10.14.20: 핵심 Major Swing 방향이 저장 FINAL 방향과 다르면 CONTINUE라도 방향 상태 즉시 동기화
@@ -96,7 +97,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.22"
+VERSION = "10.14.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18543,19 +18544,27 @@ def data_thread():
             timing_same_direction = (
                 last_notified_direction == str(new_signal or "").upper().strip()
             )
+            # 10.14.23: 개장 유예 종료 알림은 전날의 마지막 방향과 같더라도
+            # 새 거래일의 첫 기준 신호이므로 1회 방출한다. 이 조건은 현재 루프의
+            # *_OPEN_WARMUP_RELEASED_KEY로 1회만 성립한다.
             _unsent_warmup_release = (
                 (kor_open_warmup_release or usa_open_warmup_release)
                 and new_signal in ("BULLISH", "BEARISH")
-                and not timing_same_direction
             )
 
-            # 신호 알림은 실제 방향이 달라졌을 때만 허용한다.
-            # 워밍업/장외/매매 가드 여부는 알림을 차단하지 않으며,
-            # 해당 조건은 execute_time_allowed에서 실제 주문에만 적용한다.
+            # 10.14.23: 개장 초기 10분은 매매방향 Telegram을 보내지 않고 내부 계산만 한다.
+            # 유예 종료 후에는 최신 방향 기준 신호 1회를 허용하며, 이후에는 동일 방향
+            # 중복을 막고 실제 방향 전환만 다시 알린다. 주문 게이트는 별도로 유지한다.
+            _market_open_warmup_quiet = bool(
+                kor_open_warmup_active or usa_open_warmup_active
+            )
             timing_alert_allowed = (
                 new_signal in ("BULLISH", "BEARISH")
-                and not timing_same_direction
-                and (real_flip or bool(_unsent_warmup_release))
+                and not _market_open_warmup_quiet
+                and (
+                    bool(_unsent_warmup_release)
+                    or (not timing_same_direction and real_flip)
+                )
             )
 
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
