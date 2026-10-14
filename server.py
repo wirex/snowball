@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.19
+# Version: 10.14.20
+# 10.14.20: 핵심 Major Swing 방향이 저장 FINAL 방향과 다르면 CONTINUE라도 방향 상태 즉시 동기화
 # 10.14.19: 재시작 후 구조 재계산이 저장 방향과 다르면 HARD GATE가 막지 않고 즉시 동기화
 # 10.14.18: 돌파는 완료봉 종가로 확인하고 BULLISH 중 고점대비 종가 하락 시 BEARISH 즉시 재평가
 # 10.14.17: BEARISH 상태에서는 최근 LH 돌파로 조기 BULLISH 전환, 완료봉 배치 처리 시 전환 누락 방지
@@ -93,7 +94,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.19"
+VERSION = "10.14.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18062,9 +18063,43 @@ def data_thread():
                     })
 
             # 10.05.04 KOR SWITCH HARD GATE
-            # KOR에서는 Major Swing 3M의 실제 구조 BREAK 확정만 방향 전환으로 인정한다.
-            # 레거시 추세엔진/후보/보조필터 등에서 실수로 반대 방향이 올라와도
-            # 실제 FINAL 방향 및 SWITCH까지 전달되지 않도록 메인 루프에서 한 번 더 차단한다.
+            # 10.14.20: 새로운 BREAK가 없어도 핵심 MAJOR_SWING_3M 엔진이 이미 반대 방향을
+            # 산출하고 Trigger=*_CONTINUE라면, 이전 루프/재시작에서 내부 구조 방향은 바뀌었으나
+            # FINAL_SIGNAL_DIRECTION만 하드게이트에 막혀 뒤처진 상태일 수 있다.
+            # 이 경우에만 두 방향을 동기화한다. 레거시/보조 엔진의 반대 신호는 계속 차단한다.
+            _kor_core_engine = str(
+                quant_result.get("ENGINE") or quant_result.get("RESOLVED_ENGINE") or ""
+            ).upper().strip()
+            _kor_core_direction = str(
+                quant_result.get("TREND_DIRECTION") or ""
+            ).upper().strip()
+            _kor_core_trigger = str(
+                quant_result.get("MAJOR_SWING_3M_TRIGGER") or ""
+            ).upper().strip()
+            _kor_core_direction_reconcile = bool(
+                mode == "KOR"
+                and _kor_core_engine == "MAJOR_SWING_3M"
+                and _kor_core_direction == new_signal
+                and new_signal in ("BULLISH", "BEARISH")
+                and prev_signal in ("BULLISH", "BEARISH")
+                and new_signal != prev_signal
+                and _kor_core_trigger in (
+                    "STRUCTURE_BULLISH_CONTINUE",
+                    "STRUCTURE_BEARISH_CONTINUE",
+                )
+            )
+
+            if _kor_core_direction_reconcile:
+                # Core 구조 엔진이 현재 계산한 방향과 FINAL 저장 방향을 바로 동기화한다.
+                quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                quant_result["MAJOR_SWING_3M_DIRECTION_RECONCILED"] = True
+                log_to_file(
+                    f"🔄 [KOR DIRECTION RECONCILE] {prev_signal} → {new_signal} 허용 "
+                    f"| engine={_kor_core_engine} | Trigger={_kor_core_trigger} "
+                    f"| 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
+                )
+
+            # 레거시 추세엔진/후보/보조필터에서 올라온 방향은 기존처럼 차단한다.
             if (
                 mode == "KOR"
                 and new_signal in ("BULLISH", "BEARISH")
