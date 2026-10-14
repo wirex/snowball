@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.15
+# Version: 10.14.16
+# 10.14.16: 같은 유형 연속 피봇에서 더 극단적인 고점/저점을 갱신해 KOR 낮은 고점 하락전환 지연 개선
+# 10.14.16: 개장 워밍업 해제는 1회만 처리하고 거래일 상태 파일에 저장
 # 10.14.15: 미국 정규장 시작 10분 전 Vertex AI를 거래일당 1회 자동 호출
 # 10.14.14: 동일한 [MODE] 유지 로그를 Google Sheets에서 제외하고 실제 전환만 기록
 # 10.14.13: 파일 전용 [SESSION] 재시작/장외 상태 안내도 Google Sheets에 기록
@@ -88,7 +90,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.15"
+VERSION = "10.14.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -4524,6 +4526,19 @@ def save_engine_state(preserve_last_direction=True):
                 "SESSION_CLOSE_RESET_KEY": str(
                     LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
                 ),
+                # 10.14.16: 개장 워밍업 해제 이벤트는 프로세스 재시작 후에도 1회만 방출한다.
+                "OPEN_WARMUP_SESSION_KEY": str(
+                    LIVE_CONFIG.get(
+                        "_KOR_OPEN_WARMUP_SESSION_KEY" if mode == "KOR"
+                        else "_USA_OPEN_WARMUP_SESSION_KEY", ""
+                    ) or ""
+                ),
+                "OPEN_WARMUP_RELEASED_KEY": str(
+                    LIVE_CONFIG.get(
+                        "_KOR_OPEN_WARMUP_RELEASED_KEY" if mode == "KOR"
+                        else "_USA_OPEN_WARMUP_RELEASED_KEY", ""
+                    ) or ""
+                ),
                 "_ST_CANDIDATE": LIVE_CONFIG.get(f"_{mode}_ST_CANDIDATE"),
                 "_ST_CANDIDATE_BAR": LIVE_CONFIG.get(f"_{mode}_ST_CANDIDATE_BAR"),
                 "_ST_CANDIDATE_COUNT": int(
@@ -4670,6 +4685,20 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+
+        # 10.14.16: 같은 거래일의 개장 워밍업 상태도 복구해 반복 방출을 막는다.
+        _open_warmup_session_key = str(
+            saved.get("OPEN_WARMUP_SESSION_KEY") or ""
+        ).strip()
+        _open_warmup_released_key = str(
+            saved.get("OPEN_WARMUP_RELEASED_KEY") or ""
+        ).strip()
+        if mode == "KOR":
+            LIVE_CONFIG["_KOR_OPEN_WARMUP_SESSION_KEY"] = _open_warmup_session_key
+            LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = _open_warmup_released_key
+        else:
+            LIVE_CONFIG["_USA_OPEN_WARMUP_SESSION_KEY"] = _open_warmup_session_key
+            LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _open_warmup_released_key
 
         age = max(
             0,
@@ -6831,6 +6860,19 @@ def _find_major_swing_pivots(frame: pd.DataFrame, left: int, right: int, min_amp
     last_price = None
     for i, ptype, price in candidates:
         if ptype == last_type:
+            # 10.14.16: 같은 스윙 구간에서 같은 유형 후보가 연속 발생하면
+            # 무조건 버리지 말고 더 극단적인 값으로 기존 피봇을 갱신한다.
+            # 예: 첫 고점 이후 더 높은 고점이 나오면 실제 HH 기준을 최신 최고점으로,
+            # 첫 저점 이후 더 낮은 저점이 나오면 실제 LL 기준을 최신 최저점으로 맞춘다.
+            # 연속 같은 유형을 새 피봇으로 추가하지는 않으므로 H/L 교대 구조는 유지된다.
+            more_extreme = (
+                (ptype == "H" and price > float(last_price))
+                or (ptype == "L" and price < float(last_price))
+            )
+            if more_extreme:
+                chosen[-1] = (i, ptype, price)
+                last_idx = i
+                last_price = price
             continue
         if last_idx is not None:
             if i - last_idx < gap:
@@ -7294,12 +7336,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     """
     10.14.07 MAJOR SWING CORE.
 
-    USA는 완료된 1분봉의 확정 스윙 고점을 사용한다.
-      - 최근 두 유효 고점 중 더 높은 레벨을 0.20% 이상 돌파해야 BULLISH 전환한다.
-      - 이전 고점보다 0.20% 이상 낮은 LH가 확정되고, 그 고점에서 0.20% 이상
+    KOR/USA 모두 완료된 1분봉에서 확정 스윙 고점 구조를 사용한다.
+      - 같은 방향의 연속 피봇은 H/L 교대를 깨지 않고 더 극단적인 고점/저점으로 갱신한다.
+      - 최근 두 유효 고점 중 더 높은 레벨을 시장별 임계값 이상 돌파해야 BULLISH 전환한다.
+      - 이전 고점보다 충분히 낮은 LH가 확정되고, 그 고점에서 임계값 이상
         하락한 완료봉이 나와야 BEARISH 전환한다.
       - 같은 LH는 한 번만 하락 전환 근거로 사용해 반복 스위칭을 막는다.
-    KOR은 기존 완료봉 극값 추적 규칙을 유지한다.
 
     신규진입 확인층(BOS/EMA/RSI2)은 기존 3분봉 기준을 유지하고,
     실제 주문에는 기존 Entry Filter/시간/위험 게이트를 계속 적용한다.
@@ -18287,6 +18329,10 @@ def data_thread():
             ):
                 kor_open_warmup_release = True
                 LIVE_CONFIG["_KOR_OPEN_WARMUP_PENDING_DIRECTION"] = new_signal
+                # 조건 성립 순간 해제를 소비한다. 이후 동일 방향 때문에 Telegram이
+                # 생략되더라도 매 루프마다 OPEN WARMUP RELEASE가 반복되지 않는다.
+                LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = _kor_open_warmup_date_key
+                save_engine_state()
                 log_to_file(
                     f"✅ [KOR OPEN WARMUP RELEASE] KST 09:10 이후 첫 방향 방출 "
                     f"| direction={new_signal} | source=warmup_quant"
@@ -18306,6 +18352,9 @@ def data_thread():
             ):
                 usa_open_warmup_release = True
                 LIVE_CONFIG["_USA_OPEN_WARMUP_PENDING_DIRECTION"] = new_signal
+                # USA도 해제 조건 성립 시 1회 소비해 반복 상태 로그를 방지한다.
+                LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _usa_open_warmup_date_key
+                save_engine_state()
                 log_to_file(
                     f"✅ [USA OPEN WARMUP RELEASE] NY 09:40 / KST 22:40 (서머타임) · 23:40 (표준시) 이후 첫 방향 방출 "
                     f"| direction={new_signal} | source=warmup_quant"
