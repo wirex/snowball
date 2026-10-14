@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.14.17
+# Version: 10.14.18
+# 10.14.18: 돌파는 완료봉 종가로 확인하고 BULLISH 중 고점대비 종가 하락 시 BEARISH 즉시 재평가
 # 10.14.17: BEARISH 상태에서는 최근 LH 돌파로 조기 BULLISH 전환, 완료봉 배치 처리 시 전환 누락 방지
 # 10.14.16: 같은 유형 연속 피봇에서 더 극단적인 고점/저점을 갱신해 KOR 낮은 고점 하락전환 지연 개선
 # 10.14.16: 개장 워밍업 해제는 1회만 처리하고 거래일 상태 파일에 저장
@@ -91,7 +92,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.14.17"
+VERSION = "10.14.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7215,8 +7216,20 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
     last_bearish_pivot_key = str(state.get("swing_last_bearish_pivot_key") or "")
     event_key = None
-    extreme_high = float(work.iloc[0]["high"])
-    extreme_low = float(work.iloc[0]["low"])
+    if replay:
+        extreme_high = float(work.iloc[0]["high"])
+        extreme_low = float(work.iloc[0]["low"])
+    else:
+        # 실시간 증분 계산에서는 최근 1분봉 창의 첫 값이 아니라
+        # 직전 루프에 저장한 현재 방향의 활성 극값을 이어받는다.
+        try:
+            extreme_high = float(state.get("swing_extreme_high") or work.iloc[0]["high"])
+        except (TypeError, ValueError):
+            extreme_high = float(work.iloc[0]["high"])
+        try:
+            extreme_low = float(state.get("swing_extreme_low") or work.iloc[0]["low"])
+        except (TypeError, ValueError):
+            extreme_low = float(work.iloc[0]["low"])
 
     for ts, row in rows.iterrows():
         current_i = int(work.index.get_loc(ts))
@@ -7229,6 +7242,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
         bar_high = float(row["high"])
         bar_low = float(row["low"])
+        bar_close = float(row["close"])
 
         highs = [p for p in visible_pivots if p[2] == "H"]
         latest_high = highs[-1] if highs else None
@@ -7252,9 +7266,21 @@ def _update_major_swing_direction_from_completed_1m_structure(
             bullish_reference_price = latest_high_price
         elif previous_high is not None and latest_high_price is not None:
             bullish_reference_price = max(latest_high_price, float(previous_high[3]))
+        # 10.14.18: wick(high) 돌파만으로는 상승 전환하지 않는다.
+        # 완료봉 종가가 임계 수준 위에 있어야 돌파로 인정한다.
         bullish_break = bool(
             bullish_reference_price
-            and bar_high > bullish_reference_price * (1.0 + threshold_pct / 100.0)
+            and bar_close > bullish_reference_price * (1.0 + threshold_pct / 100.0)
+        )
+
+        # BULLISH 실행 중에는 LH가 새로 생길 때까지 기다리지 않는다.
+        # 저장된 활성 고점 또는 현재 완료봉 고점에서 종가가 임계 폭 이상
+        # 내려오면 상승 실패/반전 후보로 즉시 재평가한다.
+        active_peak_for_close = max(float(extreme_high), bar_high)
+        bearish_close_reversal = bool(
+            direction == "BULLISH"
+            and active_peak_for_close > 0
+            and bar_close <= active_peak_for_close * (1.0 - threshold_pct / 100.0)
         )
 
         latest_high_key = ""
@@ -7267,7 +7293,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             bearish_pullback = bool(
                 high_relation == "LH"
                 and latest_high_key != last_bearish_pivot_key
-                and bar_low <= latest_high_price * (1.0 - threshold_pct / 100.0)
+                and bar_close <= latest_high_price * (1.0 - threshold_pct / 100.0)
             )
 
         # LH 근거는 한 번만 소비한다. 같은 고점 때문에 반대 신호가 되풀이되지 않게 한다.
@@ -7276,18 +7302,22 @@ def _update_major_swing_direction_from_completed_1m_structure(
             state["swing_last_bearish_pivot_key"] = latest_high_key
 
         switched = False
-        if bullish_break:
-            if direction != "BULLISH":
-                direction = "BULLISH"
-                switched = True
-                state["swing_anchor_high"] = bar_high
-                state["swing_anchor_low"] = bar_low
-        elif bearish_pullback:
-            if direction != "BEARISH":
-                direction = "BEARISH"
-                switched = True
-                state["swing_anchor_high"] = bar_high
-                state["swing_anchor_low"] = bar_low
+        # 반대 방향으로 전환할 때만 해당 트리거를 평가한다.
+        # 같은 봉에서 bullish_break가 True라고 해서 BULLISH 상태의 하락 전환을
+        # elif가 가려 버리지 않도록 조건을 방향별로 분리한다.
+        if direction != "BULLISH" and bullish_break:
+            direction = "BULLISH"
+            switched = True
+            state["swing_anchor_high"] = bar_high
+            state["swing_anchor_low"] = bar_low
+        elif direction != "BEARISH" and (bearish_close_reversal or bearish_pullback):
+            direction = "BEARISH"
+            switched = True
+            state["swing_anchor_high"] = bar_high
+            state["swing_anchor_low"] = bar_low
+            if latest_high_key:
+                last_bearish_pivot_key = latest_high_key
+                state["swing_last_bearish_pivot_key"] = latest_high_key
 
         if direction == "BULLISH":
             extreme_high = max(extreme_high, bar_high)
