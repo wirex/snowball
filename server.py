@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.08
-# 10.15.08: [매매] 로그/텔레그램에 방향별 선택 종목 기준가와 주문 전 조회 시각 표시
+# Version: 10.15.09
+# 10.15.09: USA 저점 반등형 BULLISH 후보는 PREMARKET/DAY 완료 1분봉 2개 연속 확인 후 확정
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.08"
+VERSION = "10.15.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7367,6 +7367,26 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 int(
                     LIVE_CONFIG.get(
                         "MAJOR_SWING_STRUCTURE_1M_DAY_REVERSAL_CONFIRM_BARS_USA", 2
+                    ) or 2
+                ),
+            )
+
+        # 10.15.09: 저점 반등 경로는 PREMARKET/DAY에서 완료 1분봉 2개 연속 확인 후 BULLISH 확정.
+        # REGULAR는 메인 루프의 별도 USA_REGULAR_FLIP_CONFIRM(2봉)이 있어 중복 지연을 피한다.
+        # 기존 DAY 확인 설정이 2보다 크면 그 값을 낮추지 않는다.
+        if (
+            _current_mode == "USA"
+            and _current_usa_session != "REGULAR"
+            and direction == "BEARISH"
+            and candidate_direction == "BULLISH"
+            and candidate_trigger == "STRUCTURE_BULLISH_REBOUND"
+        ):
+            _day_confirm_bars = max(
+                _day_confirm_bars,
+                2,
+                int(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_STRUCTURE_1M_BULLISH_REBOUND_CONFIRM_BARS_USA", 2
                     ) or 2
                 ),
             )
