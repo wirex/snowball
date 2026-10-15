@@ -14763,7 +14763,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• 핵심 근거: {reason}\n"
             "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
-        if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+        if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
 
         # 10.08.04: Telegram으로 보내는 Vertex AI 전체 메시지를
@@ -14809,7 +14809,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
                     "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                    if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                    if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
                     else ""
                 )
             )
@@ -14824,7 +14824,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
                     "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                    if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                    if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
                     else ""
                 )
             )
@@ -14853,7 +14853,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
                     "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                    if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                    if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
                     else ""
                 )
             )
@@ -15322,7 +15322,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             f"• 핵심 근거: {reason}\n"
             "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
-        if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+        if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
         send_telegram_message(msg)
         return True
@@ -16424,12 +16424,17 @@ def handle_telegram_command(text, chat_id):
         _previous_manual_ai_output_allowed = bool(
             LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)
         )
+        _previous_manual_naver_allowed = bool(
+            LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)
+        )
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = True
         try:
             # 결과 메시지 하나만 전송한다. 별도 시작/상태 알림은 보내지 않는다.
             run_manual_ai_brain(market, chat_id=chat_id)
         finally:
             LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = _previous_manual_ai_output_allowed
+            LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = _previous_manual_naver_allowed
     elif cmd in ["/auto", "/at"]:
         # 자동매매 상태의 단일 진입점. 서버 시작 기본값은 OFF = 관망.
         global OBSERVATION_MODE
