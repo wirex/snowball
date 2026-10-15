@@ -100,7 +100,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.01"
+VERSION = "10.15.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
