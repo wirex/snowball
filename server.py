@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.10
-# 10.15.10: USA 방향은 최근 확정 스윙점의 HH/HL/LH/LL 관계로 판단하고 PREMARKET/DAY 양방향 2봉 확인
+# Version: 10.15.11
+# 10.15.11: 확정 피벗의 같은 유형 높낮이는 추가 0.4% 비교 제한 없이 방향 판정
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.10"
+VERSION = "10.15.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7366,14 +7366,16 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 _pivot_change_pct = (
                     (_pivot_price / float(_previous_same_type[3]) - 1.0) * 100.0
                 )
-                if _pivot_change_pct > threshold_pct:
+                # 10.15.11: 피벗은 앞단의 최소 변동폭/간격 필터를 통과한 값이므로,
+                # 같은 유형 두 피벗의 방향 관계는 추가 0.4% 제한 없이 부호로 판정한다.
+                if _pivot_change_pct > 0:
                     structural_pivot_direction = "BULLISH"
                     structural_pivot_trigger = (
                         "STRUCTURE_BULLISH_HIGHER_HIGH"
                         if _pivot_type == "H"
                         else "STRUCTURE_BULLISH_HIGHER_LOW"
                     )
-                elif _pivot_change_pct < -threshold_pct:
+                elif _pivot_change_pct < 0:
                     structural_pivot_direction = "BEARISH"
                     structural_pivot_trigger = (
                         "STRUCTURE_BEARISH_LOWER_HIGH"
