@@ -14763,7 +14763,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• 핵심 근거: {reason}\n"
             "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
-        msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+        if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+            msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
 
         # 10.08.04: Telegram으로 보내는 Vertex AI 전체 메시지를
         # 날짜별 server_YYYYMMDD.log에도 원문 그대로 보존한다.
@@ -14806,7 +14807,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
                 f"• 재호출 보호: 약 {remaining}초\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-                + _fetch_naver_ai_briefing_for_manual_ai()
+                + (
+                    "\\n\\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                    if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                    else ""
+                )
             )
         else:
             log_to_file(
@@ -14817,7 +14822,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"🧠 [AI 종합 결과] {market} 시장\n"
                 f"• Vertex AI 분석 실패: {type(e).__name__}\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-                + _fetch_naver_ai_briefing_for_manual_ai()
+                + (
+                    "\\n\\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                    if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                    else ""
+                )
             )
         return False
 
@@ -14842,7 +14851,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
                 f"• 재호출 보호: 약 {remaining}초\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-                + _fetch_naver_ai_briefing_for_manual_ai()
+                + (
+                    "\\n\\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                    if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                    else ""
+                )
             )
             return False
         credentials = None
@@ -15309,7 +15322,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             f"• 핵심 근거: {reason}\n"
             "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
-        msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+        if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
+            msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
         send_telegram_message(msg)
         return True
 
