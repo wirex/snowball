@@ -61,7 +61,7 @@ launchctl load -w ~/Library/LaunchAgents/com.wirex.snowball-log-uploader.plist
 launchctl start com.wirex.snowball-log-uploader
 ```
 
-The template currently points to `/Users/wirex/src/trading`; adjust the paths if your checkout differs. The launcher reads the token from the protected environment file. Keep log uploading independent from the trading server so a GitHub/API outage cannot interrupt trading. Run `python3 -m unittest tests/test_log_uploader_redaction.py` before enabling the background process.
+The template currently points to `/Users/wirex/src/trading`; adjust the paths if your checkout differs. The launcher reads the token from the protected environment file. Keep log uploading independent from the trading server so a GitHub/API outage cannot interrupt trading. Run `python3 -m unittest discover -s tests` before enabling the background process.
 
 ## Limits / operational notes
 
