@@ -19,3 +19,7 @@ trading.db
 
 ai_trade_review.json
 ai_trade_review.json.tmp
+
+# Local log-uploader state (never commit)
+.snowball_log_upload_state.json
+.snowball_log_upload_state.json.tmp

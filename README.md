@@ -123,8 +123,9 @@ AI BRAIN is used as a verification and risk-control layer around the quantitativ
 ```text
 snowball/
 ├── server.py                 # Current production source
+├── log_uploader.py           # Redacted periodic runtime-log uploader
 ├── README.md                 # Project overview and current operating policy
-├── docs/                     # Documentation and CHANGELOG files
+├── docs/                     # Documentation and CHANGELOG files, including LOG_UPLOADER.md
 ├── old/                      # Archived previous server sources
 └── ...
 ```
@@ -133,10 +134,12 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.15.01**
+**10.15.03**
 
 ### Recent Version History
 
+- **10.15.03** — Added a separate periodic log uploader that redacts common credentials and account/contact data before uploading bounded log chunks directly to `logs/YYYY/MM/DD/` on `main`. The uploader runs independently of the trading server and writes to the existing `logs/` folder on `main`.
+- **10.15.02** — USA DAY direction changes require two consecutive completed 1-minute-bar confirmations to reduce whipsaw; other sessions and KOR behavior remain unchanged.
 - **10.15.01** — Removed the forced first direction alert at the end of the 10-minute opening warmup; alerts now require a genuine direction change. Split the USA 1-minute opposite-direction reversal threshold from pivot labeling and set the reversal test to 0.30%, while retaining the 0.20% pivot-change threshold and two-completed-bar confirmation.
 - **10.03.21** — KOR Entry Filter introduced as a new-entry confirmation layer.
 - **10.03.22** — KOR Major Swing parameters updated to 0.80% minimum width / 7-bar minimum gap; exit-before-entry behavior separated.
@@ -161,7 +164,7 @@ The production server is designed to run in the user's local trading environment
 - `trade_journal.json`
 - `ai_trade_review.json`
 
-Credentials and local runtime state should not be committed to the repository.
+Credentials and local runtime state should not be committed to the repository. See `docs/LOG_UPLOADER.md` for the opt-in redacted runtime-log uploader; it stores data on the separate private `runtime-logs` branch.
 
 ## Important
 
