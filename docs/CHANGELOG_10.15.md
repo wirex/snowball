@@ -1,5 +1,12 @@
 # SnowBall Change Log — 10.15
 
+## 10.15.03 — Stronger 1-minute pivot filtering
+
+- Raised the default minimum amplitude for confirmed 1-minute pivots to **0.30% for KOR** and **0.40% for USA**, so smaller alternating pivots are filtered out.
+- Raised same-type high/low structure-label change thresholds to **0.30% for KOR** and **0.40% for USA**.
+- Kept the USA opposite-direction reversal threshold at **0.30%** and retained the existing left/right bar confirmation settings.
+- This is a direct parameter change; it has **not** been validated by a new backtest. Results and signal delay should be monitored before relying on it for live automated trading.
+
 ## 10.15.01 — Opening warmup alert removal and USA whipsaw reduction
 
 - Removed the forced BULLISH/BEARISH baseline alert that was emitted solely because the KOR/USA 10-minute opening warmup had ended.
