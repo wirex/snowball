@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.11
-# 10.15.11: 확정 피벗의 같은 유형 높낮이는 추가 0.4% 비교 제한 없이 방향 판정
+# Version: 10.15.12
+# 10.15.12: USA 방향 전용 피벗을 0.15%/2봉으로 분리하고 비교 가격·변화율·방향 확인 정보를 로그에 표시
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.11"
+VERSION = "10.15.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -451,6 +451,10 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS": 1,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA": 0.20,
+    # 10.15.12: USA 방향 후보는 표시용 메이저 피벗보다 조금 민감하게 검출하되,
+    # 완료 1분봉 2개 연속 확인을 통과한 뒤에만 PREMARKET/DAY 방향을 확정한다.
+    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_AMPLITUDE_PCT_USA": 0.15,
+    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_GAP_BARS_USA": 2,
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
@@ -7351,6 +7355,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
         # 단순한 0.30% 반등/하락만으로 USA 방향이 뒤집히는 것을 막는다.
         structural_pivot_direction = ""
         structural_pivot_trigger = ""
+        structural_pivot_note = ""
         if visible_pivots:
             latest_structural_pivot = visible_pivots[-1]
             _pivot_type = latest_structural_pivot[2]
@@ -7366,8 +7371,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 _pivot_change_pct = (
                     (_pivot_price / float(_previous_same_type[3]) - 1.0) * 100.0
                 )
-                # 10.15.11: 피벗은 앞단의 최소 변동폭/간격 필터를 통과한 값이므로,
-                # 같은 유형 두 피벗의 방향 관계는 추가 0.4% 제한 없이 부호로 판정한다.
+                # 확정 피벗은 같은 유형의 실제 높낮이 부호로 판단한다.
+                # 별도의 0.20% 방향 판정 하한은 두지 않는다.
                 if _pivot_change_pct > 0:
                     structural_pivot_direction = "BULLISH"
                     structural_pivot_trigger = (
@@ -7382,6 +7387,20 @@ def _update_major_swing_direction_from_completed_1m_structure(
                         if _pivot_type == "H"
                         else "STRUCTURE_BEARISH_LOWER_LOW"
                     )
+                _pivot_ts = work.index[int(latest_structural_pivot[1])].strftime("%H:%M:%S")
+                structural_pivot_note = (
+                    f"{_pivot_type}@{_pivot_ts} "
+                    f"{float(_previous_same_type[3]):.4f}->{_pivot_price:.4f} "
+                    f"({_pivot_change_pct:+.3f}%) "
+                    f"=> {structural_pivot_trigger or 'FLAT'}"
+                )
+            else:
+                _pivot_ts = work.index[int(latest_structural_pivot[1])].strftime("%H:%M:%S")
+                structural_pivot_note = (
+                    f"{_pivot_type}@{_pivot_ts} price={_pivot_price:.4f} "
+                    f"previous_same_type=NA => WAIT"
+                )
+        state["swing_latest_pivot_note"] = structural_pivot_note
 
         switched = False
         candidate_trigger = ""
@@ -7555,6 +7574,10 @@ def _update_major_swing_direction_from_completed_1m_structure(
         "direction": direction,
         "changed": changed,
         "trigger": trigger,
+        "direction_pivot_note": str(state.get("swing_latest_pivot_note") or ""),
+        "pending_reversal_direction": str(state.get("swing_pending_reversal_direction") or ""),
+        "pending_reversal_count": int(state.get("swing_pending_reversal_count") or 0),
+        "pending_reversal_required": int(_day_confirm_bars),
         # 실시간 전환일 때만 event_key를 live-event timestamp로 제공한다.
         "event_key": event_key if changed and not replay else None,
         # 재시작/초기화 시 재생한 과거 히스토리의 기간과 마지막 과거 전환 시각.
@@ -7824,6 +7847,33 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     candidates, chosen, confirmed = _find_major_swing_pivots(
         frame, left, right, min_amp, gap
     )
+    # 10.15.12: USA 방향용 피벗은 표시/진입필터용 메이저 피벗과 분리한다.
+    # 짧은 LH/HL 관계가 0.20%·3봉 필터 때문에 누락되지 않도록 0.15%·2봉을 사용한다.
+    # 방향 후보는 _update_major_swing_direction_from_completed_1m_structure 내부에서
+    # 미국 PREMARKET/DAY 완료 1분봉 2개 연속 확인을 통과해야 확정된다.
+    direction_confirmed = confirmed
+    if mode == "USA":
+        _direction_min_amp = max(
+            0.0,
+            float(
+                LIVE_CONFIG.get(
+                    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_AMPLITUDE_PCT_USA",
+                    0.15,
+                ) or 0.15
+            ),
+        )
+        _direction_gap = max(
+            2,
+            int(
+                LIVE_CONFIG.get(
+                    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_GAP_BARS_USA",
+                    2,
+                ) or 2
+            ),
+        )
+        _, _, direction_confirmed = _find_major_swing_pivots(
+            frame, left, right, _direction_min_amp, _direction_gap
+        )
     if confirmed:
         confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
         confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
@@ -7929,7 +7979,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         frame,
         state,
         same_type_min_change_pct,
-        confirmed_pivots=confirmed,
+        confirmed_pivots=direction_confirmed,
         reversal_threshold_pct=reversal_threshold_pct,
         market_mode=mode,
     )
@@ -8088,6 +8138,25 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
         )
+
+    # 10.15.12: 매번 방향 판정에 실제 사용한 USA 피벗 비교와 2봉 확인 진행도를 남긴다.
+    # 차트의 LH/HL이 누락됐는지, 피벗은 감지했지만 확인 대기 중인지 로그만으로 구분할 수 있다.
+    _direction_pivot_note = str(swing_result.get("direction_pivot_note") or "").strip()
+    if mode == "USA" and _direction_pivot_note:
+        reason += f" | [USA PIVOT COMPARE] {_direction_pivot_note}"
+    if mode == "USA":
+        _confirm_pending_direction = str(
+            swing_result.get("pending_reversal_direction") or ""
+        ).upper().strip()
+        _confirm_pending_count = int(swing_result.get("pending_reversal_count") or 0)
+        _confirm_pending_required = max(
+            1, int(swing_result.get("pending_reversal_required") or 1)
+        )
+        if _confirm_pending_direction in ("BULLISH", "BEARISH") and _confirm_pending_count > 0:
+            reason += (
+                f" | [USA PIVOT CONFIRM] {_confirm_pending_direction} "
+                f"{_confirm_pending_count}/{_confirm_pending_required} 완료봉"
+            )
 
     if structure_break_new and structure_trigger == "STRUCTURE_BULLISH_REBOUND":
         _switch_low = swing_result.get("switch_reference_low")
