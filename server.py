@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.12
-# 10.15.12: USA 방향 전용 피벗을 0.15%/2봉으로 분리하고 비교 가격·변화율·방향 확인 정보를 로그에 표시
+# Version: 10.16.01
+# 10.16.01: USA 방향 전환을 골짜기 중심으로 판단 — 상승은 HL 후 중간 고점 종가 돌파, 하락은 확정 골짜기 지지 이탈
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.12"
+VERSION = "10.16.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7134,14 +7134,14 @@ def _update_major_swing_direction_from_completed_1m_structure(
     market_mode=None,
 ) -> dict:
     """
-    KOR/USA 공통 구조 기반 1분 방향 추적기.
+    KOR/USA 구조 기반 1분 방향 추적기.
 
-    - 이전에 확정된 스윙 고점을 완료봉 고가가 유효 폭 이상 돌파하면 BULLISH 후보.
-    - 이전 고점보다 충분히 낮은 Lower High(LH)가 확정되고, 그 고점에서
-      유효 폭 이상 하락한 완료봉이 나오면 BEARISH 후보.
-    - 동일 LH는 한 번만 하락 전환 근거로 사용한다.
-    - USA BEARISH 중에는 신규 저점 봉 이후 활성 저점 대비 0.30% 종가 반등도 BULLISH 후보로 인정한다.
-    - forming bar는 사용하지 않는다. 피벗 관계 기준과 반대 방향 전환 기준을 분리할 수 있다.
+    - KOR은 기존 규칙을 유지한다.
+    - USA는 확정 골짜기를 주 기준으로 사용한다.
+    - 상승 후보: 최근 골짜기가 HL이고, 두 골짜기 사이의 중간 고점을 완료봉 종가로 돌파.
+    - 하락 후보: 완료봉 종가가 마지막 확정 골짜기 지지 아래에서 마감.
+    - USA PREMARKET/DAY에서는 반대 방향 후보가 완료 1분봉 2개 연속 유지되어야 확정한다.
+    - forming bar는 사용하지 않는다.
     """
     valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
     threshold_pct = max(0.0, float(threshold_pct or 0.20))
@@ -7350,63 +7350,106 @@ def _update_major_swing_direction_from_completed_1m_structure(
             last_bearish_pivot_key = latest_high_key
             state["swing_last_bearish_pivot_key"] = latest_high_key
 
-        # 10.15.10: 최근에 확정된 스윙점과 직전 같은 유형 스윙점을 비교한다.
-        # 고점 HH / 저점 HL이면 BULLISH, 고점 LH / 저점 LL이면 BEARISH 후보다.
-        # 단순한 0.30% 반등/하락만으로 USA 방향이 뒤집히는 것을 막는다.
+        # 10.16.01: USA 방향 판단은 고점 변화가 아니라 골짜기(확정 저점)를 주 기준으로 사용한다.
+        # 상승: 최근 두 골짜기가 HL이고, 그 사이의 중간 고점을 완료봉 종가로 돌파해야 한다.
+        # 하락: 마지막 확정 골짜기 지지 아래에서 완료봉 종가가 마감되면 LL 이탈 후보가 된다.
+        # 단순 반등률/낮은 고점(LH)만으로 방향을 뒤집지 않는다.
         structural_pivot_direction = ""
         structural_pivot_trigger = ""
         structural_pivot_note = ""
-        if visible_pivots:
-            latest_structural_pivot = visible_pivots[-1]
-            _pivot_type = latest_structural_pivot[2]
-            _pivot_price = float(latest_structural_pivot[3])
-            _previous_same_type = next(
-                (
-                    p for p in reversed(visible_pivots[:-1])
-                    if p[2] == _pivot_type
-                ),
-                None,
+        direction_lows = sorted(
+            (p for p in visible_pivots if p[2] == "L"),
+            key=lambda p: int(p[1]),
+        )
+        latest_valley = direction_lows[-1] if direction_lows else None
+        previous_valley = direction_lows[-2] if len(direction_lows) >= 2 else None
+        valley_relation = ""
+        valley_change_pct = None
+        middle_peak = None
+        valley_details = "valley=NA"
+
+        if latest_valley is not None:
+            _latest_valley_i = int(latest_valley[1])
+            _latest_valley_price = float(latest_valley[3])
+            _latest_valley_time = work.index[_latest_valley_i].strftime("%H:%M:%S")
+            valley_details = (
+                f"L@{_latest_valley_time}={_latest_valley_price:.4f}"
             )
-            if _previous_same_type is not None and float(_previous_same_type[3]) > 0:
-                _pivot_change_pct = (
-                    (_pivot_price / float(_previous_same_type[3]) - 1.0) * 100.0
+            if previous_valley is not None and float(previous_valley[3]) > 0:
+                _previous_valley_i = int(previous_valley[1])
+                _previous_valley_price = float(previous_valley[3])
+                valley_change_pct = (
+                    (_latest_valley_price / _previous_valley_price - 1.0) * 100.0
                 )
-                # 확정 피벗은 같은 유형의 실제 높낮이 부호로 판단한다.
-                # 별도의 0.20% 방향 판정 하한은 두지 않는다.
-                if _pivot_change_pct > 0:
-                    structural_pivot_direction = "BULLISH"
-                    structural_pivot_trigger = (
-                        "STRUCTURE_BULLISH_HIGHER_HIGH"
-                        if _pivot_type == "H"
-                        else "STRUCTURE_BULLISH_HIGHER_LOW"
+                if valley_change_pct > 0:
+                    valley_relation = "HL"
+                elif valley_change_pct < 0:
+                    valley_relation = "LL"
+                else:
+                    valley_relation = "EQUAL"
+
+                _middle_peaks = [
+                    p for p in visible_pivots
+                    if p[2] == "H"
+                    and _previous_valley_i < int(p[1]) < _latest_valley_i
+                ]
+                if _middle_peaks:
+                    middle_peak = max(_middle_peaks, key=lambda p: float(p[3]))
+                valley_details = (
+                    f"{valley_relation} "
+                    f"L@{work.index[_previous_valley_i].strftime('%H:%M:%S')}="
+                    f"{_previous_valley_price:.4f}->"
+                    f"L@{_latest_valley_time}={_latest_valley_price:.4f} "
+                    f"({valley_change_pct:+.3f}%)"
+                )
+                if middle_peak is not None:
+                    valley_details += (
+                        f" | middle_H@{work.index[int(middle_peak[1])].strftime('%H:%M:%S')}="
+                        f"{float(middle_peak[3]):.4f}"
                     )
-                elif _pivot_change_pct < 0:
-                    structural_pivot_direction = "BEARISH"
-                    structural_pivot_trigger = (
-                        "STRUCTURE_BEARISH_LOWER_HIGH"
-                        if _pivot_type == "H"
-                        else "STRUCTURE_BEARISH_LOWER_LOW"
-                    )
-                _pivot_ts = work.index[int(latest_structural_pivot[1])].strftime("%H:%M:%S")
-                structural_pivot_note = (
-                    f"{_pivot_type}@{_pivot_ts} "
-                    f"{float(_previous_same_type[3]):.4f}->{_pivot_price:.4f} "
-                    f"({_pivot_change_pct:+.3f}%) "
-                    f"=> {structural_pivot_trigger or 'FLAT'}"
-                )
-            else:
-                _pivot_ts = work.index[int(latest_structural_pivot[1])].strftime("%H:%M:%S")
-                structural_pivot_note = (
-                    f"{_pivot_type}@{_pivot_ts} price={_pivot_price:.4f} "
-                    f"previous_same_type=NA => WAIT"
-                )
+
+        # USA bearish: do not flip on an LH or a brief percentage pullback.
+        # Require the completed close to break below the most recently confirmed valley.
+        if (
+            _current_mode == "USA"
+            and direction != "BEARISH"
+            and latest_valley is not None
+            and _latest_valley_price > 0
+            and bar_close < _latest_valley_price
+        ):
+            structural_pivot_direction = "BEARISH"
+            structural_pivot_trigger = "STRUCTURE_BEARISH_VALLEY_BREAK"
+            structural_pivot_note = (
+                f"{valley_details} | close={bar_close:.4f} "
+                f"< valley_support={_latest_valley_price:.4f} => "
+                f"{structural_pivot_trigger}"
+            )
+
+        # USA bullish: require a higher valley AND a completed-close breakout above
+        # the highest confirmed swing peak between the previous and latest valleys.
+        elif (
+            _current_mode == "USA"
+            and direction != "BULLISH"
+            and valley_relation == "HL"
+            and middle_peak is not None
+            and bar_close > float(middle_peak[3])
+        ):
+            structural_pivot_direction = "BULLISH"
+            structural_pivot_trigger = "STRUCTURE_BULLISH_HL_BREAK"
+            structural_pivot_note = (
+                f"{valley_details} | close={bar_close:.4f} "
+                f"> middle_H={float(middle_peak[3]):.4f} => "
+                f"{structural_pivot_trigger}"
+            )
+        else:
+            structural_pivot_note = (
+                f"{valley_details} | close={bar_close:.4f} "
+                f"| trigger={structural_pivot_trigger or 'WAIT'}"
+            )
         state["swing_latest_pivot_note"] = structural_pivot_note
 
         switched = False
         candidate_trigger = ""
-        # 10.15.10: USA는 최근 확정 스윙점의 구조 관계로만 방향 후보를 만든다.
-        # HH/HL이면 상승, LH/LL이면 하락이며, 저점 대비 일정 퍼센트 반등만으로는
-        # BULLISH로 전환하지 않는다. KOR은 기존 전환 규칙을 유지한다.
         if _current_mode == "USA":
             if structural_pivot_direction and structural_pivot_direction != direction:
                 candidate_direction = structural_pivot_direction
@@ -7414,6 +7457,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             else:
                 candidate_direction = ""
         else:
+            # 국장은 기존 방향 전환 규칙을 그대로 유지한다.
             if direction != "BULLISH" and bullish_break:
                 candidate_direction = "BULLISH"
                 candidate_trigger = "STRUCTURE_BULLISH_BREAK"
