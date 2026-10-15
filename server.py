@@ -15815,9 +15815,12 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             )
 
         def _record_time(record):
+            # 실제 날짜/타임스탬프를 먼저 비교한다. createdAtLabel은 "14" 같은
+            # 시각 라벨일 수 있으므로 최신 항목 정렬 기준으로 우선 사용하지 않는다.
             return str(
-                record.get("createdAtLabel") or record.get("createdAt")
-                or record.get("briefingHour") or record.get("briefingDate") or ""
+                record.get("createdAt") or record.get("publishedAt")
+                or record.get("publishDateTime") or record.get("briefingDate")
+                or record.get("briefingHour") or record.get("createdAtLabel") or ""
             )
 
         record = max(records, key=_record_time)
