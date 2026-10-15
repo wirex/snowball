@@ -7371,20 +7371,22 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 ),
             )
 
-        # 10.15.09: 미국장의 하락→상승 전환은 PREMARKET/DAY/REGULAR 구분 없이
-        # 서로 다른 완료 1분봉 2개에서 BULLISH 후보가 연속 확인되어야 확정한다.
-        # 골짜기 반등의 단일 봉 노이즈로 즉시 BULLISH가 뜨는 것을 줄인다.
-        # 이 확인은 USA 방향 전환에만 적용하며 KOR 로직/진입 필터/주문 시간 조건은 변경하지 않는다.
+        # 10.15.09: 저점 반등 경로는 PREMARKET/DAY에서 완료 1분봉 2개 연속 확인 후 BULLISH 확정.
+        # REGULAR는 메인 루프의 별도 USA_REGULAR_FLIP_CONFIRM(2봉)이 있어 중복 지연을 피한다.
+        # 기존 DAY 확인 설정이 2보다 크면 그 값을 낮추지 않는다.
         if (
             _current_mode == "USA"
+            and _current_usa_session != "REGULAR"
             and direction == "BEARISH"
             and candidate_direction == "BULLISH"
+            and candidate_trigger == "STRUCTURE_BULLISH_REBOUND"
         ):
             _day_confirm_bars = max(
+                _day_confirm_bars,
                 2,
                 int(
                     LIVE_CONFIG.get(
-                        "MAJOR_SWING_STRUCTURE_1M_BULLISH_CONFIRM_BARS_USA", 2
+                        "MAJOR_SWING_STRUCTURE_1M_BULLISH_REBOUND_CONFIRM_BARS_USA", 2
                     ) or 2
                 ),
             )
