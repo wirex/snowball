@@ -2,7 +2,7 @@
 
 Version: 10.15.03
 
-This helper periodically uploads **redacted, complete lines** from local `logs/server_YYYYMMDD.log` files to the private `wirex/snowball` repository on the separate `runtime-logs` branch. Runtime data is not committed to `main`.
+This helper periodically uploads **redacted, complete lines** from local `logs/server_YYYYMMDD.log` files to the private `wirex/snowball` repository under the existing `logs/` directory on `main`. Log chunks are committed directly under `logs/YYYY/MM/DD/` on `main`.
 
 ## Behavior
 
@@ -13,7 +13,7 @@ This helper periodically uploads **redacted, complete lines** from local `logs/s
 - Redacts common API keys/tokens/passwords, labeled KIS account fields, emails, phone numbers, and common GitHub/Google/Slack-style secret formats.
 - Uses content-hashed chunk names so retries do not overwrite different content.
 - Stores the token only in the process environment. Never put it in source code, a plist, or the repository.
-- Uses GitHub Contents API; each uploaded chunk becomes a commit on `runtime-logs`. Keep the repository private.
+- Uses GitHub Contents API; each uploaded chunk becomes a commit on `main`. Keep the repository private.
 
 **Security note:** automated redaction is best-effort, not a guarantee. Review a sample upload before leaving this running. Add patterns to `REDACTION_PATTERNS` if your logs contain other sensitive fields. Revoke the token immediately if it is exposed.
 
@@ -28,13 +28,12 @@ This helper periodically uploads **redacted, complete lines** from local `logs/s
    cat > ~/.config/snowball/log-uploader.env <<'EOF'
    export SNOWBALL_GITHUB_TOKEN='PASTE_TOKEN_HERE'
    export SNOWBALL_GITHUB_REPO='wirex/snowball'
-   export SNOWBALL_GITHUB_BRANCH='runtime-logs'
+   export SNOWBALL_GITHUB_BRANCH='main'
    export SNOWBALL_LOG_UPLOAD_INTERVAL='900'
    EOF
    chmod 600 ~/.config/snowball/log-uploader.env
    ```
 
-3. Ensure the private `runtime-logs` branch exists. The uploader does not create branches automatically.
 
 ## Manual test (recommended before automation)
 
@@ -48,7 +47,7 @@ set +a
 python3 log_uploader.py --log-dir ./logs --once
 ```
 
-Check `runtime-logs/logs/YYYY/MM/DD/` on GitHub. Confirm secrets, account identifiers, email addresses, and phone numbers are redacted before enabling background execution.
+Check `logs/YYYY/MM/DD/` on the `main` branch in GitHub. Confirm secrets, account identifiers, email addresses, and phone numbers are redacted before enabling background execution.
 
 ## Run continuously
 
