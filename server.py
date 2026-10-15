@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.09
-# 10.15.09: USA 저점 반등형 BULLISH 후보는 PREMARKET/DAY 완료 1분봉 2개 연속 확인 후 확정
+# Version: 10.15.10
+# 10.15.10: USA 방향은 최근 확정 스윙점의 HH/HL/LH/LL 관계로 판단하고 PREMARKET/DAY 양방향 2봉 확인
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.09"
+VERSION = "10.15.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7346,20 +7346,62 @@ def _update_major_swing_direction_from_completed_1m_structure(
             last_bearish_pivot_key = latest_high_key
             state["swing_last_bearish_pivot_key"] = latest_high_key
 
+        # 10.15.10: 최근에 확정된 스윙점과 직전 같은 유형 스윙점을 비교한다.
+        # 고점 HH / 저점 HL이면 BULLISH, 고점 LH / 저점 LL이면 BEARISH 후보다.
+        # 단순한 0.30% 반등/하락만으로 USA 방향이 뒤집히는 것을 막는다.
+        structural_pivot_direction = ""
+        structural_pivot_trigger = ""
+        if visible_pivots:
+            latest_structural_pivot = visible_pivots[-1]
+            _pivot_type = latest_structural_pivot[2]
+            _pivot_price = float(latest_structural_pivot[3])
+            _previous_same_type = next(
+                (
+                    p for p in reversed(visible_pivots[:-1])
+                    if p[2] == _pivot_type
+                ),
+                None,
+            )
+            if _previous_same_type is not None and float(_previous_same_type[3]) > 0:
+                _pivot_change_pct = (
+                    (_pivot_price / float(_previous_same_type[3]) - 1.0) * 100.0
+                )
+                if _pivot_change_pct > threshold_pct:
+                    structural_pivot_direction = "BULLISH"
+                    structural_pivot_trigger = (
+                        "STRUCTURE_BULLISH_HIGHER_HIGH"
+                        if _pivot_type == "H"
+                        else "STRUCTURE_BULLISH_HIGHER_LOW"
+                    )
+                elif _pivot_change_pct < -threshold_pct:
+                    structural_pivot_direction = "BEARISH"
+                    structural_pivot_trigger = (
+                        "STRUCTURE_BEARISH_LOWER_HIGH"
+                        if _pivot_type == "H"
+                        else "STRUCTURE_BEARISH_LOWER_LOW"
+                    )
+
         switched = False
         candidate_trigger = ""
-        # 10.15.07: 기존 pivot 돌파가 우선이고, 아직 LH 돌파 전이라면 저점 반등 후보를 사용한다.
-        if direction != "BULLISH" and bullish_break:
-            candidate_direction = "BULLISH"
-            candidate_trigger = "STRUCTURE_BULLISH_BREAK"
-        elif bullish_rebound_from_low:
-            candidate_direction = "BULLISH"
-            candidate_trigger = "STRUCTURE_BULLISH_REBOUND"
-        elif direction != "BEARISH" and (bearish_close_reversal or bearish_pullback):
-            candidate_direction = "BEARISH"
-            candidate_trigger = "STRUCTURE_BEARISH_BREAK"
+        # 10.15.10: USA는 최근 확정 스윙점의 구조 관계로만 방향 후보를 만든다.
+        # HH/HL이면 상승, LH/LL이면 하락이며, 저점 대비 일정 퍼센트 반등만으로는
+        # BULLISH로 전환하지 않는다. KOR은 기존 전환 규칙을 유지한다.
+        if _current_mode == "USA":
+            if structural_pivot_direction and structural_pivot_direction != direction:
+                candidate_direction = structural_pivot_direction
+                candidate_trigger = structural_pivot_trigger
+            else:
+                candidate_direction = ""
         else:
-            candidate_direction = ""
+            if direction != "BULLISH" and bullish_break:
+                candidate_direction = "BULLISH"
+                candidate_trigger = "STRUCTURE_BULLISH_BREAK"
+            elif direction != "BEARISH" and (bearish_close_reversal or bearish_pullback):
+                candidate_direction = "BEARISH"
+                candidate_trigger = "STRUCTURE_BEARISH_BREAK"
+            else:
+                candidate_direction = ""
+
         _day_confirm_bars = 1
         if _current_mode == "USA" and _current_usa_session == "DAY":
             _day_confirm_bars = max(
@@ -7371,22 +7413,15 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 ),
             )
 
-        # 10.15.09: 저점 반등 경로는 PREMARKET/DAY에서 완료 1분봉 2개 연속 확인 후 BULLISH 확정.
-        # REGULAR는 메인 루프의 별도 USA_REGULAR_FLIP_CONFIRM(2봉)이 있어 중복 지연을 피한다.
-        # 기존 DAY 확인 설정이 2보다 크면 그 값을 낮추지 않는다.
-        if (
-            _current_mode == "USA"
-            and _current_usa_session != "REGULAR"
-            and direction == "BEARISH"
-            and candidate_direction == "BULLISH"
-            and candidate_trigger == "STRUCTURE_BULLISH_REBOUND"
-        ):
+        # 10.15.10: 미국 프리마켓/DAY에서는 HH/HL/LH/LL 구조 전환을
+        # 완료 1분봉 2개 연속 확인한다. 정규장은 기존 외부 2봉 확인 게이트를 사용한다.
+        if _current_mode == "USA" and _current_usa_session in {"PREMARKET", "DAY"}:
             _day_confirm_bars = max(
                 _day_confirm_bars,
                 2,
                 int(
                     LIVE_CONFIG.get(
-                        "MAJOR_SWING_STRUCTURE_1M_BULLISH_REBOUND_CONFIRM_BARS_USA", 2
+                        "MAJOR_SWING_STRUCTURE_1M_DIRECTION_CONFIRM_BARS_USA", 2
                     ) or 2
                 ),
             )
@@ -7490,8 +7525,16 @@ def _update_major_swing_direction_from_completed_1m_structure(
         trigger = f"STRUCTURE_{direction}_RESTORED"
     elif changed:
         _last_switch_trigger = str(state.get("swing_last_switch_trigger") or "")
+        _structure_triggers = {
+            "STRUCTURE_BULLISH_HIGHER_HIGH",
+            "STRUCTURE_BULLISH_HIGHER_LOW",
+            "STRUCTURE_BEARISH_LOWER_HIGH",
+            "STRUCTURE_BEARISH_LOWER_LOW",
+        }
         trigger = (
-            "STRUCTURE_BULLISH_REBOUND"
+            _last_switch_trigger
+            if _last_switch_trigger in _structure_triggers
+            else "STRUCTURE_BULLISH_REBOUND"
             if direction == "BULLISH" and _last_switch_trigger == "STRUCTURE_BULLISH_REBOUND"
             else "STRUCTURE_BULLISH_BREAK"
             if direction == "BULLISH"
