@@ -15337,7 +15337,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "🧠 [AI 종합 결과] 한국 시장\n"
             f"• Vertex AI 분석 실패: {type(e).__name__}\n"
             "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-            + _fetch_naver_ai_briefing_for_manual_ai()
+            + (
+                "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
+                else ""
+            )
         )
         return False
 
