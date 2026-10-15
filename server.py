@@ -14808,7 +14808,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"• 재호출 보호: 약 {remaining}초\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
-                    "\\n\\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                    "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
                     if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
                     else ""
                 )
@@ -14823,7 +14823,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"• Vertex AI 분석 실패: {type(e).__name__}\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
-                    "\\n\\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                    "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
                     if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
                     else ""
                 )
@@ -14852,7 +14852,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 f"• 재호출 보호: 약 {remaining}초\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
-                    "\\n\\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                    "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
                     if bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
                     else ""
                 )
