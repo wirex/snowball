@@ -7591,6 +7591,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
             "STRUCTURE_BULLISH_HIGHER_LOW",
             "STRUCTURE_BEARISH_LOWER_HIGH",
             "STRUCTURE_BEARISH_LOWER_LOW",
+            "STRUCTURE_BULLISH_HL_BREAK",
+            "STRUCTURE_BEARISH_VALLEY_BREAK",
         }
         trigger = (
             _last_switch_trigger
