@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.wirex.snowball-log-uploader</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/wirex/src/trading/scripts/run_log_uploader.sh</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>/Users/wirex/src/trading/logs/log_uploader.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/wirex/src/trading/logs/log_uploader.err.log</string>
+</dict>
+</plist>
