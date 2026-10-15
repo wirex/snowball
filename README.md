@@ -134,10 +134,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.15.03**
+**10.15.04**
 
 ### Recent Version History
 
+- **10.15.04** — Simplified manual `/ai` Telegram output to show only core Quant/Vertex results and appended the latest Naver AI briefing to the same response. Removed the separate command-start message; Naver lookup runs only when a user manually invokes `/ai`. AI results remain informational and do not change Quant direction or orders.
 - **10.15.03** — Added a separate periodic log uploader that redacts common credentials and account/contact data before uploading bounded log chunks directly to `logs/YYYY/MM/DD/` on `main`. The uploader runs independently of the trading server and writes to the existing `logs/` folder on `main`.
 - **10.15.02** — USA DAY direction changes require two consecutive completed 1-minute-bar confirmations to reduce whipsaw; other sessions and KOR behavior remain unchanged.
 - **10.15.01** — Removed the forced first direction alert at the end of the 10-minute opening warmup; alerts now require a genuine direction change. Split the USA 1-minute opposite-direction reversal threshold from pivot labeling and set the reversal test to 0.30%, while retaining the 0.20% pivot-change threshold and two-completed-bar confirmation.
