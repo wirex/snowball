@@ -7127,7 +7127,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
     confirmed_pivots=None,
     reversal_threshold_pct=None,
     rebound_alert_pct: float = 0.30,
-) -> dict:    """
+) -> dict:
+    """
     KOR/USA 공통 구조 기반 1분 방향 추적기.
 
     - 이전에 확정된 스윙 고점을 완료봉 고가가 유효 폭 이상 돌파하면 BULLISH 후보.
