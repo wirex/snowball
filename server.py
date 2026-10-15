@@ -3,6 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 10.15.07
 # 10.15.07: USA BEARISH 중 활성 저점 대비 0.30% 완료봉 종가 반등을 실제 BULLISH 전환 후보로 반영
+# 10.15.06: 별도 반등 관찰 알림 초안; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
 # 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
@@ -7126,6 +7127,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
     threshold_pct: float = 0.20,
     confirmed_pivots=None,
     reversal_threshold_pct=None,
+    market_mode=None,
 ) -> dict:
     """
     KOR/USA 공통 구조 기반 1분 방향 추적기.
@@ -7303,7 +7305,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
         # 새 저점을 만들지 않은 완료봉 종가가 활성 저점 대비 반전 임계값만큼 회복하면
         # 초기 BULLISH 전환 후보로 인정한다. 저점 갱신 봉/꼬리만으로는 전환하지 않는다.
         _current_mode = str(
-            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR"
+            market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR"
         ).upper().strip()
         _current_usa_session = str(
             LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
@@ -7868,6 +7870,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         same_type_min_change_pct,
         confirmed_pivots=confirmed,
         reversal_threshold_pct=reversal_threshold_pct,
+        market_mode=mode,
     )
     direction = str(swing_result.get("direction") or "NEUTRAL").upper()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
