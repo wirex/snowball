@@ -14802,10 +14802,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"{remaining}초 쿨다운 | {type(e).__name__}: {e}"
             )
             send_telegram_message(
-                f"⏸️ [VERTEX AI] {ticker} 호출 한도 초과\n"
-                "• Vertex AI가 429 RESOURCE_EXHAUSTED를 반환했습니다.\n"
-                f"• 약 {remaining}초 동안 추가 Vertex 호출을 차단합니다.\n"
-                "• MAJOR_SWING_3M Quant 자동매매 방향에는 영향을 주지 않습니다."
+                f"🧠 [AI 종합 결과] {market} 시장\n"
+                "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
+                f"• 재호출 보호: 약 {remaining}초\n"
+                "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+                + _fetch_naver_ai_briefing_for_manual_ai()
             )
         else:
             log_to_file(
@@ -14813,9 +14814,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"{type(e).__name__}: {e}"
             )
             send_telegram_message(
-                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
-                f"• {type(e).__name__}: {e}\n"
-                "• 자동매매 방향에는 영향을 주지 않았습니다."
+                f"🧠 [AI 종합 결과] {market} 시장\n"
+                f"• Vertex AI 분석 실패: {type(e).__name__}\n"
+                "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+                + _fetch_naver_ai_briefing_for_manual_ai()
             )
         return False
 
@@ -14836,10 +14838,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         if _vertex_quota_is_blocked():
             remaining = _vertex_quota_remaining_sec()
             send_telegram_message(
-                "⏸️ [VERTEX AI] KOSPI200 분석 생략\n"
-                "• Vertex AI 호출 한도 초과(429) 보호 중입니다.\n"
-                f"• 약 {remaining}초 후 다시 호출할 수 있습니다.\n"
-                "• 자동매매 방향에는 영향을 주지 않습니다."
+                "🧠 [AI 종합 결과] 한국 시장\n"
+                "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
+                f"• 재호출 보호: 약 {remaining}초\n"
+                "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+                + _fetch_naver_ai_briefing_for_manual_ai()
             )
             return False
         credentials = None
@@ -15317,9 +15320,10 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             f"{type(e).__name__}: {e}"
         )
         send_telegram_message(
-            f"⚠️ [VERTEX AI] {ticker} KOR 분석 실패\n"
-            f"• {type(e).__name__}: {e}\n"
-            "• 자동매매 방향에는 영향을 주지 않습니다."
+            "🧠 [AI 종합 결과] 한국 시장\n"
+            f"• Vertex AI 분석 실패: {type(e).__name__}\n"
+            "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+            + _fetch_naver_ai_briefing_for_manual_ai()
         )
         return False
 
