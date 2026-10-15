@@ -18960,9 +18960,23 @@ def data_thread():
                         entry_filter_allowed=entry_filter_allowed,
                     )
                 elif real_flip or timing_alert_allowed:
+                    _signal_only_price_log = (
+                        f"{signal_selected_ticker}={float(signal_selected_price):.4f} "
+                        f"(조회 {signal_price_lookup_kst} KST)"
+                        if signal_selected_ticker
+                        and signal_selected_price is not None
+                        and float(signal_selected_price) > 0
+                        else (
+                            f"{signal_selected_ticker}=조회실패 "
+                            f"(조회 {signal_price_lookup_kst or '미조회'} KST)"
+                            if signal_selected_ticker
+                            else "선택 기준가 미조회"
+                        )
+                    )
                     log_to_file(
                         f"📢 [SIGNAL ONLY] {mode} {execution_signal} | "
                         f"session={LIVE_CONFIG.get('USA_SESSION', 'REGULAR') if mode == 'USA' else 'REGULAR'} "
+                        f"| 선택기준가={_signal_only_price_log} "
                         f"| 거래 가드/판정 대기 → 실제 주문 차단"
                     )
 
