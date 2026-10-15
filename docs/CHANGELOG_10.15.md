@@ -1,5 +1,13 @@
 # SnowBall Change Log — 10.15
 
+## 10.15.05 — Manual AI price timestamp and direction clarity
+
+- Added the KST timestamp when the SOXL/SOXS KIS current-price lookups finish.
+- Labeled the Vertex BULLISH/BEARISH judgment explicitly as a forecast based on the analysis inputs around that price-lookup time.
+- Clarified that the recorded timestamp is the API lookup time, not a guaranteed exchange execution/quote-generation timestamp.
+- Avoided displaying a bare Naver hour such as `14` as if it were a complete publish timestamp; when an exact date/time is unavailable, the message says so.
+- Trading direction and order logic are unchanged.
+
 ## 10.15.04 — Manual AI result summary with Naver briefing
 
 - Simplified the manual `/ai` result to show only the current Quant direction when available, the Vertex AI judgment, key prices/targets, and the core reason.
