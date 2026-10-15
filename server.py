@@ -3,7 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 10.15.07
 # 10.15.07: USA BEARISH 중 활성 저점 대비 0.30% 완료봉 종가 반등을 실제 BULLISH 전환 후보로 반영
-# 10.15.06: 별도 반등 관찰 알림 초안; 10.15.07에서 실제 방향 전환 조건으로 통합
+# 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
 # 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
@@ -7136,6 +7136,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
     - 이전 고점보다 충분히 낮은 Lower High(LH)가 확정되고, 그 고점에서
       유효 폭 이상 하락한 완료봉이 나오면 BEARISH 후보.
     - 동일 LH는 한 번만 하락 전환 근거로 사용한다.
+    - USA BEARISH 중에는 신규 저점 봉 이후 활성 저점 대비 0.30% 종가 반등도 BULLISH 후보로 인정한다.
     - forming bar는 사용하지 않는다. 피벗 관계 기준과 반대 방향 전환 기준을 분리할 수 있다.
     """
     valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
@@ -7317,11 +7318,6 @@ def _update_major_swing_direction_from_completed_1m_structure(
             and extreme_low > 0
             and bar_close >= extreme_low * (1.0 + reversal_threshold_pct / 100.0)
         )
-        bullish_rebound_pct = (
-            (bar_close / extreme_low - 1.0) * 100.0
-            if bullish_rebound_from_low and extreme_low > 0 else 0.0
-        )
-
         # BULLISH 실행 중에는 LH가 새로 생길 때까지 기다리지 않는다.
         # 저장된 활성 고점 또는 현재 완료봉 고점에서 종가가 임계 폭 이상
         # 내려오면 상승 실패/반전 후보로 즉시 재평가한다.
