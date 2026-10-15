@@ -31,7 +31,7 @@ USA Major Swing direction is calculated from **U.S. regular-market data only**.
 Direction is determined from **completed 1-minute bars**; the existing 3-minute stream is used for entry filters.
 - **HH / HL / LH / LL** pivot relationships are used to identify the active structure.
 - A direction change is evaluated from a completed-bar close, not a forming bar.
-- USA uses a **0.20% same-type pivot-change threshold** and a separately configured **0.30% opposite-direction reversal threshold** to reduce small back-and-forth flips.
+- The 1-minute structure filters small pivots using a minimum pivot amplitude of **0.30% for KOR** and **0.40% for USA**; same-type pivot-change thresholds are also **0.30% for KOR** and **0.40% for USA**. USA retains its separately configured **0.30% opposite-direction reversal threshold**.
 - USA regular-session opposite-direction changes still require **two completed 1-minute bars**, except for the existing strong deep-reversal fast path.
 - Entry filters remain independent of direction: a filter may block a new entry without redefining the market direction.
 - No separate V-shape signal is used by the core.
