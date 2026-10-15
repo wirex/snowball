@@ -7575,6 +7575,9 @@ def _update_major_swing_direction_from_completed_1m_structure(
         "changed": changed,
         "trigger": trigger,
         "direction_pivot_note": str(state.get("swing_latest_pivot_note") or ""),
+        "pending_reversal_direction": str(state.get("swing_pending_reversal_direction") or ""),
+        "pending_reversal_count": int(state.get("swing_pending_reversal_count") or 0),
+        "pending_reversal_required": int(_day_confirm_bars),
         # 실시간 전환일 때만 event_key를 live-event timestamp로 제공한다.
         "event_key": event_key if changed and not replay else None,
         # 재시작/초기화 시 재생한 과거 히스토리의 기간과 마지막 과거 전환 시각.
@@ -8110,9 +8113,6 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             reason += f" | 상승확정={float(pending_break_level):.2f} 종가돌파 대기"
         elif pending_direction=="BEARISH" and pending_break_level is not None:
             reason += f" | 하락확정={float(pending_break_level):.2f} 종가이탈 대기"
-        _direction_pivot_note = str(swing_result.get("direction_pivot_note") or "").strip()
-        if mode == "USA" and _direction_pivot_note:
-            reason += f" | [USA PIVOT COMPARE] {_direction_pivot_note}"
     else:
         # 일반 장중 반복 루프: 새로운 Pivot/전환/재생이 없을 때도 진단 사유를 유지한다.
         high_count = len(highs)
@@ -8138,6 +8138,25 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
             f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
         )
+
+    # 10.15.12: 매번 방향 판정에 실제 사용한 USA 피벗 비교와 2봉 확인 진행도를 남긴다.
+    # 차트의 LH/HL이 누락됐는지, 피벗은 감지했지만 확인 대기 중인지 로그만으로 구분할 수 있다.
+    _direction_pivot_note = str(swing_result.get("direction_pivot_note") or "").strip()
+    if mode == "USA" and _direction_pivot_note:
+        reason += f" | [USA PIVOT COMPARE] {_direction_pivot_note}"
+    if mode == "USA":
+        _confirm_pending_direction = str(
+            swing_result.get("pending_reversal_direction") or ""
+        ).upper().strip()
+        _confirm_pending_count = int(swing_result.get("pending_reversal_count") or 0)
+        _confirm_pending_required = max(
+            1, int(swing_result.get("pending_reversal_required") or 1)
+        )
+        if _confirm_pending_direction in ("BULLISH", "BEARISH") and _confirm_pending_count > 0:
+            reason += (
+                f" | [USA PIVOT CONFIRM] {_confirm_pending_direction} "
+                f"{_confirm_pending_count}/{_confirm_pending_required} 완료봉"
+            )
 
     if structure_break_new and structure_trigger == "STRUCTURE_BULLISH_REBOUND":
         _switch_low = swing_result.get("switch_reference_low")
