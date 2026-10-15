@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.03
+# Version: 10.15.04
+# 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
 # 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
 # 10.15.02: USA DAY는 반대 방향 전환 조건을 연속 2개 완료 1분봉으로 재확인해 휩소 완화
 # 10.15.01: 개장 10분 유예 종료 기준 알림 제거, USA 1분 구조 반대전환 임계값 0.30% 분리 적용
@@ -100,7 +101,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.03"
+VERSION = "10.15.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14737,34 +14738,32 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
         soxl_current_text = f"${soxl_current:,.2f}" if soxl_current > 0 else "N/A"
         soxs_current_text = f"${soxs_current:,.2f}" if soxs_current > 0 else "N/A"
+        quant_state = usa_ai_context.get("quant_state") or {}
+        quant_direction = str(
+            LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL")
+            or quant_state.get("USA_QUANT_FINAL_DIRECTION")
+            or quant_state.get("USA_STRUCTURE_DIRECTION")
+            or (
+                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                if str(CURRENT_MODE or "").upper() == "USA" else ""
+            )
+            or ""
+        ).upper().strip()
+        quant_label = {
+            "BULLISH": "상승",
+            "BEARISH": "하락",
+            "NEUTRAL": "중립",
+        }.get(quant_direction, "확인 불가")
         msg = (
-            f"🧠 [VERTEX AI] {ticker} 향방 분석\n"
-            f"• 판단: {bias_label} → ({target_label})\n"
-            f"• 분석 기준가:\n"
-            f"  SOXL {soxl_current_text}\n"
-            f"  SOXS {soxs_current_text}\n"
-            f"• 목표가 ({horizon}):\n"
-            f"  - SOXL 목표가 {soxl_target_text}\n"
-            f"  - SOXS 목표가 {soxs_target_text}\n"
-            f"• 전망기간: {horizon}\n"
-            f"• 신뢰도: {confidence_text}\n"
-            f"• 진입위험: {entry_risk}\n"
-            f"• SMA20 / SMA50: {float(latest['SMA_20']):.2f} / {float(latest['SMA_50']):.2f}\n"
-            f"• RSI14: {float(latest['RSI_14']):.2f}\n"
-            f"• MACD / Signal: {float(latest['MACD']):.4f} / {float(latest['MACD_Signal']):.4f}\n"
-            f"• 단기정렬 SOXL 1/5/15M: {usa_ai_context.get('momentum_alignment', {}).get('SOXL')}\n"
-            f"• 단기 Bias: {usa_ai_context.get('short_term_bias', {}).get('bias')} | {usa_ai_context.get('short_term_bias', {}).get('reason')}\n"
-            f"• SOXX 가중 breadth 5/15M: {usa_ai_context.get('semiconductor_breadth', {}).get('weighted_5m_pct')}% / {usa_ai_context.get('semiconductor_breadth', {}).get('weighted_15m_pct')}%\n"
-            f"• NQ 1/5/15M: {usa_ai_context.get('momentum_alignment', {}).get('NQ')}\n"
-            f"• VIX 5/15/30M: {usa_ai_context.get('vix', {}).get('change_5m_pct')}% / {usa_ai_context.get('vix', {}).get('change_15m_pct')}% / {usa_ai_context.get('vix', {}).get('change_30m_pct')}%\n"
-            f"• SOXL VWAP 이격: {usa_ai_context.get('vwap', {}).get('SOXL', {}).get('distance_to_vwap_pct')}%\n"
-            f"• RSI2 과열: {usa_ai_context.get('rsi2_risk', {}).get('value')} → {usa_ai_context.get('rsi2_risk', {}).get('state')}\n"
-            f"• 데이터 시점: SOXL/NQ 지연 {usa_ai_context.get('data_sync', {}).get('SOXL_NQ_lag_minutes')}분 → {usa_ai_context.get('data_sync', {}).get('warning')}\n"
-            f"• QUANT: {usa_ai_context.get('quant_state')}\n"
-            f"• 근거: {reason}\n"
-            f"• 모델: Vertex AI {cfg['model']}\n"
-            f"⚠️ 수동 /ai 분석 결과이며 자동매매 방향은 변경하지 않습니다."
+            "🧠 [AI 종합 결과] 미국 시장\n"
+            f"• QUANT 현재 방향: {quant_label}\n"
+            f"• Vertex 판단: {bias_label} → {target_label} ({confidence_text})\n"
+            f"• 기준가: SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
+            f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
+            f"• 핵심 근거: {reason}\n"
+            "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
+        msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
 
         # 10.08.04: Telegram으로 보내는 Vertex AI 전체 메시지를
         # 날짜별 server_YYYYMMDD.log에도 원문 그대로 보존한다.
@@ -15287,21 +15286,28 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_HORIZON"] = horizon
             LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = time.time()
 
-        send_telegram_message(
-            f"🧠 [VERTEX AI] KOSPI200 향방 분석\n"
-            f"• 판단: {emoji} {bias} ({bias_ko}) → ({target_label})\n"
-            f"• KOSPI200 선물: {float(k200f['price']):.2f}\n"
-            f"• 목표종목: {target_label}\n"
-            f"• 목표가: {target_text}{target_pct_text}\n"
-            f"• 전망기간: {horizon}\n"
-            f"• 신뢰도: {confidence * 100:.1f}%\n"
-            f"• K200 선물: {float(k200f['pct']):+.2f}% "
-            f"({float(k200f['pt']):+.2f}pt)\n"
-            + (f"• K200 최근모멘텀: {window_text}\n" if window_text else "")
-            + f"• 근거: {reason}\n"
-            f"• 모델: Vertex AI {cfg['model']}\n"
-            "⚠️ 수동 /ai KOR 분석 결과이며 자동매매 방향은 변경하지 않습니다."
+        kor_quant_direction = str(
+            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            if str(CURRENT_MODE or "").upper() == "KOR" else ""
+        ).upper().strip()
+        kor_quant_label = {
+            "BULLISH": "상승",
+            "BEARISH": "하락",
+            "NEUTRAL": "중립",
+        }.get(kor_quant_direction, "확인 불가")
+        msg = (
+            "🧠 [AI 종합 결과] 한국 시장\n"
+            f"• QUANT 현재 방향: {kor_quant_label}\n"
+            f"• Vertex 판단: {emoji} {bias_ko} → {target_label} "
+            f"(신뢰도 {confidence * 100:.1f}%)\n"
+            f"• KOSPI200 선물: {float(k200f['price']):.2f} "
+            f"({float(k200f['pct']):+.2f}%)\n"
+            f"• 목표가 ({horizon}): {target_text}{target_pct_text}\n"
+            f"• 핵심 근거: {reason}\n"
+            "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
+        msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+        send_telegram_message(msg)
         return True
 
     except Exception as e:
@@ -15676,6 +15682,161 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = now_ts
     LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = direction
     LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
+
+
+def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
+    """최신 네이버 AI 브리핑을 /ai 결과에 붙인다. 수동 호출 외에는 사용하지 않는다."""
+    base_url = "https://stock.naver.com/api/securityAi/v2/marketBriefing"
+    headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    tz = ZoneInfo("Asia/Seoul")
+    today = datetime.now(tz).date()
+
+    def _walk_records(node):
+        found = []
+        if isinstance(node, dict):
+            title = str(
+                node.get("title") or node.get("briefingTitle")
+                or node.get("subject") or ""
+            ).strip()
+            ident = (
+                node.get("id") or node.get("briefingId")
+                or node.get("securityAiId") or node.get("contentId")
+            )
+            if title and ident is not None:
+                found.append(node)
+            for value in node.values():
+                found.extend(_walk_records(value))
+        elif isinstance(node, list):
+            for value in node:
+                found.extend(_walk_records(value))
+        return found
+
+    def _clean_text(value):
+        value = str(value or "")
+        value = re.sub(r"<[^>]+>", " ", value)
+        value = re.sub(r"&nbsp;|&#160;", " ", value, flags=re.I)
+        value = re.sub(r"&amp;", "&", value, flags=re.I)
+        value = re.sub(r"&quot;", '"', value, flags=re.I)
+        value = re.sub(r"&#39;|&apos;", "'", value, flags=re.I)
+        value = re.sub(r"\s+", " ", value).strip()
+        return value
+
+    def _collect_text(node):
+        preferred = (
+            "summary", "summaryText", "briefingContent", "content",
+            "body", "description", "markdown", "generatedText",
+            "answer", "analysis", "report", "text", "message",
+        )
+        found = []
+        if isinstance(node, dict):
+            for key in preferred:
+                value = node.get(key)
+                if isinstance(value, str):
+                    cleaned = _clean_text(value)
+                    if len(cleaned) >= 35:
+                        found.append(cleaned)
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    found.extend(_collect_text(value))
+        elif isinstance(node, list):
+            for value in node:
+                found.extend(_collect_text(value))
+        # Keep unique strings in their first-seen order.
+        return list(dict.fromkeys(found))
+
+    try:
+        records = []
+        for day_offset in range(0, 4):
+            day = (today - timedelta(days=day_offset)).isoformat()
+            response = requests.get(
+                base_url,
+                params={"date": day, "size": 20, "pageToken": ""},
+                headers=headers,
+                timeout=5,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            records = _walk_records(payload)
+            if records:
+                break
+
+        if not records:
+            return (
+                "📰 [네이버 AI 브리핑]\n"
+                "• 최신 브리핑을 찾지 못했습니다. 네이버 응답을 확인해 주세요."
+            )
+
+        def _record_time(record):
+            return str(
+                record.get("createdAtLabel") or record.get("createdAt")
+                or record.get("briefingHour") or record.get("briefingDate") or ""
+            )
+
+        record = max(records, key=_record_time)
+        title = _clean_text(
+            record.get("title") or record.get("briefingTitle")
+            or record.get("subject") or "제목 없음"
+        )
+        ident = (
+            record.get("id") or record.get("briefingId")
+            or record.get("securityAiId") or record.get("contentId")
+        )
+        published = _clean_text(
+            record.get("createdAtLabel") or record.get("createdAt")
+            or record.get("briefingHour") or record.get("briefingDate") or ""
+        )
+        detail = {}
+        try:
+            detail_response = requests.get(
+                base_url + "/" + requests.utils.quote(str(ident), safe=""),
+                headers=headers,
+                timeout=5,
+            )
+            detail_response.raise_for_status()
+            detail = detail_response.json()
+        except Exception as detail_error:
+            log_to_file(
+                f"⚠️ [NAVER AI] 상세 브리핑 조회 실패: "
+                f"{type(detail_error).__name__}: {detail_error}"
+            )
+
+        detail_records = _walk_records(detail)
+        detail_title = ""
+        for item in detail_records:
+            candidate = _clean_text(
+                item.get("title") or item.get("briefingTitle") or ""
+            )
+            if candidate:
+                detail_title = candidate
+                break
+        if detail_title:
+            title = detail_title
+
+        text_candidates = _collect_text(detail)
+        summary = next(
+            (item for item in text_candidates if item and item != title),
+            "",
+        )
+        if not summary:
+            summary = "브리핑 본문을 가져오지 못했습니다."
+        if len(summary) > max_chars:
+            summary = summary[:max_chars].rstrip() + "…"
+
+        lines = ["📰 [네이버 AI 브리핑]", f"• 제목: {title}"]
+        if published:
+            lines.append(f"• 게시: {published}")
+        lines.append(f"• 요약: {summary}")
+        return "\n".join(lines)
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [NAVER AI] 수동 /ai 브리핑 조회 실패: "
+            f"{type(exc).__name__}: {exc}"
+        )
+        return (
+            "📰 [네이버 AI 브리핑]\n"
+            f"• 조회 실패: {type(exc).__name__}"
+        )
+
 
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
@@ -16247,9 +16408,7 @@ def handle_telegram_command(text, chat_id):
         )
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
         try:
-            send_telegram_message(
-                f"🧠 /ai 즉시 재평가 | {market} | KST {now_kst.strftime('%H:%M')}"
-            )
+            # 결과 메시지 하나만 전송한다. 별도 시작/상태 알림은 보내지 않는다.
             run_manual_ai_brain(market, chat_id=chat_id)
         finally:
             LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = _previous_manual_ai_output_allowed
