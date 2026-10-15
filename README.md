@@ -134,10 +134,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.15.04**
+**10.15.05**
 
 ### Recent Version History
 
+- **10.15.05** — Added the KST time when SOXL/SOXS reference prices were queried and explicitly tied the Vertex BULLISH/BEARISH forecast to the analysis inputs around that time. The API lookup time is not represented as an exchange execution timestamp; ambiguous Naver hour-only labels are no longer shown as full publish times.
 - **10.15.04** — Simplified manual `/ai` Telegram output to show only core Quant/Vertex results and appended the latest Naver AI briefing to the same response. Removed the separate command-start message; Naver lookup runs only when a user manually invokes `/ai`. AI results remain informational and do not change Quant direction or orders.
 - **10.15.03** — Added a separate periodic log uploader that redacts common credentials and account/contact data before uploading bounded log chunks directly to `logs/YYYY/MM/DD/` on `main`. The uploader runs independently of the trading server and writes to the existing `logs/` folder on `main`.
 - **10.15.02** — USA DAY direction changes require two consecutive completed 1-minute-bar confirmations to reduce whipsaw; other sessions and KOR behavior remain unchanged.
