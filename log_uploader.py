@@ -19,7 +19,7 @@ from typing import Any
 
 VERSION = "10.15.03"
 DEFAULT_REPO = "wirex/snowball"
-DEFAULT_BRANCH = "runtime-logs"
+DEFAULT_BRANCH = "main"
 DEFAULT_INTERVAL_SECONDS = 900
 MAX_CHUNK_BYTES = 256 * 1024
 MAX_CHUNKS_PER_RUN = 4
