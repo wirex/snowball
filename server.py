@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.01
+# Version: 10.15.02
+# 10.15.02: USA DAY는 반대 방향 전환 조건을 연속 2개 완료 1분봉으로 재확인해 휩소 완화
 # 10.15.01: 개장 10분 유예 종료 기준 알림 제거, USA 1분 구조 반대전환 임계값 0.30% 분리 적용
 # 10.14.23: 개장 첫 10분 매매방향 알림 억제, 유예 종료 시 최신 확정 방향을 1회 기준 알림
 # 10.14.22: 복원 방향을 KOR 하드게이트에서 별도 인식하고 일반 구조 로그 분기 유지
@@ -450,6 +451,8 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
     # 10.15.01: USA 구조 피벗 변화 기준과 반대 방향 전환 기준을 분리해 미세 휩소를 줄인다.
     "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT_USA": 0.30,
+    # 10.15.02: DAY 세션은 반대 방향 후보가 연속된 완료봉 2개에서 유지되어야 전환한다.
+    "MAJOR_SWING_STRUCTURE_1M_DAY_REVERSAL_CONFIRM_BARS_USA": 2,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR": 2,
     "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA": 3,
     # 10.14.10: KOR/USA both use completed 1m HH/LH structure; KOR thresholds are slightly faster.
@@ -7315,22 +7318,75 @@ def _update_major_swing_direction_from_completed_1m_structure(
             state["swing_last_bearish_pivot_key"] = latest_high_key
 
         switched = False
-        # 반대 방향으로 전환할 때만 해당 트리거를 평가한다.
-        # 같은 봉에서 bullish_break가 True라고 해서 BULLISH 상태의 하락 전환을
-        # elif가 가려 버리지 않도록 조건을 방향별로 분리한다.
+        # 반대 방향 후보를 먼저 계산한다. USA DAY에서는 단일 1분봉의 순간적인
+        # 돌파/되돌림으로 즉시 반전하지 않고, 연속된 완료봉에서 후보가 유지되는지 확인한다.
         if direction != "BULLISH" and bullish_break:
-            direction = "BULLISH"
-            switched = True
-            state["swing_anchor_high"] = bar_high
-            state["swing_anchor_low"] = bar_low
+            candidate_direction = "BULLISH"
         elif direction != "BEARISH" and (bearish_close_reversal or bearish_pullback):
-            direction = "BEARISH"
-            switched = True
-            state["swing_anchor_high"] = bar_high
-            state["swing_anchor_low"] = bar_low
-            if latest_high_key:
-                last_bearish_pivot_key = latest_high_key
-                state["swing_last_bearish_pivot_key"] = latest_high_key
+            candidate_direction = "BEARISH"
+        else:
+            candidate_direction = ""
+
+        _current_mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR"
+        ).upper().strip()
+        _current_usa_session = str(
+            LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
+        ).upper().strip()
+        _day_confirm_bars = 1
+        if _current_mode == "USA" and _current_usa_session == "DAY":
+            _day_confirm_bars = max(
+                1,
+                int(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_STRUCTURE_1M_DAY_REVERSAL_CONFIRM_BARS_USA", 2
+                    ) or 2
+                ),
+            )
+
+        _pending_direction = str(state.get("swing_pending_reversal_direction") or "")
+        try:
+            _pending_count = max(0, int(state.get("swing_pending_reversal_count") or 0))
+        except (TypeError, ValueError):
+            _pending_count = 0
+        _pending_key = str(state.get("swing_pending_reversal_key") or "")
+
+        if candidate_direction:
+            _consecutive_candidate = (
+                candidate_direction == _pending_direction and _pending_count > 0
+            )
+            if _consecutive_candidate and _pending_key:
+                _previous_candidate_ts = pd.to_datetime(_pending_key, errors="coerce")
+                if pd.notna(_previous_candidate_ts):
+                    _consecutive_candidate = (
+                        pd.Timestamp(ts) > _previous_candidate_ts
+                        and pd.Timestamp(ts) - _previous_candidate_ts <= pd.Timedelta(seconds=90)
+                    )
+                else:
+                    _consecutive_candidate = False
+
+            _pending_count = _pending_count + 1 if _consecutive_candidate else 1
+            _pending_direction = candidate_direction
+            _pending_key = ts.strftime("%Y-%m-%d %H:%M:%S")
+            state["swing_pending_reversal_direction"] = _pending_direction
+            state["swing_pending_reversal_count"] = _pending_count
+            state["swing_pending_reversal_key"] = _pending_key
+
+            if _pending_count >= _day_confirm_bars:
+                direction = candidate_direction
+                switched = True
+                state["swing_anchor_high"] = bar_high
+                state["swing_anchor_low"] = bar_low
+                _pending_direction = ""
+                _pending_count = 0
+                _pending_key = ""
+        else:
+            _pending_direction = ""
+            _pending_count = 0
+            _pending_key = ""
+        state["swing_pending_reversal_direction"] = _pending_direction
+        state["swing_pending_reversal_count"] = _pending_count
+        state["swing_pending_reversal_key"] = _pending_key
 
         if direction == "BULLISH":
             extreme_high = max(extreme_high, bar_high)
