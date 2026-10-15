@@ -6,6 +6,7 @@
   <string>com.wirex.snowball-log-uploader</string>
   <key>ProgramArguments</key>
   <array>
+    <string>/bin/bash</string>
     <string>/Users/wirex/src/trading/scripts/run_log_uploader.sh</string>
   </array>
   <key>RunAtLoad</key>
