@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.07
-# 10.15.07: USA BEARISH 중 활성 저점 대비 0.30% 완료봉 종가 반등을 실제 BULLISH 전환 후보로 반영
+# Version: 10.15.08
+# 10.15.08: [매매] 로그/텔레그램에 방향별 선택 종목 기준가와 주문 전 조회 시각 표시
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.07"
+VERSION = "10.15.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18922,6 +18922,75 @@ def data_thread():
                     and "⏳" not in str(reason)
                 )
 
+                # 10.15.08: 주문 판단 전에 가격을 조회해 선택 대상의 기준가로 기록한다.
+                # 표시한 기준가는 조회 가격이며 실제 체결 가격과 구분한다.
+                signal_price_lookup_kst = ""
+                signal_selected_ticker = ""
+                signal_selected_price = None
+                signal_price_text = ""
+                soxl_price = None
+                soxs_price = None
+                if timing_alert_allowed:
+                    if mode == "USA":
+                        signal_selected_ticker = "SOXL" if execution_signal == "BULLISH" else "SOXS"
+                        try:
+                            soxl_price = fetch_current_price("SOXL", mode="USA")
+                            soxs_price = fetch_current_price("SOXS", mode="USA")
+                        except Exception as price_e:
+                            log_to_file(
+                                f"⚠️ [SIGNAL PRICE] SOXL/SOXS 조회 실패: "
+                                f"{type(price_e).__name__}: {price_e}"
+                            )
+                        signal_price_lookup_kst = datetime.now(
+                            ZoneInfo("Asia/Seoul")
+                        ).strftime("%Y-%m-%d %H:%M:%S")
+                        signal_selected_price = (
+                            soxl_price if signal_selected_ticker == "SOXL" else soxs_price
+                        )
+                        soxl_text = (
+                            "SOXL=$" + "{:,.2f}".format(float(soxl_price))
+                            if soxl_price and float(soxl_price) > 0
+                            else "SOXL=조회실패"
+                        )
+                        soxs_text = (
+                            "SOXS=$" + "{:,.2f}".format(float(soxs_price))
+                            if soxs_price and float(soxs_price) > 0
+                            else "SOXS=조회실패"
+                        )
+                        _selected_price_text = (
+                            "$" + "{:,.2f}".format(float(signal_selected_price))
+                            if signal_selected_price and float(signal_selected_price) > 0
+                            else "조회실패"
+                        )
+                        signal_price_text = (
+                            f"💵 선택 종목 기준가: {signal_selected_ticker} {_selected_price_text}"
+                            f" (주문 처리 전 조회 {signal_price_lookup_kst} KST · 실제 체결가 아님)\n"
+                            f"• 참고 현재가: {soxl_text} | {soxs_text}"
+                        )
+                    else:
+                        try:
+                            signal_selected_price, signal_selected_ticker = get_signal_etf_price(
+                                execution_signal, market=mode
+                            )
+                        except Exception as price_e:
+                            log_to_file(
+                                f"⚠️ [SIGNAL PRICE] {mode} 선택 종목 조회 실패: "
+                                f"{type(price_e).__name__}: {price_e}"
+                            )
+                        signal_price_lookup_kst = datetime.now(
+                            ZoneInfo("Asia/Seoul")
+                        ).strftime("%Y-%m-%d %H:%M:%S")
+                        _selected_price_text = (
+                            "{:,.2f}".format(float(signal_selected_price))
+                            if signal_selected_price is not None and float(signal_selected_price) > 0
+                            else "조회실패"
+                        )
+                        signal_price_text = (
+                            f"💵 선택 종목 기준가: {signal_selected_ticker or '선택 ETF'} "
+                            f"{_selected_price_text}"
+                            f" (주문 처리 전 조회 {signal_price_lookup_kst} KST · 실제 체결가 아님)"
+                        )
+
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
                 # 별도의 close_all_positions_at_market_close() 강제청산은 그대로 유지한다.
                 if mode == "USA":
@@ -18996,39 +19065,6 @@ def data_thread():
                         exec_result_text = "✅ 자동매매 로직 정상 처리"
                     else:
                         exec_result_text = "🛑 매매 처리 보류/차단"
-
-                    # 9.28.19: USA 방향 전환 알림에는 SOXL/SOXS 현재가를 모두 표시한다.
-                    # 한쪽 가격만 보면 반대 포지션의 현재 가격을 바로 비교하기 어렵기 때문에
-                    # 두 종목을 동시에 조회해 표시한다.
-                    if mode == "USA":
-                        try:
-                            soxl_price = fetch_current_price("SOXL", mode="USA")
-                            soxs_price = fetch_current_price("SOXS", mode="USA")
-                            soxl_text = (
-                                f"SOXL={float(soxl_price):.2f}"
-                                if soxl_price and float(soxl_price) > 0
-                                else "SOXL=조회실패"
-                            )
-                            soxs_text = (
-                                f"SOXS={float(soxs_price):.2f}"
-                                if soxs_price and float(soxs_price) > 0
-                                else "SOXS=조회실패"
-                            )
-                            signal_price_text = f"💵 {soxl_text} | {soxs_text}"
-                        except Exception as price_e:
-                            log_to_file(
-                                f"⚠️ [SIGNAL PRICE] SOXL/SOXS 동시 조회 실패: "
-                                f"{type(price_e).__name__}: {price_e}"
-                            )
-                            signal_price_text = "💵 SOXL=조회실패 | SOXS=조회실패"
-                    else:
-                        # KOR은 기존처럼 실제 매매 대상 ETF 1개만 표시한다.
-                        signal_etf_price, signal_etf = get_signal_etf_price(execution_signal, market=mode)
-                        signal_price_text = (
-                            f"💵 {signal_etf}=" + f"{signal_etf_price:.2f}"
-                            if signal_etf_price is not None
-                            else f"💵 {signal_etf}=조회실패"
-                        )
 
                     # 9.25.3: 방향 전환 알림에 내부 상태코드를 그대로 노출하지 않고
                     # 각 코드 뒤에 한국어 설명을 붙인다. 계산/판단 로직은 변경하지 않는다.
@@ -19170,9 +19206,16 @@ def data_thread():
                     LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = timing_now
                     save_engine_state()
 
+                    _selected_price_log = (
+                        f"{signal_selected_ticker}={float(signal_selected_price):.4f}"
+                        if signal_selected_price is not None and float(signal_selected_price) > 0
+                        else f"{signal_selected_ticker}=조회실패"
+                    )
                     log_to_file(
                         f"✅ [매매] {mode} 단일 매매 Telegram 전송 | "
-                        f"direction={new_signal}"
+                        f"direction={new_signal} | 선택기준가={_selected_price_log} "
+                        f"| 가격조회시각={signal_price_lookup_kst} KST "
+                        f"| 체결가는 별도 체결로그 참조"
                     )
 
             if (
