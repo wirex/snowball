@@ -14212,17 +14212,28 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     if _vertex_quota_is_blocked():
         remaining = _vertex_quota_remaining_sec()
         send_telegram_message(
-            f"⏸️ [VERTEX AI] {ticker} 분석 생략\n"
-            f"• Vertex AI 호출 한도 초과(429) 보호 중입니다.\n"
-            f"• 약 {remaining}초 후 다시 호출할 수 있습니다.\n"
-            "• MAJOR_SWING_3M Quant 자동매매 방향에는 영향을 주지 않습니다."
+            f"🧠 [AI 종합 결과] {market} 시장\n"
+            "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
+            f"• 재호출 보호: 약 {remaining}초\n"
+            "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+            + (
+                "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
+                else ""
+            )
         )
         return False
 
     if not cfg["enabled"]:
         send_telegram_message(
-            "⚠️ [VERTEX AI] 비활성화 상태입니다. "
-            "VERTEX_AI_ENABLED=true로 설정하세요."
+            f"🧠 [AI 종합 결과] {market} 시장\n"
+            "• Vertex AI: 비활성화 상태입니다. VERTEX_AI_ENABLED 설정을 확인하세요.\n"
+            "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+            + (
+                "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
+                else ""
+            )
         )
         return False
 
