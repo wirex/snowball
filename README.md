@@ -138,7 +138,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ### Recent Version History
 
-- **10.15.03** — Added a separate periodic log uploader that redacts common credentials and account/contact data before uploading bounded log chunks to the private `runtime-logs` branch. The uploader runs independently of the trading server.
+- **10.15.03** — Added a separate periodic log uploader that redacts common credentials and account/contact data before uploading bounded log chunks directly to `logs/YYYY/MM/DD/` on `main`. The uploader runs independently of the trading server and writes to the existing `logs/` folder on `main`.
 - **10.15.02** — USA DAY direction changes require two consecutive completed 1-minute-bar confirmations to reduce whipsaw; other sessions and KOR behavior remain unchanged.
 - **10.15.01** — Removed the forced first direction alert at the end of the 10-minute opening warmup; alerts now require a genuine direction change. Split the USA 1-minute opposite-direction reversal threshold from pivot labeling and set the reversal test to 0.30%, while retaining the 0.20% pivot-change threshold and two-completed-bar confirmation.
 - **10.03.21** — KOR Entry Filter introduced as a new-entry confirmation layer.
