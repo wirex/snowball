@@ -26,10 +26,10 @@ MAX_CHUNKS_PER_RUN = 4
 API_BASE = "https://api.github.com"
 
 REDACTION_PATTERNS = [
-    (re.compile(r"""(?i)(authorization\s*[:=]\s*bearer\s+)[^\s,;\"']+"""), r"\1[REDACTED]"),
-    (re.compile(r"""(?i)(\b(?:api[_-]?key|app[_-]?key|app[_-]?secret|client[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|bot[_-]?token|password|passwd|secret[_-]?key|private[_-]?key)\b\s*[:=]\s*[\"']?)[^\s,;\"'&]+"""), r"\1[REDACTED]"),
+    (re.compile(r"""(?i)(authorization["']?\s*[:=]\s*["']?bearer\s+)[^\s,;\"']+"""), r"\1[REDACTED]"),
+    (re.compile(r"""(?i)(\b(?:api[_-]?key|app[_-]?key|app[_-]?secret|client[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|bot[_-]?token|password|passwd|secret[_-]?key|private[_-]?key)\b["']?\s*[:=]\s*["']?)[^\s,;\"'&]+"""), r"\1[REDACTED]"),
     (re.compile(r"""(?i)([?&](?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|token)=)[^&#\s]+"""), r"\1[REDACTED]"),
-    (re.compile(r"""(?i)(\b(?:CANO|ACNT_PRDT_CD|account(?:_no|_number)?|계좌(?:번호)?)\b\s*[:=：]?\s*)[0-9* -]{6,}"""), r"\1[REDACTED]"),
+    (re.compile(r"""(?i)(\b(?:CANO|ACNT_PRDT_CD|account(?:_no|_number)?|계좌(?:번호)?)\b["']?\s*[:=：]?\s*["']?)[0-9* -]{6,}"""), r"\1[REDACTED]"),
     (re.compile(r"""(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[A-Za-z0-9-]{10,})\b"""), "[REDACTED_SECRET]"),
     (re.compile(r"""(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"""), "[REDACTED_EMAIL]"),
     (re.compile(r"""(?<!\d)(?:\+82[- .]?)?0(?:10|11|16|17|18|19)[- .]?\d{3,4}[- .]?\d{4}(?!\d)"""), "[REDACTED_PHONE]"),
