@@ -15834,7 +15834,7 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             record.get("createdAt") or record.get("publishedAt")
             or record.get("publishDateTime") or record.get("briefingDate") or ""
         )
-        if published and re.fullmatch(r"\\d{1,2}", published):
+        if published and re.fullmatch(r"\d{1,2}", published):
             published = ""
         detail = {}
         try:
