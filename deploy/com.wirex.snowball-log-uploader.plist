@@ -12,7 +12,7 @@
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
-  <false/>
+  <true/>
   <key>StandardOutPath</key>
   <string>/Users/wirex/src/trading/logs/log_uploader.out.log</string>
   <key>StandardErrorPath</key>
