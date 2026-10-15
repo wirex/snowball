@@ -7450,6 +7450,9 @@ def _update_major_swing_direction_from_completed_1m_structure(
             event_key = ts.strftime("%Y-%m-%d %H:%M:%S")
             extreme_high = bar_high
             extreme_low = bar_low
+            if direction == "BEARISH":
+                # 새 하락 추세의 기준 저점은 전환 발생 봉부터 다시 추적한다.
+                state["swing_extreme_low_key"] = ts.strftime("%Y-%m-%d %H:%M:%S")
 
     if replay:
         # 초기 히스토리 재생은 과거 저점 반등을 실시간 신호로 소급 전송하지 않는다.
@@ -18279,7 +18282,7 @@ def data_thread():
                             f"• 현재 완료봉 종가: ${_rebound_price:,.2f} (차트 {_rebound_price_time_text})\n"
                             f"• 저점 대비 반등: +{_rebound_pct:.2f}% (감지 기준 +{_rebound_threshold:.2f}%)\n"
                             f"• Quant 방향: {new_signal} 유지\n"
-                            f"• 판단: 상승 전환 미확정 — SOXL 매수 확정 신호 아님"
+                            f"• 판단: 상승 전환 미확정 — {_rebound_symbol} 매수 확정 신호 아님"
                         )
                         _rebound_sent_map[mode] = _rebound_low_key
                         log_to_all(COL_SUMM, _rebound_msg)
