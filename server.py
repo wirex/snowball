@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.01
-# 10.16.01: USA 방향 전환을 골짜기 중심으로 판단 — 상승은 HL 후 중간 고점 종가 돌파, 하락은 확정 골짜기 지지 이탈
+# Version: 10.16.02
+# 10.16.02: USA 골짜기 구조의 HL/LL 비교에 최소 변화폭 0.10%를 적용해 미세 골짜기 노이즈를 차단
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.01"
+VERSION = "10.16.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -455,6 +455,8 @@ LIVE_CONFIG = {
     # 완료 1분봉 2개 연속 확인을 통과한 뒤에만 PREMARKET/DAY 방향을 확정한다.
     "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_AMPLITUDE_PCT_USA": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_GAP_BARS_USA": 2,
+    # 10.16.02: 같은 유형의 두 USA 골짜기가 최소 이 변화율 이상 차이날 때만 HL/LL로 인정한다.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.10,
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
@@ -7370,12 +7372,25 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 valley_change_pct = (
                     (_latest_valley_price / _previous_valley_price - 1.0) * 100.0
                 )
-                if valley_change_pct > 0:
+                # 10.16.02: USA는 미세한 골짜기 차이를 HL/LL로 오판하지 않도록
+                # 방향 전용 최소 변화폭을 적용한다. KOR의 기존 방향 로직에는 영향이 없다.
+                _valley_change_min_pct = 0.0
+                if _current_mode == "USA":
+                    _valley_change_min_pct = max(
+                        0.0,
+                        float(
+                            LIVE_CONFIG.get(
+                                "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA",
+                                0.10,
+                            ) or 0.10
+                        ),
+                    )
+                if valley_change_pct > _valley_change_min_pct:
                     valley_relation = "HL"
-                elif valley_change_pct < 0:
+                elif valley_change_pct < -_valley_change_min_pct:
                     valley_relation = "LL"
                 else:
-                    valley_relation = "EQUAL"
+                    valley_relation = "FLAT"
 
                 _middle_peaks = [
                     p for p in visible_pivots
@@ -7389,7 +7404,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
                     f"L@{work.index[_previous_valley_i].strftime('%H:%M:%S')}="
                     f"{_previous_valley_price:.4f}->"
                     f"L@{_latest_valley_time}={_latest_valley_price:.4f} "
-                    f"({valley_change_pct:+.3f}%)"
+                    f"({valley_change_pct:+.3f}%; HL/LL 기준={_valley_change_min_pct:.2f}%)"
                 )
                 if middle_peak is not None:
                     valley_details += (
@@ -8242,6 +8257,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
+            max(0.0, float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.10) or 0.10))
+            if mode == "USA" else None
+        ),
         "MAJOR_SWING_DIRECTION_DECISION_TIME":(
             swing_result.get("processed_key")
             if swing_result.get("replayed")
@@ -8312,6 +8331,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
+        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
+            max(0.0, float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.10) or 0.10))
+            if mode == "USA" else None
+        ),
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
         "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
