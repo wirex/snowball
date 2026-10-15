@@ -15770,17 +15770,24 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         records = []
         for day_offset in range(0, 4):
             day = (today - timedelta(days=day_offset)).isoformat()
-            response = requests.get(
-                base_url,
-                params={"date": day, "size": 20, "pageToken": ""},
-                headers=headers,
-                timeout=5,
-            )
-            response.raise_for_status()
-            payload = response.json()
-            records = _walk_records(payload)
-            if records:
-                break
+            try:
+                response = requests.get(
+                    base_url,
+                    params={"date": day, "size": 20, "pageToken": ""},
+                    headers=headers,
+                    timeout=4,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                records = _walk_records(payload)
+                if records:
+                    break
+            except Exception as date_error:
+                log_to_file(
+                    f"⚠️ [NAVER AI] {day} 목록 조회 실패: "
+                    f"{type(date_error).__name__}: {date_error}"
+                )
+                continue
 
         if not records:
             return (
