@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.04
+# Version: 10.15.05
+# 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
 # 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
 # 10.15.02: USA DAY는 반대 방향 전환 조건을 연속 2개 완료 1분봉으로 재확인해 휩소 완화
@@ -14308,6 +14309,12 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         if soxs_current <= 0 and ticker == USA_INV:
             soxs_current = current_price
 
+        # 기준가는 두 종목의 KIS 현재가 조회가 끝난 시각으로 기록한다.
+        # 이 시각은 API 조회 시각이며 거래소 체결/시세 생성 시각과 동일하다고 단정하지 않는다.
+        price_snapshot_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime(
+            "%Y-%m-%d %H:%M:%S KST"
+        )
+
         rows = []
         for _, row in model_df.iterrows():
             rows.append({
@@ -14767,9 +14774,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         }.get(quant_direction, "확인 불가")
         msg = (
             "🧠 [AI 종합 결과] 미국 시장\n"
+            f"• 기준가 조회 시각: {price_snapshot_time}\n"
             f"• QUANT 현재 방향: {quant_label}\n"
-            f"• Vertex 판단: {bias_label} → {target_label} ({confidence_text})\n"
-            f"• 기준가: SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
+            f"• Vertex 판단(위 기준가 조회 시점의 자료 기준): {bias_label} → {target_label} ({confidence_text})\n"
+            f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
             f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
             f"• 핵심 근거: {reason}\n"
             "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
@@ -15821,10 +15829,13 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             record.get("id") or record.get("briefingId")
             or record.get("securityAiId") or record.get("contentId")
         )
+        # createdAtLabel은 "14"처럼 시(hour)만 올 때가 있어 게시시각으로 단독 표시하지 않는다.
         published = _clean_text(
-            record.get("createdAtLabel") or record.get("createdAt")
-            or record.get("briefingHour") or record.get("briefingDate") or ""
+            record.get("createdAt") or record.get("publishedAt")
+            or record.get("publishDateTime") or record.get("briefingDate") or ""
         )
+        if published and re.fullmatch(r"\\d{1,2}", published):
+            published = ""
         detail = {}
         try:
             detail_response = requests.get(
@@ -15864,7 +15875,9 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
 
         lines = ["📰 [네이버 AI 브리핑]", f"• 제목: {title}"]
         if published:
-            lines.append(f"• 게시: {published}")
+            lines.append(f"• 게시 시각(네이버 제공): {published}")
+        else:
+            lines.append("• 게시 시각: 네이버 응답에 정확한 날짜·시각이 없어 생략")
         lines.append(f"• 요약: {summary}")
         return "\n".join(lines)
     except Exception as exc:
