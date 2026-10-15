@@ -1,5 +1,14 @@
 # SnowBall Change Log — 10.15
 
+## 10.15.04 — Manual AI result summary with Naver briefing
+
+- Simplified the manual `/ai` result to show only the current Quant direction when available, the Vertex AI judgment, key prices/targets, and the core reason.
+- Appended the latest available Naver AI market briefing (title, publish time, and a shortened body) to the same Telegram result.
+- Naver briefing retrieval is performed only during a manual `/ai` request; no periodic lookup or separate Telegram alert is added.
+- Removed the separate `/ai` command-start notification so the command returns the analysis result only.
+- The Quant direction and automatic order logic are unchanged. Naver and Vertex outputs are informational only.
+- If the Naver API is unavailable, the result shows a short retrieval status rather than affecting trading.
+
 ## 10.15.03 — Stronger 1-minute pivot filtering
 
 - Raised the default minimum amplitude for confirmed 1-minute pivots to **0.30% for KOR** and **0.40% for USA**, so smaller alternating pivots are filtered out.
