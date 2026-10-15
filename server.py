@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.05
+# Version: 10.15.06
+# 10.15.06: USA 저점 대비 0.30% 반등 관찰 알림 추가; 기존 방향전환/진입/주문 조건은 유지
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
 # 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
@@ -102,7 +103,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.15.04"
+VERSION = "10.15.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7125,6 +7126,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
     threshold_pct: float = 0.20,
     confirmed_pivots=None,
     reversal_threshold_pct=None,
+    rebound_alert_pct: float = 0.30,
 ) -> dict:
     """
     KOR/USA 공통 구조 기반 1분 방향 추적기.
@@ -7235,6 +7237,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
     last_bearish_pivot_key = str(state.get("swing_last_bearish_pivot_key") or "")
     event_key = None
+    rebound_event = None
+    rebound_alert_pct = max(0.0, float(rebound_alert_pct or 0.30))
     if replay:
         extreme_high = float(work.iloc[0]["high"])
         extreme_low = float(work.iloc[0]["low"])
@@ -7250,6 +7254,12 @@ def _update_major_swing_direction_from_completed_1m_structure(
         except (TypeError, ValueError):
             extreme_low = float(work.iloc[0]["low"])
 
+    # 구버전 상태에는 저점 시각 키가 없을 수 있다. 기존 저점을 새 신호로 소급 알림하지 않는다.
+    if not state.get("swing_extreme_low_key"):
+        _seed_low_key = last_key or first_ts.strftime("%Y-%m-%d %H:%M:%S")
+        state["swing_extreme_low_key"] = _seed_low_key
+        state["swing_last_rebound_alert_low_key"] = _seed_low_key
+
     for ts, row in rows.iterrows():
         current_i = int(work.index.get_loc(ts))
         while (
@@ -7262,6 +7272,43 @@ def _update_major_swing_direction_from_completed_1m_structure(
         bar_high = float(row["high"])
         bar_low = float(row["low"])
         bar_close = float(row["close"])
+
+        # 10.15.06: BEARISH 중 저점에서 0.30% 이상 반등하면 방향전환과 분리해 1회 관찰 알림을 만든다.
+        # 완료봉만 사용하며, 이 알림 자체로 방향/주문/진입 허용 여부를 바꾸지 않는다.
+        if direction == "BEARISH":
+            _bar_key = pd.Timestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+            _tracked_low = float(extreme_low) if extreme_low > 0 else bar_low
+            _tracked_low_key = str(state.get("swing_extreme_low_key") or last_key or _bar_key)
+            if bar_low < _tracked_low:
+                extreme_low = bar_low
+                _tracked_low = bar_low
+                _tracked_low_key = _bar_key
+                state["swing_extreme_low_key"] = _tracked_low_key
+
+            if _tracked_low > 0:
+                _rebound_pct = (bar_close / _tracked_low - 1.0) * 100.0
+                _last_rebound_low_key = str(state.get("swing_last_rebound_alert_low_key") or "")
+                try:
+                    _last_rebound_alert_ts = float(state.get("swing_last_rebound_alert_ts") or 0.0)
+                except (TypeError, ValueError):
+                    _last_rebound_alert_ts = 0.0
+                _rebound_cooldown_ok = (time.time() - _last_rebound_alert_ts) >= 600.0
+                if (
+                    not replay
+                    and _rebound_pct >= rebound_alert_pct
+                    and _tracked_low_key != _last_rebound_low_key
+                    and _rebound_cooldown_ok
+                ):
+                    rebound_event = {
+                        "low_key": _tracked_low_key,
+                        "price_key": _bar_key,
+                        "low_price": float(_tracked_low),
+                        "price": float(bar_close),
+                        "rebound_pct": float(_rebound_pct),
+                        "threshold_pct": float(rebound_alert_pct),
+                    }
+                    state["swing_last_rebound_alert_low_key"] = _tracked_low_key
+                    state["swing_last_rebound_alert_ts"] = time.time()
 
         highs = [p for p in visible_pivots if p[2] == "H"]
         latest_high = highs[-1] if highs else None
@@ -7403,6 +7450,16 @@ def _update_major_swing_direction_from_completed_1m_structure(
             event_key = ts.strftime("%Y-%m-%d %H:%M:%S")
             extreme_high = bar_high
             extreme_low = bar_low
+            if direction == "BEARISH":
+                # 새 하락 추세의 기준 저점은 전환 발생 봉부터 다시 추적한다.
+                state["swing_extreme_low_key"] = ts.strftime("%Y-%m-%d %H:%M:%S")
+
+    if replay:
+        # 초기 히스토리 재생은 과거 저점 반등을 실시간 신호로 소급 전송하지 않는다.
+        state["swing_last_rebound_alert_low_key"] = str(state.get("swing_extreme_low_key") or "")
+    if direction != "BEARISH":
+        # 같은 봉에서 실제 상승 전환이 확정되면 별도 반등 경고보다 확정 방향 신호를 우선한다.
+        rebound_event = None
 
     processed_key = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
     # 10.14.19: 재시작 시 히스토리를 재생해 산출한 최종 구조방향은 상위 FINAL 방향과
@@ -7457,6 +7514,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
         "processed_key": processed_key,
         "extreme_high": float(extreme_high),
         "extreme_low": float(extreme_low),
+        "rebound_event": rebound_event,
     }
 
 
@@ -7821,6 +7879,13 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         same_type_min_change_pct,
         confirmed_pivots=confirmed,
         reversal_threshold_pct=reversal_threshold_pct,
+        rebound_alert_pct=max(
+            0.0,
+            float(LIVE_CONFIG.get(
+                "MAJOR_SWING_LOW_REBOUND_ALERT_PCT_USA" if mode == "USA" else "MAJOR_SWING_LOW_REBOUND_ALERT_PCT_KOR",
+                0.30,
+            ) or 0.30),
+        ),
     )
     direction = str(swing_result.get("direction") or "NEUTRAL").upper()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -8056,6 +8121,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "TREND_DIRECTION":direction,
         "ENGINE":"MAJOR_SWING_3M",
         "MAJOR_SWING_3M_TRIGGER":structure_trigger,
+        "LOW_REBOUND_EVENT": (
+            dict(swing_result.get("rebound_event") or {})
+            if swing_result.get("rebound_event") else None
+        ),
         "MAJOR_SWING_3M_HISTORY_REPLAYED":bool(swing_result.get("replayed", False)),
         "MAJOR_SWING_3M_DIRECTION_RESTORED":bool(structure_restored_direction),
         "MAJOR_SWING_3M_HISTORY_REPLAY_FROM":swing_result.get("replay_start_key"),
@@ -18181,6 +18250,54 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.15.06: 저점 반등은 매매 방향전환과 분리된 관찰 알림으로 전송한다.
+            _low_rebound_event = quant_result.get("LOW_REBOUND_EVENT")
+            if mode == "USA" and isinstance(_low_rebound_event, dict):
+                _rebound_low_key = str(_low_rebound_event.get("low_key") or "").strip()
+                _rebound_sent_map = LIVE_CONFIG.setdefault("_LOW_REBOUND_ALERT_LAST_KEY", {})
+                if _rebound_low_key and _rebound_sent_map.get(mode) != _rebound_low_key:
+                    try:
+                        _rebound_low_time = pd.to_datetime(_rebound_low_key, errors="coerce")
+                        _rebound_price_time = pd.to_datetime(
+                            _low_rebound_event.get("price_key"), errors="coerce"
+                        )
+                        _rebound_low_time_text = (
+                            _rebound_low_time.strftime("%H:%M") if pd.notna(_rebound_low_time) else "-"
+                        )
+                        _rebound_price_time_text = (
+                            _rebound_price_time.strftime("%H:%M") if pd.notna(_rebound_price_time) else "-"
+                        )
+                        _rebound_low_price = float(_low_rebound_event.get("low_price") or 0.0)
+                        _rebound_price = float(_low_rebound_event.get("price") or 0.0)
+                        _rebound_pct = float(_low_rebound_event.get("rebound_pct") or 0.0)
+                        _rebound_threshold = float(_low_rebound_event.get("threshold_pct") or 0.30)
+                        _rebound_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
+                        _rebound_symbol = str(USA_LEV or "SOXL").upper()
+                        _rebound_msg = (
+                            f"📈 [저점 반등 감지] USA | {str(LIVE_CONFIG.get('USA_SESSION') or get_usa_session()).upper()}\n"
+                            f"• 알림시각: {_rebound_kst} KST\n"
+                            f"• 분석 기준: {_rebound_symbol}\n"
+                            f"• 저점: ${_rebound_low_price:,.2f} (차트 {_rebound_low_time_text})\n"
+                            f"• 현재 완료봉 종가: ${_rebound_price:,.2f} (차트 {_rebound_price_time_text})\n"
+                            f"• 저점 대비 반등: +{_rebound_pct:.2f}% (감지 기준 +{_rebound_threshold:.2f}%)\n"
+                            f"• Quant 방향: {new_signal} 유지\n"
+                            f"• 판단: 상승 전환 미확정 — {_rebound_symbol} 매수 확정 신호 아님"
+                        )
+                        _rebound_sent_map[mode] = _rebound_low_key
+                        log_to_all(COL_SUMM, _rebound_msg)
+                        send_telegram_message(_rebound_msg)
+                        save_engine_state()
+                        log_to_file(
+                            f"📈 [LOW REBOUND ALERT] USA low={_rebound_low_price:.4f} "
+                            f"close={_rebound_price:.4f} rebound={_rebound_pct:.3f}% "
+                            f"low_key={_rebound_low_key}"
+                        )
+                    except Exception as _rebound_alert_e:
+                        log_to_file(
+                            f"⚠️ [LOW REBOUND ALERT] 전송 실패: "
+                            f"{type(_rebound_alert_e).__name__}: {_rebound_alert_e}"
+                        )
 
             # 10.06.08: USA 급격한 Deep은 Major Swing 3M의 R4 확인을 기다리지 않고
             # 완료 1분봉 2/3 조건으로 조기 감지한다. 정상 추세 판단은 기존 CORE를 유지한다.
