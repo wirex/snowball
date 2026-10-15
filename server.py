@@ -7273,10 +7273,6 @@ def _update_major_swing_direction_from_completed_1m_structure(
         bar_low = float(row["low"])
         bar_close = float(row["close"])
 
-        # 10.15.07: 신규 저점을 만든 봉 자체로는 반전을 확정하지 않는다.
-        # 이후 완료봉 종가가 활성 저점에서 0.30% 이상 회복하면 USA의 BULLISH 후보로 평가한다.
-        made_new_low = bool(extreme_low > 0 and bar_low < extreme_low)
-
         highs = [p for p in visible_pivots if p[2] == "H"]
         latest_high = highs[-1] if highs else None
         previous_high = highs[-2] if len(highs) >= 2 else None
@@ -7315,13 +7311,6 @@ def _update_major_swing_direction_from_completed_1m_structure(
         _current_usa_session = str(
             LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
         ).upper().strip()
-        bullish_rebound_from_low = bool(
-            _current_mode == "USA"
-            and direction == "BEARISH"
-            and not made_new_low
-            and extreme_low > 0
-            and bar_close >= extreme_low * (1.0 + reversal_threshold_pct / 100.0)
-        )
         # BULLISH 실행 중에는 LH가 새로 생길 때까지 기다리지 않는다.
         # 저장된 활성 고점 또는 현재 완료봉 고점에서 종가가 임계 폭 이상
         # 내려오면 상승 실패/반전 후보로 즉시 재평가한다.
@@ -7409,19 +7398,26 @@ def _update_major_swing_direction_from_completed_1m_structure(
                     )
 
         # USA bearish: do not flip on an LH or a brief percentage pullback.
-        # Require the completed close to break below the most recently confirmed valley.
+        # If a newer LL is confirmed, keep the preceding valley as the broken support reference.
+        _bearish_valley_support_price = None
+        if latest_valley is not None:
+            if valley_relation == "LL" and previous_valley is not None:
+                _bearish_valley_support_price = float(previous_valley[3])
+            else:
+                _bearish_valley_support_price = float(latest_valley[3])
+
         if (
             _current_mode == "USA"
             and direction != "BEARISH"
-            and latest_valley is not None
-            and _latest_valley_price > 0
-            and bar_close < _latest_valley_price
+            and _bearish_valley_support_price is not None
+            and _bearish_valley_support_price > 0
+            and bar_close < _bearish_valley_support_price
         ):
             structural_pivot_direction = "BEARISH"
             structural_pivot_trigger = "STRUCTURE_BEARISH_VALLEY_BREAK"
             structural_pivot_note = (
                 f"{valley_details} | close={bar_close:.4f} "
-                f"< valley_support={_latest_valley_price:.4f} => "
+                f"< valley_support={_bearish_valley_support_price:.4f} => "
                 f"{structural_pivot_trigger}"
             )
 
