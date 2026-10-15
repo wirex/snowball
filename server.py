@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.15.02
+# Version: 10.15.03
+# 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
 # 10.15.02: USA DAY는 반대 방향 전환 조건을 연속 2개 완료 1분봉으로 재확인해 휩소 완화
 # 10.15.01: 개장 10분 유예 종료 기준 알림 제거, USA 1분 구조 반대전환 임계값 0.30% 분리 적용
 # 10.14.23: 개장 첫 10분 매매방향 알림 억제, 유예 종료 시 최신 확정 방향을 1회 기준 알림
@@ -7705,7 +7706,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         if mode == "USA"
         else "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR"
     )
-    min_amp = abs(float(LIVE_CONFIG.get(amp_key, 0.20) or 0.20))
+    min_amp_default = 0.40 if mode == "USA" else 0.30
+    min_amp = abs(float(LIVE_CONFIG.get(amp_key, min_amp_default) or min_amp_default))
     gap = max(0, int(LIVE_CONFIG.get(gap_key, 8 if mode == "USA" else 7) or (8 if mode == "USA" else 7)))
     candidates, chosen, confirmed = _find_major_swing_pivots(
         frame, left, right, min_amp, gap
@@ -7748,7 +7750,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         if mode == "USA"
         else "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT"
     )
-    _same_type_change_default = 0.20 if mode == "USA" else 0.10
+    _same_type_change_default = 0.40 if mode == "USA" else 0.30
     same_type_min_change_pct = max(
         0.0,
         float(
