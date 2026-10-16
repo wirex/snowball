@@ -18924,6 +18924,7 @@ def data_thread():
 
             if (
                 _close_anchor_valid
+                and not _close_prefilter_anchor_initialized
                 and _close_prefilter_price is not None
                 and _close_anchor_price is not None
                 and _close_anchor_price > 0
