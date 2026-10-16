@@ -19215,7 +19215,7 @@ def data_thread():
                             f"• 참고 현재가: {soxl_text} | {soxs_text}"
                         )
                     else:
-                        # 국장은 상승형(KOR_LEV)과 인버스(KOR_INV) 가격을 항상 함께 표시한다.
+                        # 국장은 KODEX 200(1배)과 KODEX 인버스(-1배) 가격을 항상 함께 표시한다.
                         # 원화 상품은 소수점이 없는 원 단위로 출력한다.
                         try:
                             kor_lev_price = float(fetch_current_price(KOR_LEV, mode="KOR") or 0)
@@ -19247,13 +19247,13 @@ def data_thread():
                             if kor_inv_price > 0 else "조회실패"
                         )
                         _kor_selected_name = (
-                            "KODEX 200(069500)" if execution_signal == "BULLISH"
-                            else "KODEX 인버스(114800)"
+                            "KODEX 200(1배, 069500)" if execution_signal == "BULLISH"
+                            else "KODEX 인버스(-1배, 114800)"
                         )
                         signal_price_text = (
                             f"💵 국장 ETF 기준가 (조회 {signal_price_lookup_kst} KST · 실제 체결가 아님)\n"
-                            f"• 상승형 KODEX 200(069500): {_kor_lev_text}\n"
-                            f"• 인버스 KODEX 인버스(114800): {_kor_inv_text}\n"
+                            f"• KODEX 200(1배, 069500): {_kor_lev_text}\n"
+                            f"• KODEX 인버스(-1배, 114800): {_kor_inv_text}\n"
                             f"• 선택 대상: {_kor_selected_name}"
                         )
 
