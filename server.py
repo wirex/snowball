@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 10.16.11
+# 10.16.11: USA 반대 신호 휩소 수정 — 상승은 HL 구조 + 저항선 0.30% 돌파, 하락은 지지선 0.30% 이탈로 확인; KOR 라인 조건은 유지
 # Version: 10.16.10
 # 10.16.10: USA 추세 구조 필터 — 상승 저점 중에는 지지선 이탈 전 하락 전환 차단, 하락 고점 중에는 저항 돌파 전 상승 전환 차단; USA 고정 기준가 필터 제거
 # 10.16.09: KOR 고정 기준가 대비 ±0.30% 전환 필터 (USA는 10.16.10에서 구조 기반 필터로 대체)
@@ -106,7 +108,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.09"
+VERSION = "10.16.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7470,10 +7472,12 @@ def _update_major_swing_direction_from_completed_1m_structure(
                         f"{float(middle_peak[3]):.4f}"
                     )
 
-        # 10.16.06: 선 역할을 분리한다.
-        # BUY line = 확정 지지 골짜기(최근 골짜기가 LL이면 이전 골짜기), +0.30% 돌파 시 상승 후보.
-        # SELL line = 최근 확정 저항 고점, -0.30% 이탈 시 하락 후보.
-        # 완성된 1분봉 종가만 사용하며, HL/중간 고점 조건이 선 돌파를 추가 차단하지 않게 한다.
+        # 10.16.11: USA는 양방향 트리거를 스윙 범위 바깥으로 이동한다.
+        # 10.16.06의 문제: 지지선+0.30% 위면 BULLISH, 저항선-0.30% 아래면 BEARISH로
+        # 각각 판정하여, 가격이 지지/저항 사이에 있어도 두 조건이 모두 참일 수 있었다.
+        # 수정: BULLISH = HL 구조가 있고 중간 저항선 +0.30%를 종가 돌파.
+        #       BEARISH = 지지선(최근 골짜기가 LL이면 직전 지지선) -0.30%를 종가 이탈.
+        # 실제 주문·시간 정책은 건드리지 않고 USA 방향 후보 계산만 수정한다.
         _line_break_buffer_pct = max(
             0.0,
             float(
@@ -7482,16 +7486,41 @@ def _update_major_swing_direction_from_completed_1m_structure(
             ),
         )
         _buy_line_price = None
-        if latest_valley is not None:
-            if valley_relation == "LL" and previous_valley is not None:
-                _buy_line_price = float(previous_valley[3])
-            else:
-                _buy_line_price = float(latest_valley[3])
-        _sell_line_price = (
-            float(latest_high_price)
-            if latest_high_price is not None and float(latest_high_price) > 0
-            else None
-        )
+        _sell_line_price = None
+        _usa_bullish_structure_ready = False
+
+        if _current_mode == "USA":
+            # 매수선은 두 지지 골짜기 사이의 확정 저항 봉우리로 둔다.
+            if middle_peak is not None and float(middle_peak[3]) > 0:
+                _buy_line_price = float(middle_peak[3])
+            elif latest_high_price is not None and float(latest_high_price) > 0:
+                _buy_line_price = float(latest_high_price)
+
+            # 매도선은 확정 지지 골짜기. LL이 확인되면 직전 지지선으로 기준을 유지한다.
+            if latest_valley is not None:
+                if valley_relation == "LL" and previous_valley is not None:
+                    _sell_line_price = float(previous_valley[3])
+                else:
+                    _sell_line_price = float(latest_valley[3])
+
+            _usa_bullish_structure_ready = bool(
+                valley_relation == "HL"
+                and _buy_line_price is not None
+                and _buy_line_price > 0
+            )
+        else:
+            # KOR은 현재 운용 중인 라인 조건을 유지한다.
+            if latest_valley is not None:
+                if valley_relation == "LL" and previous_valley is not None:
+                    _buy_line_price = float(previous_valley[3])
+                else:
+                    _buy_line_price = float(latest_valley[3])
+            _sell_line_price = (
+                float(latest_high_price)
+                if latest_high_price is not None and float(latest_high_price) > 0
+                else None
+            )
+
         _buy_trigger_price = (
             _buy_line_price * (1.0 + _line_break_buffer_pct / 100.0)
             if _buy_line_price is not None and _buy_line_price > 0
@@ -7520,6 +7549,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             direction != "BULLISH"
             and _buy_trigger_price is not None
             and bar_close > _buy_trigger_price
+            and (_current_mode != "USA" or _usa_bullish_structure_ready)
         ):
             structural_pivot_direction = "BULLISH"
             structural_pivot_trigger = "STRUCTURE_BULLISH_BUY_LINE_BREAK"
@@ -7528,13 +7558,16 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 f"> buy_line={_buy_line_price:.4f} + {_line_break_buffer_pct:.2f}% "
                 f"=> trigger={_buy_trigger_price:.4f} | {structural_pivot_trigger}"
             )
+
         else:
             structural_pivot_note = (
-                f"{valley_details} | buy_line={_buy_line_price if _buy_line_price is not None else 'NA'} "
+                f"{valley_details} | mode={_current_mode} "
+                f"buy_line={_buy_line_price if _buy_line_price is not None else 'NA'} "
                 f"buy_trigger={_buy_trigger_price if _buy_trigger_price is not None else 'NA'} "
                 f"sell_line={_sell_line_price if _sell_line_price is not None else 'NA'} "
                 f"sell_trigger={_sell_trigger_price if _sell_trigger_price is not None else 'NA'} "
-                f"close={bar_close:.4f} | trigger=WAIT"
+                f"close={bar_close:.4f} | "
+                f"USA_HL_READY={_usa_bullish_structure_ready} | trigger=WAIT"
             )
         state["swing_latest_pivot_note"] = structural_pivot_note
 
