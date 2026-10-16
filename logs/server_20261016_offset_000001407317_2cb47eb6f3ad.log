@@ -1,0 +1,21 @@
+[2026-10-16 09:30:54] 🛑 [USA 장외] now KST=09:30:54 | NY 20:30 / KST 09:30 | 정규장만 (NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시))
+[2026-10-16 09:33:38] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-16 09:36:03] 🛑 [USA 장외] now KST=09:36:03 | NY 20:36 / KST 09:36 | 정규장만 (NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시))
+[2026-10-16 09:38:39] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-16 09:40:32] 🧠 [GEMINI] 로드 MODEL=gemini-3.6-flash KEYS=FREE-KOR,FREE-USA,PAYED | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED
+[2026-10-16 09:40:32] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-10-16 09:40:32] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-10-16 09:40:32] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-10-16 09:40:32] 🚀 [BOOT] Snowball Engine 시작 | VERSION=10.16.03
+[2026-10-16 09:40:32] 🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화
+[2026-10-16 09:40:32] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-10-16 09:40:32] 🔄 [SESSION] KOR 장 초기화 (거래일 변경) → NEUTRAL | 2026-10-16
+[2026-10-16 09:40:32] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-10-16 09:40:32] ℹ️ [TRADING_SHEET] 동일 로그 중복 스킵 (14열, 0.2s)
+[2026-10-16 09:40:34] 🔄 [SETTING] 시트 설정 변경 반영됨: SoftStopUSA=0.6%, MaxTrades=600, ReserveKRW=₩300,000, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-10-16 09:40:34] ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략
+[2026-10-16 09:40:34] ✅ [STATE] 2443초 전 상태 복원 | USA BULLISH | 2026-10-15 | from=FINAL_SIGNAL_DIRECTION
+[2026-10-16 09:40:34] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-10-16 09:40:34] 🛑 [USA 장외] now KST=09:40:34 | NY 20:40 / KST 09:40 | 정규장만 (NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시))
+[2026-10-16 09:40:44] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
