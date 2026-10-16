@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.04
-# 10.16.04: KOR/USA 방향 전환 알고리즘을 골짜기 구조로 통일하고 최소 변화폭만 시장별 분리
+# Version: 10.16.05
+# 10.16.05: 매수/매도 구조선을 0.30% 초과 돌파·이탈한 완료봉에서 방향 전환 신호 발생
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.04"
+VERSION = "10.16.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -458,6 +458,8 @@ LIVE_CONFIG = {
     # 10.16.04: 공통 골짜기 구조 알고리즘. 100거래일 1분봉 비교에서 국장 0.20%를 적용하고, 미장 0.30%는 휩소 억제 기준으로 유지한다.
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR": 0.20,
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
+    # 10.16.05: 매수/매도 구조선을 각각 0.30% 넘어선 종가에서만 방향 전환 후보를 만든다.
+    "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
@@ -7416,8 +7418,15 @@ def _update_major_swing_direction_from_completed_1m_structure(
                         f"{float(middle_peak[3]):.4f}"
                     )
 
-        # 공통 하락 전환: LH나 단순 되돌림만으로 전환하지 않고 골짜기 지지선 이탈을 확인한다.
-        # 최근 골짜기가 LL이면 이전 골짜기를 지지선 기준으로 사용한다.
+        # 공통 하락 전환: 매도 기준선에서 0.30% 아래로 내려온 완료봉 종가를 확인한다.
+        # 최근 골짜기가 LL이면 이전 골짜기를 기준 지지선으로 사용한다.
+        _line_break_buffer_pct = max(
+            0.0,
+            float(
+                LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT", 0.30)
+                or 0.30
+            ),
+        )
         _bearish_valley_support_price = None
         if latest_valley is not None:
             if valley_relation == "LL" and previous_valley is not None:
@@ -7425,33 +7434,45 @@ def _update_major_swing_direction_from_completed_1m_structure(
             else:
                 _bearish_valley_support_price = float(latest_valley[3])
 
+        _bearish_trigger_price = (
+            _bearish_valley_support_price * (1.0 - _line_break_buffer_pct / 100.0)
+            if _bearish_valley_support_price is not None and _bearish_valley_support_price > 0
+            else None
+        )
+        _bullish_trigger_price = (
+            float(middle_peak[3]) * (1.0 + _line_break_buffer_pct / 100.0)
+            if middle_peak is not None and float(middle_peak[3]) > 0
+            else None
+        )
+
         if (
             direction != "BEARISH"
-            and _bearish_valley_support_price is not None
-            and _bearish_valley_support_price > 0
-            and bar_close < _bearish_valley_support_price
+            and _bearish_trigger_price is not None
+            and bar_close < _bearish_trigger_price
         ):
             structural_pivot_direction = "BEARISH"
             structural_pivot_trigger = "STRUCTURE_BEARISH_VALLEY_BREAK"
             structural_pivot_note = (
                 f"{valley_details} | close={bar_close:.4f} "
-                f"< valley_support={_bearish_valley_support_price:.4f} => "
-                f"{structural_pivot_trigger}"
+                f"< sell_line={_bearish_valley_support_price:.4f} "
+                f"- {_line_break_buffer_pct:.2f}% => trigger={_bearish_trigger_price:.4f} "
+                f"| {structural_pivot_trigger}"
             )
 
-        # 공통 상승 전환: HL 골짜기와 두 골짜기 사이의 최고 확정 고점 돌파를 함께 확인한다.
+        # 공통 상승 전환: HL 골짜기 형성 후 매수 기준선보다 0.30% 위 종가 돌파를 확인한다.
         elif (
             direction != "BULLISH"
             and valley_relation == "HL"
-            and middle_peak is not None
-            and bar_close > float(middle_peak[3])
+            and _bullish_trigger_price is not None
+            and bar_close > _bullish_trigger_price
         ):
             structural_pivot_direction = "BULLISH"
             structural_pivot_trigger = "STRUCTURE_BULLISH_HL_BREAK"
             structural_pivot_note = (
                 f"{valley_details} | close={bar_close:.4f} "
-                f"> middle_H={float(middle_peak[3]):.4f} => "
-                f"{structural_pivot_trigger}"
+                f"> buy_line={float(middle_peak[3]):.4f} "
+                f"+ {_line_break_buffer_pct:.2f}% => trigger={_bullish_trigger_price:.4f} "
+                f"| {structural_pivot_trigger}"
             )
         else:
             structural_pivot_note = (
