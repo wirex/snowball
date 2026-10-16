@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.15
-# 10.16.15: USA BEARISH의 BULL 기준선을 최신 확정 LH로 통일; 최신 LH +0.05% 종가 돌파면 2봉 확인, 낡은 middle_H 및 0.70% 보조필터로 차단하지 않음
+# Version: 10.17.01
+# 10.17.01: USA 정규장 반전은 최신 확정 피벗선 돌파/이탈을 각 완료봉에서 재검증; 불합격 시 내부 방향을 FINAL 방향으로 복구
 # 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
 # 10.16.13: USA 일반 BULL에도 저항 +0.05% 돌파 적용 — 추가 +0.30% 제거; HL 및 2봉 확인 유지
 # 10.16.11: USA 반대 신호 휩소 수정 — 상승은 HL 구조 + 저항선 0.30% 돌파, 하락은 지지선 0.30% 이탈로 확인; KOR 라인 조건은 유지
@@ -110,7 +110,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.15"
+VERSION = "10.17.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7265,9 +7265,23 @@ def _update_major_swing_direction_from_completed_1m_structure(
             direction = "NEUTRAL"
         first_row_i = int(work.index.get_loc(rows.index[0])) if not rows.empty else len(work)
 
-    # 처리 시작 방향을 보관한다. 새로 수집된 완료봉이 여러 개여도
-    # 그 중 전환이 발생해 최종 방향이 달라졌다면 구조 BREAK로 인정한다.
+    # 상위 state["direction"]은 FINAL 방향이고, state["swing_direction"]은 구조 추적기의
+    # 내부 방향이다. 정규장 외부 확인 게이트가 반전을 아직 승인하지 않은 동안에도
+    # 상위 FINAL 방향을 기준으로 최신 LH/지지선을 선택한다.
     starting_direction = direction
+    # state["direction"] belongs to the inner swing tracker and may already have
+    # tentatively flipped before the outer REGULAR 2-bar gate accepts the change.
+    # Prefer the previously retained top-level direction, which the outer gate restores
+    # to prev_signal when it blocks a candidate.
+    _outer_direction_at_start = str(
+        LIVE_CONFIG.get("TREND_DIRECTION")
+        or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+        or state.get("direction")
+        or direction
+        or "NEUTRAL"
+    ).upper().strip()
+    if _outer_direction_at_start not in valid_directions:
+        _outer_direction_at_start = "NEUTRAL"
 
     if rows.empty:
         return {
@@ -7500,11 +7514,13 @@ def _update_major_swing_direction_from_completed_1m_structure(
         _usa_bearish_lh_break_ready = False
 
         if _current_mode == "USA":
-            # 10.16.15: BEARISH -> BULLISH 기준은 최신 확정 고점(현재 하락 추세의 LH).
-            # 두 골짜기 사이의 middle_H가 더 오래된 고점이면 이 값을 우선 사용해
-            # 이미 형성된 최신 LH 돌파를 놓치지 않는다. 최신 고점이 없을 때만 middle_H로 대체.
+            # 10.17.01: 내부 방향만 먼저 BULLISH로 바뀌었어도 상위 FINAL이 BEARISH이면
+            # 최신 확정 LH를 계속 기준선으로 사용한다. 오래된 middle_H로 후보를 만드는 것을 막는다.
             if (
-                direction == "BEARISH"
+                (
+                    direction == "BEARISH"
+                    or (not replay and _outer_direction_at_start == "BEARISH")
+                )
                 and latest_high_price is not None
                 and float(latest_high_price) > 0
             ):
@@ -7577,7 +7593,10 @@ def _update_major_swing_direction_from_completed_1m_structure(
         # USA buffer; PREMARKET/DAY still needs the normal two completed-bar confirmation.
         _usa_bearish_lh_break_ready = bool(
             _current_mode == "USA"
-            and direction == "BEARISH"
+            and (
+                direction == "BEARISH"
+                or (not replay and _outer_direction_at_start == "BEARISH")
+            )
             and _buy_line_price is not None
             and _buy_trigger_price is not None
             and bar_close > _buy_trigger_price
@@ -7872,7 +7891,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
         # 10.15.10: 미국 프리마켓/DAY에서는 HH/HL/LH/LL 구조 전환을
         # 완료 1분봉 2개 연속 확인한다. 정규장은 기존 외부 2봉 확인 게이트를 사용한다.
-        if _current_mode == "USA" and _current_usa_session in {"PREMARKET", "DAY"}:
+        if _current_mode == "USA" and _current_usa_session in {"PREMARKET", "DAY", "AFTER"}:
             _day_confirm_bars = max(
                 _day_confirm_bars,
                 2,
@@ -8630,6 +8649,78 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     if pivot_is_new and same_type_change_notes:
         reason += " | [SAME-TYPE MIN CHANGE] " + "; ".join(same_type_change_notes)
 
+    # 10.17.01: expose USA structure boundaries to the outer REGULAR flip gate.
+    # Both completed bars must actually close beyond these prices.
+    _usa_structure_completed_close = float(frame["close"].iloc[-1]) if not frame.empty else None
+    _usa_structure_latest_high = None
+    _usa_structure_bull_trigger = None
+    _usa_structure_support_line = None
+    _usa_structure_bear_trigger = None
+    _usa_structure_bull_buffer_pct = 0.05
+    _usa_structure_bear_buffer_pct = 0.30
+    if mode == "USA":
+        try:
+            _usa_structure_bull_buffer_pct = max(
+                0.0,
+                float(LIVE_CONFIG.get("USA_TREND_STRUCTURE_BULLISH_LINE_BUFFER_PCT", 0.05) or 0.05),
+            )
+        except (TypeError, ValueError):
+            _usa_structure_bull_buffer_pct = 0.05
+        try:
+            _usa_structure_bear_buffer_pct = max(
+                0.0,
+                float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT", 0.30) or 0.30),
+            )
+        except (TypeError, ValueError):
+            _usa_structure_bear_buffer_pct = 0.30
+
+        _usa_direction_highs = sorted(
+            (p for p in (direction_confirmed or []) if str(p[2]).upper() == "H"),
+            key=lambda p: int(p[1]),
+        )
+        _usa_direction_lows = sorted(
+            (p for p in (direction_confirmed or []) if str(p[2]).upper() == "L"),
+            key=lambda p: int(p[1]),
+        )
+        if _usa_direction_highs:
+            _usa_structure_latest_high = float(_usa_direction_highs[-1][3])
+            _usa_structure_bull_trigger = _usa_structure_latest_high * (
+                1.0 + _usa_structure_bull_buffer_pct / 100.0
+            )
+
+        if _usa_direction_lows:
+            _usa_latest_low_pivot = _usa_direction_lows[-1]
+            _usa_structure_support_line = float(_usa_latest_low_pivot[3])
+            if len(_usa_direction_lows) >= 2:
+                _usa_previous_low_pivot = _usa_direction_lows[-2]
+                _usa_previous_low_price = float(_usa_previous_low_pivot[3])
+                _usa_latest_low_price = float(_usa_latest_low_pivot[3])
+                try:
+                    _usa_min_valley_change_pct = max(
+                        0.0,
+                        float(
+                            LIVE_CONFIG.get(
+                                "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.30
+                            ) or 0.30
+                        ),
+                    )
+                except (TypeError, ValueError):
+                    _usa_min_valley_change_pct = 0.30
+                _usa_valley_change_pct = (
+                    (_usa_latest_low_price / _usa_previous_low_price - 1.0) * 100.0
+                    if _usa_previous_low_price > 0 else 0.0
+                )
+                # LL일 때는 한 단계 이전 지지선을 기준으로 이탈을 확인한다.
+                if (
+                    _usa_previous_low_price > 0
+                    and _usa_valley_change_pct < -_usa_min_valley_change_pct
+                ):
+                    _usa_structure_support_line = _usa_previous_low_price
+            if _usa_structure_support_line is not None and _usa_structure_support_line > 0:
+                _usa_structure_bear_trigger = _usa_structure_support_line * (
+                    1.0 - _usa_structure_bear_buffer_pct / 100.0
+                )
+
     LIVE_CONFIG.update({
         "TREND_DIRECTION":direction,
         "PRICE_PATTERN_DIRECTION":direction,
@@ -8653,6 +8744,21 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH":state.get("swing_usa_last_resistance_high"),
         "MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT":float(
             state.get("swing_usa_line_break_buffer_pct", 0.30) or 0.30
+        ),
+        "USA_STRUCTURE_COMPLETED_CLOSE": _usa_structure_completed_close,
+        "USA_STRUCTURE_BULLISH_REFERENCE_HIGH": _usa_structure_latest_high,
+        "USA_STRUCTURE_BULLISH_TRIGGER_PRICE": _usa_structure_bull_trigger,
+        "USA_STRUCTURE_BEARISH_SUPPORT_LINE": _usa_structure_support_line,
+        "USA_STRUCTURE_BEARISH_TRIGGER_PRICE": _usa_structure_bear_trigger,
+        "USA_STRUCTURE_BULLISH_TRIGGER_OK": bool(
+            _usa_structure_completed_close is not None
+            and _usa_structure_bull_trigger is not None
+            and _usa_structure_completed_close > _usa_structure_bull_trigger
+        ),
+        "USA_STRUCTURE_BEARISH_TRIGGER_OK": bool(
+            _usa_structure_completed_close is not None
+            and _usa_structure_bear_trigger is not None
+            and _usa_structure_completed_close < _usa_structure_bear_trigger
         ),
         "MAJOR_SWING_3M_STRUCTURE_PENDING":pending_direction,
         "MAJOR_SWING_3M_STRUCTURE_PENDING_BREAK_LEVEL":pending_break_level,
@@ -8750,6 +8856,21 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH":state.get("swing_usa_last_resistance_high"),
         "MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT":float(
             state.get("swing_usa_line_break_buffer_pct", 0.30) or 0.30
+        ),
+        "USA_STRUCTURE_COMPLETED_CLOSE": _usa_structure_completed_close,
+        "USA_STRUCTURE_BULLISH_REFERENCE_HIGH": _usa_structure_latest_high,
+        "USA_STRUCTURE_BULLISH_TRIGGER_PRICE": _usa_structure_bull_trigger,
+        "USA_STRUCTURE_BEARISH_SUPPORT_LINE": _usa_structure_support_line,
+        "USA_STRUCTURE_BEARISH_TRIGGER_PRICE": _usa_structure_bear_trigger,
+        "USA_STRUCTURE_BULLISH_TRIGGER_OK": bool(
+            _usa_structure_completed_close is not None
+            and _usa_structure_bull_trigger is not None
+            and _usa_structure_completed_close > _usa_structure_bull_trigger
+        ),
+        "USA_STRUCTURE_BEARISH_TRIGGER_OK": bool(
+            _usa_structure_completed_close is not None
+            and _usa_structure_bear_trigger is not None
+            and _usa_structure_completed_close < _usa_structure_bear_trigger
         ),
         "MAJOR_SWING_3M_STRUCTURE_PENDING":pending_direction,
         "MAJOR_SWING_3M_STRUCTURE_PENDING_BREAK_LEVEL":pending_break_level,
@@ -19136,7 +19257,130 @@ def data_thread():
                             and _deep_reversal_score >= 4
                         )
 
-                        if _strong_deep_reversal:
+                        # 10.17.01: the current completed close must still be beyond the
+                        # actual structure boundary during the REGULAR 2-bar confirmation.
+                        # Otherwise a previously changed internal state can be confirmed after
+                        # price has already fallen back inside the swing range.
+                        _structure_flip_allowed = True
+                        _structure_flip_message = ""
+                        _regular_core_engine = str(
+                            quant_result.get("ENGINE") or quant_result.get("RESOLVED_ENGINE") or ""
+                        ).upper().strip()
+                        _is_fast_hl_bull = (
+                            new_signal == "BULLISH"
+                            and str(quant_result.get("MAJOR_SWING_3M_TRIGGER") or "").upper().strip()
+                            == "STRUCTURE_BULLISH_FAST_HL_REBOUND"
+                        )
+                        if (
+                            not _strong_deep_reversal
+                            and not _is_fast_hl_bull
+                            and _regular_core_engine == "MAJOR_SWING_3M"
+                            and prev_signal in ("BULLISH", "BEARISH")
+                        ):
+                            try:
+                                _structure_close_raw = quant_result.get("USA_STRUCTURE_COMPLETED_CLOSE")
+                                _structure_close = (
+                                    float(_structure_close_raw)
+                                    if _structure_close_raw is not None else None
+                                )
+                            except (TypeError, ValueError):
+                                _structure_close = None
+
+                            if prev_signal == "BEARISH" and new_signal == "BULLISH":
+                                try:
+                                    _structure_trigger_raw = quant_result.get("USA_STRUCTURE_BULLISH_TRIGGER_PRICE")
+                                    _structure_trigger = (
+                                        float(_structure_trigger_raw)
+                                        if _structure_trigger_raw is not None else None
+                                    )
+                                except (TypeError, ValueError):
+                                    _structure_trigger = None
+                                if (
+                                    _structure_close is None
+                                    or _structure_trigger is None
+                                    or _structure_close <= _structure_trigger
+                                ):
+                                    _structure_flip_allowed = False
+                                    _structure_message_close = (
+                                        f"{_structure_close:.4f}" if _structure_close is not None else "NA"
+                                    )
+                                    _structure_message_trigger = (
+                                        f"{_structure_trigger:.4f}" if _structure_trigger is not None else "NA"
+                                    )
+                                    _structure_flip_message = (
+                                        f"BULL 차단 | close={_structure_message_close} "
+                                        f"<= latest_LH_trigger={_structure_message_trigger}"
+                                    )
+                            elif prev_signal == "BULLISH" and new_signal == "BEARISH":
+                                try:
+                                    _structure_trigger_raw = quant_result.get("USA_STRUCTURE_BEARISH_TRIGGER_PRICE")
+                                    _structure_trigger = (
+                                        float(_structure_trigger_raw)
+                                        if _structure_trigger_raw is not None else None
+                                    )
+                                except (TypeError, ValueError):
+                                    _structure_trigger = None
+                                if (
+                                    _structure_close is None
+                                    or _structure_trigger is None
+                                    or _structure_close >= _structure_trigger
+                                ):
+                                    _structure_flip_allowed = False
+                                    _structure_message_close = (
+                                        f"{_structure_close:.4f}" if _structure_close is not None else "NA"
+                                    )
+                                    _structure_message_trigger = (
+                                        f"{_structure_trigger:.4f}" if _structure_trigger is not None else "NA"
+                                    )
+                                    _structure_flip_message = (
+                                        f"BEAR 차단 | close={_structure_message_close} "
+                                        f">= support_break_trigger={_structure_message_trigger}"
+                                    )
+
+                        if not _structure_flip_allowed:
+                            _blocked_direction = new_signal
+                            new_signal = prev_signal
+                            quant_result["TREND_DIRECTION"] = prev_signal
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_PENDING"] = False
+                            quant_result["USA_REGULAR_FLIP_CANDIDATE"] = _blocked_direction
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_COUNT"] = 0
+                            quant_result["USA_REGULAR_FLIP_CONFIRM_REQUIRED"] = _required_flip_count
+                            _flip_state.update({
+                                "direction": "",
+                                "count": 0,
+                                "last_bar_key": _completed_bar_key,
+                            })
+                            LIVE_CONFIG["TREND_DIRECTION"] = prev_signal
+                            LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = prev_signal
+
+                            # Align the hidden swing state with the direction actually kept.
+                            _all_swing_states = LIVE_CONFIG.get("_MAJOR_SWING_3M_STATE")
+                            _usa_swing_state = (
+                                _all_swing_states.get("USA")
+                                if isinstance(_all_swing_states, dict) else None
+                            )
+                            if isinstance(_usa_swing_state, dict):
+                                _usa_swing_state["direction"] = prev_signal
+                                _usa_swing_state["swing_direction"] = prev_signal
+                                _usa_swing_state["swing_pending_reversal_direction"] = ""
+                                _usa_swing_state["swing_pending_reversal_count"] = 0
+                                _usa_swing_state["swing_pending_reversal_key"] = ""
+                                _usa_swing_state["swing_pending_reversal_trigger"] = ""
+                                _usa_swing_state["swing_last_switch_trigger"] = ""
+
+                            reason = (
+                                f"{reason} | 🛡️ [USA REGULAR STRUCTURE GATE] "
+                                f"{prev_signal} 유지 | {_structure_flip_message}"
+                            )
+                            quant_result["REASON"] = reason
+                            if _new_completed_bar:
+                                log_to_file(
+                                    f"🛡️ [USA REGULAR STRUCTURE GATE BLOCK] "
+                                    f"{prev_signal} 유지 | candidate={_blocked_direction} | "
+                                    f"{_structure_flip_message} | completed_bar={_completed_bar_key}"
+                                )
+
+                        elif _strong_deep_reversal:
                             log_to_file(
                                 f"⚡ [USA REGULAR FLIP FAST-PASS] "
                                 f"{prev_signal}→{new_signal} | Deep Reversal score="
