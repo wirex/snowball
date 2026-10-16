@@ -1,0 +1,264 @@
+[2026-10-17 05:03:40] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:03:40] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:03:50] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:03:50] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:04:00] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW | [PIVOT COMPARE] FLAT L@15:50:00=93.6700->L@15:55:00=93.8200 (+0.160%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=94.59 buy_trigger=94.637295 sell_line=93.82 sell_trigger=93.53854 close=93.3300 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:04:00] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:04:10] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:04:10] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:04:22] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:04:22] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:04:32] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:04:32] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:04:43] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:04:43] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:04:53] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=15:53 94.59 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:04:53] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:05:03] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH | 저점=16:04 93.29 | 확정=16:05 | Trigger=STRUCTURE_BEARISH_CONTINUE | EntryFilter=2/3 WAIT | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=94.59 buy_trigger=94.637295 sell_line=93.67 sell_trigger=93.38899 close=93.6600 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:05:03] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:05:13] 🛑 [USA AFTER] 자동주문 차단 | NY 16:05 / KST 05:05 | 분석 계속
+[2026-10-17 05:05:13] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:05:13] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:05:25] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:05:25] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:05:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:05:35] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:05:45] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:05:45] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:05:55] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:05:55] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:06:05] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=94.59 buy_trigger=94.637295 sell_line=93.67 sell_trigger=93.38899 close=93.8142 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:06:05] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:06:16] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:06:16] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:06:27] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:06:27] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:06:38] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:06:38] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:06:48] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:06:48] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:06:58] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:06:58] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:07:08] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.67 sell_trigger=93.38899 close=93.8019 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:07:08] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:07:18] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-10-17 05:07:18] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:07:18] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:07:30] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:07:30] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:07:40] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:07:40] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:07:51] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:07:51] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:08:01] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.67 sell_trigger=93.38899 close=93.8000 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:08:01] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:08:11] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:08:11] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:08:21] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:08:21] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:08:33] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:08:33] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:08:43] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:08:43] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:08:53] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:08:53] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:09:04] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.67 sell_trigger=93.38899 close=93.8303 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:09:04] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:09:14] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:09:14] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:09:24] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:09:24] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:09:36] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:09:36] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:09:46] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:09:46] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:09:56] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:04 93.29 | EntryFilter=2/3 WAIT
+[2026-10-17 05:09:56] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:10:06] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH | 고점=16:09 93.91 | 확정=16:10 | Trigger=STRUCTURE_BEARISH_CONTINUE | EntryFilter=2/3 WAIT | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.67 sell_trigger=93.38899 close=93.8388 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:10:06] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:10:16] 🛑 [USA AFTER] 자동주문 차단 | NY 16:10 / KST 05:10 | 분석 계속
+[2026-10-17 05:10:16] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:10:16] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:10:27] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:10:27] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:10:38] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:10:38] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:10:48] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:10:48] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:10:59] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:10:59] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:11:09] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW | [PIVOT COMPARE] LL L@15:50:00=93.6700->L@16:04:00=93.2903 (-0.405%; HL/LL 기준=0.30%) | middle_H@15:53:00=94.5900 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.67 sell_trigger=93.38899 close=93.7587 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:11:09] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:11:19] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:11:19] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:11:29] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:11:29] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:11:41] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:11:41] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:11:51] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:11:51] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:12:01] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.7500 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:12:01] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:12:11] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:12:11] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:12:21] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-10-17 05:12:22] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:12:22] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:12:32] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:12:32] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:12:44] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:12:44] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:12:54] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:12:54] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:13:04] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.8600 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:13:04] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:13:14] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:13:14] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:13:24] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:13:24] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:13:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:13:35] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:13:46] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:13:46] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:13:57] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:13:57] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:14:07] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.7601 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:14:07] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:14:17] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:14:17] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:14:27] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:14:27] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:14:37] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:14:37] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:14:49] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:14:49] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:14:59] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:14:59] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:15:09] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.7600 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:15:09] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:15:19] 🛑 [USA AFTER] 자동주문 차단 | NY 16:15 / KST 05:15 | 분석 계속
+[2026-10-17 05:15:19] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:15:20] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:15:30] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:15:30] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:15:40] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:15:40] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:15:51] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:15:51] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:16:02] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.7715 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:16:02] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:16:12] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:16:12] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:16:22] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:16:22] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:16:32] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:16:32] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:16:43] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:16:43] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:16:54] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:16:54] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:17:04] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=HL → BEARISH | 저점=16:16 93.71 | 확정=16:17 | Trigger=STRUCTURE_BEARISH_CONTINUE | EntryFilter=2/3 WAIT | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.7600 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:17:04] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:17:15] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=HL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:16 93.71 | EntryFilter=2/3 WAIT
+[2026-10-17 05:17:15] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:17:25] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-10-17 05:17:25] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=HL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:16 93.71 | EntryFilter=2/3 WAIT
+[2026-10-17 05:17:25] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:17:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=HL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:16 93.71 | EntryFilter=3/3 ALLOW
+[2026-10-17 05:17:35] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:17:45] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=3/3 ALLOW
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH | 고점=16:09 93.91 | 확정=16:10 | Trigger=STRUCTURE_BEARISH_CONTINUE | EntryFilter=3/3 ALLOW
+[2026-10-17 05:17:45] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:17:57] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:17:57] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:18:07] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT | [PIVOT COMPARE] HL L@16:04:00=93.2903->L@16:11:00=93.7100 (+0.450%; HL/LL 기준=0.30%) | middle_H@16:06:00=93.9284 | mode=USA buy_line=93.9284 buy_trigger=93.97536419999999 sell_line=93.71 sell_trigger=93.42886999999999 close=93.7100 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 05:18:07] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:18:17] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:18:17] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:18:27] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=LL → BEARISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:09 93.91 | EntryFilter=2/3 WAIT
+[2026-10-17 05:18:27] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
