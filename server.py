@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.06
-# 10.16.06: 매수선은 지지 피벗 +0.30%, 매도선은 저항 피벗 -0.30%에서 방향 전환
+# Version: 10.16.07
+# 10.16.07: 국장 매매 알림에 상승형·인버스 가격을 원화 정수로 함께 표시
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.06"
+VERSION = "10.16.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12294,8 +12294,8 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
             "SOXL": float(fetch_current_price(USA_LEV, mode="USA") or 0),
             "SOXS": float(fetch_current_price(USA_INV, mode="USA") or 0),
         } if market_type == "USA" else {
-            "KODEX 200": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
-            "KODEX 인버스": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
+            "KODEX 200 (069500)": float(fetch_current_price(KOR_LEV, mode="KOR") or 0),
+            "KODEX 인버스 (114800)": float(fetch_current_price(KOR_INV, mode="KOR") or 0),
         }), ensure_ascii=False)
         + "\n\n"
         "아래 데이터는 판단 시점의 최신 시장 데이터다.\n\n"
@@ -14485,7 +14485,7 @@ def _ai_target_instrument_info(market, bias):
         label = ticker
         mode = "USA"
     else:
-        ticker = KOR_INV[1] if bias == "BEARISH" else KOR_LEV[0]
+        ticker = KOR_INV if bias == "BEARISH" else KOR_LEV
         label = "KODEX 인버스" if bias == "BEARISH" else "KODEX 200"
         mode = "KOR"
     try:
@@ -15327,8 +15327,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "target_price는 산출 가능한 경우에만 해당 목표종목의 현재가를 기준으로 한 1~3거래일 목표가격을 제시한다. 산출이 불확실하면 null을 사용한다.\n\n"
             "목표종목 현재가:\n"
             + json.dumps({
-                "KODEX 200 (069500)": float(fetch_current_price(KOR_LEV[0], mode="KOR") or 0),
-                "KODEX 인버스 (114800)": float(fetch_current_price(KOR_INV[1], mode="KOR") or 0),
+                "KODEX 200 (069500)": float(fetch_current_price(KOR_LEV, mode="KOR") or 0),
+                "KODEX 인버스 (114800)": float(fetch_current_price(KOR_INV, mode="KOR") or 0),
             }, ensure_ascii=False)
             + "\n\n최신 KOR 데이터:\n"
             + json.dumps(context, ensure_ascii=False)
@@ -19215,27 +19215,46 @@ def data_thread():
                             f"• 참고 현재가: {soxl_text} | {soxs_text}"
                         )
                     else:
+                        # 국장은 상승형(KOR_LEV)과 인버스(KOR_INV) 가격을 항상 함께 표시한다.
+                        # 원화 상품은 소수점이 없는 원 단위로 출력한다.
                         try:
-                            signal_selected_price, signal_selected_ticker = get_signal_etf_price(
-                                execution_signal, market=mode
-                            )
+                            kor_lev_price = float(fetch_current_price(KOR_LEV, mode="KOR") or 0)
                         except Exception as price_e:
+                            kor_lev_price = 0.0
                             log_to_file(
-                                f"⚠️ [SIGNAL PRICE] {mode} 선택 종목 조회 실패: "
+                                f"⚠️ [SIGNAL PRICE] KOR 상승형 가격 조회 실패: "
                                 f"{type(price_e).__name__}: {price_e}"
                             )
+                        try:
+                            kor_inv_price = float(fetch_current_price(KOR_INV, mode="KOR") or 0)
+                        except Exception as price_e:
+                            kor_inv_price = 0.0
+                            log_to_file(
+                                f"⚠️ [SIGNAL PRICE] KOR 인버스 가격 조회 실패: "
+                                f"{type(price_e).__name__}: {price_e}"
+                            )
+                        signal_selected_ticker = KOR_LEV if execution_signal == "BULLISH" else KOR_INV
+                        signal_selected_price = kor_lev_price if execution_signal == "BULLISH" else kor_inv_price
                         signal_price_lookup_kst = datetime.now(
                             ZoneInfo("Asia/Seoul")
                         ).strftime("%Y-%m-%d %H:%M:%S")
-                        _selected_price_text = (
-                            "{:,.2f}".format(float(signal_selected_price))
-                            if signal_selected_price is not None and float(signal_selected_price) > 0
-                            else "조회실패"
+                        _kor_lev_text = (
+                            "{:,.0f}원".format(kor_lev_price)
+                            if kor_lev_price > 0 else "조회실패"
+                        )
+                        _kor_inv_text = (
+                            "{:,.0f}원".format(kor_inv_price)
+                            if kor_inv_price > 0 else "조회실패"
+                        )
+                        _kor_selected_name = (
+                            "KODEX 200(069500)" if execution_signal == "BULLISH"
+                            else "KODEX 인버스(114800)"
                         )
                         signal_price_text = (
-                            f"💵 선택 종목 기준가: {signal_selected_ticker or '선택 ETF'} "
-                            f"{_selected_price_text}"
-                            f" (주문 처리 전 조회 {signal_price_lookup_kst} KST · 실제 체결가 아님)"
+                            f"💵 국장 ETF 기준가 (조회 {signal_price_lookup_kst} KST · 실제 체결가 아님)\n"
+                            f"• 상승형 KODEX 200(069500): {_kor_lev_text}\n"
+                            f"• 인버스 KODEX 인버스(114800): {_kor_inv_text}\n"
+                            f"• 선택 대상: {_kor_selected_name}"
                         )
 
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
