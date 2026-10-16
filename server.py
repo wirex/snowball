@@ -7269,8 +7269,16 @@ def _update_major_swing_direction_from_completed_1m_structure(
     # 내부 방향이다. 정규장 외부 확인 게이트가 반전을 아직 승인하지 않은 동안에도
     # 상위 FINAL 방향을 기준으로 최신 LH/지지선을 선택한다.
     starting_direction = direction
+    # state["direction"] belongs to the inner swing tracker and may already have
+    # tentatively flipped before the outer REGULAR 2-bar gate accepts the change.
+    # Prefer the previously retained top-level direction, which the outer gate restores
+    # to prev_signal when it blocks a candidate.
     _outer_direction_at_start = str(
-        state.get("direction") or direction or "NEUTRAL"
+        LIVE_CONFIG.get("TREND_DIRECTION")
+        or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+        or state.get("direction")
+        or direction
+        or "NEUTRAL"
     ).upper().strip()
     if _outer_direction_at_start not in valid_directions:
         _outer_direction_at_start = "NEUTRAL"
