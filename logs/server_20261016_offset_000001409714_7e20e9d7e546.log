@@ -1,0 +1,15 @@
+[2026-10-16 09:45:42] 🛑 [USA 장외] now KST=09:45:42 | NY 20:45 / KST 09:45 | 정규장만 (NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시))
+[2026-10-16 09:45:52] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-16 09:50:50] 🛑 [USA 장외] now KST=09:50:50 | NY 20:50 / KST 09:50 | 정규장만 (NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시))
+[2026-10-16 09:51:00] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-16 09:55:58] 🛑 [USA 장외] now KST=09:55:58 | NY 20:55 / KST 09:55 | 정규장만 (NY 09:30~16:00 / KST 22:30~05:00 익일 (서머타임) / 23:30~06:00 익일 (표준시))
+[2026-10-16 09:56:08] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-16 10:00:06] 🇺🇸 [SESSION] USA 주간거래 시작 (KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시))
+[2026-10-16 10:00:07] ℹ️ [STATE] USA 전일 상태 폐기 2026-10-15→2026-10-16 | saved=BULLISH
+[2026-10-16 10:00:07] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-10-16 10:00:08] 🔁 [USA SESSION CONTINUITY] 시작 상태 미기록 → DAY 주간거래 (KST 10:00) | no buffer/state reset | baseline=BULLISH
+[2026-10-16 10:00:08] 🔄 [USA BUFFER] 새 거래일 시작 → SOXL 기존 버퍼 초기화 | 이전=20261015/AFTER 현재=20261016/DAY
+[2026-10-16 10:00:08] ℹ️ [USA SESSION BASELINE] 상태성 Telegram 알림 생략 | 신규 방향 판단은 [매매] 알림으로 통일
+[2026-10-16 10:00:08] 🔍 [QUANT] BULLISH → NEUTRAL | bars=2 | mode=USA | entry_filter=0/0 ALLOW
+⚠️ USA 완성 3분봉 부족
+[2026-10-16 10:00:08] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
