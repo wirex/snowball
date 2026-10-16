@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.08
-# 10.16.08: 모든 방향 전환 앞에 완료 1분봉 종가 변화율 ±0.30% 사전 필터 적용
+# Version: 10.16.09
+# 10.16.09: 직전 1분봉 비교 필터 제거; 마지막 허용 전환 종가 기준 ±0.30%로 방향 전환 확인
+# 10.16.08: 직전 완료 1분봉 종가 변화율 ±0.30% 사전 필터(10.16.09에서 교체)
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +105,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.08"
+VERSION = "10.16.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -460,8 +461,12 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
     # 10.16.06: 매수선(지지 피벗) 상향 0.30%, 매도선(최근 확정 저항 피벗) 하향 0.30%.
     "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
-    # 10.16.08: 방향 전환은 최신 완료 1분봉 종가가 직전 완료봉 종가 대비 신호 방향으로 0.30% 이상 움직여야 허용.
+    # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
+    "_CLOSE_CHANGE_ANCHOR_STATE": {
+        "KOR": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
+        "USA": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
+    },
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
@@ -2855,6 +2860,14 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["_STATE_RESTORED"] = False
     LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
 
+    # 10.16.09: 새 세션에서는 이전 거래일의 종가 기준을 폐기한다.
+    _close_anchor_states = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}
+    _close_anchor_states[mode] = {
+        "price": None, "bar_key": "", "direction": "NEUTRAL",
+        "session_date": _session_date(mode),
+    }
+    LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = _close_anchor_states
+
     # 10.03.07: 가격패턴 후보도 새 세션에서 초기화
     pattern_state=LIVE_CONFIG.get("_PRICE_PATTERN_STATE") or {}
     pattern_state[mode]={"candidate":None,"extreme_price":None,"candidate_bar":None,"watch_bars":0,"last_bar_key":None,"direction":"NEUTRAL","bias_direction":None,"bias_count":0,"rapid_direction":None,"rapid_count":0,"rapid_candidate":None}
@@ -4544,6 +4557,10 @@ def save_engine_state(preserve_last_direction=True):
                 "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
                     "LAST_CONFIRMED_SIGNAL"
                 ),
+                # 10.16.09: 재시작 후에도 마지막 허용 전환 종가를 유지한다.
+                "CLOSE_CHANGE_ANCHOR": dict(
+                    ((LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}).get(mode) or {})
+                ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
                     "_ENGINE_SESSION",
@@ -4714,6 +4731,38 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+
+        # 10.16.09: 같은 거래일의 방향 전환 기준가를 복원한다. 구버전 상태에는 없으므로 안전하게 미설정한다.
+        _close_anchor_states = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}
+        _saved_close_anchor = saved.get("CLOSE_CHANGE_ANCHOR")
+        _restored_close_anchor = {
+            "price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": today,
+        }
+        if isinstance(_saved_close_anchor, dict):
+            try:
+                _saved_anchor_price = float(_saved_close_anchor.get("price"))
+            except (TypeError, ValueError):
+                _saved_anchor_price = None
+            _saved_anchor_direction = str(
+                _saved_close_anchor.get("direction") or "NEUTRAL"
+            ).upper().strip()
+            _saved_anchor_date = str(
+                _saved_close_anchor.get("session_date") or saved_date
+            ).strip()
+            if (
+                _saved_anchor_price is not None
+                and _saved_anchor_price > 0
+                and _saved_anchor_direction in ("BULLISH", "BEARISH")
+                and _saved_anchor_date == today
+            ):
+                _restored_close_anchor = {
+                    "price": _saved_anchor_price,
+                    "bar_key": str(_saved_close_anchor.get("bar_key") or ""),
+                    "direction": _saved_anchor_direction,
+                    "session_date": today,
+                }
+        _close_anchor_states[mode] = _restored_close_anchor
+        LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = _close_anchor_states
 
         # 10.14.16: 같은 거래일의 개장 워밍업 상태도 복구해 반복 방출을 막는다.
         _open_warmup_session_key = str(
@@ -18788,9 +18837,10 @@ def data_thread():
                 )
                 log_to_file(reason)
 
-            # 10.16.08: 모든 엔진/보조 신호 이후에 적용하는 완료봉 종가 변화 사전 필터.
-            # 직전 완료 1분봉 종가 대비, 후보 방향으로 0.30% 이상 움직이지 않으면 방향 전환을 차단한다.
-            # df_lev[-1]은 형성 중인 봉이므로 사용하지 않는다. 최신 완료봉 [-2], 직전 완료봉 [-3] 사용.
+            # 10.16.09: 모든 엔진/보조 신호 이후에 고정 기준가 사전 필터 적용.
+            # 기준가는 마지막으로 허용된 방향 전환의 완료 1분봉 종가이며, 매 분마다 갱신하지 않는다.
+            # 후보 전환 방향으로 기준 종가 대비 ±0.30% 움직여야 전환을 허용한다.
+            # 형성 중인 df_lev[-1]은 사용하지 않고 최신 완료봉 df_lev[-2]만 사용한다.
             _close_prefilter_pct = max(
                 0.0,
                 float(
@@ -18800,85 +18850,208 @@ def data_thread():
             )
             _close_prefilter_candidate = str(new_signal or "").upper().strip()
             _close_prefilter_previous = str(prev_signal or "").upper().strip()
+            _close_prefilter_price = None
+            _close_prefilter_anchor_price = None
+            _close_prefilter_reference_price = None
             _close_prefilter_change_pct = None
             _close_prefilter_bar_key = ""
             _close_prefilter_blocked = False
+            _close_prefilter_anchor_initialized = False
+            _close_prefilter_session_date = _session_date(mode)
+
+            try:
+                _close_prefilter_price_col = (
+                    "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
+                )
+                if len(df_lev) >= 2 and _close_prefilter_price_col in df_lev.columns:
+                    _close_prefilter_raw_price = pd.to_numeric(
+                        pd.Series([df_lev.iloc[-2].get(_close_prefilter_price_col)]),
+                        errors="coerce",
+                    ).iloc[0]
+                    if pd.notna(_close_prefilter_raw_price) and float(_close_prefilter_raw_price) > 0:
+                        _close_prefilter_price = float(_close_prefilter_raw_price)
+                if "minute_key" in df_lev.columns and len(df_lev) >= 2:
+                    _close_prefilter_bar_key = str(df_lev["minute_key"].iloc[-2])
+                elif len(df_lev.index) >= 2:
+                    _close_prefilter_bar_key = str(df_lev.index[-2])
+            except Exception as _close_prefilter_error:
+                log_to_file(
+                    f"⚠️ [CLOSE CHANGE PREFILTER] {mode} 기준 종가 조회 실패: "
+                    f"{type(_close_prefilter_error).__name__}: {_close_prefilter_error}"
+                )
+
+            _close_anchor_states = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}
+            _close_anchor_state = dict(_close_anchor_states.get(mode) or {})
+            _close_anchor_direction = str(
+                _close_anchor_state.get("direction") or "NEUTRAL"
+            ).upper().strip()
+            _close_anchor_session = str(
+                _close_anchor_state.get("session_date") or ""
+            ).strip()
+            try:
+                _close_anchor_price = float(_close_anchor_state.get("price"))
+            except (TypeError, ValueError):
+                _close_anchor_price = None
+
+            _close_anchor_valid = bool(
+                _close_anchor_price is not None
+                and _close_anchor_price > 0
+                and _close_anchor_direction in ("BULLISH", "BEARISH")
+                and _close_anchor_session == _close_prefilter_session_date
+            )
+
+            # 이전 상태에 기준가가 없거나 저장 방향과 현재 확정 방향이 어긋났다면,
+            # 현재 완료 종가를 기준가로 한 번 초기화하고 그 주기의 반대 전환 후보는 차단한다.
+            if (
+                _close_prefilter_previous in ("BULLISH", "BEARISH")
+                and (
+                    not _close_anchor_valid
+                    or _close_anchor_direction != _close_prefilter_previous
+                )
+                and _close_prefilter_price is not None
+            ):
+                _close_anchor_state = {
+                    "price": _close_prefilter_price,
+                    "bar_key": _close_prefilter_bar_key,
+                    "direction": _close_prefilter_previous,
+                    "session_date": _close_prefilter_session_date,
+                }
+                _close_anchor_states[mode] = _close_anchor_state
+                _close_anchor_valid = True
+                _close_anchor_price = _close_prefilter_price
+                _close_anchor_direction = _close_prefilter_previous
+                _close_prefilter_anchor_initialized = True
+
+            if (
+                _close_anchor_valid
+                and not _close_prefilter_anchor_initialized
+                and _close_prefilter_price is not None
+                and _close_anchor_price is not None
+                and _close_anchor_price > 0
+            ):
+                _close_prefilter_change_pct = (
+                    (_close_prefilter_price / _close_anchor_price) - 1.0
+                ) * 100.0
+                _close_prefilter_reference_price = _close_anchor_price
+
             if (
                 _close_prefilter_candidate in ("BULLISH", "BEARISH")
                 and _close_prefilter_candidate != _close_prefilter_previous
             ):
-                try:
-                    _close_prefilter_price_col = (
-                        "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
-                    )
-                    _close_prefilter_closes = pd.to_numeric(
-                        df_lev[_close_prefilter_price_col], errors="coerce"
-                    ).dropna()
-                    if len(_close_prefilter_closes) >= 3:
-                        _close_prefilter_prev_close = float(_close_prefilter_closes.iloc[-3])
-                        _close_prefilter_last_close = float(_close_prefilter_closes.iloc[-2])
-                        if _close_prefilter_prev_close > 0 and _close_prefilter_last_close > 0:
-                            _close_prefilter_change_pct = (
-                                (_close_prefilter_last_close / _close_prefilter_prev_close) - 1.0
-                            ) * 100.0
-                    if "minute_key" in df_lev.columns and len(df_lev) >= 2:
-                        _close_prefilter_bar_key = str(df_lev["minute_key"].iloc[-2])
-                    elif len(df_lev.index) >= 2:
-                        _close_prefilter_bar_key = str(df_lev.index[-2])
-                except Exception as _close_prefilter_error:
-                    log_to_file(
-                        f"⚠️ [CLOSE CHANGE PREFILTER] {mode} 계산 실패: "
-                        f"{type(_close_prefilter_error).__name__}: {_close_prefilter_error}"
-                    )
-
-                # 필터값을 확인할 수 없거나 신호 방향으로 움직임이 부족하면 기존 방향을 유지한다.
-                if _close_prefilter_change_pct is None:
-                    _close_prefilter_blocked = True
-                elif _close_prefilter_candidate == "BULLISH":
-                    _close_prefilter_blocked = _close_prefilter_change_pct < _close_prefilter_pct
-                else:
-                    _close_prefilter_blocked = _close_prefilter_change_pct > -_close_prefilter_pct
-
-                if _close_prefilter_blocked:
-                    _blocked_close_candidate = _close_prefilter_candidate
-                    new_signal = (
-                        _close_prefilter_previous
-                        if _close_prefilter_previous in ("BULLISH", "BEARISH")
-                        else "NEUTRAL"
-                    )
-                    quant_result["TREND_DIRECTION"] = new_signal
-                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = True
-                    quant_result["CLOSE_CHANGE_PREFILTER_CANDIDATE"] = _blocked_close_candidate
-                    quant_result["CLOSE_CHANGE_PREFILTER_CHANGE_PCT"] = _close_prefilter_change_pct
-                    quant_result["CLOSE_CHANGE_PREFILTER_THRESHOLD_PCT"] = _close_prefilter_pct
-                    quant_result["CLOSE_CHANGE_PREFILTER_BAR_KEY"] = _close_prefilter_bar_key
-                    if _close_prefilter_change_pct is not None:
-                        _close_prefilter_note = (
-                            f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
-                            f"| 직전 완료봉 종가 변화={_close_prefilter_change_pct:+.3f}%"
+                if _close_prefilter_previous in ("BULLISH", "BEARISH"):
+                    if _close_prefilter_price is None:
+                        _close_prefilter_blocked = True
+                    elif _close_prefilter_anchor_initialized or not _close_anchor_valid:
+                        # 구버전에서 넘어왔거나 기준가가 유실된 첫 주기는 기준가 초기화만 수행.
+                        _close_prefilter_blocked = True
+                    elif _close_prefilter_change_pct is None:
+                        _close_prefilter_blocked = True
+                    elif _close_prefilter_candidate == "BULLISH":
+                        _close_prefilter_blocked = (
+                            _close_prefilter_change_pct < _close_prefilter_pct
                         )
                     else:
-                        _close_prefilter_note = (
-                            f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
-                            f"| 완료봉 종가 자료 부족"
+                        _close_prefilter_blocked = (
+                            _close_prefilter_change_pct > -_close_prefilter_pct
                         )
-                    _close_prefilter_note += (
-                        f" | 필요조건: BULLISH는 +{_close_prefilter_pct:.2f}% 이상, "
-                        f"BEARISH는 -{_close_prefilter_pct:.2f}% 이하 "
-                        f"| bar={_close_prefilter_bar_key or 'NA'}"
+
+                    if not _close_prefilter_blocked and _close_prefilter_price is not None:
+                        # 실제 방향 전환이 허용된 순간에만 기준가를 갱신한다.
+                        _close_anchor_state = {
+                            "price": _close_prefilter_price,
+                            "bar_key": _close_prefilter_bar_key,
+                            "direction": _close_prefilter_candidate,
+                            "session_date": _close_prefilter_session_date,
+                        }
+                        _close_anchor_states[mode] = _close_anchor_state
+                        _close_anchor_price = _close_prefilter_price
+                        _close_anchor_direction = _close_prefilter_candidate
+                elif _close_prefilter_price is not None:
+                    # NEUTRAL에서 최초 방향을 확정하는 경우는 반대 전환이 아니므로 기준가만 설정한다.
+                    _close_anchor_state = {
+                        "price": _close_prefilter_price,
+                        "bar_key": _close_prefilter_bar_key,
+                        "direction": _close_prefilter_candidate,
+                        "session_date": _close_prefilter_session_date,
+                    }
+                    _close_anchor_states[mode] = _close_anchor_state
+                    _close_anchor_price = _close_prefilter_price
+                    _close_anchor_direction = _close_prefilter_candidate
+                    _close_anchor_valid = True
+            elif (
+                _close_prefilter_candidate in ("BULLISH", "BEARISH")
+                and _close_prefilter_candidate == _close_prefilter_previous
+                and not _close_anchor_valid
+                and _close_prefilter_price is not None
+            ):
+                # 현재 확정 방향이 유지되는 첫 주기라면 현재 완료 종가를 초기 기준가로 설정한다.
+                _close_anchor_state = {
+                    "price": _close_prefilter_price,
+                    "bar_key": _close_prefilter_bar_key,
+                    "direction": _close_prefilter_candidate,
+                    "session_date": _close_prefilter_session_date,
+                }
+                _close_anchor_states[mode] = _close_anchor_state
+                _close_anchor_price = _close_prefilter_price
+                _close_anchor_direction = _close_prefilter_candidate
+                _close_anchor_valid = True
+
+            if _close_prefilter_blocked:
+                _blocked_close_candidate = _close_prefilter_candidate
+                new_signal = (
+                    _close_prefilter_previous
+                    if _close_prefilter_previous in ("BULLISH", "BEARISH")
+                    else "NEUTRAL"
+                )
+                quant_result["TREND_DIRECTION"] = new_signal
+                quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = True
+                quant_result["CLOSE_CHANGE_PREFILTER_CANDIDATE"] = _blocked_close_candidate
+                quant_result["CLOSE_CHANGE_PREFILTER_CHANGE_PCT"] = _close_prefilter_change_pct
+                quant_result["CLOSE_CHANGE_PREFILTER_THRESHOLD_PCT"] = _close_prefilter_pct
+                quant_result["CLOSE_CHANGE_PREFILTER_BAR_KEY"] = _close_prefilter_bar_key
+                if _close_prefilter_change_pct is not None and _close_prefilter_reference_price is not None:
+                    _close_prefilter_note = (
+                        f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
+                        f"| 고정 기준가 대비 변화={_close_prefilter_change_pct:+.3f}% "
+                        f"| 기준가={_close_prefilter_reference_price:.4f} "
+                        f"| 완료 종가={_close_prefilter_price:.4f}"
                     )
-                    reason = f"{reason} | {_close_prefilter_note}"
-                    quant_result["REASON"] = reason
-                    _close_prefilter_log_key = (
-                        f"{mode}:{_close_prefilter_bar_key}:{_blocked_close_candidate}"
+                elif _close_prefilter_anchor_initialized and _close_prefilter_price is not None:
+                    _close_prefilter_note = (
+                        f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
+                        f"| 기준가 초기화={_close_prefilter_price:.4f} "
+                        f"| 다음 완료봉부터 기준가 대비 변화율 확인"
                     )
-                    if LIVE_CONFIG.get("_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY") != _close_prefilter_log_key:
-                        log_to_file(_close_prefilter_note)
-                        LIVE_CONFIG["_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY"] = _close_prefilter_log_key
                 else:
-                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+                    _close_prefilter_note = (
+                        f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
+                        f"| 기준가/완료봉 종가 자료 부족"
+                    )
+                _close_prefilter_note += (
+                    f" | 필요조건: BULLISH는 기준가 대비 +{_close_prefilter_pct:.2f}% 이상, "
+                    f"BEARISH는 기준가 대비 -{_close_prefilter_pct:.2f}% 이하 "
+                    f"| bar={_close_prefilter_bar_key or 'NA'}"
+                )
+                reason = f"{reason} | {_close_prefilter_note}"
+                quant_result["REASON"] = reason
+                _close_prefilter_log_key = (
+                    f"{mode}:{_close_prefilter_bar_key}:{_blocked_close_candidate}"
+                )
+                if LIVE_CONFIG.get("_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY") != _close_prefilter_log_key:
+                    log_to_file(_close_prefilter_note)
+                    LIVE_CONFIG["_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY"] = _close_prefilter_log_key
             else:
                 quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+
+            # 공유 실행 경로(KOR early-entry 포함)도 아래에서 이 기준가를 사용한다.
+            _close_prefilter_anchor_price = (
+                _close_anchor_price
+                if _close_anchor_valid and _close_anchor_price is not None and _close_anchor_price > 0
+                else None
+            )
+            LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = _close_anchor_states
+            quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_PRICE"] = _close_prefilter_anchor_price
+            quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_DIRECTION"] = _close_anchor_direction
 
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
@@ -19253,19 +19426,16 @@ def data_thread():
                 if bool(quant_result.get("CLOSE_CHANGE_PREFILTER_BLOCKED", False)):
                     execution_signal = new_signal
                 elif mode == "KOR" and execution_signal in ("BULLISH", "BEARISH") and execution_signal != new_signal:
-                    # KOR early-entry가 별도 방향을 제안할 때도 동일한 완료봉 종가 기준을 적용한다.
-                    _early_close_change_pct = _close_prefilter_change_pct
-                    if _early_close_change_pct is None:
-                        try:
-                            _early_close_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
-                            _early_closes = pd.to_numeric(df_lev[_early_close_col], errors="coerce").dropna()
-                            if len(_early_closes) >= 3:
-                                _early_prev_close = float(_early_closes.iloc[-3])
-                                _early_last_close = float(_early_closes.iloc[-2])
-                                if _early_prev_close > 0 and _early_last_close > 0:
-                                    _early_close_change_pct = (_early_last_close / _early_prev_close - 1.0) * 100.0
-                        except Exception:
-                            _early_close_change_pct = None
+                    # 10.16.09: KOR early-entry도 직전 봉이 아니라 마지막 허용 전환 기준가와 비교한다.
+                    _early_close_change_pct = None
+                    if (
+                        _close_prefilter_price is not None
+                        and _close_prefilter_anchor_price is not None
+                        and _close_prefilter_anchor_price > 0
+                    ):
+                        _early_close_change_pct = (
+                            (_close_prefilter_price / _close_prefilter_anchor_price) - 1.0
+                        ) * 100.0
                     _early_direction_supported = (
                         _early_close_change_pct is not None
                         and (
@@ -19277,10 +19447,10 @@ def data_thread():
                     if not _early_direction_supported:
                         log_to_file(
                             f"🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 "
-                            f"| 후보={execution_signal} | 종가 변화="
+                            f"| 후보={execution_signal} | 고정 기준가 대비 변화="
                             f"{_early_close_change_pct:+.3f}%"
                             if _early_close_change_pct is not None
-                            else "🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 | 완료봉 종가 자료 부족"
+                            else "🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 | 기준가/완료봉 종가 자료 부족"
                         )
                         execution_signal = new_signal
                 if mode == "KOR" and execution_signal != new_signal:
