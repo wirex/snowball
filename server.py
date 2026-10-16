@@ -7416,8 +7416,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
                         f"{float(middle_peak[3]):.4f}"
                     )
 
-        # USA bearish: do not flip on an LH or a brief percentage pullback.
-        # If a newer LL is confirmed, keep the preceding valley as the broken support reference.
+        # 공통 하락 전환: LH나 단순 되돌림만으로 전환하지 않고 골짜기 지지선 이탈을 확인한다.
+        # 최근 골짜기가 LL이면 이전 골짜기를 지지선 기준으로 사용한다.
         _bearish_valley_support_price = None
         if latest_valley is not None:
             if valley_relation == "LL" and previous_valley is not None:
@@ -7439,8 +7439,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 f"{structural_pivot_trigger}"
             )
 
-        # USA bullish: require a higher valley AND a completed-close breakout above
-        # the highest confirmed swing peak between the previous and latest valleys.
+        # 공통 상승 전환: HL 골짜기와 두 골짜기 사이의 최고 확정 고점 돌파를 함께 확인한다.
         elif (
             direction != "BULLISH"
             and valley_relation == "HL"
@@ -8251,8 +8250,18 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
-            max(0.0, float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.30) or 0.30))
-            if mode == "USA" else None
+            max(
+                0.0,
+                float(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
+                        if mode == "USA"
+                        else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR",
+                        0.30 if mode == "USA" else 0.20,
+                    )
+                    or (0.30 if mode == "USA" else 0.20)
+                ),
+            )
         ),
         "MAJOR_SWING_DIRECTION_DECISION_TIME":(
             swing_result.get("processed_key")
@@ -8328,8 +8337,18 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
-            max(0.0, float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.30) or 0.30))
-            if mode == "USA" else None
+            max(
+                0.0,
+                float(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
+                        if mode == "USA"
+                        else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR",
+                        0.30 if mode == "USA" else 0.20,
+                    )
+                    or (0.30 if mode == "USA" else 0.20)
+                ),
+            )
         ),
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
