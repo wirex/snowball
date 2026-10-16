@@ -1,0 +1,13 @@
+[2026-10-17 08:04:01] 🧭 [SWITCH AUDIT] USA BULLISH→BEARISH | KODEX5=-0.17316415021376708% 15m=-0.5869136448645951% range15=0.7832383141401111% eff15=0.5695261690926022 | K200F5=NA% basis=NA% USDKRW5=-0.016493515249271784% DIV=N/A | count=1
+[2026-10-17 08:04:01] 👁️ [관망 모드] BEARISH 진입 후보
+• 최초 FINAL=BEARISH
+• LEV=0 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-10-17 08:04:01] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 08:04:01] 📌 [매매] USA | AFTER
+• 방향: BULLISH → BEARISH (하락)
+• 판단: SOXS 매수 / SOXL 청산 타이밍
+• Entry Filter: 3/3 ALLOW | USA score=3/3 | EMA=Y SLOPE=Y RSI2=Y
+👁️ 관망모드 — 실제 주문 없음
+💵 선택 종목 기준가: SOXS $49.40 (주문 처리 전 조회 2026-10-17 08:04:01 KST · 실제 체결가 아님)
+• 참고 현재가: SOXL=$93.45 | SOXS=$49.40
