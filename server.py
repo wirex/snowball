@@ -7545,14 +7545,16 @@ def _update_major_swing_direction_from_completed_1m_structure(
         # 대칭적으로 고점(LH)이 내려가는 동안에는 최신 확정 저항 고점 위로
         # 종가 돌파하기 전까지 BEARISH → BULLISH 전환을 보류한다.
         # forming bar는 사용하지 않고, 기존 USA PREMARKET/DAY 2봉 확인을 그대로 유지한다.
+        _usa_guard_slope_pct = max(
+            0.0,
+            float(
+                LIVE_CONFIG.get("USA_TREND_STRUCTURE_GUARD_SLOPE_PCT", 0.10)
+                or 0.10
+            ),
+        )
+        _usa_rising_support = False
+        _usa_falling_resistance = False
         if _current_mode == "USA":
-            _usa_guard_slope_pct = max(
-                0.0,
-                float(
-                    LIVE_CONFIG.get("USA_TREND_STRUCTURE_GUARD_SLOPE_PCT", 0.10)
-                    or 0.10
-                ),
-            )
             _usa_rising_support = bool(
                 latest_valley is not None
                 and previous_valley is not None
@@ -7608,6 +7610,15 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
         # 거부한 후보도 매 루프 진단 로그에서 확인할 수 있도록 갱신한다.
         state["swing_latest_pivot_note"] = structural_pivot_note
+        state["swing_usa_rising_support"] = bool(_usa_rising_support)
+        state["swing_usa_falling_resistance"] = bool(_usa_falling_resistance)
+        state["swing_usa_last_support_low"] = (
+            float(latest_valley[3]) if latest_valley is not None else None
+        )
+        state["swing_usa_last_resistance_high"] = (
+            float(latest_high[3]) if latest_high is not None else None
+        )
+        state["swing_usa_line_break_buffer_pct"] = float(_line_break_buffer_pct)
 
         switched = False
         candidate_trigger = ""
@@ -7941,6 +7952,11 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "swing_anchor_high": None,
         "swing_anchor_low": None,
         "swing_last_bearish_pivot_key": "",
+        "swing_usa_rising_support": False,
+        "swing_usa_falling_resistance": False,
+        "swing_usa_last_support_low": None,
+        "swing_usa_last_resistance_high": None,
+        "swing_usa_line_break_buffer_pct": 0.30,
         "structure_algorithm": None,
     }
     state = states.setdefault(mode, dict(default_state))
@@ -8388,6 +8404,13 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_STRUCTURE":structure_state,
         "MAJOR_SWING_3M_STRUCTURE_HIGH":high_label,
         "MAJOR_SWING_3M_STRUCTURE_LOW":low_label,
+        "MAJOR_SWING_3M_USA_RISING_SUPPORT":bool(state.get("swing_usa_rising_support", False)),
+        "MAJOR_SWING_3M_USA_FALLING_RESISTANCE":bool(state.get("swing_usa_falling_resistance", False)),
+        "MAJOR_SWING_3M_USA_LAST_SUPPORT_LOW":state.get("swing_usa_last_support_low"),
+        "MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH":state.get("swing_usa_last_resistance_high"),
+        "MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT":float(
+            state.get("swing_usa_line_break_buffer_pct", 0.30) or 0.30
+        ),
         "MAJOR_SWING_3M_STRUCTURE_PENDING":pending_direction,
         "MAJOR_SWING_3M_STRUCTURE_PENDING_BREAK_LEVEL":pending_break_level,
         "MAJOR_SWING_3M_STRUCTURE_PENDING_EXTREME":pending_extreme_price,
@@ -8476,6 +8499,13 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_3M_STRUCTURE":structure_state,
         "MAJOR_SWING_3M_STRUCTURE_HIGH":high_label,
         "MAJOR_SWING_3M_STRUCTURE_LOW":low_label,
+        "MAJOR_SWING_3M_USA_RISING_SUPPORT":bool(state.get("swing_usa_rising_support", False)),
+        "MAJOR_SWING_3M_USA_FALLING_RESISTANCE":bool(state.get("swing_usa_falling_resistance", False)),
+        "MAJOR_SWING_3M_USA_LAST_SUPPORT_LOW":state.get("swing_usa_last_support_low"),
+        "MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH":state.get("swing_usa_last_resistance_high"),
+        "MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT":float(
+            state.get("swing_usa_line_break_buffer_pct", 0.30) or 0.30
+        ),
         "MAJOR_SWING_3M_STRUCTURE_PENDING":pending_direction,
         "MAJOR_SWING_3M_STRUCTURE_PENDING_BREAK_LEVEL":pending_break_level,
         "MAJOR_SWING_3M_STRUCTURE_PENDING_EXTREME":pending_extreme_price,
@@ -18613,22 +18643,104 @@ def data_thread():
             if mode == "USA":
                 deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
-                    new_signal = deep_signal
-                    quant_result["TREND_DIRECTION"] = deep_signal
-                    quant_result["USA_DEEP_REVERSAL"] = True
-                    quant_result["USA_DEEP_REVERSAL_DIRECTION"] = deep_signal
+                    _deep_structure_block_reason = ""
+                    _deep_completed_close = None
+                    try:
+                        _deep_close_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
+                        if len(df_lev) >= 2 and _deep_close_col in df_lev.columns:
+                            _deep_raw_close = pd.to_numeric(
+                                pd.Series([df_lev.iloc[-2].get(_deep_close_col)]),
+                                errors="coerce",
+                            ).iloc[0]
+                            if pd.notna(_deep_raw_close) and float(_deep_raw_close) > 0:
+                                _deep_completed_close = float(_deep_raw_close)
+                    except Exception as _deep_close_error:
+                        log_to_file(
+                            f"⚠️ [USA DEEP REVERSAL STRUCTURE GUARD] 완료봉 조회 실패: "
+                            f"{type(_deep_close_error).__name__}: {_deep_close_error}"
+                        )
+
+                    try:
+                        _deep_structure_buffer_pct = max(
+                            0.0,
+                            float(quant_result.get("MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT", 0.30) or 0.30),
+                        )
+                    except (TypeError, ValueError):
+                        _deep_structure_buffer_pct = 0.30
+
+                    if (
+                        _deep_completed_close is not None
+                        and deep_signal == "BEARISH"
+                        and str(new_signal).upper() == "BULLISH"
+                        and bool(quant_result.get("MAJOR_SWING_3M_USA_RISING_SUPPORT", False))
+                    ):
+                        try:
+                            _deep_support = float(quant_result.get("MAJOR_SWING_3M_USA_LAST_SUPPORT_LOW"))
+                        except (TypeError, ValueError):
+                            _deep_support = None
+                        if _deep_support is not None and _deep_support > 0:
+                            _deep_support_break = _deep_support * (
+                                1.0 - _deep_structure_buffer_pct / 100.0
+                            )
+                            if _deep_completed_close >= _deep_support_break:
+                                _deep_structure_block_reason = (
+                                    f"상승 지지선 유지: 종가 {_deep_completed_close:.4f} "
+                                    f">= 지지 이탈 기준 {_deep_support_break:.4f}"
+                                )
+
+                    elif (
+                        _deep_completed_close is not None
+                        and deep_signal == "BULLISH"
+                        and str(new_signal).upper() == "BEARISH"
+                        and bool(quant_result.get("MAJOR_SWING_3M_USA_FALLING_RESISTANCE", False))
+                    ):
+                        try:
+                            _deep_resistance = float(
+                                quant_result.get("MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH")
+                            )
+                        except (TypeError, ValueError):
+                            _deep_resistance = None
+                        if _deep_resistance is not None and _deep_resistance > 0:
+                            _deep_resistance_break = _deep_resistance * (
+                                1.0 + _deep_structure_buffer_pct / 100.0
+                            )
+                            if _deep_completed_close <= _deep_resistance_break:
+                                _deep_structure_block_reason = (
+                                    f"하락 저항선 유지: 종가 {_deep_completed_close:.4f} "
+                                    f"<= 저항 돌파 기준 {_deep_resistance_break:.4f}"
+                                )
+
                     _deep_score_match = re.search(r"조건=(\d+)/5", str(deep_reason))
-                    quant_result["USA_DEEP_REVERSAL_SCORE"] = (
-                        int(_deep_score_match.group(1)) if _deep_score_match else 0
-                    )
-                    quant_result["SIGNAL_ENGINE"] = "USA_DEEP_REVERSAL_1M"
-                    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
-                    quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_DEEP_REVERSAL_1M"
-                    quant_result["REASON"] = deep_reason
-                    reason = deep_reason
-                    log_to_file(deep_reason)
+                    _deep_score = int(_deep_score_match.group(1)) if _deep_score_match else 0
+                    if _deep_structure_block_reason:
+                        quant_result["USA_DEEP_REVERSAL"] = False
+                        quant_result["USA_DEEP_REVERSAL_BLOCKED_BY_STRUCTURE"] = True
+                        quant_result["USA_DEEP_REVERSAL_DIRECTION"] = deep_signal
+                        quant_result["USA_DEEP_REVERSAL_SCORE"] = _deep_score
+                        _deep_guard_note = (
+                            f"🛡️ [USA DEEP REVERSAL STRUCTURE GUARD] "
+                            f"{new_signal} 유지, 후보={deep_signal} 차단 | "
+                            f"{_deep_structure_block_reason} | {_deep_reason if False else deep_reason}"
+                        )
+                        reason = f"{reason} | {_deep_guard_note}"
+                        quant_result["REASON"] = reason
+                        log_to_file(_deep_guard_note)
+                    else:
+                        new_signal = deep_signal
+                        quant_result["TREND_DIRECTION"] = deep_signal
+                        quant_result["USA_DEEP_REVERSAL"] = True
+                        quant_result["USA_DEEP_REVERSAL_BLOCKED_BY_STRUCTURE"] = False
+                        quant_result["USA_DEEP_REVERSAL_DIRECTION"] = deep_signal
+                        quant_result["USA_DEEP_REVERSAL_SCORE"] = _deep_score
+                        quant_result["SIGNAL_ENGINE"] = "USA_DEEP_REVERSAL_1M"
+                        quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                        quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_DEEP_REVERSAL_1M"
+                        quant_result["REASON"] = deep_reason
+                        reason = deep_reason
+                        log_to_file(deep_reason)
                 else:
                     quant_result["USA_DEEP_REVERSAL"] = False
+                    quant_result["USA_DEEP_REVERSAL_BLOCKED_BY_STRUCTURE"] = False
                     quant_result["USA_DEEP_REVERSAL_SCORE"] = 0
 
             # 10.07.02: KOR EARLY STRUCTURE REVERSAL
