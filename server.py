@@ -19249,6 +19249,40 @@ def data_thread():
                 # execute_decision 내부의 기존 보유종목 청산·리스크 관리 경로는 그대로 사용.
                 # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
                 execution_signal = (early_trade_signal if mode == "KOR" and early_trade_signal in ("BULLISH", "BEARISH") else new_signal)
+                # 사전 필터에 막힌 방향은 KOR early-entry 보조 경로도 우회하지 못하게 한다.
+                if bool(quant_result.get("CLOSE_CHANGE_PREFILTER_BLOCKED", False)):
+                    execution_signal = new_signal
+                elif mode == "KOR" and execution_signal in ("BULLISH", "BEARISH") and execution_signal != new_signal:
+                    # KOR early-entry가 별도 방향을 제안할 때도 동일한 완료봉 종가 기준을 적용한다.
+                    _early_close_change_pct = _close_prefilter_change_pct
+                    if _early_close_change_pct is None:
+                        try:
+                            _early_close_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
+                            _early_closes = pd.to_numeric(df_lev[_early_close_col], errors="coerce").dropna()
+                            if len(_early_closes) >= 3:
+                                _early_prev_close = float(_early_closes.iloc[-3])
+                                _early_last_close = float(_early_closes.iloc[-2])
+                                if _early_prev_close > 0 and _early_last_close > 0:
+                                    _early_close_change_pct = (_early_last_close / _early_prev_close - 1.0) * 100.0
+                        except Exception:
+                            _early_close_change_pct = None
+                    _early_direction_supported = (
+                        _early_close_change_pct is not None
+                        and (
+                            (_early_close_change_pct >= _close_prefilter_pct)
+                            if execution_signal == "BULLISH"
+                            else (_early_close_change_pct <= -_close_prefilter_pct)
+                        )
+                    )
+                    if not _early_direction_supported:
+                        log_to_file(
+                            f"🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 "
+                            f"| 후보={execution_signal} | 종가 변화="
+                            f"{_early_close_change_pct:+.3f}%"
+                            if _early_close_change_pct is not None
+                            else "🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 | 완료봉 종가 자료 부족"
+                        )
+                        execution_signal = new_signal
                 if mode == "KOR" and execution_signal != new_signal:
                     log_to_file(f"⚡ [KOR EARLY ENTRY] Quant/ST={new_signal} → 진입 방향={execution_signal}")
                 # AI와의 방향 일치 여부는 주문 실행에 관여하지 않는다.
