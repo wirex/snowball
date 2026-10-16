@@ -1,0 +1,3 @@
+[2026-10-16 15:31:13] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BEARISH | 고점=01:05 109.30 | 확정=01:06 | Trigger=STRUCTURE_BEARISH_CONTINUE | EntryFilter=1/3 WAIT
+[2026-10-16 15:31:13] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
