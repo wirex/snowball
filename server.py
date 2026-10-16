@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.14
+# Version: 10.16.15
+# 10.16.15: USA BEARISH의 BULL 기준선을 최신 확정 LH로 통일; 최신 LH +0.05% 종가 돌파면 2봉 확인, 낡은 middle_H 및 0.70% 보조필터로 차단하지 않음
 # 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
 # 10.16.13: USA 일반 BULL에도 저항 +0.05% 돌파 적용 — 추가 +0.30% 제거; HL 및 2봉 확인 유지
 # 10.16.11: USA 반대 신호 휩소 수정 — 상승은 HL 구조 + 저항선 0.30% 돌파, 하락은 지지선 0.30% 이탈로 확인; KOR 라인 조건은 유지
@@ -109,7 +110,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.14"
+VERSION = "10.16.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7496,10 +7497,19 @@ def _update_major_swing_direction_from_completed_1m_structure(
         _buy_line_price = None
         _sell_line_price = None
         _usa_bullish_structure_ready = False
+        _usa_bearish_lh_break_ready = False
 
         if _current_mode == "USA":
-            # 매수선은 두 지지 골짜기 사이의 확정 저항 봉우리로 둔다.
-            if middle_peak is not None and float(middle_peak[3]) > 0:
+            # 10.16.15: BEARISH -> BULLISH 기준은 최신 확정 고점(현재 하락 추세의 LH).
+            # 두 골짜기 사이의 middle_H가 더 오래된 고점이면 이 값을 우선 사용해
+            # 이미 형성된 최신 LH 돌파를 놓치지 않는다. 최신 고점이 없을 때만 middle_H로 대체.
+            if (
+                direction == "BEARISH"
+                and latest_high_price is not None
+                and float(latest_high_price) > 0
+            ):
+                _buy_line_price = float(latest_high_price)
+            elif middle_peak is not None and float(middle_peak[3]) > 0:
                 _buy_line_price = float(middle_peak[3])
             elif latest_high_price is not None and float(latest_high_price) > 0:
                 _buy_line_price = float(latest_high_price)
@@ -7559,6 +7569,18 @@ def _update_major_swing_direction_from_completed_1m_structure(
             _sell_line_price * (1.0 - _line_break_buffer_pct / 100.0)
             if _sell_line_price is not None and _sell_line_price > 0
             else None
+        )
+
+        # 10.16.15: latest-LH breakout is a direct reversal criterion, so it must not
+        # also require an HL or the separate 0.70% support-reclaim extension.
+        # A completed close must exceed the latest confirmed high by the existing +0.05%
+        # USA buffer; PREMARKET/DAY still needs the normal two completed-bar confirmation.
+        _usa_bearish_lh_break_ready = bool(
+            _current_mode == "USA"
+            and direction == "BEARISH"
+            and _buy_line_price is not None
+            and _buy_trigger_price is not None
+            and bar_close > _buy_trigger_price
         )
 
         # 10.16.14: after a near-equal/double-bottom low, a confirmed reclaim of the
@@ -7625,10 +7647,20 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 _current_mode != "USA"
                 or _usa_bullish_structure_ready
                 or _usa_support_reclaim_ready
+                or _usa_bearish_lh_break_ready
             )
         ):
             structural_pivot_direction = "BULLISH"
-            if (
+            if _current_mode == "USA" and _usa_bearish_lh_break_ready:
+                structural_pivot_trigger = "STRUCTURE_BULLISH_LAST_LH_BREAK"
+                structural_pivot_note = (
+                    f"{valley_details} | [USA LAST LH BREAK] "
+                    f"close={bar_close:.4f} > latest_LH={float(_buy_line_price):.4f} "
+                    f"+ {_usa_bullish_line_buffer_pct:.2f}% "
+                    f"=> trigger={_buy_trigger_price:.4f} | "
+                    f"HL/rebound extension not additionally required; 2-bar confirmation applies"
+                )
+            elif (
                 _current_mode == "USA"
                 and _usa_support_reclaim_ready
                 and not _usa_bullish_structure_ready
@@ -7789,6 +7821,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 and _usa_falling_resistance
                 and not _usa_fast_bullish
                 and not _usa_support_reclaim_ready
+                and not _usa_bearish_lh_break_ready
             ):
                 _usa_resistance_price = float(latest_high[3])
                 _usa_resistance_break_price = _usa_resistance_price * (
@@ -7971,6 +8004,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             "STRUCTURE_BEARISH_SELL_LINE_BREAK",
             "STRUCTURE_BULLISH_FAST_HL_REBOUND",
             "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
+            "STRUCTURE_BULLISH_LAST_LH_BREAK",
         }
         trigger = (
             _last_switch_trigger
@@ -8672,6 +8706,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
                 "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
                 "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
+                "STRUCTURE_BULLISH_LAST_LH_BREAK",
             )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
@@ -8761,6 +8796,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
                 "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
                 "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
+                "STRUCTURE_BULLISH_LAST_LH_BREAK",
             )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
