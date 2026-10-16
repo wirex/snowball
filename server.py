@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.12
-# 10.16.12: USA 강한 HL 반등은 중간 저항 +0.05% 종가 돌파 시 조기 BULL 허용; 일반 전환/BEAR 보호 조건은 유지
+# Version: 10.16.13
+# 10.16.13: USA 일반 BULL에도 저항 +0.05% 돌파 적용 — 추가 +0.30% 제거; HL 및 2봉 확인 유지
 # 10.16.11: USA 반대 신호 휩소 수정 — 상승은 HL 구조 + 저항선 0.30% 돌파, 하락은 지지선 0.30% 이탈로 확인; KOR 라인 조건은 유지
 # 10.16.10: USA 추세 구조 필터 — 상승 저점 중에는 지지선 이탈 전 하락 전환 차단, 하락 고점 중에는 저항 돌파 전 상승 전환 차단; USA 고정 기준가 필터 제거
 # 10.16.09: KOR 고정 기준가 대비 ±0.30% 전환 필터 (USA는 10.16.10에서 구조 기반 필터로 대체)
@@ -108,7 +108,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.12"
+VERSION = "10.16.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -464,10 +464,10 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
     # 10.16.06: 기본 구조 라인 완충값.
     "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
-    # 10.16.12: USA strong HL rebound는 완료봉 종가가 중간 고점을 0.05% 돌파하고
-    # 활성 저점에서 1.00% 이상 반등했을 때만 빠른 BULL 전환을 허용한다.
+    # 10.16.13: USA BULL의 저항 돌파 추가 여유는 0.05%만 사용한다. 0.30% 추가 요구 제거.
+    "USA_TREND_STRUCTURE_BULLISH_LINE_BUFFER_PCT": 0.05,
+    # 강한 V자 반등은 같은 0.05% 돌파와 저점 대비 반등률을 만족하면 1봉 확인을 허용한다.
     "USA_TREND_STRUCTURE_FAST_BULLISH_ENABLED": True,
-    "USA_TREND_STRUCTURE_FAST_BULLISH_LINE_BUFFER_PCT": 0.05,
     "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
     # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
@@ -7526,8 +7526,29 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 else None
             )
 
+        _usa_bullish_line_buffer_pct = _line_break_buffer_pct
+        if _current_mode == "USA":
+            try:
+                _usa_bullish_line_buffer_pct = max(
+                    0.0,
+                    float(
+                        LIVE_CONFIG.get("USA_TREND_STRUCTURE_BULLISH_LINE_BUFFER_PCT", 0.05)
+                        or 0.05
+                    ),
+                )
+            except (TypeError, ValueError):
+                _usa_bullish_line_buffer_pct = 0.05
+
         _buy_trigger_price = (
-            _buy_line_price * (1.0 + _line_break_buffer_pct / 100.0)
+            _buy_line_price
+            * (
+                1.0
+                + (
+                    _usa_bullish_line_buffer_pct
+                    if _current_mode == "USA"
+                    else _line_break_buffer_pct
+                ) / 100.0
+            )
             if _buy_line_price is not None and _buy_line_price > 0
             else None
         )
@@ -7560,7 +7581,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
             structural_pivot_trigger = "STRUCTURE_BULLISH_BUY_LINE_BREAK"
             structural_pivot_note = (
                 f"{valley_details} | close={bar_close:.4f} "
-                f"> buy_line={_buy_line_price:.4f} + {_line_break_buffer_pct:.2f}% "
+                f"> buy_line={_buy_line_price:.4f} + "
+                f"{(_usa_bullish_line_buffer_pct if _current_mode == 'USA' else _line_break_buffer_pct):.2f}% "
                 f"=> trigger={_buy_trigger_price:.4f} | {structural_pivot_trigger}"
             )
 
@@ -7575,9 +7597,9 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 f"USA_HL_READY={_usa_bullish_structure_ready} | trigger=WAIT"
             )
 
-        # 10.16.12: strong higher-low rebound fast path.
-        # Ordinary BULL still requires the full 0.30% resistance breakout and the existing
-        # two-completed-bar PREMARKET/DAY confirmation. A strong V-shaped recovery may be
+        # 10.16.13: strong higher-low rebound fast path.
+        # Ordinary USA BULL now also uses resistance +0.05% (the extra +0.30% has been removed)
+        # and retains the two-completed-bar PREMARKET/DAY confirmation. A strong V-shaped recovery may be
         # recognized sooner only when (1) the confirmed lows form HL, (2) the completed
         # close clears the intermediate swing high by 0.05%, and (3) rebound from the
         # active bear-trend trough is at least 1.00%. It may confirm on this one completed
@@ -7595,14 +7617,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             and float(middle_peak[3]) > 0
         ):
             try:
-                _usa_fast_line_buffer_pct = max(
-                    0.0,
-                    float(
-                        LIVE_CONFIG.get(
-                            "USA_TREND_STRUCTURE_FAST_BULLISH_LINE_BUFFER_PCT", 0.05
-                        ) or 0.05
-                    ),
-                )
+                _usa_fast_line_buffer_pct = _usa_bullish_line_buffer_pct
                 _usa_fast_min_rebound_pct = max(
                     0.0,
                     float(
@@ -7653,8 +7668,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
         # 10.16.10: USA counter-trend guard.
         # 최근 저점(HL)이 실제로 올라가는 동안에는 고점에서의 얕은 되돌림만으로
         # BULLISH → BEARISH 전환하지 않는다. 최신 확정 지지 저점 아래로
-        # line-buffer만큼 종가 이탈해야 하락 후보를 허용한다.
-        # 대칭적으로 고점(LH)이 내려가는 동안에는 최신 확정 저항 고점 위로
+        # line-buffer만큼 종가 이탈해야 하락 후보를 허용한다 (하락 기준 0.30% 유지).
+        # 대칭적으로 고점(LH)이 내려가는 동안에는 최신 확정 저항 고점 +0.05% 위로
         # 종가 돌파하기 전까지 BEARISH → BULLISH 전환을 보류한다.
         # forming bar는 사용하지 않고, 기존 USA PREMARKET/DAY 2봉 확인을 그대로 유지한다.
         _usa_guard_slope_pct = max(
@@ -7709,7 +7724,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             ):
                 _usa_resistance_price = float(latest_high[3])
                 _usa_resistance_break_price = _usa_resistance_price * (
-                    1.0 + _line_break_buffer_pct / 100.0
+                    1.0 + _usa_bullish_line_buffer_pct / 100.0
                 )
                 if bar_close <= _usa_resistance_break_price:
                     structural_pivot_note += (
