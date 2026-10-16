@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.11
+# Version: 10.16.12
+# 10.16.12: USA 강한 HL 반등은 중간 저항 +0.05% 종가 돌파 시 조기 BULL 허용; 일반 전환/BEAR 보호 조건은 유지
 # 10.16.11: USA 반대 신호 휩소 수정 — 상승은 HL 구조 + 저항선 0.30% 돌파, 하락은 지지선 0.30% 이탈로 확인; KOR 라인 조건은 유지
-# Version: 10.16.10
 # 10.16.10: USA 추세 구조 필터 — 상승 저점 중에는 지지선 이탈 전 하락 전환 차단, 하락 고점 중에는 저항 돌파 전 상승 전환 차단; USA 고정 기준가 필터 제거
 # 10.16.09: KOR 고정 기준가 대비 ±0.30% 전환 필터 (USA는 10.16.10에서 구조 기반 필터로 대체)
 # 10.16.08: 직전 완료 1분봉 종가 변화율 ±0.30% 사전 필터(10.16.09에서 교체)
@@ -108,7 +108,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.11"
+VERSION = "10.16.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -462,8 +462,13 @@ LIVE_CONFIG = {
     # 10.16.04: 공통 골짜기 구조 알고리즘. 100거래일 1분봉 비교에서 국장 0.20%를 적용하고, 미장 0.30%는 휩소 억제 기준으로 유지한다.
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR": 0.20,
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
-    # 10.16.06: 매수선(지지 피벗) 상향 0.30%, 매도선(최근 확정 저항 피벗) 하향 0.30%.
+    # 10.16.06: 기본 구조 라인 완충값.
     "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
+    # 10.16.12: USA strong HL rebound는 완료봉 종가가 중간 고점을 0.05% 돌파하고
+    # 활성 저점에서 1.00% 이상 반등했을 때만 빠른 BULL 전환을 허용한다.
+    "USA_TREND_STRUCTURE_FAST_BULLISH_ENABLED": True,
+    "USA_TREND_STRUCTURE_FAST_BULLISH_LINE_BUFFER_PCT": 0.05,
+    "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
     # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
@@ -7569,6 +7574,80 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 f"close={bar_close:.4f} | "
                 f"USA_HL_READY={_usa_bullish_structure_ready} | trigger=WAIT"
             )
+
+        # 10.16.12: strong higher-low rebound fast path.
+        # Ordinary BULL still requires the full 0.30% resistance breakout and the existing
+        # two-completed-bar PREMARKET/DAY confirmation. A strong V-shaped recovery may be
+        # recognized sooner only when (1) the confirmed lows form HL, (2) the completed
+        # close clears the intermediate swing high by 0.05%, and (3) rebound from the
+        # active bear-trend trough is at least 1.00%. It may confirm on this one completed
+        # bar because these structural + amplitude conditions are stricter than a plain bounce.
+        _usa_fast_bullish = False
+        _usa_fast_bullish_rebound_pct = None
+        _usa_fast_bullish_reference_low = None
+        _usa_fast_bullish_trigger_price = None
+        if (
+            _current_mode == "USA"
+            and direction != "BULLISH"
+            and bool(LIVE_CONFIG.get("USA_TREND_STRUCTURE_FAST_BULLISH_ENABLED", True))
+            and _usa_bullish_structure_ready
+            and middle_peak is not None
+            and float(middle_peak[3]) > 0
+        ):
+            try:
+                _usa_fast_line_buffer_pct = max(
+                    0.0,
+                    float(
+                        LIVE_CONFIG.get(
+                            "USA_TREND_STRUCTURE_FAST_BULLISH_LINE_BUFFER_PCT", 0.05
+                        ) or 0.05
+                    ),
+                )
+                _usa_fast_min_rebound_pct = max(
+                    0.0,
+                    float(
+                        LIVE_CONFIG.get(
+                            "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT", 1.00
+                        ) or 1.00
+                    ),
+                )
+                try:
+                    _usa_fast_bullish_reference_low = min(
+                        float(extreme_low), float(bar_low)
+                    )
+                except (TypeError, ValueError):
+                    _usa_fast_bullish_reference_low = float(bar_low)
+
+                if _usa_fast_bullish_reference_low > 0:
+                    _usa_fast_bullish_rebound_pct = (
+                        bar_close / _usa_fast_bullish_reference_low - 1.0
+                    ) * 100.0
+                _usa_fast_bullish_trigger_price = float(middle_peak[3]) * (
+                    1.0 + _usa_fast_line_buffer_pct / 100.0
+                )
+                if (
+                    _usa_fast_bullish_rebound_pct is not None
+                    and _usa_fast_bullish_rebound_pct >= _usa_fast_min_rebound_pct
+                    and bar_close > _usa_fast_bullish_trigger_price
+                ):
+                    _usa_fast_bullish = True
+                    structural_pivot_direction = "BULLISH"
+                    structural_pivot_trigger = "STRUCTURE_BULLISH_FAST_HL_REBOUND"
+                    structural_pivot_note = (
+                        f"{valley_details} | [USA FAST HL REBOUND] "
+                        f"close={bar_close:.4f} > middle_H={float(middle_peak[3]):.4f} "
+                        f"+ {_usa_fast_line_buffer_pct:.2f}% "
+                        f"=> trigger={_usa_fast_bullish_trigger_price:.4f} | "
+                        f"rebound_from_trough={_usa_fast_bullish_rebound_pct:+.3f}% "
+                        f">= {_usa_fast_min_rebound_pct:.2f}% | USA_HL_READY=True "
+                        f"=> {structural_pivot_trigger}"
+                    )
+            except (TypeError, ValueError, ZeroDivisionError) as _usa_fast_bullish_error:
+                log_to_file(
+                    f"⚠️ [USA FAST HL REBOUND] 계산 오류: "
+                    f"{type(_usa_fast_bullish_error).__name__}: {_usa_fast_bullish_error}"
+                )
+
         state["swing_latest_pivot_note"] = structural_pivot_note
 
         # 10.16.10: USA counter-trend guard.
@@ -7626,6 +7705,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 direction == "BEARISH"
                 and structural_pivot_direction == "BULLISH"
                 and _usa_falling_resistance
+                and not _usa_fast_bullish
             ):
                 _usa_resistance_price = float(latest_high[3])
                 _usa_resistance_break_price = _usa_resistance_price * (
@@ -7687,6 +7767,17 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 ),
             )
 
+        # Fast HL rebound alone gets a one-completed-bar confirmation after satisfying
+        # the stricter HL + resistance-break + 1.00% trough-rebound conditions.
+        _candidate_confirm_bars = (
+            1
+            if _current_mode == "USA"
+            and candidate_direction == "BULLISH"
+            and candidate_trigger == "STRUCTURE_BULLISH_FAST_HL_REBOUND"
+            and _usa_fast_bullish
+            else _day_confirm_bars
+        )
+
         _pending_direction = str(state.get("swing_pending_reversal_direction") or "")
         try:
             _pending_count = max(0, int(state.get("swing_pending_reversal_count") or 0))
@@ -7721,7 +7812,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             state["swing_pending_reversal_key"] = _pending_key
             state["swing_pending_reversal_trigger"] = _pending_trigger
 
-            if _pending_count >= _day_confirm_bars:
+            if _pending_count >= _candidate_confirm_bars:
                 direction = candidate_direction
                 switched = True
                 state["swing_anchor_high"] = bar_high
@@ -7795,6 +7886,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             "STRUCTURE_BEARISH_VALLEY_BREAK",
             "STRUCTURE_BULLISH_BUY_LINE_BREAK",
             "STRUCTURE_BEARISH_SELL_LINE_BREAK",
+            "STRUCTURE_BULLISH_FAST_HL_REBOUND",
         }
         trigger = (
             _last_switch_trigger
