@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.03
-# 10.16.03: USA 골짜기 구조의 HL/LL 최소 변화폭을 0.30%로 상향해 미세 구조 전환을 억제
+# Version: 10.16.04
+# 10.16.04: KOR/USA 방향 전환 알고리즘을 골짜기 구조로 통일하고 최소 변화폭만 시장별 분리
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.03"
+VERSION = "10.16.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -455,7 +455,8 @@ LIVE_CONFIG = {
     # 완료 1분봉 2개 연속 확인을 통과한 뒤에만 PREMARKET/DAY 방향을 확정한다.
     "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_AMPLITUDE_PCT_USA": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_GAP_BARS_USA": 2,
-    # 10.16.03: USA 골짜기 HL/LL 최소 변화폭을 0.30%로 상향해 미세한 방향 전환을 억제한다.
+    # 10.16.04: 공통 골짜기 구조 알고리즘. 100거래일 1분봉 비교에서 국장 0.20%를 적용하고, 미장 0.30%는 휩소 억제 기준으로 유지한다.
+    "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR": 0.20,
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
@@ -7138,11 +7139,11 @@ def _update_major_swing_direction_from_completed_1m_structure(
     """
     KOR/USA 구조 기반 1분 방향 추적기.
 
-    - KOR은 기존 규칙을 유지한다.
-    - USA는 확정 골짜기를 주 기준으로 사용한다.
-    - 상승 후보: 최근 골짜기가 HL이고, 두 골짜기 사이의 중간 고점을 완료봉 종가로 돌파.
-    - 하락 후보: 완료봉 종가가 마지막 확정 골짜기 지지 아래에서 마감.
-    - USA PREMARKET/DAY에서는 반대 방향 후보가 완료 1분봉 2개 연속 유지되어야 확정한다.
+    - KOR/USA 공통 핵심: 확정 골짜기 구조를 이용한다.
+    - 상승 후보: 최근 골짜기가 시장별 기준 이상 HL이고, 두 골짜기 사이의 중간 고점을 완료봉 종가로 돌파.
+    - 하락 후보: 완료봉 종가가 확인된 골짜기 지지선 아래에서 마감.
+    - 시장별 차이는 골짜기 최소 변화폭과 반대 방향 확인봉 수로만 관리한다.
+    - USA PREMARKET/DAY와 정규장 확인 게이트는 기존 규칙을 유지한다.
     - forming bar는 사용하지 않는다.
     """
     valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
@@ -7341,9 +7342,9 @@ def _update_major_swing_direction_from_completed_1m_structure(
             last_bearish_pivot_key = latest_high_key
             state["swing_last_bearish_pivot_key"] = latest_high_key
 
-        # 10.16.01: USA 방향 판단은 고점 변화가 아니라 골짜기(확정 저점)를 주 기준으로 사용한다.
-        # 상승: 최근 두 골짜기가 HL이고, 그 사이의 중간 고점을 완료봉 종가로 돌파해야 한다.
-        # 하락: 마지막 확정 골짜기 지지 아래에서 완료봉 종가가 마감되면 LL 이탈 후보가 된다.
+        # 10.16.04: KOR/USA 공통 방향 판단은 확정 골짜기 구조를 기준으로 한다.
+        # 상승: 최근 두 골짜기가 시장별 기준 이상 HL이고, 그 사이의 중간 고점을 완료봉 종가로 돌파해야 한다.
+        # 하락: 확인된 골짜기 지지 아래에서 완료봉 종가가 마감될 때만 하락 전환 후보가 된다.
         # 단순 반등률/낮은 고점(LH)만으로 방향을 뒤집지 않는다.
         structural_pivot_direction = ""
         structural_pivot_trigger = ""
@@ -7372,19 +7373,22 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 valley_change_pct = (
                     (_latest_valley_price / _previous_valley_price - 1.0) * 100.0
                 )
-                # 10.16.02: USA는 미세한 골짜기 차이를 HL/LL로 오판하지 않도록
-                # 방향 전용 최소 변화폭을 적용한다. KOR의 기존 방향 로직에는 영향이 없다.
-                _valley_change_min_pct = 0.0
-                if _current_mode == "USA":
-                    _valley_change_min_pct = max(
-                        0.0,
-                        float(
-                            LIVE_CONFIG.get(
-                                "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA",
-                                0.30,
-                            ) or 0.30
-                        ),
-                    )
+                # 10.16.04: 공통 골짜기 구조 알고리즘에서 임계값만 시장별로 분리한다.
+                _valley_threshold_key = (
+                    "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
+                    if _current_mode == "USA"
+                    else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR"
+                )
+                _valley_threshold_default = 0.30 if _current_mode == "USA" else 0.20
+                _valley_change_min_pct = max(
+                    0.0,
+                    float(
+                        LIVE_CONFIG.get(
+                            _valley_threshold_key,
+                            _valley_threshold_default,
+                        ) or _valley_threshold_default
+                    ),
+                )
                 if valley_change_pct > _valley_change_min_pct:
                     valley_relation = "HL"
                 elif valley_change_pct < -_valley_change_min_pct:
@@ -7412,8 +7416,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
                         f"{float(middle_peak[3]):.4f}"
                     )
 
-        # USA bearish: do not flip on an LH or a brief percentage pullback.
-        # If a newer LL is confirmed, keep the preceding valley as the broken support reference.
+        # 공통 하락 전환: LH나 단순 되돌림만으로 전환하지 않고 골짜기 지지선 이탈을 확인한다.
+        # 최근 골짜기가 LL이면 이전 골짜기를 지지선 기준으로 사용한다.
         _bearish_valley_support_price = None
         if latest_valley is not None:
             if valley_relation == "LL" and previous_valley is not None:
@@ -7422,8 +7426,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 _bearish_valley_support_price = float(latest_valley[3])
 
         if (
-            _current_mode == "USA"
-            and direction != "BEARISH"
+            direction != "BEARISH"
             and _bearish_valley_support_price is not None
             and _bearish_valley_support_price > 0
             and bar_close < _bearish_valley_support_price
@@ -7436,11 +7439,9 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 f"{structural_pivot_trigger}"
             )
 
-        # USA bullish: require a higher valley AND a completed-close breakout above
-        # the highest confirmed swing peak between the previous and latest valleys.
+        # 공통 상승 전환: HL 골짜기와 두 골짜기 사이의 최고 확정 고점 돌파를 함께 확인한다.
         elif (
-            _current_mode == "USA"
-            and direction != "BULLISH"
+            direction != "BULLISH"
             and valley_relation == "HL"
             and middle_peak is not None
             and bar_close > float(middle_peak[3])
@@ -7461,22 +7462,13 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
         switched = False
         candidate_trigger = ""
-        if _current_mode == "USA":
-            if structural_pivot_direction and structural_pivot_direction != direction:
-                candidate_direction = structural_pivot_direction
-                candidate_trigger = structural_pivot_trigger
-            else:
-                candidate_direction = ""
+        # 10.16.04: 양 시장은 동일한 골짜기 구조 BREAK만 방향 전환 후보로 사용한다.
+        # 임계값은 위의 market-specific valley threshold, 확인봉 수는 아래 세션 규칙을 따른다.
+        if structural_pivot_direction and structural_pivot_direction != direction:
+            candidate_direction = structural_pivot_direction
+            candidate_trigger = structural_pivot_trigger
         else:
-            # 국장은 기존 방향 전환 규칙을 그대로 유지한다.
-            if direction != "BULLISH" and bullish_break:
-                candidate_direction = "BULLISH"
-                candidate_trigger = "STRUCTURE_BULLISH_BREAK"
-            elif direction != "BEARISH" and (bearish_close_reversal or bearish_pullback):
-                candidate_direction = "BEARISH"
-                candidate_trigger = "STRUCTURE_BEARISH_BREAK"
-            else:
-                candidate_direction = ""
+            candidate_direction = ""
 
         _day_confirm_bars = 1
         if _current_mode == "USA" and _current_usa_session == "DAY":
@@ -8199,8 +8191,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     # 10.15.12: 매번 방향 판정에 실제 사용한 USA 피벗 비교와 2봉 확인 진행도를 남긴다.
     # 차트의 LH/HL이 누락됐는지, 피벗은 감지했지만 확인 대기 중인지 로그만으로 구분할 수 있다.
     _direction_pivot_note = str(swing_result.get("direction_pivot_note") or "").strip()
-    if mode == "USA" and _direction_pivot_note:
-        reason += f" | [USA PIVOT COMPARE] {_direction_pivot_note}"
+    if _direction_pivot_note:
+        reason += f" | [PIVOT COMPARE] {_direction_pivot_note}"
     if mode == "USA":
         _confirm_pending_direction = str(
             swing_result.get("pending_reversal_direction") or ""
@@ -8258,8 +8250,18 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
-            max(0.0, float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.30) or 0.30))
-            if mode == "USA" else None
+            max(
+                0.0,
+                float(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
+                        if mode == "USA"
+                        else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR",
+                        0.30 if mode == "USA" else 0.20,
+                    )
+                    or (0.30 if mode == "USA" else 0.20)
+                ),
+            )
         ),
         "MAJOR_SWING_DIRECTION_DECISION_TIME":(
             swing_result.get("processed_key")
@@ -8282,7 +8284,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         # pivot 확정 자체는 방향 전환 근거가 아니므로 별도 flag를 둔다.
         "MAJOR_SWING_3M_FLIP_CONFIRMED":bool(
             mode == "KOR" and structure_break and structure_break_new
-            and structure_trigger in ("STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK")
+            and structure_trigger in (
+                "STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK",
+                "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
+            )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
@@ -8332,8 +8337,18 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
         "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
         "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
-            max(0.0, float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.30) or 0.30))
-            if mode == "USA" else None
+            max(
+                0.0,
+                float(
+                    LIVE_CONFIG.get(
+                        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
+                        if mode == "USA"
+                        else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR",
+                        0.30 if mode == "USA" else 0.20,
+                    )
+                    or (0.30 if mode == "USA" else 0.20)
+                ),
+            )
         ),
         "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
         "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
@@ -8349,7 +8364,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         # 메인 루프의 HARD GATE가 정상적인 구조 BREAK만 통과시키도록 한다.
         "MAJOR_SWING_3M_FLIP_CONFIRMED":bool(
             mode == "KOR" and structure_break and structure_break_new
-            and structure_trigger in ("STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK")
+            and structure_trigger in (
+                "STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK",
+                "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
+            )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
         "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
