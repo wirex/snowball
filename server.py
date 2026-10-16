@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.09
+# Version: 10.16.10
+# 10.16.10: USA 추세 구조 필터 — 상승 저점 중에는 지지선 이탈 전 하락 전환 차단, 하락 고점 중에는 저항 돌파 전 상승 전환 차단; USA 고정 기준가 필터 제거
 # 10.16.09: 직전 1분봉 비교 필터 제거; 마지막 허용 전환 종가 기준 ±0.30%로 방향 전환 확인
 # 10.16.08: 직전 완료 1분봉 종가 변화율 ±0.30% 사전 필터(10.16.09에서 교체)
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
@@ -7535,6 +7536,77 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 f"sell_trigger={_sell_trigger_price if _sell_trigger_price is not None else 'NA'} "
                 f"close={bar_close:.4f} | trigger=WAIT"
             )
+        state["swing_latest_pivot_note"] = structural_pivot_note
+
+        # 10.16.10: USA counter-trend guard.
+        # 최근 저점(HL)이 실제로 올라가는 동안에는 고점에서의 얕은 되돌림만으로
+        # BULLISH → BEARISH 전환하지 않는다. 최신 확정 지지 저점 아래로
+        # line-buffer만큼 종가 이탈해야 하락 후보를 허용한다.
+        # 대칭적으로 고점(LH)이 내려가는 동안에는 최신 확정 저항 고점 위로
+        # 종가 돌파하기 전까지 BEARISH → BULLISH 전환을 보류한다.
+        # forming bar는 사용하지 않고, 기존 USA PREMARKET/DAY 2봉 확인을 그대로 유지한다.
+        if _current_mode == "USA":
+            _usa_guard_slope_pct = max(
+                0.0,
+                float(
+                    LIVE_CONFIG.get("USA_TREND_STRUCTURE_GUARD_SLOPE_PCT", 0.10)
+                    or 0.10
+                ),
+            )
+            _usa_rising_support = bool(
+                latest_valley is not None
+                and previous_valley is not None
+                and float(previous_valley[3]) > 0
+                and float(latest_valley[3])
+                >= float(previous_valley[3]) * (1.0 + _usa_guard_slope_pct / 100.0)
+            )
+            _usa_falling_resistance = bool(
+                latest_high is not None
+                and previous_high is not None
+                and float(previous_high[3]) > 0
+                and float(latest_high[3])
+                <= float(previous_high[3]) * (1.0 - _usa_guard_slope_pct / 100.0)
+            )
+
+            if (
+                direction == "BULLISH"
+                and structural_pivot_direction == "BEARISH"
+                and _usa_rising_support
+            ):
+                _usa_support_price = float(latest_valley[3])
+                _usa_support_break_price = _usa_support_price * (
+                    1.0 - _line_break_buffer_pct / 100.0
+                )
+                if bar_close >= _usa_support_break_price:
+                    structural_pivot_note += (
+                        f" | [USA RISING-LOW GUARD] BEARISH 차단"
+                        f" | 지지 저점={_usa_support_price:.4f}"
+                        f" | 이탈 필요 종가<{_usa_support_break_price:.4f}"
+                        f" | 현재 종가={bar_close:.4f}"
+                    )
+                    structural_pivot_direction = ""
+                    structural_pivot_trigger = ""
+
+            elif (
+                direction == "BEARISH"
+                and structural_pivot_direction == "BULLISH"
+                and _usa_falling_resistance
+            ):
+                _usa_resistance_price = float(latest_high[3])
+                _usa_resistance_break_price = _usa_resistance_price * (
+                    1.0 + _line_break_buffer_pct / 100.0
+                )
+                if bar_close <= _usa_resistance_break_price:
+                    structural_pivot_note += (
+                        f" | [USA FALLING-HIGH GUARD] BULLISH 차단"
+                        f" | 저항 고점={_usa_resistance_price:.4f}"
+                        f" | 돌파 필요 종가>{_usa_resistance_break_price:.4f}"
+                        f" | 현재 종가={bar_close:.4f}"
+                    )
+                    structural_pivot_direction = ""
+                    structural_pivot_trigger = ""
+
+        # 거부한 후보도 매 루프 진단 로그에서 확인할 수 있도록 갱신한다.
         state["swing_latest_pivot_note"] = structural_pivot_note
 
         switched = False
@@ -18934,8 +19006,12 @@ def data_thread():
                 ) * 100.0
                 _close_prefilter_reference_price = _close_anchor_price
 
+            # 10.16.10: USA는 아래 구조 기반 지지/저항 가드가 반대전환을 판정하므로
+            # 기존 '마지막 허용 전환 종가 대비 ±0.30%' 고정 기준가 필터를 적용하지 않는다.
+            # KOR의 기존 고정 기준가 필터는 유지한다.
             if (
-                _close_prefilter_candidate in ("BULLISH", "BEARISH")
+                mode != "USA"
+                and _close_prefilter_candidate in ("BULLISH", "BEARISH")
                 and _close_prefilter_candidate != _close_prefilter_previous
             ):
                 if _close_prefilter_previous in ("BULLISH", "BEARISH"):
