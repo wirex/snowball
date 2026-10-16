@@ -18720,7 +18720,7 @@ def data_thread():
                         _deep_guard_note = (
                             f"🛡️ [USA DEEP REVERSAL STRUCTURE GUARD] "
                             f"{new_signal} 유지, 후보={deep_signal} 차단 | "
-                            f"{_deep_structure_block_reason} | {_deep_reason if False else deep_reason}"
+                            f"{_deep_structure_block_reason} | {deep_reason}"
                         )
                         reason = f"{reason} | {_deep_guard_note}"
                         quant_result["REASON"] = reason
