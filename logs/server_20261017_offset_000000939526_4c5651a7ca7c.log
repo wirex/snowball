@@ -1,0 +1,264 @@
+[2026-10-17 05:48:47] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:44 94.68 | EntryFilter=1/3 WAIT
+[2026-10-17 05:48:47] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:48:58] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 고점=16:44 94.68 | EntryFilter=1/3 WAIT
+[2026-10-17 05:48:58] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:49:08] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=16:48 94.26 | 확정=16:49 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:38:00=94.3000->L@16:48:00=94.2600 (-0.042%; HL/LL 기준=0.30%) | middle_H@16:44:00=94.6800 | mode=USA buy_line=94.68 buy_trigger=94.72734 sell_line=94.26 sell_trigger=93.97722 close=94.3785 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:49:08] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:49:20] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:49:20] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:49:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:49:30] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:49:40] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:49:40] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:49:50] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:49:50] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:50:01] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:38:00=94.3000->L@16:48:00=94.2600 (-0.042%; HL/LL 기준=0.30%) | middle_H@16:44:00=94.6800 | mode=USA buy_line=94.68 buy_trigger=94.72734 sell_line=94.26 sell_trigger=93.97722 close=94.3907 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:50:01] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:50:11] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:50:11] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:50:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:50:23] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:50:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:50:33] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:50:43] 🛑 [USA AFTER] 자동주문 차단 | NY 16:50 / KST 05:50 | 분석 계속
+[2026-10-17 05:50:43] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:50:43] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:50:53] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:50:53] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:51:03] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:38:00=94.3000->L@16:48:00=94.2600 (-0.042%; HL/LL 기준=0.30%) | middle_H@16:44:00=94.6800 | mode=USA buy_line=94.68 buy_trigger=94.72734 sell_line=94.26 sell_trigger=93.97722 close=94.4207 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:51:03] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:51:14] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:51:14] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:51:25] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:51:25] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:51:36] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:51:36] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:51:46] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:51:46] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:51:56] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:51:56] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:52:06] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:38:00=94.3000->L@16:48:00=94.2600 (-0.042%; HL/LL 기준=0.30%) | middle_H@16:44:00=94.6800 | mode=USA buy_line=94.68 buy_trigger=94.72734 sell_line=94.26 sell_trigger=93.97722 close=94.3100 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:52:06] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:52:16] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:52:16] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:52:28] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:52:28] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:52:38] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:52:38] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:52:48] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-10-17 05:52:48] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:52:48] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:52:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:52:59] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:53:09] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=16:52 94.20 | 확정=16:53 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:48:00=94.2600->L@16:52:00=94.2000 (-0.064%; HL/LL 기준=0.30%) | middle_H@16:50:00=94.4390 | mode=USA buy_line=94.439 buy_trigger=94.48621949999999 sell_line=94.2 sell_trigger=93.9174 close=94.2500 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:53:09] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:53:19] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:52 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:53:19] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:53:31] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:52 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:53:31] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:53:41] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=16:48 94.26 | 확정=16:49 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=1/3 WAIT
+[2026-10-17 05:53:41] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:53:51] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:48 94.26 | EntryFilter=1/3 WAIT
+[2026-10-17 05:53:51] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:54:01] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=16:53 94.20 | 확정=16:54 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:48:00=94.2600->L@16:53:00=94.1968 (-0.067%; HL/LL 기준=0.30%) | middle_H@16:50:00=94.4390 | mode=USA buy_line=94.439 buy_trigger=94.48621949999999 sell_line=94.1968 sell_trigger=93.91420959999999 close=94.2100 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:54:01] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:54:12] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:54:12] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:54:22] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:54:22] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:54:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:54:33] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:54:44] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:54:44] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:54:54] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:54:54] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:55:04] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:48:00=94.2600->L@16:53:00=94.1968 (-0.067%; HL/LL 기준=0.30%) | middle_H@16:50:00=94.4390 | mode=USA buy_line=94.439 buy_trigger=94.48621949999999 sell_line=94.1968 sell_trigger=93.91420959999999 close=94.3299 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:55:04] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:55:14] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:55:14] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:55:24] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:55:24] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:55:36] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:55:36] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:55:46] 🛑 [USA AFTER] 자동주문 차단 | NY 16:55 / KST 05:55 | 분석 계속
+[2026-10-17 05:55:46] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:55:46] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:55:56] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT
+[2026-10-17 05:55:56] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:56:07] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=1/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=1/3 WAIT | [PIVOT COMPARE] FLAT L@16:48:00=94.2600->L@16:53:00=94.1968 (-0.067%; HL/LL 기준=0.30%) | middle_H@16:50:00=94.4390 | mode=USA buy_line=94.439 buy_trigger=94.48621949999999 sell_line=94.1968 sell_trigger=93.91420959999999 close=94.3312 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:56:07] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:56:17] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:56:17] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:56:27] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:56:27] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:56:39] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:56:39] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:56:49] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:56:49] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:56:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:56:59] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:57:09] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:48:00=94.2600->L@16:53:00=94.1968 (-0.067%; HL/LL 기준=0.30%) | middle_H@16:50:00=94.4390 | mode=USA buy_line=94.439 buy_trigger=94.48621949999999 sell_line=94.1968 sell_trigger=93.91420959999999 close=94.2441 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:57:09] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:57:19] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:57:19] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:57:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:57:30] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:57:41] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:57:41] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:57:51] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-10-17 05:57:51] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:57:51] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:58:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:53:00=94.1968->L@16:57:00=94.2000 (+0.003%; HL/LL 기준=0.30%) | middle_H@16:55:00=94.3487 | mode=USA buy_line=94.3487 buy_trigger=94.39587434999999 sell_line=94.2 sell_trigger=93.9174 close=94.2338 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:58:02] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:58:12] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:58:12] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:58:22] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:58:22] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:58:32] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:58:32] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:58:44] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:58:44] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:58:54] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:53 94.20 | EntryFilter=0/3 WAIT
+[2026-10-17 05:58:54] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:59:04] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=16:58 94.17 | 확정=16:59 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:53:00=94.1968->L@16:58:00=94.1703 (-0.028%; HL/LL 기준=0.30%) | middle_H@16:55:00=94.3487 | mode=USA buy_line=94.3487 buy_trigger=94.39587434999999 sell_line=94.1703 sell_trigger=93.88778909999999 close=94.2421 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 05:59:04] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:59:14] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 05:59:14] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:59:25] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 05:59:25] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:59:35] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 05:59:35] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:59:47] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 05:59:47] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 05:59:57] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 05:59:57] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:00:07] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:53:00=94.1968->L@16:58:00=94.1703 (-0.028%; HL/LL 기준=0.30%) | middle_H@16:55:00=94.3487 | mode=USA buy_line=94.3487 buy_trigger=94.39587434999999 sell_line=94.1703 sell_trigger=93.88778909999999 close=94.2000 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 06:00:07] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:00:17] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:00:17] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:00:27] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:00:27] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:00:38] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:00:38] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:00:49] 🛑 [USA AFTER] 자동주문 차단 | NY 17:00 / KST 06:00 | 분석 계속
+[2026-10-17 06:00:49] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:00:49] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:00:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:00:59] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:01:10] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=17:00 94.11 | 확정=17:01 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:53:00=94.1968->L@17:00:00=94.1100 (-0.092%; HL/LL 기준=0.30%) | middle_H@16:55:00=94.3487 | mode=USA buy_line=94.3487 buy_trigger=94.39587434999999 sell_line=94.11 sell_trigger=93.82767 close=94.2499 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 06:01:10] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:01:20] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=17:00 94.11 | EntryFilter=0/3 WAIT
+[2026-10-17 06:01:20] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:01:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=17:00 94.11 | EntryFilter=0/3 WAIT
+[2026-10-17 06:01:30] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:01:40] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH | 저점=16:58 94.17 | 확정=16:59 | Trigger=STRUCTURE_BULLISH_CONTINUE | EntryFilter=0/3 WAIT
+[2026-10-17 06:01:40] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:01:52] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:01:52] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:02:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:53:00=94.1968->L@16:58:00=94.1703 (-0.028%; HL/LL 기준=0.30%) | middle_H@16:55:00=94.3487 | mode=USA buy_line=94.3487 buy_trigger=94.39587434999999 sell_line=94.1703 sell_trigger=93.88778909999999 close=94.0525 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 06:02:02] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:02:12] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:02:12] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:02:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:02:23] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:02:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:02:33] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:02:43] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:02:43] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:02:55] ℹ️ [MODE] 유지: USA | SESSION=AFTER (MarketType=USA)
+[2026-10-17 06:02:55] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:02:55] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:03:05] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT | [PIVOT COMPARE] FLAT L@16:53:00=94.1968->L@16:58:00=94.1703 (-0.028%; HL/LL 기준=0.30%) | middle_H@16:55:00=94.3487 | mode=USA buy_line=94.3487 buy_trigger=94.39587434999999 sell_line=94.1703 sell_trigger=93.88778909999999 close=94.0400 | USA_HL_READY=False | trigger=WAIT
+[2026-10-17 06:03:05] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:03:15] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:03:15] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:03:25] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:03:25] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-17 06:03:36] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/3 WAIT
+🧭 [MARKET STRUCTURE 1M] 🔺 고점=HH | 🔻 저점=HL → BULLISH 유지 | DIRECTION_CONFIRMED | 최근 저점=16:58 94.17 | EntryFilter=0/3 WAIT
+[2026-10-17 06:03:36] 📌 [TRADING STATUS] USA | AFTER | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
