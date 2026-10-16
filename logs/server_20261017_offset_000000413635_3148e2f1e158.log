@@ -1,0 +1,3 @@
+[2026-10-17 02:33:04] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=2/3 WAIT
+🔄 [MARKET STRUCTURE 1M] 🔺 고점=LH | 🔻 저점=HL → BEARISH | 저점=13:32 97.77 | 확정=13:33 | Trigger=STRUCTURE_BEARISH_CONTINUE | EntryFilter=2/3 WAIT | [PIVOT COMPARE] HL L@13:23:00=96.7200->L@13:32:00=97.7700 (+1.086%; HL/LL 기준=0.30%) | middle_H@13:28:00=98.4299 | mode=USA buy_line=98.4299 buy_trigger=98.47911495 sell_line=97.77 sell_trigger=97.47668999999999 close=98.1864 | USA_HL_READY=True | trigger=WAIT
+[2026-10-17 02:33:04] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
