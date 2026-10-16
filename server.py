@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.13
+# Version: 10.16.14
+# 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
 # 10.16.13: USA 일반 BULL에도 저항 +0.05% 돌파 적용 — 추가 +0.30% 제거; HL 및 2봉 확인 유지
 # 10.16.11: USA 반대 신호 휩소 수정 — 상승은 HL 구조 + 저항선 0.30% 돌파, 하락은 지지선 0.30% 이탈로 확인; KOR 라인 조건은 유지
 # 10.16.10: USA 추세 구조 필터 — 상승 저점 중에는 지지선 이탈 전 하락 전환 차단, 하락 고점 중에는 저항 돌파 전 상승 전환 차단; USA 고정 기준가 필터 제거
@@ -108,7 +109,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.13"
+VERSION = "10.16.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -466,6 +467,8 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
     # 10.16.13: USA BULL의 저항 돌파 추가 여유는 0.05%만 사용한다. 0.30% 추가 요구 제거.
     "USA_TREND_STRUCTURE_BULLISH_LINE_BUFFER_PCT": 0.05,
+    # 10.16.14: FLAT/이중바닥 후 저항 재돌파도 BULL 후보로 인정하기 위한 최소 반등률.
+    "USA_TREND_STRUCTURE_BULLISH_RECLAIM_MIN_REBOUND_PCT": 0.70,
     # 강한 V자 반등은 같은 0.05% 돌파와 저점 대비 반등률을 만족하면 1봉 확인을 허용한다.
     "USA_TREND_STRUCTURE_FAST_BULLISH_ENABLED": True,
     "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
@@ -7558,6 +7561,49 @@ def _update_major_swing_direction_from_completed_1m_structure(
             else None
         )
 
+        # 10.16.14: after a near-equal/double-bottom low, a confirmed reclaim of the
+        # intermediate high can be bullish even if strict HL (>0.30%) is absent.
+        # Reclaim eligibility uses completed bars only: close > line +0.05% and at
+        # least 0.70% recovery from the tracked/confirmed trough. Normal 2-bar
+        # PREMARKET/DAY confirmation still applies.
+        _usa_support_reclaim_ready = False
+        _usa_support_reclaim_pct = None
+        _usa_support_reclaim_reference_low = None
+        _usa_reclaim_min_pct = 0.70
+        if (
+            _current_mode == "USA"
+            and direction == "BEARISH"
+            and _buy_trigger_price is not None
+            and bar_close > _buy_trigger_price
+        ):
+            try:
+                _reclaim_lows = [float(bar_low), float(extreme_low)]
+                if latest_valley is not None and float(latest_valley[3]) > 0:
+                    _reclaim_lows.append(float(latest_valley[3]))
+                _reclaim_lows = [price for price in _reclaim_lows if price > 0]
+                if _reclaim_lows:
+                    _usa_support_reclaim_reference_low = min(_reclaim_lows)
+                    _usa_support_reclaim_pct = (
+                        (bar_close / _usa_support_reclaim_reference_low - 1.0) * 100.0
+                    )
+                _usa_reclaim_min_pct = max(
+                    0.0,
+                    float(
+                        LIVE_CONFIG.get(
+                            "USA_TREND_STRUCTURE_BULLISH_RECLAIM_MIN_REBOUND_PCT", 0.70
+                        ) or 0.70
+                    ),
+                )
+                _usa_support_reclaim_ready = bool(
+                    _usa_support_reclaim_pct is not None
+                    and _usa_support_reclaim_pct >= _usa_reclaim_min_pct
+                )
+            except (TypeError, ValueError, ZeroDivisionError) as _usa_reclaim_error:
+                log_to_file(
+                    f"⚠️ [USA SUPPORT RECLAIM] 계산 오류: "
+                    f"{type(_usa_reclaim_error).__name__}: {_usa_reclaim_error}"
+                )
+
         if (
             direction != "BEARISH"
             and _sell_trigger_price is not None
@@ -7575,16 +7621,37 @@ def _update_major_swing_direction_from_completed_1m_structure(
             direction != "BULLISH"
             and _buy_trigger_price is not None
             and bar_close > _buy_trigger_price
-            and (_current_mode != "USA" or _usa_bullish_structure_ready)
+            and (
+                _current_mode != "USA"
+                or _usa_bullish_structure_ready
+                or _usa_support_reclaim_ready
+            )
         ):
             structural_pivot_direction = "BULLISH"
-            structural_pivot_trigger = "STRUCTURE_BULLISH_BUY_LINE_BREAK"
-            structural_pivot_note = (
-                f"{valley_details} | close={bar_close:.4f} "
-                f"> buy_line={_buy_line_price:.4f} + "
-                f"{(_usa_bullish_line_buffer_pct if _current_mode == 'USA' else _line_break_buffer_pct):.2f}% "
-                f"=> trigger={_buy_trigger_price:.4f} | {structural_pivot_trigger}"
-            )
+            if (
+                _current_mode == "USA"
+                and _usa_support_reclaim_ready
+                and not _usa_bullish_structure_ready
+            ):
+                structural_pivot_trigger = "STRUCTURE_BULLISH_SUPPORT_RECLAIM"
+                structural_pivot_note = (
+                    f"{valley_details} | [USA SUPPORT RECLAIM] "
+                    f"close={bar_close:.4f} > buy_line={float(_buy_line_price):.4f} "
+                    f"+ {_usa_bullish_line_buffer_pct:.2f}% "
+                    f"=> { _buy_trigger_price:.4f} | "
+                    f"trough={float(_usa_support_reclaim_reference_low):.4f} "
+                    f"rebound={float(_usa_support_reclaim_pct):+.3f}% "
+                    f">= {_usa_reclaim_min_pct:.2f}% | "
+                    f"strict_HL=False, 2-bar confirmation pending"
+                )
+            else:
+                structural_pivot_trigger = "STRUCTURE_BULLISH_BUY_LINE_BREAK"
+                structural_pivot_note = (
+                    f"{valley_details} | close={bar_close:.4f} "
+                    f"> buy_line={_buy_line_price:.4f} + "
+                    f"{(_usa_bullish_line_buffer_pct if _current_mode == 'USA' else _line_break_buffer_pct):.2f}% "
+                    f"=> trigger={_buy_trigger_price:.4f} | {structural_pivot_trigger}"
+                )
 
         else:
             structural_pivot_note = (
@@ -7721,6 +7788,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 and structural_pivot_direction == "BULLISH"
                 and _usa_falling_resistance
                 and not _usa_fast_bullish
+                and not _usa_support_reclaim_ready
             ):
                 _usa_resistance_price = float(latest_high[3])
                 _usa_resistance_break_price = _usa_resistance_price * (
@@ -7902,6 +7970,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             "STRUCTURE_BULLISH_BUY_LINE_BREAK",
             "STRUCTURE_BEARISH_SELL_LINE_BREAK",
             "STRUCTURE_BULLISH_FAST_HL_REBOUND",
+            "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
         }
         trigger = (
             _last_switch_trigger
@@ -8602,6 +8671,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 "STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK",
                 "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
                 "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
+                "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
             )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
@@ -8690,6 +8760,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 "STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK",
                 "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
                 "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
+                "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
             )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
