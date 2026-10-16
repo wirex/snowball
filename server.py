@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.16.07
-# 10.16.07: 국장 매매 알림에 상승형·인버스 가격을 원화 정수로 함께 표시
+# Version: 10.16.08
+# 10.16.08: 모든 방향 전환 앞에 완료 1분봉 종가 변화율 ±0.30% 사전 필터 적용
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
 # 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
@@ -104,7 +104,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.16.07"
+VERSION = "10.16.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -460,6 +460,8 @@ LIVE_CONFIG = {
     "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA": 0.30,
     # 10.16.06: 매수선(지지 피벗) 상향 0.30%, 매도선(최근 확정 저항 피벗) 하향 0.30%.
     "MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT": 0.30,
+    # 10.16.08: 방향 전환은 최신 완료 1분봉 종가가 직전 완료봉 종가 대비 신호 방향으로 0.30% 이상 움직여야 허용.
+    "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     # 10.14.10: both markets use meaningful same-type swing changes; KOR remains a little faster than USA.
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT": 0.15,
     "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA": 0.20,
@@ -18786,6 +18788,98 @@ def data_thread():
                 )
                 log_to_file(reason)
 
+            # 10.16.08: 모든 엔진/보조 신호 이후에 적용하는 완료봉 종가 변화 사전 필터.
+            # 직전 완료 1분봉 종가 대비, 후보 방향으로 0.30% 이상 움직이지 않으면 방향 전환을 차단한다.
+            # df_lev[-1]은 형성 중인 봉이므로 사용하지 않는다. 최신 완료봉 [-2], 직전 완료봉 [-3] 사용.
+            _close_prefilter_pct = max(
+                0.0,
+                float(
+                    LIVE_CONFIG.get("MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT", 0.30)
+                    or 0.30
+                ),
+            )
+            _close_prefilter_candidate = str(new_signal or "").upper().strip()
+            _close_prefilter_previous = str(prev_signal or "").upper().strip()
+            _close_prefilter_change_pct = None
+            _close_prefilter_bar_key = ""
+            _close_prefilter_blocked = False
+            if (
+                _close_prefilter_candidate in ("BULLISH", "BEARISH")
+                and _close_prefilter_candidate != _close_prefilter_previous
+            ):
+                try:
+                    _close_prefilter_price_col = (
+                        "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
+                    )
+                    _close_prefilter_closes = pd.to_numeric(
+                        df_lev[_close_prefilter_price_col], errors="coerce"
+                    ).dropna()
+                    if len(_close_prefilter_closes) >= 3:
+                        _close_prefilter_prev_close = float(_close_prefilter_closes.iloc[-3])
+                        _close_prefilter_last_close = float(_close_prefilter_closes.iloc[-2])
+                        if _close_prefilter_prev_close > 0 and _close_prefilter_last_close > 0:
+                            _close_prefilter_change_pct = (
+                                (_close_prefilter_last_close / _close_prefilter_prev_close) - 1.0
+                            ) * 100.0
+                    if "minute_key" in df_lev.columns and len(df_lev) >= 2:
+                        _close_prefilter_bar_key = str(df_lev["minute_key"].iloc[-2])
+                    elif len(df_lev.index) >= 2:
+                        _close_prefilter_bar_key = str(df_lev.index[-2])
+                except Exception as _close_prefilter_error:
+                    log_to_file(
+                        f"⚠️ [CLOSE CHANGE PREFILTER] {mode} 계산 실패: "
+                        f"{type(_close_prefilter_error).__name__}: {_close_prefilter_error}"
+                    )
+
+                # 필터값을 확인할 수 없거나 신호 방향으로 움직임이 부족하면 기존 방향을 유지한다.
+                if _close_prefilter_change_pct is None:
+                    _close_prefilter_blocked = True
+                elif _close_prefilter_candidate == "BULLISH":
+                    _close_prefilter_blocked = _close_prefilter_change_pct < _close_prefilter_pct
+                else:
+                    _close_prefilter_blocked = _close_prefilter_change_pct > -_close_prefilter_pct
+
+                if _close_prefilter_blocked:
+                    _blocked_close_candidate = _close_prefilter_candidate
+                    new_signal = (
+                        _close_prefilter_previous
+                        if _close_prefilter_previous in ("BULLISH", "BEARISH")
+                        else "NEUTRAL"
+                    )
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = True
+                    quant_result["CLOSE_CHANGE_PREFILTER_CANDIDATE"] = _blocked_close_candidate
+                    quant_result["CLOSE_CHANGE_PREFILTER_CHANGE_PCT"] = _close_prefilter_change_pct
+                    quant_result["CLOSE_CHANGE_PREFILTER_THRESHOLD_PCT"] = _close_prefilter_pct
+                    quant_result["CLOSE_CHANGE_PREFILTER_BAR_KEY"] = _close_prefilter_bar_key
+                    if _close_prefilter_change_pct is not None:
+                        _close_prefilter_note = (
+                            f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
+                            f"| 직전 완료봉 종가 변화={_close_prefilter_change_pct:+.3f}%"
+                        )
+                    else:
+                        _close_prefilter_note = (
+                            f"🛡️ [CLOSE CHANGE PREFILTER] {_blocked_close_candidate} 차단 "
+                            f"| 완료봉 종가 자료 부족"
+                        )
+                    _close_prefilter_note += (
+                        f" | 필요조건: BULLISH는 +{_close_prefilter_pct:.2f}% 이상, "
+                        f"BEARISH는 -{_close_prefilter_pct:.2f}% 이하 "
+                        f"| bar={_close_prefilter_bar_key or 'NA'}"
+                    )
+                    reason = f"{reason} | {_close_prefilter_note}"
+                    quant_result["REASON"] = reason
+                    _close_prefilter_log_key = (
+                        f"{mode}:{_close_prefilter_bar_key}:{_blocked_close_candidate}"
+                    )
+                    if LIVE_CONFIG.get("_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY") != _close_prefilter_log_key:
+                        log_to_file(_close_prefilter_note)
+                        LIVE_CONFIG["_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY"] = _close_prefilter_log_key
+                else:
+                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+            else:
+                quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
@@ -19155,6 +19249,40 @@ def data_thread():
                 # execute_decision 내부의 기존 보유종목 청산·리스크 관리 경로는 그대로 사용.
                 # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
                 execution_signal = (early_trade_signal if mode == "KOR" and early_trade_signal in ("BULLISH", "BEARISH") else new_signal)
+                # 사전 필터에 막힌 방향은 KOR early-entry 보조 경로도 우회하지 못하게 한다.
+                if bool(quant_result.get("CLOSE_CHANGE_PREFILTER_BLOCKED", False)):
+                    execution_signal = new_signal
+                elif mode == "KOR" and execution_signal in ("BULLISH", "BEARISH") and execution_signal != new_signal:
+                    # KOR early-entry가 별도 방향을 제안할 때도 동일한 완료봉 종가 기준을 적용한다.
+                    _early_close_change_pct = _close_prefilter_change_pct
+                    if _early_close_change_pct is None:
+                        try:
+                            _early_close_col = "stck_prpr" if "stck_prpr" in df_lev.columns else "close"
+                            _early_closes = pd.to_numeric(df_lev[_early_close_col], errors="coerce").dropna()
+                            if len(_early_closes) >= 3:
+                                _early_prev_close = float(_early_closes.iloc[-3])
+                                _early_last_close = float(_early_closes.iloc[-2])
+                                if _early_prev_close > 0 and _early_last_close > 0:
+                                    _early_close_change_pct = (_early_last_close / _early_prev_close - 1.0) * 100.0
+                        except Exception:
+                            _early_close_change_pct = None
+                    _early_direction_supported = (
+                        _early_close_change_pct is not None
+                        and (
+                            (_early_close_change_pct >= _close_prefilter_pct)
+                            if execution_signal == "BULLISH"
+                            else (_early_close_change_pct <= -_close_prefilter_pct)
+                        )
+                    )
+                    if not _early_direction_supported:
+                        log_to_file(
+                            f"🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 "
+                            f"| 후보={execution_signal} | 종가 변화="
+                            f"{_early_close_change_pct:+.3f}%"
+                            if _early_close_change_pct is not None
+                            else "🛡️ [CLOSE CHANGE PREFILTER] KOR EARLY ENTRY 차단 | 완료봉 종가 자료 부족"
+                        )
+                        execution_signal = new_signal
                 if mode == "KOR" and execution_signal != new_signal:
                     log_to_file(f"⚡ [KOR EARLY ENTRY] Quant/ST={new_signal} → 진입 방향={execution_signal}")
                 # AI와의 방향 일치 여부는 주문 실행에 관여하지 않는다.
