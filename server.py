@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.17.01
+# Version: 10.18.01
+# 10.18.01: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
 # 10.17.01: USA 정규장 반전은 최신 확정 피벗선 돌파/이탈을 각 완료봉에서 재검증; 불합격 시 내부 방향을 FINAL 방향으로 복구
 # 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
 # 10.16.13: USA 일반 BULL에도 저항 +0.05% 돌파 적용 — 추가 +0.30% 제거; HL 및 2봉 확인 유지
@@ -110,7 +111,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.17.01"
+VERSION = "10.18.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5665,15 +5666,77 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             break
 
         order_price = price
+        passive_limit = False
+        passive_reference_ask = None
+        passive_spread_pct = None
         try:
             if mode == "USA":
-                _, ask = fetch_usa_bid_ask(target_symbol)
+                bid, ask = fetch_usa_bid_ask(target_symbol)
+                if is_manual:
+                    # 수동 주문은 기존 호가 기준 체결 방식을 유지한다.
+                    if ask and ask > 0:
+                        order_price = float(ask)
+                else:
+                    if not (bid > 0 and ask > bid):
+                        log_to_file(
+                            f"🛑 [SLIPPAGE GUARD] USA {target_symbol} 유효한 양방향 호가 없음 "
+                            "→ 자동 신규매수 보류"
+                        )
+                        break
+
+                    midpoint = (float(bid) + float(ask)) / 2.0
+                    spread_pct = ((float(ask) - float(bid)) / midpoint) * 100.0
+                    try:
+                        max_spread_pct = max(
+                            0.0,
+                            float(LIVE_CONFIG.get("USA_AUTO_ENTRY_MAX_SPREAD_PCT", 0.10) or 0.10),
+                        )
+                    except (TypeError, ValueError):
+                        max_spread_pct = 0.10
+
+                    if spread_pct > max_spread_pct:
+                        log_to_file(
+                            f"🛑 [SLIPPAGE GUARD] USA {target_symbol} 신규매수 보류 "
+                            f"| bid={float(bid):.2f} ask={float(ask):.2f} "
+                            f"| spread={spread_pct:.4f}% > max={max_spread_pct:.4f}%"
+                        )
+                        break
+
+                    # 최소 2센트 스프레드일 때만 중간호가를 사용한다.
+                    # 매수 지정가는 매도 1호가보다 낮게 설정하고, 가격을 추격하지 않는다.
+                    order_price = float(ask)
+                    if (
+                        bool(LIVE_CONFIG.get("USA_ENTRY_MIDPOINT_LIMIT_ENABLED", True))
+                        and (float(ask) - float(bid)) >= 0.02
+                    ):
+                        midpoint_limit = int(midpoint * 100.0 + 1e-8) / 100.0
+                        midpoint_limit = min(midpoint_limit, float(ask) - 0.01)
+                        if float(bid) <= midpoint_limit < float(ask):
+                            order_price = midpoint_limit
+                            passive_limit = True
+                            passive_reference_ask = float(ask)
+                            passive_spread_pct = spread_pct
+                            log_to_file(
+                                f"🎯 [SLIPPAGE GUARD] USA {target_symbol} midpoint limit "
+                                f"| bid={float(bid):.2f} ask={float(ask):.2f} "
+                                f"| limit={order_price:.2f} "
+                                f"| saving_vs_ask={float(ask)-order_price:.2f}/share "
+                                f"| spread={spread_pct:.4f}%"
+                            )
+                    if not passive_limit:
+                        log_to_file(
+                            f"ℹ️ [SLIPPAGE GUARD] USA {target_symbol} narrow spread "
+                            f"| bid={float(bid):.2f} ask={float(ask):.2f} "
+                            f"| spread={spread_pct:.4f}% → Ask1 limit"
+                        )
             else:
                 _, ask = fetch_kor_bid_ask(target_symbol)
-            if ask and ask > 0:
-                order_price = float(ask)
+                if ask and ask > 0:
+                    order_price = float(ask)
         except Exception as e:
             log_to_file(f"⚠️ [BUY] {target_symbol} 호가 조회 실패, 현재가 기준 사용: {e}")
+            if mode == "USA" and not is_manual:
+                break
 
         try:
             buy_qty = int(get_buy_qty_with_retry(
@@ -5700,7 +5763,7 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
             f"(누적 {accumulated_bought_qty}주)",
         )
 
-        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode):
+        if execute_order(target_symbol, "BUY", buy_qty, order_price=order_price, is_manual=is_manual, mode=mode, passive_limit=passive_limit, passive_reference_ask=passive_reference_ask, passive_spread_pct=passive_spread_pct):
             order_result=LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
             filled_now=float(order_result.get("filled_qty",0) or 0)
             if filled_now<=0:
@@ -10430,7 +10493,49 @@ def verify_order_fill(ticker, side, mode, requested_qty, order_no="", pre_snapsh
     return {"status":"PENDING","filled_qty":0.0,"avg_fill_price":0.0,"order_no":order_no,"source":last.get("source","UNVERIFIED")}
 
 
-def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False):
+def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
+    """USA 자동 신규매수의 미체결/잔량 지정가를 취소한다."""
+    ticker = str(ticker or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    order_no = str(order_no or "").strip()
+    if mode != "USA" or not ticker or not order_no:
+        return False
+    try:
+        url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order-rvsecncl"
+        tr_id = "TTTT1004U"
+        exchange = "AMEX" if ticker in (USA_LEV, USA_INV) else "NASD"
+        data = {
+            "CANO": CONFIG.get("CANO"),
+            "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+            "OVRS_EXCG_CD": exchange,
+            "PDNO": ticker,
+            "ORGN_ODNO": order_no,
+            "RVSE_CNCL_DVSN_CD": "02",
+            "ORD_QTY": "0",
+            "OVRS_ORD_UNPR": "0",
+            "ORD_SVR_DVSN_CD": "0",
+        }
+        res = kis_request("POST", url, headers=build_headers(tr_id), json=data, timeout=10).json()
+        if str(res.get("rt_cd")) == "0":
+            log_to_file(
+                f"🧹 [SLIPPAGE GUARD] USA {ticker} 지정가 잔량 취소 접수 "
+                f"| ODNO={order_no}"
+            )
+            return True
+        log_to_file(
+            f"⚠️ [SLIPPAGE GUARD] USA {ticker} 지정가 취소 실패 "
+            f"| ODNO={order_no} | {res.get('msg1') or res.get('msg_cd') or 'unknown'}"
+        )
+        return False
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [SLIPPAGE GUARD] USA {ticker} 지정가 취소 예외 "
+            f"| ODNO={order_no} | {type(e).__name__}: {e}"
+        )
+        return False
+
+
+def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -10442,6 +10547,16 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         mode = LIVE_CONFIG.get("CURRENT_MODE", CURRENT_MODE)
 
     mode = str(mode or "").upper().strip()
+
+    # 중간호가 주문의 취소 상태가 불확실하면 중복 BUY 주문을 방지한다.
+    if mode == "USA" and side == "BUY":
+        _uncertain_entries = LIVE_CONFIG.get("_USA_PASSIVE_ENTRY_CANCEL_UNCERTAIN") or {}
+        if ticker in _uncertain_entries:
+            log_to_file(
+                f"🛑 [SLIPPAGE GUARD] {ticker} 이전 지정가 주문 취소 미확인 "
+                "→ 주문 상태를 확인할 때까지 BUY 차단"
+            )
+            return False
 
     # ★ USA 핵심 보호
     # SOXL/SOXS는 CURRENT_MODE가 일시적으로 잘못되어도
@@ -10773,12 +10888,112 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 if res.get("rt_cd") == "0":
                     order_no, order_orgno = _extract_order_number(res)
                     verify = verify_order_fill(ticker,side,mode,qty,order_no=order_no,pre_snapshot=pre_snapshot)
+
+                    # 중간호가 신규매수는 기존 체결확인 시간 내 미체결/부분체결이면
+                    # 잔량을 취소한다. 미체결 주문을 방치한 채 같은 종목을 재주문하지 않는다.
+                    _initial_verify = dict(verify or {})
+                    _initial_status = str(_initial_verify.get("status") or "PENDING").upper()
+                    if (
+                        bool(passive_limit)
+                        and mode == "USA"
+                        and side == "BUY"
+                        and not is_manual
+                        and _initial_status in ("PENDING", "PARTIAL")
+                    ):
+                        _cancel_ok = _cancel_passive_entry_order(
+                            ticker, mode, order_no, order_orgno
+                        )
+                        if _cancel_ok:
+                            # 취소 직전 경합으로 체결됐거나 일부 체결됐는지 다시 확인한다.
+                            _final_verify = verify_order_fill(
+                                ticker, side, mode, qty,
+                                order_no=order_no, pre_snapshot=pre_snapshot
+                            )
+                            _final_status = str(
+                                (_final_verify or {}).get("status") or "PENDING"
+                            ).upper()
+                            if _final_status in ("FILLED", "PARTIAL"):
+                                verify = _final_verify
+                            elif (
+                                _initial_status == "PARTIAL"
+                                and float(_initial_verify.get("filled_qty", 0) or 0) > 0
+                            ):
+                                # 잔량은 취소됐지만 이미 확인된 부분체결은 유지한다.
+                                verify = _initial_verify
+                            else:
+                                verify = {
+                                    "status": "CANCELLED",
+                                    "filled_qty": 0.0,
+                                    "avg_fill_price": 0.0,
+                                    "order_no": order_no,
+                                    "source": "PASSIVE_LIMIT_CANCELLED",
+                                }
+                        else:
+                            _uncertain = LIVE_CONFIG.setdefault(
+                                "_USA_PASSIVE_ENTRY_CANCEL_UNCERTAIN", {}
+                            )
+                            _uncertain[ticker] = {
+                                "order_no": order_no,
+                                "time": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+                                "price": float(order_price or 0),
+                            }
+                            LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                                "ticker": ticker, "side": side,
+                                "requested_qty": float(qty), "filled_qty": 0.0,
+                                "avg_fill_price": 0.0, "order_no": order_no,
+                                "order_orgno": order_orgno,
+                                "status": "PENDING_CANCEL_UNCERTAIN",
+                                "fully_filled": False,
+                                "verify_source": _initial_verify.get("source", ""),
+                                "order_price": float(order_price or 0),
+                                "passive_limit": True,
+                                "reference_ask": float(passive_reference_ask or 0),
+                                "spread_pct": float(passive_spread_pct or 0),
+                            }
+                            BALANCE_REFRESH_REQUESTED = True
+                            log_to_all(
+                                COL_SUMM,
+                                f"🛑 [SLIPPAGE GUARD] {ticker} 지정가 취소 여부 미확인 "
+                                f"| ODNO={order_no} → 자동 BUY를 차단했습니다. 주문 상태 확인 필요"
+                            )
+                            return False
+
                     filled_qty=float(verify.get("filled_qty",0) or 0)
                     avg_fill_price=float(verify.get("avg_fill_price",0) or 0)
                     status=str(verify.get("status") or "PENDING").upper()
                     fully_filled=(status=="FILLED" and filled_qty>=float(qty))
-                    LIVE_CONFIG["LAST_ORDER_RESULT"]={"ticker":ticker,"side":side,"requested_qty":float(qty),"filled_qty":filled_qty,"avg_fill_price":avg_fill_price,"order_no":order_no,"order_orgno":order_orgno,"status":status,"fully_filled":fully_filled,"verify_source":verify.get("source",""),"order_price":float(order_price or 0) if order_price else 0.0}
+                    LIVE_CONFIG["LAST_ORDER_RESULT"]={
+                        "ticker":ticker,"side":side,"requested_qty":float(qty),
+                        "filled_qty":filled_qty,"avg_fill_price":avg_fill_price,
+                        "order_no":order_no,"order_orgno":order_orgno,"status":status,
+                        "fully_filled":fully_filled,"verify_source":verify.get("source",""),
+                        "order_price":float(order_price or 0) if order_price else 0.0,
+                        "passive_limit":bool(passive_limit),
+                        "reference_ask":float(passive_reference_ask or 0),
+                        "spread_pct":float(passive_spread_pct or 0),
+                    }
                     BALANCE_REFRESH_REQUESTED=True
+
+                    if status == "CANCELLED":
+                        log_to_file(
+                            f"🟡 [SLIPPAGE GUARD] USA {ticker} 중간호가 미체결 "
+                            "→ 지정가 취소, 가격을 추격하지 않고 진입 보류"
+                        )
+                        return False
+
+                    if bool(passive_limit) and filled_qty > 0 and avg_fill_price > 0:
+                        _reference_ask = float(passive_reference_ask or 0)
+                        if _reference_ask > 0:
+                            _saved_per_share = max(0.0, _reference_ask - avg_fill_price)
+                            _saved_total = _saved_per_share * filled_qty
+                            log_to_file(
+                                f"💸 [SLIPPAGE IMPROVEMENT] USA {ticker} BUY "
+                                f"| reference_ask={_reference_ask:.2f} "
+                                f"| avg_fill={avg_fill_price:.2f} "
+                                f"| estimated_entry_saving_per_share={_saved_per_share:.4f} "
+                                f"| estimated_total_saving={_saved_total:.2f} "
+                                f"| spread={float(passive_spread_pct or 0):.4f}%"
+                            )
 
                     # 실제 체결이 확인된 경우에만 AI Trade Journal에 반영한다.
                     # 9.29.30: 매수/매도 체결 시 실제 매수 시각/평단을 추적한다.
