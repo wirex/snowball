@@ -10912,7 +10912,44 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                             _final_status = str(
                                 (_final_verify or {}).get("status") or "PENDING"
                             ).upper()
-                            if _final_status in ("FILLED", "PARTIAL"):
+                            _final_source = str(
+                                (_final_verify or {}).get("source") or "UNVERIFIED"
+                            )
+                            if (
+                                _final_status not in ("FILLED", "PARTIAL")
+                                and not _final_source.startswith("KIS_CCLD:")
+                            ):
+                                # 취소 API는 접수됐지만 체결 상태까지 확인되지 않으면,
+                                # 뒤늦은 체결을 배제할 수 없으므로 자동 BUY 잠금.
+                                _uncertain = LIVE_CONFIG.setdefault(
+                                    "_USA_PASSIVE_ENTRY_CANCEL_UNCERTAIN", {}
+                                )
+                                _uncertain[ticker] = {
+                                    "order_no": order_no,
+                                    "time": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+                                    "price": float(order_price or 0),
+                                }
+                                LIVE_CONFIG["LAST_ORDER_RESULT"] = {
+                                    "ticker": ticker, "side": side,
+                                    "requested_qty": float(qty), "filled_qty": 0.0,
+                                    "avg_fill_price": 0.0, "order_no": order_no,
+                                    "order_orgno": order_orgno,
+                                    "status": "PENDING_CANCEL_UNCERTAIN",
+                                    "fully_filled": False,
+                                    "verify_source": _final_source,
+                                    "order_price": float(order_price or 0),
+                                    "passive_limit": True,
+                                    "reference_ask": float(passive_reference_ask or 0),
+                                    "spread_pct": float(passive_spread_pct or 0),
+                                }
+                                BALANCE_REFRESH_REQUESTED = True
+                                log_to_all(
+                                    COL_SUMM,
+                                    f"🛑 [SLIPPAGE GUARD] {ticker} 취소 후 체결 재확인 실패 "
+                                    f"| ODNO={order_no} → 주문 상태 확인 전 자동 BUY 차단"
+                                )
+                                return False
+                            elif _final_status in ("FILLED", "PARTIAL"):
                                 verify = _final_verify
                             elif (
                                 _initial_status == "PARTIAL"
