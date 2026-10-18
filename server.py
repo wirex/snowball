@@ -19799,6 +19799,11 @@ def data_thread():
                 prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
 
             quant_result = master_quant_engine(df_lev)
+            usa_vertex_query_started_this_cycle = False
+            if mode == "USA":
+                usa_vertex_query_started_this_cycle = bool(
+                    _schedule_usa_vertex_recheck_on_threshold(quant_result)
+                )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
@@ -21031,6 +21036,13 @@ def data_thread():
                 execute_time_allowed = (
                     not open_quiet
                     and not is_market_opening_warmup_active(mode)
+                    and not (
+                        mode == "USA"
+                        and (
+                            usa_vertex_query_started_this_cycle
+                            or bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
+                        )
+                    )
                     and is_regular_auto_trade_session(mode, execution_side)
                     and (mode != "USA" or usa_regular_flip)
                     and "⏳" not in str(reason)
