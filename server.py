@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.12
-# 10.18.12: 개장 +5분 Vertex 결과는 +10분부터 사용; NEUTRAL은 10분마다 재질의하고 수동 /ai가 우선
+# Version: 10.18.13
+# 10.18.13: KOR/USA Vertex 고정 기준가 알고리즘 통일(±1.20% 재분석), 개장 가드타임 제거 및 방향 결과 즉시 적용
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -707,6 +707,7 @@ LIVE_CONFIG = {
     "USA_LATEST_VERTEX_AI_SOURCE": "",
     "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
+    "KOR_FIXED_TREND_REVERSAL_PCT": 1.20,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
@@ -962,45 +963,17 @@ def is_usa_regular_hours(now_ny=None) -> bool:
 
 
 def is_usa_open_warmup_active(now_ny=None) -> bool:
-    """USA 정규장 NY 09:30~09:39:59: 계산/방향 신호는 허용하고 실제 자동주문만 차단."""
-    try:
-        now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
-        if get_usa_session(now_ny) != "REGULAR":
-            return False
-        hm = now_ny.strftime("%H%M")
-        if not ("0930" <= hm < "0940"):
-            return False
-        if now_ny.weekday() >= 5 or now_ny.strftime("%Y-%m-%d") in USA_HOLIDAYS:
-            return False
-        return True
-    except Exception:
-        return False
+    """초기 가드타임 제거: 미국 개장 직후에도 방향 신호와 주문을 시간 가드로 막지 않는다."""
+    return False
 
 
 def is_kor_open_warmup_active(now_kst=None) -> bool:
-    """KOR 정규장 KST 09:00~09:09:59: 방향 신호는 허용하고 실제 자동주문만 차단."""
-    try:
-        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
-        if now_kst.weekday() >= 5 or now_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
-            return False
-        hm = now_kst.strftime("%H%M")
-        return "0900" <= hm < "0910"
-    except Exception:
-        return False
+    """초기 가드타임 제거: 국장 개장 직후에도 방향 신호와 주문을 시간 가드로 막지 않는다."""
+    return False
 
 
 def is_market_opening_warmup_active(mode=None) -> bool:
-    """현재/지정 시장의 개장 10분 무음·주문 차단 구간인지 반환."""
-    try:
-        resolved_mode = str(
-            mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
-        ).upper().strip()
-        if resolved_mode == "USA":
-            return is_usa_open_warmup_active()
-        if resolved_mode == "KOR":
-            return is_kor_open_warmup_active()
-    except Exception:
-        pass
+    """하위 호환용 함수. 현재는 어느 시장에서도 개장 워밍업을 차단하지 않는다."""
     return False
 
 
@@ -1948,7 +1921,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     if mode == "KOR":
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         hm = now_kst.strftime("%H%M")
-        return "0905" <= hm < "1520"
+        return "0900" <= hm < "1520"
 
     if mode == "USA":
         now_ny = datetime.now(ZoneInfo("America/New_York"))
@@ -1959,10 +1932,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         # 10.03.25: USA 자동매매는 미국 정규장(REGULAR)에서만 허용한다.
         # DAY/PREMARKET/AFTER/CLOSED에서는 자동 BUY/SELL 모두 차단한다.
         if session == "REGULAR":
-            # 10.13.03: NY 09:30~09:39:59는 워밍업 — 자동 BUY/SELL은 모두 금지.
-            # 내부 Quant 분석은 계속하고, NY 09:40부터 주문 가능 여부를 기존 게이트로 판단한다.
-            if now_ny.strftime("%H%M") < "0940":
-                return False
+            # 개장 초기 가드타임 제거: 정규장 거래시간 정책과 마감 제한은 아래에서 계속 적용한다.
 
             # 10.04.07: USA 자동매매는 지정 KST 시각 이전에는 OFF.
             # 미국 정규장 개장 후 분석/신호 계산은 계속하지만 자동 BUY/SELL은 시작시각 이후만 허용한다.
@@ -2927,6 +2897,13 @@ def reset_engine_session(mode: str, reason: str):
         LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
+        LIVE_CONFIG["_KOR_FIXED_TREND_STATE"] = {}
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_IN_FLIGHT"] = False
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = 0.0
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_LAST_BAR_KEY"] = ""
+        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_IN_FLIGHT"] = False
+        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = ""
+        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = 0.0
 
     # 장마감 상태는 시장별 세션마다 새로 시작
     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
@@ -4592,6 +4569,10 @@ def save_engine_state(preserve_last_direction=True):
                     dict(LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {})
                     if mode == "USA" else {}
                 ),
+                "KOR_FIXED_TREND_STATE": (
+                    dict(LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {})
+                    if mode == "KOR" else {}
+                ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
                     "_ENGINE_SESSION",
@@ -4762,6 +4743,28 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+
+        # Restore KOR's fixed-reference Vertex direction and threshold loop across process restarts.
+        if mode == "KOR":
+            _saved_kor_fixed_state = saved.get("KOR_FIXED_TREND_STATE")
+            _kor_fixed_state_ok = False
+            if isinstance(_saved_kor_fixed_state, dict):
+                try:
+                    _kor_fixed_reference = float(_saved_kor_fixed_state.get("reference_price"))
+                except (TypeError, ValueError):
+                    _kor_fixed_reference = 0.0
+                _kor_fixed_direction = str(_saved_kor_fixed_state.get("direction") or "").upper().strip()
+                _kor_fixed_initial_direction = str(_saved_kor_fixed_state.get("initial_direction") or "").upper().strip()
+                _kor_fixed_state_ok = (
+                    str(_saved_kor_fixed_state.get("algorithm") or "") == "KOR_VERTEX_RECHECK_LOOP_V1"
+                    and str(_saved_kor_fixed_state.get("session_date") or "") == today
+                    and _kor_fixed_direction in ("NEUTRAL", "BULLISH", "BEARISH")
+                    and _kor_fixed_initial_direction in ("NEUTRAL", "BULLISH", "BEARISH")
+                    and _kor_fixed_reference > 0
+                )
+            LIVE_CONFIG["_KOR_FIXED_TREND_STATE"] = (
+                dict(_saved_kor_fixed_state) if _kor_fixed_state_ok else {}
+            )
 
         # 10.18.9: restore USA's fixed reference price and one-flip latch across process restarts.
         if mode == "USA":
@@ -9282,8 +9285,237 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
 
 
 
+
+
+def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
+    """KOR trend state is selected by Vertex; price moves trigger a fresh Vertex query."""
+    engine_name = "USA_FIXED_TREND_1M"
+    algorithm_id = "USA_VERTEX_RECHECK_LOOP_V1"
+    state = LIVE_CONFIG.setdefault("_USA_FIXED_TREND_STATE", {})
+
+    try:
+        reversal_pct = max(
+            0.10,
+            min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
+        )
+    except (TypeError, ValueError):
+        reversal_pct = 1.20
+
+    session_date = str(_session_date("USA") or "").strip()
+    current_session = "REGULAR"
+    ai_session_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
+    ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "").upper().strip()
+    if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        ai_direction = "NEUTRAL"
+    try:
+        ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        ai_confidence = 0.0
+
+    def _safe_float(value):
+        try:
+            parsed_value = float(value)
+            return parsed_value if np.isfinite(parsed_value) else None
+        except (TypeError, ValueError):
+            return None
+
+    state_date = str(state.get("session_date") or "").strip()
+    state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
+    reference_price = _safe_float(state.get("reference_price"))
+    initial_direction = str(state.get("initial_direction") or "NEUTRAL").upper().strip()
+    valid_directions = ("NEUTRAL", "BULLISH", "BEARISH")
+    state_valid = (
+        state.get("algorithm") == algorithm_id
+        and state_date == session_date
+        and state_direction in valid_directions
+        and initial_direction in valid_directions
+        and reference_price is not None
+        and reference_price > 0
+    )
+    if not state_valid:
+        state.clear()
+        state_direction = "NEUTRAL"
+        reference_price = None
+        initial_direction = "NEUTRAL"
+
+    def _result(direction="NEUTRAL", trigger="WAIT_VERTEX", bar_key="", close_price=None):
+        result_direction = str(direction or "NEUTRAL").upper().strip()
+        color = (
+            "GREEN" if result_direction == "BULLISH"
+            else "RED" if result_direction == "BEARISH"
+            else "WAIT"
+        )
+        ref = _safe_float(state.get("reference_price"))
+        close = _safe_float(close_price)
+        if result_direction == "BULLISH" and ref is not None:
+            line = ref * (1.0 - reversal_pct / 100.0)
+        elif result_direction == "BEARISH" and ref is not None:
+            line = ref * (1.0 + reversal_pct / 100.0)
+        else:
+            line = None
+        direction_label = str(state.get("vertex_direction") or ai_direction or "NEUTRAL")
+        if close is not None:
+            reason = (
+                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
+                f"| direction={result_direction} | close={close:.4f}"
+            )
+        else:
+            reason = f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
+        reason += f" | reference={ref:.4f}" if ref is not None else " | reference=NA"
+        reason += f" | deviation_trigger=±{reversal_pct:.2f}% | next Vertex query on threshold"
+        return {
+            "MARKET_STATE": engine_name,
+            "TREND_DIRECTION": result_direction,
+            "ENGINE": engine_name,
+            "RESOLVED_ENGINE": engine_name,
+            "SIGNAL_ENGINE": engine_name,
+            "REASON": reason,
+            "POWER_COLOR_REGIME_COLOR": color,
+            "POWER_COLOR_REGIME_DIRECTION": result_direction,
+            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
+            "POWER_COLOR_REGIME_CHANGED": False,
+            "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or state.get("last_bar_key") or ""),
+            "POWER_COLOR_REGIME_CLOSE": close,
+            "POWER_COLOR_REGIME_EXTREME": close,
+            "POWER_COLOR_REGIME_REVERSAL_LINE": line,
+            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": ref,
+            "POWER_COLOR_REGIME_REFERENCE": ref,
+            "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
+            "POWER_COLOR_REGIME_CONFIRM_BARS": 1,
+            "POWER_COLOR_REGIME_REPLAYED": False,
+            "USA_FIXED_TREND_REFERENCE_PRICE": ref,
+            "USA_FIXED_TREND_REVERSAL_DONE": bool(state.get("reversal_count", 0)),
+            "USA_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
+            "USA_FIXED_TREND_VERTEX_DIRECTION": direction_label,
+            "USA_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
+            "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
+            "MAJOR_SWING_3M_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
+            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
+            "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
+            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
+            "MAJOR_SWING_ENTRY_FILTER_REASON": "USA_FIXED_TREND_NO_ENTRY_FILTER",
+            "USA_DEEP_REVERSAL": False,
+            "USA_DEEP_REVERSAL_SCORE": 0,
+        }
+
+    if not session_date:
+        return _result("NEUTRAL", "WAIT_SESSION_DATE")
+    if not state_valid:
+        if (
+            ai_session_date != session_date
+            or ai_direction not in valid_directions
+            or current_session not in ("PREMARKET", "REGULAR")
+        ):
+            wait_trigger = (
+                "WAIT_VERTEX_SESSION" if ai_session_date != session_date
+                else "WAIT_MARKET_SESSION" if current_session not in ("PREMARKET", "REGULAR")
+                else "WAIT_VERTEX_DIRECTION"
+            )
+            return _result("NEUTRAL", wait_trigger)
+
+    if df is None or len(df) < 2:
+        return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
+
+    try:
+        # Current last row may be forming. Do not use it to set or move reference.
+        work = df.iloc[:-1].copy()
+        if work.empty:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
+        if "minute_key" in work.columns:
+            raw_ts = work["minute_key"].astype(str).str.strip()
+            parsed = pd.to_datetime(raw_ts, format="%Y%m%d%H%M", errors="coerce")
+            parsed = parsed.where(parsed.notna(), pd.to_datetime(raw_ts, errors="coerce"))
+        elif "datetime" in work.columns:
+            parsed = pd.to_datetime(work["datetime"], errors="coerce")
+        elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
+            date_part = work["stck_bsop_date"].astype(str).str.replace(r"\D", "", regex=True).str[-8:]
+            time_part = work["stck_cntg_hour"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
+            parsed = pd.to_datetime(date_part + time_part, format="%Y%m%d%H%M", errors="coerce")
+        elif isinstance(work.index, pd.DatetimeIndex):
+            parsed = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
+        else:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_TIMESTAMP")
+
+        close_col = next((col for col in ("stck_prpr", "close") if col in work.columns), None)
+        if close_col is None:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_CLOSE_COLUMN")
+        bars = pd.DataFrame(index=work.index)
+        bars["close"] = pd.to_numeric(work[close_col], errors="coerce").to_numpy()
+        bars["_ts"] = np.asarray(parsed)
+        bars = bars.dropna(subset=["_ts", "close"])
+        bars = bars[bars["close"] > 0]
+        if bars.empty:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_VALID_BARS")
+        bars = bars.set_index("_ts").sort_index()
+        bars = bars[~bars.index.duplicated(keep="last")]
+        bars = bars[bars.index.strftime("%Y-%m-%d") == session_date].copy()
+        bars = bars[bars.index.strftime("%H%M") >= "0900"].copy()
+        bars = bars[bars.index.strftime("%H%M") < "1520"].copy()
+        if bars.empty:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_BARS")
+        bars["_key"] = bars.index.strftime("%Y%m%d%H%M")
+        latest_key = str(bars["_key"].iloc[-1])
+        latest_close = float(bars["close"].iloc[-1])
+        latest_ts = bars.index[-1]
+
+        if not state_valid:
+            ref_price = latest_close
+            if ref_price is None or ref_price <= 0:
+                ref_price = latest_close
+            direction = ai_direction
+            line = (
+                ref_price * (1.0 - reversal_pct / 100.0) if direction == "BULLISH"
+                else ref_price * (1.0 + reversal_pct / 100.0) if direction == "BEARISH"
+                else None
+            )
+            state.update({
+                "initialized": True,
+                "algorithm": algorithm_id,
+                "session_date": session_date,
+                "direction": direction,
+                "initial_direction": direction,
+                "vertex_direction": direction,
+                "vertex_confidence": ai_confidence,
+                "reference_price": ref_price,
+                "reversal_line": line,
+                "reversal_pct": reversal_pct,
+                "reversal_count": 0,
+                "query_count": 1,
+                "last_bar_key": latest_key,
+                "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
+                "last_close": latest_close,
+                "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time()),
+                "last_trigger": "VERTEX_INITIAL_DIRECTION" if direction != "NEUTRAL" else "VERTEX_INITIAL_NEUTRAL",
+            })
+            log_to_file(
+                f"🧭 [USA_FIXED_TREND INIT] session={session_date} Vertex={direction} "
+                f"reference={ref_price:.4f} trigger=±{reversal_pct:.2f}% bar={latest_key}"
+            )
+            try:
+                save_engine_state()
+            except Exception as save_error:
+                log_to_file(f"⚠️ [USA_FIXED_TREND STATE SAVE] {type(save_error).__name__}: {save_error}")
+        else:
+            if latest_key > str(state.get("last_bar_key") or ""):
+                state["last_bar_key"] = latest_key
+                state["last_bar_ts"] = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
+                state["last_close"] = latest_close
+
+        return _result(
+            str(state.get("direction") or "NEUTRAL"),
+            str(state.get("last_trigger") or "VERTEX_STATE_CONTINUE"),
+            latest_key,
+            latest_close,
+        )
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: {type(e).__name__}: {e}"
+        )
+        return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """KOR은 MAJOR_SWING_3M, USA는 Vertex 기준가 고정 추세 엔진을 사용한다."""
+    """KOR/USA 모두 Vertex 방향 + 기준가 대비 임계치 재분석 방식의 고정 추세 엔진을 사용한다."""
     mode = str(
         LIVE_CONFIG.get("CURRENT_MODE", "KOR")
         or CURRENT_MODE
@@ -9293,7 +9525,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
         mode = "KOR"
     if mode == "USA":
         return _calculate_vertex_fixed_trend_1m_usa(df)
-    return _calculate_major_swing_3m_signal(df, mode)
+    return _calculate_vertex_fixed_trend_1m_kor(df)
 
 
 # ==============================================================================
@@ -14041,7 +14273,7 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
         now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
         today = now_kst.strftime("%Y-%m-%d")
         hm = now_kst.strftime("%H%M")
-        if not kor_trade_day or not ("0910" <= hm < "1520"):
+        if not kor_trade_day or not ("0900" <= hm < "1520"):
             return False
         if bool(LIVE_CONFIG.get("_KOR_VERTEX_NEUTRAL_RETRY_IN_FLIGHT", False)):
             return True
@@ -14054,6 +14286,17 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
             LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = 0.0
             LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = today
             direction = "NEUTRAL"
+        kor_fixed_state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {}
+        if (
+            isinstance(kor_fixed_state, dict)
+            and kor_fixed_state.get("algorithm") == "KOR_VERTEX_RECHECK_LOOP_V1"
+            and str(kor_fixed_state.get("session_date") or "") == today
+            and str(kor_fixed_state.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH")
+            and float(kor_fixed_state.get("reference_price") or 0.0) > 0
+        ):
+            LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = today
+            LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = 0.0
+            return False
         if direction in ("BULLISH", "BEARISH"):
             LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = today
             LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = 0.0
