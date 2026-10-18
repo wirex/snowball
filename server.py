@@ -17401,37 +17401,40 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
 
 
 def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trigger_bar_key=""):
-    """Run Vertex away from the trading loop so market-data/order processing is not blocked."""
+    """Run Vertex outside the trading loop and serialize its result/state update."""
     if str(_session_date("USA") or "").strip() != str(session_date or "").strip():
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
         log_to_file("⏭️ [USA VERTEX LOOP] dropped query because session date changed")
         return
-    previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-    previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
-    previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
-    previous_trigger_price = LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE")
-    previous_trigger_bar = str(LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_BAR_KEY") or "")
-    LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
-    LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = str(reason or "VERTEX_RECHECK")
-    LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = trigger_price
-    LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = str(trigger_bar_key or "")
-    LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-    try:
-        ok = run_manual_ai_brain("USA")
-        if not ok:
-            log_to_file(
-                f"⚠️ [USA VERTEX LOOP] Vertex query failed | reason={reason} "
-                f"| cooldown=60s; last reference retained"
-            )
-    except Exception as e:
-        log_to_file(f"⚠️ [USA VERTEX LOOP] query exception: {type(e).__name__}: {e}")
-    finally:
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
-        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
-        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
-        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = previous_trigger_price
-        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = previous_trigger_bar
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+    # The same re-entrant lock is used inside run_vertex_ai_brain, preventing a manual /ai
+    # from being mistaken for a managed query while its context flags are set.
+    with VERTEX_ANALYSIS_LOCK:
+        previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+        previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
+        previous_trigger_price = LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE")
+        previous_trigger_bar = str(LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_BAR_KEY") or "")
+        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
+        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = str(reason or "VERTEX_RECHECK")
+        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = trigger_price
+        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = str(trigger_bar_key or "")
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            ok = run_manual_ai_brain("USA")
+            if not ok:
+                log_to_file(
+                    f"⚠️ [USA VERTEX LOOP] Vertex query failed | reason={reason} "
+                    f"| cooldown=60s; last reference retained"
+                )
+        except Exception as e:
+            log_to_file(f"⚠️ [USA VERTEX LOOP] query exception: {type(e).__name__}: {e}")
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
+            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
+            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
+            LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = previous_trigger_price
+            LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = previous_trigger_bar
+            LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
 
 
 def _schedule_usa_vertex_recheck_on_threshold(quant_result):
