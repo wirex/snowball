@@ -3,7 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 10.18.9
 # 10.18.9: USA는 Vertex 최초 방향 + 고정 기준가 대비 1.20% 반대 움직임에 세션당 1회만 전환
-# KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.7
+# KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -9117,6 +9117,7 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         and reversal_line > 0
     )
     if not state_valid:
+        state.clear()
         state_direction = "NEUTRAL"
         reference_price = None
         reversal_line = None
@@ -19746,8 +19747,7 @@ def data_thread():
                     )
                 _green_track_last_keys[mode] = _green_track_bar_key
 
-            # 10.18.4: USA RED flips immediately when the completed close breaks the saved GREEN pivot low.
-            # Existing order/risk gates remain in place; legacy Deep Reversal does not override color direction.
+            # 10.18.9: USA fixed threshold can flip the Vertex-seeded direction once; existing order/risk gates remain in place.
             if mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
@@ -19769,8 +19769,7 @@ def data_thread():
                         f"| trigger={quant_result.get('POWER_COLOR_REGIME_TRIGGER') or '-'}"
                     )
 
-            # 10.18.3: 독립 색상 엔진이 USA 방향을 결정하므로 기존 Deep Reversal은 방향을 덮어쓰지 않는다.
-            # KOR의 기존 보조 전환 로직은 유지한다.
+            # 10.18.9: USA fixed-trend engine owns direction; legacy Deep Reversal must not override it. KOR logic is unchanged.
             if mode == "USA" and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M":
                 deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
@@ -20657,7 +20656,7 @@ def data_thread():
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
                         f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}\n"
-                        f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'GREEN_POINT_BREAK_1M')}: {new_signal}\n"
+                        f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
                         f"{session_first_text}\n"
