@@ -1,0 +1,22 @@
+[2026-10-19 08:41:16] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-19 08:41:17] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261015 F 일봉종가=861.30
+[2026-10-19 08:41:17] 🌙 [K200F_CM_LAST] code=A01612 야간마감=894.95 기준가=861.30 대비=+33.65pt (+3.91%) 체결시각=300000 조회일=2026-10-15
+[2026-10-19 08:41:17] 📡 [PREMARKET KOR] 08:41 데이터 수집 (7회 / 60분 관찰)
+[2026-10-19 08:42:39] 🕘 [KOR 장전] now=08:42:39 | 09:00부터 MAJOR_SWING_3M 분석
+[2026-10-19 08:42:49] ℹ️ [MODE] 유지: KOR (MarketType=KOR)
+[2026-10-19 08:46:30] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-19 08:46:31] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261015 F 일봉종가=861.30
+[2026-10-19 08:46:31] 🌙 [K200F_CM_LAST] code=A01612 야간마감=894.95 기준가=861.30 대비=+33.65pt (+3.91%) 체결시각=300000 조회일=2026-10-15
+[2026-10-19 08:46:31] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '844.95', 'futs_prdy_vrss': '-36.10', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '881.05', 'futs_prdy_ctrt': '-4.10', 'acml_vol': '1708', 'acml_tr_pbmn': '359783175', 'hts_otst_stpl_qty': '149577', 'otst_stpl_qty_icdc': '1162', 'futs_oprc': '840.00', 'futs_hgpr': '845.35', 'futs_lwpr': '840.00', 'futs_mxpr': '951.50', 'futs_llam': '810.60', 'basis': '3.49', 'futs_sdpr': '881.05', 'hts_thpr': '881.65', 'dprt': '-4.16', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '53', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '-33.21'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5668.05', 'prdy_vrss_sign': '3', 'bstp_nmix_prdy_vrss': '0.00', 'bstp_nmix_prdy_ctrt': '0.00'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '878.16', 'prdy_vrss_sign': '3', 'bstp_nmix_prdy_vrss': '0.00', 'bstp_nmix_prdy_ctrt': '0.00'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-19 08:46:31] 📡 [K200F] A01612 div=F 주간 현재=844.95 전일종가=861.30 대비=-36.10pt (-4.10%)
+[2026-10-19 08:46:31] 📡 [PREMARKET KOR] 08:46 데이터 수집 (8회 / 60분 관찰)
+[2026-10-19 08:47:43] 🕘 [KOR 장전] now=08:47:43 | 09:00부터 MAJOR_SWING_3M 분석
+[2026-10-19 08:47:53] ℹ️ [MODE] 유지: KOR (MarketType=KOR)
+[2026-10-19 08:51:45] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-19 08:51:45] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261015 F 일봉종가=861.30
+[2026-10-19 08:51:45] 🌙 [K200F_CM_LAST] code=A01612 야간마감=894.95 기준가=861.30 대비=+33.65pt (+3.91%) 체결시각=300000 조회일=2026-10-15
+[2026-10-19 08:51:46] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '852.00', 'futs_prdy_vrss': '-29.05', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '881.05', 'futs_prdy_ctrt': '-3.30', 'acml_vol': '4011', 'acml_tr_pbmn': '848497525', 'hts_otst_stpl_qty': '150158', 'otst_stpl_qty_icdc': '1743', 'futs_oprc': '840.00', 'futs_hgpr': '852.00', 'futs_lwpr': '840.00', 'futs_mxpr': '951.50', 'futs_llam': '810.60', 'basis': '3.49', 'futs_sdpr': '881.05', 'hts_thpr': '881.65', 'dprt': '-3.36', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '53', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '42.67'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5668.05', 'prdy_vrss_sign': '3', 'bstp_nmix_prdy_vrss': '0.00', 'bstp_nmix_prdy_ctrt': '0.00'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '878.16', 'prdy_vrss_sign': '3', 'bstp_nmix_prdy_vrss': '0.00', 'bstp_nmix_prdy_ctrt': '0.00'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-19 08:51:46] 📡 [K200F] A01612 div=F 주간 현재=852.00 전일종가=861.30 대비=-29.05pt (-3.30%)
+[2026-10-19 08:51:46] 📡 [PREMARKET KOR] 08:51 데이터 수집 (9회 / 60분 관찰)
+[2026-10-19 08:52:47] 🕘 [KOR 장전] now=08:52:47 | 09:00부터 MAJOR_SWING_3M 분석
+[2026-10-19 08:52:57] ℹ️ [MODE] 유지: KOR (MarketType=KOR)
