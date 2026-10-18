@@ -2916,6 +2916,9 @@ def reset_engine_session(mode: str, reason: str):
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = {}
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = 0.0
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = ""
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
@@ -4772,10 +4775,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
                 _fixed_direction = str(_saved_fixed_state.get("direction") or "").upper().strip()
                 _fixed_initial_direction = str(_saved_fixed_state.get("initial_direction") or "").upper().strip()
                 _fixed_state_ok = (
-                    str(_saved_fixed_state.get("algorithm") or "") == "USA_VERTEX_FIXED_TREND_V1"
+                    str(_saved_fixed_state.get("algorithm") or "") == "USA_VERTEX_RECHECK_LOOP_V1"
                     and str(_saved_fixed_state.get("session_date") or "") == today
-                    and _fixed_direction in ("BULLISH", "BEARISH")
-                    and _fixed_initial_direction in ("BULLISH", "BEARISH")
+                    and _fixed_direction in ("NEUTRAL", "BULLISH", "BEARISH")
+                    and _fixed_initial_direction in ("NEUTRAL", "BULLISH", "BEARISH")
                     and _fixed_reference > 0
                 )
             LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = (
@@ -13970,45 +13973,40 @@ def format_premarket_history(market):
     return "\n".join(lines)
 
 
-def _claim_usa_preopen_vertex_once(session_date):
-    """NY 거래일 기준 USA 정규장 전 Vertex 호출을 하루 1회만 허용한다."""
+def _claim_vertex_session_once(market, session_date):
+    """Persist a once-per-session marker so scheduled opening Vertex calls survive restarts."""
+    market = str(market or "").upper().strip()
     session_date = str(session_date or "").strip()
-    if not session_date:
+    if market not in ("KOR", "USA") or not session_date:
         return False
-
-    state_path = f"{STATE_PATH}.usa_preopen_vertex.json"
+    marker = f"_{market}_OPEN_VERTEX_ATTEMPT_DATE"
+    state_path = f"{STATE_PATH}.{market.lower()}_open_vertex.json"
     with STATE_SAVE_LOCK:
-        # 같은 프로세스 내 재진입/반복 호출 차단
-        if str(LIVE_CONFIG.get("_USA_PREOPEN_VERTEX_ATTEMPT_DATE") or "") == session_date:
+        if str(LIVE_CONFIG.get(marker) or "") == session_date:
             return False
-
         try:
-            state = {}
+            saved = {}
             if os.path.exists(state_path):
                 with open(state_path, "r", encoding="utf-8") as f:
                     loaded = json.load(f)
                     if isinstance(loaded, dict):
-                        state = loaded
-            if str(state.get("attempt_date") or "") == session_date:
-                LIVE_CONFIG["_USA_PREOPEN_VERTEX_ATTEMPT_DATE"] = session_date
+                        saved = loaded
+            if str(saved.get("attempt_date") or "") == session_date:
+                LIVE_CONFIG[marker] = session_date
                 return False
-
-            # API 호출보다 먼저 기록해 서버 재시작/스케줄 재진입 시 중복 호출을 막는다.
-            state["attempt_date"] = session_date
-            state["attempt_ts"] = time.time()
+            saved["attempt_date"] = session_date
+            saved["attempt_ts"] = time.time()
             tmp_path = state_path + ".tmp"
             os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
             with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(state, f, ensure_ascii=False, indent=2)
+                json.dump(saved, f, ensure_ascii=False, indent=2)
             os.replace(tmp_path, state_path)
         except Exception as e:
-            # 파일 기록 실패 시에도 현재 프로세스에서는 중복 호출하지 않는다.
             log_to_file(
-                f"⚠️ [USA PREOPEN VERTEX] 1회 호출 마커 저장 실패: "
+                f"⚠️ [{market} OPEN VERTEX] once marker save failed: "
                 f"{type(e).__name__}: {e}"
             )
-
-        LIVE_CONFIG["_USA_PREOPEN_VERTEX_ATTEMPT_DATE"] = session_date
+        LIVE_CONFIG[marker] = session_date
         return True
 
 
