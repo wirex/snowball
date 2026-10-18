@@ -14095,16 +14095,38 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    if (not AI_MANUAL_ONLY) and kor_trade_day and "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_kst.strftime("%Y-%m-%d")
+    # KOR Vertex initial query: five minutes after the regular open (09:05 KST).
+    kor_open_session_date = now_kst.strftime("%Y-%m-%d")
+    if (
+        kor_trade_day
+        and "0905" <= kst_time < "0910"
+        and _claim_vertex_session_once("KOR", kor_open_session_date)
+    ):
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = kor_open_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        send_telegram_message("📡 [KOR 장전 최종] /ai와 동일한 실시간 AI 분석을 실행합니다.")
-        ai_ok = run_manual_ai_brain("KOR")
+        LIVE_CONFIG["_KOR_OPEN_VERTEX_MANAGED_CALL"] = True
+        log_to_file(
+            f"🧠 [KOR OPEN VERTEX] opening +5m query | "
+            f"KST={now_kst.strftime('%H:%M:%S')} | date={kor_open_session_date}"
+        )
+        old_ai_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            ai_ok = run_manual_ai_brain("KOR")
+        except Exception as e:
+            ai_ok = False
+            log_to_file(f"⚠️ [KOR OPEN VERTEX] {type(e).__name__}: {e}")
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = old_ai_allowed
+            LIVE_CONFIG["_KOR_OPEN_VERTEX_MANAGED_CALL"] = False
+
         if ai_ok:
             LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = str(
-                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or ""
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "NEUTRAL"
             ).upper().strip()
+            if LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = "NEUTRAL"
             LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = float(
                 LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
             )
@@ -14114,16 +14136,15 @@ def check_pre_market_time():
             LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = float(
                 LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time()
             )
-            LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = now_kst.strftime("%Y-%m-%d")
+            LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = kor_open_session_date
             log_to_file(
-                f"🧠 [KOR AI SESSION] 장전 AI 저장 | "
-                f"direction={LIVE_CONFIG['KOR_PREMARKET_AI_DIRECTION']} | "
-                f"confidence={LIVE_CONFIG['KOR_PREMARKET_AI_CONFIDENCE']:.3f} | "
-                f"date={LIVE_CONFIG['KOR_PREMARKET_AI_SESSION_DATE']}"
+                f"🧠 [KOR OPEN VERTEX] result={LIVE_CONFIG['KOR_PREMARKET_AI_DIRECTION']} "
+                f"| confidence={LIVE_CONFIG['KOR_PREMARKET_AI_CONFIDENCE']:.3f} "
+                f"| date={kor_open_session_date}"
             )
             save_engine_state()
         else:
-            log_to_file("⚠️ [KOR AI SESSION] 장전 AI 결과 저장 실패 → 이번 거래일은 Quant 단독 사용")
+            log_to_file("⚠️ [KOR OPEN VERTEX] opening query failed; no AI gate refresh this session")
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
