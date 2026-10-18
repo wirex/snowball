@@ -9060,6 +9060,9 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
             f"{float(close_price):.4f}" if close_price is not None else "NA"
         )
         green_point = state.get("green_point_price")
+        if green_point is None and str(trigger or "") == "COLOR_GREEN_POINT_BREAK_TO_RED":
+            # 전환 로그에는 방금 이탈한 GREEN pivot의 가격을 남긴다.
+            green_point = state.get("last_reference")
         try:
             green_point_text = f"{float(green_point):.4f}" if green_point is not None else "NA"
         except (TypeError, ValueError):
