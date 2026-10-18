@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.4
+# Version: 10.18.5
+# 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
 # 10.18.3: USA 독립 1분 Power Color Regime — 활성 극값 대비 1.20% 역행 + 완료봉 2회 확인으로 RED/GREEN 전환
 # 10.18.2: 15분 색상 구간 실험을 완료봉 기준 1분 Power Color Regime으로 대체
@@ -114,7 +115,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.4"
+VERSION = "10.18.5"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7274,6 +7275,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
     - 상승 후보: 최근 골짜기가 시장별 기준 이상 HL이고, 두 골짜기 사이의 중간 고점을 완료봉 종가로 돌파.
     - 하락 후보: 완료봉 종가가 확인된 골짜기 지지선 아래에서 마감.
     - 시장별 차이는 골짜기 최소 변화폭과 반대 방향 확인봉 수로만 관리한다.
+    - KOR은 BULLISH 전환 시점의 기준 저점(GREEN_POINT)을 저장한다.
+    - KOR BULLISH 중 완료 1분봉 종가가 GREEN_POINT 아래로 내려가면 즉시 BEARISH로 전환한다.
     - USA PREMARKET/DAY와 정규장 확인 게이트는 기존 규칙을 유지한다.
     - forming bar는 사용하지 않는다.
     """
@@ -7407,6 +7410,21 @@ def _update_major_swing_direction_from_completed_1m_structure(
             extreme_low = float(state.get("swing_extreme_low") or work.iloc[0]["low"])
         except (TypeError, ValueError):
             extreme_low = float(work.iloc[0]["low"])
+
+    _green_point_mode = str(
+        market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR"
+    ).upper().strip()
+    green_point_price = None
+    if _green_point_mode == "KOR" and not replay:
+        try:
+            _saved_green_point = state.get("swing_green_point_price")
+            green_point_price = (
+                float(_saved_green_point)
+                if _saved_green_point is not None and float(_saved_green_point) > 0
+                else None
+            )
+        except (TypeError, ValueError):
+            green_point_price = None
 
     for ts, row in rows.iterrows():
         current_i = int(work.index.get_loc(ts))
@@ -7938,7 +7956,26 @@ def _update_major_swing_direction_from_completed_1m_structure(
         candidate_trigger = ""
         # 10.16.04: 양 시장은 동일한 골짜기 구조 BREAK만 방향 전환 후보로 사용한다.
         # 임계값은 위의 market-specific valley threshold, 확인봉 수는 아래 세션 규칙을 따른다.
-        if structural_pivot_direction and structural_pivot_direction != direction:
+        _kor_green_point_break = bool(
+            _current_mode == "KOR"
+            and direction == "BULLISH"
+            and green_point_price is not None
+            and bar_close < float(green_point_price)
+        )
+        _kor_green_point_break_price = (
+            float(green_point_price) if _kor_green_point_break else None
+        )
+        if _kor_green_point_break:
+            # GREEN 기준점을 완료 1분봉 종가로 하향 이탈하면 구조/확인 대기 없이 바로 하락 전환.
+            candidate_direction = "BEARISH"
+            candidate_trigger = "STRUCTURE_BEARISH_GREEN_POINT_BREAK"
+            structural_pivot_note = (
+                f"{valley_details} | [KOR GREEN POINT BREAK] "
+                f"완료봉 종가={bar_close:.4f} < GREEN_POINT={green_point_price:.4f} "
+                f"=> 즉시 BEARISH 전환"
+            )
+            state["swing_latest_pivot_note"] = structural_pivot_note
+        elif structural_pivot_direction and structural_pivot_direction != direction:
             candidate_direction = structural_pivot_direction
             candidate_trigger = structural_pivot_trigger
         else:
@@ -7978,6 +8015,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
             and _usa_fast_bullish
             else _day_confirm_bars
         )
+        if _kor_green_point_break:
+            _candidate_confirm_bars = 1
 
         _pending_direction = str(state.get("swing_pending_reversal_direction") or "")
         try:
@@ -8014,6 +8053,24 @@ def _update_major_swing_direction_from_completed_1m_structure(
             state["swing_pending_reversal_trigger"] = _pending_trigger
 
             if _pending_count >= _candidate_confirm_bars:
+                # GREEN 전환 시 하락 구간의 기준 저점을 고정한다.
+                # 이후 더 높은 저점이 생겨도 이 GREEN_POINT는 새 방향 전환 전까지 유지한다.
+                if _current_mode == "KOR":
+                    if candidate_direction == "BULLISH":
+                        _green_candidates = [float(extreme_low), float(bar_low)]
+                        if latest_valley is not None and float(latest_valley[3]) > 0:
+                            _green_candidates.append(float(latest_valley[3]))
+                        green_point_price = min(
+                            price for price in _green_candidates if price > 0
+                        )
+                        state["swing_last_green_point_break_price"] = None
+                        state["swing_last_green_point_break_key"] = ""
+                    elif candidate_direction == "BEARISH":
+                        if _kor_green_point_break and _kor_green_point_break_price is not None:
+                            state["swing_last_green_point_break_price"] = _kor_green_point_break_price
+                            state["swing_last_green_point_break_key"] = ts.strftime("%Y-%m-%d %H:%M:%S")
+                        green_point_price = None
+
                 direction = candidate_direction
                 switched = True
                 state["swing_anchor_high"] = bar_high
@@ -8065,6 +8122,11 @@ def _update_major_swing_direction_from_completed_1m_structure(
     state["swing_direction"] = direction
     state["swing_extreme_high"] = float(extreme_high)
     state["swing_extreme_low"] = float(extreme_low)
+    if _green_point_mode == "KOR":
+        state["swing_green_point_price"] = (
+            float(green_point_price) if green_point_price is not None else None
+        )
+        state["swing_green_point_algorithm"] = "KOR_GREEN_POINT_BREAK_V1"
     state["swing_last_processed_key"] = processed_key
     state["swing_last_bearish_pivot_key"] = last_bearish_pivot_key
     if event_key:
@@ -8090,6 +8152,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
             "STRUCTURE_BULLISH_FAST_HL_REBOUND",
             "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
             "STRUCTURE_BULLISH_LAST_LH_BREAK",
+            "STRUCTURE_BEARISH_GREEN_POINT_BREAK",
         }
         trigger = (
             _last_switch_trigger
@@ -8127,6 +8190,9 @@ def _update_major_swing_direction_from_completed_1m_structure(
         "processed_key": processed_key,
         "extreme_high": float(extreme_high),
         "extreme_low": float(extreme_low),
+        "green_point_price": (
+            float(green_point_price) if green_point_price is not None else None
+        ),
         "switch_reference_low": switch_reference_low,
         "switch_rebound_pct": switch_rebound_pct,
     }
@@ -8277,6 +8343,10 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "swing_last_switch_key": None,
         "swing_extreme_high": None,
         "swing_extreme_low": None,
+        "swing_green_point_price": None,
+        "swing_green_point_algorithm": None,
+        "swing_last_green_point_break_price": None,
+        "swing_last_green_point_break_key": "",
         "swing_anchor_high": None,
         "swing_anchor_low": None,
         "swing_last_bearish_pivot_key": "",
@@ -8292,18 +8362,33 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     # 이전 버전은 state["bars"]에 3분봉을 저장했다.
     # 시간 단위가 섞이지 않도록 최초 1회만 구조 상태를 초기화한다.
     _expected_structure_algorithm = (
-        "USA_LINE_BUFFER_V2" if mode == "USA" else "KOR_LINE_BUFFER_V2"
+        "USA_LINE_BUFFER_V2" if mode == "USA" else "KOR_GREEN_POINT_BREAK_V1"
     )
     _existing_structure_algorithm = str(state.get("structure_algorithm") or "")
     if state.get("structure_timeframe") != "1m":
         state.clear()
         state.update(dict(default_state))
     elif _existing_structure_algorithm != _expected_structure_algorithm:
-        if mode == "KOR" and _existing_structure_algorithm == "KOR_LEGACY_FAST_SWING_V1":
-            # KOR 엔진을 바꾸더라도 직전 확정 방향과 마지막 처리봉 키는 승계한다.
-            # 초기화하면 현재 구조 방향이 하드게이트에 막힌 채 다음 전환까지 고착될 수 있다.
+        if mode == "KOR" and _existing_structure_algorithm in (
+            "KOR_LEGACY_FAST_SWING_V1",
+            "KOR_LINE_BUFFER_V2",
+        ):
+            # 1분봉 이력은 보존하고 방향 추적기만 1회 재생해 과거 GREEN_POINT를 복원한다.
+            # 기존 FINAL 방향을 즉시 초기화하지 않고, 구조 엔진의 재생 결과로 동기화한다.
             state["structure_algorithm"] = _expected_structure_algorithm
-            state.setdefault("swing_last_bearish_pivot_key", "")
+            state["swing_initialized"] = False
+            state["swing_last_processed_key"] = None
+            state["swing_direction"] = "NEUTRAL"
+            state["swing_last_switch_key"] = None
+            state["swing_extreme_high"] = None
+            state["swing_extreme_low"] = None
+            state["swing_green_point_price"] = None
+            state["swing_pending_reversal_direction"] = ""
+            state["swing_pending_reversal_count"] = 0
+            state["swing_pending_reversal_key"] = ""
+            state["swing_pending_reversal_trigger"] = ""
+            state["swing_last_green_point_break_price"] = None
+            state["swing_last_green_point_break_key"] = ""
         else:
             state.clear()
             state.update(dict(default_state))
