@@ -14292,6 +14292,9 @@ def check_pre_market_time():
             name="USAInitialVertexQuery",
         ).start()
 
+    # Neutral/missing KOR Vertex results retry 10 minutes after first use at 09:10 KST.
+    _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst)
+
 
 def check_market_time():
     """장 시간 검사 및 장마감 임박 시 강제 청산."""
@@ -17631,8 +17634,54 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
             )
             return True
 
-        # KOR 수동 /ai도 Vertex AI로 분석한다.
-        return run_vertex_kor_ai_brain(chat_id=chat_id)
+        # KOR /ai replaces the pending result or resets the next 10-minute neutral retry.
+        kor_ok = run_vertex_kor_ai_brain(chat_id=chat_id)
+        if not kor_ok:
+            return False
+        kor_direction = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "NEUTRAL").upper().strip()
+        if kor_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            kor_direction = "NEUTRAL"
+        kor_confidence = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0)
+        kor_reason = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or "").strip()
+        kor_ts = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time())
+        kor_date = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+
+        # The scheduled 09:05 query is staged by its caller and becomes active at 09:10.
+        if bool(LIVE_CONFIG.get("_KOR_OPEN_VERTEX_MANAGED_CALL", False)):
+            return True
+
+        # A manual /ai during opening warmup replaces the result saved by the scheduled query.
+        pending_kor = LIVE_CONFIG.get("_KOR_PENDING_OPEN_VERTEX") or {}
+        if (
+            "0900" <= datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M") < "0910"
+            and str(pending_kor.get("session_date") or "") == kor_date
+        ):
+            LIVE_CONFIG["_KOR_PENDING_OPEN_VERTEX"] = {
+                "session_date": kor_date, "direction": kor_direction,
+                "confidence": kor_confidence, "reason": kor_reason, "ts": kor_ts,
+            }
+            log_to_file(
+                f"🧠 [KOR MANUAL /ai] opening pending answer replaced | direction={kor_direction}"
+            )
+            return True
+
+        LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = kor_direction
+        LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = kor_confidence
+        LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = kor_reason
+        LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = kor_ts
+        LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = kor_date
+        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = kor_date
+        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = time.time() + 600.0 if kor_direction == "NEUTRAL" else 0.0
+        LIVE_CONFIG["_KOR_LAST_MANUAL_AI_TS"] = time.time()
+        try:
+            save_engine_state()
+        except Exception:
+            pass
+        log_to_file(
+            f"🧠 [KOR /ai SYNC] direction={kor_direction} confidence={kor_confidence:.3f} "
+            f"| next neutral query={'10 minutes' if kor_direction == 'NEUTRAL' else 'disabled'}"
+        )
+        return True
 
     except Exception as e:
         log_to_file(
