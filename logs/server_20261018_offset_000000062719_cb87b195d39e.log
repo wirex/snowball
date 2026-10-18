@@ -1,0 +1,11 @@
+[2026-10-18 22:26:03] 🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | 주말 (Sunday)
+[2026-10-18 22:27:05] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-18 22:29:30] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-10-18 22:29:32] 🔧 [EQUITY] USA KIS 평가금액 필드 보정: cash=0.00 + holdings=2,341.75 → total=2,341.75
+[2026-10-18 22:29:32] 📊 [KOR] 잔고 조회 완료: total=0원, cash=0원, holdings=[]
+[2026-10-18 22:29:32] 📊 [USA] 잔고 조회 완료: total=$2,341.75, cash=$0.00, holdings=['SOXL']
+[2026-10-18 22:29:32] 📌 [EQUITY BASELINE] USA 거래일 기준 평가금액 = $2,341.75 | USA_OPEN_SESSION
+[2026-10-18 22:31:11] 🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | 주말 (Sunday)
+[2026-10-18 22:32:12] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-18 22:36:19] 🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | 주말 (Sunday)
+[2026-10-18 22:37:20] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
