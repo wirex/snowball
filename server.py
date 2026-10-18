@@ -17967,7 +17967,7 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
 
 
 def _schedule_kor_vertex_recheck_on_threshold(quant_result):
-    """Requery Vertex when the completed SOXL close moves ±1.2% from the last Vertex anchor."""
+    """Requery Vertex when the completed KOR ETF close moves ±1.2% from the last Vertex anchor."""
     try:
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         session_date = _session_date("KOR")
@@ -18008,7 +18008,7 @@ def _schedule_kor_vertex_recheck_on_threshold(quant_result):
             f"threshold=±{threshold:.2f}% | last_direction={state.get('direction')}"
         )
         thread = threading.Thread(
-            target=_run_usa_vertex_managed_query,
+            target=_run_kor_vertex_managed_query,
             args=("THRESHOLD_RECHECK", session_date, close_price, bar_key),
             daemon=True,
             name="KORVertexThresholdRecheck",
