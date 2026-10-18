@@ -9052,39 +9052,30 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
-    """USA: Vertex sets the first direction; a fixed 1.20% adverse move flips once.
-
-    The reference is the latest completed 1-minute close available after the
-    session's scheduled Vertex result arrives. The reference never trails.
-    A completed close crossing the adverse threshold changes direction once;
-    the new direction then remains until the existing market-close liquidation.
-    """
+    """USA trend state is selected by Vertex; price moves trigger a fresh Vertex query."""
     engine_name = "USA_FIXED_TREND_1M"
-    algorithm_id = "USA_VERTEX_FIXED_TREND_V1"
+    algorithm_id = "USA_VERTEX_RECHECK_LOOP_V1"
     state = LIVE_CONFIG.setdefault("_USA_FIXED_TREND_STATE", {})
 
     try:
-        configured_pct = float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)
+        reversal_pct = max(
+            0.10,
+            min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
+        )
     except (TypeError, ValueError):
-        configured_pct = 1.20
-    reversal_pct = max(0.10, min(5.0, configured_pct))
+        reversal_pct = 1.20
 
     session_date = str(_session_date("USA") or "").strip()
-    current_session = str(
-        LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
-    ).upper().strip()
-    ai_session_date = str(
-        LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or ""
-    ).strip()
-    ai_direction = str(
-        LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or ""
-    ).upper().strip()
-    if ai_direction not in ("BULLISH", "BEARISH"):
-        ai_direction = ""
+    current_session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+    ai_session_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
+    ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "").upper().strip()
+    if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        ai_direction = "NEUTRAL"
     try:
         ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
     except (TypeError, ValueError):
         ai_confidence = 0.0
+
     def _safe_float(value):
         try:
             parsed_value = float(value)
@@ -9095,55 +9086,47 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
     state_date = str(state.get("session_date") or "").strip()
     state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
     reference_price = _safe_float(state.get("reference_price"))
-    reversal_line = _safe_float(state.get("reversal_line"))
-    initial_direction = str(state.get("initial_direction") or "").upper().strip()
-    reversal_done = bool(state.get("reversal_done", False))
+    initial_direction = str(state.get("initial_direction") or "NEUTRAL").upper().strip()
+    valid_directions = ("NEUTRAL", "BULLISH", "BEARISH")
     state_valid = (
         state.get("algorithm") == algorithm_id
         and state_date == session_date
-        and state_direction in ("BULLISH", "BEARISH")
-        and initial_direction in ("BULLISH", "BEARISH")
+        and state_direction in valid_directions
+        and initial_direction in valid_directions
         and reference_price is not None
         and reference_price > 0
-        and reversal_line is not None
-        and reversal_line > 0
     )
     if not state_valid:
         state.clear()
         state_direction = "NEUTRAL"
         reference_price = None
-        reversal_line = None
-        initial_direction = ""
-        reversal_done = False
+        initial_direction = "NEUTRAL"
 
-    def _result(
-        direction="NEUTRAL",
-        trigger="WAIT_VERTEX",
-        changed=False,
-        bar_key="",
-        close_price=None,
-        replayed=False,
-    ):
+    def _result(direction="NEUTRAL", trigger="WAIT_VERTEX", bar_key="", close_price=None):
         result_direction = str(direction or "NEUTRAL").upper().strip()
         color = (
             "GREEN" if result_direction == "BULLISH"
             else "RED" if result_direction == "BEARISH"
             else "WAIT"
         )
-        reference = _safe_float(state.get("reference_price"))
-        line = _safe_float(state.get("reversal_line"))
-        reversal_has_happened = bool(state.get("reversal_done", False))
-        close_value = _safe_float(close_price)
-        reference_text = f"{reference:.4f}" if reference is not None else "NA"
-        line_text = f"{line:.4f}" if line is not None else "NA"
-        close_text = f"{close_value:.4f}" if close_value is not None else "NA"
-        reason = (
-            f"📍 [USA_FIXED_TREND_1M] Vertex={ai_direction or 'N/A'} "
-            f"confidence={ai_confidence:.3f} | {color}/{result_direction} "
-            f"| close={close_text} | reference={reference_text} "
-            f"| reversal_line={line_text} | threshold={reversal_pct:.2f}% "
-            f"| reversal_done={reversal_has_happened} | trigger={trigger}"
-        )
+        ref = _safe_float(state.get("reference_price"))
+        close = _safe_float(close_price)
+        if result_direction == "BULLISH" and ref is not None:
+            line = ref * (1.0 - reversal_pct / 100.0)
+        elif result_direction == "BEARISH" and ref is not None:
+            line = ref * (1.0 + reversal_pct / 100.0)
+        else:
+            line = None
+        direction_label = str(state.get("vertex_direction") or ai_direction or "NEUTRAL")
+        if close is not None:
+            reason = (
+                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
+                f"| direction={result_direction} | close={close:.4f}"
+            )
+        else:
+            reason = f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
+        reason += f" | reference={ref:.4f}" if ref is not None else " | reference=NA"
+        reason += f" | deviation_trigger=±{reversal_pct:.2f}% | next Vertex query on threshold"
         return {
             "MARKET_STATE": engine_name,
             "TREND_DIRECTION": result_direction,
@@ -9151,28 +9134,26 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
             "RESOLVED_ENGINE": engine_name,
             "SIGNAL_ENGINE": engine_name,
             "REASON": reason,
-            # Keep these legacy result keys so existing reporting/execution callers stay compatible.
             "POWER_COLOR_REGIME_COLOR": color,
             "POWER_COLOR_REGIME_DIRECTION": result_direction,
-            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "FIXED_TREND_CONTINUE"),
-            "POWER_COLOR_REGIME_CHANGED": bool(changed),
+            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
+            "POWER_COLOR_REGIME_CHANGED": False,
             "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or state.get("last_bar_key") or ""),
-            "POWER_COLOR_REGIME_CLOSE": close_value,
-            "POWER_COLOR_REGIME_EXTREME": close_value,
+            "POWER_COLOR_REGIME_CLOSE": close,
+            "POWER_COLOR_REGIME_EXTREME": close,
             "POWER_COLOR_REGIME_REVERSAL_LINE": line,
-            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": reference,
-            "POWER_COLOR_REGIME_REFERENCE": reference,
+            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": ref,
+            "POWER_COLOR_REGIME_REFERENCE": ref,
             "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
             "POWER_COLOR_REGIME_CONFIRM_BARS": 1,
-            "POWER_COLOR_REGIME_REPLAYED": bool(replayed),
-            "USA_FIXED_TREND_REFERENCE_PRICE": reference,
-            "USA_FIXED_TREND_REVERSAL_DONE": reversal_has_happened,
-            "USA_FIXED_TREND_INITIAL_DIRECTION": (
-                str(state.get("initial_direction") or "") if state else ""
-            ),
-            "USA_FIXED_TREND_VERTEX_DIRECTION": ai_direction,
-            "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
-            "MAJOR_SWING_3M_TRIGGER": str(trigger or "FIXED_TREND_CONTINUE"),
+            "POWER_COLOR_REGIME_REPLAYED": False,
+            "USA_FIXED_TREND_REFERENCE_PRICE": ref,
+            "USA_FIXED_TREND_REVERSAL_DONE": bool(state.get("reversal_count", 0)),
+            "USA_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
+            "USA_FIXED_TREND_VERTEX_DIRECTION": direction_label,
+            "USA_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
+            "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
+            "MAJOR_SWING_3M_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
             "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
             "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
@@ -9183,50 +9164,38 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         }
 
     if not session_date:
-        return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_DATE")
-
-    if not state_valid and (
-        ai_session_date != session_date
-        or ai_direction not in ("BULLISH", "BEARISH")
-        or current_session not in ("PREMARKET", "REGULAR")
-    ):
-        trigger = (
-            "WAIT_VERTEX_SESSION"
-            if ai_session_date != session_date
-            else "WAIT_VERTEX_DIRECTION"
-            if ai_direction not in ("BULLISH", "BEARISH")
-            else "WAIT_MARKET_SESSION"
-        )
-        return _result("NEUTRAL", trigger)
+        return _result("NEUTRAL", "WAIT_SESSION_DATE")
+    if not state_valid:
+        if (
+            ai_session_date != session_date
+            or ai_direction not in valid_directions
+            or current_session not in ("PREMARKET", "REGULAR")
+        ):
+            wait_trigger = (
+                "WAIT_VERTEX_SESSION" if ai_session_date != session_date
+                else "WAIT_MARKET_SESSION" if current_session not in ("PREMARKET", "REGULAR")
+                else "WAIT_VERTEX_DIRECTION"
+            )
+            return _result("NEUTRAL", wait_trigger)
 
     if df is None or len(df) < 2:
         return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
 
     try:
-        # The final row may still be forming; only completed 1-minute candles are evaluated.
+        # Current last row may be forming. Do not use it to set or move reference.
         work = df.iloc[:-1].copy()
         if work.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
-
         if "minute_key" in work.columns:
             raw_ts = work["minute_key"].astype(str).str.strip()
             parsed = pd.to_datetime(raw_ts, format="%Y%m%d%H%M", errors="coerce")
-            fallback = pd.to_datetime(raw_ts, errors="coerce")
-            parsed = parsed.where(parsed.notna(), fallback)
+            parsed = parsed.where(parsed.notna(), pd.to_datetime(raw_ts, errors="coerce"))
         elif "datetime" in work.columns:
             parsed = pd.to_datetime(work["datetime"], errors="coerce")
         elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
-            date_part = (
-                work["stck_bsop_date"].astype(str)
-                .str.replace(r"\D", "", regex=True).str[-8:]
-            )
-            time_part = (
-                work["stck_cntg_hour"].astype(str)
-                .str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
-            )
-            parsed = pd.to_datetime(
-                date_part + time_part, format="%Y%m%d%H%M", errors="coerce"
-            )
+            date_part = work["stck_bsop_date"].astype(str).str.replace(r"\D", "", regex=True).str[-8:]
+            time_part = work["stck_cntg_hour"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
+            parsed = pd.to_datetime(date_part + time_part, format="%Y%m%d%H%M", errors="coerce")
         elif isinstance(work.index, pd.DatetimeIndex):
             parsed = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
         else:
@@ -9235,7 +9204,6 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         close_col = next((col for col in ("stck_prpr", "close") if col in work.columns), None)
         if close_col is None:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_CLOSE_COLUMN")
-
         bars = pd.DataFrame(index=work.index)
         bars["close"] = pd.to_numeric(work[close_col], errors="coerce").to_numpy()
         bars["_ts"] = np.asarray(parsed)
@@ -9243,164 +9211,72 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         bars = bars[bars["close"] > 0]
         if bars.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_VALID_BARS")
-
         bars = bars.set_index("_ts").sort_index()
         bars = bars[~bars.index.duplicated(keep="last")]
-        # Never carry the prior day or after-hours move into this trading session.
         bars = bars[bars.index.strftime("%Y-%m-%d") == session_date].copy()
         bars = bars[bars.index.strftime("%H%M") < "1600"].copy()
         if bars.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_BARS")
-
         bars["_key"] = bars.index.strftime("%Y%m%d%H%M")
         latest_key = str(bars["_key"].iloc[-1])
         latest_close = float(bars["close"].iloc[-1])
         latest_ts = bars.index[-1]
 
         if not state_valid:
-            if latest_close <= 0:
-                return _result("NEUTRAL", "WAIT_REFERENCE_PRICE")
-            reference_price = latest_close
-            initial_direction = ai_direction
-            reversal_line = (
-                reference_price * (1.0 - reversal_pct / 100.0)
-                if initial_direction == "BULLISH"
-                else reference_price * (1.0 + reversal_pct / 100.0)
+            ref_price = _safe_float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE"))
+            if ref_price is None or ref_price <= 0:
+                ref_price = latest_close
+            direction = ai_direction
+            line = (
+                ref_price * (1.0 - reversal_pct / 100.0) if direction == "BULLISH"
+                else ref_price * (1.0 + reversal_pct / 100.0) if direction == "BEARISH"
+                else None
             )
             state.update({
                 "initialized": True,
                 "algorithm": algorithm_id,
                 "session_date": session_date,
-                "direction": initial_direction,
-                "initial_direction": initial_direction,
-                "vertex_direction": initial_direction,
+                "direction": direction,
+                "initial_direction": direction,
+                "vertex_direction": direction,
                 "vertex_confidence": ai_confidence,
-                "reference_price": reference_price,
-                "reversal_line": reversal_line,
+                "reference_price": ref_price,
+                "reversal_line": line,
                 "reversal_pct": reversal_pct,
-                "reversal_done": False,
+                "reversal_count": 0,
+                "query_count": 1,
                 "last_bar_key": latest_key,
                 "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
                 "last_close": latest_close,
-                "last_trigger": "VERTEX_INITIAL_DIRECTION",
-                "initialized_ts": time.time(),
+                "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
+                "last_trigger": "VERTEX_INITIAL_DIRECTION" if direction != "NEUTRAL" else "VERTEX_INITIAL_NEUTRAL",
             })
-            LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = initial_direction
-            LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = reference_price
-            LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
-                "GREEN" if initial_direction == "BULLISH" else "RED"
-            )
             log_to_file(
-                f"🧭 [USA_FIXED_TREND INIT] session={session_date} "
-                f"Vertex={initial_direction} confidence={ai_confidence:.3f} "
-                f"reference={reference_price:.4f} "
-                f"reversal_line={reversal_line:.4f} threshold={reversal_pct:.2f}% "
-                f"bar={latest_key}"
+                f"🧭 [USA_FIXED_TREND INIT] session={session_date} Vertex={direction} "
+                f"reference={ref_price:.4f} trigger=±{reversal_pct:.2f}% bar={latest_key}"
             )
             try:
                 save_engine_state()
             except Exception as save_error:
-                log_to_file(
-                    f"⚠️ [USA_FIXED_TREND STATE SAVE] seed save failed: "
-                    f"{type(save_error).__name__}: {save_error}"
-                )
-            return _result(
-                initial_direction,
-                "VERTEX_INITIAL_DIRECTION",
-                False,
-                latest_key,
-                latest_close,
-            )
-
-        saved_key = str(state.get("last_bar_key") or "")
-        process_rows = bars[bars["_key"] > saved_key]
-        changed_live = False
-        trigger = "FIXED_TREND_CONTINUE"
-        direction = str(state.get("direction") or state_direction).upper().strip()
-        reference_price = float(state.get("reference_price"))
-        reversal_line = float(state.get("reversal_line"))
-        reversal_done = bool(state.get("reversal_done", False))
-        if process_rows.empty:
-            return _result(
-                direction,
-                str(state.get("last_trigger") or "FIXED_TREND_CONTINUE"),
-                False,
-                latest_key,
-                latest_close,
-            )
-
-        for bar_ts, row in process_rows.iterrows():
-            bar_close = float(row["close"])
-            bar_key = str(row["_key"])
-            if not reversal_done:
-                if initial_direction == "BULLISH" and bar_close <= reversal_line:
-                    direction = "BEARISH"
-                    reversal_done = True
-                    changed_live = True
-                    trigger = "FIXED_REFERENCE_DOWN_1P2_TO_BEARISH"
-                elif initial_direction == "BEARISH" and bar_close >= reversal_line:
-                    direction = "BULLISH"
-                    reversal_done = True
-                    changed_live = True
-                    trigger = "FIXED_REFERENCE_UP_1P2_TO_BULLISH"
-            # Once reversal_done is true, later candles cannot flip the trend again.
-            state.update({
-                "direction": direction,
-                "reversal_done": reversal_done,
-                "last_bar_key": bar_key,
-                "last_bar_ts": bar_ts.strftime("%Y-%m-%d %H:%M:%S"),
-                "last_close": bar_close,
-                "last_trigger": trigger if changed_live else "FIXED_TREND_CONTINUE",
-            })
-
-        state.update({
-            "algorithm": algorithm_id,
-            "session_date": session_date,
-            "direction": direction,
-            "initial_direction": initial_direction,
-            "reference_price": reference_price,
-            "reversal_line": reversal_line,
-            "reversal_pct": reversal_pct,
-            "reversal_done": reversal_done,
-            "last_bar_key": latest_key,
-            "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
-            "last_close": latest_close,
-            "last_trigger": trigger if changed_live else "FIXED_TREND_CONTINUE",
-        })
-        LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = direction
-        LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = reference_price
-        LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
-            "GREEN" if direction == "BULLISH" else "RED"
-        )
-        if changed_live:
-            log_to_file(
-                f"🔁 [USA_FIXED_TREND REVERSAL] session={session_date} "
-                f"{initial_direction}→{direction} | reference={reference_price:.4f} "
-                f"| trigger_line={reversal_line:.4f} | close={latest_close:.4f} "
-                f"| threshold={reversal_pct:.2f}% | one_flip_done=True "
-                f"| bar={latest_key}"
-            )
-            try:
-                save_engine_state()
-            except Exception as save_error:
-                log_to_file(
-                    f"⚠️ [USA_FIXED_TREND STATE SAVE] reversal save failed: "
-                    f"{type(save_error).__name__}: {save_error}"
-                )
+                log_to_file(f"⚠️ [USA_FIXED_TREND STATE SAVE] {type(save_error).__name__}: {save_error}")
+        else:
+            if latest_key > str(state.get("last_bar_key") or ""):
+                state["last_bar_key"] = latest_key
+                state["last_bar_ts"] = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
+                state["last_close"] = latest_close
 
         return _result(
-            direction,
-            trigger if changed_live else "FIXED_TREND_CONTINUE",
-            changed_live,
+            str(state.get("direction") or "NEUTRAL"),
+            str(state.get("last_trigger") or "VERTEX_STATE_CONTINUE"),
             latest_key,
             latest_close,
         )
     except Exception as e:
         log_to_file(
-            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: "
-            f"{type(e).__name__}: {e}"
+            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: {type(e).__name__}: {e}"
         )
         return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
+
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
