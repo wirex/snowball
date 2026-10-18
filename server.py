@@ -17544,7 +17544,7 @@ def _apply_kor_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         direction = "NEUTRAL"
     session_date = str(_session_date("KOR") or "").strip()
     try:
-        pct = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
+        pct = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 0.90) or 0.90)))
     except (TypeError, ValueError):
         pct = 0.90
     state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE")
@@ -17954,7 +17954,7 @@ def _schedule_kor_vertex_recheck_on_threshold(quant_result):
         if ref_price <= 0 or close_price <= 0 or not bar_key:
             return False
         deviation_pct = abs((close_price / ref_price) - 1.0) * 100.0
-        threshold = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
+        threshold = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 0.90) or 0.90)))
         if deviation_pct < threshold:
             return False
         now_ts = time.time()
