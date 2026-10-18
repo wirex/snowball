@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.10
-# 10.18.10: USA 수동 /ai 결과를 당일 미장 최초 방향에 연결; NEUTRAL은 대기 유지
+# Version: 10.18.11
+# 10.18.11: 개장 5분 후 Vertex 최초판단; USA는 기준가 ±1.2% 이탈마다 재질의해 방향 유지/반전
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -118,9 +118,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.10"
+VERSION = "10.18.11"
 KOR_ENGINE_VERSION = "10.18.1"
-USA_ENGINE_VERSION = "10.18.10"
+USA_ENGINE_VERSION = "10.18.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16238,6 +16238,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         LIVE_CONFIG["VERTEX_AI_ENTRY_RISK"] = entry_risk
         LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
         LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
+        LIVE_CONFIG["VERTEX_AI_SOXL_CURRENT_PRICE"] = float(soxl_current or 0.0)
+        LIVE_CONFIG["VERTEX_AI_SOXS_CURRENT_PRICE"] = float(soxs_current or 0.0)
 
         soxl_current_text = f"${soxl_current:,.2f}" if soxl_current > 0 else "N/A"
         soxs_current_text = f"${soxs_current:,.2f}" if soxs_current > 0 else "N/A"
@@ -16288,7 +16290,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         except Exception:
             pass
 
-        send_telegram_message(msg)
+        if not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False)):
+            send_telegram_message(msg)
+        else:
+            log_to_file(
+                f"🧠 [USA VERTEX MANAGED] full AI summary retained in file log; "
+                f"loop action message follows | bias={bias}"
+            )
         return True
 
     except Exception as e:
