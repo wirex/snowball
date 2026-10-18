@@ -19552,7 +19552,7 @@ def data_thread():
                         "USA_PREMARKET_ACTIVE",
                         f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | "
                         f"{_usa_ny_kst_time_label(datetime.now(ZoneInfo('America/New_York')))} | "
-                        f"MAJOR_SWING_3M Quant 실행"
+                        f"POWER_COLOR_REGIME_1M 색상 추세 계산"
                     )
 
             # 10.05.02: Regime 분석용 시장환경 60초 샘플
@@ -19806,11 +19806,13 @@ def data_thread():
                     quant_result["KOR_DEEP_REVERSAL"] = False
 
 
-            # 10.10.01: USA 정규장 방향전환 안정화.
-            # 서로 다른 완료 1분봉에서 동일한 반대 방향이 2회 연속 확인되어야 전환한다.
-            # 단, Deep Reversal이 4/5 이상이면 강한 급반전으로 보고 즉시 허용한다.
-            # 이 가드는 USA REGULAR에만 적용하며 KOR/PREMARKET/DAY/AFTER 로직은 변경하지 않는다.
-            if mode == "USA":
+            # 10.10.01: Legacy USA engines used a separate REGULAR 2-bar flip gate.
+            # 10.18.3 Power Color already confirms two consecutive completed bars and gap continuity,
+            # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
+            if (
+                mode == "USA"
+                and str(quant_result.get("ENGINE") or "") != "POWER_COLOR_REGIME_1M"
+            ):
                 _usa_regular_session = str(
                     LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
                 ).upper().strip()
