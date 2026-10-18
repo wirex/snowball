@@ -14091,7 +14091,7 @@ def check_pre_market_time():
     _kor_applied_date = str(LIVE_CONFIG.get("_KOR_OPEN_VERTEX_APPLIED_DATE") or "").strip()
     if (
         kor_trade_day
-        and kst_time >= "0910"
+        and "0910" <= kst_time < "1530"
         and _kor_pending_open_date == now_kst.strftime("%Y-%m-%d")
         and _kor_applied_date != _kor_pending_open_date
     ):
@@ -14192,7 +14192,7 @@ def check_pre_market_time():
     )
     if (
         usa_trade_day
-        and _usa_now_ny_hm_active >= "0940"
+        and "0940" <= _usa_now_ny_hm_active < "1600"
         and _usa_pending_open_date == _usa_now_ny_active.strftime("%Y-%m-%d")
         and _usa_applied_open_date != _usa_pending_open_date
         and not _usa_open_state_active
@@ -17608,7 +17608,7 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
                 and float(_usa_pending_state.get("reference_price") or 0.0) > 0
             )
             _usa_open_plus10_pending = (
-                str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(_usa_now_ny)).upper().strip() == "REGULAR"
+                get_usa_session(_usa_now_ny).upper().strip() == "REGULAR"
                 and "0930" <= _usa_now_hm < "0940"
                 and not _usa_pending_state_active
             )
