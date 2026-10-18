@@ -14248,6 +14248,63 @@ def check_pre_market_time():
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
+    # Publish USA's NY 09:35 answer only after the 10-minute opening warmup ends at NY 09:40.
+    _usa_open_now = datetime.now(ZoneInfo("America/New_York"))
+    _usa_open_hm = _usa_open_now.strftime("%H%M")
+    _usa_pending_open = LIVE_CONFIG.get("_USA_PENDING_OPEN_VERTEX") or {}
+    _usa_pending_date = str(_usa_pending_open.get("session_date") or "").strip()
+    _usa_applied_date = str(LIVE_CONFIG.get("_USA_OPEN_VERTEX_APPLIED_DATE") or "").strip()
+    _usa_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+    _usa_state_active = (
+        isinstance(_usa_state, dict)
+        and _usa_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
+        and str(_usa_state.get("session_date") or "") == _usa_pending_date
+        and str(_usa_state.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH", "NEUTRAL")
+        and float(_usa_state.get("reference_price") or 0.0) > 0
+    )
+    if (
+        usa_trade_day
+        and "0940" <= _usa_open_hm < "1550"
+        and _usa_pending_date == _usa_open_now.strftime("%Y-%m-%d")
+        and _usa_applied_date != _usa_pending_date
+        and not _usa_state_active
+        and not bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
+    ):
+        _direction = str(_usa_pending_open.get("direction") or "NEUTRAL").upper().strip()
+        if _direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            _direction = "NEUTRAL"
+        LIVE_CONFIG["VERTEX_AI_DIRECTION"] = _direction
+        LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = float(_usa_pending_open.get("confidence", 0.0) or 0.0)
+        LIVE_CONFIG["VERTEX_AI_REASON"] = str(_usa_pending_open.get("reason") or "")
+        LIVE_CONFIG["VERTEX_AI_LAST_TS"] = float(_usa_pending_open.get("ts", time.time()) or time.time())
+        LIVE_CONFIG["VERTEX_AI_SOXL_CURRENT_PRICE"] = float(_usa_pending_open.get("soxl_price", 0.0) or 0.0)
+        LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = _direction
+        LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = float(_usa_pending_open.get("confidence", 0.0) or 0.0)
+        LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(_usa_pending_open.get("reason") or "")
+        LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(_usa_pending_open.get("ts", time.time()) or time.time())
+        LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = _usa_pending_date
+        _old_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+        _old_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
+        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
+        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = "INITIAL_OPEN_ACTIVATE"
+        try:
+            _apply_usa_vertex_result_to_fixed_state(
+                ai_direction=_direction,
+                confidence=LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"],
+                managed_reason="INITIAL_OPEN_ACTIVATE",
+                trigger_price=None,
+                trigger_bar_key="",
+            )
+            LIVE_CONFIG["_USA_OPEN_VERTEX_APPLIED_DATE"] = _usa_pending_date
+            log_to_file(
+                f"🟢 [USA OPEN VERTEX ACTIVE] first use at {_usa_open_now.strftime('%H:%M:%S')} NY "
+                f"| direction={_direction} | query_was_at={_usa_pending_open.get('queried_at_ny') or 'NY 09:35'}"
+            )
+        finally:
+            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = _old_managed
+            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = _old_reason
+
+
     # USA: 장전 데이터는 스냅샷 용도로만 수집한다.
     # 정규장 5분 후(뉴욕 09:35)에 최초 Vertex 판단을 하고 이후 ±1.20% 이탈마다 재질의한다.
     # --------------------------------------------------------------
@@ -17426,6 +17483,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
     )
     if initial_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
         initial_direction = applied_direction
+    if initial_direction == "NEUTRAL" and applied_direction in ("BULLISH", "BEARISH"):
+        initial_direction = applied_direction
     prior_reversal_count = int(state.get("reversal_count", 0) or 0) if state_valid else 0
     changed = (
         directional_state_active
@@ -17456,6 +17515,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "last_bar_ts": str(state.get("last_bar_ts") or ""),
         "last_close": fallback_trigger_price if fallback_trigger_price > 0 else state.get("last_close"),
         "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
+        "next_neutral_retry_ts": time.time() + 600.0 if applied_direction == "NEUTRAL" else 0.0,
+        "next_neutral_retry_date": session_date if applied_direction == "NEUTRAL" else "",
         "last_trigger": (
             "VERTEX_RECHECK_REVERSAL" if changed
             else "VERTEX_RECHECK_CONTINUE" if managed and applied_direction in ("BULLISH", "BEARISH")
@@ -17514,9 +17575,18 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
         try:
             ok = run_manual_ai_brain("USA")
             if not ok:
+                if str(reason or "").upper() == "NEUTRAL_RETRY":
+                    _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+                    if isinstance(_state, dict) and str(_state.get("direction") or "NEUTRAL").upper() == "NEUTRAL":
+                        _state["next_neutral_retry_ts"] = time.time() + 600.0
+                        _state["next_neutral_retry_date"] = str(session_date or "")
+                        try:
+                            save_engine_state()
+                        except Exception:
+                            pass
                 log_to_file(
                     f"⚠️ [USA VERTEX LOOP] Vertex query failed | reason={reason} "
-                    f"| cooldown=60s; last reference retained"
+                    f"| last reference retained; neutral retry in 10 minutes when applicable"
                 )
         except Exception as e:
             log_to_file(f"⚠️ [USA VERTEX LOOP] query exception: {type(e).__name__}: {e}")
@@ -17535,7 +17605,7 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
         session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
-        if session != "REGULAR" or not ("0935" <= now_ny.strftime("%H%M") < "1550"):
+        if session != "REGULAR" or not ("0940" <= now_ny.strftime("%H%M") < "1550"):
             return False
         if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
             return True
@@ -17544,7 +17614,7 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
             not isinstance(state, dict)
             or state.get("algorithm") != "USA_VERTEX_RECHECK_LOOP_V1"
             or str(state.get("session_date") or "") != session_date
-            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("NEUTRAL", "BULLISH", "BEARISH")
+            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
         ):
             return False
         try:
@@ -17581,6 +17651,131 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         return True
     except Exception as e:
         log_to_file(f"⚠️ [USA VERTEX LOOP] scheduler error: {type(e).__name__}: {e}")
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        return False
+
+
+def _schedule_usa_vertex_neutral_retry(quant_result):
+    """If USA remains NEUTRAL, requery Vertex ten minutes after first use/latest /ai result."""
+    try:
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session_date = now_ny.strftime("%Y-%m-%d")
+        ny_hm = now_ny.strftime("%H%M")
+        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
+        if session != "REGULAR" or not ("0940" <= ny_hm < "1550"):
+            return False
+        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
+            return True
+
+        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+        state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
+        state_valid = (
+            isinstance(state, dict)
+            and state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
+            and str(state.get("session_date") or "") == session_date
+            and state_direction in ("NEUTRAL", "BULLISH", "BEARISH")
+            and float(state.get("reference_price") or 0.0) > 0
+        )
+        if not state_valid:
+            ai_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
+            ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "NEUTRAL").upper().strip()
+            if ai_date == session_date and ai_direction in ("BULLISH", "BEARISH"):
+                return False
+            try:
+                ref_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
+            except (TypeError, ValueError):
+                ref_price = 0.0
+            if ref_price <= 0:
+                try:
+                    ref_price = float(fetch_current_price("SOXL", mode="USA") or 0.0)
+                except Exception:
+                    ref_price = 0.0
+            if ref_price <= 0:
+                return False
+            state = {
+                "initialized": True,
+                "algorithm": "USA_VERTEX_RECHECK_LOOP_V1",
+                "session_date": session_date,
+                "direction": "NEUTRAL",
+                "initial_direction": "NEUTRAL",
+                "vertex_direction": "NEUTRAL",
+                "vertex_confidence": 0.0,
+                "reference_price": ref_price,
+                "reversal_line": None,
+                "reversal_pct": 1.20,
+                "reversal_count": 0,
+                "query_count": 0,
+                "last_bar_key": str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or ""),
+                "last_bar_ts": "",
+                "last_close": ref_price,
+                "last_vertex_ts": 0.0,
+                "next_neutral_retry_ts": time.time() + 600.0,
+                "next_neutral_retry_date": session_date,
+                "last_trigger": "WAIT_NEUTRAL_NO_OPEN_RESULT",
+            }
+            LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = state
+            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = "NEUTRAL"
+            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = session_date
+            log_to_file(
+                f"⏸️ [USA VERTEX NEUTRAL] no opening answer; next Vertex query in 10 minutes "
+                f"| reference={ref_price:.4f}"
+            )
+            try:
+                save_engine_state()
+            except Exception:
+                pass
+            return False
+
+        if state_direction in ("BULLISH", "BEARISH"):
+            state["next_neutral_retry_ts"] = 0.0
+            state["next_neutral_retry_date"] = session_date
+            return False
+
+        try:
+            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
+        except (TypeError, ValueError):
+            close_price = 0.0
+        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or state.get("last_bar_key") or "").strip()
+        retry_date = str(state.get("next_neutral_retry_date") or "").strip()
+        retry_at = float(state.get("next_neutral_retry_ts", 0.0) or 0.0)
+        if retry_date != session_date or retry_at <= 0:
+            state["next_neutral_retry_date"] = session_date
+            state["next_neutral_retry_ts"] = time.time() + 600.0
+            log_to_file(
+                f"⏸️ [USA VERTEX NEUTRAL] first-use wait; next Vertex call in 10 minutes "
+                f"| reference={float(state.get('reference_price') or 0.0):.4f}"
+            )
+            try:
+                save_engine_state()
+            except Exception:
+                pass
+            return False
+        if time.time() < retry_at:
+            return False
+        last_attempt = float(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
+        if time.time() - last_attempt < 60.0:
+            return False
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
+        state["next_neutral_retry_ts"] = time.time() + 600.0
+        try:
+            save_engine_state()
+        except Exception:
+            pass
+        log_to_file(
+            f"🟠 [USA VERTEX NEUTRAL RETRY] now={ny_hm} "
+            f"| ref={float(state.get('reference_price') or 0.0):.4f} "
+            f"| last_close={close_price:.4f} | retry every 10 minutes"
+        )
+        threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=("NEUTRAL_RETRY", session_date, close_price, bar_key),
+            daemon=True,
+            name="USAVertexNeutralRetry",
+        ).start()
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [USA VERTEX NEUTRAL] scheduler error: {type(e).__name__}: {e}")
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
         return False
 
@@ -19988,6 +20183,10 @@ def data_thread():
                 usa_vertex_query_started_this_cycle = bool(
                     _schedule_usa_vertex_recheck_on_threshold(quant_result)
                 )
+                if not usa_vertex_query_started_this_cycle:
+                    usa_vertex_query_started_this_cycle = bool(
+                        _schedule_usa_vertex_neutral_retry(quant_result)
+                    )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
