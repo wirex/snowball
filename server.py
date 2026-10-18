@@ -14407,33 +14407,6 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    # Publish the 09:05 KOR Vertex result only after the 09:00~09:09 warmup.
-    _kor_pending_open = LIVE_CONFIG.get("_KOR_PENDING_OPEN_VERTEX") or {}
-    _kor_pending_date = str(_kor_pending_open.get("session_date") or "").strip()
-    _kor_applied_date = str(LIVE_CONFIG.get("_KOR_OPEN_VERTEX_APPLIED_DATE") or "").strip()
-    if (
-        kor_trade_day
-        and "0910" <= kst_time < "1530"
-        and _kor_pending_date == now_kst.strftime("%Y-%m-%d")
-        and _kor_applied_date != _kor_pending_date
-    ):
-        _kor_direction = str(_kor_pending_open.get("direction") or "NEUTRAL").upper().strip()
-        if _kor_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            _kor_direction = "NEUTRAL"
-        LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = _kor_direction
-        LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = float(_kor_pending_open.get("confidence", 0.0) or 0.0)
-        LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = str(_kor_pending_open.get("reason") or "")
-        LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = float(_kor_pending_open.get("ts", time.time()) or time.time())
-        LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = _kor_pending_date
-        LIVE_CONFIG["_KOR_OPEN_VERTEX_APPLIED_DATE"] = _kor_pending_date
-        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = _kor_pending_date
-        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = time.time() + 600.0 if _kor_direction == "NEUTRAL" else 0.0
-        log_to_file(
-            f"🟢 [KOR OPEN VERTEX ACTIVE] first use at {now_kst.strftime('%H:%M:%S')} KST "
-            f"| direction={_kor_direction} | query_was_at=09:05 KST"
-        )
-        save_engine_state()
-
     # KOR Vertex initial query: five minutes after the regular open (09:05 KST).
     kor_open_session_date = now_kst.strftime("%Y-%m-%d")
     if (
@@ -14554,18 +14527,7 @@ def check_market_time():
         ny_hm = now_ny.strftime("%H%M")
 
         if usa_session == "REGULAR":
-            # 10.13.03: NY 09:30~09:39:59는 Quant 계산만 수행하는 10분 워밍업.
-            # return False 하지 않아 data_thread가 데이터를 모으고 방향을 계속 재평가한다.
-            # Telegram은 send_telegram_message()에서 억제하고 자동주문은 별도 시간 게이트로 막는다.
-            if "0930" <= ny_hm < "0940":
-                LIVE_CONFIG["USA_SESSION"] = usa_session
-                LIVE_CONFIG["_USA_OPEN_WARMUP_SESSION_KEY"] = now_ny.strftime("%Y-%m-%d")
-                log_event_keepalive(
-                    "USA_OPEN_WARMUP",
-                    f"⏳ [USA OPEN WARMUP] 개장 후 10분 내부 계산 중 | "
-                    f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | Telegram/자동주문은 NY 09:40 / KST 22:40 (서머타임) · 23:40 (표준시)부터",
-                    interval_sec=60,
-                )
+            # 개장 초기 가드타임은 제거됨. 방향 신호와 주문은 아래 정규장/리스크 게이트로 처리한다.
 
             if "1550" <= ny_hm < "1600":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
