@@ -14166,12 +14166,12 @@ def check_pre_market_time():
 
         if ai_ok:
             _kor_open_direction = str(
-                (LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {}).get("direction")
-                or LIVE_CONFIG.get("KOR_PREMARKET_AI_DIRECTION") or "NEUTRAL"
+                LIVE_CONFIG.get("KOR_PREMARKET_AI_DIRECTION") or "NEUTRAL"
             ).upper().strip()
             log_to_file(
-                f"🟢 [KOR OPEN VERTEX ACTIVE] result applied immediately "
-                f"| direction={_kor_open_direction} | queried_at={now_kst.strftime('%H:%M:%S')} KST"
+                f"🟢 [KOR OPEN VERTEX RESULT] analysis saved; "
+                f"KOR direction engine remains MAJOR_SWING_3M "
+                f"| Vertex={_kor_open_direction} | queried_at={now_kst.strftime('%H:%M:%S')} KST"
             )
         else:
             log_to_file("⚠️ [KOR OPEN VERTEX] opening query failed; neutral retry remains available")
@@ -20052,12 +20052,6 @@ def data_thread():
                         f"direction={_green_track_direction} close={_green_close_text} "
                         f"REFERENCE={_green_point_text} trigger={_green_track_trigger or '-'}"
                     )
-                elif str(quant_result.get("ENGINE") or "") == "KOR_FIXED_TREND_1M":
-                    log_to_file(
-                        f"🧭 [KOR_FIXED_TREND_TRACK] KOR bar={_green_track_bar_key} "
-                        f"direction={_green_track_direction} close={_green_close_text} "
-                        f"REFERENCE={_green_point_text} trigger={_green_track_trigger or '-'}"
-                    )
                 else:
                     log_to_file(
                         f"📉 [MAJOR_SWING_TRACK] KOR bar={_green_track_bar_key} "
@@ -20698,7 +20692,6 @@ def data_thread():
             # KOR의 기존 고정 기준가 필터는 유지한다.
             if (
                 mode != "USA"
-                and str(quant_result.get("ENGINE") or "") != "KOR_FIXED_TREND_1M"
                 and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False))
                 and _close_prefilter_candidate in ("BULLISH", "BEARISH")
                 and _close_prefilter_candidate != _close_prefilter_previous
