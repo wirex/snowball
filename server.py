@@ -14086,9 +14086,7 @@ def check_pre_market_time():
         LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
 
     # --------------------------------------------------------------
-    # KOR: 장전 데이터는 계속 수집하지만 Telegram 장전 리포트는
-    #       개장 10분 전(08:50) 1회만 발송한다.
-    #       분석 결과는 수동 /ai kor와 동일한 실시간 AI 경로를 사용한다.
+    # KOR: 장전 데이터 스냅샷을 수집하고 정규장 시작 5분 후(09:05)에 Vertex를 1회 호출한다.
     # --------------------------------------------------------------
     if kor_trade_day and "0800" <= kst_time < "0900":
         interval = int(LIVE_CONFIG.get("PREMARKET_SNAPSHOT_INTERVAL_SEC", 300) or 300)
@@ -14148,9 +14146,8 @@ def check_pre_market_time():
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
-    # USA: 장전 데이터는 계속 수집하지만 Telegram 장전 리포트는
-    #       미국장 개장 10분 전(NY 09:20) 1회만 발송한다.
-    #       분석 결과는 수동 /ai usa와 동일한 실시간 AI 경로를 사용한다.
+    # USA: 장전 데이터는 스냅샷 용도로만 수집한다.
+    # 정규장 5분 후(뉴욕 09:35)에 최초 Vertex 판단을 하고 이후 ±1.20% 이탈마다 재질의한다.
     # --------------------------------------------------------------
     usa_observe_minutes = int(
         LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120
@@ -16127,7 +16124,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
             f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
             f"• 핵심 근거: {reason}\n"
-            "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
+            "• 미장 추세: 시작 전이면 Vertex 방향을 반영하고, 진행 중에는 수동 /ai가 기준가를 재설정하지 않습니다."
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
@@ -19801,7 +19798,7 @@ def data_thread():
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
-            # 10.18.9: Emit one file-log snapshot per completed bar for the fixed Vertex anchor threshold.
+            # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
             if mode == "USA":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
@@ -19870,7 +19867,7 @@ def data_thread():
                     )
                 _green_track_last_keys[mode] = _green_track_bar_key
 
-            # 10.18.9: USA fixed threshold can flip the Vertex-seeded direction once; existing order/risk gates remain in place.
+            # 10.18.11: The active direction changes only after a fresh Vertex answer; price movement alone only triggers re-analysis.
             if mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
