@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.9
-# 10.18.9: USA는 Vertex 최초 방향 + 고정 기준가 대비 1.20% 반대 움직임에 세션당 1회만 전환
+# Version: 10.18.10
+# 10.18.10: USA 수동 /ai 결과를 당일 미장 최초 방향에 연결; NEUTRAL은 대기 유지
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -118,9 +118,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.9"
+VERSION = "10.18.10"
 KOR_ENGINE_VERSION = "10.18.1"
-USA_ENGINE_VERSION = "10.18.9"
+USA_ENGINE_VERSION = "10.18.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9085,14 +9085,6 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
     except (TypeError, ValueError):
         ai_confidence = 0.0
-    try:
-        min_ai_confidence = float(
-            LIVE_CONFIG.get("USA_PREMARKET_AI_MIN_CONFIDENCE", 0.70) or 0.70
-        )
-    except (TypeError, ValueError):
-        min_ai_confidence = 0.70
-    min_ai_confidence = max(0.0, min(1.0, min_ai_confidence))
-
     def _safe_float(value):
         try:
             parsed_value = float(value)
@@ -9196,7 +9188,6 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
     if not state_valid and (
         ai_session_date != session_date
         or ai_direction not in ("BULLISH", "BEARISH")
-        or ai_confidence < min_ai_confidence
         or current_session not in ("PREMARKET", "REGULAR")
     ):
         trigger = (
@@ -9204,8 +9195,6 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
             if ai_session_date != session_date
             else "WAIT_VERTEX_DIRECTION"
             if ai_direction not in ("BULLISH", "BEARISH")
-            else "WAIT_VERTEX_CONFIDENCE"
-            if ai_confidence < min_ai_confidence
             else "WAIT_MARKET_SESSION"
         )
         return _result("NEUTRAL", trigger)
@@ -17406,13 +17395,73 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
         market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
     try:
-        # USA 수동 /ai는 Vertex AI로 분석한다.
+        # USA /ai 결과를 fixed-trend 엔진의 당일 시작 방향으로 동기화한다.
+        # 아직 추세가 시작되지 않은 경우에만 다음 완료 1분봉부터 기준가를 잡는다.
+        # 이미 시작된 추세는 수동 재분석만으로 리셋하지 않아 세션당 1회 반전 제한을 유지한다.
         if market == "USA":
-            return run_vertex_ai_brain(
+            ai_ok = run_vertex_ai_brain(
                 market=market,
                 ticker="SOXL",
                 chat_id=chat_id,
             )
+            if not ai_ok:
+                return False
+
+            ai_direction = str(
+                LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "NEUTRAL"
+            ).upper().strip()
+            if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                ai_direction = "NEUTRAL"
+            try:
+                ai_confidence = float(
+                    LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0
+                )
+            except (TypeError, ValueError):
+                ai_confidence = 0.0
+
+            usa_session_date = str(_session_date("USA") or "").strip()
+            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ai_direction
+            LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = ai_confidence
+            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(
+                LIVE_CONFIG.get("VERTEX_AI_REASON") or ""
+            ).strip()
+            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(
+                LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()
+            )
+            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = usa_session_date
+
+            fixed_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+            try:
+                fixed_reference_price = float(fixed_state.get("reference_price") or 0.0)
+            except (AttributeError, TypeError, ValueError):
+                fixed_reference_price = 0.0
+            fixed_state_active = (
+                isinstance(fixed_state, dict)
+                and str(fixed_state.get("algorithm") or "") == "USA_VERTEX_FIXED_TREND_V1"
+                and str(fixed_state.get("session_date") or "") == usa_session_date
+                and str(fixed_state.get("direction") or "").upper().strip()
+                in ("BULLISH", "BEARISH")
+                and fixed_reference_price > 0
+            )
+            if fixed_state_active:
+                log_to_file(
+                    f"🧠 [USA MANUAL /ai] result={ai_direction} confidence={ai_confidence:.3f} "
+                    f"| active fixed trend preserved direction={fixed_state.get('direction')} "
+                    f"reference={fixed_reference_price:.4f} "
+                    f"reversal_done={bool(fixed_state.get('reversal_done', False))}"
+                )
+            elif ai_direction in ("BULLISH", "BEARISH"):
+                log_to_file(
+                    f"🧭 [USA MANUAL /ai] session={usa_session_date} "
+                    f"direction={ai_direction} confidence={ai_confidence:.3f} "
+                    f"| fixed trend armed; next completed 1-minute close becomes reference"
+                )
+            else:
+                log_to_file(
+                    f"⏸️ [USA MANUAL /ai] session={usa_session_date} NEUTRAL "
+                    f"| fixed-trend engine remains WAIT; no reference price or trade direction is seeded"
+                )
+            return True
 
         # KOR 수동 /ai도 Vertex AI로 분석한다.
         return run_vertex_kor_ai_brain(chat_id=chat_id)
