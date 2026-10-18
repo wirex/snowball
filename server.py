@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.01
-# 10.19.01: USA 15분 색상 구간 전환 엔진을 shadow 계산으로 추가; 기존 주문 방향은 유지
-# 10.18.01: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
+# Version: 10.18.2
+# 10.18.2: USA 15분 색상 구간 전환 엔진을 shadow 계산으로 추가; 기존 주문 방향은 유지
+# 10.18.1: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
 # 10.17.01: USA 정규장 반전은 최신 확정 피벗선 돌파/이탈을 각 완료봉에서 재검증; 불합격 시 내부 방향을 FINAL 방향으로 복구
 # 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
 # 10.16.13: USA 일반 BULL에도 저항 +0.05% 돌파 적용 — 추가 +0.30% 제거; HL 및 2봉 확인 유지
@@ -112,7 +112,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.01"
+VERSION = "10.18.2"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19465,7 +19465,7 @@ def data_thread():
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
-            # 10.19.01: screenshot-inspired USA 15m color-regime signal runs in SHADOW only.
+            # 10.18.2: screenshot-inspired USA 15m color-regime signal runs in SHADOW only.
             # Do not override live Quant direction/orders until the transition replay is reviewed.
             if mode == "USA":
                 color_shadow = _calculate_usa_15m_color_regime_shadow(df_lev)
