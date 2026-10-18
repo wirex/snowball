@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.10
-# 10.18.10: USA 수동 /ai 결과를 당일 미장 최초 방향에 연결; NEUTRAL은 대기 유지
+# Version: 10.18.11
+# 10.18.11: 개장 5분 후 Vertex 최초판단; USA는 기준가 ±1.2% 이탈마다 재질의해 방향 유지/반전
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -118,9 +118,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.10"
+VERSION = "10.18.11"
 KOR_ENGINE_VERSION = "10.18.1"
-USA_ENGINE_VERSION = "10.18.10"
+USA_ENGINE_VERSION = "10.18.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2916,6 +2916,9 @@ def reset_engine_session(mode: str, reason: str):
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = {}
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = 0.0
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = ""
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
@@ -4772,10 +4775,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
                 _fixed_direction = str(_saved_fixed_state.get("direction") or "").upper().strip()
                 _fixed_initial_direction = str(_saved_fixed_state.get("initial_direction") or "").upper().strip()
                 _fixed_state_ok = (
-                    str(_saved_fixed_state.get("algorithm") or "") == "USA_VERTEX_FIXED_TREND_V1"
+                    str(_saved_fixed_state.get("algorithm") or "") == "USA_VERTEX_RECHECK_LOOP_V1"
                     and str(_saved_fixed_state.get("session_date") or "") == today
-                    and _fixed_direction in ("BULLISH", "BEARISH")
-                    and _fixed_initial_direction in ("BULLISH", "BEARISH")
+                    and _fixed_direction in ("NEUTRAL", "BULLISH", "BEARISH")
+                    and _fixed_initial_direction in ("NEUTRAL", "BULLISH", "BEARISH")
                     and _fixed_reference > 0
                 )
             LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = (
@@ -9052,39 +9055,30 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
 
 def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
-    """USA: Vertex sets the first direction; a fixed 1.20% adverse move flips once.
-
-    The reference is the latest completed 1-minute close available after the
-    session's scheduled Vertex result arrives. The reference never trails.
-    A completed close crossing the adverse threshold changes direction once;
-    the new direction then remains until the existing market-close liquidation.
-    """
+    """USA trend state is selected by Vertex; price moves trigger a fresh Vertex query."""
     engine_name = "USA_FIXED_TREND_1M"
-    algorithm_id = "USA_VERTEX_FIXED_TREND_V1"
+    algorithm_id = "USA_VERTEX_RECHECK_LOOP_V1"
     state = LIVE_CONFIG.setdefault("_USA_FIXED_TREND_STATE", {})
 
     try:
-        configured_pct = float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)
+        reversal_pct = max(
+            0.10,
+            min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
+        )
     except (TypeError, ValueError):
-        configured_pct = 1.20
-    reversal_pct = max(0.10, min(5.0, configured_pct))
+        reversal_pct = 1.20
 
     session_date = str(_session_date("USA") or "").strip()
-    current_session = str(
-        LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
-    ).upper().strip()
-    ai_session_date = str(
-        LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or ""
-    ).strip()
-    ai_direction = str(
-        LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or ""
-    ).upper().strip()
-    if ai_direction not in ("BULLISH", "BEARISH"):
-        ai_direction = ""
+    current_session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+    ai_session_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
+    ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "").upper().strip()
+    if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        ai_direction = "NEUTRAL"
     try:
         ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
     except (TypeError, ValueError):
         ai_confidence = 0.0
+
     def _safe_float(value):
         try:
             parsed_value = float(value)
@@ -9095,55 +9089,47 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
     state_date = str(state.get("session_date") or "").strip()
     state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
     reference_price = _safe_float(state.get("reference_price"))
-    reversal_line = _safe_float(state.get("reversal_line"))
-    initial_direction = str(state.get("initial_direction") or "").upper().strip()
-    reversal_done = bool(state.get("reversal_done", False))
+    initial_direction = str(state.get("initial_direction") or "NEUTRAL").upper().strip()
+    valid_directions = ("NEUTRAL", "BULLISH", "BEARISH")
     state_valid = (
         state.get("algorithm") == algorithm_id
         and state_date == session_date
-        and state_direction in ("BULLISH", "BEARISH")
-        and initial_direction in ("BULLISH", "BEARISH")
+        and state_direction in valid_directions
+        and initial_direction in valid_directions
         and reference_price is not None
         and reference_price > 0
-        and reversal_line is not None
-        and reversal_line > 0
     )
     if not state_valid:
         state.clear()
         state_direction = "NEUTRAL"
         reference_price = None
-        reversal_line = None
-        initial_direction = ""
-        reversal_done = False
+        initial_direction = "NEUTRAL"
 
-    def _result(
-        direction="NEUTRAL",
-        trigger="WAIT_VERTEX",
-        changed=False,
-        bar_key="",
-        close_price=None,
-        replayed=False,
-    ):
+    def _result(direction="NEUTRAL", trigger="WAIT_VERTEX", bar_key="", close_price=None):
         result_direction = str(direction or "NEUTRAL").upper().strip()
         color = (
             "GREEN" if result_direction == "BULLISH"
             else "RED" if result_direction == "BEARISH"
             else "WAIT"
         )
-        reference = _safe_float(state.get("reference_price"))
-        line = _safe_float(state.get("reversal_line"))
-        reversal_has_happened = bool(state.get("reversal_done", False))
-        close_value = _safe_float(close_price)
-        reference_text = f"{reference:.4f}" if reference is not None else "NA"
-        line_text = f"{line:.4f}" if line is not None else "NA"
-        close_text = f"{close_value:.4f}" if close_value is not None else "NA"
-        reason = (
-            f"📍 [USA_FIXED_TREND_1M] Vertex={ai_direction or 'N/A'} "
-            f"confidence={ai_confidence:.3f} | {color}/{result_direction} "
-            f"| close={close_text} | reference={reference_text} "
-            f"| reversal_line={line_text} | threshold={reversal_pct:.2f}% "
-            f"| reversal_done={reversal_has_happened} | trigger={trigger}"
-        )
+        ref = _safe_float(state.get("reference_price"))
+        close = _safe_float(close_price)
+        if result_direction == "BULLISH" and ref is not None:
+            line = ref * (1.0 - reversal_pct / 100.0)
+        elif result_direction == "BEARISH" and ref is not None:
+            line = ref * (1.0 + reversal_pct / 100.0)
+        else:
+            line = None
+        direction_label = str(state.get("vertex_direction") or ai_direction or "NEUTRAL")
+        if close is not None:
+            reason = (
+                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
+                f"| direction={result_direction} | close={close:.4f}"
+            )
+        else:
+            reason = f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
+        reason += f" | reference={ref:.4f}" if ref is not None else " | reference=NA"
+        reason += f" | deviation_trigger=±{reversal_pct:.2f}% | next Vertex query on threshold"
         return {
             "MARKET_STATE": engine_name,
             "TREND_DIRECTION": result_direction,
@@ -9151,28 +9137,26 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
             "RESOLVED_ENGINE": engine_name,
             "SIGNAL_ENGINE": engine_name,
             "REASON": reason,
-            # Keep these legacy result keys so existing reporting/execution callers stay compatible.
             "POWER_COLOR_REGIME_COLOR": color,
             "POWER_COLOR_REGIME_DIRECTION": result_direction,
-            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "FIXED_TREND_CONTINUE"),
-            "POWER_COLOR_REGIME_CHANGED": bool(changed),
+            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
+            "POWER_COLOR_REGIME_CHANGED": False,
             "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or state.get("last_bar_key") or ""),
-            "POWER_COLOR_REGIME_CLOSE": close_value,
-            "POWER_COLOR_REGIME_EXTREME": close_value,
+            "POWER_COLOR_REGIME_CLOSE": close,
+            "POWER_COLOR_REGIME_EXTREME": close,
             "POWER_COLOR_REGIME_REVERSAL_LINE": line,
-            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": reference,
-            "POWER_COLOR_REGIME_REFERENCE": reference,
+            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": ref,
+            "POWER_COLOR_REGIME_REFERENCE": ref,
             "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
             "POWER_COLOR_REGIME_CONFIRM_BARS": 1,
-            "POWER_COLOR_REGIME_REPLAYED": bool(replayed),
-            "USA_FIXED_TREND_REFERENCE_PRICE": reference,
-            "USA_FIXED_TREND_REVERSAL_DONE": reversal_has_happened,
-            "USA_FIXED_TREND_INITIAL_DIRECTION": (
-                str(state.get("initial_direction") or "") if state else ""
-            ),
-            "USA_FIXED_TREND_VERTEX_DIRECTION": ai_direction,
-            "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
-            "MAJOR_SWING_3M_TRIGGER": str(trigger or "FIXED_TREND_CONTINUE"),
+            "POWER_COLOR_REGIME_REPLAYED": False,
+            "USA_FIXED_TREND_REFERENCE_PRICE": ref,
+            "USA_FIXED_TREND_REVERSAL_DONE": bool(state.get("reversal_count", 0)),
+            "USA_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
+            "USA_FIXED_TREND_VERTEX_DIRECTION": direction_label,
+            "USA_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
+            "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
+            "MAJOR_SWING_3M_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
             "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
             "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
@@ -9183,50 +9167,38 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         }
 
     if not session_date:
-        return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_DATE")
-
-    if not state_valid and (
-        ai_session_date != session_date
-        or ai_direction not in ("BULLISH", "BEARISH")
-        or current_session not in ("PREMARKET", "REGULAR")
-    ):
-        trigger = (
-            "WAIT_VERTEX_SESSION"
-            if ai_session_date != session_date
-            else "WAIT_VERTEX_DIRECTION"
-            if ai_direction not in ("BULLISH", "BEARISH")
-            else "WAIT_MARKET_SESSION"
-        )
-        return _result("NEUTRAL", trigger)
+        return _result("NEUTRAL", "WAIT_SESSION_DATE")
+    if not state_valid:
+        if (
+            ai_session_date != session_date
+            or ai_direction not in valid_directions
+            or current_session not in ("PREMARKET", "REGULAR")
+        ):
+            wait_trigger = (
+                "WAIT_VERTEX_SESSION" if ai_session_date != session_date
+                else "WAIT_MARKET_SESSION" if current_session not in ("PREMARKET", "REGULAR")
+                else "WAIT_VERTEX_DIRECTION"
+            )
+            return _result("NEUTRAL", wait_trigger)
 
     if df is None or len(df) < 2:
         return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
 
     try:
-        # The final row may still be forming; only completed 1-minute candles are evaluated.
+        # Current last row may be forming. Do not use it to set or move reference.
         work = df.iloc[:-1].copy()
         if work.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
-
         if "minute_key" in work.columns:
             raw_ts = work["minute_key"].astype(str).str.strip()
             parsed = pd.to_datetime(raw_ts, format="%Y%m%d%H%M", errors="coerce")
-            fallback = pd.to_datetime(raw_ts, errors="coerce")
-            parsed = parsed.where(parsed.notna(), fallback)
+            parsed = parsed.where(parsed.notna(), pd.to_datetime(raw_ts, errors="coerce"))
         elif "datetime" in work.columns:
             parsed = pd.to_datetime(work["datetime"], errors="coerce")
         elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
-            date_part = (
-                work["stck_bsop_date"].astype(str)
-                .str.replace(r"\D", "", regex=True).str[-8:]
-            )
-            time_part = (
-                work["stck_cntg_hour"].astype(str)
-                .str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
-            )
-            parsed = pd.to_datetime(
-                date_part + time_part, format="%Y%m%d%H%M", errors="coerce"
-            )
+            date_part = work["stck_bsop_date"].astype(str).str.replace(r"\D", "", regex=True).str[-8:]
+            time_part = work["stck_cntg_hour"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
+            parsed = pd.to_datetime(date_part + time_part, format="%Y%m%d%H%M", errors="coerce")
         elif isinstance(work.index, pd.DatetimeIndex):
             parsed = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
         else:
@@ -9235,7 +9207,6 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         close_col = next((col for col in ("stck_prpr", "close") if col in work.columns), None)
         if close_col is None:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_CLOSE_COLUMN")
-
         bars = pd.DataFrame(index=work.index)
         bars["close"] = pd.to_numeric(work[close_col], errors="coerce").to_numpy()
         bars["_ts"] = np.asarray(parsed)
@@ -9243,164 +9214,72 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         bars = bars[bars["close"] > 0]
         if bars.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_VALID_BARS")
-
         bars = bars.set_index("_ts").sort_index()
         bars = bars[~bars.index.duplicated(keep="last")]
-        # Never carry the prior day or after-hours move into this trading session.
         bars = bars[bars.index.strftime("%Y-%m-%d") == session_date].copy()
         bars = bars[bars.index.strftime("%H%M") < "1600"].copy()
         if bars.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_BARS")
-
         bars["_key"] = bars.index.strftime("%Y%m%d%H%M")
         latest_key = str(bars["_key"].iloc[-1])
         latest_close = float(bars["close"].iloc[-1])
         latest_ts = bars.index[-1]
 
         if not state_valid:
-            if latest_close <= 0:
-                return _result("NEUTRAL", "WAIT_REFERENCE_PRICE")
-            reference_price = latest_close
-            initial_direction = ai_direction
-            reversal_line = (
-                reference_price * (1.0 - reversal_pct / 100.0)
-                if initial_direction == "BULLISH"
-                else reference_price * (1.0 + reversal_pct / 100.0)
+            ref_price = _safe_float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE"))
+            if ref_price is None or ref_price <= 0:
+                ref_price = latest_close
+            direction = ai_direction
+            line = (
+                ref_price * (1.0 - reversal_pct / 100.0) if direction == "BULLISH"
+                else ref_price * (1.0 + reversal_pct / 100.0) if direction == "BEARISH"
+                else None
             )
             state.update({
                 "initialized": True,
                 "algorithm": algorithm_id,
                 "session_date": session_date,
-                "direction": initial_direction,
-                "initial_direction": initial_direction,
-                "vertex_direction": initial_direction,
+                "direction": direction,
+                "initial_direction": direction,
+                "vertex_direction": direction,
                 "vertex_confidence": ai_confidence,
-                "reference_price": reference_price,
-                "reversal_line": reversal_line,
+                "reference_price": ref_price,
+                "reversal_line": line,
                 "reversal_pct": reversal_pct,
-                "reversal_done": False,
+                "reversal_count": 0,
+                "query_count": 1,
                 "last_bar_key": latest_key,
                 "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
                 "last_close": latest_close,
-                "last_trigger": "VERTEX_INITIAL_DIRECTION",
-                "initialized_ts": time.time(),
+                "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
+                "last_trigger": "VERTEX_INITIAL_DIRECTION" if direction != "NEUTRAL" else "VERTEX_INITIAL_NEUTRAL",
             })
-            LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = initial_direction
-            LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = reference_price
-            LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
-                "GREEN" if initial_direction == "BULLISH" else "RED"
-            )
             log_to_file(
-                f"🧭 [USA_FIXED_TREND INIT] session={session_date} "
-                f"Vertex={initial_direction} confidence={ai_confidence:.3f} "
-                f"reference={reference_price:.4f} "
-                f"reversal_line={reversal_line:.4f} threshold={reversal_pct:.2f}% "
-                f"bar={latest_key}"
+                f"🧭 [USA_FIXED_TREND INIT] session={session_date} Vertex={direction} "
+                f"reference={ref_price:.4f} trigger=±{reversal_pct:.2f}% bar={latest_key}"
             )
             try:
                 save_engine_state()
             except Exception as save_error:
-                log_to_file(
-                    f"⚠️ [USA_FIXED_TREND STATE SAVE] seed save failed: "
-                    f"{type(save_error).__name__}: {save_error}"
-                )
-            return _result(
-                initial_direction,
-                "VERTEX_INITIAL_DIRECTION",
-                False,
-                latest_key,
-                latest_close,
-            )
-
-        saved_key = str(state.get("last_bar_key") or "")
-        process_rows = bars[bars["_key"] > saved_key]
-        changed_live = False
-        trigger = "FIXED_TREND_CONTINUE"
-        direction = str(state.get("direction") or state_direction).upper().strip()
-        reference_price = float(state.get("reference_price"))
-        reversal_line = float(state.get("reversal_line"))
-        reversal_done = bool(state.get("reversal_done", False))
-        if process_rows.empty:
-            return _result(
-                direction,
-                str(state.get("last_trigger") or "FIXED_TREND_CONTINUE"),
-                False,
-                latest_key,
-                latest_close,
-            )
-
-        for bar_ts, row in process_rows.iterrows():
-            bar_close = float(row["close"])
-            bar_key = str(row["_key"])
-            if not reversal_done:
-                if initial_direction == "BULLISH" and bar_close <= reversal_line:
-                    direction = "BEARISH"
-                    reversal_done = True
-                    changed_live = True
-                    trigger = "FIXED_REFERENCE_DOWN_1P2_TO_BEARISH"
-                elif initial_direction == "BEARISH" and bar_close >= reversal_line:
-                    direction = "BULLISH"
-                    reversal_done = True
-                    changed_live = True
-                    trigger = "FIXED_REFERENCE_UP_1P2_TO_BULLISH"
-            # Once reversal_done is true, later candles cannot flip the trend again.
-            state.update({
-                "direction": direction,
-                "reversal_done": reversal_done,
-                "last_bar_key": bar_key,
-                "last_bar_ts": bar_ts.strftime("%Y-%m-%d %H:%M:%S"),
-                "last_close": bar_close,
-                "last_trigger": trigger if changed_live else "FIXED_TREND_CONTINUE",
-            })
-
-        state.update({
-            "algorithm": algorithm_id,
-            "session_date": session_date,
-            "direction": direction,
-            "initial_direction": initial_direction,
-            "reference_price": reference_price,
-            "reversal_line": reversal_line,
-            "reversal_pct": reversal_pct,
-            "reversal_done": reversal_done,
-            "last_bar_key": latest_key,
-            "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
-            "last_close": latest_close,
-            "last_trigger": trigger if changed_live else "FIXED_TREND_CONTINUE",
-        })
-        LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = direction
-        LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = reference_price
-        LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
-            "GREEN" if direction == "BULLISH" else "RED"
-        )
-        if changed_live:
-            log_to_file(
-                f"🔁 [USA_FIXED_TREND REVERSAL] session={session_date} "
-                f"{initial_direction}→{direction} | reference={reference_price:.4f} "
-                f"| trigger_line={reversal_line:.4f} | close={latest_close:.4f} "
-                f"| threshold={reversal_pct:.2f}% | one_flip_done=True "
-                f"| bar={latest_key}"
-            )
-            try:
-                save_engine_state()
-            except Exception as save_error:
-                log_to_file(
-                    f"⚠️ [USA_FIXED_TREND STATE SAVE] reversal save failed: "
-                    f"{type(save_error).__name__}: {save_error}"
-                )
+                log_to_file(f"⚠️ [USA_FIXED_TREND STATE SAVE] {type(save_error).__name__}: {save_error}")
+        else:
+            if latest_key > str(state.get("last_bar_key") or ""):
+                state["last_bar_key"] = latest_key
+                state["last_bar_ts"] = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
+                state["last_close"] = latest_close
 
         return _result(
-            direction,
-            trigger if changed_live else "FIXED_TREND_CONTINUE",
-            changed_live,
+            str(state.get("direction") or "NEUTRAL"),
+            str(state.get("last_trigger") or "VERTEX_STATE_CONTINUE"),
             latest_key,
             latest_close,
         )
     except Exception as e:
         log_to_file(
-            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: "
-            f"{type(e).__name__}: {e}"
+            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: {type(e).__name__}: {e}"
         )
         return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
+
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
@@ -14094,45 +13973,40 @@ def format_premarket_history(market):
     return "\n".join(lines)
 
 
-def _claim_usa_preopen_vertex_once(session_date):
-    """NY 거래일 기준 USA 정규장 전 Vertex 호출을 하루 1회만 허용한다."""
+def _claim_vertex_session_once(market, session_date):
+    """Persist a once-per-session marker so scheduled opening Vertex calls survive restarts."""
+    market = str(market or "").upper().strip()
     session_date = str(session_date or "").strip()
-    if not session_date:
+    if market not in ("KOR", "USA") or not session_date:
         return False
-
-    state_path = f"{STATE_PATH}.usa_preopen_vertex.json"
+    marker = f"_{market}_OPEN_VERTEX_ATTEMPT_DATE"
+    state_path = f"{STATE_PATH}.{market.lower()}_open_vertex.json"
     with STATE_SAVE_LOCK:
-        # 같은 프로세스 내 재진입/반복 호출 차단
-        if str(LIVE_CONFIG.get("_USA_PREOPEN_VERTEX_ATTEMPT_DATE") or "") == session_date:
+        if str(LIVE_CONFIG.get(marker) or "") == session_date:
             return False
-
         try:
-            state = {}
+            saved = {}
             if os.path.exists(state_path):
                 with open(state_path, "r", encoding="utf-8") as f:
                     loaded = json.load(f)
                     if isinstance(loaded, dict):
-                        state = loaded
-            if str(state.get("attempt_date") or "") == session_date:
-                LIVE_CONFIG["_USA_PREOPEN_VERTEX_ATTEMPT_DATE"] = session_date
+                        saved = loaded
+            if str(saved.get("attempt_date") or "") == session_date:
+                LIVE_CONFIG[marker] = session_date
                 return False
-
-            # API 호출보다 먼저 기록해 서버 재시작/스케줄 재진입 시 중복 호출을 막는다.
-            state["attempt_date"] = session_date
-            state["attempt_ts"] = time.time()
+            saved["attempt_date"] = session_date
+            saved["attempt_ts"] = time.time()
             tmp_path = state_path + ".tmp"
             os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
             with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(state, f, ensure_ascii=False, indent=2)
+                json.dump(saved, f, ensure_ascii=False, indent=2)
             os.replace(tmp_path, state_path)
         except Exception as e:
-            # 파일 기록 실패 시에도 현재 프로세스에서는 중복 호출하지 않는다.
             log_to_file(
-                f"⚠️ [USA PREOPEN VERTEX] 1회 호출 마커 저장 실패: "
+                f"⚠️ [{market} OPEN VERTEX] once marker save failed: "
                 f"{type(e).__name__}: {e}"
             )
-
-        LIVE_CONFIG["_USA_PREOPEN_VERTEX_ATTEMPT_DATE"] = session_date
+        LIVE_CONFIG[marker] = session_date
         return True
 
 
@@ -14212,25 +14086,45 @@ def check_pre_market_time():
         LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
 
     # --------------------------------------------------------------
-    # KOR: 장전 데이터는 계속 수집하지만 Telegram 장전 리포트는
-    #       개장 10분 전(08:50) 1회만 발송한다.
-    #       분석 결과는 수동 /ai kor와 동일한 실시간 AI 경로를 사용한다.
+    # KOR: 장전 데이터 스냅샷을 수집하고 정규장 시작 5분 후(09:05)에 Vertex를 1회 호출한다.
     # --------------------------------------------------------------
     if kor_trade_day and "0800" <= kst_time < "0900":
         interval = int(LIVE_CONFIG.get("PREMARKET_SNAPSHOT_INTERVAL_SEC", 300) or 300)
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    if (not AI_MANUAL_ONLY) and kor_trade_day and "0850" <= kst_time < "0900" and not KOR_NOTIFY_DONE:
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = now_kst.strftime("%Y-%m-%d")
+    # KOR Vertex initial query: five minutes after the regular open (09:05 KST).
+    kor_open_session_date = now_kst.strftime("%Y-%m-%d")
+    if (
+        kor_trade_day
+        and "0905" <= kst_time < "0910"
+        and _claim_vertex_session_once("KOR", kor_open_session_date)
+    ):
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = kor_open_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        send_telegram_message("📡 [KOR 장전 최종] /ai와 동일한 실시간 AI 분석을 실행합니다.")
-        ai_ok = run_manual_ai_brain("KOR")
+        LIVE_CONFIG["_KOR_OPEN_VERTEX_MANAGED_CALL"] = True
+        log_to_file(
+            f"🧠 [KOR OPEN VERTEX] opening +5m query | "
+            f"KST={now_kst.strftime('%H:%M:%S')} | date={kor_open_session_date}"
+        )
+        old_ai_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            ai_ok = run_manual_ai_brain("KOR")
+        except Exception as e:
+            ai_ok = False
+            log_to_file(f"⚠️ [KOR OPEN VERTEX] {type(e).__name__}: {e}")
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = old_ai_allowed
+            LIVE_CONFIG["_KOR_OPEN_VERTEX_MANAGED_CALL"] = False
+
         if ai_ok:
             LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = str(
-                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or ""
+                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "NEUTRAL"
             ).upper().strip()
+            if LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = "NEUTRAL"
             LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = float(
                 LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
             )
@@ -14240,22 +14134,20 @@ def check_pre_market_time():
             LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = float(
                 LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time()
             )
-            LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = now_kst.strftime("%Y-%m-%d")
+            LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = kor_open_session_date
             log_to_file(
-                f"🧠 [KOR AI SESSION] 장전 AI 저장 | "
-                f"direction={LIVE_CONFIG['KOR_PREMARKET_AI_DIRECTION']} | "
-                f"confidence={LIVE_CONFIG['KOR_PREMARKET_AI_CONFIDENCE']:.3f} | "
-                f"date={LIVE_CONFIG['KOR_PREMARKET_AI_SESSION_DATE']}"
+                f"🧠 [KOR OPEN VERTEX] result={LIVE_CONFIG['KOR_PREMARKET_AI_DIRECTION']} "
+                f"| confidence={LIVE_CONFIG['KOR_PREMARKET_AI_CONFIDENCE']:.3f} "
+                f"| date={kor_open_session_date}"
             )
             save_engine_state()
         else:
-            log_to_file("⚠️ [KOR AI SESSION] 장전 AI 결과 저장 실패 → 이번 거래일은 Quant 단독 사용")
+            log_to_file("⚠️ [KOR OPEN VERTEX] opening query failed; no AI gate refresh this session")
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
-    # USA: 장전 데이터는 계속 수집하지만 Telegram 장전 리포트는
-    #       미국장 개장 10분 전(NY 09:20) 1회만 발송한다.
-    #       분석 결과는 수동 /ai usa와 동일한 실시간 AI 경로를 사용한다.
+    # USA: 장전 데이터는 스냅샷 용도로만 수집한다.
+    # 정규장 5분 후(뉴욕 09:35)에 최초 Vertex 판단을 하고 이후 ±1.20% 이탈마다 재질의한다.
     # --------------------------------------------------------------
     usa_observe_minutes = int(
         LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120
@@ -14274,64 +14166,29 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             collect_premarket_snapshot("USA")
 
-    # 10.14.15: USA 정규장 시작 전(뉴욕 09:20~09:29) Vertex 분석을 거래일당 1회만 실행.
-    # 다른 자동 AI 기능은 계속 비활성화하며, 분석 결과는 자동매매 판단/주문에 사용하지 않는다.
-    usa_preopen_session_date = now_ny.strftime("%Y-%m-%d")
+        # USA Vertex initial query: five minutes after NY regular open (09:35 NY).
+    usa_open_session_date = now_ny.strftime("%Y-%m-%d")
     if (
         usa_trade_day
-        and "0920" <= ny_time < "0930"
-        and _claim_usa_preopen_vertex_once(usa_preopen_session_date)
+        and "0935" <= ny_time < "0940"
+        and _claim_vertex_session_once("USA", usa_open_session_date)
     ):
         USA_OPEN_NOTIFY_DONE = True
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_preopen_session_date
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_open_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
         log_to_file(
-            f"🧠 [USA PREOPEN VERTEX] 정규장 시작 전 1회 분석 시작 | "
-            f"NY={ny_time} | date={usa_preopen_session_date}"
+            f"🧠 [USA OPEN VERTEX] opening +5m query queued | "
+            f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | date={usa_open_session_date}"
         )
-        previous_ai_output_allowed = bool(
-            LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)
-        )
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-        try:
-            ai_ok = run_manual_ai_brain("USA")
-        except Exception as e:
-            ai_ok = False
-            log_to_file(
-                f"⚠️ [USA PREOPEN VERTEX] 호출 예외: "
-                f"{type(e).__name__}: {e}"
-            )
-        finally:
-            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_ai_output_allowed
-
-        if ai_ok:
-            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = str(
-                LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or ""
-            ).upper().strip()
-            LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = float(
-                LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0
-            )
-            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(
-                LIVE_CONFIG.get("VERTEX_AI_REASON") or ""
-            ).strip()
-            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(
-                LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()
-            )
-            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = usa_preopen_session_date
-            log_to_file(
-                f"🧠 [USA AI SESSION] 장전 Vertex 분석 결과 저장 | "
-                f"direction={LIVE_CONFIG['USA_PREMARKET_AI_DIRECTION']} | "
-                f"confidence={LIVE_CONFIG['USA_PREMARKET_AI_CONFIDENCE']:.3f} | "
-                f"date={LIVE_CONFIG['USA_PREMARKET_AI_SESSION_DATE']}"
-            )
-            save_engine_state()
-        else:
-            log_to_file(
-                "⚠️ [USA PREOPEN VERTEX] 오늘 예정된 1회 호출이 성공하지 않았습니다. "
-                "중복 호출 방지를 위해 자동 재시도하지 않습니다."
-            )
+        threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=("INITIAL_OPEN", usa_open_session_date, None, ""),
+            daemon=True,
+            name="USAInitialVertexQuery",
+        ).start()
 
 
 def check_market_time():
@@ -16238,6 +16095,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         LIVE_CONFIG["VERTEX_AI_ENTRY_RISK"] = entry_risk
         LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
         LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
+        LIVE_CONFIG["VERTEX_AI_SOXL_CURRENT_PRICE"] = float(soxl_current or 0.0)
+        LIVE_CONFIG["VERTEX_AI_SOXS_CURRENT_PRICE"] = float(soxs_current or 0.0)
 
         soxl_current_text = f"${soxl_current:,.2f}" if soxl_current > 0 else "N/A"
         soxs_current_text = f"${soxs_current:,.2f}" if soxs_current > 0 else "N/A"
@@ -16265,7 +16124,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
             f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
             f"• 핵심 근거: {reason}\n"
-            "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
+            "• 미장 추세: 시작 전이면 Vertex 방향을 반영하고, 진행 중에는 수동 /ai가 기준가를 재설정하지 않습니다."
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
@@ -16288,7 +16147,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         except Exception:
             pass
 
-        send_telegram_message(msg)
+        if not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False)):
+            send_telegram_message(msg)
+        else:
+            log_to_file(
+                f"🧠 [USA VERTEX MANAGED] full AI summary retained in file log; "
+                f"loop action message follows | bias={bias}"
+            )
         return True
 
     except Exception as e:
@@ -17379,12 +17244,248 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         )
 
 
+def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_reason="MANUAL", trigger_price=None, trigger_bar_key=""):
+    """Apply a successful USA Vertex result and recenter the ±1.2% query anchor."""
+    direction = str(ai_direction or "NEUTRAL").upper().strip()
+    if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        direction = "NEUTRAL"
+    session_date = str(_session_date("USA") or "").strip()
+    try:
+        pct = max(0.10, min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
+    except (TypeError, ValueError):
+        pct = 1.20
+    state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE")
+    if not isinstance(state, dict):
+        state = {}
+    state_date = str(state.get("session_date") or "").strip()
+    state_dir = str(state.get("direction") or "NEUTRAL").upper().strip()
+    try:
+        old_ref = float(state.get("reference_price") or 0.0)
+    except (TypeError, ValueError):
+        old_ref = 0.0
+    state_valid = (
+        state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
+        and state_date == session_date
+        and state_dir in ("NEUTRAL", "BULLISH", "BEARISH")
+        and old_ref > 0
+    )
+    if not state_valid:
+        state = {}
+        state_dir = "NEUTRAL"
+        old_ref = 0.0
+
+    managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+    old_direction = state_dir if state_valid else "NEUTRAL"
+    directional_state_active = state_valid and old_direction in ("BULLISH", "BEARISH")
+    if managed:
+        if directional_state_active and direction == "NEUTRAL":
+            applied_direction = old_direction
+            action = "NEUTRAL → existing direction kept"
+        else:
+            applied_direction = direction
+            if not directional_state_active and direction in ("BULLISH", "BEARISH"):
+                action = "initial direction established"
+            elif applied_direction == old_direction:
+                action = "same direction → keep"
+            else:
+                action = "direction differs → reverse"
+    elif directional_state_active:
+        log_to_file(
+            f"🧠 [USA MANUAL /ai] result={direction} confidence={float(confidence or 0):.3f} "
+            f"| active loop preserved direction={old_direction} reference={old_ref:.4f}"
+        )
+        return old_direction
+    else:
+        applied_direction = direction
+        action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
+
+    try:
+        live_soxl = float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE") or 0.0)
+    except (TypeError, ValueError):
+        live_soxl = 0.0
+    try:
+        fallback_trigger_price = float(trigger_price or 0.0)
+    except (TypeError, ValueError):
+        fallback_trigger_price = 0.0
+    new_ref = live_soxl if live_soxl > 0 else fallback_trigger_price
+    if new_ref <= 0:
+        new_ref = old_ref
+    if new_ref <= 0:
+        log_to_file(
+            f"⚠️ [USA VERTEX LOOP] reference not updated: valid SOXL price unavailable | direction={direction}"
+        )
+        return applied_direction
+
+    initial_direction = (
+        str(state.get("initial_direction") or "NEUTRAL").upper().strip()
+        if state_valid else applied_direction
+    )
+    if initial_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
+        initial_direction = applied_direction
+    prior_reversal_count = int(state.get("reversal_count", 0) or 0) if state_valid else 0
+    changed = (
+        directional_state_active
+        and applied_direction in ("BULLISH", "BEARISH")
+        and applied_direction != old_direction
+    )
+    reversal_count = prior_reversal_count + (1 if changed else 0)
+    line = (
+        new_ref * (1.0 - pct / 100.0) if applied_direction == "BULLISH"
+        else new_ref * (1.0 + pct / 100.0) if applied_direction == "BEARISH"
+        else None
+    )
+    old_query_count = int(state.get("query_count", 0) or 0) if state_valid else 0
+    new_state = {
+        "initialized": True,
+        "algorithm": "USA_VERTEX_RECHECK_LOOP_V1",
+        "session_date": session_date,
+        "direction": applied_direction,
+        "initial_direction": initial_direction,
+        "vertex_direction": direction,
+        "vertex_confidence": float(confidence or 0.0),
+        "reference_price": new_ref,
+        "reversal_line": line,
+        "reversal_pct": pct,
+        "reversal_count": reversal_count,
+        "query_count": old_query_count + 1,
+        "last_bar_key": str(trigger_bar_key or state.get("last_bar_key") or ""),
+        "last_bar_ts": str(state.get("last_bar_ts") or ""),
+        "last_close": fallback_trigger_price if fallback_trigger_price > 0 else state.get("last_close"),
+        "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
+        "last_trigger": (
+            "VERTEX_RECHECK_REVERSAL" if changed
+            else "VERTEX_RECHECK_CONTINUE" if managed and applied_direction in ("BULLISH", "BEARISH")
+            else "VERTEX_NEUTRAL_WAIT" if applied_direction == "NEUTRAL"
+            else "VERTEX_INITIAL_DIRECTION"
+        ),
+    }
+    LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = new_state
+    try:
+        save_engine_state()
+    except Exception as e:
+        log_to_file(f"⚠️ [USA VERTEX LOOP] state persistence failed: {type(e).__name__}: {e}")
+
+    if managed:
+        reason = str(managed_reason or "VERTEX_RECHECK").upper().strip()
+        msg = (
+            f"🧭 [USA VERTEX LOOP] {reason}\n"
+            f"• 이전 방향: {old_direction}\n"
+            f"• Vertex 결과: {direction} ({float(confidence or 0.0):.1%})\n"
+            f"• 처리: {action}\n"
+            f"• 적용 방향: {applied_direction}\n"
+            f"• 새 기준가(SOXL): SOXL={new_ref:,.2f}\n"
+            f"• 재질의 기준: 기준가에서 ±{pct:.2f}%\n"
+            f"• 당일 반전 누적: {reversal_count}회"
+        )
+        log_to_file(msg)
+        send_telegram_message(msg)
+    else:
+        log_to_file(
+            f"🧭 [USA MANUAL /ai] session={session_date} direction={direction} "
+            f"| loop seeded={applied_direction} reference={new_ref:.4f} "
+            f"| threshold=±{pct:.2f}%"
+        )
+    return applied_direction
+
+
+def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trigger_bar_key=""):
+    """Run Vertex outside the trading loop and serialize its result/state update."""
+    if str(_session_date("USA") or "").strip() != str(session_date or "").strip():
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        log_to_file("⏭️ [USA VERTEX LOOP] dropped query because session date changed")
+        return
+    # The same re-entrant lock is used inside run_vertex_ai_brain, preventing a manual /ai
+    # from being mistaken for a managed query while its context flags are set.
+    with VERTEX_ANALYSIS_LOCK:
+        previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+        previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
+        previous_trigger_price = LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE")
+        previous_trigger_bar = str(LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_BAR_KEY") or "")
+        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
+        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = str(reason or "VERTEX_RECHECK")
+        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = trigger_price
+        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = str(trigger_bar_key or "")
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            ok = run_manual_ai_brain("USA")
+            if not ok:
+                log_to_file(
+                    f"⚠️ [USA VERTEX LOOP] Vertex query failed | reason={reason} "
+                    f"| cooldown=60s; last reference retained"
+                )
+        except Exception as e:
+            log_to_file(f"⚠️ [USA VERTEX LOOP] query exception: {type(e).__name__}: {e}")
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
+            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
+            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
+            LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = previous_trigger_price
+            LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = previous_trigger_bar
+            LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+
+
+def _schedule_usa_vertex_recheck_on_threshold(quant_result):
+    """Requery Vertex when the completed SOXL close moves ±1.2% from the last Vertex anchor."""
+    try:
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session_date = now_ny.strftime("%Y-%m-%d")
+        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
+        if session != "REGULAR" or not ("0935" <= now_ny.strftime("%H%M") < "1550"):
+            return False
+        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
+            return True
+        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+        if (
+            not isinstance(state, dict)
+            or state.get("algorithm") != "USA_VERTEX_RECHECK_LOOP_V1"
+            or str(state.get("session_date") or "") != session_date
+            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("NEUTRAL", "BULLISH", "BEARISH")
+        ):
+            return False
+        try:
+            ref_price = float(state.get("reference_price") or 0.0)
+            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
+        except (TypeError, ValueError):
+            return False
+        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "").strip()
+        if ref_price <= 0 or close_price <= 0 or not bar_key:
+            return False
+        deviation_pct = abs((close_price / ref_price) - 1.0) * 100.0
+        threshold = max(0.10, min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
+        if deviation_pct < threshold:
+            return False
+        now_ts = time.time()
+        last_attempt = float(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
+        if now_ts - last_attempt < 60.0:
+            return False
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
+        log_to_file(
+            f"🟠 [USA VERTEX LOOP TRIGGER] bar={bar_key} close={close_price:.4f} "
+            f"reference={ref_price:.4f} deviation={deviation_pct:+.3f}% "
+            f"threshold=±{threshold:.2f}% | last_direction={state.get('direction')}"
+        )
+        thread = threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=("THRESHOLD_RECHECK", session_date, close_price, bar_key),
+            daemon=True,
+            name="USAVertexThresholdRecheck",
+        )
+        thread.start()
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [USA VERTEX LOOP] scheduler error: {type(e).__name__}: {e}")
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        return False
+
+
 def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     """
     /ai 수동 명령:
-    - USA → Vertex AI + SOXL 기술적 분석
-    - KOR → Vertex AI + KOSPI200 선물/반도체 장전 분석
-    - 실제 자동매매 신호/포지션은 변경하지 않는다.
+    - USA → Vertex AI + SOXL 기술적 분석 및 미장 추세 loop의 초기 방향 지정
+    - KOR → Vertex AI + KOSPI200 선물/반도체 분석; 결과를 당일 보조 방향확인에 저장
     """
     if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
         log_to_file("⏭️ [AI] 수동 /ai 요청 플래그 없음 — AI 호출 차단")
@@ -17395,72 +17496,38 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
         market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
     try:
-        # USA /ai 결과를 fixed-trend 엔진의 당일 시작 방향으로 동기화한다.
-        # 아직 추세가 시작되지 않은 경우에만 다음 완료 1분봉부터 기준가를 잡는다.
-        # 이미 시작된 추세는 수동 재분석만으로 리셋하지 않아 세션당 1회 반전 제한을 유지한다.
+        # USA /ai results start a waiting loop, while automatic threshold rechecks can update active direction.
         if market == "USA":
-            ai_ok = run_vertex_ai_brain(
-                market=market,
-                ticker="SOXL",
-                chat_id=chat_id,
-            )
+            ai_ok = run_vertex_ai_brain(market=market, ticker="SOXL", chat_id=chat_id)
             if not ai_ok:
                 return False
-
-            ai_direction = str(
-                LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "NEUTRAL"
-            ).upper().strip()
+            ai_direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "NEUTRAL").upper().strip()
             if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
                 ai_direction = "NEUTRAL"
             try:
-                ai_confidence = float(
-                    LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0
-                )
+                ai_confidence = float(LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0)
             except (TypeError, ValueError):
                 ai_confidence = 0.0
 
             usa_session_date = str(_session_date("USA") or "").strip()
             LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ai_direction
             LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = ai_confidence
-            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(
-                LIVE_CONFIG.get("VERTEX_AI_REASON") or ""
-            ).strip()
-            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(
-                LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()
-            )
+            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip()
+            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time())
             LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = usa_session_date
 
-            fixed_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-            try:
-                fixed_reference_price = float(fixed_state.get("reference_price") or 0.0)
-            except (AttributeError, TypeError, ValueError):
-                fixed_reference_price = 0.0
-            fixed_state_active = (
-                isinstance(fixed_state, dict)
-                and str(fixed_state.get("algorithm") or "") == "USA_VERTEX_FIXED_TREND_V1"
-                and str(fixed_state.get("session_date") or "") == usa_session_date
-                and str(fixed_state.get("direction") or "").upper().strip()
-                in ("BULLISH", "BEARISH")
-                and fixed_reference_price > 0
+            applied_direction = _apply_usa_vertex_result_to_fixed_state(
+                ai_direction=ai_direction,
+                confidence=ai_confidence,
+                managed_reason=str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "MANUAL"),
+                trigger_price=LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"),
+                trigger_bar_key=str(LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_BAR_KEY") or ""),
             )
-            if fixed_state_active:
-                log_to_file(
-                    f"🧠 [USA MANUAL /ai] result={ai_direction} confidence={ai_confidence:.3f} "
-                    f"| active fixed trend preserved direction={fixed_state.get('direction')} "
-                    f"reference={fixed_reference_price:.4f} "
-                    f"reversal_done={bool(fixed_state.get('reversal_done', False))}"
-                )
-            elif ai_direction in ("BULLISH", "BEARISH"):
-                log_to_file(
-                    f"🧭 [USA MANUAL /ai] session={usa_session_date} "
-                    f"direction={ai_direction} confidence={ai_confidence:.3f} "
-                    f"| fixed trend armed; next completed 1-minute close becomes reference"
-                )
-            else:
-                log_to_file(
-                    f"⏸️ [USA MANUAL /ai] session={usa_session_date} NEUTRAL "
-                    f"| fixed-trend engine remains WAIT; no reference price or trade direction is seeded"
-                )
+            log_to_file(
+                f"🧠 [USA /ai SYNC] result={ai_direction} applied={applied_direction} "
+                f"| managed={bool(LIVE_CONFIG.get('_USA_VERTEX_MANAGED_CALL'))} "
+                f"| session={usa_session_date}"
+            )
             return True
 
         # KOR 수동 /ai도 Vertex AI로 분석한다.
@@ -19545,19 +19612,18 @@ def data_thread():
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
             if mode == "KOR" and is_kor_open_warmup_active():
-                # 개장 워밍업 중에는 장전 AI/스케줄 알림 작업도 건너뛰고 Quant 내부 계산만 한다.
+                # 개장 직후 10분은 매매/신호 알림을 억제하지만, 09:05 예정된 Vertex 판단은 허용한다.
                 log_event_keepalive(
                     "KOR_OPEN_WARMUP_PREMARKET_SKIP",
-                    "⏭️ [KOR OPEN WARMUP] 09:00~09:09 내부 계산 전용 — 장전 스케줄/AI 호출 생략",
+                    "⏭️ [KOR OPEN WARMUP] 내부 계산 전용 — 장전 리포트 생략, KST 09:05 Vertex 판단은 실행",
                     interval_sec=60,
                 )
-            else:
-                try:
-                    check_pre_market_time()
-                except Exception as pre_e:
-                    log_to_file(
-                        f"⚠️ [PREMARKET] 스케줄 예외: {type(pre_e).__name__}: {pre_e}"
-                    )
+            try:
+                check_pre_market_time()
+            except Exception as pre_e:
+                log_to_file(
+                    f"⚠️ [PREMARKET] 스케줄 예외: {type(pre_e).__name__}: {pre_e}"
+                )
 
             if not is_running or is_shutdown:
                 why = "셧다운" if is_shutdown else "엔진 정지"
@@ -19724,10 +19790,15 @@ def data_thread():
                 prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
 
             quant_result = master_quant_engine(df_lev)
+            usa_vertex_query_started_this_cycle = False
+            if mode == "USA":
+                usa_vertex_query_started_this_cycle = bool(
+                    _schedule_usa_vertex_recheck_on_threshold(quant_result)
+                )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
-            # 10.18.9: Emit one file-log snapshot per completed bar for the fixed Vertex anchor threshold.
+            # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
             if mode == "USA":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
@@ -19796,7 +19867,7 @@ def data_thread():
                     )
                 _green_track_last_keys[mode] = _green_track_bar_key
 
-            # 10.18.9: USA fixed threshold can flip the Vertex-seeded direction once; existing order/risk gates remain in place.
+            # 10.18.11: The active direction changes only after a fresh Vertex answer; price movement alone only triggers re-analysis.
             if mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
@@ -20956,6 +21027,13 @@ def data_thread():
                 execute_time_allowed = (
                     not open_quiet
                     and not is_market_opening_warmup_active(mode)
+                    and not (
+                        mode == "USA"
+                        and (
+                            usa_vertex_query_started_this_cycle
+                            or bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
+                        )
+                    )
                     and is_regular_auto_trade_session(mode, execution_side)
                     and (mode != "USA" or usa_regular_flip)
                     and "⏳" not in str(reason)
