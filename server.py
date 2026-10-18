@@ -14169,63 +14169,37 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             collect_premarket_snapshot("USA")
 
-    # 10.14.15: USA 정규장 시작 전(뉴욕 09:20~09:29) Vertex 분석을 거래일당 1회만 실행.
-    # 다른 자동 AI 기능은 계속 비활성화하며, 분석 결과는 자동매매 판단/주문에 사용하지 않는다.
-    usa_preopen_session_date = now_ny.strftime("%Y-%m-%d")
+    # USA Vertex initial query: five minutes after NY regular open (09:35 NY).
+    usa_open_session_date = now_ny.strftime("%Y-%m-%d")
     if (
         usa_trade_day
-        and "0920" <= ny_time < "0930"
-        and _claim_usa_preopen_vertex_once(usa_preopen_session_date)
+        and "0935" <= ny_time < "0940"
+        and _claim_vertex_session_once("USA", usa_open_session_date)
     ):
         USA_OPEN_NOTIFY_DONE = True
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_preopen_session_date
+        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_open_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-
+        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
+        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = "INITIAL_OPEN"
         log_to_file(
-            f"🧠 [USA PREOPEN VERTEX] 정규장 시작 전 1회 분석 시작 | "
-            f"NY={ny_time} | date={usa_preopen_session_date}"
+            f"🧠 [USA OPEN VERTEX] opening +5m query | "
+            f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | date={usa_open_session_date}"
         )
-        previous_ai_output_allowed = bool(
-            LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)
-        )
+        old_ai_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
         try:
             ai_ok = run_manual_ai_brain("USA")
         except Exception as e:
             ai_ok = False
-            log_to_file(
-                f"⚠️ [USA PREOPEN VERTEX] 호출 예외: "
-                f"{type(e).__name__}: {e}"
-            )
+            log_to_file(f"⚠️ [USA OPEN VERTEX] {type(e).__name__}: {e}")
         finally:
-            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_ai_output_allowed
-
-        if ai_ok:
-            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = str(
-                LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or ""
-            ).upper().strip()
-            LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = float(
-                LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0
-            )
-            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(
-                LIVE_CONFIG.get("VERTEX_AI_REASON") or ""
-            ).strip()
-            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(
-                LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()
-            )
-            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = usa_preopen_session_date
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = old_ai_allowed
+            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = False
+            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = ""
+        if not ai_ok:
             log_to_file(
-                f"🧠 [USA AI SESSION] 장전 Vertex 분석 결과 저장 | "
-                f"direction={LIVE_CONFIG['USA_PREMARKET_AI_DIRECTION']} | "
-                f"confidence={LIVE_CONFIG['USA_PREMARKET_AI_CONFIDENCE']:.3f} | "
-                f"date={LIVE_CONFIG['USA_PREMARKET_AI_SESSION_DATE']}"
-            )
-            save_engine_state()
-        else:
-            log_to_file(
-                "⚠️ [USA PREOPEN VERTEX] 오늘 예정된 1회 호출이 성공하지 않았습니다. "
-                "중복 호출 방지를 위해 자동 재시도하지 않습니다."
+                "⚠️ [USA OPEN VERTEX] initial call failed; threshold loop will wait for a valid same-session Vertex result"
             )
 
 
