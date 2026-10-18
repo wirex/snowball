@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.2
-# 10.18.2: USA 15분 색상 구간 전환 엔진을 shadow 계산으로 추가; 기존 주문 방향은 유지
+# Version: 10.18.3
+# 10.18.3: USA 독립 1분 Power Color Regime — 활성 극값 대비 1.20% 역행 + 완료봉 2회 확인으로 RED/GREEN 전환
+# 10.18.2: 15분 색상 구간 실험을 완료봉 기준 1분 Power Color Regime으로 대체
 # 10.18.1: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
 # 10.17.01: USA 정규장 반전은 최신 확정 피벗선 돌파/이탈을 각 완료봉에서 재검증; 불합격 시 내부 방향을 FINAL 방향으로 복구
 # 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
@@ -112,7 +113,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.2"
+VERSION = "10.18.3"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5824,7 +5825,7 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     if mode == "KOR":
         engine = "MAJOR_SWING_3M"
     elif mode == "USA":
-        engine = "MAJOR_SWING_3M"
+        engine = "POWER_COLOR_REGIME_1M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -8997,66 +8998,136 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     }
 
 
-def _calculate_usa_15m_color_regime_shadow(df: pd.DataFrame) -> dict:
-    """완료 15분봉의 직전 구간 돌파/이탈로 추세색 구간을 추적한다.
+def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
+    """USA 독립 1분 RED/GREEN 추세 구간 엔진.
 
-    이 버전은 관찰(shadow) 전용이다. 기존 매매 신호나 주문은 변경하지 않는다.
-    GREEN/BULLISH: 직전 N개 15분봉 고가 구간을 상향 돌파
-    RED/BEARISH: 직전 N개 15분봉 저가 구간을 하향 이탈
-    색상 구간은 반대쪽 돌파가 발생할 때까지 유지한다.
+    - 미완성 최신 1분봉은 제외한다.
+    - 현재 방향의 극값(상승은 고점, 하락은 저점)을 추적한다.
+    - 극값에서 기본 1.20% 이상 역행한 완료봉 종가가 2회 연속 확인될 때만 색상을 바꾼다.
+    - 고가/저가 구조나 기존 Major Swing, Deep Reversal 신호를 조합하지 않는다.
     """
-    state = LIVE_CONFIG.setdefault("_USA_15M_COLOR_REGIME_STATE", {})
-    old_direction = str(state.get("direction") or "").upper().strip()
-    if old_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
-        old_direction = "NEUTRAL"
-
-    empty_result = {
-        "USA_15M_COLOR_REGIME_DIRECTION": old_direction,
-        "USA_15M_COLOR_REGIME_COLOR": (
-            "GREEN" if old_direction == "BULLISH"
-            else "RED" if old_direction == "BEARISH"
-            else "BLUE"
-        ),
-        "USA_15M_COLOR_REGIME_TRIGGER": "COLOR_WAIT_DATA",
-        "USA_15M_COLOR_REGIME_BAR_KEY": str(state.get("last_bar_key") or ""),
-        "USA_15M_COLOR_REGIME_CLOSE": None,
-        "USA_15M_COLOR_REGIME_CHANGED": False,
-    }
+    engine_name = "POWER_COLOR_REGIME_1M"
+    state = LIVE_CONFIG.setdefault("_USA_POWER_COLOR_REGIME_STATE", {})
+    state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
+    if state_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
+        state_direction = "NEUTRAL"
 
     try:
-        if df is None or df.empty:
-            return empty_result
+        reversal_pct = max(
+            0.10,
+            min(5.0, float(LIVE_CONFIG.get("USA_POWER_COLOR_REVERSAL_PCT", 1.20) or 1.20)),
+        )
+    except (TypeError, ValueError):
+        reversal_pct = 1.20
+    try:
+        confirm_bars = max(
+            2,
+            min(5, int(LIVE_CONFIG.get("USA_POWER_COLOR_CONFIRM_BARS", 2) or 2)),
+        )
+    except (TypeError, ValueError):
+        confirm_bars = 2
+    try:
+        seed_bars = max(
+            3,
+            min(10, int(LIVE_CONFIG.get("USA_POWER_COLOR_SEED_BARS", 3) or 3)),
+        )
+    except (TypeError, ValueError):
+        seed_bars = 3
 
-        raw = drop_forming_bar(df.copy())
-        if raw is None or raw.empty:
-            return empty_result
+    def _result(
+        direction,
+        trigger="COLOR_WAIT_DATA",
+        changed=False,
+        bar_key="",
+        close_price=None,
+        extreme_price=None,
+        reversal_line=None,
+        transition_time="",
+        replayed=False,
+    ):
+        direction = str(direction or "NEUTRAL").upper().strip()
+        color = (
+            "GREEN" if direction == "BULLISH"
+            else "RED" if direction == "BEARISH"
+            else "WAIT"
+        )
+        close_text = (
+            f"{float(close_price):.4f}" if close_price is not None else "NA"
+        )
+        reason = (
+            f"🎨 [POWER COLOR] {color}/{direction} | close={close_text} "
+            f"| reversal={reversal_pct:.2f}% x {confirm_bars} completed bars "
+            f"| trigger={trigger}"
+        )
+        return {
+            "MARKET_STATE": engine_name,
+            "TREND_DIRECTION": direction,
+            "ENGINE": engine_name,
+            "RESOLVED_ENGINE": engine_name,
+            "SIGNAL_ENGINE": engine_name,
+            "REASON": reason,
+            "POWER_COLOR_REGIME_COLOR": color,
+            "POWER_COLOR_REGIME_DIRECTION": direction,
+            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "COLOR_CONTINUE"),
+            "POWER_COLOR_REGIME_CHANGED": bool(changed),
+            "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or ""),
+            "POWER_COLOR_REGIME_CLOSE": close_price,
+            "POWER_COLOR_REGIME_EXTREME": extreme_price,
+            "POWER_COLOR_REGIME_REVERSAL_LINE": reversal_line,
+            "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
+            "POWER_COLOR_REGIME_CONFIRM_BARS": confirm_bars,
+            "POWER_COLOR_REGIME_REPLAYED": bool(replayed),
+            # Backward-compatible keys consumed by the existing execution gates.
+            "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
+            "MAJOR_SWING_3M_TRIGGER": str(trigger or "COLOR_CONTINUE"),
+            # USA Entry Filter was configured as disabled; this new regime engine
+            # does not silently reintroduce EMA/RSI/BOS entry rules.
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
+            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
+            "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
+            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
+            "USA_DEEP_REVERSAL": False,
+            "USA_DEEP_REVERSAL_SCORE": 0,
+        }
 
-        work = raw.copy()
-        if "session" in work.columns:
-            sessions = work["session"].fillna("").astype(str).str.upper().str.strip()
-            allowed = {
-                "DAY", "PRE", "REG", "AFTER", "PREMARKET", "REGULAR",
-                "EXTENDED", "POST",
-            }
-            work = work[sessions.isin(allowed)].copy()
+    if df is None or len(df) < 4:
+        return _result(state_direction)
+
+    try:
+        # In this server's KIS buffer, the final row is the forming 1-minute candle.
+        work = df.iloc[:-1].copy()
         if work.empty:
-            return empty_result
+            return _result(state_direction)
 
         if "minute_key" in work.columns:
-            ts = pd.to_datetime(
-                work["minute_key"].astype(str).str.strip(),
-                format="%Y%m%d%H%M",
-                errors="coerce",
-            )
+            raw_ts = work["minute_key"].astype(str).str.strip()
+            parsed = pd.to_datetime(raw_ts, format="%Y%m%d%H%M", errors="coerce")
+            fallback = pd.to_datetime(raw_ts, errors="coerce")
+            parsed = parsed.where(parsed.notna(), fallback)
         elif "datetime" in work.columns:
-            ts = pd.to_datetime(work["datetime"], errors="coerce")
+            parsed = pd.to_datetime(work["datetime"], errors="coerce")
+        elif (
+            "stck_bsop_date" in work.columns
+            and "stck_cntg_hour" in work.columns
+        ):
+            date_part = (
+                work["stck_bsop_date"].astype(str)
+                .str.replace(r"\D", "", regex=True).str[-8:]
+            )
+            time_part = (
+                work["stck_cntg_hour"].astype(str)
+                .str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
+            )
+            parsed = pd.to_datetime(
+                date_part + time_part, format="%Y%m%d%H%M", errors="coerce"
+            )
         elif isinstance(work.index, pd.DatetimeIndex):
-            ts = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
+            parsed = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
         else:
-            return empty_result
+            return _result(state_direction, trigger="COLOR_WAIT_TIMESTAMP")
 
-        cols = {}
-        for name, candidates in {
+        col_map = {}
+        for logical, candidates in {
             "open": ("stck_oprc", "open"),
             "high": ("stck_hgpr", "high"),
             "low": ("stck_lwpr", "low"),
@@ -9064,155 +9135,258 @@ def _calculate_usa_15m_color_regime_shadow(df: pd.DataFrame) -> dict:
         }.items():
             col = next((c for c in candidates if c in work.columns), None)
             if col is None:
-                return empty_result
-            cols[name] = pd.to_numeric(work[col], errors="coerce")
+                return _result(state_direction, trigger="COLOR_WAIT_OHLC")
+            col_map[logical] = col
 
-        bars1 = pd.DataFrame(cols, index=work.index)
-        bars1["_ts"] = np.asarray(ts)
-        bars1 = bars1.dropna(subset=["_ts", "open", "high", "low", "close"])
-        bars1 = bars1.set_index("_ts").sort_index()
-        bars1 = bars1[~bars1.index.duplicated(keep="last")]
-        if bars1.empty:
-            return empty_result
+        bars = pd.DataFrame(index=work.index)
+        for logical, col in col_map.items():
+            bars[logical] = pd.to_numeric(work[col], errors="coerce").to_numpy()
+        bars["_pc_ts"] = np.asarray(parsed)
+        bars = bars.dropna(subset=["_pc_ts", "open", "high", "low", "close"])
+        bars = bars.set_index("_pc_ts").sort_index()
+        bars = bars[~bars.index.duplicated(keep="last")]
+        if bars.empty:
+            return _result(state_direction)
 
-        grouped = bars1.resample("15min", label="left", closed="left")
-        bars15 = grouped.agg({
-            "open": "first",
-            "high": "max",
-            "low": "min",
-            "close": "last",
-        })
-        bars15["minute_count"] = grouped["close"].count()
-        # 마지막 15분 구간이 진행 중이면 제외한다. 15개 1분봉이 있는 구간만 확정봉이다.
-        bars15 = bars15[bars15["minute_count"] >= 15].drop(columns=["minute_count"]).dropna()
-        if len(bars15) < 8:
-            return empty_result
+        # Do not carry yesterday's high/low into today's first color state.
+        latest_date = bars.index[-1].strftime("%Y-%m-%d")
+        bars = bars[bars.index.strftime("%Y-%m-%d") == latest_date].copy()
+        if len(bars) < seed_bars:
+            return _result(state_direction, trigger="COLOR_WAIT_SEED")
 
-        try:
-            lookback = int(LIVE_CONFIG.get("USA_15M_COLOR_LOOKBACK_BARS", 4) or 4)
-        except (TypeError, ValueError):
-            lookback = 4
-        lookback = max(2, min(12, lookback))
-        try:
-            threshold_pct = float(LIVE_CONFIG.get("USA_15M_COLOR_BREAK_PCT", 0.20) or 0.20)
-        except (TypeError, ValueError):
-            threshold_pct = 0.20
-        threshold_pct = max(0.0, min(2.0, threshold_pct))
+        bars["_pc_key"] = bars.index.strftime("%Y%m%d%H%M")
+        latest_key = str(bars["_pc_key"].iloc[-1])
+        latest_close = float(bars["close"].iloc[-1])
+        latest_ts = bars.index[-1]
+        current_session_date = latest_ts.strftime("%Y-%m-%d")
 
-        prior_high = bars15["high"].rolling(lookback, min_periods=lookback).max().shift(1)
-        prior_low = bars15["low"].rolling(lookback, min_periods=lookback).min().shift(1)
+        saved_session = str(state.get("session_date") or "")
+        saved_key = str(state.get("last_bar_key") or "")
+        replay = (
+            saved_session != current_session_date
+            or not bool(state.get("initialized"))
+            or not saved_key
+        )
 
-        last_key = str(state.get("last_bar_key") or "").strip()
-        parsed_last = pd.to_datetime(last_key, errors="coerce") if last_key else pd.NaT
-        replay = not last_key or pd.isna(parsed_last) or parsed_last not in bars15.index
-        if not replay:
-            new_bars = bars15[bars15.index > parsed_last]
-            direction = old_direction
-            process_index = list(new_bars.index)
-        else:
-            # 재시작/롤링창 변경 시 최신 구간을 재생성한다. 기존 방향이 없으면 EMA 방향으로 seed한다.
-            direction = old_direction
-            if direction not in ("BULLISH", "BEARISH"):
-                direction = "NEUTRAL"
-            replay_start = max(0, len(bars15) - max(lookback * 4, 24))
-            replay_rows = bars15.iloc[replay_start:]
-            if direction == "NEUTRAL":
-                ema_fast = bars15["close"].ewm(span=4, adjust=False, min_periods=4).mean()
-                ema_slow = bars15["close"].ewm(span=12, adjust=False, min_periods=12).mean()
-                seed_candidates = [
-                    i for i in range(replay_start, len(bars15))
-                    if pd.notna(ema_fast.iloc[i]) and pd.notna(ema_slow.iloc[i])
-                ]
-                if seed_candidates:
-                    si = seed_candidates[0]
-                    c = float(bars15["close"].iloc[si])
-                    ef = float(ema_fast.iloc[si])
-                    es = float(ema_slow.iloc[si])
-                    if ef > es and c >= ef:
-                        direction = "BULLISH"
-                    elif ef < es and c <= ef:
-                        direction = "BEARISH"
-            process_index = list(replay_rows.index)
-
-        trigger = "COLOR_CONTINUE"
-        reference = None
-        last_flip_trigger = ""
-        last_flip_reference = None
-        for bar_key in process_index:
-            close = float(bars15.at[bar_key, "close"])
-            ph = prior_high.at[bar_key]
-            pl = prior_low.at[bar_key]
-            next_direction = direction
-            if pd.notna(ph) and close > float(ph) * (1.0 + threshold_pct / 100.0):
-                next_direction = "BULLISH"
-                reference = float(ph)
-                trigger = "COLOR_BULLISH_BREAK"
-            elif pd.notna(pl) and close < float(pl) * (1.0 - threshold_pct / 100.0):
-                next_direction = "BEARISH"
-                reference = float(pl)
-                trigger = "COLOR_BEARISH_BREAK"
+        if replay:
+            # Start/restart replay is silent. It creates a color state from today's
+            # completed OHLC history but never claims a historical flip is a live event.
+            seed = bars.iloc[:seed_bars]
+            first_close = float(seed["close"].iloc[0])
+            last_seed_close = float(seed["close"].iloc[-1])
+            direction = "BULLISH" if last_seed_close >= first_close else "BEARISH"
+            if direction == "BULLISH":
+                extreme_high = float(seed["high"].max())
+                extreme_low = None
             else:
-                trigger = "COLOR_CONTINUE"
-                reference = None
+                extreme_low = float(seed["low"].min())
+                extreme_high = None
+            pending_direction = ""
+            pending_count = 0
+            pending_extreme = None
+            process_rows = bars.iloc[seed_bars:].copy()
+            previous_ts = bars.index[seed_bars - 1]
+            changed_live = False
+            transition_time = ""
+            trigger = "COLOR_SEED_GREEN" if direction == "BULLISH" else "COLOR_SEED_RED"
+            last_reference = None
+        else:
+            direction = state_direction
+            extreme_high = state.get("extreme_high")
+            extreme_low = state.get("extreme_low")
+            try:
+                extreme_high = float(extreme_high) if extreme_high is not None else None
+            except (TypeError, ValueError):
+                extreme_high = None
+            try:
+                extreme_low = float(extreme_low) if extreme_low is not None else None
+            except (TypeError, ValueError):
+                extreme_low = None
+            pending_direction = str(state.get("pending_direction") or "")
+            pending_count = max(0, int(state.get("pending_count", 0) or 0))
+            pending_extreme = state.get("pending_extreme")
+            try:
+                pending_extreme = float(pending_extreme) if pending_extreme is not None else None
+            except (TypeError, ValueError):
+                pending_extreme = None
+            previous_ts = pd.to_datetime(state.get("last_bar_ts"), errors="coerce")
+            process_rows = bars[bars["_pc_key"] > saved_key].copy()
+            changed_live = False
+            transition_time = ""
+            trigger = str(state.get("last_trigger") or (
+                "COLOR_BULLISH_CONTINUE" if direction == "BULLISH"
+                else "COLOR_BEARISH_CONTINUE"
+            ))
+            last_reference = state.get("last_reference")
+            if process_rows.empty:
+                active_extreme = extreme_high if direction == "BULLISH" else extreme_low
+                return _result(
+                    direction,
+                    trigger=trigger,
+                    bar_key=latest_key,
+                    close_price=latest_close,
+                    extreme_price=active_extreme,
+                    reversal_line=state.get("last_reversal_line"),
+                    replayed=False,
+                )
 
-            if next_direction != direction:
-                direction = next_direction
-                last_flip_trigger = trigger
-                last_flip_reference = reference
+        last_reversal_line = None
+        for bar_ts, row in process_rows.iterrows():
+            if pd.notna(previous_ts) and (bar_ts - previous_ts) != pd.Timedelta(minutes=1):
+                # A data gap breaks a consecutive-bar reversal confirmation sequence.
+                pending_direction = ""
+                pending_count = 0
+                pending_extreme = None
 
-        changed = direction != old_direction
-        if changed and last_flip_trigger:
-            trigger = last_flip_trigger
-            reference = last_flip_reference
+            bar_high = float(row["high"])
+            bar_low = float(row["low"])
+            bar_close = float(row["close"])
+            previous_ts = bar_ts
 
-        latest_key = bars15.index[-1].strftime("%Y-%m-%d %H:%M:%S")
-        latest_close = float(bars15["close"].iloc[-1])
-        # Replays initialize the shadow state silently; only a newly processed confirmed-bar
-        # direction change emits a transition event.
-        event_changed = bool(changed and not replay)
+            if direction == "BULLISH":
+                if extreme_high is None:
+                    extreme_high = bar_high
+                else:
+                    extreme_high = max(float(extreme_high), bar_high)
+                last_reversal_line = float(extreme_high) * (1.0 - reversal_pct / 100.0)
+                if bar_close <= last_reversal_line:
+                    if pending_direction == "BEARISH":
+                        pending_count += 1
+                        pending_extreme = (
+                            bar_low if pending_extreme is None
+                            else min(float(pending_extreme), bar_low)
+                        )
+                    else:
+                        pending_direction = "BEARISH"
+                        pending_count = 1
+                        pending_extreme = bar_low
+                    if pending_count >= confirm_bars:
+                        direction = "BEARISH"
+                        extreme_low = float(pending_extreme if pending_extreme is not None else bar_low)
+                        extreme_high = None
+                        pending_direction = ""
+                        pending_count = 0
+                        pending_extreme = None
+                        trigger = "COLOR_FLIP_TO_RED"
+                        last_reference = last_reversal_line
+                        transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
+                        if not replay:
+                            changed_live = True
+                else:
+                    pending_direction = ""
+                    pending_count = 0
+                    pending_extreme = None
+                    trigger = "COLOR_BULLISH_CONTINUE"
+
+            elif direction == "BEARISH":
+                if extreme_low is None:
+                    extreme_low = bar_low
+                else:
+                    extreme_low = min(float(extreme_low), bar_low)
+                last_reversal_line = float(extreme_low) * (1.0 + reversal_pct / 100.0)
+                if bar_close >= last_reversal_line:
+                    if pending_direction == "BULLISH":
+                        pending_count += 1
+                        pending_extreme = (
+                            bar_high if pending_extreme is None
+                            else max(float(pending_extreme), bar_high)
+                        )
+                    else:
+                        pending_direction = "BULLISH"
+                        pending_count = 1
+                        pending_extreme = bar_high
+                    if pending_count >= confirm_bars:
+                        direction = "BULLISH"
+                        extreme_high = float(pending_extreme if pending_extreme is not None else bar_high)
+                        extreme_low = None
+                        pending_direction = ""
+                        pending_count = 0
+                        pending_extreme = None
+                        trigger = "COLOR_FLIP_TO_GREEN"
+                        last_reference = last_reversal_line
+                        transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
+                        if not replay:
+                            changed_live = True
+                else:
+                    pending_direction = ""
+                    pending_count = 0
+                    pending_extreme = None
+                    trigger = "COLOR_BEARISH_CONTINUE"
+            else:
+                # Defensive recovery: seed from this confirmed candle if state was corrupted.
+                direction = "BULLISH" if bar_close >= float(row["open"]) else "BEARISH"
+                extreme_high = bar_high if direction == "BULLISH" else None
+                extreme_low = bar_low if direction == "BEARISH" else None
+                trigger = "COLOR_SEED_GREEN" if direction == "BULLISH" else "COLOR_SEED_RED"
+
+        # Preserve the active extreme and pending confirmation between engine loops.
+        active_extreme = extreme_high if direction == "BULLISH" else extreme_low
+        if direction == "BULLISH":
+            last_reversal_line = (
+                float(extreme_high) * (1.0 - reversal_pct / 100.0)
+                if extreme_high is not None else None
+            )
+        elif direction == "BEARISH":
+            last_reversal_line = (
+                float(extreme_low) * (1.0 + reversal_pct / 100.0)
+                if extreme_low is not None else None
+            )
+
         state.update({
+            "initialized": True,
+            "session_date": current_session_date,
             "direction": direction,
             "last_bar_key": latest_key,
-            "last_close": latest_close,
+            "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
+            "extreme_high": extreme_high,
+            "extreme_low": extreme_low,
+            "pending_direction": pending_direction,
+            "pending_count": pending_count,
+            "pending_extreme": pending_extreme,
             "last_trigger": trigger,
-            "last_reference": reference,
-            "lookback_bars": lookback,
-            "break_pct": threshold_pct,
+            "last_reference": last_reference,
+            "last_reversal_line": last_reversal_line,
+            "reversal_pct": reversal_pct,
+            "confirm_bars": confirm_bars,
         })
-        LIVE_CONFIG["USA_15M_COLOR_REGIME_DIRECTION"] = direction
-        LIVE_CONFIG["USA_15M_COLOR_REGIME_TRIGGER"] = trigger
-        LIVE_CONFIG["USA_15M_COLOR_REGIME_BAR_KEY"] = latest_key
+        LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = direction
+        LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
+            "GREEN" if direction == "BULLISH"
+            else "RED" if direction == "BEARISH" else "WAIT"
+        )
+        LIVE_CONFIG["RESOLVED_ENGINE"] = engine_name
+        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine_name
 
-        return {
-            "USA_15M_COLOR_REGIME_DIRECTION": direction,
-            "USA_15M_COLOR_REGIME_COLOR": (
-                "GREEN" if direction == "BULLISH"
-                else "RED" if direction == "BEARISH"
-                else "BLUE"
-            ),
-            "USA_15M_COLOR_REGIME_TRIGGER": trigger,
-            "USA_15M_COLOR_REGIME_BAR_KEY": latest_key,
-            "USA_15M_COLOR_REGIME_CLOSE": latest_close,
-            "USA_15M_COLOR_REGIME_REFERENCE": reference,
-            "USA_15M_COLOR_REGIME_CHANGED": event_changed,
-        }
+        return _result(
+            direction,
+            trigger=trigger,
+            changed=bool(changed_live and not replay),
+            bar_key=latest_key,
+            close_price=latest_close,
+            extreme_price=active_extreme,
+            reversal_line=last_reversal_line,
+            transition_time=transition_time,
+            replayed=replay,
+        )
     except Exception as e:
         log_to_file(
-            f"⚠️ [15M COLOR REGIME SHADOW] 계산 실패: {type(e).__name__}: {e}"
+            f"⚠️ [POWER COLOR REGIME] USA 계산 실패: {type(e).__name__}: {e}"
         )
-        return empty_result
+        return _result(state_direction, trigger="COLOR_CALC_ERROR")
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """장중 방향은 완료 1분봉 HH/HL/LH/LL 구조로 판단하고, 진입 확인층은 3분봉을 사용한다."""
-    mode=str(
-        LIVE_CONFIG.get("CURRENT_MODE","KOR")
+    """KOR은 기존 Major Swing, USA는 독립 1분 Power Color Regime을 사용한다."""
+    mode = str(
+        LIVE_CONFIG.get("CURRENT_MODE", "KOR")
         or CURRENT_MODE
         or "KOR"
     ).upper().strip()
-    if mode not in ("KOR","USA"):
-        mode="KOR"
-    return _calculate_major_swing_3m_signal(df,mode)
+    if mode not in ("KOR", "USA"):
+        mode = "KOR"
+    if mode == "USA":
+        return _calculate_usa_power_color_regime(df)
+    return _calculate_major_swing_3m_signal(df, mode)
 
 
 # ==============================================================================
@@ -19378,7 +19552,7 @@ def data_thread():
                         "USA_PREMARKET_ACTIVE",
                         f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | "
                         f"{_usa_ny_kst_time_label(datetime.now(ZoneInfo('America/New_York')))} | "
-                        f"MAJOR_SWING_3M Quant 실행"
+                        f"POWER_COLOR_REGIME_1M 색상 추세 계산"
                     )
 
             # 10.05.02: Regime 분석용 시장환경 60초 샘플
@@ -19465,31 +19639,28 @@ def data_thread():
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
-            # 10.18.2: screenshot-inspired USA 15m color-regime signal runs in SHADOW only.
-            # Do not override live Quant direction/orders until the transition replay is reviewed.
-            if mode == "USA":
-                color_shadow = _calculate_usa_15m_color_regime_shadow(df_lev)
-                quant_result.update(color_shadow)
-                if bool(color_shadow.get("USA_15M_COLOR_REGIME_CHANGED", False)):
-                    _shadow_direction = str(
-                        color_shadow.get("USA_15M_COLOR_REGIME_DIRECTION") or "NEUTRAL"
-                    ).upper()
-                    _shadow_color = str(color_shadow.get("USA_15M_COLOR_REGIME_COLOR") or "BLUE")
-                    _shadow_close = color_shadow.get("USA_15M_COLOR_REGIME_CLOSE")
-                    _shadow_ref = color_shadow.get("USA_15M_COLOR_REGIME_REFERENCE")
+            # 10.18.3: USA direction is decided by the independent 1m RED/GREEN color regime.
+            # Existing order/risk gates remain in place; legacy Deep Reversal does not override color direction.
+            if mode == "USA" and str(quant_result.get("ENGINE") or "") == "POWER_COLOR_REGIME_1M":
+                if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
+                    _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
+                    _power_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or "NEUTRAL")
+                    _power_close = quant_result.get("POWER_COLOR_REGIME_CLOSE")
+                    _power_extreme = quant_result.get("POWER_COLOR_REGIME_EXTREME")
+                    _power_line = quant_result.get("POWER_COLOR_REGIME_REVERSAL_LINE")
                     log_to_file(
-                        f"🎨 [15M COLOR REGIME SHADOW] USA "
-                        f"{color_shadow.get('USA_15M_COLOR_REGIME_BAR_KEY') or '-'} "
-                        f"| color={_shadow_color} direction={_shadow_direction} "
-                        f"| close={float(_shadow_close or 0):.4f} "
-                        f"| trigger={color_shadow.get('USA_15M_COLOR_REGIME_TRIGGER') or '-'} "
-                        f"| reference={float(_shadow_ref or 0):.4f} "
-                        f"| live_quant={new_signal} (not overridden)"
+                        f"🎨 [POWER COLOR REGIME] USA "
+                        f"{quant_result.get('POWER_COLOR_REGIME_BAR_KEY') or '-'} "
+                        f"| color={_power_color} direction={_power_direction} "
+                        f"| close={float(_power_close or 0):.4f} "
+                        f"| extreme={float(_power_extreme or 0):.4f} "
+                        f"| reversal_line={float(_power_line or 0):.4f} "
+                        f"| trigger={quant_result.get('POWER_COLOR_REGIME_TRIGGER') or '-'}"
                     )
 
-            # 10.06.08: USA 급격한 Deep은 Major Swing 3M의 R4 확인을 기다리지 않고
-            # 완료 1분봉 2/3 조건으로 조기 감지한다. 정상 추세 판단은 기존 CORE를 유지한다.
-            if mode == "USA":
+            # 10.18.3: 독립 색상 엔진이 USA 방향을 결정하므로 기존 Deep Reversal은 방향을 덮어쓰지 않는다.
+            # KOR의 기존 보조 전환 로직은 유지한다.
+            if mode == "USA" and str(quant_result.get("ENGINE") or "") != "POWER_COLOR_REGIME_1M":
                 deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     _deep_structure_block_reason = ""
@@ -19635,11 +19806,13 @@ def data_thread():
                     quant_result["KOR_DEEP_REVERSAL"] = False
 
 
-            # 10.10.01: USA 정규장 방향전환 안정화.
-            # 서로 다른 완료 1분봉에서 동일한 반대 방향이 2회 연속 확인되어야 전환한다.
-            # 단, Deep Reversal이 4/5 이상이면 강한 급반전으로 보고 즉시 허용한다.
-            # 이 가드는 USA REGULAR에만 적용하며 KOR/PREMARKET/DAY/AFTER 로직은 변경하지 않는다.
-            if mode == "USA":
+            # 10.10.01: Legacy USA engines used a separate REGULAR 2-bar flip gate.
+            # 10.18.3 Power Color already confirms two consecutive completed bars and gap continuity,
+            # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
+            if (
+                mode == "USA"
+                and str(quant_result.get("ENGINE") or "") != "POWER_COLOR_REGIME_1M"
+            ):
                 _usa_regular_session = str(
                     LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
                 ).upper().strip()
