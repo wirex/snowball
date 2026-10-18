@@ -2916,6 +2916,8 @@ def reset_engine_session(mode: str, reason: str):
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = {}
+        LIVE_CONFIG["_USA_PENDING_OPEN_VERTEX"] = {}
+        LIVE_CONFIG["_USA_OPEN_VERTEX_APPLIED_DATE"] = ""
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = 0.0
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = ""
@@ -2924,6 +2926,8 @@ def reset_engine_session(mode: str, reason: str):
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
     # 9.30.19: KOR 후보 상태도 USA와 분리해 초기화한다.
     if mode == "KOR":
+        LIVE_CONFIG["_KOR_PENDING_OPEN_VERTEX"] = {}
+        LIVE_CONFIG["_KOR_OPEN_VERTEX_APPLIED_DATE"] = ""
         LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
