@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.01
+# Version: 10.19.01
+# 10.19.01: USA 15분 색상 구간 전환 엔진을 shadow 계산으로 추가; 기존 주문 방향은 유지
+# 10.18.01: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
 # 10.18.01: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
 # 10.17.01: USA 정규장 반전은 최신 확정 피벗선 돌파/이탈을 각 완료봉에서 재검증; 불합격 시 내부 방향을 FINAL 방향으로 복구
 # 10.16.14: USA 이중바닥/FLAT 저점도 중간 저항 재돌파와 0.70% 반등 시 BULL 후보 허용; 2봉 확인 유지
@@ -111,7 +113,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.01"
+VERSION = "10.19.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8994,6 +8996,212 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "ENGINE":"MAJOR_SWING_3M",
         "REASON":reason,
     }
+
+
+def _calculate_usa_15m_color_regime_shadow(df: pd.DataFrame) -> dict:
+    """완료 15분봉의 직전 구간 돌파/이탈로 추세색 구간을 추적한다.
+
+    이 버전은 관찰(shadow) 전용이다. 기존 매매 신호나 주문은 변경하지 않는다.
+    GREEN/BULLISH: 직전 N개 15분봉 고가 구간을 상향 돌파
+    RED/BEARISH: 직전 N개 15분봉 저가 구간을 하향 이탈
+    색상 구간은 반대쪽 돌파가 발생할 때까지 유지한다.
+    """
+    state = LIVE_CONFIG.setdefault("_USA_15M_COLOR_REGIME_STATE", {})
+    old_direction = str(state.get("direction") or "").upper().strip()
+    if old_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
+        old_direction = "NEUTRAL"
+
+    empty_result = {
+        "USA_15M_COLOR_REGIME_DIRECTION": old_direction,
+        "USA_15M_COLOR_REGIME_COLOR": (
+            "GREEN" if old_direction == "BULLISH"
+            else "RED" if old_direction == "BEARISH"
+            else "BLUE"
+        ),
+        "USA_15M_COLOR_REGIME_TRIGGER": "COLOR_WAIT_DATA",
+        "USA_15M_COLOR_REGIME_BAR_KEY": str(state.get("last_bar_key") or ""),
+        "USA_15M_COLOR_REGIME_CLOSE": None,
+        "USA_15M_COLOR_REGIME_CHANGED": False,
+    }
+
+    try:
+        if df is None or df.empty:
+            return empty_result
+
+        raw = drop_forming_bar(df.copy())
+        if raw is None or raw.empty:
+            return empty_result
+
+        work = raw.copy()
+        if "session" in work.columns:
+            sessions = work["session"].fillna("").astype(str).str.upper().str.strip()
+            allowed = {
+                "DAY", "PRE", "REG", "AFTER", "PREMARKET", "REGULAR",
+                "EXTENDED", "POST",
+            }
+            work = work[sessions.isin(allowed)].copy()
+        if work.empty:
+            return empty_result
+
+        if "minute_key" in work.columns:
+            ts = pd.to_datetime(
+                work["minute_key"].astype(str).str.strip(),
+                format="%Y%m%d%H%M",
+                errors="coerce",
+            )
+        elif "datetime" in work.columns:
+            ts = pd.to_datetime(work["datetime"], errors="coerce")
+        elif isinstance(work.index, pd.DatetimeIndex):
+            ts = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
+        else:
+            return empty_result
+
+        cols = {}
+        for name, candidates in {
+            "open": ("stck_oprc", "open"),
+            "high": ("stck_hgpr", "high"),
+            "low": ("stck_lwpr", "low"),
+            "close": ("stck_prpr", "close"),
+        }.items():
+            col = next((c for c in candidates if c in work.columns), None)
+            if col is None:
+                return empty_result
+            cols[name] = pd.to_numeric(work[col], errors="coerce")
+
+        bars1 = pd.DataFrame(cols, index=work.index)
+        bars1["_ts"] = np.asarray(ts)
+        bars1 = bars1.dropna(subset=["_ts", "open", "high", "low", "close"])
+        bars1 = bars1.set_index("_ts").sort_index()
+        bars1 = bars1[~bars1.index.duplicated(keep="last")]
+        if bars1.empty:
+            return empty_result
+
+        grouped = bars1.resample("15min", label="left", closed="left")
+        bars15 = grouped.agg({
+            "open": "first",
+            "high": "max",
+            "low": "min",
+            "close": "last",
+        })
+        bars15["minute_count"] = grouped["close"].count()
+        # 마지막 15분 구간이 진행 중이면 제외한다. 15개 1분봉이 있는 구간만 확정봉이다.
+        bars15 = bars15[bars15["minute_count"] >= 15].drop(columns=["minute_count"]).dropna()
+        if len(bars15) < 8:
+            return empty_result
+
+        try:
+            lookback = int(LIVE_CONFIG.get("USA_15M_COLOR_LOOKBACK_BARS", 4) or 4)
+        except (TypeError, ValueError):
+            lookback = 4
+        lookback = max(2, min(12, lookback))
+        try:
+            threshold_pct = float(LIVE_CONFIG.get("USA_15M_COLOR_BREAK_PCT", 0.20) or 0.20)
+        except (TypeError, ValueError):
+            threshold_pct = 0.20
+        threshold_pct = max(0.0, min(2.0, threshold_pct))
+
+        prior_high = bars15["high"].rolling(lookback, min_periods=lookback).max().shift(1)
+        prior_low = bars15["low"].rolling(lookback, min_periods=lookback).min().shift(1)
+
+        last_key = str(state.get("last_bar_key") or "").strip()
+        parsed_last = pd.to_datetime(last_key, errors="coerce") if last_key else pd.NaT
+        replay = not last_key or pd.isna(parsed_last) or parsed_last not in bars15.index
+        if not replay:
+            new_bars = bars15[bars15.index > parsed_last]
+            direction = old_direction
+            process_index = list(new_bars.index)
+        else:
+            # 재시작/롤링창 변경 시 최신 구간을 재생성한다. 기존 방향이 없으면 EMA 방향으로 seed한다.
+            direction = old_direction
+            if direction not in ("BULLISH", "BEARISH"):
+                direction = "NEUTRAL"
+            replay_start = max(0, len(bars15) - max(lookback * 4, 24))
+            replay_rows = bars15.iloc[replay_start:]
+            if direction == "NEUTRAL":
+                ema_fast = bars15["close"].ewm(span=4, adjust=False, min_periods=4).mean()
+                ema_slow = bars15["close"].ewm(span=12, adjust=False, min_periods=12).mean()
+                seed_candidates = [
+                    i for i in range(replay_start, len(bars15))
+                    if pd.notna(ema_fast.iloc[i]) and pd.notna(ema_slow.iloc[i])
+                ]
+                if seed_candidates:
+                    si = seed_candidates[0]
+                    c = float(bars15["close"].iloc[si])
+                    ef = float(ema_fast.iloc[si])
+                    es = float(ema_slow.iloc[si])
+                    if ef > es and c >= ef:
+                        direction = "BULLISH"
+                    elif ef < es and c <= ef:
+                        direction = "BEARISH"
+            process_index = list(replay_rows.index)
+
+        trigger = "COLOR_CONTINUE"
+        reference = None
+        last_flip_trigger = ""
+        last_flip_reference = None
+        for bar_key in process_index:
+            close = float(bars15.at[bar_key, "close"])
+            ph = prior_high.at[bar_key]
+            pl = prior_low.at[bar_key]
+            next_direction = direction
+            if pd.notna(ph) and close > float(ph) * (1.0 + threshold_pct / 100.0):
+                next_direction = "BULLISH"
+                reference = float(ph)
+                trigger = "COLOR_BULLISH_BREAK"
+            elif pd.notna(pl) and close < float(pl) * (1.0 - threshold_pct / 100.0):
+                next_direction = "BEARISH"
+                reference = float(pl)
+                trigger = "COLOR_BEARISH_BREAK"
+            else:
+                trigger = "COLOR_CONTINUE"
+                reference = None
+
+            if next_direction != direction:
+                direction = next_direction
+                last_flip_trigger = trigger
+                last_flip_reference = reference
+
+        changed = direction != old_direction
+        if changed and last_flip_trigger:
+            trigger = last_flip_trigger
+            reference = last_flip_reference
+
+        latest_key = bars15.index[-1].strftime("%Y-%m-%d %H:%M:%S")
+        latest_close = float(bars15["close"].iloc[-1])
+        # Replays initialize the shadow state silently; only a newly processed confirmed-bar
+        # direction change emits a transition event.
+        event_changed = bool(changed and not replay)
+        state.update({
+            "direction": direction,
+            "last_bar_key": latest_key,
+            "last_close": latest_close,
+            "last_trigger": trigger,
+            "last_reference": reference,
+            "lookback_bars": lookback,
+            "break_pct": threshold_pct,
+        })
+        LIVE_CONFIG["USA_15M_COLOR_REGIME_DIRECTION"] = direction
+        LIVE_CONFIG["USA_15M_COLOR_REGIME_TRIGGER"] = trigger
+        LIVE_CONFIG["USA_15M_COLOR_REGIME_BAR_KEY"] = latest_key
+
+        return {
+            "USA_15M_COLOR_REGIME_DIRECTION": direction,
+            "USA_15M_COLOR_REGIME_COLOR": (
+                "GREEN" if direction == "BULLISH"
+                else "RED" if direction == "BEARISH"
+                else "BLUE"
+            ),
+            "USA_15M_COLOR_REGIME_TRIGGER": trigger,
+            "USA_15M_COLOR_REGIME_BAR_KEY": latest_key,
+            "USA_15M_COLOR_REGIME_CLOSE": latest_close,
+            "USA_15M_COLOR_REGIME_REFERENCE": reference,
+            "USA_15M_COLOR_REGIME_CHANGED": event_changed,
+        }
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [15M COLOR REGIME SHADOW] 계산 실패: {type(e).__name__}: {e}"
+        )
+        return empty_result
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
@@ -19257,6 +19465,28 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.19.01: screenshot-inspired USA 15m color-regime signal runs in SHADOW only.
+            # Do not override live Quant direction/orders until the transition replay is reviewed.
+            if mode == "USA":
+                color_shadow = _calculate_usa_15m_color_regime_shadow(df_lev)
+                quant_result.update(color_shadow)
+                if bool(color_shadow.get("USA_15M_COLOR_REGIME_CHANGED", False)):
+                    _shadow_direction = str(
+                        color_shadow.get("USA_15M_COLOR_REGIME_DIRECTION") or "NEUTRAL"
+                    ).upper()
+                    _shadow_color = str(color_shadow.get("USA_15M_COLOR_REGIME_COLOR") or "BLUE")
+                    _shadow_close = color_shadow.get("USA_15M_COLOR_REGIME_CLOSE")
+                    _shadow_ref = color_shadow.get("USA_15M_COLOR_REGIME_REFERENCE")
+                    log_to_file(
+                        f"🎨 [15M COLOR REGIME SHADOW] USA "
+                        f"{color_shadow.get('USA_15M_COLOR_REGIME_BAR_KEY') or '-'} "
+                        f"| color={_shadow_color} direction={_shadow_direction} "
+                        f"| close={float(_shadow_close or 0):.4f} "
+                        f"| trigger={color_shadow.get('USA_15M_COLOR_REGIME_TRIGGER') or '-'} "
+                        f"| reference={float(_shadow_ref or 0):.4f} "
+                        f"| live_quant={new_signal} (not overridden)"
+                    )
 
             # 10.06.08: USA 급격한 Deep은 Major Swing 3M의 R4 확인을 기다리지 않고
             # 완료 1분봉 2/3 조건으로 조기 감지한다. 정상 추세 판단은 기존 CORE를 유지한다.
