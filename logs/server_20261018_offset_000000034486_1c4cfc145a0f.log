@@ -1,0 +1,32 @@
+[2026-10-18 13:23:32] 🧠 [GEMINI] 로드 MODEL=gemini-3.6-flash KEYS=FREE-KOR,FREE-USA,PAYED | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED
+[2026-10-18 13:23:32] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-10-18 13:23:32] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-10-18 13:23:32] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-10-18 13:23:32] 🚀 [BOOT] Snowball Engine 시작 | VERSION=10.18.4
+[2026-10-18 13:23:32] 🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화
+[2026-10-18 13:23:32] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-10-18 13:23:32] ℹ️ [SESSION] KOR 장중 재시작 — 해당 시장 신호 유지 예정 (KOR:2026-10-18)
+[2026-10-18 13:23:34] 🔄 [SETTING] 시트 설정 변경 반영됨: SoftStopUSA=0.6%, MaxTrades=600, ReserveKRW=₩300,000, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-10-18 13:23:34] ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략
+[2026-10-18 13:23:34] ℹ️ [STATE] USA 전일 상태 폐기 2026-10-17→2026-10-18 | saved=NEUTRAL
+[2026-10-18 13:23:34] 🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | 주말 (Sunday)
+[2026-10-18 13:23:34] 🛑 [USA 장 휴장] 주말 (Sunday) — 60초마다 재확인
+[2026-10-18 13:24:36] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-18 13:28:10] 🧠 [GEMINI] 로드 MODEL=gemini-3.6-flash KEYS=FREE-KOR,FREE-USA,PAYED | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED
+[2026-10-18 13:28:10] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-10-18 13:28:10] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-10-18 13:28:10] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-10-18 13:28:10] 🚀 [BOOT] Snowball Engine 시작 | VERSION=10.18.5
+[2026-10-18 13:28:10] 🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화
+[2026-10-18 13:28:10] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-10-18 13:28:10] ℹ️ [SESSION] KOR 장중 재시작 — 해당 시장 신호 유지 예정 (KOR:2026-10-18)
+[2026-10-18 13:28:12] 🔄 [SETTING] 시트 설정 변경 반영됨: SoftStopUSA=0.6%, MaxTrades=600, ReserveKRW=₩300,000, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-10-18 13:28:12] ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략
+[2026-10-18 13:28:12] ℹ️ [STATE] USA 전일 상태 폐기 2026-10-17→2026-10-18 | saved=NEUTRAL
+[2026-10-18 13:28:12] 🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | 주말 (Sunday)
+[2026-10-18 13:28:12] 🛑 [USA 장 휴장] 주말 (Sunday) — 60초마다 재확인
+[2026-10-18 13:29:14] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
+[2026-10-18 13:33:20] 🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | 주말 (Sunday)
+[2026-10-18 13:34:22] ℹ️ [MODE] 유지: USA | SESSION=CLOSED (MarketType=USA)
