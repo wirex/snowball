@@ -9389,18 +9389,6 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     return _calculate_major_swing_3m_signal(df, mode)
 
 
-def master_quant_engine(df: pd.DataFrame) -> dict:
-    """장중 방향은 완료 1분봉 HH/HL/LH/LL 구조로 판단하고, 진입 확인층은 3분봉을 사용한다."""
-    mode=str(
-        LIVE_CONFIG.get("CURRENT_MODE","KOR")
-        or CURRENT_MODE
-        or "KOR"
-    ).upper().strip()
-    if mode not in ("KOR","USA"):
-        mode="KOR"
-    return _calculate_major_swing_3m_signal(df,mode)
-
-
 # ==============================================================================
 # 11. Decision & Re-entry
 # ==============================================================================
