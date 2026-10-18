@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.3
+# Version: 10.18.4
+# 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
 # 10.18.3: USA 독립 1분 Power Color Regime — 활성 극값 대비 1.20% 역행 + 완료봉 2회 확인으로 RED/GREEN 전환
 # 10.18.2: 15분 색상 구간 실험을 완료봉 기준 1분 Power Color Regime으로 대체
 # 10.18.1: USA 자동 신규매수 슬리피지 가드 — 넓은 스프레드 진입 차단, 중간호가 지정가 시도, 미체결 취소
@@ -113,7 +114,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.3"
+VERSION = "10.18.4"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9003,10 +9004,14 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
 
     - 미완성 최신 1분봉은 제외한다.
     - 현재 방향의 극값(상승은 고점, 하락은 저점)을 추적한다.
-    - 극값에서 기본 1.20% 이상 역행한 완료봉 종가가 2회 연속 확인될 때만 색상을 바꾼다.
-    - 고가/저가 구조나 기존 Major Swing, Deep Reversal 신호를 조합하지 않는다.
+    - BEARISH에서 저점 대비 1.20% 반등하고 완료 1분봉 2개가 연속 확인되면 GREEN으로 전환한다.
+    - GREEN으로 전환한 기준 저점(green_point_price)을 저장한다.
+    - 이후 완료 1분봉 종가가 GREEN 기준 저점 아래로 내려가면 즉시 RED로 전환한다.
+    - GREEN 구간에서는 고점 대비 단순 1.20% 되돌림만으로 RED 전환하지 않는다.
+    - 기존 Major Swing/Deep Reversal 신호를 조합하지 않는다.
     """
     engine_name = "POWER_COLOR_REGIME_1M"
+    algorithm_id = "GREEN_POINT_BREAK_V1"
     state = LIVE_CONFIG.setdefault("_USA_POWER_COLOR_REGIME_STATE", {})
     state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
     if state_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
@@ -9054,9 +9059,16 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
         close_text = (
             f"{float(close_price):.4f}" if close_price is not None else "NA"
         )
+        green_point = state.get("green_point_price")
+        try:
+            green_point_text = f"{float(green_point):.4f}" if green_point is not None else "NA"
+        except (TypeError, ValueError):
+            green_point_text = "NA"
         reason = (
             f"🎨 [POWER COLOR] {color}/{direction} | close={close_text} "
-            f"| reversal={reversal_pct:.2f}% x {confirm_bars} completed bars "
+            f"| GREEN_POINT={green_point_text} "
+            f"| BEAR rule=completed close < GREEN_POINT; "
+            f"BULL rule=+{reversal_pct:.2f}% from low x {confirm_bars} bars "
             f"| trigger={trigger}"
         )
         return {
@@ -9074,6 +9086,10 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
             "POWER_COLOR_REGIME_CLOSE": close_price,
             "POWER_COLOR_REGIME_EXTREME": extreme_price,
             "POWER_COLOR_REGIME_REVERSAL_LINE": reversal_line,
+            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": (
+                float(green_point) if green_point is not None else None
+            ),
+            "POWER_COLOR_REGIME_REFERENCE": state.get("last_reference"),
             "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
             "POWER_COLOR_REGIME_CONFIRM_BARS": confirm_bars,
             "POWER_COLOR_REGIME_REPLAYED": bool(replayed),
@@ -9166,6 +9182,7 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
             saved_session != current_session_date
             or not bool(state.get("initialized"))
             or not saved_key
+            or str(state.get("algorithm") or "") != algorithm_id
         )
 
         if replay:
@@ -9178,9 +9195,11 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
             if direction == "BULLISH":
                 extreme_high = float(seed["high"].max())
                 extreme_low = None
+                green_point_price = float(seed["low"].min())
             else:
                 extreme_low = float(seed["low"].min())
                 extreme_high = None
+                green_point_price = None
             pending_direction = ""
             pending_count = 0
             pending_extreme = None
@@ -9209,6 +9228,11 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
                 pending_extreme = float(pending_extreme) if pending_extreme is not None else None
             except (TypeError, ValueError):
                 pending_extreme = None
+            green_point_price = state.get("green_point_price")
+            try:
+                green_point_price = float(green_point_price) if green_point_price is not None else None
+            except (TypeError, ValueError):
+                green_point_price = None
             previous_ts = pd.to_datetime(state.get("last_bar_ts"), errors="coerce")
             process_rows = bars[bars["_pc_key"] > saved_key].copy()
             changed_live = False
@@ -9248,31 +9272,28 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
                     extreme_high = bar_high
                 else:
                     extreme_high = max(float(extreme_high), bar_high)
-                last_reversal_line = float(extreme_high) * (1.0 - reversal_pct / 100.0)
-                if bar_close <= last_reversal_line:
-                    if pending_direction == "BEARISH":
-                        pending_count += 1
-                        pending_extreme = (
-                            bar_low if pending_extreme is None
-                            else min(float(pending_extreme), bar_low)
-                        )
-                    else:
-                        pending_direction = "BEARISH"
-                        pending_count = 1
-                        pending_extreme = bar_low
-                    if pending_count >= confirm_bars:
-                        direction = "BEARISH"
-                        extreme_low = float(pending_extreme if pending_extreme is not None else bar_low)
-                        extreme_high = None
-                        pending_direction = ""
-                        pending_count = 0
-                        pending_extreme = None
-                        trigger = "COLOR_FLIP_TO_RED"
-                        last_reference = last_reversal_line
-                        transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
-                        if not replay:
-                            changed_live = True
+
+                # GREEN pivot(상승 전환의 기준 저점)을 저장하고,
+                # 완료 1분봉 종가가 그 저점 아래로 내려가면 즉시 RED로 전환한다.
+                if green_point_price is None:
+                    green_point_price = float(bar_low)
+                last_reversal_line = float(green_point_price)
+                if bar_close < float(green_point_price):
+                    _broken_green_point = float(green_point_price)
+                    direction = "BEARISH"
+                    extreme_low = bar_low
+                    extreme_high = None
+                    green_point_price = None
+                    pending_direction = ""
+                    pending_count = 0
+                    pending_extreme = None
+                    trigger = "COLOR_GREEN_POINT_BREAK_TO_RED"
+                    last_reference = _broken_green_point
+                    transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
+                    if not replay:
+                        changed_live = True
                 else:
+                    # GREEN 구간은 고점 대비 단순 1.20% 조정만으로 RED로 바꾸지 않는다.
                     pending_direction = ""
                     pending_count = 0
                     pending_extreme = None
@@ -9296,14 +9317,16 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
                         pending_count = 1
                         pending_extreme = bar_high
                     if pending_count >= confirm_bars:
+                        _green_pivot = float(extreme_low if extreme_low is not None else bar_low)
                         direction = "BULLISH"
                         extreme_high = float(pending_extreme if pending_extreme is not None else bar_high)
                         extreme_low = None
+                        green_point_price = _green_pivot
                         pending_direction = ""
                         pending_count = 0
                         pending_extreme = None
                         trigger = "COLOR_FLIP_TO_GREEN"
-                        last_reference = last_reversal_line
+                        last_reference = _green_pivot
                         transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
                         if not replay:
                             changed_live = True
@@ -9317,6 +9340,7 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
                 direction = "BULLISH" if bar_close >= float(row["open"]) else "BEARISH"
                 extreme_high = bar_high if direction == "BULLISH" else None
                 extreme_low = bar_low if direction == "BEARISH" else None
+                green_point_price = bar_low if direction == "BULLISH" else None
                 trigger = "COLOR_SEED_GREEN" if direction == "BULLISH" else "COLOR_SEED_RED"
 
         # Preserve the active extreme and pending confirmation between engine loops.
@@ -9334,12 +9358,14 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
 
         state.update({
             "initialized": True,
+            "algorithm": algorithm_id,
             "session_date": current_session_date,
             "direction": direction,
             "last_bar_key": latest_key,
             "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
             "extreme_high": extreme_high,
             "extreme_low": extreme_low,
+            "green_point_price": green_point_price,
             "pending_direction": pending_direction,
             "pending_count": pending_count,
             "pending_extreme": pending_extreme,
@@ -9350,6 +9376,9 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
             "confirm_bars": confirm_bars,
         })
         LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = direction
+        LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = (
+            float(green_point_price) if green_point_price is not None else None
+        )
         LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
             "GREEN" if direction == "BULLISH"
             else "RED" if direction == "BEARISH" else "WAIT"
@@ -19648,12 +19677,16 @@ def data_thread():
                     _power_close = quant_result.get("POWER_COLOR_REGIME_CLOSE")
                     _power_extreme = quant_result.get("POWER_COLOR_REGIME_EXTREME")
                     _power_line = quant_result.get("POWER_COLOR_REGIME_REVERSAL_LINE")
+                    _power_green_point = quant_result.get("POWER_COLOR_REGIME_GREEN_POINT_PRICE")
+                    _power_reference = quant_result.get("POWER_COLOR_REGIME_REFERENCE")
                     log_to_file(
                         f"🎨 [POWER COLOR REGIME] USA "
                         f"{quant_result.get('POWER_COLOR_REGIME_BAR_KEY') or '-'} "
                         f"| color={_power_color} direction={_power_direction} "
                         f"| close={float(_power_close or 0):.4f} "
                         f"| extreme={float(_power_extreme or 0):.4f} "
+                        f"| green_point={float(_power_green_point or 0):.4f} "
+                        f"| reference={float(_power_reference or 0):.4f} "
                         f"| reversal_line={float(_power_line or 0):.4f} "
                         f"| trigger={quant_result.get('POWER_COLOR_REGIME_TRIGGER') or '-'}"
                     )
