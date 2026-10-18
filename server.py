@@ -19668,7 +19668,7 @@ def data_thread():
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
-            # 10.18.3: USA direction is decided by the independent 1m RED/GREEN color regime.
+            # 10.18.4: USA RED flips immediately when the completed close breaks the saved GREEN pivot low.
             # Existing order/risk gates remain in place; legacy Deep Reversal does not override color direction.
             if mode == "USA" and str(quant_result.get("ENGINE") or "") == "POWER_COLOR_REGIME_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
@@ -19840,7 +19840,7 @@ def data_thread():
 
 
             # 10.10.01: Legacy USA engines used a separate REGULAR 2-bar flip gate.
-            # 10.18.3 Power Color already confirms two consecutive completed bars and gap continuity,
+            # 10.18.4 Power Color uses a GREEN pivot break for instant RED; only GREEN entry needs two-bar confirmation,
             # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
             if (
                 mode == "USA"
