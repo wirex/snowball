@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.8
-# 10.18.8: 시장별 엔진 분리 — KOR=10.18.1 MAJOR_SWING_3M 복원, USA=10.18.7 GREEN_POINT_BREAK_1M 유지
+# Version: 10.18.9
+# 10.18.9: USA는 Vertex 최초 방향 + 고정 기준가 대비 1.20% 반대 움직임에 세션당 1회만 전환
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.7
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -118,9 +118,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.8"
+VERSION = "10.18.9"
 KOR_ENGINE_VERSION = "10.18.1"
-USA_ENGINE_VERSION = "10.18.7"
+USA_ENGINE_VERSION = "10.18.9"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -706,6 +706,7 @@ LIVE_CONFIG = {
     "USA_LATEST_VERTEX_AI_SESSION_DATE": "",
     "USA_LATEST_VERTEX_AI_SOURCE": "",
     "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
+    "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
@@ -2914,6 +2915,7 @@ def reset_engine_session(mode: str, reason: str):
 
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
+        LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = {}
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
@@ -4583,6 +4585,10 @@ def save_engine_state(preserve_last_direction=True):
                 "CLOSE_CHANGE_ANCHOR": dict(
                     ((LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}).get(mode) or {})
                 ),
+                "USA_FIXED_TREND_STATE": (
+                    dict(LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {})
+                    if mode == "USA" else {}
+                ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
                     "_ENGINE_SESSION",
@@ -4753,6 +4759,28 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+
+        # 10.18.9: restore USA's fixed reference price and one-flip latch across process restarts.
+        if mode == "USA":
+            _saved_fixed_state = saved.get("USA_FIXED_TREND_STATE")
+            _fixed_state_ok = False
+            if isinstance(_saved_fixed_state, dict):
+                try:
+                    _fixed_reference = float(_saved_fixed_state.get("reference_price"))
+                except (TypeError, ValueError):
+                    _fixed_reference = 0.0
+                _fixed_direction = str(_saved_fixed_state.get("direction") or "").upper().strip()
+                _fixed_initial_direction = str(_saved_fixed_state.get("initial_direction") or "").upper().strip()
+                _fixed_state_ok = (
+                    str(_saved_fixed_state.get("algorithm") or "") == "USA_VERTEX_FIXED_TREND_V1"
+                    and str(_saved_fixed_state.get("session_date") or "") == today
+                    and _fixed_direction in ("BULLISH", "BEARISH")
+                    and _fixed_initial_direction in ("BULLISH", "BEARISH")
+                    and _fixed_reference > 0
+                )
+            LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = (
+                dict(_saved_fixed_state) if _fixed_state_ok else {}
+            )
 
         # 10.16.09: 같은 거래일의 방향 전환 기준가를 복원한다. 구버전 상태에는 없으므로 안전하게 미설정한다.
         _close_anchor_states = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}
@@ -5832,7 +5860,7 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     if mode == "KOR":
         engine = "MAJOR_SWING_3M"
     elif mode == "USA":
-        engine = "GREEN_POINT_BREAK_1M"
+        engine = "USA_FIXED_TREND_1M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -9023,124 +9051,172 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     }
 
 
-def _calculate_green_point_break_1m_usa(df: pd.DataFrame) -> dict:
-    """USA 독립 1분 RED/GREEN 추세 구간 엔진.
+def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
+    """USA: Vertex sets the first direction; a fixed 1.20% adverse move flips once.
 
-    - 미완성 최신 1분봉은 제외한다.
-    - 현재 방향의 극값(상승은 고점, 하락은 저점)을 추적한다.
-    - BEARISH에서 저점 대비 1.20% 반등하고 완료 1분봉 2개가 연속 확인되면 GREEN으로 전환한다.
-    - GREEN으로 전환한 기준 저점(green_point_price)을 저장한다.
-    - 이후 완료 1분봉 종가가 GREEN 기준 저점 아래로 내려가면 즉시 RED로 전환한다.
-    - GREEN 구간에서는 고점 대비 단순 1.20% 되돌림만으로 RED 전환하지 않는다.
-    - 기존 Major Swing/Deep Reversal 신호를 조합하지 않는다.
+    The reference is the latest completed 1-minute close available after the
+    session's scheduled Vertex result arrives. The reference never trails.
+    A completed close crossing the adverse threshold changes direction once;
+    the new direction then remains until the existing market-close liquidation.
     """
-    engine_name = "GREEN_POINT_BREAK_1M"
-    algorithm_id = "GREEN_POINT_BREAK_V1"
-    state = LIVE_CONFIG.setdefault("_USA_POWER_COLOR_REGIME_STATE", {})
-    state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
-    if state_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
-        state_direction = "NEUTRAL"
+    engine_name = "USA_FIXED_TREND_1M"
+    algorithm_id = "USA_VERTEX_FIXED_TREND_V1"
+    state = LIVE_CONFIG.setdefault("_USA_FIXED_TREND_STATE", {})
 
     try:
-        reversal_pct = max(
-            0.10,
-            min(5.0, float(LIVE_CONFIG.get("USA_POWER_COLOR_REVERSAL_PCT", 1.20) or 1.20)),
-        )
+        configured_pct = float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)
     except (TypeError, ValueError):
-        reversal_pct = 1.20
+        configured_pct = 1.20
+    reversal_pct = max(0.10, min(5.0, configured_pct))
+
+    session_date = str(_session_date("USA") or "").strip()
+    current_session = str(
+        LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
+    ).upper().strip()
+    ai_session_date = str(
+        LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or ""
+    ).strip()
+    ai_direction = str(
+        LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or ""
+    ).upper().strip()
+    if ai_direction not in ("BULLISH", "BEARISH"):
+        ai_direction = ""
     try:
-        confirm_bars = max(
-            2,
-            min(5, int(LIVE_CONFIG.get("USA_POWER_COLOR_CONFIRM_BARS", 2) or 2)),
-        )
+        ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
     except (TypeError, ValueError):
-        confirm_bars = 2
+        ai_confidence = 0.0
     try:
-        seed_bars = max(
-            3,
-            min(10, int(LIVE_CONFIG.get("USA_POWER_COLOR_SEED_BARS", 3) or 3)),
+        min_ai_confidence = float(
+            LIVE_CONFIG.get("USA_PREMARKET_AI_MIN_CONFIDENCE", 0.70) or 0.70
         )
     except (TypeError, ValueError):
-        seed_bars = 3
+        min_ai_confidence = 0.70
+    min_ai_confidence = max(0.0, min(1.0, min_ai_confidence))
+
+    def _safe_float(value):
+        try:
+            parsed_value = float(value)
+            return parsed_value if np.isfinite(parsed_value) else None
+        except (TypeError, ValueError):
+            return None
+
+    state_date = str(state.get("session_date") or "").strip()
+    state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
+    reference_price = _safe_float(state.get("reference_price"))
+    reversal_line = _safe_float(state.get("reversal_line"))
+    initial_direction = str(state.get("initial_direction") or "").upper().strip()
+    reversal_done = bool(state.get("reversal_done", False))
+    state_valid = (
+        state.get("algorithm") == algorithm_id
+        and state_date == session_date
+        and state_direction in ("BULLISH", "BEARISH")
+        and initial_direction in ("BULLISH", "BEARISH")
+        and reference_price is not None
+        and reference_price > 0
+        and reversal_line is not None
+        and reversal_line > 0
+    )
+    if not state_valid:
+        state_direction = "NEUTRAL"
+        reference_price = None
+        reversal_line = None
+        initial_direction = ""
+        reversal_done = False
 
     def _result(
-        direction,
-        trigger="COLOR_WAIT_DATA",
+        direction="NEUTRAL",
+        trigger="WAIT_VERTEX",
         changed=False,
         bar_key="",
         close_price=None,
-        extreme_price=None,
-        reversal_line=None,
-        transition_time="",
         replayed=False,
     ):
-        direction = str(direction or "NEUTRAL").upper().strip()
+        result_direction = str(direction or "NEUTRAL").upper().strip()
         color = (
-            "GREEN" if direction == "BULLISH"
-            else "RED" if direction == "BEARISH"
+            "GREEN" if result_direction == "BULLISH"
+            else "RED" if result_direction == "BEARISH"
             else "WAIT"
         )
-        close_text = (
-            f"{float(close_price):.4f}" if close_price is not None else "NA"
-        )
-        green_point = state.get("green_point_price")
-        if green_point is None and str(trigger or "") == "COLOR_GREEN_POINT_BREAK_TO_RED":
-            # 전환 로그에는 방금 이탈한 GREEN pivot의 가격을 남긴다.
-            green_point = state.get("last_reference")
-        try:
-            green_point_text = f"{float(green_point):.4f}" if green_point is not None else "NA"
-        except (TypeError, ValueError):
-            green_point_text = "NA"
+        reference = _safe_float(state.get("reference_price"))
+        line = _safe_float(state.get("reversal_line"))
+        reversal_has_happened = bool(state.get("reversal_done", False))
+        close_value = _safe_float(close_price)
+        reference_text = f"{reference:.4f}" if reference is not None else "NA"
+        line_text = f"{line:.4f}" if line is not None else "NA"
+        close_text = f"{close_value:.4f}" if close_value is not None else "NA"
         reason = (
-            f"🎨 [GREEN_POINT_BREAK_1M] {color}/{direction} | close={close_text} "
-            f"| GREEN_POINT={green_point_text} "
-            f"| BEAR rule=completed close < GREEN_POINT; "
-            f"BULL rule=+{reversal_pct:.2f}% from low x {confirm_bars} bars "
-            f"| trigger={trigger}"
+            f"📍 [USA_FIXED_TREND_1M] Vertex={ai_direction or 'N/A'} "
+            f"confidence={ai_confidence:.3f} | {color}/{result_direction} "
+            f"| close={close_text} | reference={reference_text} "
+            f"| reversal_line={line_text} | threshold={reversal_pct:.2f}% "
+            f"| reversal_done={reversal_has_happened} | trigger={trigger}"
         )
         return {
             "MARKET_STATE": engine_name,
-            "TREND_DIRECTION": direction,
+            "TREND_DIRECTION": result_direction,
             "ENGINE": engine_name,
             "RESOLVED_ENGINE": engine_name,
             "SIGNAL_ENGINE": engine_name,
             "REASON": reason,
+            # Keep these legacy result keys so existing reporting/execution callers stay compatible.
             "POWER_COLOR_REGIME_COLOR": color,
-            "POWER_COLOR_REGIME_DIRECTION": direction,
-            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "COLOR_CONTINUE"),
+            "POWER_COLOR_REGIME_DIRECTION": result_direction,
+            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "FIXED_TREND_CONTINUE"),
             "POWER_COLOR_REGIME_CHANGED": bool(changed),
-            "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or ""),
-            "POWER_COLOR_REGIME_CLOSE": close_price,
-            "POWER_COLOR_REGIME_EXTREME": extreme_price,
-            "POWER_COLOR_REGIME_REVERSAL_LINE": reversal_line,
-            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": (
-                float(green_point) if green_point is not None else None
-            ),
-            "POWER_COLOR_REGIME_REFERENCE": state.get("last_reference"),
+            "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or state.get("last_bar_key") or ""),
+            "POWER_COLOR_REGIME_CLOSE": close_value,
+            "POWER_COLOR_REGIME_EXTREME": close_value,
+            "POWER_COLOR_REGIME_REVERSAL_LINE": line,
+            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": reference,
+            "POWER_COLOR_REGIME_REFERENCE": reference,
             "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
-            "POWER_COLOR_REGIME_CONFIRM_BARS": confirm_bars,
+            "POWER_COLOR_REGIME_CONFIRM_BARS": 1,
             "POWER_COLOR_REGIME_REPLAYED": bool(replayed),
-            # Backward-compatible keys consumed by the existing execution gates.
+            "USA_FIXED_TREND_REFERENCE_PRICE": reference,
+            "USA_FIXED_TREND_REVERSAL_DONE": reversal_has_happened,
+            "USA_FIXED_TREND_INITIAL_DIRECTION": (
+                str(state.get("initial_direction") or "") if state else ""
+            ),
+            "USA_FIXED_TREND_VERTEX_DIRECTION": ai_direction,
             "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
-            "MAJOR_SWING_3M_TRIGGER": str(trigger or "COLOR_CONTINUE"),
-            # USA Entry Filter was configured as disabled; this new regime engine
-            # does not silently reintroduce EMA/RSI/BOS entry rules.
+            "MAJOR_SWING_3M_TRIGGER": str(trigger or "FIXED_TREND_CONTINUE"),
             "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
             "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
             "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
+            "MAJOR_SWING_ENTRY_FILTER_REASON": "USA_FIXED_TREND_NO_ENTRY_FILTER",
             "USA_DEEP_REVERSAL": False,
             "USA_DEEP_REVERSAL_SCORE": 0,
         }
 
-    if df is None or len(df) < 4:
-        return _result(state_direction)
+    if not session_date:
+        return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_DATE")
+
+    if not state_valid and (
+        ai_session_date != session_date
+        or ai_direction not in ("BULLISH", "BEARISH")
+        or ai_confidence < min_ai_confidence
+        or current_session not in ("PREMARKET", "REGULAR")
+    ):
+        trigger = (
+            "WAIT_VERTEX_SESSION"
+            if ai_session_date != session_date
+            else "WAIT_VERTEX_DIRECTION"
+            if ai_direction not in ("BULLISH", "BEARISH")
+            else "WAIT_VERTEX_CONFIDENCE"
+            if ai_confidence < min_ai_confidence
+            else "WAIT_MARKET_SESSION"
+        )
+        return _result("NEUTRAL", trigger)
+
+    if df is None or len(df) < 2:
+        return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
 
     try:
-        # In this server's KIS buffer, the final row is the forming 1-minute candle.
+        # The final row may still be forming; only completed 1-minute candles are evaluated.
         work = df.iloc[:-1].copy()
         if work.empty:
-            return _result(state_direction)
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
 
         if "minute_key" in work.columns:
             raw_ts = work["minute_key"].astype(str).str.strip()
@@ -9149,10 +9225,7 @@ def _calculate_green_point_break_1m_usa(df: pd.DataFrame) -> dict:
             parsed = parsed.where(parsed.notna(), fallback)
         elif "datetime" in work.columns:
             parsed = pd.to_datetime(work["datetime"], errors="coerce")
-        elif (
-            "stck_bsop_date" in work.columns
-            and "stck_cntg_hour" in work.columns
-        ):
+        elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
             date_part = (
                 work["stck_bsop_date"].astype(str)
                 .str.replace(r"\D", "", regex=True).str[-8:]
@@ -9167,272 +9240,181 @@ def _calculate_green_point_break_1m_usa(df: pd.DataFrame) -> dict:
         elif isinstance(work.index, pd.DatetimeIndex):
             parsed = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
         else:
-            return _result(state_direction, trigger="COLOR_WAIT_TIMESTAMP")
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_TIMESTAMP")
 
-        col_map = {}
-        for logical, candidates in {
-            "open": ("stck_oprc", "open"),
-            "high": ("stck_hgpr", "high"),
-            "low": ("stck_lwpr", "low"),
-            "close": ("stck_prpr", "close"),
-        }.items():
-            col = next((c for c in candidates if c in work.columns), None)
-            if col is None:
-                return _result(state_direction, trigger="COLOR_WAIT_OHLC")
-            col_map[logical] = col
+        close_col = next((col for col in ("stck_prpr", "close") if col in work.columns), None)
+        if close_col is None:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_CLOSE_COLUMN")
 
         bars = pd.DataFrame(index=work.index)
-        for logical, col in col_map.items():
-            bars[logical] = pd.to_numeric(work[col], errors="coerce").to_numpy()
-        bars["_pc_ts"] = np.asarray(parsed)
-        bars = bars.dropna(subset=["_pc_ts", "open", "high", "low", "close"])
-        bars = bars.set_index("_pc_ts").sort_index()
-        bars = bars[~bars.index.duplicated(keep="last")]
+        bars["close"] = pd.to_numeric(work[close_col], errors="coerce").to_numpy()
+        bars["_ts"] = np.asarray(parsed)
+        bars = bars.dropna(subset=["_ts", "close"])
+        bars = bars[bars["close"] > 0]
         if bars.empty:
-            return _result(state_direction)
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_VALID_BARS")
 
-        # Do not carry yesterday's high/low into today's first color state.
-        latest_date = bars.index[-1].strftime("%Y-%m-%d")
-        bars = bars[bars.index.strftime("%Y-%m-%d") == latest_date].copy()
-        if len(bars) < seed_bars:
-            return _result(state_direction, trigger="COLOR_WAIT_SEED")
+        bars = bars.set_index("_ts").sort_index()
+        bars = bars[~bars.index.duplicated(keep="last")]
+        # Never carry the prior day or after-hours move into this trading session.
+        bars = bars[bars.index.strftime("%Y-%m-%d") == session_date].copy()
+        bars = bars[bars.index.strftime("%H%M") < "1600"].copy()
+        if bars.empty:
+            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_BARS")
 
-        bars["_pc_key"] = bars.index.strftime("%Y%m%d%H%M")
-        latest_key = str(bars["_pc_key"].iloc[-1])
+        bars["_key"] = bars.index.strftime("%Y%m%d%H%M")
+        latest_key = str(bars["_key"].iloc[-1])
         latest_close = float(bars["close"].iloc[-1])
         latest_ts = bars.index[-1]
-        current_session_date = latest_ts.strftime("%Y-%m-%d")
 
-        saved_session = str(state.get("session_date") or "")
-        saved_key = str(state.get("last_bar_key") or "")
-        replay = (
-            saved_session != current_session_date
-            or not bool(state.get("initialized"))
-            or not saved_key
-            or str(state.get("algorithm") or "") != algorithm_id
-        )
-
-        if replay:
-            # Start/restart replay is silent. It creates a color state from today's
-            # completed OHLC history but never claims a historical flip is a live event.
-            seed = bars.iloc[:seed_bars]
-            first_close = float(seed["close"].iloc[0])
-            last_seed_close = float(seed["close"].iloc[-1])
-            direction = "BULLISH" if last_seed_close >= first_close else "BEARISH"
-            if direction == "BULLISH":
-                extreme_high = float(seed["high"].max())
-                extreme_low = None
-                green_point_price = float(seed["low"].min())
-            else:
-                extreme_low = float(seed["low"].min())
-                extreme_high = None
-                green_point_price = None
-            pending_direction = ""
-            pending_count = 0
-            pending_extreme = None
-            process_rows = bars.iloc[seed_bars:].copy()
-            previous_ts = bars.index[seed_bars - 1]
-            changed_live = False
-            transition_time = ""
-            trigger = "COLOR_SEED_GREEN" if direction == "BULLISH" else "COLOR_SEED_RED"
-            last_reference = None
-        else:
-            direction = state_direction
-            extreme_high = state.get("extreme_high")
-            extreme_low = state.get("extreme_low")
+        if not state_valid:
+            if latest_close <= 0:
+                return _result("NEUTRAL", "WAIT_REFERENCE_PRICE")
+            reference_price = latest_close
+            initial_direction = ai_direction
+            reversal_line = (
+                reference_price * (1.0 - reversal_pct / 100.0)
+                if initial_direction == "BULLISH"
+                else reference_price * (1.0 + reversal_pct / 100.0)
+            )
+            state.update({
+                "initialized": True,
+                "algorithm": algorithm_id,
+                "session_date": session_date,
+                "direction": initial_direction,
+                "initial_direction": initial_direction,
+                "vertex_direction": initial_direction,
+                "vertex_confidence": ai_confidence,
+                "reference_price": reference_price,
+                "reversal_line": reversal_line,
+                "reversal_pct": reversal_pct,
+                "reversal_done": False,
+                "last_bar_key": latest_key,
+                "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
+                "last_close": latest_close,
+                "last_trigger": "VERTEX_INITIAL_DIRECTION",
+                "initialized_ts": time.time(),
+            })
+            LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = initial_direction
+            LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = reference_price
+            LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
+                "GREEN" if initial_direction == "BULLISH" else "RED"
+            )
+            log_to_file(
+                f"🧭 [USA_FIXED_TREND INIT] session={session_date} "
+                f"Vertex={initial_direction} confidence={ai_confidence:.3f} "
+                f"reference={reference_price:.4f} "
+                f"reversal_line={reversal_line:.4f} threshold={reversal_pct:.2f}% "
+                f"bar={latest_key}"
+            )
             try:
-                extreme_high = float(extreme_high) if extreme_high is not None else None
-            except (TypeError, ValueError):
-                extreme_high = None
-            try:
-                extreme_low = float(extreme_low) if extreme_low is not None else None
-            except (TypeError, ValueError):
-                extreme_low = None
-            pending_direction = str(state.get("pending_direction") or "")
-            pending_count = max(0, int(state.get("pending_count", 0) or 0))
-            pending_extreme = state.get("pending_extreme")
-            try:
-                pending_extreme = float(pending_extreme) if pending_extreme is not None else None
-            except (TypeError, ValueError):
-                pending_extreme = None
-            green_point_price = state.get("green_point_price")
-            try:
-                green_point_price = float(green_point_price) if green_point_price is not None else None
-            except (TypeError, ValueError):
-                green_point_price = None
-            previous_ts = pd.to_datetime(state.get("last_bar_ts"), errors="coerce")
-            process_rows = bars[bars["_pc_key"] > saved_key].copy()
-            changed_live = False
-            transition_time = ""
-            trigger = str(state.get("last_trigger") or (
-                "COLOR_BULLISH_CONTINUE" if direction == "BULLISH"
-                else "COLOR_BEARISH_CONTINUE"
-            ))
-            last_reference = state.get("last_reference")
-            if process_rows.empty:
-                active_extreme = extreme_high if direction == "BULLISH" else extreme_low
-                return _result(
-                    direction,
-                    trigger=trigger,
-                    bar_key=latest_key,
-                    close_price=latest_close,
-                    extreme_price=active_extreme,
-                    reversal_line=state.get("last_reversal_line"),
-                    replayed=False,
+                save_engine_state()
+            except Exception as save_error:
+                log_to_file(
+                    f"⚠️ [USA_FIXED_TREND STATE SAVE] seed save failed: "
+                    f"{type(save_error).__name__}: {save_error}"
                 )
+            return _result(
+                initial_direction,
+                "VERTEX_INITIAL_DIRECTION",
+                False,
+                latest_key,
+                latest_close,
+            )
 
-        last_reversal_line = None
+        saved_key = str(state.get("last_bar_key") or "")
+        process_rows = bars[bars["_key"] > saved_key]
+        changed_live = False
+        trigger = "FIXED_TREND_CONTINUE"
+        direction = str(state.get("direction") or state_direction).upper().strip()
+        reference_price = float(state.get("reference_price"))
+        reversal_line = float(state.get("reversal_line"))
+        reversal_done = bool(state.get("reversal_done", False))
+        if process_rows.empty:
+            return _result(
+                direction,
+                str(state.get("last_trigger") or "FIXED_TREND_CONTINUE"),
+                False,
+                latest_key,
+                latest_close,
+            )
+
         for bar_ts, row in process_rows.iterrows():
-            if pd.notna(previous_ts) and (bar_ts - previous_ts) != pd.Timedelta(minutes=1):
-                # A data gap breaks a consecutive-bar reversal confirmation sequence.
-                pending_direction = ""
-                pending_count = 0
-                pending_extreme = None
-
-            bar_high = float(row["high"])
-            bar_low = float(row["low"])
             bar_close = float(row["close"])
-            previous_ts = bar_ts
-
-            if direction == "BULLISH":
-                if extreme_high is None:
-                    extreme_high = bar_high
-                else:
-                    extreme_high = max(float(extreme_high), bar_high)
-
-                # GREEN pivot(상승 전환의 기준 저점)을 저장하고,
-                # 완료 1분봉 종가가 그 저점 아래로 내려가면 즉시 RED로 전환한다.
-                if green_point_price is None:
-                    green_point_price = float(bar_low)
-                last_reversal_line = float(green_point_price)
-                if bar_close < float(green_point_price):
-                    _broken_green_point = float(green_point_price)
+            bar_key = str(row["_key"])
+            if not reversal_done:
+                if initial_direction == "BULLISH" and bar_close <= reversal_line:
                     direction = "BEARISH"
-                    extreme_low = bar_low
-                    extreme_high = None
-                    green_point_price = None
-                    pending_direction = ""
-                    pending_count = 0
-                    pending_extreme = None
-                    trigger = "COLOR_GREEN_POINT_BREAK_TO_RED"
-                    last_reference = _broken_green_point
-                    transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
-                    if not replay:
-                        changed_live = True
-                else:
-                    # GREEN 구간은 고점 대비 단순 1.20% 조정만으로 RED로 바꾸지 않는다.
-                    pending_direction = ""
-                    pending_count = 0
-                    pending_extreme = None
-                    trigger = "COLOR_BULLISH_CONTINUE"
-
-            elif direction == "BEARISH":
-                if extreme_low is None:
-                    extreme_low = bar_low
-                else:
-                    extreme_low = min(float(extreme_low), bar_low)
-                last_reversal_line = float(extreme_low) * (1.0 + reversal_pct / 100.0)
-                if bar_close >= last_reversal_line:
-                    if pending_direction == "BULLISH":
-                        pending_count += 1
-                        pending_extreme = (
-                            bar_high if pending_extreme is None
-                            else max(float(pending_extreme), bar_high)
-                        )
-                    else:
-                        pending_direction = "BULLISH"
-                        pending_count = 1
-                        pending_extreme = bar_high
-                    if pending_count >= confirm_bars:
-                        _green_pivot = float(extreme_low if extreme_low is not None else bar_low)
-                        direction = "BULLISH"
-                        extreme_high = float(pending_extreme if pending_extreme is not None else bar_high)
-                        extreme_low = None
-                        green_point_price = _green_pivot
-                        pending_direction = ""
-                        pending_count = 0
-                        pending_extreme = None
-                        trigger = "COLOR_FLIP_TO_GREEN"
-                        last_reference = _green_pivot
-                        transition_time = bar_ts.strftime("%Y-%m-%d %H:%M:%S")
-                        if not replay:
-                            changed_live = True
-                else:
-                    pending_direction = ""
-                    pending_count = 0
-                    pending_extreme = None
-                    trigger = "COLOR_BEARISH_CONTINUE"
-            else:
-                # Defensive recovery: seed from this confirmed candle if state was corrupted.
-                direction = "BULLISH" if bar_close >= float(row["open"]) else "BEARISH"
-                extreme_high = bar_high if direction == "BULLISH" else None
-                extreme_low = bar_low if direction == "BEARISH" else None
-                green_point_price = bar_low if direction == "BULLISH" else None
-                trigger = "COLOR_SEED_GREEN" if direction == "BULLISH" else "COLOR_SEED_RED"
-
-        # Preserve the active extreme and pending confirmation between engine loops.
-        active_extreme = extreme_high if direction == "BULLISH" else extreme_low
-        if direction == "BULLISH":
-            last_reversal_line = (
-                float(extreme_high) * (1.0 - reversal_pct / 100.0)
-                if extreme_high is not None else None
-            )
-        elif direction == "BEARISH":
-            last_reversal_line = (
-                float(extreme_low) * (1.0 + reversal_pct / 100.0)
-                if extreme_low is not None else None
-            )
+                    reversal_done = True
+                    changed_live = True
+                    trigger = "FIXED_REFERENCE_DOWN_1P2_TO_BEARISH"
+                elif initial_direction == "BEARISH" and bar_close >= reversal_line:
+                    direction = "BULLISH"
+                    reversal_done = True
+                    changed_live = True
+                    trigger = "FIXED_REFERENCE_UP_1P2_TO_BULLISH"
+            # Once reversal_done is true, later candles cannot flip the trend again.
+            state.update({
+                "direction": direction,
+                "reversal_done": reversal_done,
+                "last_bar_key": bar_key,
+                "last_bar_ts": bar_ts.strftime("%Y-%m-%d %H:%M:%S"),
+                "last_close": bar_close,
+                "last_trigger": trigger if changed_live else "FIXED_TREND_CONTINUE",
+            })
 
         state.update({
-            "initialized": True,
             "algorithm": algorithm_id,
-            "session_date": current_session_date,
+            "session_date": session_date,
             "direction": direction,
+            "initial_direction": initial_direction,
+            "reference_price": reference_price,
+            "reversal_line": reversal_line,
+            "reversal_pct": reversal_pct,
+            "reversal_done": reversal_done,
             "last_bar_key": latest_key,
             "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
-            "extreme_high": extreme_high,
-            "extreme_low": extreme_low,
-            "green_point_price": green_point_price,
-            "pending_direction": pending_direction,
-            "pending_count": pending_count,
-            "pending_extreme": pending_extreme,
-            "last_trigger": trigger,
-            "last_reference": last_reference,
-            "last_reversal_line": last_reversal_line,
-            "reversal_pct": reversal_pct,
-            "confirm_bars": confirm_bars,
+            "last_close": latest_close,
+            "last_trigger": trigger if changed_live else "FIXED_TREND_CONTINUE",
         })
         LIVE_CONFIG["POWER_COLOR_REGIME_DIRECTION"] = direction
-        LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = (
-            float(green_point_price) if green_point_price is not None else None
-        )
+        LIVE_CONFIG["POWER_COLOR_REGIME_GREEN_POINT_PRICE"] = reference_price
         LIVE_CONFIG["POWER_COLOR_REGIME_COLOR"] = (
-            "GREEN" if direction == "BULLISH"
-            else "RED" if direction == "BEARISH" else "WAIT"
+            "GREEN" if direction == "BULLISH" else "RED"
         )
-        LIVE_CONFIG["RESOLVED_ENGINE"] = engine_name
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = engine_name
+        if changed_live:
+            log_to_file(
+                f"🔁 [USA_FIXED_TREND REVERSAL] session={session_date} "
+                f"{initial_direction}→{direction} | reference={reference_price:.4f} "
+                f"| trigger_line={reversal_line:.4f} | close={latest_close:.4f} "
+                f"| threshold={reversal_pct:.2f}% | one_flip_done=True "
+                f"| bar={latest_key}"
+            )
+            try:
+                save_engine_state()
+            except Exception as save_error:
+                log_to_file(
+                    f"⚠️ [USA_FIXED_TREND STATE SAVE] reversal save failed: "
+                    f"{type(save_error).__name__}: {save_error}"
+                )
 
         return _result(
             direction,
-            trigger=trigger,
-            changed=bool(changed_live and not replay),
-            bar_key=latest_key,
-            close_price=latest_close,
-            extreme_price=active_extreme,
-            reversal_line=last_reversal_line,
-            transition_time=transition_time,
-            replayed=replay,
+            trigger if changed_live else "FIXED_TREND_CONTINUE",
+            changed_live,
+            latest_key,
+            latest_close,
         )
     except Exception as e:
         log_to_file(
-            f"⚠️ [GREEN_POINT_BREAK_1M] USA 계산 실패: {type(e).__name__}: {e}"
+            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: "
+            f"{type(e).__name__}: {e}"
         )
-        return _result(state_direction, trigger="COLOR_CALC_ERROR")
+        return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """KOR은 10.18.1 MAJOR_SWING_3M, USA는 10.18.7 GREEN_POINT_BREAK_1M을 사용한다."""
+    """KOR은 MAJOR_SWING_3M, USA는 Vertex 기준가 고정 추세 엔진을 사용한다."""
     mode = str(
         LIVE_CONFIG.get("CURRENT_MODE", "KOR")
         or CURRENT_MODE
@@ -9441,7 +9423,7 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     if mode not in ("KOR", "USA"):
         mode = "KOR"
     if mode == "USA":
-        return _calculate_green_point_break_1m_usa(df)
+        return _calculate_vertex_fixed_trend_1m_usa(df)
     return _calculate_major_swing_3m_signal(df, mode)
 
 
@@ -19608,7 +19590,7 @@ def data_thread():
                         "USA_PREMARKET_ACTIVE",
                         f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | "
                         f"{_usa_ny_kst_time_label(datetime.now(ZoneInfo('America/New_York')))} | "
-                        f"GREEN_POINT_BREAK_1M 통합 추세 계산"
+                        f"USA_FIXED_TREND_1M 통합 추세 계산"
                     )
 
             # 10.05.02: Regime 분석용 시장환경 60초 샘플
@@ -19695,7 +19677,7 @@ def data_thread():
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
-            # 10.18.7: Emit one file-log snapshot per completed bar so GREEN_POINT can be compared with chart data.
+            # 10.18.9: Emit one file-log snapshot per completed bar for the fixed Vertex anchor threshold.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
             if mode == "USA":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
@@ -19752,9 +19734,9 @@ def data_thread():
                 )
                 if mode == "USA":
                     log_to_file(
-                        f"🟢 [GREEN_POINT_TRACK] USA bar={_green_track_bar_key} "
+                        f"🧭 [USA_FIXED_TREND_TRACK] USA bar={_green_track_bar_key} "
                         f"direction={_green_track_direction} close={_green_close_text} "
-                        f"GREEN_POINT={_green_point_text} trigger={_green_track_trigger or '-'}"
+                        f"REFERENCE={_green_point_text} trigger={_green_track_trigger or '-'}"
                     )
                 else:
                     log_to_file(
@@ -19766,7 +19748,7 @@ def data_thread():
 
             # 10.18.4: USA RED flips immediately when the completed close breaks the saved GREEN pivot low.
             # Existing order/risk gates remain in place; legacy Deep Reversal does not override color direction.
-            if mode == "USA" and str(quant_result.get("ENGINE") or "") == "GREEN_POINT_BREAK_1M":
+            if mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
                     _power_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or "NEUTRAL")
@@ -19776,12 +19758,12 @@ def data_thread():
                     _power_green_point = quant_result.get("POWER_COLOR_REGIME_GREEN_POINT_PRICE")
                     _power_reference = quant_result.get("POWER_COLOR_REGIME_REFERENCE")
                     log_to_file(
-                        f"🎨 [GREEN_POINT_BREAK_1M] USA "
+                        f"📍 [USA_FIXED_TREND_1M] USA "
                         f"{quant_result.get('POWER_COLOR_REGIME_BAR_KEY') or '-'} "
                         f"| color={_power_color} direction={_power_direction} "
                         f"| close={float(_power_close or 0):.4f} "
                         f"| extreme={float(_power_extreme or 0):.4f} "
-                        f"| green_point={float(_power_green_point or 0):.4f} "
+                        f"| initial_reference={float(_power_green_point or 0):.4f} "
                         f"| reference={float(_power_reference or 0):.4f} "
                         f"| reversal_line={float(_power_line or 0):.4f} "
                         f"| trigger={quant_result.get('POWER_COLOR_REGIME_TRIGGER') or '-'}"
@@ -19789,7 +19771,7 @@ def data_thread():
 
             # 10.18.3: 독립 색상 엔진이 USA 방향을 결정하므로 기존 Deep Reversal은 방향을 덮어쓰지 않는다.
             # KOR의 기존 보조 전환 로직은 유지한다.
-            if mode == "USA" and str(quant_result.get("ENGINE") or "") != "GREEN_POINT_BREAK_1M":
+            if mode == "USA" and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M":
                 deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     _deep_structure_block_reason = ""
@@ -19940,7 +19922,7 @@ def data_thread():
             # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
             if (
                 mode == "USA"
-                and str(quant_result.get("ENGINE") or "") != "GREEN_POINT_BREAK_1M"
+                and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M"
             ):
                 _usa_regular_session = str(
                     LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
@@ -20057,7 +20039,7 @@ def data_thread():
                         if (
                             not _strong_deep_reversal
                             and not _is_fast_hl_bull
-                            and _regular_core_engine == "GREEN_POINT_BREAK_1M"
+                            and _regular_core_engine == "USA_FIXED_TREND_1M"
                             and prev_signal in ("BULLISH", "BEARISH")
                         ):
                             try:
@@ -20674,7 +20656,7 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'GREEN_POINT_BREAK_1M')}\n"
+                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}\n"
                         f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'GREEN_POINT_BREAK_1M')}: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
