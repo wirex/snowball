@@ -17614,6 +17614,49 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
                 ai_confidence = 0.0
 
             usa_session_date = str(_session_date("USA") or "").strip()
+            _usa_now_ny = datetime.now(ZoneInfo("America/New_York"))
+            _usa_now_hm = _usa_now_ny.strftime("%H%M")
+            _usa_now_session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(_usa_now_ny)).upper().strip()
+            _usa_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+            _usa_state_active = (
+                isinstance(_usa_state, dict)
+                and _usa_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
+                and str(_usa_state.get("session_date") or "") == usa_session_date
+                and str(_usa_state.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH")
+                and float(_usa_state.get("reference_price") or 0.0) > 0
+            )
+            _usa_open_plus10_pending = (
+                not _usa_state_active
+                and (
+                    _usa_now_session == "PREMARKET"
+                    or (
+                        _usa_now_session == "REGULAR"
+                        and "0930" <= _usa_now_hm < "0940"
+                    )
+                )
+            )
+            if _usa_open_plus10_pending:
+                LIVE_CONFIG["_USA_PENDING_OPEN_VERTEX"] = {
+                    "session_date": usa_session_date,
+                    "direction": ai_direction,
+                    "confidence": ai_confidence,
+                    "reason": str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip(),
+                    "ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
+                    "soxl_price": float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE", 0.0) or 0.0),
+                    "queried_at_ny": _usa_now_ny.strftime("%H:%M:%S"),
+                }
+                LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ""
+                LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = 0.0
+                LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = ""
+                LIVE_CONFIG["USA_PREMARKET_AI_TS"] = 0.0
+                LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = ""
+                log_to_file(
+                    f"⏳ [USA OPEN VERTEX PENDING] result={ai_direction} stored only "
+                    f"| query={_usa_now_ny.strftime('%H:%M:%S')} NY "
+                    f"| first use=NY 09:40 / KST 22:40 DST · 23:40 standard"
+                )
+                return True
+
             LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ai_direction
             LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = ai_confidence
             LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip()
