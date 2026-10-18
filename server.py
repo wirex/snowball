@@ -19422,19 +19422,18 @@ def data_thread():
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
             if mode == "KOR" and is_kor_open_warmup_active():
-                # 개장 워밍업 중에는 장전 AI/스케줄 알림 작업도 건너뛰고 Quant 내부 계산만 한다.
+                # 개장 직후 10분은 매매/신호 알림을 억제하지만, 09:05 예정된 Vertex 판단은 허용한다.
                 log_event_keepalive(
                     "KOR_OPEN_WARMUP_PREMARKET_SKIP",
-                    "⏭️ [KOR OPEN WARMUP] 09:00~09:09 내부 계산 전용 — 장전 스케줄/AI 호출 생략",
+                    "⏭️ [KOR OPEN WARMUP] 내부 계산 전용 — 장전 리포트 생략, KST 09:05 Vertex 판단은 실행",
                     interval_sec=60,
                 )
-            else:
-                try:
-                    check_pre_market_time()
-                except Exception as pre_e:
-                    log_to_file(
-                        f"⚠️ [PREMARKET] 스케줄 예외: {type(pre_e).__name__}: {pre_e}"
-                    )
+            try:
+                check_pre_market_time()
+            except Exception as pre_e:
+                log_to_file(
+                    f"⚠️ [PREMARKET] 스케줄 예외: {type(pre_e).__name__}: {pre_e}"
+                )
 
             if not is_running or is_shutdown:
                 why = "셧다운" if is_shutdown else "엔진 정지"
