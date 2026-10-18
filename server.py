@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.11
-# 10.18.11: 개장 5분 후 Vertex 최초판단; USA는 기준가 ±1.2% 이탈마다 재질의해 방향 유지/반전
+# Version: 10.18.12
+# 10.18.12: NEUTRAL은 첫 사용 시점부터 10분마다 재질의; 중간 수동 /ai 결과가 다음 자동 호출을 대체
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -118,9 +118,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.11"
+VERSION = "10.18.12"
 KOR_ENGINE_VERSION = "10.18.1"
-USA_ENGINE_VERSION = "10.18.11"
+USA_ENGINE_VERSION = "10.18.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9173,14 +9173,16 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
     if not session_date:
         return _result("NEUTRAL", "WAIT_SESSION_DATE")
     if not state_valid:
+        _ny_now_for_activation = datetime.now(ZoneInfo("America/New_York"))
+        _ny_hm_for_activation = _ny_now_for_activation.strftime("%H%M")
+        if current_session != "REGULAR" or _ny_hm_for_activation < "0940":
+            return _result("NEUTRAL", "WAIT_OPEN_PLUS_10")
         if (
             ai_session_date != session_date
             or ai_direction not in valid_directions
-            or current_session not in ("PREMARKET", "REGULAR")
         ):
             wait_trigger = (
                 "WAIT_VERTEX_SESSION" if ai_session_date != session_date
-                else "WAIT_MARKET_SESSION" if current_session not in ("PREMARKET", "REGULAR")
                 else "WAIT_VERTEX_DIRECTION"
             )
             return _result("NEUTRAL", wait_trigger)
@@ -17443,6 +17445,10 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "last_bar_ts": str(state.get("last_bar_ts") or ""),
         "last_close": fallback_trigger_price if fallback_trigger_price > 0 else state.get("last_close"),
         "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
+        "next_neutral_retry_ts": (
+            time.time() + 600.0 if applied_direction == "NEUTRAL" else 0.0
+        ),
+        "next_neutral_retry_date": session_date if applied_direction == "NEUTRAL" else "",
         "last_trigger": (
             "VERTEX_RECHECK_REVERSAL" if changed
             else "VERTEX_RECHECK_CONTINUE" if managed and applied_direction in ("BULLISH", "BEARISH")
@@ -17522,7 +17528,7 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
         session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
-        if session != "REGULAR" or not ("0935" <= now_ny.strftime("%H%M") < "1550"):
+        if session != "REGULAR" or not ("0940" <= now_ny.strftime("%H%M") < "1550"):
             return False
         if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
             return True
@@ -17531,7 +17537,7 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
             not isinstance(state, dict)
             or state.get("algorithm") != "USA_VERTEX_RECHECK_LOOP_V1"
             or str(state.get("session_date") or "") != session_date
-            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("NEUTRAL", "BULLISH", "BEARISH")
+            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
         ):
             return False
         try:
