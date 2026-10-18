@@ -14169,7 +14169,7 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             collect_premarket_snapshot("USA")
 
-    # USA Vertex initial query: five minutes after NY regular open (09:35 NY).
+        # USA Vertex initial query: five minutes after NY regular open (09:35 NY).
     usa_open_session_date = now_ny.strftime("%Y-%m-%d")
     if (
         usa_trade_day
@@ -14180,27 +14180,18 @@ def check_pre_market_time():
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_open_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
-        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = "INITIAL_OPEN"
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
         log_to_file(
-            f"🧠 [USA OPEN VERTEX] opening +5m query | "
+            f"🧠 [USA OPEN VERTEX] opening +5m query queued | "
             f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | date={usa_open_session_date}"
         )
-        old_ai_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-        try:
-            ai_ok = run_manual_ai_brain("USA")
-        except Exception as e:
-            ai_ok = False
-            log_to_file(f"⚠️ [USA OPEN VERTEX] {type(e).__name__}: {e}")
-        finally:
-            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = old_ai_allowed
-            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = False
-            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = ""
-        if not ai_ok:
-            log_to_file(
-                "⚠️ [USA OPEN VERTEX] initial call failed; threshold loop will wait for a valid same-session Vertex result"
-            )
+        threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=("INITIAL_OPEN", usa_open_session_date, None, ""),
+            daemon=True,
+            name="USAInitialVertexQuery",
+        ).start()
 
 
 def check_market_time():
