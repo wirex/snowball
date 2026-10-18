@@ -14065,6 +14065,7 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
             LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = 0.0
             LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = today
             ai_date = today
+            direction = "NEUTRAL"
 
         if direction in ("BULLISH", "BEARISH"):
             LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = today
@@ -17512,6 +17513,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
     )
     if initial_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
         initial_direction = applied_direction
+    if initial_direction == "NEUTRAL" and applied_direction in ("BULLISH", "BEARISH"):
+        initial_direction = applied_direction
     prior_reversal_count = int(state.get("reversal_count", 0) or 0) if state_valid else 0
     changed = (
         directional_state_active
@@ -17943,6 +17946,10 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
             time.time() + 600.0 if kor_direction == "NEUTRAL" else 0.0
         )
         LIVE_CONFIG["_KOR_LAST_MANUAL_AI_TS"] = time.time()
+        try:
+            save_engine_state()
+        except Exception:
+            pass
         log_to_file(
             f"🧠 [KOR /ai SYNC] direction={kor_direction} confidence={kor_confidence:.3f} "
             f"| next neutral query={'10 minutes' if kor_direction == 'NEUTRAL' else 'disabled'}"
