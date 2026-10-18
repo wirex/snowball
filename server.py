@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.18.13
-# 10.18.13: KOR/USA Vertex 고정 기준가 알고리즘 통일(±1.20% 재분석), 개장 가드타임 제거 및 방향 결과 즉시 적용
+# 10.18.13: KOR/USA Vertex 고정 기준가 알고리즘 통일(KOR ±0.90%, USA ±1.20% 재분석), 개장 가드타임 제거 및 방향 결과 즉시 적용
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -707,7 +707,7 @@ LIVE_CONFIG = {
     "USA_LATEST_VERTEX_AI_SOURCE": "",
     "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
-    "KOR_FIXED_TREND_REVERSAL_PCT": 1.20,
+    "KOR_FIXED_TREND_REVERSAL_PCT": 0.90,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
@@ -9292,10 +9292,10 @@ def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
     try:
         reversal_pct = max(
             0.10,
-            min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
+            min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 0.90) or 0.90)),
         )
     except (TypeError, ValueError):
-        reversal_pct = 1.20
+        reversal_pct = 0.90
 
     session_date = str(_session_date("KOR") or "").strip()
     current_session = "REGULAR"
@@ -17546,7 +17546,7 @@ def _apply_kor_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
     try:
         pct = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
     except (TypeError, ValueError):
-        pct = 1.20
+        pct = 0.90
     state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE")
     if not isinstance(state, dict):
         state = {}
@@ -17929,7 +17929,7 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
 
 
 def _schedule_kor_vertex_recheck_on_threshold(quant_result):
-    """Requery Vertex when the completed KOR ETF close moves ±1.2% from the last Vertex anchor."""
+    """Requery Vertex when the completed KOR ETF close moves ±0.90% from the last Vertex anchor."""
     try:
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         session_date = _session_date("KOR")
