@@ -9114,12 +9114,7 @@ def _calculate_usa_15m_color_regime_shadow(df: pd.DataFrame) -> dict:
             # 재시작/롤링창 변경 시 최신 구간을 재생성한다. 기존 방향이 없으면 EMA 방향으로 seed한다.
             direction = old_direction
             if direction not in ("BULLISH", "BEARISH"):
-                final_dir = str(
-                    LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                    or LIVE_CONFIG.get("TREND_DIRECTION")
-                    or "NEUTRAL"
-                ).upper().strip()
-                direction = final_dir if final_dir in ("BULLISH", "BEARISH") else "NEUTRAL"
+                direction = "NEUTRAL"
             replay_start = max(0, len(bars15) - max(lookback * 4, 24))
             replay_rows = bars15.iloc[replay_start:]
             if direction == "NEUTRAL":
@@ -9142,7 +9137,8 @@ def _calculate_usa_15m_color_regime_shadow(df: pd.DataFrame) -> dict:
 
         trigger = "COLOR_CONTINUE"
         reference = None
-        changed = False
+        last_flip_trigger = ""
+        last_flip_reference = None
         for bar_key in process_index:
             close = float(bars15.at[bar_key, "close"])
             ph = prior_high.at[bar_key]
@@ -9161,12 +9157,19 @@ def _calculate_usa_15m_color_regime_shadow(df: pd.DataFrame) -> dict:
                 reference = None
 
             if next_direction != direction:
-                changed = True
                 direction = next_direction
+                last_flip_trigger = trigger
+                last_flip_reference = reference
+
+        changed = direction != old_direction
+        if changed and last_flip_trigger:
+            trigger = last_flip_trigger
+            reference = last_flip_reference
 
         latest_key = bars15.index[-1].strftime("%Y-%m-%d %H:%M:%S")
         latest_close = float(bars15["close"].iloc[-1])
-        # Replays initialize the shadow state silently; only new confirmed bars emit transition events.
+        # Replays initialize the shadow state silently; only a newly processed confirmed-bar
+        # direction change emits a transition event.
         event_changed = bool(changed and not replay)
         state.update({
             "direction": direction,
