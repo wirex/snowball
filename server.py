@@ -17890,10 +17890,7 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
 
         # A manual /ai during opening warmup replaces the result saved by the scheduled query.
         pending_kor = LIVE_CONFIG.get("_KOR_PENDING_OPEN_VERTEX") or {}
-        if (
-            "0900" <= datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M") < "0910"
-            and str(pending_kor.get("session_date") or "") == kor_date
-        ):
+        if "0900" <= datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M") < "0910":
             LIVE_CONFIG["_KOR_PENDING_OPEN_VERTEX"] = {
                 "session_date": kor_date, "direction": kor_direction,
                 "confidence": kor_confidence, "reason": kor_reason, "ts": kor_ts,
