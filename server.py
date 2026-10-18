@@ -20870,12 +20870,53 @@ def data_thread():
             # 가격패턴 CORE의 확정 방향만 사용하며, 4봉/급변은 단독 전환에 사용하지 않는다.
             early_trade_signal = None
 
-            # 10.14.01: 방향 전환 인식은 거래 가드와 분리한다.
-            # 가드 시간에도 real_flip으로 신호/Telegram을 만들고, 주문은 별도 시간 게이트가 차단한다.
+            # 10.14.01 / 10.18.11: guard time suppresses actions; release the first Vertex direction once after warmup.
             real_flip = (
                 new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
             )
+            usa_open_release_signal = False
+            if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
+                try:
+                    _open_release_ny = datetime.now(ZoneInfo("America/New_York"))
+                    _open_release_date = _open_release_ny.strftime("%Y-%m-%d")
+                    _fixed_open_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+                    _fixed_open_state_valid = (
+                        isinstance(_fixed_open_state, dict)
+                        and _fixed_open_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
+                        and str(_fixed_open_state.get("session_date") or "") == _open_release_date
+                        and str(_fixed_open_state.get("direction") or "").upper().strip() == new_signal
+                    )
+                    _open_released_date = str(
+                        LIVE_CONFIG.get("_USA_OPEN_WARMUP_RELEASED_KEY") or ""
+                    ).strip()
+                    if (
+                        _fixed_open_state_valid
+                        and _open_release_ny.strftime("%H%M") >= "0940"
+                        and not usa_open_warmup_active
+                        and _open_released_date != _open_release_date
+                    ):
+                        usa_open_release_signal = True
+                        real_flip = True
+                        # This is the first actionable direction of today's USA regular session,
+                        # not a reversal from yesterday's saved/last-notified direction.
+                        prev_signal = "NEUTRAL"
+                        LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _open_release_date
+                        log_to_file(
+                            f"🚦 [USA OPEN WARMUP RELEASE] date={_open_release_date} "
+                            f"| first actionable Vertex direction={new_signal} | warmup finished"
+                        )
+                        try:
+                            save_engine_state()
+                        except Exception as _open_release_save_error:
+                            log_to_file(
+                                f"⚠️ [USA OPEN WARMUP RELEASE] save failed: "
+                                f"{type(_open_release_save_error).__name__}: {_open_release_save_error}"
+                            )
+                except Exception as _open_release_error:
+                    log_to_file(
+                        f"⚠️ [USA OPEN WARMUP RELEASE] {type(_open_release_error).__name__}: {_open_release_error}"
+                    )
 
             usa_session_now = (
                 str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
@@ -20940,6 +20981,9 @@ def data_thread():
             timing_same_direction = (
                 last_notified_direction == str(new_signal or "").upper().strip()
             )
+            if usa_open_release_signal:
+                # Ignore previous-session's last Telegram direction on today's first actionable signal.
+                timing_same_direction = False
             # 10.15.01: 개장 초기 10분은 내부 계산만 수행한다. 유예 종료 자체는 알림 사유가 아니다.
             # 이후 Telegram은 직전 확정 방향과 다른 실제 BULLISH/BEARISH 전환만 허용한다.
             _market_open_warmup_quiet = bool(
