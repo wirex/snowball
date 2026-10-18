@@ -14461,88 +14461,19 @@ def check_pre_market_time():
             LIVE_CONFIG["_KOR_OPEN_VERTEX_MANAGED_CALL"] = False
 
         if ai_ok:
-            _kor_pending_direction = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "NEUTRAL").upper().strip()
-            if _kor_pending_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-                _kor_pending_direction = "NEUTRAL"
-            LIVE_CONFIG["_KOR_PENDING_OPEN_VERTEX"] = {
-                "session_date": kor_open_session_date,
-                "direction": _kor_pending_direction,
-                "confidence": float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0),
-                "reason": str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or "").strip(),
-                "ts": float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time()),
-            }
-            LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = ""
-            LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = 0.0
-            LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = ""
-            LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = 0.0
-            LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = ""
-            LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = kor_open_session_date
-            LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = 0.0
+            _kor_open_direction = str(
+                (LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {}).get("direction")
+                or LIVE_CONFIG.get("KOR_PREMARKET_AI_DIRECTION") or "NEUTRAL"
+            ).upper().strip()
             log_to_file(
-                f"🧠 [KOR OPEN VERTEX] result stored pending until +10m "
-                f"| direction={_kor_pending_direction} | queried_at={now_kst.strftime('%H:%M:%S')} KST"
+                f"🟢 [KOR OPEN VERTEX ACTIVE] result applied immediately "
+                f"| direction={_kor_open_direction} | queried_at={now_kst.strftime('%H:%M:%S')} KST"
             )
         else:
-            log_to_file("⚠️ [KOR OPEN VERTEX] opening query failed; no pending result this session")
+            log_to_file("⚠️ [KOR OPEN VERTEX] opening query failed; neutral retry remains available")
         KOR_NOTIFY_DONE = True
 
     # --------------------------------------------------------------
-    # Publish USA's NY 09:35 answer only after the 10-minute opening warmup ends at NY 09:40.
-    _usa_open_now = datetime.now(ZoneInfo("America/New_York"))
-    _usa_open_hm = _usa_open_now.strftime("%H%M")
-    _usa_pending_open = LIVE_CONFIG.get("_USA_PENDING_OPEN_VERTEX") or {}
-    _usa_pending_date = str(_usa_pending_open.get("session_date") or "").strip()
-    _usa_applied_date = str(LIVE_CONFIG.get("_USA_OPEN_VERTEX_APPLIED_DATE") or "").strip()
-    _usa_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-    _usa_state_active = (
-        isinstance(_usa_state, dict)
-        and _usa_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
-        and str(_usa_state.get("session_date") or "") == _usa_pending_date
-        and str(_usa_state.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH", "NEUTRAL")
-        and float(_usa_state.get("reference_price") or 0.0) > 0
-    )
-    if (
-        usa_trade_day
-        and "0940" <= _usa_open_hm < "1550"
-        and _usa_pending_date == _usa_open_now.strftime("%Y-%m-%d")
-        and _usa_applied_date != _usa_pending_date
-        and not _usa_state_active
-        and not bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
-    ):
-        _direction = str(_usa_pending_open.get("direction") or "NEUTRAL").upper().strip()
-        if _direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            _direction = "NEUTRAL"
-        LIVE_CONFIG["VERTEX_AI_DIRECTION"] = _direction
-        LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = float(_usa_pending_open.get("confidence", 0.0) or 0.0)
-        LIVE_CONFIG["VERTEX_AI_REASON"] = str(_usa_pending_open.get("reason") or "")
-        LIVE_CONFIG["VERTEX_AI_LAST_TS"] = float(_usa_pending_open.get("ts", time.time()) or time.time())
-        LIVE_CONFIG["VERTEX_AI_SOXL_CURRENT_PRICE"] = float(_usa_pending_open.get("soxl_price", 0.0) or 0.0)
-        LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = _direction
-        LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = float(_usa_pending_open.get("confidence", 0.0) or 0.0)
-        LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(_usa_pending_open.get("reason") or "")
-        LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(_usa_pending_open.get("ts", time.time()) or time.time())
-        LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = _usa_pending_date
-        _old_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
-        _old_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
-        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
-        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = "INITIAL_OPEN_ACTIVATE"
-        try:
-            _apply_usa_vertex_result_to_fixed_state(
-                ai_direction=_direction,
-                confidence=LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"],
-                managed_reason="INITIAL_OPEN_ACTIVATE",
-                trigger_price=None,
-                trigger_bar_key="",
-            )
-            LIVE_CONFIG["_USA_OPEN_VERTEX_APPLIED_DATE"] = _usa_pending_date
-            log_to_file(
-                f"🟢 [USA OPEN VERTEX ACTIVE] first use at {_usa_open_now.strftime('%H:%M:%S')} NY "
-                f"| direction={_direction} | query_was_at={_usa_pending_open.get('queried_at_ny') or 'NY 09:35'}"
-            )
-        finally:
-            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = _old_managed
-            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = _old_reason
-
 
     # USA: 장전 데이터는 스냅샷 용도로만 수집한다.
     # 정규장 5분 후(뉴욕 09:35)에 최초 Vertex 판단을 하고 이후 ±1.20% 이탈마다 재질의한다.
@@ -18299,49 +18230,6 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
                 ai_confidence = 0.0
 
             usa_session_date = str(_session_date("USA") or "").strip()
-            _usa_now_ny = datetime.now(ZoneInfo("America/New_York"))
-            _usa_now_hm = _usa_now_ny.strftime("%H%M")
-            _usa_now_session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(_usa_now_ny)).upper().strip()
-            _usa_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-            _usa_state_active = (
-                isinstance(_usa_state, dict)
-                and _usa_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
-                and str(_usa_state.get("session_date") or "") == usa_session_date
-                and str(_usa_state.get("direction") or "").upper().strip() in ("BULLISH", "BEARISH")
-                and float(_usa_state.get("reference_price") or 0.0) > 0
-            )
-            _usa_open_plus10_pending = (
-                not _usa_state_active
-                and (
-                    _usa_now_session == "PREMARKET"
-                    or (
-                        _usa_now_session == "REGULAR"
-                        and "0930" <= _usa_now_hm < "0940"
-                    )
-                )
-            )
-            if _usa_open_plus10_pending:
-                LIVE_CONFIG["_USA_PENDING_OPEN_VERTEX"] = {
-                    "session_date": usa_session_date,
-                    "direction": ai_direction,
-                    "confidence": ai_confidence,
-                    "reason": str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip(),
-                    "ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
-                    "soxl_price": float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE", 0.0) or 0.0),
-                    "queried_at_ny": _usa_now_ny.strftime("%H:%M:%S"),
-                }
-                LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ""
-                LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = 0.0
-                LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = ""
-                LIVE_CONFIG["USA_PREMARKET_AI_TS"] = 0.0
-                LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = ""
-                log_to_file(
-                    f"⏳ [USA OPEN VERTEX PENDING] result={ai_direction} stored only "
-                    f"| query={_usa_now_ny.strftime('%H:%M:%S')} NY "
-                    f"| first use=NY 09:40 / KST 22:40 DST · 23:40 standard"
-                )
-                return True
-
             LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ai_direction
             LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = ai_confidence
             LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip()
@@ -18374,22 +18262,6 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
         kor_ts = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time())
         kor_date = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
 
-        # The scheduled 09:05 query is staged by its caller and becomes active at 09:10.
-        if bool(LIVE_CONFIG.get("_KOR_OPEN_VERTEX_MANAGED_CALL", False)):
-            return True
-
-        # A manual /ai during opening warmup replaces the result saved by the scheduled query.
-        pending_kor = LIVE_CONFIG.get("_KOR_PENDING_OPEN_VERTEX") or {}
-        if "0900" <= datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M") < "0910":
-            LIVE_CONFIG["_KOR_PENDING_OPEN_VERTEX"] = {
-                "session_date": kor_date, "direction": kor_direction,
-                "confidence": kor_confidence, "reason": kor_reason, "ts": kor_ts,
-            }
-            log_to_file(
-                f"🧠 [KOR MANUAL /ai] opening pending answer replaced | direction={kor_direction}"
-            )
-            return True
-
         LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = kor_direction
         LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = kor_confidence
         LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = kor_reason
@@ -18397,13 +18269,20 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
         LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = kor_date
         LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = kor_date
         LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = time.time() + 600.0 if kor_direction == "NEUTRAL" else 0.0
+        _kor_applied_direction = _apply_kor_vertex_result_to_fixed_state(
+            ai_direction=kor_direction,
+            confidence=kor_confidence,
+            managed_reason=str(LIVE_CONFIG.get("_KOR_VERTEX_LOOP_REASON") or "MANUAL"),
+            trigger_price=LIVE_CONFIG.get("_KOR_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"),
+            trigger_bar_key=str(LIVE_CONFIG.get("_KOR_VERTEX_AUTO_RECHECK_BAR_KEY") or ""),
+        )
         LIVE_CONFIG["_KOR_LAST_MANUAL_AI_TS"] = time.time()
         try:
             save_engine_state()
         except Exception:
             pass
         log_to_file(
-            f"🧠 [KOR /ai SYNC] direction={kor_direction} confidence={kor_confidence:.3f} "
+            f"🧠 [KOR /ai SYNC] vertex={kor_direction} applied={_kor_applied_direction} confidence={kor_confidence:.3f} "
             f"| next neutral query={'10 minutes' if kor_direction == 'NEUTRAL' else 'disabled'}"
         )
         return True
