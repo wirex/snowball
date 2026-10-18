@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.6
+# Version: 10.18.7
+# 10.18.7: GREEN_POINT_BREAK_1M 표시명 잔여 문구 정리 및 완료 1분봉 GREEN_POINT 추적 로그 추가
 # 10.18.6: KOR/USA 엔진 표시명을 GREEN_POINT_BREAK_1M로 통일하고, KOR 기준점 이탈을 보조/기준가 게이트보다 우선
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -116,7 +117,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.6"
+VERSION = "10.18.7"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9515,7 +9516,7 @@ def _calculate_green_point_break_1m_usa(df: pd.DataFrame) -> dict:
         )
     except Exception as e:
         log_to_file(
-            f"⚠️ [POWER COLOR REGIME] USA 계산 실패: {type(e).__name__}: {e}"
+            f"⚠️ [GREEN_POINT_BREAK_1M] USA 계산 실패: {type(e).__name__}: {e}"
         )
         return _result(state_direction, trigger="COLOR_CALC_ERROR")
 
@@ -19650,7 +19651,7 @@ def data_thread():
                     if "1520" <= hm < "1530":
                         log_event_keepalive("KOR_CLOSE_SETTLE", f"🛑 [KOR 마감] now={now_s} | 15:20 청산 구간")
                     elif hm < "0900":
-                        log_event_keepalive("KOR_PREOPEN", f"🕘 [KOR 장전] now={now_s} | 09:00부터 MAJOR_SWING_3M 분석")
+                        log_event_keepalive("KOR_PREOPEN", f"🕘 [KOR 장전] now={now_s} | 09:00부터 GREEN_POINT_BREAK_1M 분석")
                     else:
                         log_event_keepalive("KOR_AFTER", f"🛑 [KOR 장마감 후] now={now_s} | 정규장 종료")
                 elif mode == "USA":
@@ -19721,7 +19722,7 @@ def data_thread():
 
             now = datetime.now()
             if mode == "KOR" and now.hour < 9:
-                log_event_keepalive("KOR_BEFORE_OPEN", f"🕘 [KOR 장전] now={now.strftime('%H:%M:%S')} | 09:00부터 5분 Major Swing")
+                log_event_keepalive("KOR_BEFORE_OPEN", f"🕘 [KOR 장전] now={now.strftime('%H:%M:%S')} | 09:00부터 GREEN_POINT_BREAK_1M")
                 time.sleep(5)
                 continue
 
@@ -19783,6 +19784,51 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+
+            # 10.18.7: Emit one file-log snapshot per completed bar so GREEN_POINT can be compared with chart data.
+            _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
+            if mode == "USA":
+                _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
+                _green_track_close = quant_result.get("POWER_COLOR_REGIME_CLOSE")
+                _green_track_point = quant_result.get("POWER_COLOR_REGIME_GREEN_POINT_PRICE")
+                _green_track_trigger = str(quant_result.get("POWER_COLOR_REGIME_TRIGGER") or "")
+                _green_track_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or new_signal or "NEUTRAL")
+            else:
+                _green_track_bar_key = str(quant_result.get("GREEN_POINT_BREAK_BAR_KEY") or "")
+                _green_track_close = quant_result.get("GREEN_POINT_BREAK_CLOSE")
+                _green_track_point = quant_result.get("GREEN_POINT_BREAK_PRICE")
+                _green_track_trigger = str(quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
+                _green_track_direction = str(new_signal or "NEUTRAL")
+
+            try:
+                _green_track_close = (
+                    float(_green_track_close) if _green_track_close is not None else None
+                )
+            except (TypeError, ValueError):
+                _green_track_close = None
+            try:
+                _green_track_point = (
+                    float(_green_track_point) if _green_track_point is not None else None
+                )
+            except (TypeError, ValueError):
+                _green_track_point = None
+
+            if (
+                _green_track_bar_key
+                and _green_track_last_keys.get(mode) != _green_track_bar_key
+            ):
+                _green_close_text = (
+                    f"{_green_track_close:.4f}" if _green_track_close is not None else "NA"
+                )
+                _green_point_text = (
+                    f"{_green_track_point:.4f}" if _green_track_point is not None else "NA"
+                )
+                log_to_file(
+                    f"🟢 [GREEN_POINT_TRACK] {mode} bar={_green_track_bar_key} "
+                    f"direction={_green_track_direction} close={_green_close_text} "
+                    f"GREEN_POINT={_green_point_text} trigger={_green_track_trigger or '-'}"
+                )
+                _green_track_last_keys[mode] = _green_track_bar_key
 
             # 10.18.4: USA RED flips immediately when the completed close breaks the saved GREEN pivot low.
             # Existing order/risk gates remain in place; legacy Deep Reversal does not override color direction.
@@ -20694,8 +20740,8 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M')}\n"
-                        f"• MAJOR SWING 3M: {new_signal}\n"
+                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'GREEN_POINT_BREAK_1M')}\n"
+                        f"• GREEN_POINT_BREAK_1M: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
                         f"{session_first_text}\n"
