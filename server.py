@@ -118,8 +118,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.12"
-KOR_ENGINE_VERSION = "10.18.1"
+VERSION = "10.18.13"
+KOR_ENGINE_VERSION = "10.18.13"
 USA_ENGINE_VERSION = "10.18.12"
 
 # ============================================================
@@ -18026,7 +18026,7 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
         session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
-        if session != "REGULAR" or not ("0940" <= now_ny.strftime("%H%M") < "1550"):
+        if session != "REGULAR" or not ("0935" <= now_ny.strftime("%H%M") < "1550"):
             return False
         if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
             return True
@@ -18083,7 +18083,7 @@ def _schedule_usa_vertex_neutral_retry(quant_result):
         session_date = now_ny.strftime("%Y-%m-%d")
         ny_hm = now_ny.strftime("%H%M")
         session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
-        if session != "REGULAR" or not ("0940" <= ny_hm < "1550"):
+        if session != "REGULAR" or not ("0935" <= ny_hm < "1550"):
             return False
         if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
             return True
@@ -20545,6 +20545,7 @@ def data_thread():
 
             quant_result = master_quant_engine(df_lev)
             usa_vertex_query_started_this_cycle = False
+            kor_vertex_query_started_this_cycle = False
             if mode == "USA":
                 usa_vertex_query_started_this_cycle = bool(
                     _schedule_usa_vertex_recheck_on_threshold(quant_result)
@@ -20553,12 +20554,16 @@ def data_thread():
                     usa_vertex_query_started_this_cycle = bool(
                         _schedule_usa_vertex_neutral_retry(quant_result)
                     )
+            elif mode == "KOR":
+                kor_vertex_query_started_this_cycle = bool(
+                    _schedule_kor_vertex_recheck_on_threshold(quant_result)
+                )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
 
             # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
-            if mode == "USA":
+            if mode == "USA" or str(quant_result.get("ENGINE") or "") == "KOR_FIXED_TREND_1M":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
                 _green_track_close = quant_result.get("POWER_COLOR_REGIME_CLOSE")
                 _green_track_point = quant_result.get("POWER_COLOR_REGIME_GREEN_POINT_PRICE")
@@ -20617,6 +20622,12 @@ def data_thread():
                         f"direction={_green_track_direction} close={_green_close_text} "
                         f"REFERENCE={_green_point_text} trigger={_green_track_trigger or '-'}"
                     )
+                elif str(quant_result.get("ENGINE") or "") == "KOR_FIXED_TREND_1M":
+                    log_to_file(
+                        f"🧭 [KOR_FIXED_TREND_TRACK] KOR bar={_green_track_bar_key} "
+                        f"direction={_green_track_direction} close={_green_close_text} "
+                        f"REFERENCE={_green_point_text} trigger={_green_track_trigger or '-'}"
+                    )
                 else:
                     log_to_file(
                         f"📉 [MAJOR_SWING_TRACK] KOR bar={_green_track_bar_key} "
@@ -20626,7 +20637,10 @@ def data_thread():
                 _green_track_last_keys[mode] = _green_track_bar_key
 
             # 10.18.11: The active direction changes only after a fresh Vertex answer; price movement alone only triggers re-analysis.
-            if mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M":
+            if (
+                (mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M")
+                or (mode == "KOR" and str(quant_result.get("ENGINE") or "") == "KOR_FIXED_TREND_1M")
+            ):
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
                     _power_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or "NEUTRAL")
@@ -20754,7 +20768,7 @@ def data_thread():
             # 10.07.02: KOR EARLY STRUCTURE REVERSAL
             # Deep Reversal보다 먼저 1분 완료봉의 pivot + BOS를 검사한다.
             # 단순 급등/급락이 아니라 구조 돌파가 있어야 방향을 선행 전환한다.
-            if mode == "KOR":
+            if mode == "KOR" and str(quant_result.get("ENGINE") or "") != "KOR_FIXED_TREND_1M":
                 early_signal, early_reason = _detect_kor_early_structure_reversal(
                     df_lev,
                     new_signal,
@@ -20777,7 +20791,7 @@ def data_thread():
             # 10.06.09: KOR도 같은 보완 경로를 사용한다.
             # KOR의 일반 SWITCH HARD GATE를 우회하는 것이 아니라,
             # DEEP REVERSAL이 실제 확정된 경우에만 구조확정과 동등하게 취급한다.
-            if mode == "KOR":
+            if mode == "KOR" and str(quant_result.get("ENGINE") or "") != "KOR_FIXED_TREND_1M":
                 deep_signal, deep_reason = _detect_kor_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     new_signal = deep_signal
@@ -21137,6 +21151,7 @@ def data_thread():
             # 레거시 추세엔진/후보/보조필터에서 올라온 방향은 기존처럼 차단한다.
             if (
                 mode == "KOR"
+                and str(quant_result.get("ENGINE") or "") != "KOR_FIXED_TREND_1M"
                 and new_signal in ("BULLISH", "BEARISH")
                 and prev_signal in ("BULLISH", "BEARISH")
                 and new_signal != prev_signal
@@ -21257,6 +21272,7 @@ def data_thread():
             # KOR의 기존 고정 기준가 필터는 유지한다.
             if (
                 mode != "USA"
+                and str(quant_result.get("ENGINE") or "") != "KOR_FIXED_TREND_1M"
                 and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False))
                 and _close_prefilter_candidate in ("BULLISH", "BEARISH")
                 and _close_prefilter_candidate != _close_prefilter_previous
@@ -21634,6 +21650,7 @@ def data_thread():
                 and new_signal in ("BULLISH", "BEARISH")
             )
             usa_open_release_signal = False
+            kor_open_release_signal = False
             if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
                 try:
                     _open_release_ny = datetime.now(ZoneInfo("America/New_York"))
@@ -21650,7 +21667,7 @@ def data_thread():
                     ).strip()
                     if (
                         _fixed_open_state_valid
-                        and _open_release_ny.strftime("%H%M") >= "0940"
+                        and _open_release_ny.strftime("%H%M") >= "0935"
                         and not usa_open_warmup_active
                         and _open_released_date != _open_release_date
                     ):
@@ -21674,6 +21691,46 @@ def data_thread():
                 except Exception as _open_release_error:
                     log_to_file(
                         f"⚠️ [USA OPEN WARMUP RELEASE] {type(_open_release_error).__name__}: {_open_release_error}"
+                    )
+
+            if mode == "KOR" and new_signal in ("BULLISH", "BEARISH"):
+                try:
+                    _kor_open_release_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+                    _kor_open_release_date = _kor_open_release_kst.strftime("%Y-%m-%d")
+                    _kor_fixed_open_state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {}
+                    _kor_fixed_open_state_valid = (
+                        isinstance(_kor_fixed_open_state, dict)
+                        and _kor_fixed_open_state.get("algorithm") == "KOR_VERTEX_RECHECK_LOOP_V1"
+                        and str(_kor_fixed_open_state.get("session_date") or "") == _kor_open_release_date
+                        and str(_kor_fixed_open_state.get("direction") or "").upper().strip() == new_signal
+                        and float(_kor_fixed_open_state.get("reference_price") or 0.0) > 0
+                    )
+                    _kor_open_released_date = str(
+                        LIVE_CONFIG.get("_KOR_OPEN_WARMUP_RELEASED_KEY") or ""
+                    ).strip()
+                    if (
+                        _kor_fixed_open_state_valid
+                        and "0900" <= _kor_open_release_kst.strftime("%H%M") < "1520"
+                        and _kor_open_released_date != _kor_open_release_date
+                    ):
+                        kor_open_release_signal = True
+                        real_flip = True
+                        prev_signal = "NEUTRAL"
+                        LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = _kor_open_release_date
+                        log_to_file(
+                            f"🚦 [KOR OPEN VERTEX RELEASE] date={_kor_open_release_date} "
+                            f"| first actionable Vertex direction={new_signal}"
+                        )
+                        try:
+                            save_engine_state()
+                        except Exception as _kor_open_release_save_error:
+                            log_to_file(
+                                f"⚠️ [KOR OPEN VERTEX RELEASE] save failed: "
+                                f"{type(_kor_open_release_save_error).__name__}: {_kor_open_release_save_error}"
+                            )
+                except Exception as _kor_open_release_error:
+                    log_to_file(
+                        f"⚠️ [KOR OPEN VERTEX RELEASE] {type(_kor_open_release_error).__name__}: {_kor_open_release_error}"
                     )
 
             usa_session_now = (
@@ -21739,7 +21796,7 @@ def data_thread():
             timing_same_direction = (
                 last_notified_direction == str(new_signal or "").upper().strip()
             )
-            if usa_open_release_signal:
+            if usa_open_release_signal or kor_open_release_signal:
                 # Ignore previous-session's last Telegram direction on today's first actionable signal.
                 timing_same_direction = False
             # 10.15.01: 개장 초기 10분은 내부 계산만 수행한다. 유예 종료 자체는 알림 사유가 아니다.
@@ -21834,6 +21891,14 @@ def data_thread():
                         and (
                             usa_vertex_query_started_this_cycle
                             or bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
+                        )
+                    )
+                    and not (
+                        mode == "KOR"
+                        and (
+                            kor_vertex_query_started_this_cycle
+                            or bool(LIVE_CONFIG.get("_KOR_VERTEX_RECHECK_IN_FLIGHT", False))
+                            or bool(LIVE_CONFIG.get("_KOR_VERTEX_NEUTRAL_RETRY_IN_FLIGHT", False))
                         )
                     )
                     and is_regular_auto_trade_session(mode, execution_side)
