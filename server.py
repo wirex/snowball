@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.18.14
-# 10.18.14: KOR 방향 엔진을 10.18.1 기준 MAJOR_SWING_3M으로 복원; USA Vertex 고정 추세 유지
+# 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -962,17 +962,34 @@ def is_usa_regular_hours(now_ny=None) -> bool:
 
 
 def is_usa_open_warmup_active(now_ny=None) -> bool:
-    """초기 가드타임 제거: 미국 개장 직후에도 방향 신호와 주문을 시간 가드로 막지 않는다."""
+    """USA 개장 가드타임은 10.18.13에서 제거된 상태를 유지한다."""
     return False
 
 
 def is_kor_open_warmup_active(now_kst=None) -> bool:
-    """초기 가드타임 제거: 국장 개장 직후에도 방향 신호와 주문을 시간 가드로 막지 않는다."""
-    return False
+    """KOR 정규장 KST 09:00~09:09:59는 내부 계산만 수행하고 신호/주문을 유예한다."""
+    try:
+        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
+        if now_kst.weekday() >= 5 or now_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
+            return False
+        hm = now_kst.strftime("%H%M")
+        return "0900" <= hm < "0910"
+    except Exception:
+        return False
 
 
 def is_market_opening_warmup_active(mode=None) -> bool:
-    """하위 호환용 함수. 현재는 어느 시장에서도 개장 워밍업을 차단하지 않는다."""
+    """지정 시장의 개장 10분 가드타임 여부를 반환한다."""
+    try:
+        resolved_mode = str(
+            mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+        ).upper().strip()
+        if resolved_mode == "USA":
+            return is_usa_open_warmup_active()
+        if resolved_mode == "KOR":
+            return is_kor_open_warmup_active()
+    except Exception:
+        pass
     return False
 
 
@@ -1920,7 +1937,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     if mode == "KOR":
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         hm = now_kst.strftime("%H%M")
-        return "0900" <= hm < "1520"
+        return "0910" <= hm < "1520"
 
     if mode == "USA":
         now_ny = datetime.now(ZoneInfo("America/New_York"))
