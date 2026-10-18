@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.5
+# Version: 10.18.6
+# 10.18.6: KOR/USA 엔진 표시명을 GREEN_POINT_BREAK_1M로 통일하고, KOR 기준점 이탈을 보조/기준가 게이트보다 우선
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
 # 10.18.3: USA 독립 1분 Power Color Regime — 활성 극값 대비 1.20% 역행 + 완료봉 2회 확인으로 RED/GREEN 전환
@@ -115,7 +116,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.5"
+VERSION = "10.18.6"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -438,12 +439,12 @@ LIVE_CONFIG = {
     "SESSION_CLOSE_RESET_KEY": "",
     "MARKET_TYPE": "AUTO",
     # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
-    "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
+    "CURRENT_RESOLVED_MARKET_TYPE": "GREEN_POINT_BREAK_1M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "MAJOR_SWING_3M",
+    "RESOLVED_ENGINE": "GREEN_POINT_BREAK_1M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -5825,9 +5826,9 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode == "KOR":
-        engine = "MAJOR_SWING_3M"
+        engine = "GREEN_POINT_BREAK_1M"
     elif mode == "USA":
-        engine = "POWER_COLOR_REGIME_1M"
+        engine = "GREEN_POINT_BREAK_1M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -8044,7 +8045,8 @@ def _update_major_swing_direction_from_completed_1m_structure(
             _pending_direction = candidate_direction
             _pending_key = ts.strftime("%Y-%m-%d %H:%M:%S")
             _pending_trigger = (
-                _pending_trigger if _consecutive_candidate and _pending_trigger
+                candidate_trigger if _kor_green_point_break
+                else _pending_trigger if _consecutive_candidate and _pending_trigger
                 else candidate_trigger
             )
             state["swing_pending_reversal_direction"] = _pending_direction
@@ -8057,17 +8059,20 @@ def _update_major_swing_direction_from_completed_1m_structure(
                 # 이후 더 높은 저점이 생겨도 이 GREEN_POINT는 새 방향 전환 전까지 유지한다.
                 if _current_mode == "KOR":
                     if candidate_direction == "BULLISH":
-                        _green_candidates = [float(extreme_low), float(bar_low)]
-                        if latest_valley is not None and float(latest_valley[3]) > 0:
-                            _green_candidates.append(float(latest_valley[3]))
-                        green_point_price = min(
-                            price for price in _green_candidates if price > 0
-                        )
+                        # GREEN_POINT는 기존 BEARISH 구간에서 실제 추적한 최저점이다.
+                        # 오래된 확정 골짜기를 끌어와 기준점을 더 낮추지 않는다.
+                        _green_candidates = [
+                            float(price) for price in (extreme_low, bar_low)
+                            if price is not None and float(price) > 0
+                        ]
+                        green_point_price = min(_green_candidates) if _green_candidates else float(bar_low)
                         state["swing_last_green_point_break_price"] = None
+                        state["swing_last_green_point_break_close"] = None
                         state["swing_last_green_point_break_key"] = ""
                     elif candidate_direction == "BEARISH":
                         if _kor_green_point_break and _kor_green_point_break_price is not None:
                             state["swing_last_green_point_break_price"] = _kor_green_point_break_price
+                            state["swing_last_green_point_break_close"] = float(bar_close)
                             state["swing_last_green_point_break_key"] = ts.strftime("%Y-%m-%d %H:%M:%S")
                         green_point_price = None
 
@@ -8198,7 +8203,7 @@ def _update_major_swing_direction_from_completed_1m_structure(
     }
 
 
-def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
+def _calculate_green_point_break_1m_kor(df: pd.DataFrame, mode: str) -> dict:
     """
     10.14.07 MAJOR SWING CORE.
 
@@ -8221,9 +8226,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     raw=drop_forming_bar(df.copy()) if df is not None else None
     if raw is None or raw.empty:
         return {
-            "MARKET_STATE":"MAJOR_SWING_3M",
+            "MARKET_STATE":"GREEN_POINT_BREAK_1M",
             "TREND_DIRECTION":"NEUTRAL",
-            "ENGINE":"MAJOR_SWING_3M",
+            "ENGINE":"GREEN_POINT_BREAK_1M",
             "REASON":f"⚠️ {mode} 3분 Swing 데이터 부족",
         }
 
@@ -8280,9 +8285,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
 
         if work.empty:
             return {
-                "MARKET_STATE":"MAJOR_SWING_3M",
+                "MARKET_STATE":"GREEN_POINT_BREAK_1M",
                 "TREND_DIRECTION":"NEUTRAL",
-                "ENGINE":"MAJOR_SWING_3M",
+                "ENGINE":"GREEN_POINT_BREAK_1M",
                 "REASON":(
                     f"⏳ {mode} 세션 분석 데이터 대기 "
                     "(DAY/PRE/REG/AFTER)"
@@ -8306,16 +8311,16 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         bars3=bars3[bars3["count"]>=3].drop(columns=["count"])
         if bars3.empty:
             return {
-                "MARKET_STATE":"MAJOR_SWING_3M",
+                "MARKET_STATE":"GREEN_POINT_BREAK_1M",
                 "TREND_DIRECTION":"NEUTRAL",
-                "ENGINE":"MAJOR_SWING_3M",
+                "ENGINE":"GREEN_POINT_BREAK_1M",
                 "REASON":f"⚠️ {mode} 완성 3분봉 부족",
             }
     except Exception as e:
         return {
-            "MARKET_STATE":"MAJOR_SWING_3M",
+            "MARKET_STATE":"GREEN_POINT_BREAK_1M",
             "TREND_DIRECTION":"NEUTRAL",
-            "ENGINE":"MAJOR_SWING_3M",
+            "ENGINE":"GREEN_POINT_BREAK_1M",
             "REASON":f"⚠️ {mode} 3분 집계 오류: {type(e).__name__}",
         }
 
@@ -8346,6 +8351,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "swing_green_point_price": None,
         "swing_green_point_algorithm": None,
         "swing_last_green_point_break_price": None,
+        "swing_last_green_point_break_close": None,
         "swing_last_green_point_break_key": "",
         "swing_anchor_high": None,
         "swing_anchor_low": None,
@@ -8388,6 +8394,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
             state["swing_pending_reversal_key"] = ""
             state["swing_pending_reversal_trigger"] = ""
             state["swing_last_green_point_break_price"] = None
+            state["swing_last_green_point_break_close"] = None
             state["swing_last_green_point_break_key"] = ""
         else:
             state.clear()
@@ -8448,9 +8455,9 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
             direction = "NEUTRAL"
         return {
-            "MARKET_STATE": "MAJOR_SWING_3M",
+            "MARKET_STATE": "GREEN_POINT_BREAK_1M",
             "TREND_DIRECTION": direction,
-            "ENGINE": "MAJOR_SWING_3M",
+            "ENGINE": "GREEN_POINT_BREAK_1M",
             "REASON": f"⏳ {mode} 1분봉 구조 누적 중 ({len(ordered_keys)}/8)",
         }
 
@@ -8964,6 +8971,7 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
                 "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
                 "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
                 "STRUCTURE_BULLISH_LAST_LH_BREAK",
+                "STRUCTURE_BEARISH_GREEN_POINT_BREAK",
             )
         ),
         "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
@@ -8980,14 +8988,34 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_EMA20_SLOPE_PCT":entry_filter.get("ema20_slope_pct"),
         "MAJOR_SWING_ENTRY_RSI2":entry_filter.get("rsi2"),
         "MAJOR_SWING_ENTRY_RSI2_PREV":entry_filter.get("rsi2_prev"),
-        "RESOLVED_ENGINE":"MAJOR_SWING_3M",
-        "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_3M",
+        "RESOLVED_ENGINE":"GREEN_POINT_BREAK_1M",
+        "CURRENT_RESOLVED_MARKET_TYPE":"GREEN_POINT_BREAK_1M",
     })
 
     return {
-        "MARKET_STATE":"MAJOR_SWING_3M",
+        "MARKET_STATE":"GREEN_POINT_BREAK_1M",
         "TREND_DIRECTION":direction,
-        "ENGINE":"MAJOR_SWING_3M",
+        "ENGINE":"GREEN_POINT_BREAK_1M",
+        "GREEN_POINT_BREAK_TRIGGERED": bool(
+            mode == "KOR"
+            and structure_break_new
+            and structure_trigger == "STRUCTURE_BEARISH_GREEN_POINT_BREAK"
+        ),
+        "GREEN_POINT_BREAK_PRICE": (
+            state.get("swing_last_green_point_break_price")
+            if structure_trigger == "STRUCTURE_BEARISH_GREEN_POINT_BREAK"
+            else state.get("swing_green_point_price")
+        ),
+        "GREEN_POINT_BREAK_CLOSE": (
+            state.get("swing_last_green_point_break_close")
+            if structure_trigger == "STRUCTURE_BEARISH_GREEN_POINT_BREAK"
+            else float(frame["close"].iloc[-1]) if not frame.empty else None
+        ),
+        "GREEN_POINT_BREAK_BAR_KEY": (
+            state.get("swing_last_green_point_break_key")
+            if structure_trigger == "STRUCTURE_BEARISH_GREEN_POINT_BREAK"
+            else swing_result.get("processed_key")
+        ),
         "MAJOR_SWING_3M_TRIGGER":structure_trigger,
         "MAJOR_SWING_3M_HISTORY_REPLAYED":bool(swing_result.get("replayed", False)),
         "MAJOR_SWING_3M_DIRECTION_RESTORED":bool(structure_restored_direction),
@@ -9079,12 +9107,12 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
         "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
         "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
         "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
-        "ENGINE":"MAJOR_SWING_3M",
+        "ENGINE":"GREEN_POINT_BREAK_1M",
         "REASON":reason,
     }
 
 
-def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
+def _calculate_green_point_break_1m_usa(df: pd.DataFrame) -> dict:
     """USA 독립 1분 RED/GREEN 추세 구간 엔진.
 
     - 미완성 최신 1분봉은 제외한다.
@@ -9095,7 +9123,7 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
     - GREEN 구간에서는 고점 대비 단순 1.20% 되돌림만으로 RED 전환하지 않는다.
     - 기존 Major Swing/Deep Reversal 신호를 조합하지 않는다.
     """
-    engine_name = "POWER_COLOR_REGIME_1M"
+    engine_name = "GREEN_POINT_BREAK_1M"
     algorithm_id = "GREEN_POINT_BREAK_V1"
     state = LIVE_CONFIG.setdefault("_USA_POWER_COLOR_REGIME_STATE", {})
     state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
@@ -9153,7 +9181,7 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
         except (TypeError, ValueError):
             green_point_text = "NA"
         reason = (
-            f"🎨 [POWER COLOR] {color}/{direction} | close={close_text} "
+            f"🎨 [GREEN_POINT_BREAK_1M] {color}/{direction} | close={close_text} "
             f"| GREEN_POINT={green_point_text} "
             f"| BEAR rule=completed close < GREEN_POINT; "
             f"BULL rule=+{reversal_pct:.2f}% from low x {confirm_bars} bars "
@@ -9493,7 +9521,7 @@ def _calculate_usa_power_color_regime(df: pd.DataFrame) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """KOR은 기존 Major Swing, USA는 독립 1분 Power Color Regime을 사용한다."""
+    """KOR/USA 공통 엔진명은 GREEN_POINT_BREAK_1M이며, 시장별 상승 전환 조건과 GREEN_POINT 이탈 하락 규칙을 적용한다."""
     mode = str(
         LIVE_CONFIG.get("CURRENT_MODE", "KOR")
         or CURRENT_MODE
@@ -9502,8 +9530,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     if mode not in ("KOR", "USA"):
         mode = "KOR"
     if mode == "USA":
-        return _calculate_usa_power_color_regime(df)
-    return _calculate_major_swing_3m_signal(df, mode)
+        return _calculate_green_point_break_1m_usa(df)
+    return _calculate_green_point_break_1m_kor(df, mode)
 
 
 # ==============================================================================
@@ -19491,7 +19519,7 @@ def data_thread():
     append_backtest_event(
         "BOOT",
         market="SYSTEM",
-        engine="MAJOR_SWING_3M",
+        engine="GREEN_POINT_BREAK_1M",
         version=VERSION,
     )
     _boot_msg = f"🚀 [BOOT] Snowball Engine 시작 | VERSION={VERSION}"
@@ -19669,7 +19697,7 @@ def data_thread():
                         "USA_PREMARKET_ACTIVE",
                         f"🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | "
                         f"{_usa_ny_kst_time_label(datetime.now(ZoneInfo('America/New_York')))} | "
-                        f"POWER_COLOR_REGIME_1M 색상 추세 계산"
+                        f"GREEN_POINT_BREAK_1M 통합 추세 계산"
                     )
 
             # 10.05.02: Regime 분석용 시장환경 60초 샘플
@@ -19758,7 +19786,7 @@ def data_thread():
 
             # 10.18.4: USA RED flips immediately when the completed close breaks the saved GREEN pivot low.
             # Existing order/risk gates remain in place; legacy Deep Reversal does not override color direction.
-            if mode == "USA" and str(quant_result.get("ENGINE") or "") == "POWER_COLOR_REGIME_1M":
+            if mode == "USA" and str(quant_result.get("ENGINE") or "") == "GREEN_POINT_BREAK_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
                     _power_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or "NEUTRAL")
@@ -19768,7 +19796,7 @@ def data_thread():
                     _power_green_point = quant_result.get("POWER_COLOR_REGIME_GREEN_POINT_PRICE")
                     _power_reference = quant_result.get("POWER_COLOR_REGIME_REFERENCE")
                     log_to_file(
-                        f"🎨 [POWER COLOR REGIME] USA "
+                        f"🎨 [GREEN_POINT_BREAK_1M] USA "
                         f"{quant_result.get('POWER_COLOR_REGIME_BAR_KEY') or '-'} "
                         f"| color={_power_color} direction={_power_direction} "
                         f"| close={float(_power_close or 0):.4f} "
@@ -19781,7 +19809,7 @@ def data_thread():
 
             # 10.18.3: 독립 색상 엔진이 USA 방향을 결정하므로 기존 Deep Reversal은 방향을 덮어쓰지 않는다.
             # KOR의 기존 보조 전환 로직은 유지한다.
-            if mode == "USA" and str(quant_result.get("ENGINE") or "") != "POWER_COLOR_REGIME_1M":
+            if mode == "USA" and str(quant_result.get("ENGINE") or "") != "GREEN_POINT_BREAK_1M":
                 deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     _deep_structure_block_reason = ""
@@ -19887,7 +19915,7 @@ def data_thread():
             # 10.07.02: KOR EARLY STRUCTURE REVERSAL
             # Deep Reversal보다 먼저 1분 완료봉의 pivot + BOS를 검사한다.
             # 단순 급등/급락이 아니라 구조 돌파가 있어야 방향을 선행 전환한다.
-            if mode == "KOR":
+            if mode == "KOR" and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False)):
                 early_signal, early_reason = _detect_kor_early_structure_reversal(
                     df_lev,
                     new_signal,
@@ -19910,7 +19938,7 @@ def data_thread():
             # 10.06.09: KOR도 같은 보완 경로를 사용한다.
             # KOR의 일반 SWITCH HARD GATE를 우회하는 것이 아니라,
             # DEEP REVERSAL이 실제 확정된 경우에만 구조확정과 동등하게 취급한다.
-            if mode == "KOR":
+            if mode == "KOR" and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False)):
                 deep_signal, deep_reason = _detect_kor_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     new_signal = deep_signal
@@ -19932,7 +19960,7 @@ def data_thread():
             # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
             if (
                 mode == "USA"
-                and str(quant_result.get("ENGINE") or "") != "POWER_COLOR_REGIME_1M"
+                and str(quant_result.get("ENGINE") or "") != "GREEN_POINT_BREAK_1M"
             ):
                 _usa_regular_session = str(
                     LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
@@ -20049,7 +20077,7 @@ def data_thread():
                         if (
                             not _strong_deep_reversal
                             and not _is_fast_hl_bull
-                            and _regular_core_engine == "MAJOR_SWING_3M"
+                            and _regular_core_engine == "GREEN_POINT_BREAK_1M"
                             and prev_signal in ("BULLISH", "BEARISH")
                         ):
                             try:
@@ -20235,7 +20263,7 @@ def data_thread():
             ).upper().strip()
             _kor_core_direction_reconcile = bool(
                 mode == "KOR"
-                and _kor_core_engine == "MAJOR_SWING_3M"
+                and _kor_core_engine == "GREEN_POINT_BREAK_1M"
                 and _kor_core_direction == new_signal
                 and new_signal in ("BULLISH", "BEARISH")
                 and prev_signal in ("BULLISH", "BEARISH")
@@ -20281,7 +20309,7 @@ def data_thread():
                 quant_result["MAJOR_SWING_3M_FLIP_BLOCKED"] = True
                 reason = (
                     f"🛡️ [KOR SWITCH HARD GATE] {prev_signal} → {blocked_signal} "
-                    f"차단 | Major Swing 3M 구조 BREAK 미확정"
+                    f"차단 | GREEN_POINT_BREAK_1M 구조 BREAK 미확정"
                     f" | 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
                     f" | Trigger={quant_result.get('MAJOR_SWING_3M_TRIGGER', 'NONE')}"
                 )
@@ -20390,6 +20418,7 @@ def data_thread():
             # KOR의 기존 고정 기준가 필터는 유지한다.
             if (
                 mode != "USA"
+                and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False))
                 and _close_prefilter_candidate in ("BULLISH", "BEARISH")
                 and _close_prefilter_candidate != _close_prefilter_previous
             ):
