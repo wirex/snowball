@@ -9283,32 +9283,28 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         )
         return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
 
-
-
-
-
 def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
     """KOR trend state is selected by Vertex; price moves trigger a fresh Vertex query."""
-    engine_name = "USA_FIXED_TREND_1M"
-    algorithm_id = "USA_VERTEX_RECHECK_LOOP_V1"
-    state = LIVE_CONFIG.setdefault("_USA_FIXED_TREND_STATE", {})
+    engine_name = "KOR_FIXED_TREND_1M"
+    algorithm_id = "KOR_VERTEX_RECHECK_LOOP_V1"
+    state = LIVE_CONFIG.setdefault("_KOR_FIXED_TREND_STATE", {})
 
     try:
         reversal_pct = max(
             0.10,
-            min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
+            min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
         )
     except (TypeError, ValueError):
         reversal_pct = 1.20
 
-    session_date = str(_session_date("USA") or "").strip()
+    session_date = str(_session_date("KOR") or "").strip()
     current_session = "REGULAR"
-    ai_session_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
-    ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "").upper().strip()
+    ai_session_date = str(LIVE_CONFIG.get("KOR_PREMARKET_AI_SESSION_DATE") or "").strip()
+    ai_direction = str(LIVE_CONFIG.get("KOR_PREMARKET_AI_DIRECTION") or "").upper().strip()
     if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
         ai_direction = "NEUTRAL"
     try:
-        ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
+        ai_confidence = float(LIVE_CONFIG.get("KOR_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
     except (TypeError, ValueError):
         ai_confidence = 0.0
 
@@ -9356,11 +9352,11 @@ def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
         direction_label = str(state.get("vertex_direction") or ai_direction or "NEUTRAL")
         if close is not None:
             reason = (
-                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
+                f"🧭 [KOR_FIXED_TREND_1M] Vertex={direction_label} "
                 f"| direction={result_direction} | close={close:.4f}"
             )
         else:
-            reason = f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
+            reason = f"🧭 [KOR_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
         reason += f" | reference={ref:.4f}" if ref is not None else " | reference=NA"
         reason += f" | deviation_trigger=±{reversal_pct:.2f}% | next Vertex query on threshold"
         return {
@@ -9383,20 +9379,20 @@ def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
             "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
             "POWER_COLOR_REGIME_CONFIRM_BARS": 1,
             "POWER_COLOR_REGIME_REPLAYED": False,
-            "USA_FIXED_TREND_REFERENCE_PRICE": ref,
-            "USA_FIXED_TREND_REVERSAL_DONE": bool(state.get("reversal_count", 0)),
-            "USA_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
-            "USA_FIXED_TREND_VERTEX_DIRECTION": direction_label,
-            "USA_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
+            "KOR_FIXED_TREND_REFERENCE_PRICE": ref,
+            "KOR_FIXED_TREND_REVERSAL_DONE": bool(state.get("reversal_count", 0)),
+            "KOR_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
+            "KOR_FIXED_TREND_VERTEX_DIRECTION": direction_label,
+            "KOR_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
             "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
             "MAJOR_SWING_3M_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
             "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
             "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
             "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
-            "MAJOR_SWING_ENTRY_FILTER_REASON": "USA_FIXED_TREND_NO_ENTRY_FILTER",
-            "USA_DEEP_REVERSAL": False,
-            "USA_DEEP_REVERSAL_SCORE": 0,
+            "MAJOR_SWING_ENTRY_FILTER_REASON": "KOR_FIXED_TREND_NO_ENTRY_FILTER",
+            "KOR_DEEP_REVERSAL": False,
+            "KOR_DEEP_REVERSAL_SCORE": 0,
         }
 
     if not session_date:
@@ -9489,13 +9485,13 @@ def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
                 "last_trigger": "VERTEX_INITIAL_DIRECTION" if direction != "NEUTRAL" else "VERTEX_INITIAL_NEUTRAL",
             })
             log_to_file(
-                f"🧭 [USA_FIXED_TREND INIT] session={session_date} Vertex={direction} "
+                f"🧭 [KOR_FIXED_TREND INIT] session={session_date} Vertex={direction} "
                 f"reference={ref_price:.4f} trigger=±{reversal_pct:.2f}% bar={latest_key}"
             )
             try:
                 save_engine_state()
             except Exception as save_error:
-                log_to_file(f"⚠️ [USA_FIXED_TREND STATE SAVE] {type(save_error).__name__}: {save_error}")
+                log_to_file(f"⚠️ [KOR_FIXED_TREND STATE SAVE] {type(save_error).__name__}: {save_error}")
         else:
             if latest_key > str(state.get("last_bar_key") or ""):
                 state["last_bar_key"] = latest_key
@@ -9510,7 +9506,7 @@ def _calculate_vertex_fixed_trend_1m_kor(df: pd.DataFrame) -> dict:
         )
     except Exception as e:
         log_to_file(
-            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: {type(e).__name__}: {e}"
+            f"⚠️ [KOR_FIXED_TREND_1M] calculation failed: {type(e).__name__}: {e}"
         )
         return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
 
@@ -17648,6 +17644,158 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         )
 
 
+def _apply_kor_vertex_result_to_fixed_state(ai_direction, confidence, managed_reason="MANUAL", trigger_price=None, trigger_bar_key=""):
+    """Apply a successful KOR Vertex result and recenter the ±1.2% query anchor."""
+    direction = str(ai_direction or "NEUTRAL").upper().strip()
+    if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        direction = "NEUTRAL"
+    session_date = str(_session_date("KOR") or "").strip()
+    try:
+        pct = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
+    except (TypeError, ValueError):
+        pct = 1.20
+    state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE")
+    if not isinstance(state, dict):
+        state = {}
+    state_date = str(state.get("session_date") or "").strip()
+    state_dir = str(state.get("direction") or "NEUTRAL").upper().strip()
+    try:
+        old_ref = float(state.get("reference_price") or 0.0)
+    except (TypeError, ValueError):
+        old_ref = 0.0
+    state_valid = (
+        state.get("algorithm") == "KOR_VERTEX_RECHECK_LOOP_V1"
+        and state_date == session_date
+        and state_dir in ("NEUTRAL", "BULLISH", "BEARISH")
+        and old_ref > 0
+    )
+    if not state_valid:
+        state = {}
+        state_dir = "NEUTRAL"
+        old_ref = 0.0
+
+    managed = (
+        bool(LIVE_CONFIG.get("_KOR_VERTEX_MANAGED_CALL", False))
+        or bool(LIVE_CONFIG.get("_KOR_OPEN_VERTEX_MANAGED_CALL", False))
+        or bool(LIVE_CONFIG.get("_KOR_VERTEX_NEUTRAL_RETRY_MANAGED", False))
+    )
+    old_direction = state_dir if state_valid else "NEUTRAL"
+    directional_state_active = state_valid and old_direction in ("BULLISH", "BEARISH")
+    if managed:
+        if directional_state_active and direction == "NEUTRAL":
+            applied_direction = old_direction
+            action = "NEUTRAL → existing direction kept"
+        else:
+            applied_direction = direction
+            if not directional_state_active and direction in ("BULLISH", "BEARISH"):
+                action = "initial direction established"
+            elif applied_direction == old_direction:
+                action = "same direction → keep"
+            else:
+                action = "direction differs → reverse"
+    elif directional_state_active:
+        log_to_file(
+            f"🧠 [KOR MANUAL /ai] result={direction} confidence={float(confidence or 0):.3f} "
+            f"| active loop preserved direction={old_direction} reference={old_ref:.4f}"
+        )
+        return old_direction
+    else:
+        applied_direction = direction
+        action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
+
+    try:
+        live_kor_price = float(fetch_current_price(KOR_LEV, mode="KOR") or 0.0)
+    except Exception as price_error:
+        log_to_file(f"⚠️ [KOR VERTEX LOOP] current KOR reference price lookup failed: {type(price_error).__name__}: {price_error}")
+        live_kor_price = 0.0
+    try:
+        fallback_trigger_price = float(trigger_price or 0.0)
+    except (TypeError, ValueError):
+        fallback_trigger_price = 0.0
+    new_ref = live_kor_price if live_kor_price > 0 else fallback_trigger_price
+    if new_ref <= 0:
+        new_ref = old_ref
+    if new_ref <= 0:
+        log_to_file(
+            f"⚠️ [KOR VERTEX LOOP] reference not updated: valid SOXL price unavailable | direction={direction}"
+        )
+        return applied_direction
+
+    initial_direction = (
+        str(state.get("initial_direction") or "NEUTRAL").upper().strip()
+        if state_valid else applied_direction
+    )
+    if initial_direction not in ("NEUTRAL", "BULLISH", "BEARISH"):
+        initial_direction = applied_direction
+    if initial_direction == "NEUTRAL" and applied_direction in ("BULLISH", "BEARISH"):
+        initial_direction = applied_direction
+    prior_reversal_count = int(state.get("reversal_count", 0) or 0) if state_valid else 0
+    changed = (
+        directional_state_active
+        and applied_direction in ("BULLISH", "BEARISH")
+        and applied_direction != old_direction
+    )
+    reversal_count = prior_reversal_count + (1 if changed else 0)
+    line = (
+        new_ref * (1.0 - pct / 100.0) if applied_direction == "BULLISH"
+        else new_ref * (1.0 + pct / 100.0) if applied_direction == "BEARISH"
+        else None
+    )
+    old_query_count = int(state.get("query_count", 0) or 0) if state_valid else 0
+    new_state = {
+        "initialized": True,
+        "algorithm": "KOR_VERTEX_RECHECK_LOOP_V1",
+        "session_date": session_date,
+        "direction": applied_direction,
+        "initial_direction": initial_direction,
+        "vertex_direction": direction,
+        "vertex_confidence": float(confidence or 0.0),
+        "reference_price": new_ref,
+        "reversal_line": line,
+        "reversal_pct": pct,
+        "reversal_count": reversal_count,
+        "query_count": old_query_count + 1,
+        "last_bar_key": str(trigger_bar_key or state.get("last_bar_key") or ""),
+        "last_bar_ts": str(state.get("last_bar_ts") or ""),
+        "last_close": fallback_trigger_price if fallback_trigger_price > 0 else state.get("last_close"),
+        "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_TS", time.time()) or time.time()),
+        "next_neutral_retry_ts": time.time() + 600.0 if applied_direction == "NEUTRAL" else 0.0,
+        "next_neutral_retry_date": session_date if applied_direction == "NEUTRAL" else "",
+        "last_trigger": (
+            "VERTEX_RECHECK_REVERSAL" if changed
+            else "VERTEX_RECHECK_CONTINUE" if managed and applied_direction in ("BULLISH", "BEARISH")
+            else "VERTEX_NEUTRAL_WAIT" if applied_direction == "NEUTRAL"
+            else "VERTEX_INITIAL_DIRECTION"
+        ),
+    }
+    LIVE_CONFIG["_KOR_FIXED_TREND_STATE"] = new_state
+    try:
+        save_engine_state()
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR VERTEX LOOP] state persistence failed: {type(e).__name__}: {e}")
+
+    if managed:
+        reason = str(managed_reason or "VERTEX_RECHECK").upper().strip()
+        msg = (
+            f"🧭 [KOR VERTEX LOOP] {reason}\n"
+            f"• 이전 방향: {old_direction}\n"
+            f"• Vertex 결과: {direction} ({float(confidence or 0.0):.1%})\n"
+            f"• 처리: {action}\n"
+            f"• 적용 방향: {applied_direction}\n"
+            f"• 새 기준가(KOR): {KOR_LEV}={new_ref:,.0f}원\n"
+            f"• 재질의 기준: 기준가에서 ±{pct:.2f}%\n"
+            f"• 당일 반전 누적: {reversal_count}회"
+        )
+        log_to_file(msg)
+        send_telegram_message(msg)
+    else:
+        log_to_file(
+            f"🧭 [KOR MANUAL /ai] session={session_date} direction={direction} "
+            f"| loop seeded={applied_direction} reference={new_ref:.4f} "
+            f"| threshold=±{pct:.2f}%"
+        )
+    return applied_direction
+
 def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_reason="MANUAL", trigger_price=None, trigger_bar_key=""):
     """Apply a successful USA Vertex result and recenter the ±1.2% query anchor."""
     direction = str(ai_direction or "NEUTRAL").upper().strip()
@@ -17796,6 +17944,51 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
     return applied_direction
 
 
+def _run_kor_vertex_managed_query(reason, session_date, trigger_price=None, trigger_bar_key=""):
+    """Run Vertex outside the trading loop and serialize its result/state update."""
+    if str(_session_date("KOR") or "").strip() != str(session_date or "").strip():
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_IN_FLIGHT"] = False
+        log_to_file("⏭️ [KOR VERTEX LOOP] dropped query because session date changed")
+        return
+    # The same re-entrant lock is used inside run_vertex_ai_brain, preventing a manual /ai
+    # from being mistaken for a managed query while its context flags are set.
+    with VERTEX_ANALYSIS_LOCK:
+        previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        previous_managed = bool(LIVE_CONFIG.get("_KOR_VERTEX_MANAGED_CALL", False))
+        previous_reason = str(LIVE_CONFIG.get("_KOR_VERTEX_LOOP_REASON") or "")
+        previous_trigger_price = LIVE_CONFIG.get("_KOR_VERTEX_AUTO_RECHECK_TRIGGER_PRICE")
+        previous_trigger_bar = str(LIVE_CONFIG.get("_KOR_VERTEX_AUTO_RECHECK_BAR_KEY") or "")
+        LIVE_CONFIG["_KOR_VERTEX_MANAGED_CALL"] = True
+        LIVE_CONFIG["_KOR_VERTEX_LOOP_REASON"] = str(reason or "VERTEX_RECHECK")
+        LIVE_CONFIG["_KOR_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = trigger_price
+        LIVE_CONFIG["_KOR_VERTEX_AUTO_RECHECK_BAR_KEY"] = str(trigger_bar_key or "")
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        try:
+            ok = run_manual_ai_brain("KOR")
+            if not ok:
+                if str(reason or "").upper() == "NEUTRAL_RETRY":
+                    _state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {}
+                    if isinstance(_state, dict) and str(_state.get("direction") or "NEUTRAL").upper() == "NEUTRAL":
+                        _state["next_neutral_retry_ts"] = time.time() + 600.0
+                        _state["next_neutral_retry_date"] = str(session_date or "")
+                        try:
+                            save_engine_state()
+                        except Exception:
+                            pass
+                log_to_file(
+                    f"⚠️ [KOR VERTEX LOOP] Vertex query failed | reason={reason} "
+                    f"| last reference retained; neutral retry in 10 minutes when applicable"
+                )
+        except Exception as e:
+            log_to_file(f"⚠️ [KOR VERTEX LOOP] query exception: {type(e).__name__}: {e}")
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
+            LIVE_CONFIG["_KOR_VERTEX_MANAGED_CALL"] = previous_managed
+            LIVE_CONFIG["_KOR_VERTEX_LOOP_REASON"] = previous_reason
+            LIVE_CONFIG["_KOR_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = previous_trigger_price
+            LIVE_CONFIG["_KOR_VERTEX_AUTO_RECHECK_BAR_KEY"] = previous_trigger_bar
+            LIVE_CONFIG["_KOR_VERTEX_RECHECK_IN_FLIGHT"] = False
+
 def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trigger_bar_key=""):
     """Run Vertex outside the trading loop and serialize its result/state update."""
     if str(_session_date("USA") or "").strip() != str(session_date or "").strip():
@@ -17841,6 +18034,60 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
             LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = previous_trigger_bar
             LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
 
+
+def _schedule_kor_vertex_recheck_on_threshold(quant_result):
+    """Requery Vertex when the completed SOXL close moves ±1.2% from the last Vertex anchor."""
+    try:
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        session_date = _session_date("KOR")
+        if not session_date or not ("0900" <= now_kst.strftime("%H%M") < "1520"):
+            return False
+        if bool(LIVE_CONFIG.get("_KOR_VERTEX_RECHECK_IN_FLIGHT", False)):
+            return True
+        state = LIVE_CONFIG.get("_KOR_FIXED_TREND_STATE") or {}
+        if (
+            not isinstance(state, dict)
+            or state.get("algorithm") != "KOR_VERTEX_RECHECK_LOOP_V1"
+            or str(state.get("session_date") or "") != session_date
+            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
+        ):
+            return False
+        try:
+            ref_price = float(state.get("reference_price") or 0.0)
+            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
+        except (TypeError, ValueError):
+            return False
+        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "").strip()
+        if ref_price <= 0 or close_price <= 0 or not bar_key:
+            return False
+        deviation_pct = abs((close_price / ref_price) - 1.0) * 100.0
+        threshold = max(0.10, min(5.0, float(LIVE_CONFIG.get("KOR_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
+        if deviation_pct < threshold:
+            return False
+        now_ts = time.time()
+        last_attempt = float(LIVE_CONFIG.get("_KOR_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
+        if now_ts - last_attempt < 60.0:
+            return False
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
+        log_to_file(
+            f"🟠 [KOR VERTEX LOOP TRIGGER] bar={bar_key} close={close_price:.4f} "
+            f"reference={ref_price:.4f} deviation={deviation_pct:+.3f}% "
+            f"threshold=±{threshold:.2f}% | last_direction={state.get('direction')}"
+        )
+        thread = threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=("THRESHOLD_RECHECK", session_date, close_price, bar_key),
+            daemon=True,
+            name="KORVertexThresholdRecheck",
+        )
+        thread.start()
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR VERTEX LOOP] scheduler error: {type(e).__name__}: {e}")
+        LIVE_CONFIG["_KOR_VERTEX_RECHECK_IN_FLIGHT"] = False
+        return False
 
 def _schedule_usa_vertex_recheck_on_threshold(quant_result):
     """Requery Vertex when the completed SOXL close moves ±1.2% from the last Vertex anchor."""
