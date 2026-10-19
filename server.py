@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.18.14
+# Version: 10.19.01
+# 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
@@ -118,7 +119,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.18.14"
+VERSION = "10.19.01"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -9118,6 +9119,10 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         else:
             reason = f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
         reason += f" | reference={ref:.4f}" if ref is not None else " | reference=NA"
+        if close is not None and ref is not None and ref > 0:
+            deviation_pct = (close / ref - 1.0) * 100.0
+            deviation_label = "상승" if deviation_pct > 0 else "하락" if deviation_pct < 0 else "보합"
+            reason += f" | 기준가대비={deviation_pct:+.3f}%({deviation_label})"
         reason += f" | deviation_trigger=±{reversal_pct:.2f}% | next Vertex query on threshold"
         return {
             "MARKET_STATE": engine_name,
