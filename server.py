@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.04
+# Version: 10.19.05
+# 10.19.05: Vertex structure rechecks only on weakening LH, HL breakdown, or failed HH breakout
 # 10.19.04: Ask Vertex on confirmed HH/LL structure events as well as the existing ±1.20% move
 # 10.19.03: After a live bearish trade alert, track SOXS reference and show SOXS-relative change
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
@@ -122,7 +123,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.04"
+VERSION = "10.19.05"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -711,6 +712,8 @@ LIVE_CONFIG = {
     "USA_LATEST_VERTEX_AI_SOURCE": "",
     "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
+    # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
+    "USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
@@ -9132,10 +9135,11 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
                 or abs(float(reference_price) - float(_target_reference_price)) > 1e-9
             )
             if _stored_reference_ticker != reference_ticker:
-                # A new reference ticker has its own pivot history; don't reuse the old ticker's HH/LL marker.
+                # A new reference ticker has its own pivot history and event keys.
                 state["structure_baseline_initialized"] = False
                 state["last_structure_query_key"] = ""
                 state["last_structure_query_type"] = ""
+                state["structure_query_event_keys"] = []
             state["reference_ticker"] = reference_ticker
             state["reference_prices"] = _reference_prices
             state["reference_price"] = float(_target_reference_price)
@@ -9322,11 +9326,22 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         latest_close = float(bars["close"].iloc[-1])
         latest_ts = bars.index[-1]
 
-        # Confirmed 1m structure event for the active reference ticker.
-        # HH = a new swing high at least the configured % above the prior swing high.
-        # LL = a new swing low at least the configured % below the prior swing low.
-        # A pivot needs completed left/right bars; the forming bar is excluded above.
-        _structure_candidate = None
+        # Requery Vertex only when the active ETF's existing directional structure weakens:
+        # LH formation, a confirmed HL support break, or a failed HH breakout.
+        # Plain HH/LL formation alone does not trigger a Vertex call.
+        _structure_candidates = []
+        _structure_event_keys = state.get("structure_query_event_keys")
+        if not isinstance(_structure_event_keys, list):
+            _structure_event_keys = []
+        else:
+            _structure_event_keys = [str(_key) for _key in _structure_event_keys if str(_key)]
+        _previous_structure_key = str(state.get("last_structure_query_key") or "").strip()
+        if _previous_structure_key and _previous_structure_key not in _structure_event_keys:
+            # Compatibility for state files written before the event-history list existed.
+            _structure_event_keys.append(_previous_structure_key)
+        _structure_event_keys = _structure_event_keys[-100:]
+        state["structure_query_event_keys"] = _structure_event_keys
+
         try:
             _pivot_left = max(
                 1, min(5, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LEFT_BARS", 2) or 2))
@@ -9339,6 +9354,13 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
                 min(
                     2.0,
                     float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA", 0.20) or 0.20),
+                ),
+            )
+            _break_buffer_pct = max(
+                0.0,
+                min(
+                    0.50,
+                    float(LIVE_CONFIG.get("USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT", 0.05) or 0.05),
                 ),
             )
             _swing_highs = []
@@ -9365,56 +9387,89 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
                 ):
                     _swing_lows.append((_i, str(bars["_key"].iloc[_i]), _lo))
 
-            _all_latest_pivots = []
-            if _swing_highs:
-                _all_latest_pivots.append((_swing_highs[-1][0], "HIGH"))
-            if _swing_lows:
-                _all_latest_pivots.append((_swing_lows[-1][0], "LOW"))
-            _latest_pivot_kind = (
-                max(_all_latest_pivots, key=lambda _x: _x[0])[1]
-                if _all_latest_pivots else ""
-            )
+            # Trigger A: LH (lower high) is a confirmed warning that upside momentum is weakening.
+            if len(_swing_highs) >= 2:
+                _prior_high = _swing_highs[-2]
+                _recent_high = _swing_highs[-1]
+                _high_move_pct = (
+                    (_recent_high[2] / _prior_high[2] - 1.0) * 100.0
+                    if _prior_high[2] > 0 else 0.0
+                )
+                if _high_move_pct <= -_min_structure_move_pct:
+                    _structure_candidates.append((
+                        2,
+                        f"LH:{_recent_high[1]}",
+                        "LH",
+                        _high_move_pct,
+                    ))
 
-            if _latest_pivot_kind == "HIGH" and len(_swing_highs) >= 2:
-                _prior_high = float(_swing_highs[-2][2])
-                _latest_high = float(_swing_highs[-1][2])
-                _move_pct = ((_latest_high / _prior_high) - 1.0) * 100.0 if _prior_high > 0 else 0.0
-                if _move_pct >= _min_structure_move_pct:
-                    _structure_candidate = (
-                        _swing_highs[-1][0],
-                        f"HH:{_swing_highs[-1][1]}",
-                        "HH",
-                        _move_pct,
-                    )
-            elif _latest_pivot_kind == "LOW" and len(_swing_lows) >= 2:
-                _prior_low = float(_swing_lows[-2][2])
-                _latest_low = float(_swing_lows[-1][2])
-                _move_pct = ((_latest_low / _prior_low) - 1.0) * 100.0 if _prior_low > 0 else 0.0
-                if _move_pct <= -_min_structure_move_pct:
-                    _structure_candidate = (
-                        _swing_lows[-1][0],
-                        f"LL:{_swing_lows[-1][1]}",
-                        "LL",
-                        _move_pct,
-                    )
+            # Trigger B: a confirmed higher-low support is broken by a completed close.
+            # Look for the newest HL even if a later LL pivot has since been confirmed.
+            _latest_hl = None
+            for _j in range(len(_swing_lows) - 1, 0, -1):
+                _prior_low = _swing_lows[_j - 1]
+                _recent_low = _swing_lows[_j]
+                _low_move_pct = (
+                    (_recent_low[2] / _prior_low[2] - 1.0) * 100.0
+                    if _prior_low[2] > 0 else 0.0
+                )
+                if _low_move_pct >= _min_structure_move_pct:
+                    _latest_hl = (_recent_low, _low_move_pct)
+                    break
+            if _latest_hl is not None:
+                _hl_pivot, _hl_move_pct = _latest_hl
+                _hl_break_line = _hl_pivot[2] * (1.0 - _break_buffer_pct / 100.0)
+                if latest_close <= _hl_break_line:
+                    _hl_break_pct = (latest_close / _hl_pivot[2] - 1.0) * 100.0
+                    _structure_candidates.append((
+                        0,
+                        f"HL_BREAK:{_hl_pivot[1]}",
+                        "HL_BREAK",
+                        _hl_break_pct,
+                    ))
+
+            # Trigger C: a genuine HH breakout has failed when a completed close falls back
+            # below the previous swing-high line by the configured buffer. HH by itself is ignored.
+            if len(_swing_highs) >= 2:
+                _prior_high = _swing_highs[-2]
+                _recent_high = _swing_highs[-1]
+                _hh_move_pct = (
+                    (_recent_high[2] / _prior_high[2] - 1.0) * 100.0
+                    if _prior_high[2] > 0 else 0.0
+                )
+                _failed_hh_line = _prior_high[2] * (1.0 - _break_buffer_pct / 100.0)
+                if (
+                    _hh_move_pct >= _min_structure_move_pct
+                    and latest_close <= _failed_hh_line
+                ):
+                    _structure_candidates.append((
+                        1,
+                        f"HH_FAIL:{_prior_high[1]}:{_recent_high[1]}",
+                        "HH_FAIL",
+                        _hh_move_pct,
+                    ))
+
         except Exception as _structure_calc_error:
             log_to_file(
-                f"⚠️ [USA STRUCTURE REQUERY] HH/LL 계산 실패: "
+                f"⚠️ [USA STRUCTURE REQUERY] LH/HL-break/HH-failure calculation failed: "
                 f"{type(_structure_calc_error).__name__}: {_structure_calc_error}"
             )
 
-        if _structure_candidate:
-            _, _candidate_event_key, _candidate_type, _candidate_move_pct = _structure_candidate
+        if _structure_candidates:
+            # Priority: HL support break > failed HH breakout > LH formation.
+            _, _candidate_event_key, _candidate_type, _candidate_move_pct = min(
+                _structure_candidates, key=lambda _candidate: _candidate[0]
+            )
             structure_event_key = _candidate_event_key
             if not bool(state.get("structure_baseline_initialized", False)):
-                # Establish the current structure as baseline after boot/reference-symbol changes;
-                # do not ask Vertex immediately about an old pivot from history.
+                # Seed the current historical structure without querying Vertex at startup.
                 state["structure_baseline_initialized"] = True
                 state["last_structure_query_key"] = _candidate_event_key
                 state["last_structure_query_type"] = _candidate_type
-                structure_trigger = ""
-                structure_move_pct = None
-            elif _candidate_event_key != str(state.get("last_structure_query_key") or ""):
+                if _candidate_event_key not in _structure_event_keys:
+                    _structure_event_keys.append(_candidate_event_key)
+                    state["structure_query_event_keys"] = _structure_event_keys[-100:]
+            elif _candidate_event_key not in _structure_event_keys:
                 structure_trigger = _candidate_type
                 structure_move_pct = _candidate_move_pct
         elif not bool(state.get("structure_baseline_initialized", False)):
@@ -17630,6 +17685,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "structure_baseline_initialized": bool(state.get("structure_baseline_initialized", False)),
         "last_structure_query_key": str(state.get("last_structure_query_key") or ""),
         "last_structure_query_type": str(state.get("last_structure_query_type") or ""),
+        "structure_query_event_keys": list(state.get("structure_query_event_keys") or [])[-100:],
         "reversal_line": line,
         "reversal_pct": pct,
         "reversal_count": reversal_count,
@@ -17766,11 +17822,18 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         _coincident_structure_key = str(
             quant_result.get("USA_FIXED_TREND_STRUCTURE_EVENT_KEY") or ""
         ).strip()
-        if _coincident_structure_key:
+        _coincident_structure_type = str(
+            quant_result.get("USA_FIXED_TREND_STRUCTURE_TRIGGER") or ""
+        ).upper().strip()
+        if _coincident_structure_key and _coincident_structure_type in ("LH", "HL_BREAK", "HH_FAIL"):
             state["last_structure_query_key"] = _coincident_structure_key
-            state["last_structure_query_type"] = str(
-                quant_result.get("USA_FIXED_TREND_STRUCTURE_TRIGGER") or ""
-            ).upper().strip()
+            state["last_structure_query_type"] = _coincident_structure_type
+            _used_structure_keys = state.get("structure_query_event_keys")
+            if not isinstance(_used_structure_keys, list):
+                _used_structure_keys = []
+            if _coincident_structure_key not in _used_structure_keys:
+                _used_structure_keys.append(_coincident_structure_key)
+            state["structure_query_event_keys"] = _used_structure_keys[-100:]
             try:
                 save_engine_state()
             except Exception:
@@ -17796,7 +17859,7 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
 
 
 def _schedule_usa_vertex_recheck_on_structure(quant_result):
-    """Ask Vertex once on a newly confirmed HH/LL pivot of the active reference ticker."""
+    """Ask Vertex when the active reference ETF weakens: LH, HL breakdown, or failed HH breakout."""
     try:
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
@@ -17830,9 +17893,15 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
         structure_key = str(
             quant_result.get("USA_FIXED_TREND_STRUCTURE_EVENT_KEY") or ""
         ).strip()
-        if structure_type not in ("HH", "LL") or not structure_key:
+        if structure_type not in ("LH", "HL_BREAK", "HH_FAIL") or not structure_key:
             return False
-        if structure_key == str(state.get("last_structure_query_key") or ""):
+        _used_structure_keys = state.get("structure_query_event_keys")
+        if not isinstance(_used_structure_keys, list):
+            _used_structure_keys = []
+        if (
+            structure_key in _used_structure_keys
+            or structure_key == str(state.get("last_structure_query_key") or "")
+        ):
             return False
 
         try:
@@ -17853,6 +17922,12 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
         state["last_structure_query_key"] = structure_key
         state["last_structure_query_type"] = structure_type
+        _used_structure_keys = state.get("structure_query_event_keys")
+        if not isinstance(_used_structure_keys, list):
+            _used_structure_keys = []
+        if structure_key not in _used_structure_keys:
+            _used_structure_keys.append(structure_key)
+        state["structure_query_event_keys"] = _used_structure_keys[-100:]
         try:
             save_engine_state()
         except Exception as _structure_save_error:
@@ -17878,9 +17953,10 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
         log_to_file(
             f"🟠 [USA VERTEX STRUCTURE TRIGGER] session={session} "
             f"ticker={state.get('reference_ticker') or 'SOXL'} "
-            f"pattern={structure_type} move={move_pct:+.3f}% pivot={structure_key} "
+            f"pattern={structure_type} move={move_pct:+.3f}% event={structure_key} "
             f"| close={close_price:.4f} reference={float(state.get('reference_price') or 0.0):.4f} "
-            f"| direction={state.get('direction')} | structure_threshold={structure_threshold:.2f}% "
+            f"| direction={state.get('direction')} | LH/HL min={structure_threshold:.2f}% "
+            f"| break_buffer={float(LIVE_CONFIG.get('USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT', 0.05) or 0.05):.2f}% "
             f"| query_cooldown=60s"
         )
         thread = threading.Thread(
@@ -22038,6 +22114,7 @@ def data_thread():
                                 _fixed_state["structure_baseline_initialized"] = False
                                 _fixed_state["last_structure_query_key"] = ""
                                 _fixed_state["last_structure_query_type"] = ""
+                                _fixed_state["structure_query_event_keys"] = []
                                 _fixed_state["reversal_pct"] = _switch_pct
                                 _fixed_state["reversal_line"] = (
                                     _target_ref_price * (1.0 - _switch_pct / 100.0)
