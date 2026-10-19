@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.03
+# Version: 10.20.04
+# 10.20.04: Classify existing Naver briefing as secondary USA Vertex-loop direction signal; preserve 75%/85% reversal safeguards
 # 10.20.03: Let KOR QUANT surface switch candidates early; require Vertex approval before final direction/order path
 # 10.20.02: Observe KOR QUANT with Vertex after 09:10 and on spaced signal changes; Naver briefing is secondary context
 # 10.20.01: Reverse immediately at 85% confidence; confirm 75–84.9% opposite signals after 60 seconds
@@ -127,7 +128,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.03"
+VERSION = "10.20.04"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -18289,6 +18290,22 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         )
 
 
+def _classify_naver_ai_briefing_direction(briefing_text):
+    """Classify existing Naver briefing text as a cautious secondary signal; no model call."""
+    value = str(briefing_text or "").strip()
+    if not value or any(x in value for x in ("조회 실패", "찾지 못했습니다", "브리핑 본문을 가져오지 못했습니다")):
+        return "UNAVAILABLE"
+    positive_terms = ("강세", "상승", "매수 유입", "매수세", "반등", "상향", "돌파", "호실적", "실적 개선", "수요 증가", "상승세", "오름세")
+    negative_terms = ("약세", "하락", "매도 유입", "매도세", "급락", "하향", "이탈", "실적 악화", "수요 감소", "하락세", "위험회피")
+    positive = sum(value.count(term) for term in positive_terms)
+    negative = sum(value.count(term) for term in negative_terms)
+    if positive > negative and positive >= 2:
+        return "BULLISH"
+    if negative > positive and negative >= 2:
+        return "BEARISH"
+    return "NEUTRAL"
+
+
 def _cancel_usa_vertex_reversal_confirmation_timer():
     """Cancel any pending one-minute USA direction-confirmation timer."""
     timer = LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER")
@@ -18469,7 +18486,7 @@ def _usa_vertex_reversal_confirmation_timer(session_date, pending_direction, tok
         )
 
 
-def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_reason="MANUAL", trigger_price=None, trigger_bar_key=""):
+def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_reason="MANUAL", trigger_price=None, trigger_bar_key="", naver_bias=None, naver_briefing=""):
     """Apply a successful USA Vertex result and recenter the ±1.2% query anchor."""
     direction = str(ai_direction or "NEUTRAL").upper().strip()
     if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -18699,6 +18716,24 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             applied_direction = direction
             action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
 
+    # 10.20.04: Naver AI is secondary context only; never bypass Vertex thresholds.
+    naver_direction = str(naver_bias or "").upper().strip()
+    if naver_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        naver_direction = "UNAVAILABLE"
+    if naver_direction in ("BULLISH", "BEARISH") and direction in ("BULLISH", "BEARISH"):
+        naver_alignment = "AGREE" if naver_direction == direction else "CONFLICT"
+    else:
+        naver_alignment = "NEUTRAL_OR_UNAVAILABLE"
+    LIVE_CONFIG["NAVER_AI_DIRECTION"] = naver_direction
+    LIVE_CONFIG["NAVER_AI_ALIGNMENT_VERTEX"] = naver_alignment
+    LIVE_CONFIG["NAVER_AI_LAST_TS"] = time.time()
+    LIVE_CONFIG["NAVER_AI_LAST_BRIEFING"] = str(naver_briefing or "")[:1200]
+    log_to_file(
+        f"📰 [NAVER AI SIGNAL] direction={naver_direction} | Vertex={direction} "
+        f"({confidence_value:.1%}) | alignment={naver_alignment} "
+        f"| applied={applied_direction} | role=secondary_context_only"
+    )
+
     if pending_reversal_cleared:
         pending_reversal_direction = ""
         pending_reversal_session_date = ""
@@ -18841,7 +18876,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             f"• 적용 방향: {applied_direction}\n"
             f"• 새 기준가({reference_ticker}): {reference_ticker}={new_ref:,.2f}\n"
             f"• 재질의 기준: 기준가에서 ±{pct:.2f}%\n"
-            f"• 당일 반전 누적: {reversal_count}회"
+            f"• 당일 반전 누적: {reversal_count}회\n"
+            f"• 네이버 AI: {naver_direction} ({naver_alignment}; 참고 신호, 전환 기준 유지)"
         )
         log_to_file(msg)
         send_telegram_message(msg)
@@ -19279,12 +19315,27 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
             LIVE_CONFIG["USA_PREMARKET_AI_TS"] = float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time())
             LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = usa_session_date
 
+            _naver_briefing_text = ""
+            _naver_bias = "UNAVAILABLE"
+            # Reuse the current Naver briefing endpoint only for an existing Vertex-loop query.
+            # The briefing is not fetched by a new timer and does not trigger another AI API.
+            try:
+                _naver_briefing_text = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
+                _naver_bias = _classify_naver_ai_briefing_direction(_naver_briefing_text)
+            except Exception as _naver_error:
+                log_to_file(
+                    f"⚠️ [NAVER AI SIGNAL] classification failed: "
+                    f"{type(_naver_error).__name__}: {_naver_error}"
+                )
+
             applied_direction = _apply_usa_vertex_result_to_fixed_state(
                 ai_direction=ai_direction,
                 confidence=ai_confidence,
                 managed_reason=str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "MANUAL"),
                 trigger_price=LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"),
                 trigger_bar_key=str(LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_BAR_KEY") or ""),
+                naver_bias=_naver_bias,
+                naver_briefing=_naver_briefing_text,
             )
             log_to_file(
                 f"🧠 [USA /ai SYNC] result={ai_direction} applied={applied_direction} "
