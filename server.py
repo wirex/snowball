@@ -17623,11 +17623,19 @@ def _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=None)
 
         if delay_seconds is None:
             try:
-                delay_seconds = float(
+                configured_delay = float(
                     LIVE_CONFIG.get("USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS", 60.0) or 60.0
                 )
             except (TypeError, ValueError):
-                delay_seconds = 60.0
+                configured_delay = 60.0
+            # If the process restarted while confirmation was pending, count down from
+            # the original candidate timestamp rather than waiting a fresh full minute.
+            try:
+                pending_started = float(state.get("pending_reversal_started_ts") or 0.0)
+            except (TypeError, ValueError):
+                pending_started = 0.0
+            elapsed = max(0.0, time.time() - pending_started) if pending_started > 0 else 0.0
+            delay_seconds = configured_delay - elapsed
         delay_seconds = max(1.0, min(300.0, float(delay_seconds)))
         timer = threading.Timer(
             delay_seconds,
@@ -18120,6 +18128,12 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
     """Run Vertex outside the trading loop and serialize its result/state update."""
     if str(_session_date("USA") or "").strip() != str(session_date or "").strip():
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        if str(reason or "").upper() == "REVERSAL_CONFIRM":
+            _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+            _clear_usa_vertex_pending_reversal(
+                _state,
+                reason="session date changed before confirmation query",
+            )
         log_to_file("⏭️ [USA VERTEX LOOP] dropped query because session date changed")
         return
     # The same re-entrant lock is used inside run_vertex_ai_brain, preventing a manual /ai
@@ -18193,6 +18207,8 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         ):
             return False
         if str(state.get("pending_reversal_direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
+            # Re-arm the one-minute confirmation timer after a process restart if needed.
+            _schedule_usa_vertex_reversal_confirmation(session_date)
             return False
         try:
             ref_price = float(state.get("reference_price") or 0.0)
@@ -18281,6 +18297,8 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
         ):
             return False
         if str(state.get("pending_reversal_direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
+            # Re-arm the one-minute confirmation timer after a process restart if needed.
+            _schedule_usa_vertex_reversal_confirmation(session_date)
             return False
 
         structure_type = str(
