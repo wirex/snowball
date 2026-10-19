@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.06
+# Version: 10.20.01
+# 10.20.01: Reverse immediately at 85% confidence; confirm 75–84.9% opposite signals after 60 seconds
 # 10.19.06: Require at least 75% Vertex confidence before changing USA fixed-trend direction
 # 10.19.05: Vertex structure rechecks only on weakening LH, HL breakdown, or failed HH breakout
 # 10.19.04: Ask Vertex on confirmed HH/LL structure events as well as the existing ±1.20% move
@@ -124,7 +125,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.06"
+VERSION = "10.20.01"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -717,6 +718,9 @@ LIVE_CONFIG = {
     "USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
     # 10.19.06: accept a USA fixed-trend direction change only at this Vertex confidence or higher.
     "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.75,
+    # 10.20.01: stronger opposite result may reverse immediately; medium-confidence reversals need a quick second check.
+    "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.85,
+    "USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
@@ -17553,6 +17557,178 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         )
 
 
+def _cancel_usa_vertex_reversal_confirmation_timer():
+    """Cancel any pending one-minute USA direction-confirmation timer."""
+    timer = LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER")
+    try:
+        if timer is not None:
+            timer.cancel()
+    except Exception:
+        pass
+    LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = None
+    LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = ""
+
+
+def _clear_usa_vertex_pending_reversal(state=None, reason=""):
+    """Clear a pending opposite-direction confirmation and persist the state."""
+    if not isinstance(state, dict):
+        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE")
+    if not isinstance(state, dict):
+        return
+    state["pending_reversal_direction"] = ""
+    state["pending_reversal_session_date"] = ""
+    state["pending_reversal_started_ts"] = 0.0
+    state["pending_reversal_first_confidence"] = 0.0
+    state["pending_reversal_trigger_price"] = 0.0
+    state["pending_reversal_trigger_bar_key"] = ""
+    state["pending_reversal_token"] = ""
+    _cancel_usa_vertex_reversal_confirmation_timer()
+    try:
+        save_engine_state()
+    except Exception as _save_error:
+        log_to_file(
+            f"⚠️ [USA REVERSAL CONFIRM] pending-state save failed: "
+            f"{type(_save_error).__name__}: {_save_error}"
+        )
+    if reason:
+        log_to_file(f"⏹️ [USA REVERSAL CONFIRM] pending reversal cleared | reason={reason}")
+
+
+def _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=None):
+    """Schedule a single confirmation query for a 75–84.9% opposite-direction result."""
+    try:
+        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+        if not isinstance(state, dict):
+            return False
+        pending_direction = str(state.get("pending_reversal_direction") or "").upper().strip()
+        pending_date = str(state.get("pending_reversal_session_date") or "").strip()
+        token = str(state.get("pending_reversal_token") or "").strip()
+        if (
+            pending_direction not in ("BULLISH", "BEARISH")
+            or pending_date != str(session_date or "").strip()
+            or not token
+        ):
+            return False
+
+        timer_key = f"{pending_date}:{pending_direction}:{token}"
+        current_timer = LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER")
+        current_key = str(LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY") or "")
+        if current_timer is not None and current_key == timer_key:
+            try:
+                if current_timer.is_alive():
+                    return True
+            except Exception:
+                pass
+        _cancel_usa_vertex_reversal_confirmation_timer()
+
+        if delay_seconds is None:
+            try:
+                delay_seconds = float(
+                    LIVE_CONFIG.get("USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS", 60.0) or 60.0
+                )
+            except (TypeError, ValueError):
+                delay_seconds = 60.0
+        delay_seconds = max(1.0, min(300.0, float(delay_seconds)))
+        timer = threading.Timer(
+            delay_seconds,
+            _usa_vertex_reversal_confirmation_timer,
+            args=(pending_date, pending_direction, token),
+        )
+        timer.daemon = True
+        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = timer
+        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = timer_key
+        timer.start()
+        log_to_file(
+            f"⏳ [USA REVERSAL CONFIRM] pending={pending_direction} "
+            f"first_confidence={float(state.get('pending_reversal_first_confidence') or 0.0):.1%} "
+            f"| second Vertex query in {delay_seconds:.0f}s"
+        )
+        return True
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [USA REVERSAL CONFIRM] timer schedule failed: {type(e).__name__}: {e}"
+        )
+        return False
+
+
+def _usa_vertex_reversal_confirmation_timer(session_date, pending_direction, token):
+    """Run the scheduled one-off Vertex check without waiting for another price threshold."""
+    try:
+        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+        if not isinstance(state, dict):
+            return
+        if (
+            str(state.get("session_date") or "").strip() != str(session_date or "").strip()
+            or str(state.get("pending_reversal_session_date") or "").strip() != str(session_date or "").strip()
+            or str(state.get("pending_reversal_direction") or "").upper().strip()
+            != str(pending_direction or "").upper().strip()
+            or str(state.get("pending_reversal_token") or "").strip() != str(token or "").strip()
+        ):
+            return
+
+        # This timer is now executing; callbacks that reschedule can install a new timer.
+        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = None
+        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = ""
+
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
+        now_hm = now_ny.strftime("%H%M")
+        allowed_window = (
+            (session == "REGULAR" and "0935" <= now_hm < "1550")
+            or (session == "PREMARKET" and "0405" <= now_hm < "0930")
+        )
+        if not allowed_window:
+            _clear_usa_vertex_pending_reversal(
+                state,
+                reason=f"confirmation window closed session={session} time={now_hm}",
+            )
+            return
+
+        # Do not race a structure/threshold/managed request already in progress.
+        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
+            _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=5.0)
+            return
+
+        last_attempt = float(
+            LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0
+        )
+        cooldown_remaining = 60.0 - (time.time() - last_attempt)
+        if cooldown_remaining > 0:
+            _schedule_usa_vertex_reversal_confirmation(
+                session_date,
+                delay_seconds=max(2.0, cooldown_remaining + 1.0),
+            )
+            return
+
+        try:
+            trigger_price = float(state.get("reference_price") or 0.0)
+        except (TypeError, ValueError):
+            trigger_price = 0.0
+        trigger_bar_key = str(
+            state.get("last_bar_key") or LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_BAR_KEY") or ""
+        ).strip()
+
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = trigger_bar_key
+        log_to_file(
+            f"🟠 [USA REVERSAL CONFIRM TRIGGER] pending={pending_direction} "
+            f"| active={state.get('direction')} | after=~60s | session={session} time={now_hm}"
+        )
+        threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=("REVERSAL_CONFIRM", session_date, trigger_price, trigger_bar_key),
+            daemon=True,
+            name="USAVertexReversalConfirmation",
+        ).start()
+    except Exception as e:
+        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = None
+        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = ""
+        log_to_file(
+            f"⚠️ [USA REVERSAL CONFIRM] timer callback failed: {type(e).__name__}: {e}"
+        )
+
+
 def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_reason="MANUAL", trigger_price=None, trigger_bar_key=""):
     """Apply a successful USA Vertex result and recenter the ±1.2% query anchor."""
     direction = str(ai_direction or "NEUTRAL").upper().strip()
@@ -17584,6 +17760,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         old_ref = 0.0
 
     managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+    managed_reason_value = str(managed_reason or "MANUAL").upper().strip()
+    is_reversal_confirmation_query = managed and managed_reason_value == "REVERSAL_CONFIRM"
     old_direction = state_dir if state_valid else "NEUTRAL"
     directional_state_active = state_valid and old_direction in ("BULLISH", "BEARISH")
     try:
@@ -17600,23 +17778,155 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         )
     except (TypeError, ValueError):
         state_change_min_confidence = 0.75
+    try:
+        immediate_reversal_confidence = max(
+            state_change_min_confidence,
+            min(
+                1.0,
+                float(LIVE_CONFIG.get("USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.85) or 0.85),
+            ),
+        )
+    except (TypeError, ValueError):
+        immediate_reversal_confidence = 0.85
+
+    pending_reversal_direction = (
+        str(state.get("pending_reversal_direction") or "").upper().strip()
+        if state_valid else ""
+    )
+    pending_reversal_session_date = (
+        str(state.get("pending_reversal_session_date") or "").strip()
+        if state_valid else ""
+    )
+    pending_reversal_started_ts = (
+        float(state.get("pending_reversal_started_ts", 0.0) or 0.0)
+        if state_valid else 0.0
+    )
+    pending_reversal_first_confidence = (
+        float(state.get("pending_reversal_first_confidence", 0.0) or 0.0)
+        if state_valid else 0.0
+    )
+    pending_reversal_trigger_price = (
+        float(state.get("pending_reversal_trigger_price", 0.0) or 0.0)
+        if state_valid else 0.0
+    )
+    pending_reversal_trigger_bar_key = (
+        str(state.get("pending_reversal_trigger_bar_key") or "")
+        if state_valid else ""
+    )
+    pending_reversal_token = (
+        str(state.get("pending_reversal_token") or "").strip()
+        if state_valid else ""
+    )
+
     low_confidence_change_blocked = False
+    pending_reversal_created = False
+    pending_reversal_cleared = False
+    reversal_confirmation_passed = False
+    reversal_confirmation_failed = False
+
     if managed:
-        if directional_state_active and direction == "NEUTRAL":
+        if is_reversal_confirmation_query:
+            # The second sample only confirms the pending candidate when it agrees and is >=75%.
+            confirmation_is_valid = (
+                directional_state_active
+                and pending_reversal_direction in ("BULLISH", "BEARISH")
+                and pending_reversal_session_date == session_date
+                and pending_reversal_direction != old_direction
+            )
+            if (
+                confirmation_is_valid
+                and direction == pending_reversal_direction
+                and confidence_value >= state_change_min_confidence
+            ):
+                applied_direction = direction
+                reversal_confirmation_passed = True
+                action = (
+                    f"second confirmation {direction} {confidence_value:.1%} "
+                    f"≥ {state_change_min_confidence:.0%} → reverse"
+                )
+            else:
+                applied_direction = old_direction if directional_state_active else "NEUTRAL"
+                reversal_confirmation_failed = True
+                action = (
+                    f"second confirmation failed (result={direction} {confidence_value:.1%}) "
+                    "→ existing direction kept"
+                )
+            pending_reversal_cleared = True
+
+        elif directional_state_active and direction == "NEUTRAL":
             applied_direction = old_direction
             action = "NEUTRAL → existing direction kept"
+
         elif (
-            direction in ("BULLISH", "BEARISH")
+            directional_state_active
+            and direction in ("BULLISH", "BEARISH")
             and direction != old_direction
             and confidence_value < state_change_min_confidence
         ):
-            # Do not let a weak Vertex result initialize or reverse the active direction.
+            # Weak opposite signals never initialize or reverse the active direction.
             applied_direction = old_direction
             low_confidence_change_blocked = True
             action = (
                 f"confidence {confidence_value:.1%} < {state_change_min_confidence:.0%} "
                 f"→ existing direction kept"
             )
+
+        elif (
+            directional_state_active
+            and direction in ("BULLISH", "BEARISH")
+            and direction != old_direction
+            and confidence_value < immediate_reversal_confidence
+        ):
+            # A 75–84.9% opposing result starts a single one-minute confirmation; do not flip yet.
+            applied_direction = old_direction
+            if (
+                pending_reversal_direction != direction
+                or pending_reversal_session_date != session_date
+                or not pending_reversal_token
+            ):
+                pending_reversal_started_ts = time.time()
+                pending_reversal_first_confidence = confidence_value
+                pending_reversal_trigger_price = float(trigger_price or 0.0)
+                pending_reversal_trigger_bar_key = str(trigger_bar_key or "")
+                pending_reversal_direction = direction
+                pending_reversal_session_date = session_date
+                pending_reversal_token = (
+                    f"{session_date}:{direction}:{pending_reversal_started_ts:.6f}"
+                )
+                pending_reversal_created = True
+            action = (
+                f"opposite result {confidence_value:.1%} in "
+                f"{state_change_min_confidence:.0%}–{immediate_reversal_confidence:.0%} "
+                "→ confirm again in ~60s"
+            )
+
+        elif (
+            directional_state_active
+            and direction in ("BULLISH", "BEARISH")
+            and direction != old_direction
+            and confidence_value >= immediate_reversal_confidence
+        ):
+            # A high-confidence opposing result can reverse immediately.
+            applied_direction = direction
+            pending_reversal_cleared = True
+            action = (
+                f"confidence {confidence_value:.1%} ≥ {immediate_reversal_confidence:.0%} "
+                "→ immediate reverse"
+            )
+
+        elif (
+            not directional_state_active
+            and direction in ("BULLISH", "BEARISH")
+            and confidence_value < state_change_min_confidence
+        ):
+            # Preserve the existing minimum confidence for the first directional state.
+            applied_direction = "NEUTRAL"
+            low_confidence_change_blocked = True
+            action = (
+                f"confidence {confidence_value:.1%} < {state_change_min_confidence:.0%} "
+                "→ remain NEUTRAL"
+            )
+
         else:
             applied_direction = direction
             if not directional_state_active and direction in ("BULLISH", "BEARISH"):
@@ -17625,6 +17935,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
                 action = "same direction → keep"
             else:
                 action = "direction differs → reverse"
+
     elif directional_state_active:
         log_to_file(
             f"🧠 [USA MANUAL /ai] result={direction} confidence={confidence_value:.1%} "
@@ -17632,6 +17943,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         )
         return old_direction
     else:
+        # Initial direction establishment retains the existing 75% minimum confidence rule.
         if (
             direction in ("BULLISH", "BEARISH")
             and direction != old_direction
@@ -17646,6 +17958,15 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         else:
             applied_direction = direction
             action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
+
+    if pending_reversal_cleared:
+        pending_reversal_direction = ""
+        pending_reversal_session_date = ""
+        pending_reversal_started_ts = 0.0
+        pending_reversal_first_confidence = 0.0
+        pending_reversal_trigger_price = 0.0
+        pending_reversal_trigger_bar_key = ""
+        pending_reversal_token = ""
 
     old_reference_ticker = str(
         state.get("reference_ticker") or "SOXL"
@@ -17728,6 +18049,13 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "last_structure_query_key": str(state.get("last_structure_query_key") or ""),
         "last_structure_query_type": str(state.get("last_structure_query_type") or ""),
         "structure_query_event_keys": list(state.get("structure_query_event_keys") or [])[-100:],
+        "pending_reversal_direction": pending_reversal_direction,
+        "pending_reversal_session_date": pending_reversal_session_date,
+        "pending_reversal_started_ts": pending_reversal_started_ts,
+        "pending_reversal_first_confidence": pending_reversal_first_confidence,
+        "pending_reversal_trigger_price": pending_reversal_trigger_price,
+        "pending_reversal_trigger_bar_key": pending_reversal_trigger_bar_key,
+        "pending_reversal_token": pending_reversal_token,
         "reversal_line": line,
         "reversal_pct": pct,
         "reversal_count": reversal_count,
@@ -17743,7 +18071,10 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "next_neutral_retry_ts": time.time() + 600.0 if applied_direction == "NEUTRAL" else 0.0,
         "next_neutral_retry_date": session_date if applied_direction == "NEUTRAL" else "",
         "last_trigger": (
-            "VERTEX_LOW_CONFIDENCE_HOLD" if low_confidence_change_blocked
+            "VERTEX_REVERSAL_CONFIRM_PASS" if reversal_confirmation_passed
+            else "VERTEX_REVERSAL_CONFIRM_FAIL" if reversal_confirmation_failed
+            else "VERTEX_REVERSAL_CONFIRM_PENDING" if pending_reversal_direction
+            else "VERTEX_LOW_CONFIDENCE_HOLD" if low_confidence_change_blocked
             else "VERTEX_RECHECK_REVERSAL" if changed
             else "VERTEX_RECHECK_CONTINUE" if managed and applied_direction in ("BULLISH", "BEARISH")
             else "VERTEX_NEUTRAL_WAIT" if applied_direction == "NEUTRAL"
@@ -17751,6 +18082,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         ),
     }
     LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = new_state
+    if pending_reversal_cleared:
+        _cancel_usa_vertex_reversal_confirmation_timer()
     try:
         save_engine_state()
     except Exception as e:
@@ -17762,7 +18095,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             f"🧭 [USA VERTEX LOOP] {reason}\n"
             f"• 이전 방향: {old_direction}\n"
             f"• Vertex 결과: {direction} ({confidence_value:.1%})\n"
-            f"• 방향 전환 최소 신뢰도: {state_change_min_confidence:.0%}\n"
+            f"• 즉시 전환 신뢰도: {immediate_reversal_confidence:.0%}\n"
+            f"• 일반 전환 신뢰도: {state_change_min_confidence:.0%}\n"
             f"• 처리: {action}\n"
             f"• 적용 방향: {applied_direction}\n"
             f"• 새 기준가({reference_ticker}): {reference_ticker}={new_ref:,.2f}\n"
@@ -17777,6 +18111,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             f"| loop seeded={applied_direction} reference={new_ref:.4f} "
             f"| threshold=±{pct:.2f}%"
         )
+    if pending_reversal_created:
+        _schedule_usa_vertex_reversal_confirmation(session_date)
     return applied_direction
 
 
@@ -17802,6 +18138,12 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
         try:
             ok = run_manual_ai_brain("USA")
             if not ok:
+                if str(reason or "").upper() == "REVERSAL_CONFIRM":
+                    _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+                    _clear_usa_vertex_pending_reversal(
+                        _state,
+                        reason="scheduled Vertex confirmation query failed",
+                    )
                 if str(reason or "").upper() == "NEUTRAL_RETRY":
                     _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
                     if isinstance(_state, dict) and str(_state.get("direction") or "NEUTRAL").upper() == "NEUTRAL":
@@ -17816,6 +18158,12 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
                     f"| last reference retained; neutral retry in 10 minutes when applicable"
                 )
         except Exception as e:
+            if str(reason or "").upper() == "REVERSAL_CONFIRM":
+                _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+                _clear_usa_vertex_pending_reversal(
+                    _state,
+                    reason=f"scheduled Vertex confirmation exception: {type(e).__name__}",
+                )
             log_to_file(f"⚠️ [USA VERTEX LOOP] query exception: {type(e).__name__}: {e}")
         finally:
             LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
@@ -17843,6 +18191,8 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
             or str(state.get("session_date") or "") != session_date
             or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
         ):
+            return False
+        if str(state.get("pending_reversal_direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
             return False
         try:
             ref_price = float(state.get("reference_price") or 0.0)
@@ -17929,6 +18279,8 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
             or str(state.get("session_date") or "") != session_date
             or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
         ):
+            return False
+        if str(state.get("pending_reversal_direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
             return False
 
         structure_type = str(
