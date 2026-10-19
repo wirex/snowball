@@ -1,0 +1,282 @@
+[2026-10-19 19:27:32] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6590 | reference=101.4101 | 기준가대비=+0.245%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:27:32] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:27:43] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6590 | reference=101.4101 | 기준가대비=+0.245%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:27:43] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:27:53] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6590 | reference=101.4101 | 기준가대비=+0.245%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:27:53] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:28:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190627 direction=BULLISH close=101.7300 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:28:03] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:28:03] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:28:13] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:28:13] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:28:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:28:23] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:28:35] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:28:35] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:28:45] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:28:45] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:28:55] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:28:55] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:29:05] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190628 direction=BULLISH close=101.6300 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:29:05] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6300 | reference=101.4101 | 기준가대비=+0.217%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:29:05] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:29:15] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6300 | reference=101.4101 | 기준가대비=+0.217%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:29:15] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:29:25] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6300 | reference=101.4101 | 기준가대비=+0.217%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:29:25] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:29:37] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6300 | reference=101.4101 | 기준가대비=+0.217%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:29:37] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:29:47] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6300 | reference=101.4101 | 기준가대비=+0.217%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:29:47] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:29:57] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6300 | reference=101.4101 | 기준가대비=+0.217%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:29:57] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:30:07] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190629 direction=BULLISH close=101.5400 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:30:07] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5400 | reference=101.4101 | 기준가대비=+0.128%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:30:07] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:30:17] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5400 | reference=101.4101 | 기준가대비=+0.128%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:30:17] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:30:27] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5400 | reference=101.4101 | 기준가대비=+0.128%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:30:27] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:30:39] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-10-19 19:30:39] 🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY 06:30 / KST 19:30 | USA_FIXED_TREND_1M 통합 추세 계산
+[2026-10-19 19:30:39] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5400 | reference=101.4101 | 기준가대비=+0.128%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:30:39] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:30:49] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5400 | reference=101.4101 | 기준가대비=+0.128%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:30:49] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:30:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5400 | reference=101.4101 | 기준가대비=+0.128%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:30:59] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:31:10] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190630 direction=BULLISH close=101.4300 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:31:10] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.4300 | reference=101.4101 | 기준가대비=+0.020%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:31:10] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:31:20] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.4300 | reference=101.4101 | 기준가대비=+0.020%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:31:20] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:31:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.4300 | reference=101.4101 | 기준가대비=+0.020%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:31:30] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:31:41] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.4300 | reference=101.4101 | 기준가대비=+0.020%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:31:41] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:31:52] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.4300 | reference=101.4101 | 기준가대비=+0.020%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:31:52] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:32:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190631 direction=BULLISH close=101.5943 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:32:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5943 | reference=101.4101 | 기준가대비=+0.182%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:32:02] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:32:12] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5943 | reference=101.4101 | 기준가대비=+0.182%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:32:12] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:32:22] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5943 | reference=101.4101 | 기준가대비=+0.182%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:32:22] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:32:32] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5943 | reference=101.4101 | 기준가대비=+0.182%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:32:32] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:32:44] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5943 | reference=101.4101 | 기준가대비=+0.182%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:32:44] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:32:54] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.5943 | reference=101.4101 | 기준가대비=+0.182%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:32:54] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:33:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190632 direction=BULLISH close=101.7300 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:33:04] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:33:04] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:33:14] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:33:14] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:33:24] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:33:24] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:33:34] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:33:34] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:33:46] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:33:46] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:33:56] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7300 | reference=101.4101 | 기준가대비=+0.315%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:33:56] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:34:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190633 direction=BULLISH close=101.9300 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:34:06] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.9300 | reference=101.4101 | 기준가대비=+0.513%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:34:06] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:34:16] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.9300 | reference=101.4101 | 기준가대비=+0.513%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:34:16] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:34:27] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.9300 | reference=101.4101 | 기준가대비=+0.513%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:34:27] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:34:37] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.9300 | reference=101.4101 | 기준가대비=+0.513%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:34:37] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:34:48] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.9300 | reference=101.4101 | 기준가대비=+0.513%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:34:48] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:34:58] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.9300 | reference=101.4101 | 기준가대비=+0.513%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:34:58] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:35:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190634 direction=BULLISH close=101.7350 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:35:08] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7350 | reference=101.4101 | 기준가대비=+0.320%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:35:08] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:35:19] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7350 | reference=101.4101 | 기준가대비=+0.320%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:35:19] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:35:29] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7350 | reference=101.4101 | 기준가대비=+0.320%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:35:29] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:35:39] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7350 | reference=101.4101 | 기준가대비=+0.320%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:35:39] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:35:50] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-10-19 19:35:50] 🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY 06:35 / KST 19:35 | USA_FIXED_TREND_1M 통합 추세 계산
+[2026-10-19 19:35:50] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7350 | reference=101.4101 | 기준가대비=+0.320%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:35:50] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:36:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190635 direction=BULLISH close=101.7984 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:36:00] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7984 | reference=101.4101 | 기준가대비=+0.383%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:36:00] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:36:10] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7984 | reference=101.4101 | 기준가대비=+0.383%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:36:10] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:36:21] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7984 | reference=101.4101 | 기준가대비=+0.383%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:36:21] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:36:31] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7984 | reference=101.4101 | 기준가대비=+0.383%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:36:31] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:36:41] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7984 | reference=101.4101 | 기준가대비=+0.383%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:36:41] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:36:52] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.7984 | reference=101.4101 | 기준가대비=+0.383%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:36:52] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:37:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190636 direction=BULLISH close=101.6500 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:37:03] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6500 | reference=101.4101 | 기준가대비=+0.237%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:37:03] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:37:13] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6500 | reference=101.4101 | 기준가대비=+0.237%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:37:13] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:37:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6500 | reference=101.4101 | 기준가대비=+0.237%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:37:23] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:37:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6500 | reference=101.4101 | 기준가대비=+0.237%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:37:33] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:37:43] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6500 | reference=101.4101 | 기준가대비=+0.237%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:37:43] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:37:55] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6500 | reference=101.4101 | 기준가대비=+0.237%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:37:55] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:38:05] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190637 direction=BULLISH close=101.6384 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:38:05] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6384 | reference=101.4101 | 기준가대비=+0.225%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:38:05] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:38:15] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6384 | reference=101.4101 | 기준가대비=+0.225%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:38:15] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:38:25] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6384 | reference=101.4101 | 기준가대비=+0.225%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:38:25] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:38:35] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6384 | reference=101.4101 | 기준가대비=+0.225%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:38:35] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:38:45] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6384 | reference=101.4101 | 기준가대비=+0.225%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:38:45] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:38:57] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=101.6384 | reference=101.4101 | 기준가대비=+0.225%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:38:57] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:39:07] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190638 direction=BULLISH close=102.6979 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:39:07] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.6979 | reference=101.4101 | 기준가대비=+1.270%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:39:07] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:39:17] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.6979 | reference=101.4101 | 기준가대비=+1.270%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:39:17] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:39:28] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.6979 | reference=101.4101 | 기준가대비=+1.270%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:39:28] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:39:38] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.6979 | reference=101.4101 | 기준가대비=+1.270%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:39:38] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:39:48] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.6979 | reference=101.4101 | 기준가대비=+1.270%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:39:48] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:39:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.6979 | reference=101.4101 | 기준가대비=+1.270%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:39:59] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:40:10] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190639 direction=BULLISH close=102.5100 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:40:10] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.5100 | reference=101.4101 | 기준가대비=+1.085%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:40:10] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:40:20] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.5100 | reference=101.4101 | 기준가대비=+1.085%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:40:20] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:40:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.5100 | reference=101.4101 | 기준가대비=+1.085%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:40:30] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:40:40] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.5100 | reference=101.4101 | 기준가대비=+1.085%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:40:40] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:40:50] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.5100 | reference=101.4101 | 기준가대비=+1.085%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:40:50] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:41:02] ℹ️ [MODE] 유지: USA | SESSION=PREMARKET (MarketType=USA)
+[2026-10-19 19:41:02] 🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY 06:41 / KST 19:41 | USA_FIXED_TREND_1M 통합 추세 계산
+[2026-10-19 19:41:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190640 direction=BULLISH close=102.4984 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:41:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.4984 | reference=101.4101 | 기준가대비=+1.073%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:41:02] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:41:12] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.4984 | reference=101.4101 | 기준가대비=+1.073%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:41:12] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:41:22] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.4984 | reference=101.4101 | 기준가대비=+1.073%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:41:22] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:41:32] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.4984 | reference=101.4101 | 기준가대비=+1.073%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:41:32] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:41:42] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.4984 | reference=101.4101 | 기준가대비=+1.073%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:41:42] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:41:52] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.4984 | reference=101.4101 | 기준가대비=+1.073%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:41:52] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:42:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190641 direction=BULLISH close=102.3700 REFERENCE=101.4101 trigger=VERTEX_INITIAL_DIRECTION
+[2026-10-19 19:42:04] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.3700 | reference=101.4101 | 기준가대비=+0.947%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:42:04] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:42:14] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.3700 | reference=101.4101 | 기준가대비=+0.947%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:42:14] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 19:42:24] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | close=102.3700 | reference=101.4101 | 기준가대비=+0.947%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 19:42:24] 📌 [TRADING STATUS] USA | PREMARKET | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
