@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.05
+# Version: 10.19.06
+# 10.19.06: Require at least 75% Vertex confidence before changing USA fixed-trend direction
 # 10.19.05: Vertex structure rechecks only on weakening LH, HL breakdown, or failed HH breakout
 # 10.19.04: Ask Vertex on confirmed HH/LL structure events as well as the existing ±1.20% move
 # 10.19.03: After a live bearish trade alert, track SOXS reference and show SOXS-relative change
@@ -123,7 +124,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.05"
+VERSION = "10.19.06"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -714,6 +715,8 @@ LIVE_CONFIG = {
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
     # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
     "USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
+    # 10.19.06: accept a USA fixed-trend direction change only at this Vertex confidence or higher.
+    "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.75,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
@@ -17583,10 +17586,37 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
     managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
     old_direction = state_dir if state_valid else "NEUTRAL"
     directional_state_active = state_valid and old_direction in ("BULLISH", "BEARISH")
+    try:
+        confidence_value = float(confidence or 0.0)
+    except (TypeError, ValueError):
+        confidence_value = 0.0
+    # Confidence is normalized to 0.0–1.0 throughout the Vertex configuration.
+    if confidence_value != confidence_value or confidence_value in (float("inf"), -float("inf")):
+        confidence_value = 0.0
+    try:
+        state_change_min_confidence = max(
+            0.0,
+            min(1.0, float(LIVE_CONFIG.get("USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.75) or 0.75)),
+        )
+    except (TypeError, ValueError):
+        state_change_min_confidence = 0.75
+    low_confidence_change_blocked = False
     if managed:
         if directional_state_active and direction == "NEUTRAL":
             applied_direction = old_direction
             action = "NEUTRAL → existing direction kept"
+        elif (
+            direction in ("BULLISH", "BEARISH")
+            and direction != old_direction
+            and confidence_value < state_change_min_confidence
+        ):
+            # Do not let a weak Vertex result initialize or reverse the active direction.
+            applied_direction = old_direction
+            low_confidence_change_blocked = True
+            action = (
+                f"confidence {confidence_value:.1%} < {state_change_min_confidence:.0%} "
+                f"→ existing direction kept"
+            )
         else:
             applied_direction = direction
             if not directional_state_active and direction in ("BULLISH", "BEARISH"):
@@ -17597,13 +17627,25 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
                 action = "direction differs → reverse"
     elif directional_state_active:
         log_to_file(
-            f"🧠 [USA MANUAL /ai] result={direction} confidence={float(confidence or 0):.3f} "
+            f"🧠 [USA MANUAL /ai] result={direction} confidence={confidence_value:.1%} "
             f"| active loop preserved direction={old_direction} reference={old_ref:.4f}"
         )
         return old_direction
     else:
-        applied_direction = direction
-        action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
+        if (
+            direction in ("BULLISH", "BEARISH")
+            and direction != old_direction
+            and confidence_value < state_change_min_confidence
+        ):
+            applied_direction = "NEUTRAL"
+            low_confidence_change_blocked = True
+            action = (
+                f"confidence {confidence_value:.1%} < {state_change_min_confidence:.0%} "
+                "→ remain NEUTRAL"
+            )
+        else:
+            applied_direction = direction
+            action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
 
     old_reference_ticker = str(
         state.get("reference_ticker") or "SOXL"
@@ -17701,7 +17743,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "next_neutral_retry_ts": time.time() + 600.0 if applied_direction == "NEUTRAL" else 0.0,
         "next_neutral_retry_date": session_date if applied_direction == "NEUTRAL" else "",
         "last_trigger": (
-            "VERTEX_RECHECK_REVERSAL" if changed
+            "VERTEX_LOW_CONFIDENCE_HOLD" if low_confidence_change_blocked
+            else "VERTEX_RECHECK_REVERSAL" if changed
             else "VERTEX_RECHECK_CONTINUE" if managed and applied_direction in ("BULLISH", "BEARISH")
             else "VERTEX_NEUTRAL_WAIT" if applied_direction == "NEUTRAL"
             else "VERTEX_INITIAL_DIRECTION"
@@ -17718,7 +17761,8 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         msg = (
             f"🧭 [USA VERTEX LOOP] {reason}\n"
             f"• 이전 방향: {old_direction}\n"
-            f"• Vertex 결과: {direction} ({float(confidence or 0.0):.1%})\n"
+            f"• Vertex 결과: {direction} ({confidence_value:.1%})\n"
+            f"• 방향 전환 최소 신뢰도: {state_change_min_confidence:.0%}\n"
             f"• 처리: {action}\n"
             f"• 적용 방향: {applied_direction}\n"
             f"• 새 기준가({reference_ticker}): {reference_ticker}={new_ref:,.2f}\n"
