@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.02
+# Version: 10.20.03
+# 10.20.03: Let KOR QUANT surface switch candidates early; require Vertex approval before final direction/order path
 # 10.20.02: Observe KOR QUANT with Vertex after 09:10 and on spaced signal changes; Naver briefing is secondary context
 # 10.20.01: Reverse immediately at 85% confidence; confirm 75–84.9% opposite signals after 60 seconds
 # 10.19.06: Require at least 75% Vertex confidence before changing USA fixed-trend direction
@@ -126,7 +127,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.02"
+VERSION = "10.20.03"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -732,6 +733,12 @@ LIVE_CONFIG = {
     "KOR_VERTEX_OBSERVATION_MODE": True,
     "KOR_VERTEX_OBSERVATION_ENABLED": True,
     "KOR_VERTEX_OBSERVATION_SIGNAL_CHANGE_COOLDOWN_SEC": 600.0,
+    # 10.20.03: KOR reversals require Vertex approval; 85% is immediate, 75–84.9% needs a 60s second check.
+    "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.75,
+    "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.85,
+    "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
+    "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
+    "KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
     # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
@@ -14310,6 +14317,272 @@ def _claim_kor_vertex_observation_once(session_date):
         return True
 
 
+def _clear_kor_vertex_candidate_confirmation(reason=""):
+    """Cancel and clear the currently pending medium-confidence KOR candidate confirmation."""
+    timer = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER")
+    try:
+        if timer is not None:
+            timer.cancel()
+    except Exception:
+        pass
+    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER"] = None
+    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY"] = ""
+    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING"] = {}
+    if reason:
+        log_to_file(f"⏹️ [KOR VERTEX CANDIDATE] confirmation cleared | reason={reason}")
+
+
+def _arm_kor_vertex_candidate_confirmation_timer(pending, delay_seconds=None):
+    """Schedule the second Vertex opinion for a 75–84.9% KOR candidate."""
+    try:
+        if not isinstance(pending, dict):
+            return False
+        token = str(pending.get("token") or "").strip()
+        session_date = str(pending.get("session_date") or "").strip()
+        candidate_key = str(pending.get("candidate_key") or "").strip()
+        if not token or not session_date or not candidate_key:
+            return False
+        timer_key = f"{session_date}:{candidate_key}:{token}"
+        current_timer = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER")
+        current_key = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY") or "")
+        if current_timer is not None and current_key == timer_key:
+            try:
+                if current_timer.is_alive():
+                    return True
+            except Exception:
+                pass
+        try:
+            if current_timer is not None:
+                current_timer.cancel()
+        except Exception:
+            pass
+        if delay_seconds is None:
+            delay_seconds = float(
+                LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS", 60.0) or 60.0
+            )
+        delay_seconds = max(1.0, min(300.0, float(delay_seconds)))
+        timer = threading.Timer(
+            delay_seconds,
+            _run_kor_vertex_candidate_confirmation,
+            args=(
+                session_date,
+                str(pending.get("previous_direction") or ""),
+                str(pending.get("candidate_direction") or ""),
+                str(pending.get("trigger") or "QUANT_CANDIDATE"),
+                candidate_key,
+                token,
+            ),
+        )
+        timer.daemon = True
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER"] = timer
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY"] = timer_key
+        timer.start()
+        log_to_file(
+            f"⏳ [KOR VERTEX CANDIDATE] pending={pending.get('candidate_direction')} "
+            f"first_confidence={float(pending.get('first_confidence') or 0.0):.1%} "
+            f"| second Vertex check in {delay_seconds:.0f}s"
+        )
+        return True
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [KOR VERTEX CANDIDATE] confirmation timer failed: {type(e).__name__}: {e}"
+        )
+        return False
+
+
+def _run_kor_vertex_candidate_confirmation(
+    session_date, previous_direction, candidate_direction, trigger, candidate_key, token
+):
+    """Execute the timed second opinion, or defer briefly if another Vertex query is active."""
+    pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
+    if (
+        str(pending.get("token") or "") != str(token or "")
+        or str(pending.get("candidate_key") or "") != str(candidate_key or "")
+        or str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != str(candidate_key or "")
+    ):
+        return
+    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER"] = None
+    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY"] = ""
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    if (
+        now_kst.strftime("%Y-%m-%d") != str(session_date or "")
+        or not ("0910" <= now_kst.strftime("%H%M") < "1520")
+    ):
+        _clear_kor_vertex_candidate_confirmation("session window closed")
+        return
+    last_seen = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0)
+    if time.time() - last_seen > 120.0:
+        _clear_kor_vertex_candidate_confirmation("candidate no longer fresh")
+        return
+    if (
+        bool(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT", False))
+        or bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_IN_FLIGHT", False))
+    ):
+        _arm_kor_vertex_candidate_confirmation_timer(pending, delay_seconds=5.0)
+        return
+    _run_kor_vertex_candidate_review(
+        session_date=session_date,
+        previous_direction=previous_direction,
+        candidate_direction=candidate_direction,
+        trigger=trigger,
+        candidate_key=candidate_key,
+        candidate_bar_key=str(pending.get("candidate_bar_key") or ""),
+        confirmation=True,
+        token=token,
+    )
+
+
+def _run_kor_vertex_candidate_review(
+    session_date, previous_direction, candidate_direction, trigger, candidate_key,
+    candidate_bar_key="", confirmation=False, token=""
+):
+    """Run a KOR Vertex candidate check in isolation from the active trading direction."""
+    previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+    previous_observation_flag = bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_ONLY", False))
+    try:
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        if (
+            now_kst.strftime("%Y-%m-%d") != str(session_date or "")
+            or not ("0910" <= now_kst.strftime("%H%M") < "1520")
+        ):
+            if confirmation:
+                _clear_kor_vertex_candidate_confirmation("session date/window changed before second query")
+            log_to_file(
+                f"⏭️ [KOR VERTEX CANDIDATE] stale query dropped | "
+                f"session={session_date} current={now_kst.strftime('%Y-%m-%d %H:%M')}"
+            )
+            return
+        if str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != str(candidate_key or ""):
+            if confirmation:
+                _clear_kor_vertex_candidate_confirmation("newer candidate superseded pending candidate")
+            log_to_file(f"⏭️ [KOR VERTEX CANDIDATE] stale candidate dropped | key={candidate_key}")
+            return
+        if confirmation:
+            pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
+            if str(pending.get("token") or "") != str(token or ""):
+                return
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = True
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = True
+        ok = run_vertex_kor_ai_brain(
+            signal_direction=candidate_direction,
+            observation_only=True,
+            observation_quant_direction=candidate_direction,
+            observation_trigger=trigger,
+            candidate_validation=True,
+            candidate_direction=candidate_direction,
+            candidate_previous_direction=previous_direction,
+            candidate_trigger=trigger,
+            candidate_key=candidate_key,
+            candidate_bar_key=candidate_bar_key,
+            candidate_confirmation=confirmation,
+            candidate_token=token,
+        )
+        if not ok:
+            log_to_file(
+                f"⚠️ [KOR VERTEX CANDIDATE] review failed | candidate={candidate_direction} "
+                f"| confirmation={confirmation} | final direction unchanged"
+            )
+            if confirmation:
+                _clear_kor_vertex_candidate_confirmation("second Vertex query failed")
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [KOR VERTEX CANDIDATE] worker exception: {type(e).__name__}: {e}"
+        )
+        if confirmation:
+            _clear_kor_vertex_candidate_confirmation("second Vertex query exception")
+    finally:
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
+        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = previous_observation_flag
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = False
+
+
+def _schedule_kor_vertex_candidate_review(
+    previous_direction, candidate_direction, trigger, session_date=None, candidate_bar_key=""
+):
+    """Send every raw KOR reversal candidate to Vertex; the candidate cannot switch state without approval."""
+    if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_ENABLED", True)):
+        return False
+    if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_MODE", True)):
+        return False
+    try:
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        session_date = str(session_date or now_kst.strftime("%Y-%m-%d")).strip()
+        previous_direction = str(previous_direction or "").upper().strip()
+        candidate_direction = str(candidate_direction or "").upper().strip()
+        if (
+            now_kst.strftime("%Y-%m-%d") != session_date
+            or not ("0910" <= now_kst.strftime("%H%M") < "1520")
+            or previous_direction not in ("BULLISH", "BEARISH")
+            or candidate_direction not in ("BULLISH", "BEARISH")
+            or candidate_direction == previous_direction
+        ):
+            return False
+
+        candidate_key = f"{session_date}:{previous_direction}:{candidate_direction}"
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LATEST_KEY"] = candidate_key
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS"] = time.time()
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_SEEN_BAR_KEY"] = str(candidate_bar_key or "")
+        pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
+        if pending and str(pending.get("candidate_key") or "") != candidate_key:
+            _clear_kor_vertex_candidate_confirmation("candidate direction changed")
+        approval = LIVE_CONFIG.get("_KOR_VERTEX_AI_APPROVAL_PENDING") or {}
+        if approval and str(approval.get("candidate_key") or "") != candidate_key:
+            LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
+
+        if (
+            bool(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT", False))
+            or bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_IN_FLIGHT", False))
+        ):
+            return False
+        pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
+        if pending and str(pending.get("candidate_key") or "") == candidate_key:
+            return False
+
+        last_date = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_REQUEST_DATE") or "").strip()
+        last_key = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_REQUEST_KEY") or "").strip()
+        last_ts = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_REQUEST_TS", 0.0) or 0.0)
+        cooldown = max(
+            30.0,
+            min(
+                1800.0,
+                float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC", 600.0) or 600.0),
+            ),
+        )
+        if last_date == session_date and last_key == candidate_key and time.time() - last_ts < cooldown:
+            return False
+
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_DATE"] = session_date
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_KEY"] = candidate_key
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_TS"] = time.time()
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = True
+        log_to_file(
+            f"🟠 [KOR VERTEX CANDIDATE TRIGGER] {previous_direction}→{candidate_direction} "
+            f"| trigger={trigger} | bar={candidate_bar_key or 'NA'} "
+            f"| cooldown={cooldown:.0f}s | KST={now_kst.strftime('%H:%M:%S')}"
+        )
+        threading.Thread(
+            target=_run_kor_vertex_candidate_review,
+            kwargs={
+                "session_date": session_date,
+                "previous_direction": previous_direction,
+                "candidate_direction": candidate_direction,
+                "trigger": str(trigger or "QUANT_CANDIDATE"),
+                "candidate_key": candidate_key,
+                "candidate_bar_key": str(candidate_bar_key or ""),
+                "confirmation": False,
+                "token": "",
+            },
+            daemon=True,
+            name="KORVertexCandidateReview",
+        ).start()
+        return True
+    except Exception as e:
+        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = False
+        log_to_file(f"⚠️ [KOR VERTEX CANDIDATE] scheduler error: {type(e).__name__}: {e}")
+        return False
+
+
 def _run_kor_vertex_observation(session_date, quant_direction, trigger):
     """Execute a KOR Vertex query for observation only; never alter trading state."""
     previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
@@ -16647,7 +16920,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
 
 @_serialize_vertex_analysis
-def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="") -> bool:
+def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="") -> bool:
     """KOR Vertex analysis.
     Normal calls retain their existing behavior; observation_only calls only log/record
     comparisons and never modify the active KOR AI direction or trading decisions.
@@ -16802,6 +17075,19 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "technical_structure": kor_ai_context,
         }
 
+        if candidate_validation:
+            context["quant_switch_candidate"] = {
+                "previous_confirmed_direction": str(candidate_previous_direction or "").upper().strip(),
+                "candidate_direction": str(candidate_direction or "").upper().strip(),
+                "candidate_trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
+                "completed_bar_key": str(candidate_bar_key or ""),
+                "rule": (
+                    "This is a proposed intraday switch from the previous confirmed direction. "
+                    "Assess whether the candidate direction is supported by the latest completed-bar "
+                    "structure and KOSPI200 futures. Candidate approval requires bias to equal candidate_direction."
+                ),
+            }
+
         kor_observation_naver_briefing = ""
         if observation_only:
             try:
@@ -16825,14 +17111,30 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
 
         prompt = (
             (
-                "이 요청은 KOR 관찰 전용이다. Vertex 판단을 QUANT와 사후 비교하기 위한 기록만 남기며, "
-                "QUANT 방향/상태/주문을 변경하지 않는다. 네이버 AI 브리핑은 국내 뉴스의 보조 근거로만 쓰고 "
-                "KOSPI200 선물 및 기술 데이터가 우선이다. "
-                if observation_only else ""
+                (
+                    f"현재 요청은 국장 장중 전환 후보 검증이다. 이전 확정방향={candidate_previous_direction}, "
+                    f"전환 후보={candidate_direction}, 후보원인={candidate_trigger}. "
+                    "후보 방향을 승인하려면 bias가 반드시 후보 방향과 같아야 한다. "
+                    "KOSPI200 선물과 완료봉 기술 구조가 후보와 충돌하거나 근거가 약하면 이전 방향 또는 NEUTRAL을 선택하라. "
+                    "네이버 AI 브리핑은 국내 뉴스의 보조 근거일 뿐 가격/구조 데이터보다 우선하지 않는다. "
+                    "이 결과는 자동매매 쪽에서 별도 승인 처리되므로 QUANT/주문 상태를 직접 변경하지 않는다. "
+                    if candidate_validation else
+                    (
+                        "이 요청은 KOR 관찰 전용이다. Vertex 판단을 QUANT와 사후 비교하기 위한 기록만 남기며, "
+                        "QUANT 방향/상태/주문을 변경하지 않는다. 네이버 AI 브리핑은 국내 뉴스의 보조 근거로만 쓰고 "
+                        "KOSPI200 선물 및 기술 데이터가 우선이다. "
+                        if observation_only else ""
+                    )
+                )
             )
-            + "너는 한국 주식시장 장전 단기 방향 분석 모델이다. "
-            "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
-            "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
+            + "너는 한국 주식시장 단기 방향 분석 모델이다. "
+            + (
+                f"제공된 최신 데이터로 현재 장중 후보방향 {candidate_direction}이 유효한지 판단하라. "
+                "장중 반전 후보와 관련한 단기 방향만 평가하고, 후보 방향 지지가 약하면 후보와 다른 bias 또는 NEUTRAL을 반환하라. "
+                if candidate_validation else
+                "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
+            )
+            + "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
             "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
             "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
@@ -17125,6 +17427,190 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             for mins in (5, 15, 30, 60)
             if k200_window.get(f"change_{mins}m_pct") is not None
         )
+
+        if candidate_validation:
+            _candidate = str(candidate_direction or "").upper().strip()
+            _previous = str(candidate_previous_direction or "").upper().strip()
+            _candidate_key = str(candidate_key or "").strip()
+            _candidate_date_parts = _candidate_key.split(":", 1)
+            _candidate_date = (
+                _candidate_date_parts[0]
+                if len(_candidate_date_parts) > 1
+                else datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+            )
+            _confirmation = bool(candidate_confirmation)
+            _minimum_confidence = max(
+                0.0,
+                min(1.0, float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE", 0.75) or 0.75)),
+            )
+            _immediate_confidence = max(
+                _minimum_confidence,
+                min(1.0, float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE", 0.85) or 0.85)),
+            )
+            _now_ts = time.time()
+            _latest_key = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "").strip()
+            _last_seen_ts = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0)
+            _candidate_fresh = (
+                _latest_key == _candidate_key
+                and _now_ts - _last_seen_ts <= 120.0
+            )
+            _status = "REJECTED"
+            _action_text = ""
+            _first_confidence = confidence_value
+            _pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
+            _token_matches = (
+                _confirmation
+                and str(_pending.get("token") or "") == str(candidate_token or "")
+                and str(_pending.get("candidate_key") or "") == _candidate_key
+            )
+            if not _candidate_fresh:
+                _status = "STALE_CANDIDATE"
+                _action_text = "candidate is no longer fresh/current; keep existing direction"
+                if _confirmation:
+                    _clear_kor_vertex_candidate_confirmation("candidate stale during second check")
+            elif _confirmation and not _token_matches:
+                _status = "STALE_CONFIRMATION"
+                _action_text = "confirmation token no longer matches; ignore result"
+            elif _confirmation:
+                _first_confidence = float(_pending.get("first_confidence") or 0.0)
+                if (
+                    bias == _candidate
+                    and confidence_value >= _minimum_confidence
+                    and _previous in ("BULLISH", "BEARISH")
+                    and _candidate in ("BULLISH", "BEARISH")
+                    and _candidate != _previous
+                ):
+                    LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {
+                        "session_date": _candidate_date,
+                        "previous_direction": _previous,
+                        "candidate_direction": _candidate,
+                        "candidate_key": _candidate_key,
+                        "approved_at": _now_ts,
+                        "confidence": confidence_value,
+                        "first_confidence": _first_confidence,
+                        "second_confidence": confidence_value,
+                        "trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
+                        "candidate_bar_key": str(candidate_bar_key or ""),
+                        "approval_type": "SECOND_CHECK",
+                    }
+                    _status = "APPROVED_CONFIRMED"
+                    _action_text = (
+                        f"second Vertex confirms {_candidate} at {confidence_value:.1%} "
+                        f"(minimum {_minimum_confidence:.0%})"
+                    )
+                else:
+                    _status = "REJECTED_SECOND_CHECK"
+                    _action_text = (
+                        f"second Vertex={bias} {confidence_value:.1%}; "
+                        f"candidate={_candidate}; keep {_previous}"
+                    )
+                _clear_kor_vertex_candidate_confirmation(_action_text)
+            elif (
+                bias == _candidate
+                and _candidate in ("BULLISH", "BEARISH")
+                and _previous in ("BULLISH", "BEARISH")
+                and _candidate != _previous
+                and confidence_value >= _immediate_confidence
+            ):
+                LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {
+                    "session_date": _candidate_date,
+                    "previous_direction": _previous,
+                    "candidate_direction": _candidate,
+                    "candidate_key": _candidate_key,
+                    "approved_at": _now_ts,
+                    "confidence": confidence_value,
+                    "first_confidence": confidence_value,
+                    "second_confidence": 0.0,
+                    "trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
+                    "candidate_bar_key": str(candidate_bar_key or ""),
+                    "approval_type": "IMMEDIATE",
+                }
+                _clear_kor_vertex_candidate_confirmation("immediate candidate approval")
+                _status = "APPROVED_IMMEDIATE"
+                _action_text = (
+                    f"Vertex matches candidate {_candidate} at {confidence_value:.1%} "
+                    f"(immediate threshold {_immediate_confidence:.0%})"
+                )
+            elif (
+                bias == _candidate
+                and _candidate in ("BULLISH", "BEARISH")
+                and _previous in ("BULLISH", "BEARISH")
+                and _candidate != _previous
+                and confidence_value >= _minimum_confidence
+            ):
+                _token = f"{_candidate_date}:{_candidate_key}:{_now_ts:.6f}"
+                _new_pending = {
+                    "session_date": _candidate_date,
+                    "previous_direction": _previous,
+                    "candidate_direction": _candidate,
+                    "candidate_key": _candidate_key,
+                    "first_confidence": confidence_value,
+                    "trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
+                    "candidate_bar_key": str(candidate_bar_key or ""),
+                    "started_ts": _now_ts,
+                    "token": _token,
+                }
+                LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING"] = _new_pending
+                _arm_kor_vertex_candidate_confirmation_timer(_new_pending)
+                _status = "PENDING_SECOND_CHECK"
+                _action_text = (
+                    f"Vertex candidate match {confidence_value:.1%} in "
+                    f"{_minimum_confidence:.0%}–{_immediate_confidence:.0%}; "
+                    "hold current direction and recheck in ~60s"
+                )
+            else:
+                if _confirmation:
+                    _clear_kor_vertex_candidate_confirmation("candidate result did not qualify")
+                _status = "REJECTED"
+                _action_text = (
+                    f"Vertex={bias} {confidence_value:.1%} does not approve candidate "
+                    f"{_candidate}; keep {_previous}"
+                )
+
+            _candidate_message = (
+                f"🧠 [KOR VERTEX CANDIDATE RESULT] status={_status} "
+                f"| previous={_previous} candidate={_candidate} "
+                f"| Vertex={bias} confidence={confidence_value:.1%} "
+                f"| first_confidence={_first_confidence:.1%} "
+                f"| confirm={_confirmation} | key={_candidate_key} "
+                f"| action={_action_text} | NaverBriefing={'YES' if bool(kor_observation_naver_briefing) else 'NO'}"
+            )
+            log_to_file(_candidate_message + f" | reason={reason}")
+            try:
+                append_backtest_event(
+                    "KOR_AI_CANDIDATE_REVIEW",
+                    market="KOR",
+                    session="REGULAR",
+                    trigger=str(candidate_trigger or "QUANT_CANDIDATE"),
+                    previous_direction=_previous,
+                    candidate_direction=_candidate,
+                    vertex_direction=bias,
+                    confidence=confidence_value,
+                    first_confidence=_first_confidence,
+                    confirmation_query=_confirmation,
+                    status=_status,
+                    candidate_key=_candidate_key,
+                    candidate_bar_key=str(candidate_bar_key or ""),
+                    target_ticker=target_ticker,
+                    target_current_price=target_current,
+                    target_price=target_price,
+                    horizon=horizon,
+                    reason=reason,
+                    naver_briefing_included=bool(kor_observation_naver_briefing),
+                    naver_briefing_excerpt=str(kor_observation_naver_briefing or "")[:900],
+                    auto_trade=False,
+                    approval_only=True,
+                )
+            except Exception as _candidate_audit_error:
+                log_to_file(
+                    f"⚠️ [KOR VERTEX CANDIDATE] JSONL write failed: "
+                    f"{type(_candidate_audit_error).__name__}: {_candidate_audit_error}"
+                )
+            try:
+                client.close()
+            except Exception:
+                pass
+            return True
 
         if observation_only:
             # Separate audit-only fields: do not write VERTEX_KOR_SIGNAL_DIRECTION,
@@ -21642,6 +22128,37 @@ def data_thread():
                         "direction": "", "count": 0, "last_bar_key": ""
                     })
 
+            # 10.20.03: Capture the first-stage KOR opposite-direction candidate before legacy gates.
+            # A candidate may be detected earlier than the final Major Swing BREAK; Vertex decides whether
+            # this candidate is allowed to become the active direction. No order or final state changes here.
+            _kor_stage1_candidate_direction = ""
+            _kor_stage1_candidate_key = ""
+            _kor_stage1_candidate_source = ""
+            if (
+                mode == "KOR"
+                and prev_signal in ("BULLISH", "BEARISH")
+                and new_signal in ("BULLISH", "BEARISH")
+                and new_signal != prev_signal
+            ):
+                _kor_stage1_candidate_direction = str(new_signal).upper().strip()
+                _kor_stage1_candidate_key = (
+                    f"{datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d')}:"
+                    f"{prev_signal}:{_kor_stage1_candidate_direction}"
+                )
+                _kor_stage1_candidate_source = str(
+                    quant_result.get("SIGNAL_ENGINE")
+                    or quant_result.get("MAJOR_SWING_3M_TRIGGER")
+                    or quant_result.get("ENGINE")
+                    or "QUANT_CANDIDATE"
+                ).upper().strip()
+                _schedule_kor_vertex_candidate_review(
+                    previous_direction=prev_signal,
+                    candidate_direction=_kor_stage1_candidate_direction,
+                    trigger=_kor_stage1_candidate_source,
+                    session_date=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"),
+                    candidate_bar_key=str(_green_track_bar_key or ""),
+                )
+
             # 10.05.04 KOR SWITCH HARD GATE
             # 10.14.20: 새로운 BREAK가 없어도 핵심 MAJOR_SWING_3M 엔진이 이미 반대 방향을
             # 산출하고 Trigger=*_CONTINUE라면, 이전 루프/재시작에서 내부 구조 방향은 바뀌었으나
@@ -21932,6 +22449,105 @@ def data_thread():
             quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_PRICE"] = _close_prefilter_anchor_price
             quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_DIRECTION"] = _close_anchor_direction
 
+            # 10.20.03: KOR reversal decisions are two-stage. Every opposite QUANT candidate is
+            # held at the previous direction until the matching Vertex candidate gets approval.
+            _kor_ai_approval_used = False
+            if mode == "KOR" and prev_signal in ("BULLISH", "BEARISH"):
+                _kor_approval = LIVE_CONFIG.get("_KOR_VERTEX_AI_APPROVAL_PENDING") or {}
+                _kor_approval_direction = str(_kor_approval.get("candidate_direction") or "").upper().strip()
+                _kor_approval_previous = str(_kor_approval.get("previous_direction") or "").upper().strip()
+                _kor_approval_session = str(_kor_approval.get("session_date") or "").strip()
+                _kor_approval_key = str(_kor_approval.get("candidate_key") or "").strip()
+                _kor_approval_age = time.time() - float(_kor_approval.get("approved_at", 0.0) or 0.0)
+                _kor_approval_max_age = max(
+                    30.0,
+                    min(
+                        600.0,
+                        float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS", 180.0) or 180.0),
+                    ),
+                )
+                _kor_candidate_fresh = (
+                    _kor_approval_key
+                    and _kor_approval_key == str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "")
+                    and time.time() - float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0) <= 180.0
+                )
+                _kor_approval_valid = bool(
+                    _kor_approval_session == datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+                    and _kor_approval_previous == prev_signal
+                    and _kor_approval_direction in ("BULLISH", "BEARISH")
+                    and _kor_approval_direction != prev_signal
+                    and _kor_approval_age <= _kor_approval_max_age
+                    and _kor_candidate_fresh
+                    and _close_prefilter_price is not None
+                )
+                if _kor_approval and not _kor_approval_valid:
+                    log_to_file(
+                        f"⏭️ [KOR VERTEX APPROVAL] invalid/stale approval dropped "
+                        f"| direction={_kor_approval_direction} previous={_kor_approval_previous} "
+                        f"| age={_kor_approval_age:.1f}s candidate_fresh={bool(_kor_candidate_fresh)} "
+                        f"| price_available={_close_prefilter_price is not None}"
+                    )
+                    LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
+                if _kor_approval_valid:
+                    new_signal = _kor_approval_direction
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["KOR_VERTEX_APPROVED_SWITCH"] = True
+                    quant_result["KOR_VERTEX_APPROVAL_CONFIDENCE"] = float(_kor_approval.get("confidence") or 0.0)
+                    quant_result["KOR_VERTEX_APPROVAL_TYPE"] = str(_kor_approval.get("approval_type") or "")
+                    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                    quant_result["SIGNAL_ENGINE"] = "KOR_VERTEX_APPROVED_CANDIDATE"
+                    reason = (
+                        f"{reason} | ✅ [KOR VERTEX APPROVED] "
+                        f"{prev_signal}→{new_signal} "
+                        f"| confidence={float(_kor_approval.get('confidence') or 0.0):.1%} "
+                        f"| approval={_kor_approval.get('approval_type') or 'UNKNOWN'}"
+                    )
+                    quant_result["REASON"] = reason
+                    _close_anchor_states["KOR"] = {
+                        "price": _close_prefilter_price,
+                        "bar_key": _close_prefilter_bar_key,
+                        "direction": new_signal,
+                        "session_date": _close_prefilter_session_date,
+                    }
+                    LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = _close_anchor_states
+                    quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_PRICE"] = _close_prefilter_price
+                    quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_DIRECTION"] = new_signal
+                    LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
+                    _kor_ai_approval_used = True
+                    log_to_file(
+                        f"✅ [KOR VERTEX APPROVAL APPLY] {prev_signal}→{new_signal} "
+                        f"| confidence={float(_kor_approval.get('confidence') or 0.0):.1%} "
+                        f"| approval={_kor_approval.get('approval_type') or 'UNKNOWN'} "
+                        f"| completed_bar={_close_prefilter_bar_key or 'NA'}"
+                    )
+                elif (
+                    _kor_stage1_candidate_direction in ("BULLISH", "BEARISH")
+                    and _kor_stage1_candidate_direction != prev_signal
+                ):
+                    if new_signal != prev_signal:
+                        new_signal = prev_signal
+                        quant_result["TREND_DIRECTION"] = prev_signal
+                    quant_result["KOR_VERTEX_VALIDATION_PENDING"] = True
+                    quant_result["KOR_VERTEX_CANDIDATE_DIRECTION"] = _kor_stage1_candidate_direction
+                    _kor_hold_log_key = (
+                        f"{_kor_stage1_candidate_key}:{_close_prefilter_bar_key or 'NA'}"
+                    )
+                    if LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_HOLD_LAST_LOG_KEY") != _kor_hold_log_key:
+                        _kor_hold_message = (
+                            f"⏳ [KOR VERTEX VALIDATION HOLD] {prev_signal} 유지 "
+                            f"| QUANT 후보={_kor_stage1_candidate_direction} "
+                            f"| AI 승인 전 최종 방향/주문 전환 금지 "
+                            f"| source={_kor_stage1_candidate_source or 'QUANT_CANDIDATE'} "
+                            f"| bar={_close_prefilter_bar_key or 'NA'}"
+                        )
+                        log_to_file(_kor_hold_message)
+                        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_HOLD_LAST_LOG_KEY"] = _kor_hold_log_key
+                    reason = (
+                        f"{reason} | ⏳ [KOR VERTEX VALIDATION HOLD] "
+                        f"candidate={_kor_stage1_candidate_direction}, current={prev_signal}"
+                    )
+                    quant_result["REASON"] = reason
+
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
@@ -22126,7 +22742,12 @@ def data_thread():
             )
             # 10.20.02: On confirmed KOR Quant direction changes, request a separate
             # observe-only Vertex check. It records agreement/mismatch but never gates signals or orders.
-            if mode == "KOR" and real_flip and not is_kor_open_warmup_active():
+            if (
+                mode == "KOR"
+                and real_flip
+                and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))
+                and not is_kor_open_warmup_active()
+            ):
                 _schedule_kor_vertex_observation(
                     quant_direction=new_signal,
                     trigger="QUANT_DIRECTION_CHANGE",
