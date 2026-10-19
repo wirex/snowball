@@ -1,0 +1,273 @@
+[2026-10-20 03:28:59] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.3200 | reference(SOXL)=98.8700 | 기준가대비=-0.556%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:28:59] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:29:10] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191428 direction=BEARISH close=98.1400 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:29:10] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1400 | reference(SOXL)=98.8700 | 기준가대비=-0.738%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:29:10] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:29:20] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1400 | reference(SOXL)=98.8700 | 기준가대비=-0.738%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:29:20] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:29:32] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1400 | reference(SOXL)=98.8700 | 기준가대비=-0.738%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:29:32] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:29:42] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1400 | reference(SOXL)=98.8700 | 기준가대비=-0.738%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:29:42] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:29:52] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-10-20 03:29:52] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1400 | reference(SOXL)=98.8700 | 기준가대비=-0.738%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:29:52] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:30:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191429 direction=BEARISH close=98.5806 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:30:03] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5806 | reference(SOXL)=98.8700 | 기준가대비=-0.293%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:30:03] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:30:13] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5806 | reference(SOXL)=98.8700 | 기준가대비=-0.293%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:30:13] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:30:23] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5806 | reference(SOXL)=98.8700 | 기준가대비=-0.293%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:30:23] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:30:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5806 | reference(SOXL)=98.8700 | 기준가대비=-0.293%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:30:35] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:30:45] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5806 | reference(SOXL)=98.8700 | 기준가대비=-0.293%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:30:45] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:30:56] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5806 | reference(SOXL)=98.8700 | 기준가대비=-0.293%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:30:56] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191430 direction=BEARISH close=98.4400 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:31:06] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4400 | reference(SOXL)=98.8700 | 기준가대비=-0.435%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:31:06] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:16] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4400 | reference(SOXL)=98.8700 | 기준가대비=-0.435%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:31:16] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:26] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4400 | reference(SOXL)=98.8700 | 기준가대비=-0.435%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:31:26] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:38] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4400 | reference(SOXL)=98.8700 | 기준가대비=-0.435%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:31:38] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:48] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4400 | reference(SOXL)=98.8700 | 기준가대비=-0.435%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:31:48] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:59] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4400 | reference(SOXL)=98.8700 | 기준가대비=-0.435%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:31:59] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:31:59] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=BEARISH
+[2026-10-20 03:32:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191431 direction=BEARISH close=98.5050 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:32:09] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5050 | reference(SOXL)=98.8700 | 기준가대비=-0.369%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:32:09] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:32:19] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5050 | reference(SOXL)=98.8700 | 기준가대비=-0.369%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:32:19] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:32:30] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5050 | reference(SOXL)=98.8700 | 기준가대비=-0.369%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:32:30] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:32:42] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5050 | reference(SOXL)=98.8700 | 기준가대비=-0.369%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:32:42] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:32:52] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5050 | reference(SOXL)=98.8700 | 기준가대비=-0.369%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:32:52] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:33:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191432 direction=BEARISH close=98.5900 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:33:02] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5900 | reference(SOXL)=98.8700 | 기준가대비=-0.283%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:33:02] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:33:12] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5900 | reference(SOXL)=98.8700 | 기준가대비=-0.283%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:33:12] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:33:23] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5900 | reference(SOXL)=98.8700 | 기준가대비=-0.283%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:33:23] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:33:33] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5900 | reference(SOXL)=98.8700 | 기준가대비=-0.283%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:33:33] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:33:45] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5900 | reference(SOXL)=98.8700 | 기준가대비=-0.283%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:33:45] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:33:55] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5900 | reference(SOXL)=98.8700 | 기준가대비=-0.283%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:33:55] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:34:05] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191433 direction=BEARISH close=98.4050 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:34:05] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4050 | reference(SOXL)=98.8700 | 기준가대비=-0.470%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:34:05] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:34:16] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4050 | reference(SOXL)=98.8700 | 기준가대비=-0.470%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:34:16] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:34:26] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4050 | reference(SOXL)=98.8700 | 기준가대비=-0.470%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:34:26] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:34:36] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4050 | reference(SOXL)=98.8700 | 기준가대비=-0.470%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:34:36] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:34:48] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4050 | reference(SOXL)=98.8700 | 기준가대비=-0.470%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:34:48] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:34:58] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-10-20 03:34:58] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.4050 | reference(SOXL)=98.8700 | 기준가대비=-0.470%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:34:58] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:35:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191434 direction=BEARISH close=98.0422 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:35:08] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.0422 | reference(SOXL)=98.8700 | 기준가대비=-0.837%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:35:08] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:35:19] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.0422 | reference(SOXL)=98.8700 | 기준가대비=-0.837%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:35:19] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:35:29] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.0422 | reference(SOXL)=98.8700 | 기준가대비=-0.837%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:35:29] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:35:39] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.0422 | reference(SOXL)=98.8700 | 기준가대비=-0.837%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:35:39] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:35:51] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.0422 | reference(SOXL)=98.8700 | 기준가대비=-0.837%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:35:51] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:36:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191435 direction=BEARISH close=98.1900 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:36:01] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1900 | reference(SOXL)=98.8700 | 기준가대비=-0.688%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:36:01] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:36:12] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1900 | reference(SOXL)=98.8700 | 기준가대비=-0.688%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:36:12] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:36:22] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1900 | reference(SOXL)=98.8700 | 기준가대비=-0.688%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:36:22] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:36:32] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1900 | reference(SOXL)=98.8700 | 기준가대비=-0.688%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:36:32] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:36:42] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1900 | reference(SOXL)=98.8700 | 기준가대비=-0.688%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:36:42] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:36:57] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.1900 | reference(SOXL)=98.8700 | 기준가대비=-0.688%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:36:57] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:37:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191436 direction=BEARISH close=98.6234 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:37:08] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6234 | reference(SOXL)=98.8700 | 기준가대비=-0.249%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:37:08] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:37:08] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=BEARISH
+[2026-10-20 03:37:18] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6234 | reference(SOXL)=98.8700 | 기준가대비=-0.249%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:37:18] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:37:28] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6234 | reference(SOXL)=98.8700 | 기준가대비=-0.249%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:37:28] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:37:38] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6234 | reference(SOXL)=98.8700 | 기준가대비=-0.249%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:37:38] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:37:49] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6234 | reference(SOXL)=98.8700 | 기준가대비=-0.249%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:37:49] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:38:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191437 direction=BEARISH close=98.7368 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:38:01] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.7368 | reference(SOXL)=98.8700 | 기준가대비=-0.135%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:38:01] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:38:11] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.7368 | reference(SOXL)=98.8700 | 기준가대비=-0.135%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:38:11] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:38:21] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.7368 | reference(SOXL)=98.8700 | 기준가대비=-0.135%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:38:21] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:38:31] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.7368 | reference(SOXL)=98.8700 | 기준가대비=-0.135%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:38:31] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:38:42] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.7368 | reference(SOXL)=98.8700 | 기준가대비=-0.135%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:38:42] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:38:52] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.7368 | reference(SOXL)=98.8700 | 기준가대비=-0.135%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:38:52] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:39:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191438 direction=BEARISH close=98.6407 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:39:04] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6407 | reference(SOXL)=98.8700 | 기준가대비=-0.232%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:39:04] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:39:15] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6407 | reference(SOXL)=98.8700 | 기준가대비=-0.232%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:39:15] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:39:25] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6407 | reference(SOXL)=98.8700 | 기준가대비=-0.232%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:39:25] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:39:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6407 | reference(SOXL)=98.8700 | 기준가대비=-0.232%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:39:35] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:39:45] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6407 | reference(SOXL)=98.8700 | 기준가대비=-0.232%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:39:45] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:39:56] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.6407 | reference(SOXL)=98.8700 | 기준가대비=-0.232%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:39:56] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:40:14] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-10-20 03:40:14] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191439 direction=BEARISH close=98.9658 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:40:14] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.9658 | reference(SOXL)=98.8700 | 기준가대비=+0.097%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:40:14] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:40:25] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.9658 | reference(SOXL)=98.8700 | 기준가대비=+0.097%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:40:25] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:40:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.9658 | reference(SOXL)=98.8700 | 기준가대비=+0.097%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:40:35] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:40:45] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.9658 | reference(SOXL)=98.8700 | 기준가대비=+0.097%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:40:45] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:40:55] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.9658 | reference(SOXL)=98.8700 | 기준가대비=+0.097%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:40:55] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:41:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191440 direction=BEARISH close=99.0559 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:41:06] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.0559 | reference(SOXL)=98.8700 | 기준가대비=+0.188%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:41:06] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:41:18] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.0559 | reference(SOXL)=98.8700 | 기준가대비=+0.188%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:41:18] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:41:28] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.0559 | reference(SOXL)=98.8700 | 기준가대비=+0.188%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:41:28] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:41:39] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.0559 | reference(SOXL)=98.8700 | 기준가대비=+0.188%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:41:39] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:41:49] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.0559 | reference(SOXL)=98.8700 | 기준가대비=+0.188%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:41:49] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:41:59] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.0559 | reference(SOXL)=98.8700 | 기준가대비=+0.188%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:41:59] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:42:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191441 direction=BEARISH close=99.1800 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:42:09] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.1800 | reference(SOXL)=98.8700 | 기준가대비=+0.314%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:42:09] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:42:09] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=BEARISH
+[2026-10-20 03:42:22] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.1800 | reference(SOXL)=98.8700 | 기준가대비=+0.314%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:42:22] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:42:32] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.1800 | reference(SOXL)=98.8700 | 기준가대비=+0.314%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:42:32] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:42:42] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.1800 | reference(SOXL)=98.8700 | 기준가대비=+0.314%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:42:42] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:42:52] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.1800 | reference(SOXL)=98.8700 | 기준가대비=+0.314%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:42:52] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:43:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191442 direction=BEARISH close=99.2401 REFERENCE=98.8700 trigger=VERTEX_RECHECK_CONTINUE
+[2026-10-20 03:43:03] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.2401 | reference(SOXL)=98.8700 | 기준가대비=+0.374%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:43:03] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:43:13] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.2401 | reference(SOXL)=98.8700 | 기준가대비=+0.374%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:43:13] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:43:25] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.2401 | reference(SOXL)=98.8700 | 기준가대비=+0.374%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:43:25] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:43:35] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.2401 | reference(SOXL)=98.8700 | 기준가대비=+0.374%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:43:35] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 03:43:46] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=99.2401 | reference(SOXL)=98.8700 | 기준가대비=+0.374%(상승) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 03:43:46] 📌 [TRADING STATUS] USA | REGULAR | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
