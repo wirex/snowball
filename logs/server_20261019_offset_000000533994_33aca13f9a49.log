@@ -1,0 +1,221 @@
+[2026-10-19 14:11:42] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:11:52] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:12:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190111 direction=NEUTRAL close=101.4400 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:12:02] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:12:02] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:12:12] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:12:22] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:12:32] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:12:32] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:12:44] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:12:54] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:13:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190112 direction=NEUTRAL close=101.4100 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:13:04] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:13:04] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:13:14] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:13:25] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:13:35] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:13:35] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:13:46] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:13:56] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.4100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:14:07] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190113 direction=NEUTRAL close=101.3100 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:14:07] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:14:07] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:14:17] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:14:27] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:14:37] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:14:37] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:14:49] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:14:59] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:15:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190114 direction=NEUTRAL close=101.1500 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:15:09] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1500 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:15:09] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:15:19] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1500 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:15:29] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-19 14:15:29] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1500 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:15:39] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1500 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:15:39] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:15:51] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1500 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:16:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190115 direction=NEUTRAL close=101.1200 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:16:01] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:16:11] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:16:11] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:16:21] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:16:31] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:16:42] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:16:42] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:16:53] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.1200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:17:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190116 direction=NEUTRAL close=100.8200 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:17:03] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:17:13] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:17:13] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:17:24] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:17:34] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:17:44] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:17:44] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:17:56] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:18:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190117 direction=NEUTRAL close=100.6800 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:18:06] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.6800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:18:16] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.6800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:18:16] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:18:26] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.6800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:18:36] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.6800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:18:46] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.6800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:18:46] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:18:58] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.6800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:19:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190118 direction=NEUTRAL close=100.8400 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:19:08] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:19:18] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:19:18] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:19:29] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:19:39] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:19:49] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.8400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:19:49] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:20:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190119 direction=NEUTRAL close=100.9400 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:20:01] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:20:11] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:20:21] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:20:21] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:20:31] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-19 14:20:31] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:20:41] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:20:51] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9400 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:20:51] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:21:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190120 direction=NEUTRAL close=100.7700 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:21:03] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7700 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:21:13] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7700 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:21:24] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7700 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:21:24] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:21:34] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7700 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:21:44] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7700 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:21:54] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7700 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:21:54] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:22:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190121 direction=NEUTRAL close=100.9000 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:22:06] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9000 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:22:16] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9000 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:22:26] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9000 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:22:26] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:22:36] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9000 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:22:46] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9000 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:22:56] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9000 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:22:56] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:23:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190122 direction=NEUTRAL close=101.3100 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:23:08] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:23:18] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:23:28] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:23:28] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:23:38] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:23:48] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:23:58] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=101.3100 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:23:58] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:24:10] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190123 direction=NEUTRAL close=100.9800 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:24:10] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:24:20] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:24:30] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:24:30] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:24:40] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:24:50] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.9800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:25:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190124 direction=NEUTRAL close=100.7200 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:25:01] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:25:01] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:25:12] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:25:22] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:25:32] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-19 14:25:32] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:25:32] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:25:43] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:25:53] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7200 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:26:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610190125 direction=NEUTRAL close=100.7800 REFERENCE=99.9400 trigger=VERTEX_NEUTRAL_WAIT
+[2026-10-19 14:26:03] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:26:03] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-19 14:26:14] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:26:25] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:26:35] 🔍 [QUANT] BEARISH → NEUTRAL | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+🧭 [USA_FIXED_TREND_1M] Vertex=NEUTRAL | direction=NEUTRAL | close=100.7800 | reference=99.9400 | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 14:26:35] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
