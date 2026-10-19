@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.01
+# Version: 10.19.02
+# 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
 # KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
@@ -119,7 +120,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.01"
+VERSION = "10.19.02"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -20885,12 +20886,21 @@ def data_thread():
             startup_status_sent_this_cycle = False
 
             # 시스템 로그: 매 루프 파일 기록
+            if (
+                mode == "USA"
+                and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M"
+            ):
+                _quant_entry_filter_text = "entry_filter=DISABLED"
+            else:
+                _quant_entry_filter_text = (
+                    f"entry_filter={quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/"
+                    f"{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
+                    f"{'ALLOW' if entry_filter_allowed else 'WAIT'}"
+                )
             log_to_file(
                 f"🔍 [QUANT] {prev_signal} → {new_signal} | "
                 f"bars={len(df_lev)} | mode={mode} | "
-                f"entry_filter={quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/"
-                f"{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
-                f"{'ALLOW' if entry_filter_allowed else 'WAIT'}\n{reason}"
+                f"{_quant_entry_filter_text}\n{reason}"
             )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
