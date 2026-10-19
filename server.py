@@ -737,7 +737,7 @@ LIVE_CONFIG = {
     "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.75,
     "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.85,
     "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
-    "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 600.0,
+    "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
     "KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
@@ -17432,9 +17432,12 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             _candidate = str(candidate_direction or "").upper().strip()
             _previous = str(candidate_previous_direction or "").upper().strip()
             _candidate_key = str(candidate_key or "").strip()
-            _candidate_date = str(session_date if "session_date" in locals() else "").strip()
-            if not _candidate_date:
-                _candidate_date = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+            _candidate_date_parts = _candidate_key.split(":", 1)
+            _candidate_date = (
+                _candidate_date_parts[0]
+                if len(_candidate_date_parts) > 1
+                else datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+            )
             _confirmation = bool(candidate_confirmation)
             _minimum_confidence = max(
                 0.0,
