@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.03
+# Version: 10.19.04
+# 10.19.04: Ask Vertex on confirmed HH/LL structure events as well as the existing ±1.20% move
 # 10.19.03: After a live bearish trade alert, track SOXS reference and show SOXS-relative change
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
@@ -121,7 +122,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.03"
+VERSION = "10.19.04"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -9130,6 +9131,11 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
                 or reference_price is None
                 or abs(float(reference_price) - float(_target_reference_price)) > 1e-9
             )
+            if _stored_reference_ticker != reference_ticker:
+                # A new reference ticker has its own pivot history; don't reuse the old ticker's HH/LL marker.
+                state["structure_baseline_initialized"] = False
+                state["last_structure_query_key"] = ""
+                state["last_structure_query_type"] = ""
             state["reference_ticker"] = reference_ticker
             state["reference_prices"] = _reference_prices
             state["reference_price"] = float(_target_reference_price)
@@ -9153,6 +9159,10 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         else:
             # Never compare a SOXS close to a SOXL anchor (or the reverse).
             reference_ticker = _stored_reference_ticker
+
+    structure_trigger = ""
+    structure_event_key = ""
+    structure_move_pct = None
 
     def _result(direction="NEUTRAL", trigger="WAIT_VERTEX", bar_key="", close_price=None):
         result_direction = str(direction or "NEUTRAL").upper().strip()
@@ -9211,6 +9221,9 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
             "USA_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
             "USA_FIXED_TREND_VERTEX_DIRECTION": direction_label,
             "USA_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
+            "USA_FIXED_TREND_STRUCTURE_TRIGGER": structure_trigger,
+            "USA_FIXED_TREND_STRUCTURE_EVENT_KEY": structure_event_key,
+            "USA_FIXED_TREND_STRUCTURE_MOVE_PCT": structure_move_pct,
             "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
             "MAJOR_SWING_3M_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
             "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
@@ -9279,11 +9292,23 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         close_col = next((col for col in ("stck_prpr", "close") if col in work.columns), None)
         if close_col is None:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_CLOSE_COLUMN")
+        high_col = next((col for col in ("stck_hgpr", "high", "High") if col in work.columns), None)
+        low_col = next((col for col in ("stck_lwpr", "low", "Low") if col in work.columns), None)
         bars = pd.DataFrame(index=work.index)
         bars["close"] = pd.to_numeric(work[close_col], errors="coerce").to_numpy()
+        bars["high"] = (
+            pd.to_numeric(work[high_col], errors="coerce").to_numpy()
+            if high_col else bars["close"].to_numpy()
+        )
+        bars["low"] = (
+            pd.to_numeric(work[low_col], errors="coerce").to_numpy()
+            if low_col else bars["close"].to_numpy()
+        )
         bars["_ts"] = np.asarray(parsed)
         bars = bars.dropna(subset=["_ts", "close"])
         bars = bars[bars["close"] > 0]
+        bars["high"] = bars["high"].fillna(bars["close"])
+        bars["low"] = bars["low"].fillna(bars["close"])
         if bars.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_VALID_BARS")
         bars = bars.set_index("_ts").sort_index()
@@ -9296,6 +9321,106 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         latest_key = str(bars["_key"].iloc[-1])
         latest_close = float(bars["close"].iloc[-1])
         latest_ts = bars.index[-1]
+
+        # Confirmed 1m structure event for the active reference ticker.
+        # HH = a new swing high at least the configured % above the prior swing high.
+        # LL = a new swing low at least the configured % below the prior swing low.
+        # A pivot needs completed left/right bars; the forming bar is excluded above.
+        _structure_candidate = None
+        try:
+            _pivot_left = max(
+                1, min(5, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LEFT_BARS", 2) or 2))
+            )
+            _pivot_right = max(
+                1, min(4, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS", 1) or 1))
+            )
+            _min_structure_move_pct = max(
+                0.05,
+                min(
+                    2.0,
+                    float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA", 0.20) or 0.20),
+                ),
+            )
+            _swing_highs = []
+            _swing_lows = []
+            for _i in range(_pivot_left, len(bars) - _pivot_right):
+                _hi = float(bars["high"].iloc[_i])
+                _lo = float(bars["low"].iloc[_i])
+                _left_hi = bars["high"].iloc[_i - _pivot_left:_i]
+                _right_hi = bars["high"].iloc[_i + 1:_i + _pivot_right + 1]
+                _left_lo = bars["low"].iloc[_i - _pivot_left:_i]
+                _right_lo = bars["low"].iloc[_i + 1:_i + _pivot_right + 1]
+                if (
+                    len(_left_hi) == _pivot_left
+                    and len(_right_hi) == _pivot_right
+                    and _hi >= float(_left_hi.max())
+                    and _hi > float(_right_hi.max())
+                ):
+                    _swing_highs.append((_i, str(bars["_key"].iloc[_i]), _hi))
+                if (
+                    len(_left_lo) == _pivot_left
+                    and len(_right_lo) == _pivot_right
+                    and _lo <= float(_left_lo.min())
+                    and _lo < float(_right_lo.min())
+                ):
+                    _swing_lows.append((_i, str(bars["_key"].iloc[_i]), _lo))
+
+            _all_latest_pivots = []
+            if _swing_highs:
+                _all_latest_pivots.append((_swing_highs[-1][0], "HIGH"))
+            if _swing_lows:
+                _all_latest_pivots.append((_swing_lows[-1][0], "LOW"))
+            _latest_pivot_kind = (
+                max(_all_latest_pivots, key=lambda _x: _x[0])[1]
+                if _all_latest_pivots else ""
+            )
+
+            if _latest_pivot_kind == "HIGH" and len(_swing_highs) >= 2:
+                _prior_high = float(_swing_highs[-2][2])
+                _latest_high = float(_swing_highs[-1][2])
+                _move_pct = ((_latest_high / _prior_high) - 1.0) * 100.0 if _prior_high > 0 else 0.0
+                if _move_pct >= _min_structure_move_pct:
+                    _structure_candidate = (
+                        _swing_highs[-1][0],
+                        f"HH:{_swing_highs[-1][1]}",
+                        "HH",
+                        _move_pct,
+                    )
+            elif _latest_pivot_kind == "LOW" and len(_swing_lows) >= 2:
+                _prior_low = float(_swing_lows[-2][2])
+                _latest_low = float(_swing_lows[-1][2])
+                _move_pct = ((_latest_low / _prior_low) - 1.0) * 100.0 if _prior_low > 0 else 0.0
+                if _move_pct <= -_min_structure_move_pct:
+                    _structure_candidate = (
+                        _swing_lows[-1][0],
+                        f"LL:{_swing_lows[-1][1]}",
+                        "LL",
+                        _move_pct,
+                    )
+        except Exception as _structure_calc_error:
+            log_to_file(
+                f"⚠️ [USA STRUCTURE REQUERY] HH/LL 계산 실패: "
+                f"{type(_structure_calc_error).__name__}: {_structure_calc_error}"
+            )
+
+        if _structure_candidate:
+            _, _candidate_event_key, _candidate_type, _candidate_move_pct = _structure_candidate
+            structure_event_key = _candidate_event_key
+            if not bool(state.get("structure_baseline_initialized", False)):
+                # Establish the current structure as baseline after boot/reference-symbol changes;
+                # do not ask Vertex immediately about an old pivot from history.
+                state["structure_baseline_initialized"] = True
+                state["last_structure_query_key"] = _candidate_event_key
+                state["last_structure_query_type"] = _candidate_type
+                structure_trigger = ""
+                structure_move_pct = None
+            elif _candidate_event_key != str(state.get("last_structure_query_key") or ""):
+                structure_trigger = _candidate_type
+                structure_move_pct = _candidate_move_pct
+        elif not bool(state.get("structure_baseline_initialized", False)):
+            state["structure_baseline_initialized"] = True
+            state["last_structure_query_key"] = ""
+            state["last_structure_query_type"] = ""
 
         if not state_valid:
             ref_price = _safe_float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE"))
@@ -17502,6 +17627,9 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "reference_ticker": reference_ticker,
         "reference_price": new_ref,
         "reference_prices": reference_prices,
+        "structure_baseline_initialized": bool(state.get("structure_baseline_initialized", False)),
+        "last_structure_query_key": str(state.get("last_structure_query_key") or ""),
+        "last_structure_query_type": str(state.get("last_structure_query_type") or ""),
         "reversal_line": line,
         "reversal_pct": pct,
         "reversal_count": reversal_count,
@@ -17635,6 +17763,18 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
+        _coincident_structure_key = str(
+            quant_result.get("USA_FIXED_TREND_STRUCTURE_EVENT_KEY") or ""
+        ).strip()
+        if _coincident_structure_key:
+            state["last_structure_query_key"] = _coincident_structure_key
+            state["last_structure_query_type"] = str(
+                quant_result.get("USA_FIXED_TREND_STRUCTURE_TRIGGER") or ""
+            ).upper().strip()
+            try:
+                save_engine_state()
+            except Exception:
+                pass
         log_to_file(
             f"🟠 [USA VERTEX LOOP TRIGGER] ticker={state.get('reference_ticker') or 'SOXL'} "
             f"bar={bar_key} close={close_price:.4f} reference={ref_price:.4f} "
@@ -17651,6 +17791,108 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         return True
     except Exception as e:
         log_to_file(f"⚠️ [USA VERTEX LOOP] scheduler error: {type(e).__name__}: {e}")
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        return False
+
+
+def _schedule_usa_vertex_recheck_on_structure(quant_result):
+    """Ask Vertex once on a newly confirmed HH/LL pivot of the active reference ticker."""
+    try:
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session_date = now_ny.strftime("%Y-%m-%d")
+        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
+        now_hm = now_ny.strftime("%H%M")
+        if session == "REGULAR":
+            # Preserve the existing regular-session query window.
+            if not ("0935" <= now_hm < "1550"):
+                return False
+        elif session == "PREMARKET":
+            # Include premarket structure changes, but skip the first five minutes and the open transition.
+            if not ("0405" <= now_hm < "0930"):
+                return False
+        else:
+            return False
+        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
+            return True
+
+        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
+        if (
+            not isinstance(state, dict)
+            or state.get("algorithm") != "USA_VERTEX_RECHECK_LOOP_V1"
+            or str(state.get("session_date") or "") != session_date
+            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
+        ):
+            return False
+
+        structure_type = str(
+            quant_result.get("USA_FIXED_TREND_STRUCTURE_TRIGGER") or ""
+        ).upper().strip()
+        structure_key = str(
+            quant_result.get("USA_FIXED_TREND_STRUCTURE_EVENT_KEY") or ""
+        ).strip()
+        if structure_type not in ("HH", "LL") or not structure_key:
+            return False
+        if structure_key == str(state.get("last_structure_query_key") or ""):
+            return False
+
+        try:
+            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
+        except (TypeError, ValueError):
+            close_price = 0.0
+        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "").strip()
+        if close_price <= 0 or not bar_key:
+            return False
+
+        now_ts = time.time()
+        last_attempt = float(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
+        if now_ts - last_attempt < 60.0:
+            return False
+
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
+        state["last_structure_query_key"] = structure_key
+        state["last_structure_query_type"] = structure_type
+        try:
+            save_engine_state()
+        except Exception as _structure_save_error:
+            log_to_file(
+                f"⚠️ [USA STRUCTURE REQUERY] state save failed: "
+                f"{type(_structure_save_error).__name__}: {_structure_save_error}"
+            )
+
+        try:
+            move_pct = float(quant_result.get("USA_FIXED_TREND_STRUCTURE_MOVE_PCT") or 0.0)
+        except (TypeError, ValueError):
+            move_pct = 0.0
+        try:
+            structure_threshold = max(
+                0.05,
+                min(
+                    2.0,
+                    float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA", 0.20) or 0.20),
+                ),
+            )
+        except (TypeError, ValueError):
+            structure_threshold = 0.20
+        log_to_file(
+            f"🟠 [USA VERTEX STRUCTURE TRIGGER] session={session} "
+            f"ticker={state.get('reference_ticker') or 'SOXL'} "
+            f"pattern={structure_type} move={move_pct:+.3f}% pivot={structure_key} "
+            f"| close={close_price:.4f} reference={float(state.get('reference_price') or 0.0):.4f} "
+            f"| direction={state.get('direction')} | structure_threshold={structure_threshold:.2f}% "
+            f"| query_cooldown=60s"
+        )
+        thread = threading.Thread(
+            target=_run_usa_vertex_managed_query,
+            args=(f"STRUCTURE_{structure_type}", session_date, close_price, bar_key),
+            daemon=True,
+            name="USAVertexStructureRecheck",
+        )
+        thread.start()
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [USA STRUCTURE REQUERY] scheduler error: {type(e).__name__}: {e}")
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
         return False
 
@@ -20118,9 +20360,15 @@ def data_thread():
             quant_result = master_quant_engine(df_lev)
             usa_vertex_query_started_this_cycle = False
             if mode == "USA":
+                # Priority: existing ±1.20% move threshold, then confirmed HH/LL structure,
+                # then the existing NEUTRAL ten-minute retry. One query maximum per cycle.
                 usa_vertex_query_started_this_cycle = bool(
                     _schedule_usa_vertex_recheck_on_threshold(quant_result)
                 )
+                if not usa_vertex_query_started_this_cycle:
+                    usa_vertex_query_started_this_cycle = bool(
+                        _schedule_usa_vertex_recheck_on_structure(quant_result)
+                    )
                 if not usa_vertex_query_started_this_cycle:
                     usa_vertex_query_started_this_cycle = bool(
                         _schedule_usa_vertex_neutral_retry(quant_result)
@@ -21787,6 +22035,9 @@ def data_thread():
                                 _fixed_state["reference_ticker"] = _target_ref_ticker
                                 _fixed_state["reference_prices"] = _reference_prices
                                 _fixed_state["reference_price"] = _target_ref_price
+                                _fixed_state["structure_baseline_initialized"] = False
+                                _fixed_state["last_structure_query_key"] = ""
+                                _fixed_state["last_structure_query_type"] = ""
                                 _fixed_state["reversal_pct"] = _switch_pct
                                 _fixed_state["reversal_line"] = (
                                     _target_ref_price * (1.0 - _switch_pct / 100.0)
