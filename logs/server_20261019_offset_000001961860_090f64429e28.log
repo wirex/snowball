@@ -1,0 +1,4 @@
+[2026-10-19 23:28:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610191027 direction=BULLISH close=101.9500 REFERENCE=102.1623 trigger=VERTEX_RECHECK_REVERSAL
+[2026-10-19 23:28:08] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BULLISH | direction=BULLISH | ticker=SOXL | close=101.9500 | reference(SOXL)=102.1623 | 기준가대비=-0.208%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-19 23:28:08] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
