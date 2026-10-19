@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.19.02
+# Version: 10.19.03
+# 10.19.03: After a live bearish trade alert, track SOXS reference and show SOXS-relative change
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
@@ -120,7 +121,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.19.02"
+VERSION = "10.19.03"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -9096,6 +9097,63 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         reference_price = None
         initial_direction = "NEUTRAL"
 
+    # Observation mode keeps the previous SOXL-based view. SOXS becomes the
+    # active reference only after a BEARISH trade alert is actually sent.
+    reference_ticker = (
+        str(state.get("reference_ticker") or "SOXL").upper().strip()
+        if state_valid else "SOXL"
+    )
+    if reference_ticker not in ("SOXL", "SOXS"):
+        reference_ticker = "SOXL"
+    if is_observation_mode():
+        reference_ticker = "SOXL"
+
+    if state_valid:
+        _stored_reference_ticker = str(
+            state.get("reference_ticker") or "SOXL"
+        ).upper().strip()
+        if _stored_reference_ticker not in ("SOXL", "SOXS"):
+            _stored_reference_ticker = "SOXL"
+        _reference_prices = state.get("reference_prices")
+        if not isinstance(_reference_prices, dict):
+            _reference_prices = {}
+        if reference_price is not None and reference_price > 0:
+            _reference_prices.setdefault(_stored_reference_ticker, reference_price)
+        _target_reference_price = _safe_float(_reference_prices.get(reference_ticker))
+        if (_target_reference_price is None or _target_reference_price <= 0) and reference_ticker == _stored_reference_ticker:
+            _target_reference_price = reference_price
+        if (_target_reference_price is None or _target_reference_price <= 0) and reference_ticker == "SOXL":
+            _target_reference_price = _safe_float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE"))
+        if _target_reference_price is not None and _target_reference_price > 0:
+            _reference_mode_changed = (
+                _stored_reference_ticker != reference_ticker
+                or reference_price is None
+                or abs(float(reference_price) - float(_target_reference_price)) > 1e-9
+            )
+            state["reference_ticker"] = reference_ticker
+            state["reference_prices"] = _reference_prices
+            state["reference_price"] = float(_target_reference_price)
+            reference_price = float(_target_reference_price)
+            if _reference_mode_changed:
+                state["reversal_line"] = (
+                    reference_price * (1.0 - reversal_pct / 100.0)
+                    if state_direction == "BULLISH"
+                    else reference_price * (1.0 + reversal_pct / 100.0)
+                    if state_direction == "BEARISH"
+                    else None
+                )
+                state["reversal_pct"] = reversal_pct
+                try:
+                    save_engine_state()
+                except Exception as _reference_save_error:
+                    log_to_file(
+                        f"⚠️ [USA REFERENCE MODE] state save failed: "
+                        f"{type(_reference_save_error).__name__}: {_reference_save_error}"
+                    )
+        else:
+            # Never compare a SOXS close to a SOXL anchor (or the reverse).
+            reference_ticker = _stored_reference_ticker
+
     def _result(direction="NEUTRAL", trigger="WAIT_VERTEX", bar_key="", close_price=None):
         result_direction = str(direction or "NEUTRAL").upper().strip()
         color = (
@@ -9115,11 +9173,14 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         if close is not None:
             reason = (
                 f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
-                f"| direction={result_direction} | close={close:.4f}"
+                f"| direction={result_direction} | ticker={reference_ticker} | close={close:.4f}"
             )
         else:
-            reason = f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} | direction={result_direction}"
-        reason += f" | reference={ref:.4f}" if ref is not None else " | reference=NA"
+            reason = (
+                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
+                f"| direction={result_direction} | ticker={reference_ticker}"
+            )
+        reason += f" | reference({reference_ticker})={ref:.4f}" if ref is not None else f" | reference({reference_ticker})=NA"
         if close is not None and ref is not None and ref > 0:
             deviation_pct = (close / ref - 1.0) * 100.0
             deviation_label = "상승" if deviation_pct > 0 else "하락" if deviation_pct < 0 else "보합"
@@ -9176,12 +9237,28 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
             )
             return _result("NEUTRAL", wait_trigger)
 
-    if df is None or len(df) < 2:
+    reference_df = df
+    if reference_ticker == "SOXS":
+        try:
+            reference_df = fetch_market_dataframe(USA_INV, mode="USA")
+        except Exception as _soxs_data_error:
+            log_to_file(
+                f"⚠️ [USA FIXED TREND] SOXS 기준 데이터 조회 실패: "
+                f"{type(_soxs_data_error).__name__}: {_soxs_data_error}"
+            )
+            reference_df = pd.DataFrame()
+        if reference_df is None or len(reference_df) < 2:
+            return _result(
+                state_direction if state_valid else "NEUTRAL",
+                "WAIT_REFERENCE_TICKER_DATA",
+            )
+
+    if reference_df is None or len(reference_df) < 2:
         return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
 
     try:
         # Current last row may be forming. Do not use it to set or move reference.
-        work = df.iloc[:-1].copy()
+        work = reference_df.iloc[:-1].copy()
         if work.empty:
             return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
         if "minute_key" in work.columns:
@@ -9238,7 +9315,9 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
                 "initial_direction": direction,
                 "vertex_direction": direction,
                 "vertex_confidence": ai_confidence,
+                "reference_ticker": "SOXL",
                 "reference_price": ref_price,
+                "reference_prices": {"SOXL": ref_price, "SOXS": 0.0},
                 "reversal_line": line,
                 "reversal_pct": reversal_pct,
                 "reversal_count": 0,
@@ -17346,22 +17425,50 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         applied_direction = direction
         action = "initial direction established" if direction in ("BULLISH", "BEARISH") else "NEUTRAL → WAIT"
 
+    old_reference_ticker = str(
+        state.get("reference_ticker") or "SOXL"
+    ).upper().strip() if state_valid else "SOXL"
+    if old_reference_ticker not in ("SOXL", "SOXS"):
+        old_reference_ticker = "SOXL"
+    reference_ticker = "SOXL" if is_observation_mode() else old_reference_ticker
+    reference_prices = state.get("reference_prices") if state_valid else {}
+    if not isinstance(reference_prices, dict):
+        reference_prices = {}
+    else:
+        reference_prices = dict(reference_prices)
+    if state_valid and old_ref > 0:
+        reference_prices.setdefault(old_reference_ticker, old_ref)
+
     try:
-        live_soxl = float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE") or 0.0)
+        live_reference_price = float(
+            LIVE_CONFIG.get(f"VERTEX_AI_{reference_ticker}_CURRENT_PRICE") or 0.0
+        )
     except (TypeError, ValueError):
-        live_soxl = 0.0
+        live_reference_price = 0.0
     try:
         fallback_trigger_price = float(trigger_price or 0.0)
     except (TypeError, ValueError):
         fallback_trigger_price = 0.0
-    new_ref = live_soxl if live_soxl > 0 else fallback_trigger_price
+
+    new_ref = live_reference_price if live_reference_price > 0 else 0.0
     if new_ref <= 0:
+        try:
+            stored_symbol_ref = float(reference_prices.get(reference_ticker) or 0.0)
+        except (TypeError, ValueError):
+            stored_symbol_ref = 0.0
+        if stored_symbol_ref > 0:
+            new_ref = stored_symbol_ref
+    if new_ref <= 0 and reference_ticker == old_reference_ticker and fallback_trigger_price > 0:
+        new_ref = fallback_trigger_price
+    if new_ref <= 0 and reference_ticker == old_reference_ticker:
         new_ref = old_ref
     if new_ref <= 0:
         log_to_file(
-            f"⚠️ [USA VERTEX LOOP] reference not updated: valid SOXL price unavailable | direction={direction}"
+            f"⚠️ [USA VERTEX LOOP] reference not updated: valid {reference_ticker} price unavailable | direction={direction}"
         )
         return applied_direction
+
+    reference_prices[reference_ticker] = new_ref
 
     initial_direction = (
         str(state.get("initial_direction") or "NEUTRAL").upper().strip()
@@ -17392,14 +17499,20 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         "initial_direction": initial_direction,
         "vertex_direction": direction,
         "vertex_confidence": float(confidence or 0.0),
+        "reference_ticker": reference_ticker,
         "reference_price": new_ref,
+        "reference_prices": reference_prices,
         "reversal_line": line,
         "reversal_pct": pct,
         "reversal_count": reversal_count,
         "query_count": old_query_count + 1,
         "last_bar_key": str(trigger_bar_key or state.get("last_bar_key") or ""),
         "last_bar_ts": str(state.get("last_bar_ts") or ""),
-        "last_close": fallback_trigger_price if fallback_trigger_price > 0 else state.get("last_close"),
+        "last_close": (
+            fallback_trigger_price
+            if fallback_trigger_price > 0 and reference_ticker == old_reference_ticker
+            else state.get("last_close")
+        ),
         "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
         "next_neutral_retry_ts": time.time() + 600.0 if applied_direction == "NEUTRAL" else 0.0,
         "next_neutral_retry_date": session_date if applied_direction == "NEUTRAL" else "",
@@ -17424,7 +17537,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             f"• Vertex 결과: {direction} ({float(confidence or 0.0):.1%})\n"
             f"• 처리: {action}\n"
             f"• 적용 방향: {applied_direction}\n"
-            f"• 새 기준가(SOXL): SOXL={new_ref:,.2f}\n"
+            f"• 새 기준가({reference_ticker}): {reference_ticker}={new_ref:,.2f}\n"
             f"• 재질의 기준: 기준가에서 ±{pct:.2f}%\n"
             f"• 당일 반전 누적: {reversal_count}회"
         )
@@ -17486,7 +17599,7 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
 
 
 def _schedule_usa_vertex_recheck_on_threshold(quant_result):
-    """Requery Vertex when the completed SOXL close moves ±1.2% from the last Vertex anchor."""
+    """Requery Vertex when the active reference ticker moves ±threshold from its anchor."""
     try:
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
@@ -17523,9 +17636,10 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
         LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
         log_to_file(
-            f"🟠 [USA VERTEX LOOP TRIGGER] bar={bar_key} close={close_price:.4f} "
-            f"reference={ref_price:.4f} deviation={deviation_pct:+.3f}% "
-            f"threshold=±{threshold:.2f}% | last_direction={state.get('direction')}"
+            f"🟠 [USA VERTEX LOOP TRIGGER] ticker={state.get('reference_ticker') or 'SOXL'} "
+            f"bar={bar_key} close={close_price:.4f} reference={ref_price:.4f} "
+            f"deviation={deviation_pct:+.3f}% threshold=±{threshold:.2f}% "
+            f"| last_direction={state.get('direction')}"
         )
         thread = threading.Thread(
             target=_run_usa_vertex_managed_query,
@@ -21605,6 +21719,106 @@ def data_thread():
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
+
+                    # Switch the price-reference ticker only after an actual USA [매매] alert
+                    # is sent with observation mode OFF. BULLISH stays on SOXL; BEARISH uses SOXS.
+                    if (
+                        mode == "USA"
+                        and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M"
+                        and not is_observation_mode()
+                        and execution_signal in ("BULLISH", "BEARISH")
+                    ):
+                        _fixed_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE")
+                        if isinstance(_fixed_state, dict) and _fixed_state:
+                            _current_ref_ticker = str(
+                                _fixed_state.get("reference_ticker") or "SOXL"
+                            ).upper().strip()
+                            _target_ref_ticker = (
+                                "SOXS" if execution_signal == "BEARISH"
+                                else "SOXL" if _current_ref_ticker == "SOXS"
+                                else _current_ref_ticker
+                            )
+                            # Do not recenter ordinary BULLISH alerts: preserve existing SOXL behavior.
+                            _should_switch_reference = (
+                                _target_ref_ticker != _current_ref_ticker
+                                or (
+                                    execution_signal == "BEARISH"
+                                    and _current_ref_ticker != "SOXS"
+                                )
+                            )
+                            _target_ref_price = (
+                                soxs_price if _target_ref_ticker == "SOXS"
+                                else soxl_price if _target_ref_ticker == "SOXL"
+                                else None
+                            )
+                            try:
+                                _target_ref_price = float(_target_ref_price or 0.0)
+                            except (TypeError, ValueError):
+                                _target_ref_price = 0.0
+
+                            if (
+                                _should_switch_reference
+                                and _target_ref_ticker in ("SOXL", "SOXS")
+                                and _target_ref_price > 0
+                            ):
+                                _reference_prices = _fixed_state.get("reference_prices")
+                                if not isinstance(_reference_prices, dict):
+                                    _reference_prices = {}
+                                else:
+                                    _reference_prices = dict(_reference_prices)
+                                _reference_prices[_target_ref_ticker] = _target_ref_price
+                                try:
+                                    _switch_pct = max(
+                                        0.10,
+                                        min(
+                                            5.0,
+                                            float(
+                                                LIVE_CONFIG.get(
+                                                    "USA_FIXED_TREND_REVERSAL_PCT", 1.20
+                                                ) or 1.20
+                                            ),
+                                        ),
+                                    )
+                                except (TypeError, ValueError):
+                                    _switch_pct = 1.20
+                                _fixed_direction = str(
+                                    _fixed_state.get("direction") or execution_signal
+                                ).upper().strip()
+                                _fixed_state["reference_ticker"] = _target_ref_ticker
+                                _fixed_state["reference_prices"] = _reference_prices
+                                _fixed_state["reference_price"] = _target_ref_price
+                                _fixed_state["reversal_pct"] = _switch_pct
+                                _fixed_state["reversal_line"] = (
+                                    _target_ref_price * (1.0 - _switch_pct / 100.0)
+                                    if _fixed_direction == "BULLISH"
+                                    else _target_ref_price * (1.0 + _switch_pct / 100.0)
+                                    if _fixed_direction == "BEARISH"
+                                    else None
+                                )
+                                _fixed_state["last_close"] = _target_ref_price
+                                _fixed_state["last_trigger"] = (
+                                    "BEARISH_TRADE_ALERT_SOXS_BASELINE"
+                                    if _target_ref_ticker == "SOXS"
+                                    else "BULLISH_TRADE_ALERT_SOXL_BASELINE"
+                                )
+                                try:
+                                    save_engine_state()
+                                except Exception as _reference_switch_save_error:
+                                    log_to_file(
+                                        f"⚠️ [USA REFERENCE SWITCH] 상태 저장 실패: "
+                                        f"{type(_reference_switch_save_error).__name__}: {_reference_switch_save_error}"
+                                    )
+                                log_to_file(
+                                    f"🧭 [USA REFERENCE SWITCH] trade_signal={execution_signal} "
+                                    f"| ticker={_target_ref_ticker} reference={_target_ref_price:.4f} "
+                                    f"| threshold=±{_switch_pct:.2f}% | observation=OFF"
+                                )
+                            elif _should_switch_reference and _target_ref_price <= 0:
+                                log_to_file(
+                                    f"⚠️ [USA REFERENCE SWITCH] { _target_ref_ticker } 가격 조회 실패 "
+                                    f"→ 기존 기준 유지"
+                                )
+
                     # 다음 루프/세션 전환/서버 재시작 후에도 같은 방향을 재알림하지 않도록 저장한다.
 
                     # 10.08.08: 마지막 Telegram 시각만 저장해 10분 재전환 쿨다운을 유지한다.
