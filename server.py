@@ -17128,13 +17128,13 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 )
             )
             + "너는 한국 주식시장 단기 방향 분석 모델이다. "
-            (
+            + (
                 f"제공된 최신 데이터로 현재 장중 후보방향 {candidate_direction}이 유효한지 판단하라. "
                 "장중 반전 후보와 관련한 단기 방향만 평가하고, 후보 방향 지지가 약하면 후보와 다른 bias 또는 NEUTRAL을 반환하라. "
                 if candidate_validation else
                 "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
             )
-            "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
+            + "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
             "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
             "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
