@@ -1,0 +1,3 @@
+[2026-10-20 07:29:42] 🔍 [QUANT] BEARISH → BEARISH | bars=180 | mode=USA | entry_filter=DISABLED
+🧭 [USA_FIXED_TREND_1M] Vertex=BEARISH | direction=BEARISH | ticker=SOXL | close=98.5801 | reference(SOXL)=100.5850 | 기준가대비=-1.993%(하락) | deviation_trigger=±1.20% | next Vertex query on threshold
+[2026-10-20 07:29:42] 📌 [TRADING STATUS] USA | AFTER | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
