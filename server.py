@@ -22481,12 +22481,13 @@ def data_thread():
                     and _close_prefilter_price is not None
                 )
                 if _kor_approval and not _kor_approval_valid:
-                    if _kor_approval_age > _kor_approval_max_age or _kor_approval_session != datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"):
-                        log_to_file(
-                            f"⏭️ [KOR VERTEX APPROVAL] stale approval dropped "
-                            f"| direction={_kor_approval_direction} age={_kor_approval_age:.1f}s"
-                        )
-                        LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
+                    log_to_file(
+                        f"⏭️ [KOR VERTEX APPROVAL] invalid/stale approval dropped "
+                        f"| direction={_kor_approval_direction} previous={_kor_approval_previous} "
+                        f"| age={_kor_approval_age:.1f}s candidate_fresh={bool(_kor_candidate_fresh)} "
+                        f"| price_available={_close_prefilter_price is not None}"
+                    )
+                    LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
                 if _kor_approval_valid:
                     new_signal = _kor_approval_direction
                     quant_result["TREND_DIRECTION"] = new_signal
