@@ -17801,7 +17801,16 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
         session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_ny)).upper().strip()
-        if session != "REGULAR" or not ("0935" <= now_ny.strftime("%H%M") < "1550"):
+        now_hm = now_ny.strftime("%H%M")
+        if session == "REGULAR":
+            # Preserve the existing regular-session query window.
+            if not ("0935" <= now_hm < "1550"):
+                return False
+        elif session == "PREMARKET":
+            # Include premarket structure changes, but skip the first five minutes and the open transition.
+            if not ("0405" <= now_hm < "0930"):
+                return False
+        else:
             return False
         if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
             return True
@@ -17856,11 +17865,23 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
             move_pct = float(quant_result.get("USA_FIXED_TREND_STRUCTURE_MOVE_PCT") or 0.0)
         except (TypeError, ValueError):
             move_pct = 0.0
+        try:
+            structure_threshold = max(
+                0.05,
+                min(
+                    2.0,
+                    float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA", 0.20) or 0.20),
+                ),
+            )
+        except (TypeError, ValueError):
+            structure_threshold = 0.20
         log_to_file(
-            f"🟠 [USA VERTEX STRUCTURE TRIGGER] ticker={state.get('reference_ticker') or 'SOXL'} "
+            f"🟠 [USA VERTEX STRUCTURE TRIGGER] session={session} "
+            f"ticker={state.get('reference_ticker') or 'SOXL'} "
             f"pattern={structure_type} move={move_pct:+.3f}% pivot={structure_key} "
             f"| close={close_price:.4f} reference={float(state.get('reference_price') or 0.0):.4f} "
-            f"| direction={state.get('direction')} | threshold=±0.20%"
+            f"| direction={state.get('direction')} | structure_threshold={structure_threshold:.2f}% "
+            f"| query_cooldown=60s"
         )
         thread = threading.Thread(
             target=_run_usa_vertex_managed_query,
