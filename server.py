@@ -2,7 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.20.08
-# 10.20.08: Add once-per-day KOR [SESSION] open alert; evaluate the 09:10 guard with live time before releasing signals.
+# 10.20.08: Allow KOR [SESSION] open alerts during warmup; persist successful delivery and recheck 09:10 guard with live time.
 # 10.20.07: Re-evaluate KOR entry status after 09:10; resend actionable signals when filters become ALLOW and retry failed Telegram delivery.
 # 10.20.06: Send one KOR opening direction alert after 09:10 even if it matches the persisted direction; preserve order/filter gates.
 # 10.20.05: Fix KOR Vertex candidate validation NameError by using parsed confidence variable
@@ -1788,8 +1788,8 @@ def _is_neutral_ai_telegram_message(msg):
 
 def send_telegram_message(msg):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
-    # 10.13.06: KOR/USA 개장 첫 10분은 Telegram을 전부 무음으로 유지한다.
-    # 이 구간에도 가격 수집과 Quant 계산은 계속하지만, 방향/AI/상태 자동 알림은 내보내지 않는다.
+    # 10.20.08: 개장 워밍업 중에도 시장 개장 사실을 알리는 [SESSION] 알림은 전송한다.
+    # 매매 신호는 09:10 이후 재평가 경로에서만 발송하고, 그 밖의 비매매 알림은 기존 무음을 유지한다.
     _opening_warmup_mode = str(
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
     ).upper().strip()
@@ -1800,6 +1800,7 @@ def send_telegram_message(msg):
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
         and "[매매]" not in str(msg)
+        and "[SESSION]" not in str(msg)
         and not _manual_ai_output
     ):
         _opening_warmup_label = (
@@ -3092,19 +3093,25 @@ def process_market_session_boundaries(mode: str):
                         _kor_day_reason = "거래일 판정 예외"
                     if kor_is_open:
                         notice_msg = "🇰🇷 [SESSION] KOR 정규장 시작 (KST 09:00~15:30)"
-                        log_to_all(COL_SUMM, notice_msg)
-                        send_telegram_message(notice_msg)
-                        LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = session_date
-                        try:
-                            save_engine_state()
-                        except Exception as _kor_session_save_error:
+                        notice_sent = bool(send_telegram_message(notice_msg))
+                        if notice_sent:
+                            log_to_all(COL_SUMM, notice_msg)
+                            LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = session_date
+                            try:
+                                save_engine_state()
+                            except Exception as _kor_session_save_error:
+                                log_to_file(
+                                    f"⚠️ [KOR SESSION NOTICE] 상태 저장 실패: "
+                                    f"{type(_kor_session_save_error).__name__}: {_kor_session_save_error}"
+                                )
                             log_to_file(
-                                f"⚠️ [KOR SESSION NOTICE] 상태 저장 실패: "
-                                f"{type(_kor_session_save_error).__name__}: {_kor_session_save_error}"
+                                f"✅ [KOR SESSION NOTICE] Telegram 전송 성공 | key={session_date}"
                             )
-                        log_to_file(
-                            f"✅ [KOR SESSION NOTICE] Telegram 전송 경로 실행 | key={session_date}"
-                        )
+                        else:
+                            log_to_file(
+                                f"⚠️ [KOR SESSION NOTICE] Telegram 전송 실패/미설정 "
+                                f"| key={session_date} | 30초 후 재시도"
+                            )
                     else:
                         log_event_keepalive(
                             "KOR_SESSION_NOTICE_NOT_TRADING_DAY",
