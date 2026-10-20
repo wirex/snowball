@@ -1,0 +1,362 @@
+[2026-10-21 04:04:05] 📈 [EMA520_CROSS] USA bar=202610201504 close=99.3700 EMA5=99.4608 EMA10=99.4325 EMA20=99.3478 gap5/20=+0.114% close/EMA20=+0.022% EMA20_slope(3)=+0.036% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:04:05] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201504 direction=BULLISH close=99.3700 REFERENCE=99.3478 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:04:05] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3700 EMA5=99.4608 EMA10=99.4325 EMA20=99.3478 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.036% gap5/20=+0.114% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4950 > resistance=95.5864 (+4.089%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:04:05] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:04:15] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3500 EMA5=99.4541 EMA10=99.4289 EMA20=99.3459 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.034% gap5/20=+0.109% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4950 > resistance=95.5864 (+4.089%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:04:15] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:04:26] 📡 [USA DATA] NQ=F 정규 현재=29711.2500 정규종가=29711.2500 정규=-0.024% 애프터/장전=+0.000% 합계=-0.024% 시각=2026-10-21 03:54:25 KST
+[2026-10-21 04:04:26] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3500 EMA5=99.4541 EMA10=99.4289 EMA20=99.3459 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.034% gap5/20=+0.109% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4950 > resistance=95.5864 (+4.089%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:04:26] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:04:38] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3146 EMA5=99.4423 EMA10=99.4224 EMA20=99.3426 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.031% gap5/20=+0.100% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4950 > resistance=95.5864 (+4.089%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:04:38] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:04:48] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3400 EMA5=99.4508 EMA10=99.4271 EMA20=99.3450 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.033% gap5/20=+0.107% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4950 > resistance=95.5864 (+4.089%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:04:48] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:04:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.2870 EMA5=99.4331 EMA10=99.4174 EMA20=99.3399 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.028% gap5/20=+0.094% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4950 > resistance=95.5864 (+4.089%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:04:59] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:05:09] 📈 [EMA520_CROSS] USA bar=202610201505 close=99.4150 EMA5=99.4271 EMA10=99.4170 EMA20=99.3471 gap5/20=+0.081% close/EMA20=+0.068% EMA20_slope(3)=+0.017% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:05:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201505 direction=BULLISH close=99.4150 REFERENCE=99.3471 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:05:09] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4150 EMA5=99.4271 EMA10=99.4170 EMA20=99.3471 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.017% gap5/20=+0.081% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.2870 > resistance=95.5864 (+3.871%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:05:09] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:05:19] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5050 EMA5=99.4571 EMA10=99.4333 EMA20=99.3556 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.026% gap5/20=+0.102% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.2870 > resistance=95.5864 (+3.871%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:05:19] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:05:30] 📡 [USA DATA] NQ=F 정규 현재=29740.2500 정규종가=29740.2500 정규=+0.074% 애프터/장전=+0.000% 합계=+0.074% 시각=2026-10-21 03:55:27 KST
+[2026-10-21 04:05:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4624 EMA5=99.4429 EMA10=99.4256 EMA20=99.3516 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.022% gap5/20=+0.092% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.2870 > resistance=95.5864 (+3.871%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:05:30] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:05:42] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4600 EMA5=99.4421 EMA10=99.4252 EMA20=99.3514 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.022% gap5/20=+0.091% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.2870 > resistance=95.5864 (+3.871%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:05:42] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:05:52] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4650 EMA5=99.4438 EMA10=99.4261 EMA20=99.3518 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.022% gap5/20=+0.093% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.2870 > resistance=95.5864 (+3.871%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:05:52] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:06:02] 📈 [EMA520_CROSS] USA bar=202610201506 close=99.4658 EMA5=99.4511 EMA10=99.4333 EMA20=99.3627 gap5/20=+0.089% close/EMA20=+0.104% EMA20_slope(3)=+0.017% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:06:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201506 direction=BULLISH close=99.4658 REFERENCE=99.3627 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:06:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4658 EMA5=99.4511 EMA10=99.4333 EMA20=99.3627 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.017% gap5/20=+0.089% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4650 > resistance=95.5864 (+4.058%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:06:02] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:06:13] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4100 EMA5=99.4325 EMA10=99.4231 EMA20=99.3574 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.012% gap5/20=+0.076% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4650 > resistance=95.5864 (+4.058%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:06:13] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:06:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4850 EMA5=99.4575 EMA10=99.4368 EMA20=99.3645 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.019% gap5/20=+0.094% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4650 > resistance=95.5864 (+4.058%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:06:23] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:06:33] 📡 [USA DATA] NQ=F 정규 현재=29732.0000 정규종가=29732.0000 정규=+0.046% 애프터/장전=+0.000% 합계=+0.046% 시각=2026-10-21 03:56:31 KST
+[2026-10-21 04:06:34] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5700 EMA5=99.4858 EMA10=99.4522 EMA20=99.3726 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.027% gap5/20=+0.114% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4650 > resistance=95.5864 (+4.058%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:06:34] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:06:45] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-10-21 04:06:46] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5350 EMA5=99.4742 EMA10=99.4459 EMA20=99.3693 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.024% gap5/20=+0.106% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4650 > resistance=95.5864 (+4.058%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:06:46] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:06:56] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.6300 EMA5=99.5058 EMA10=99.4631 EMA20=99.3783 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.033% gap5/20=+0.128% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.4650 > resistance=95.5864 (+4.058%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:06:56] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:07:06] 📈 [EMA520_CROSS] USA bar=202610201507 close=99.6250 EMA5=99.5456 EMA10=99.4926 EMA20=99.4018 gap5/20=+0.145% close/EMA20=+0.225% EMA20_slope(3)=+0.062% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:07:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201507 direction=BULLISH close=99.6250 REFERENCE=99.4018 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:07:06] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.6250 EMA5=99.5456 EMA10=99.4926 EMA20=99.4018 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.062% gap5/20=+0.145% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6300 > resistance=95.5864 (+4.230%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:07:06] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:07:16] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7400 EMA5=99.5839 EMA10=99.5135 EMA20=99.4128 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.073% gap5/20=+0.172% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6300 > resistance=95.5864 (+4.230%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:07:16] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:07:26] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7700 EMA5=99.5939 EMA10=99.5189 EMA20=99.4156 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.076% gap5/20=+0.179% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6300 > resistance=95.5864 (+4.230%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:07:26] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:07:37] 📡 [USA DATA] NQ=F 정규 현재=29716.2500 정규종가=29716.2500 정규=-0.007% 애프터/장전=+0.000% 합계=-0.007% 시각=2026-10-21 03:57:35 KST
+[2026-10-21 04:07:37] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7197 EMA5=99.5771 EMA10=99.5098 EMA20=99.4108 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.071% gap5/20=+0.167% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6300 > resistance=95.5864 (+4.230%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:07:37] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:07:49] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7200 EMA5=99.5772 EMA10=99.5098 EMA20=99.4109 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.071% gap5/20=+0.167% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6300 > resistance=95.5864 (+4.230%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:07:49] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:07:49] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=BULLISH
+[2026-10-21 04:07:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7650 EMA5=99.5922 EMA10=99.5180 EMA20=99.4152 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.076% gap5/20=+0.178% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6300 > resistance=95.5864 (+4.230%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:07:59] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:08:09] 📈 [EMA520_CROSS] USA bar=202610201508 close=99.8050 EMA5=99.6632 EMA10=99.5702 EMA20=99.4523 gap5/20=+0.212% close/EMA20=+0.355% EMA20_slope(3)=+0.101% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:08:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201508 direction=BULLISH close=99.8050 REFERENCE=99.4523 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:08:09] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.8050 EMA5=99.6632 EMA10=99.5702 EMA20=99.4523 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.101% gap5/20=+0.212% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7650 > resistance=95.5864 (+4.372%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:08:09] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:08:19] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7850 EMA5=99.6565 EMA10=99.5666 EMA20=99.4504 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.099% gap5/20=+0.207% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7650 > resistance=95.5864 (+4.372%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:08:19] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:08:29] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.8150 EMA5=99.6665 EMA10=99.5720 EMA20=99.4532 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.102% gap5/20=+0.214% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7650 > resistance=95.5864 (+4.372%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:08:29] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:08:40] 📡 [USA DATA] NQ=F 정규 현재=29723.2500 정규종가=29723.2500 정규=+0.017% 애프터/장전=+0.000% 합계=+0.017% 시각=2026-10-21 03:58:39 KST
+[2026-10-21 04:08:41] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7650 EMA5=99.6498 EMA10=99.5629 EMA20=99.4485 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.097% gap5/20=+0.202% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7650 > resistance=95.5864 (+4.372%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:08:41] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:08:52] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7900 EMA5=99.6582 EMA10=99.5675 EMA20=99.4509 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.100% gap5/20=+0.208% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7650 > resistance=95.5864 (+4.372%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:08:52] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:09:02] 📈 [EMA520_CROSS] USA bar=202610201509 close=99.7499 EMA5=99.6887 EMA10=99.6006 EMA20=99.4793 gap5/20=+0.210% close/EMA20=+0.272% EMA20_slope(3)=+0.102% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:09:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201509 direction=BULLISH close=99.7499 REFERENCE=99.4793 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:09:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7499 EMA5=99.6887 EMA10=99.6006 EMA20=99.4793 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.102% gap5/20=+0.210% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7900 > resistance=95.5864 (+4.398%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:09:02] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:09:13] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7628 EMA5=99.6930 EMA10=99.6030 EMA20=99.4806 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.103% gap5/20=+0.214% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7900 > resistance=95.5864 (+4.398%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:09:13] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:09:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7992 EMA5=99.7052 EMA10=99.6096 EMA20=99.4840 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.106% gap5/20=+0.222% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7900 > resistance=95.5864 (+4.398%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:09:23] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:09:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7550 EMA5=99.6904 EMA10=99.6016 EMA20=99.4798 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.102% gap5/20=+0.212% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7900 > resistance=95.5864 (+4.398%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:09:33] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:09:44] 📡 [USA DATA] NQ=F 정규 현재=29722.5000 정규종가=29722.5000 정규=+0.014% 애프터/장전=+0.000% 합계=+0.014% 시각=2026-10-21 03:59:42 KST
+[2026-10-21 04:09:44] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.8050 EMA5=99.7071 EMA10=99.6107 EMA20=99.4846 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.107% gap5/20=+0.224% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7900 > resistance=95.5864 (+4.398%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:09:44] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:09:56] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.8199 EMA5=99.7121 EMA10=99.6134 EMA20=99.4860 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.108% gap5/20=+0.227% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.7900 > resistance=95.5864 (+4.398%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:09:56] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:10:06] 📈 [EMA520_CROSS] USA bar=202610201510 close=99.7700 EMA5=99.7314 EMA10=99.6419 EMA20=99.5130 gap5/20=+0.219% close/EMA20=+0.258% EMA20_slope(3)=+0.098% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:10:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201510 direction=BULLISH close=99.7700 REFERENCE=99.5130 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:10:06] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7700 EMA5=99.7314 EMA10=99.6419 EMA20=99.5130 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.098% gap5/20=+0.219% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.8199 > resistance=95.5864 (+4.429%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:10:06] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:10:16] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.8000 EMA5=99.7414 EMA10=99.6473 EMA20=99.5159 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.101% gap5/20=+0.227% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.8199 > resistance=95.5864 (+4.429%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:10:16] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:10:26] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.7400 EMA5=99.7214 EMA10=99.6364 EMA20=99.5102 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.096% gap5/20=+0.212% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.8199 > resistance=95.5864 (+4.429%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:10:26] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:10:36] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5773 EMA5=99.6671 EMA10=99.6068 EMA20=99.4947 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.080% gap5/20=+0.173% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.8199 > resistance=95.5864 (+4.429%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:10:36] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:10:47] 📡 [USA DATA] NQ=F 정규 현재=29730.2500 정규종가=29730.2500 정규=+0.040% 애프터/장전=+0.000% 합계=+0.040% 시각=2026-10-21 04:00:45 KST
+[2026-10-21 04:10:47] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.6700 EMA5=99.6980 EMA10=99.6237 EMA20=99.5035 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.089% gap5/20=+0.195% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.8199 > resistance=95.5864 (+4.429%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:10:47] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:10:59] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.6800 EMA5=99.7014 EMA10=99.6255 EMA20=99.5045 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.090% gap5/20=+0.198% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.8199 > resistance=95.5864 (+4.429%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:10:59] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:11:09] 📈 [EMA520_CROSS] USA bar=202610201511 close=99.6895 EMA5=99.6974 EMA10=99.6371 EMA20=99.5221 gap5/20=+0.176% close/EMA20=+0.168% EMA20_slope(3)=+0.072% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:11:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201511 direction=BULLISH close=99.6895 REFERENCE=99.5221 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:11:09] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.6895 EMA5=99.6974 EMA10=99.6371 EMA20=99.5221 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.072% gap5/20=+0.176% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6800 > resistance=95.5864 (+4.283%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:11:09] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:11:19] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4706 EMA5=99.6245 EMA10=99.5973 EMA20=99.5013 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.051% gap5/20=+0.124% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6800 > resistance=95.5864 (+4.283%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:11:19] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:11:29] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4750 EMA5=99.6259 EMA10=99.5981 EMA20=99.5017 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.051% gap5/20=+0.125% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6800 > resistance=95.5864 (+4.283%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:11:29] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:11:39] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4600 EMA5=99.6209 EMA10=99.5954 EMA20=99.5002 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.050% gap5/20=+0.121% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6800 > resistance=95.5864 (+4.283%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:11:39] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:11:49] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-10-21 04:11:50] 📡 [USA DATA] NQ=F 정규 현재=29724.7500 정규종가=29724.7500 정규=+0.022% 애프터/장전=+0.000% 합계=+0.022% 시각=2026-10-21 04:01:49 KST
+[2026-10-21 04:11:51] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5500 EMA5=99.6509 EMA10=99.6118 EMA20=99.5088 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.058% gap5/20=+0.143% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.6800 > resistance=95.5864 (+4.283%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:11:51] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:02] 📈 [EMA520_CROSS] USA bar=202610201512 close=99.5305 EMA5=99.6108 EMA10=99.5970 EMA20=99.5109 gap5/20=+0.100% close/EMA20=+0.020% EMA20_slope(3)=+0.025% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:12:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201512 direction=BULLISH close=99.5305 REFERENCE=99.5109 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:12:02] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5305 EMA5=99.6108 EMA10=99.5970 EMA20=99.5109 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.025% gap5/20=+0.100% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5500 > resistance=95.5864 (+4.147%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:12:02] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:13] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5950 EMA5=99.6323 EMA10=99.6087 EMA20=99.5170 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.031% gap5/20=+0.116% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5500 > resistance=95.5864 (+4.147%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:12:13] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5450 EMA5=99.6156 EMA10=99.5996 EMA20=99.5123 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.026% gap5/20=+0.104% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5500 > resistance=95.5864 (+4.147%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:12:23] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5600 EMA5=99.6206 EMA10=99.6024 EMA20=99.5137 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.028% gap5/20=+0.107% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5500 > resistance=95.5864 (+4.147%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:12:33] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:43] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5050 EMA5=99.6023 EMA10=99.5924 EMA20=99.5084 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.023% gap5/20=+0.094% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5500 > resistance=95.5864 (+4.147%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:12:43] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:54] 📡 [USA DATA] NQ=F 정규 현재=29728.5000 정규종가=29728.5000 정규=+0.034% 애프터/장전=+0.000% 합계=+0.034% 시각=2026-10-21 04:02:50 KST
+[2026-10-21 04:12:54] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5100 EMA5=99.6039 EMA10=99.5933 EMA20=99.5089 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.023% gap5/20=+0.095% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5500 > resistance=95.5864 (+4.147%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:12:54] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:12:54] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=BULLISH
+[2026-10-21 04:13:06] 📈 [EMA520_CROSS] USA bar=202610201513 close=99.4883 EMA5=99.5654 EMA10=99.5742 EMA20=99.5070 gap5/20=+0.059% close/EMA20=-0.019% EMA20_slope(3)=+0.002% cross20=- cross5/10=BEARISH candidate=BEARISH:0/10 aligned=- pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:13:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201513 direction=BULLISH close=99.4883 REFERENCE=99.5070 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:13:06] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4883 EMA5=99.5654 EMA10=99.5742 EMA20=99.5070 | EMA510=BEARISH candidate=BEARISH:0/10 | EMA20_slope=+0.002% gap5/20=+0.059% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:13:06] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:13:16] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4950 EMA5=99.5676 EMA10=99.5754 EMA20=99.5076 | EMA510=BEARISH candidate=BEARISH:0/10 | EMA20_slope=+0.003% gap5/20=+0.060% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:13:16] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:13:26] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.5150 EMA5=99.5743 EMA10=99.5790 EMA20=99.5095 | EMA510=BEARISH candidate=BEARISH:0/10 | EMA20_slope=+0.005% gap5/20=+0.065% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:13:26] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:13:36] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4300 EMA5=99.5460 EMA10=99.5636 EMA20=99.5014 | EMA510=BEARISH candidate=BEARISH:0/10 | EMA20_slope=-0.003% gap5/20=+0.045% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:13:36] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:13:46] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4300 EMA5=99.5460 EMA10=99.5636 EMA20=99.5014 | EMA510=BEARISH candidate=BEARISH:0/10 | EMA20_slope=-0.003% gap5/20=+0.045% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:13:46] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:13:57] 📡 [USA DATA] NQ=F 정규 현재=29723.2500 정규종가=29723.2500 정규=+0.017% 애프터/장전=+0.000% 합계=+0.017% 시각=2026-10-21 04:03:56 KST
+[2026-10-21 04:13:58] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3900 EMA5=99.5326 EMA10=99.5563 EMA20=99.4976 | EMA510=BEARISH candidate=BEARISH:0/10 | EMA20_slope=-0.007% gap5/20=+0.035% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:13:58] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:14:09] 📈 [EMA520_CROSS] USA bar=202610201514 close=99.4800 EMA5=99.5151 EMA10=99.5424 EMA20=99.4959 gap5/20=+0.019% close/EMA20=-0.016% EMA20_slope(3)=-0.013% cross20=- cross5/10=- candidate=BEARISH:1/10 aligned=- pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:14:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201514 direction=BULLISH close=99.4800 REFERENCE=99.4959 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:14:09] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4800 EMA5=99.5151 EMA10=99.5424 EMA20=99.4959 | EMA510=NONE candidate=BEARISH:1/10 | EMA20_slope=-0.013% gap5/20=+0.019% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3900 > resistance=95.5864 (+3.979%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:14:09] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:14:20] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4040 EMA5=99.4898 EMA10=99.5286 EMA20=99.4887 | EMA510=NONE candidate=BEARISH:1/10 | EMA20_slope=-0.020% gap5/20=+0.001% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3900 > resistance=95.5864 (+3.979%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:14:20] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:14:30] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4000 EMA5=99.4884 EMA10=99.5279 EMA20=99.4883 | EMA510=NONE candidate=BEARISH:1/10 | EMA20_slope=-0.021% gap5/20=+0.000% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3900 > resistance=95.5864 (+3.979%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:14:30] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:14:40] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3380 EMA5=99.4678 EMA10=99.5166 EMA20=99.4824 | EMA510=NONE candidate=BEARISH:1/10 | EMA20_slope=-0.027% gap5/20=-0.015% cross20=BEARISH | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3900 > resistance=95.5864 (+3.979%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:14:40] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:14:50] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3501 EMA5=99.4718 EMA10=99.5188 EMA20=99.4836 | EMA510=NONE candidate=BEARISH:1/10 | EMA20_slope=-0.025% gap5/20=-0.012% cross20=BEARISH | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3900 > resistance=95.5864 (+3.979%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:14:50] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:15:01] 📡 [USA DATA] NQ=F 정규 현재=29716.5000 정규종가=29716.5000 정규=-0.006% 애프터/장전=+0.000% 합계=-0.006% 시각=2026-10-21 04:04:57 KST
+[2026-10-21 04:15:01] 📈 [EMA520_CROSS] USA bar=202610201515 close=99.2800 EMA5=99.4079 EMA10=99.4754 EMA20=99.4642 gap5/20=-0.057% close/EMA20=-0.185% EMA20_slope(3)=-0.045% cross20=- cross5/10=- candidate=BEARISH:2/10 aligned=BEARISH pending=BEARISH:1/2 direction=BULLISH trigger=EMA520_RECONCILE_BEARISH_1/2
+[2026-10-21 04:15:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201515 direction=BULLISH close=99.2800 REFERENCE=99.4642 trigger=EMA520_RECONCILE_BEARISH_1/2
+[2026-10-21 04:15:01] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.2800 EMA5=99.4079 EMA10=99.4754 EMA20=99.4642 | EMA510=NONE candidate=BEARISH:2/10 | EMA20_slope=-0.045% gap5/20=-0.057% cross20=NONE | pending=BEARISH:1/2 trigger=EMA520_RECONCILE_BEARISH_1/2 | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3501 > resistance=95.5864 (+3.937%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:15:01] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:15:13] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4100 EMA5=99.4512 EMA10=99.4990 EMA20=99.4765 | EMA510=NONE candidate=BEARISH:2/10 | EMA20_slope=-0.033% gap5/20=-0.025% cross20=NONE | pending=BEARISH:1/2 trigger=EMA520_RECONCILE_BEARISH_1/2 | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3501 > resistance=95.5864 (+3.937%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:15:13] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:15:23] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4417 EMA5=99.4618 EMA10=99.5048 EMA20=99.4796 | EMA510=NONE candidate=BEARISH:2/10 | EMA20_slope=-0.030% gap5/20=-0.018% cross20=NONE | pending=BEARISH:1/2 trigger=EMA520_RECONCILE_BEARISH_1/2 | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3501 > resistance=95.5864 (+3.937%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:15:23] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:15:33] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3950 EMA5=99.4462 EMA10=99.4963 EMA20=99.4751 | EMA510=NONE candidate=BEARISH:2/10 | EMA20_slope=-0.034% gap5/20=-0.029% cross20=NONE | pending=BEARISH:1/2 trigger=EMA520_RECONCILE_BEARISH_1/2 | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3501 > resistance=95.5864 (+3.937%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:15:33] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:15:43] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.3050 EMA5=99.4162 EMA10=99.4799 EMA20=99.4665 | EMA510=NONE candidate=BEARISH:2/10 | EMA20_slope=-0.043% gap5/20=-0.051% cross20=NONE | pending=BEARISH:1/2 trigger=EMA520_RECONCILE_BEARISH_1/2 | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3501 > resistance=95.5864 (+3.937%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:15:43] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:15:53] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=99.4300 EMA5=99.4579 EMA10=99.5027 EMA20=99.4785 | EMA510=NONE candidate=BEARISH:2/10 | EMA20_slope=-0.031% gap5/20=-0.021% cross20=NONE | pending=BEARISH:1/2 trigger=EMA520_RECONCILE_BEARISH_1/2 | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=99.3501 > resistance=95.5864 (+3.937%, 완료 1분봉 2회) | USA_VERTEX_FINAL_BLOCKED: 1분 후 재확인에서도 방향/신뢰도 기준 미충족: Vertex=NEUTRAL (55.0%)
+[2026-10-21 04:15:53] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:16:04] 📡 [USA DATA] NQ=F 정규 현재=29721.5000 정규종가=29721.5000 정규=+0.011% 애프터/장전=+0.000% 합계=+0.011% 시각=2026-10-21 04:06:03 KST
+[2026-10-21 04:16:05] 📈 [EMA520_CROSS] USA bar=202610201516 close=99.4600 EMA5=99.4586 EMA10=99.4949 EMA20=99.4767 gap5/20=-0.018% close/EMA20=-0.017% EMA20_slope(3)=-0.021% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_CONFIRMED_BEARISH
+[2026-10-21 04:16:05] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201516 direction=BEARISH close=99.4600 REFERENCE=99.4767 trigger=EMA520_CONFIRMED_BEARISH
+[2026-10-21 04:16:05] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회)
+[2026-10-21 04:16:05] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4600 EMA5=99.4586 EMA10=99.4949 EMA20=99.4767 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.021% gap5/20=-0.018% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회) | USA_VERTEX_FINAL_PENDING_FIRST: Vertex 최종 확인 시작 대기
+[2026-10-21 04:16:05] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:16:16] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회)
+[2026-10-21 04:16:16] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4201 EMA5=99.4453 EMA10=99.4877 EMA20=99.4729 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.025% gap5/20=-0.028% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회) | USA_VERTEX_FINAL_PENDING_FIRST: Vertex 최종 확인 시작 대기
+[2026-10-21 04:16:17] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.13048719236563588% 15m=-0.1454327780171405% range15=0.543815471394038% eff15=0.1056625802685267 | K200F5=NA% basis=NA% USDKRW5=0.007544917099755466% DIV=N/A | count=647
+[2026-10-21 04:16:17] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:16:26] 📡 [USA DATA] ^TNX 정규 현재=5.1190 정규종가=5.1190 정규=-0.331% 애프터/장전=+0.000% 합계=-0.331% 시각=2026-10-21 03:58:00 KST
+[2026-10-21 04:16:27] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회)
+[2026-10-21 04:16:27] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.3800 EMA5=99.4319 EMA10=99.4804 EMA20=99.4691 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.029% gap5/20=-0.037% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회) | USA_VERTEX_FINAL_PENDING_FIRST: Vertex 최종 확인 시작 대기
+[2026-10-21 04:16:27] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.17076845806127672% 15m=-0.18570801557576955% range15=0.543815471394038% eff15=0.13108826657213557 | K200F5=NA% basis=NA% USDKRW5=0.0% DIV=N/A | count=648
+[2026-10-21 04:16:27] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:16:38] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회)
+[2026-10-21 04:16:38] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 WAIT
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4142 EMA5=99.4433 EMA10=99.4866 EMA20=99.4723 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.025% gap5/20=-0.029% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회) | USA_VERTEX_FINAL_PENDING_FIRST: Vertex 최종 확인 시작 대기
+[2026-10-21 04:16:38] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.13641386238071318% 15m=-0.1513585610993462% range15=0.543815471394038% eff15=0.10949647605899795 | K200F5=NA% basis=NA% USDKRW5=-0.005272240851417198% DIV=N/A | count=649
+[2026-10-21 04:16:38] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:16:41] 🧠 [VERTEX AI FULL] SOXL 전체 분석 원문 시작
+🧠 [AI 종합 결과] 미국 시장
+• 기준가 조회 시각: 2026-10-21 04:16:29 KST
+• QUANT 현재 방향: 상승
+• Vertex 판단(위 기준가 조회 시점의 자료 기준): 🟢 BULLISH (상승) → SOXL (78.0%)
+• 기준가(USD): SOXL $99.39 | SOXS $46.30
+• 목표가 (1D): SOXL $101.50 (+2.13%) | SOXS $45.20 (-2.38%)
+• 핵심 근거: [NORMAL] SOXL이 VWAP을 상회하고 15분봉 및 반도체 breadth가 상승 정렬되어 단기 BULLISH 진입 유효함.
+• 미장 추세: 시작 전이면 Vertex 방향을 반영하고, 진행 중에는 수동 /ai가 기준가를 재설정하지 않습니다.
+🧠 [VERTEX AI FULL] SOXL 전체 분석 원문 끝
+[2026-10-21 04:16:41] 🧠 [VERTEX AI] SOXL bias=BULLISH confidence=0.78 target=101.5 target_soxl=101.5 target_soxs=45.2 horizon=1D model=gemini-3.5-flash
+[2026-10-21 04:16:41] 🧠 [USA VERTEX MANAGED] full AI summary retained in file log; loop action message follows | bias=BULLISH
+[2026-10-21 04:16:41] 🧠 [USA VERTEX ENTRY GATE] status=APPROVED attempt=1/2 quant=BULLISH vertex=BULLISH confidence=0.780 reason=Vertex BULLISH 78.0% matches Quant
+[2026-10-21 04:16:48] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회)
+[2026-10-21 04:16:48] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4750 EMA5=99.4636 EMA10=99.4976 EMA20=99.4781 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.020% gap5/20=-0.015% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4300 > resistance=95.5864 (+4.021%, 완료 1분봉 2회)
+[2026-10-21 04:16:49] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.07533902561527306% 15m=-0.0902928642523615% range15=0.543815471394038% eff15=0.06396300249021755 | K200F5=NA% basis=NA% USDKRW5=-0.04522349700650796% DIV=N/A | count=650
+[2026-10-21 04:16:49] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:16:49] 📌 [매매] USA | REGULAR
+• 신호 발생 시각: 2026-10-21 04:16:49 KST
+• 방향: BEARISH → BULLISH (상승)
+• 판단: SOXL 매수 타이밍
+• Entry Filter: 0/0 ALLOW | USA_ENTRY_FILTER_DISABLED_EMA520
+👁️ 관망모드 — 실제 주문 없음
+💵 선택 종목 기준가: SOXL $99.47 (주문 처리 전 조회 2026-10-21 04:16:49 KST · 실제 체결가 아님)
+• 참고 현재가: SOXL=$99.47 | SOXS=$46.26
+[2026-10-21 04:16:50] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=BULLISH | 선택기준가=SOXL=99.4750 | 가격조회시각=2026-10-21 04:16:49 KST | 체결가는 별도 체결로그 참조
+[2026-10-21 04:17:00] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-10-21 04:17:00] 📈 [EMA520_CROSS] USA bar=202610201517 close=99.4750 EMA5=99.4674 EMA10=99.4935 EMA20=99.4778 gap5/20=-0.010% close/EMA20=-0.003% EMA20_slope(3)=-0.006% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:17:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201517 direction=BEARISH close=99.4750 REFERENCE=99.4778 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:17:00] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:00] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4750 EMA5=99.4674 EMA10=99.4935 EMA20=99.4778 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.006% gap5/20=-0.010% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:01] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.03517234448799922% 15m=-0.025125628140709733% range15=0.543815471394038% eff15=0.018648366403107398 | K200F5=NA% basis=NA% USDKRW5=0.00226347512992664% DIV=N/A | count=651
+[2026-10-21 04:17:01] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:17:12] 📡 [USA DATA] NQ=F 정규 현재=29722.7500 정규종가=29722.7500 정규=+0.015% 애프터/장전=+0.000% 합계=+0.015% 시각=2026-10-21 04:07:09 KST
+[2026-10-21 04:17:12] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:12] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.5500 EMA5=99.4924 EMA10=99.5072 EMA20=99.4850 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.001% gap5/20=+0.007% cross20=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:13] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.04019696512913562% 15m=0.05025125628139726% range15=0.543815471394038% eff15=0.03532071206555329 | K200F5=NA% basis=NA% USDKRW5=0.03845879464172697% DIV=N/A | count=652
+[2026-10-21 04:17:13] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:17:24] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:24] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4830 EMA5=99.4700 EMA10=99.4950 EMA20=99.4786 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.005% gap5/20=-0.009% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:25] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.027132951462160992% 15m=-0.017085427135676845% range15=0.543815471394038% eff15=0.01260566513421018 | K200F5=NA% basis=NA% USDKRW5=0.047507381317846153% DIV=N/A | count=653
+[2026-10-21 04:17:25] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:17:35] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:35] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.5300 EMA5=99.4857 EMA10=99.5035 EMA20=99.4831 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.000% gap5/20=+0.003% cross20=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:35] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.02009848256456781% 15m=0.030150753768842797% range15=0.543815471394038% eff15=0.02149613069647542 | K200F5=NA% basis=NA% USDKRW5=0.05052664523419459% DIV=N/A | count=654
+[2026-10-21 04:17:35] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:17:45] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:45] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4602 EMA5=99.4624 EMA10=99.4908 EMA20=99.4764 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.007% gap5/20=-0.014% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:46] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=-0.050045221585770516% 15m=-0.039999999999995595% range15=0.543815471394038% eff15=0.029364025379961592 | K200F5=NA% basis=NA% USDKRW5=0.007538954717944968% DIV=N/A | count=655
+[2026-10-21 04:17:46] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:17:56] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:56] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.5100 EMA5=99.4790 EMA10=99.4999 EMA20=99.4812 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=-0.002% gap5/20=-0.002% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4750 > resistance=95.5864 (+4.068%, 완료 1분봉 2회)
+[2026-10-21 04:17:56] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.0% 15m=0.010050251256288334% range15=0.543815471394038% eff15=0.007269555103231371 | K200F5=NA% basis=NA% USDKRW5=-0.012822666571543628% DIV=N/A | count=656
+[2026-10-21 04:17:56] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:18:06] 📈 [EMA520_CROSS] USA bar=202610201518 close=99.5430 EMA5=99.5004 EMA10=99.5077 EMA20=99.4870 gap5/20=+0.013% close/EMA20=+0.056% EMA20_slope(3)=+0.009% cross20=BULLISH cross5/10=- candidate=NEUTRAL:0/10 aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_REJECTED_FILTER_BULLISH
+[2026-10-21 04:18:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201518 direction=BEARISH close=99.5430 REFERENCE=99.4870 trigger=EMA520_REJECTED_FILTER_BULLISH
+[2026-10-21 04:18:06] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:06] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.5430 EMA5=99.5004 EMA10=99.5077 EMA20=99.4870 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.009% gap5/20=+0.013% cross20=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_REJECTED_FILTER_BULLISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:07] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.15393902807123716% 15m=0.04824363033317791% range15=0.543815471394038% eff15=0.03419777714448662 | K200F5=NA% basis=NA% USDKRW5=0.04675256533874794% DIV=N/A | count=657
+[2026-10-21 04:18:07] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:18:18] 📡 [USA DATA] NQ=F 정규 현재=29722.5000 정규종가=29722.5000 정규=+0.014% 애프터/장전=+0.000% 합계=+0.014% 시각=2026-10-21 04:08:15 KST
+[2026-10-21 04:18:18] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:18] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4920 EMA5=99.4834 EMA10=99.4984 EMA20=99.4822 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.004% gap5/20=+0.001% cross20=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_REJECTED_FILTER_BULLISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:19] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.10262601871415811% 15m=-0.003015226895819456% range15=0.543815471394038% eff15=0.0021604493734697465 | K200F5=NA% basis=NA% USDKRW5=-0.005282994555944054% DIV=N/A | count=658
+[2026-10-21 04:18:19] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:18:31] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:31] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4850 EMA5=99.4810 EMA10=99.4972 EMA20=99.4815 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.003% gap5/20=-0.000% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_REJECTED_FILTER_BULLISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:31] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.0955830566455429% 15m=-0.01005075631941299% range15=0.543815471394038% eff15=0.007165376898828462 | K200F5=NA% basis=NA% USDKRW5=0.03392529256653898% DIV=N/A | count=659
+[2026-10-21 04:18:31] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:18:41] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:41] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.5600 EMA5=99.5060 EMA10=99.5108 EMA20=99.4887 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.010% gap5/20=+0.017% cross20=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_REJECTED_FILTER_BULLISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:42] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.17104336452360425% 15m=0.06532991607617333% range15=0.543815471394038% eff15=0.04575531465577741 | K200F5=NA% basis=NA% USDKRW5=0.03618943309051659% DIV=N/A | count=660
+[2026-10-21 04:18:42] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:18:52] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:52] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4700 EMA5=99.4760 EMA10=99.4944 EMA20=99.4801 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.002% gap5/20=-0.004% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_REJECTED_FILTER_BULLISH | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.5100 > resistance=95.5864 (+4.105%, 완료 1분봉 2회)
+[2026-10-21 04:18:52] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.08049099506992619% 15m=-0.025126890798543577% range15=0.543815471394038% eff15=0.017722954771023248 | K200F5=NA% basis=NA% USDKRW5=-0.005282994555944054% DIV=N/A | count=661
+[2026-10-21 04:18:52] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-21 04:19:02] 📈 [EMA520_CROSS] USA bar=202610201519 close=99.4660 EMA5=99.4727 EMA10=99.4893 EMA20=99.4788 gap5/20=-0.006% close/EMA20=-0.013% EMA20_slope(3)=+0.001% cross20=- cross5/10=- candidate=NEUTRAL:0/10 aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:19:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610201519 direction=BEARISH close=99.4660 REFERENCE=99.4788 trigger=EMA520_WAIT_CROSS
+[2026-10-21 04:19:02] 🚀 [USA RESISTANCE BREAKOUT APPLY] BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4700 > resistance=95.5864 (+4.063%, 완료 1분봉 2회)
+[2026-10-21 04:19:02] 🔍 [QUANT] BEARISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BEARISH close=99.4660 EMA5=99.4727 EMA10=99.4893 EMA20=99.4788 | EMA510=NONE candidate=NEUTRAL:0/10 | EMA20_slope=+0.001% gap5/20=-0.006% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA RESISTANCE BREAKOUT: BEARISH→BULLISH | USA 저항선 돌파 확인: close=99.4700 > resistance=95.5864 (+4.063%, 완료 1분봉 2회)
+[2026-10-21 04:19:03] 🧭 [SWITCH AUDIT] USA BEARISH→BULLISH | KODEX5=0.11665816139088125% 15m=0.1802854351526273% range15=0.543815471394038% eff15=0.14835073760979978 | K200F5=NA% basis=NA% USDKRW5=-0.005282994555944054% DIV=N/A | count=662
+[2026-10-21 04:19:03] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
