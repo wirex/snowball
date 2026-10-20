@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.05
+# Version: 10.21.06
+# 10.21.06: Recheck session before every generation/retry; force free-key-only routing outside USA regular hours.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
@@ -147,9 +148,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.05"
-KOR_ENGINE_VERSION = "10.21.05"
-USA_ENGINE_VERSION = "10.21.05"
+VERSION = "10.21.06"
+KOR_ENGINE_VERSION = "10.21.06"
+USA_ENGINE_VERSION = "10.21.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2735,6 +2736,8 @@ JSON:
 
         for model_name in GEMINI_MODEL_FALLBACKS:
             for key_label, api_key in key_candidates:
+                if key_label == "PAYED" and not _usa_regular_vertex_window_open():
+                    continue
                 try:
                     gemini_call_no = _gemini_call_counter(
                         "POST_REVIEW", market_type
@@ -13955,6 +13958,8 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     # 3.7 FREE → 3.5 FREE → 3.7 PAYED → 3.5 PAYED 순서.
     for model_name in GEMINI_MODEL_FALLBACKS:
         for key_label, api_key in key_candidates:
+            if key_label == "PAYED" and not _usa_regular_vertex_window_open():
+                continue
             tried.append(f"{key_label}/{model_name}")
             try:
                 client = genai.Client(api_key=api_key)
@@ -15962,9 +15967,10 @@ def _free_gemini_key_for_market(market):
     return "FREE", GEMINI_API_KEY
 
 
-def _create_vertex_or_paid_client(cfg, credentials=None, market="USA"):
+def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_vertex=None):
     """Use free API only outside USA regular hours; Vertex plus paid fallback only in-session."""
-    if not _usa_regular_vertex_window_open():
+    vertex_allowed = _usa_regular_vertex_window_open() and allow_vertex is not False
+    if not vertex_allowed:
         free_label, free_key = _free_gemini_key_for_market(market)
         if not free_key:
             raise RuntimeError(
@@ -15999,8 +16005,32 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA"):
     )
 
 
+def _enforce_free_provider_offhours(client, provider, ticker, model):
+    """Immediately before generation, prohibit Vertex/paid providers outside USA regular hours."""
+    if _usa_regular_vertex_window_open():
+        return client, provider, model
+
+    ticker_text = str(ticker or "").strip().upper()
+    market = "KOR" if ticker_text in ("KOSPI200", "K200F") else "USA"
+    free_label, free_key = _free_gemini_key_for_market(market)
+    if not free_key:
+        raise RuntimeError(
+            f"{free_label} API 키가 없습니다. USA 정규장 외에는 Vertex/유료 API 호출을 금지합니다."
+        )
+
+    if str(provider or "") != free_label:
+        client = genai.Client(api_key=free_key)
+        log_to_file(
+            f"🔒 [AI PROVIDER GUARD] 생성 직전 세션 재검사 → {free_label}로 강제 전환 "
+            "(Vertex/유료 API 차단)"
+        )
+    free_model = str(GEMINI_MODEL or model or "gemini-3.5-flash").replace("models/", "").strip()
+    return client, free_label, free_model
+
+
 def _generate_content_with_paid_key_fallback(client, provider, ticker, model, contents, config):
-    """Retry a Vertex quota failure once with GEMINI_API_KEY_PAYED."""
+    """Retry Vertex transient/quota failures with paid Gemini only during USA regular hours."""
+    client, provider, model = _enforce_free_provider_offhours(client, provider, ticker, model)
     try:
         response = client.models.generate_content(
             model=model,
@@ -16906,7 +16936,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "이 호출에서는 다음 거래일 전망보다 지금의 단기 신규진입 방향 일치 여부를 우선 평가하라."
             )
 
-        client, _ai_provider = _create_vertex_or_paid_client(cfg, credentials, market=market)
+        client, _ai_provider = _create_vertex_or_paid_client(cfg, credentials, market=market, allow_vertex=_use_vertex_provider)
 
         _generation_config = genai_types.GenerateContentConfig(
                 temperature=0.1,
@@ -16991,8 +17021,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "최신 KOR 데이터:\n" + json.dumps(context, ensure_ascii=False)
             )
             try:
+                client, _ai_provider, _retry_model = _enforce_free_provider_offhours(
+                    client, _ai_provider, ticker, cfg["model"]
+                )
                 retry_response = client.models.generate_content(
-                    model=cfg["model"],
+                    model=_retry_model,
                     contents=retry_prompt,
                     config=genai_types.GenerateContentConfig(
                         temperature=0.0,
@@ -17621,7 +17654,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         # Also initialize _ai_provider: the fallback wrapper requires the actual initial provider.
         vertex_cfg = dict(cfg)
         vertex_cfg["project_id"] = project_id
-        client, _ai_provider = _create_vertex_or_paid_client(vertex_cfg, credentials, market="KOR")
+        client, _ai_provider = _create_vertex_or_paid_client(vertex_cfg, credentials, market="KOR", allow_vertex=_use_vertex_provider)
 
         response = None
         vertex_attempts = 3
@@ -17726,8 +17759,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     + json.dumps(context, ensure_ascii=False)
                 )
                 try:
+                    client, _ai_provider, _retry_model = _enforce_free_provider_offhours(
+                        client, _ai_provider, ticker, cfg["model"]
+                    )
                     retry_response = client.models.generate_content(
-                        model=cfg["model"],
+                        model=_retry_model,
                         contents=retry_prompt,
                         config=genai_types.GenerateContentConfig(
                             temperature=0.0,
