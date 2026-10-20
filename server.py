@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.14
+# Version: 10.20.15
+# 10.20.15: USA final Vertex entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
 # 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
 # 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
@@ -138,9 +139,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.14"
-KOR_ENGINE_VERSION = "10.20.14"
-USA_ENGINE_VERSION = "10.20.14"
+VERSION = "10.20.15"
+KOR_ENGINE_VERSION = "10.20.15"
+USA_ENGINE_VERSION = "10.20.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -192,6 +193,7 @@ AI_QUANT_MISMATCH_RECHECK_LOCK = threading.Lock()
 # 10.09.05: Vertex 호출과 결과 스냅샷을 원자적으로 처리해 동시 AI 호출 간 결과 혼선을 방지한다.
 VERTEX_ANALYSIS_LOCK = threading.RLock()
 AI_QUANT_MISMATCH_SKIP_LOG_STATE = {"KOR": "", "USA": ""}
+USA_QUANT_VERTEX_GATE_LOCK = threading.RLock()
 
 
 def _serialize_vertex_analysis(func):
@@ -741,6 +743,10 @@ LIVE_CONFIG = {
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
     # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
     "USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
+    # 10.20.15: Final Vertex confirmation is required before a USA directional entry.
+    "USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED": True,
+    "USA_QUANT_VERTEX_ENTRY_CONFIRM_MIN_CONFIDENCE": 0.75,
+    "USA_QUANT_VERTEX_ENTRY_CONFIRM_DELAY_SECONDS": 60.0,
     # 10.19.06: accept a USA fixed-trend direction change only at this Vertex confidence or higher.
     "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.75,
     # 10.20.01: stronger opposite result may reverse immediately; medium-confidence reversals need a quick second check.
@@ -8590,8 +8596,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         frame = frame.loc[valid].copy()
         closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
         slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
-        if len(closes) < 20+slope_n+2:
-            raise ValueError(f"need {20+slope_n+2} completed bars, got {len(closes)}")
+        # EMA20 plus the slope lookback and the current bar: 24 completed bars when slope_n=3.
+        min_completed_bars = 20 + slope_n + 1
+        if len(closes) < min_completed_bars:
+            raise ValueError(f"need {min_completed_bars} completed bars, got {len(closes)}")
 
         ema5 = closes.ewm(span=5,adjust=False).mean()
         ema20 = closes.ewm(span=20,adjust=False).mean()
@@ -8708,6 +8716,9 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         direction=_dir(state.get("direction"))
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
+        # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
+        if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
+            state["last_signal_bar_key"] = bar_key
         entry_allowed,entry_score,entry_min=True,0,0
         entry_reason="USA_ENTRY_FILTER_DISABLED_EMA520"
         price_ema20_ok=ema20_50_ok=rsi_ok=False
@@ -8737,7 +8748,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SCORE":1 if direction=="BULLISH" else -1 if direction=="BEARISH" else 0,
             "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
-            "EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_CLOSE":close_now,
+            "EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
             "EMA5_VALUE":e5,"EMA20_VALUE":e20,"EMA20_SLOPE_PCT":slope_pct,"EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
             "EMA520_GOLDEN_CROSS":bool(golden),"EMA520_DEAD_CROSS":bool(dead),"EMA520_CROSS_DIRECTION":cross or "NONE","EMA520_ALIGNED_DIRECTION":aligned or "NONE",
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,"EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
@@ -8758,8 +8769,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,"EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,
             "EMA520_DIRECTION_CHANGED":False,"EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
             "MAJOR_SWING_3M_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_FLIP_CONFIRMED":False,"MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR",
-            "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False if mode=="KOR" else True,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
-            "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"REASON":error_reason,
+            "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
+            "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"EMA520_BAR_KEY":"","EMA520_SIGNAL_BAR_KEY":"","REASON":error_reason,
         }
 
 
@@ -8769,6 +8780,255 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     if mode not in ("KOR", "USA"):
         mode = "KOR"
     return _calculate_ema520_cross_1m(df, mode)
+
+
+def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_date, attempt):
+    """Run the final USA Vertex check; on mismatch/error, retry once after 60s."""
+    ai_ok = False
+    vertex_direction = ""
+    vertex_confidence = 0.0
+    vertex_reason = ""
+    error_reason = ""
+    attempt = int(attempt or 1)
+
+    try:
+        with USA_QUANT_VERTEX_GATE_LOCK:
+            gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+            if str(gate.get("key") or "") != str(candidate_key or ""):
+                return
+            if str(LIVE_CONFIG.get("_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY") or "") != str(candidate_key or ""):
+                return
+
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_hm = now_ny.strftime("%H%M")
+        if (
+            now_ny.strftime("%Y-%m-%d") != str(session_date or "")
+            or get_usa_session(now_ny) != "REGULAR"
+            or not ("0940" <= now_hm < "1550")
+        ):
+            error_reason = f"확인 가능 시간 종료({now_hm} NY)"
+        else:
+            with VERTEX_ANALYSIS_LOCK:
+                with USA_QUANT_VERTEX_GATE_LOCK:
+                    gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+                    if str(gate.get("key") or "") != str(candidate_key or ""):
+                        return
+                previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+                previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+                previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
+                previous_candidate = str(LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION") or "")
+                LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+                LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
+                LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = f"QUANT_ENTRY_CONFIRM_{attempt}"
+                LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION"] = str(quant_direction or "").upper().strip()
+                try:
+                    ai_ok = bool(run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None))
+                    if ai_ok:
+                        vertex_direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "").upper().strip()
+                        try:
+                            vertex_confidence = float(LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0)
+                        except (TypeError, ValueError):
+                            vertex_confidence = 0.0
+                        vertex_reason = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "").strip()
+                finally:
+                    LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
+                    LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
+                    LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
+                    LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION"] = previous_candidate
+    except Exception as e:
+        error_reason = f"{type(e).__name__}: {e}"
+        log_to_file(
+            f"⚠️ [USA VERTEX ENTRY GATE] query exception | attempt={attempt} "
+            f"| candidate={candidate_key} | {error_reason}"
+        )
+    finally:
+        with USA_QUANT_VERTEX_GATE_LOCK:
+            if str(LIVE_CONFIG.get("_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY") or "") == str(candidate_key or ""):
+                LIVE_CONFIG["_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY"] = ""
+
+    now_ts = time.time()
+    min_confidence = max(
+        0.0,
+        min(1.0, float(LIVE_CONFIG.get("USA_QUANT_VERTEX_ENTRY_CONFIRM_MIN_CONFIDENCE", 0.75) or 0.75)),
+    )
+    matched = bool(
+        ai_ok
+        and vertex_direction == str(quant_direction or "").upper().strip()
+        and vertex_confidence >= min_confidence
+    )
+    schedule_second_check = False
+    send_text = ""
+    with USA_QUANT_VERTEX_GATE_LOCK:
+        gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+        if str(gate.get("key") or "") != str(candidate_key or ""):
+            log_to_file(f"ℹ️ [USA VERTEX ENTRY GATE] stale result ignored | candidate={candidate_key}")
+            return
+        gate["last_attempt"] = attempt
+        gate["last_vertex_direction"] = vertex_direction or ("ERROR" if not ai_ok else "NEUTRAL")
+        gate["last_vertex_confidence"] = float(vertex_confidence or 0.0)
+        gate["last_vertex_reason"] = vertex_reason or error_reason
+        gate["last_query_ts"] = now_ts
+        if matched:
+            gate["status"] = "APPROVED"
+            gate["approved_ts"] = now_ts
+            gate["approved_direction"] = str(quant_direction or "").upper().strip()
+            gate["reason"] = f"Vertex {vertex_direction} {vertex_confidence:.1%} matches Quant"
+            send_text = (
+                f"✅ [USA VERTEX 최종확인] Quant={quant_direction} / Vertex={vertex_direction} "
+                f"({vertex_confidence:.1%})\n"
+                "• 방향 일치 및 신뢰도 기준 충족 → 신규 진입 허용"
+            )
+        elif attempt == 1:
+            gate["status"] = "PENDING_CONFIRM"
+            gate["reason"] = (
+                f"1차 확인 불일치/불충분: Vertex={vertex_direction or 'ERROR'} "
+                f"({vertex_confidence:.1%}); 60초 후 재확인"
+            )
+            schedule_second_check = True
+            send_text = (
+                f"⏳ [USA VERTEX 최종확인 대기] Quant={quant_direction} / "
+                f"Vertex={vertex_direction or '응답 실패'} ({vertex_confidence:.1%})\n"
+                "• 60초 후 Vertex에 한 번 더 확인합니다.\n"
+                "• 확인 중 신규 진입은 보류하고 기존 포지션 청산·손절은 유지합니다."
+            )
+        else:
+            gate["status"] = "BLOCKED"
+            gate["blocked_ts"] = now_ts
+            gate["reason"] = (
+                f"1분 후 재확인에서도 방향/신뢰도 기준 미충족: "
+                f"Vertex={vertex_direction or 'ERROR'} ({vertex_confidence:.1%})"
+            )
+            send_text = (
+                f"🛑 [USA VERTEX 최종확인 차단] Quant={quant_direction} / "
+                f"재확인 Vertex={vertex_direction or '응답 실패'} ({vertex_confidence:.1%})\n"
+                "• 재확인에서도 일치하지 않거나 신뢰도 기준 미달 → 이번 신호의 신규 진입 차단\n"
+                "• Quant 신호 기록과 기존 포지션 청산·손절은 계속 작동합니다."
+            )
+        LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+
+    log_to_file(
+        f"🧠 [USA VERTEX ENTRY GATE] status={gate.get('status')} "
+        f"attempt={attempt}/2 quant={quant_direction} vertex={vertex_direction or 'ERROR'} "
+        f"confidence={vertex_confidence:.3f} reason={gate.get('reason') or error_reason or vertex_reason}"
+    )
+    if send_text:
+        try:
+            send_telegram_message(send_text)
+        except Exception:
+            pass
+    if schedule_second_check:
+        try:
+            delay = max(
+                1.0,
+                min(300.0, float(LIVE_CONFIG.get("USA_QUANT_VERTEX_ENTRY_CONFIRM_DELAY_SECONDS", 60.0) or 60.0)),
+            )
+            timer = threading.Timer(
+                delay,
+                _start_usa_quant_vertex_gate_query,
+                args=(candidate_key, quant_direction, session_date, 2),
+            )
+            timer.daemon = True
+            timer.start()
+            log_to_file(
+                f"⏱️ [USA VERTEX ENTRY GATE] mismatch → second Vertex query in {delay:.0f}s | key={candidate_key}"
+            )
+        except Exception as e:
+            with USA_QUANT_VERTEX_GATE_LOCK:
+                gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+                if str(gate.get("key") or "") == str(candidate_key or ""):
+                    gate["status"] = "BLOCKED"
+                    gate["reason"] = f"재확인 타이머 예약 실패: {type(e).__name__}: {e}"
+                    LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+            log_to_file(f"⚠️ [USA VERTEX ENTRY GATE] second-check timer failed: {type(e).__name__}: {e}")
+
+
+def _start_usa_quant_vertex_gate_query(candidate_key, quant_direction, session_date, attempt=1):
+    """Start one guarded Vertex query for the current USA Quant signal epoch."""
+    attempt = int(attempt or 1)
+    expected_status = "QUEUED" if attempt == 1 else "PENDING_CONFIRM"
+    with USA_QUANT_VERTEX_GATE_LOCK:
+        gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+        if str(gate.get("key") or "") != str(candidate_key or ""):
+            return False
+        if str(gate.get("status") or "") != expected_status:
+            return False
+        if str(LIVE_CONFIG.get("_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY") or ""):
+            if attempt == 1:
+                gate["status"] = "QUEUED"
+                LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+            return False
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_hm = now_ny.strftime("%H%M")
+        if (
+            now_ny.strftime("%Y-%m-%d") != str(session_date or "")
+            or get_usa_session(now_ny) != "REGULAR"
+            or not ("0940" <= now_hm < "1550")
+        ):
+            gate["status"] = "BLOCKED"
+            gate["reason"] = f"Vertex 확인 시간 종료({now_hm} NY)"
+            gate["blocked_ts"] = time.time()
+            LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+            return False
+        LIVE_CONFIG["_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY"] = str(candidate_key or "")
+        gate["status"] = "PENDING_FIRST" if attempt == 1 else "PENDING_CONFIRM"
+        gate["attempt"] = attempt
+        gate["request_started_ts"] = time.time()
+        LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+    thread = threading.Thread(
+        target=_usa_quant_vertex_gate_query_worker,
+        args=(candidate_key, quant_direction, session_date, attempt),
+        daemon=True,
+        name=f"USAQuantVertexConfirm{attempt}",
+    )
+    thread.start()
+    return True
+
+
+def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
+    """Return whether a USA directional entry is approved by the current Vertex check."""
+    direction = str(quant_direction or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        return True, "NOT_DIRECTIONAL", ""
+    if not bool(LIVE_CONFIG.get("USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED", True)):
+        return True, "DISABLED", "Vertex final confirmation disabled"
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    now_hm = now_ny.strftime("%H%M")
+    if get_usa_session(now_ny) != "REGULAR" or not ("0940" <= now_hm < "1550"):
+        return True, "OUTSIDE_ENTRY_WINDOW", ""
+    result = quant_result if isinstance(quant_result, dict) else {}
+    signal_bar_key = str(
+        result.get("EMA520_SIGNAL_BAR_KEY") or result.get("EMA520_BAR_KEY") or "SESSION_DIRECTION"
+    ).strip()
+    session_date = now_ny.strftime("%Y-%m-%d")
+    candidate_key = f"{session_date}:{signal_bar_key}:{direction}"
+    launch = False
+    with USA_QUANT_VERTEX_GATE_LOCK:
+        gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+        if str(gate.get("key") or "") != candidate_key:
+            gate = {
+                "key": candidate_key,
+                "session_date": session_date,
+                "signal_bar_key": signal_bar_key,
+                "direction": direction,
+                "status": "QUEUED",
+                "attempt": 0,
+                "reason": "Vertex 최종 확인 시작 대기",
+                "created_ts": time.time(),
+            }
+            LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+        status = str(gate.get("status") or "QUEUED")
+        launch = status == "QUEUED" and not str(
+            LIVE_CONFIG.get("_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY") or ""
+        )
+    if launch:
+        _start_usa_quant_vertex_gate_query(candidate_key, direction, session_date, 1)
+    with USA_QUANT_VERTEX_GATE_LOCK:
+        gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+        if str(gate.get("key") or "") != candidate_key:
+            return False, "PENDING_FIRST", "다른 Quant 신호의 Vertex 요청이 진행 중"
+        status = str(gate.get("status") or "QUEUED")
+        reason = str(gate.get("reason") or "")
+    return status == "APPROVED", status, reason
 
 
 # ==============================================================================
@@ -15666,6 +15926,18 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             + "\n\n완료 5분봉 다중시간축:\n"
             + json.dumps(usa_ai_context, ensure_ascii=False)
         )
+        _quant_entry_candidate = str(
+            LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION") or ""
+        ).upper().strip()
+        if _quant_entry_candidate in ("BULLISH", "BEARISH"):
+            prompt += (
+                "\n\n[실시간 신규진입 최종확인]\n"
+                f"Snowball Quant의 현재 신규진입 후보는 {_quant_entry_candidate}이다. "
+                "후보 방향을 그대로 따라 하지 말고, 최근 완료 5분/15분 방향, VWAP, SOXX/반도체 breadth, NQ/VIX 및 최신 가격을 독립적으로 재확인하라. "
+                "후보 방향과 단기 근거가 실제로 정렬될 때만 그 방향을 bias로 반환하라. "
+                "반대 근거가 강하거나 확인할 수 없으면 반대 방향 또는 NEUTRAL을 반환하라. "
+                "이 호출에서는 다음 거래일 전망보다 지금의 단기 신규진입 방향 일치 여부를 우선 평가하라."
+            )
 
         client_kwargs = {
             "enterprise": True,
@@ -15908,13 +16180,16 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         else:
             entry_risk = str(result.get("entry_risk") or "NORMAL").upper()
 
-        if bias == "NEUTRAL" and usa_st_bias == "BULLISH" and quant_final == "BULLISH":
+        _quant_entry_confirmation_active = str(
+            LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION") or ""
+        ).upper().strip() in ("BULLISH", "BEARISH")
+        if not _quant_entry_confirmation_active and bias == "NEUTRAL" and usa_st_bias == "BULLISH" and quant_final == "BULLISH":
             bias = "BULLISH"
             log_to_file(
                 f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BULLISH 유지 | "
                 f"RSI2={rsi2_value} | ENTRY_RISK={entry_risk}"
             )
-        elif bias == "NEUTRAL" and usa_st_bias == "BEARISH" and quant_final == "BEARISH":
+        elif not _quant_entry_confirmation_active and bias == "NEUTRAL" and usa_st_bias == "BEARISH" and quant_final == "BEARISH":
             bias = "BEARISH"
             log_to_file(
                 f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BEARISH 유지 | "
@@ -21826,6 +22101,26 @@ def data_thread():
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
+            # 10.20.15: USA regular-session new entries require independent Vertex confirmation.
+            # This only gates new entries; execute_decision still handles exits and risk controls.
+            if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
+                _vertex_entry_allowed, _vertex_entry_status, _vertex_entry_reason = (
+                    _ensure_usa_quant_vertex_entry_confirmation(quant_result, new_signal)
+                )
+                quant_result["USA_VERTEX_ENTRY_CONFIRM_STATUS"] = _vertex_entry_status
+                quant_result["USA_VERTEX_ENTRY_CONFIRM_REASON"] = _vertex_entry_reason
+                if not _vertex_entry_allowed:
+                    entry_filter_allowed = False
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                        f"Vertex final confirmation {_vertex_entry_status}: "
+                        f"{_vertex_entry_reason or '방향 일치/신뢰도 확인 대기'}"
+                    )
+                    reason = (
+                        f"{reason} | USA_VERTEX_FINAL_{_vertex_entry_status}: "
+                        f"{_vertex_entry_reason or '신규 진입 대기'}"
+                    )
+                    quant_result["REASON"] = reason
 
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
             if (
