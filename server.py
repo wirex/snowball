@@ -22758,6 +22758,7 @@ def data_thread():
                     and not is_market_opening_warmup_active(mode)
                     and not (
                         mode == "USA"
+                        and not usa_vertex_entry_release_signal
                         and (
                             usa_vertex_query_started_this_cycle
                             or bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
