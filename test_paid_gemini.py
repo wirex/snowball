@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """One-shot, no-trade smoke test for GEMINI_API_KEY_PAYED.
 
-Reads the same top-level config.json key as server.py, never prints the key, and makes
-one tiny paid Gemini API request using the configured model.
+Reads the paid key from the same config.json as server.py, never prints the key,
+and uses VERTEX_MODEL (the model used by server.py's Vertex fallback path).
 """
 from __future__ import annotations
 
@@ -29,16 +29,10 @@ def main() -> int:
         or ""
     ).strip()
     model = str(
-        config.get("GEMINI_MODEL")
-        or os.environ.get("GEMINI_MODEL")
-        or "gemini-3.7-flash"
+        config.get("VERTEX_MODEL")
+        or os.environ.get("VERTEX_MODEL")
+        or "gemini-3.5-flash"
     ).strip().replace("models/", "")
-    if model.lower() in {
-        "gemini-2.0-flash", "gemini-2.0-flash-001",
-        "gemini-2.5-flash", "gemini-2.5-flash-preview-05-20",
-        "gemini-2.5-flash-preview-09-2025",
-    }:
-        model = "gemini-3.7-flash"
 
     if not api_key:
         print("[FAIL] GEMINI_API_KEY_PAYED is missing in config.json and environment.")
