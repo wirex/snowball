@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.04
-# 10.21.04: Prioritize directional Vertex confidence >=75% over Quant for USA entries; harden paid Gemini fallback and fix KOR provider setup.
+# Version: 10.21.05
+# 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
@@ -147,9 +147,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.04"
-KOR_ENGINE_VERSION = "10.21.04"
-USA_ENGINE_VERSION = "10.21.04"
+VERSION = "10.21.05"
+KOR_ENGINE_VERSION = "10.21.05"
+USA_ENGINE_VERSION = "10.21.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1255,7 +1255,12 @@ def _gemini_key_candidates_for_market(market_type):
     candidates = []
     if free_key:
         candidates.append((free_label, free_key))
-    if GEMINI_API_KEY_PAYED and GEMINI_API_KEY_PAYED not in [k for _, k in candidates]:
+    # Paid API is permitted only while the USA regular session is open.
+    if (
+        _usa_regular_vertex_window_open()
+        and GEMINI_API_KEY_PAYED
+        and GEMINI_API_KEY_PAYED not in [k for _, k in candidates]
+    ):
         candidates.append(("PAYED", GEMINI_API_KEY_PAYED))
     return candidates
 
@@ -15928,8 +15933,49 @@ def _is_vertex_fallback_error(error):
     )
 
 
-def _create_vertex_or_paid_client(cfg, credentials=None):
-    """Use the paid Gemini API key during an active Vertex quota cooldown."""
+def _usa_regular_vertex_window_open():
+    """True only during an actual USA regular trading session; fail closed on uncertainty."""
+    try:
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        if get_usa_session(now_ny) != "REGULAR":
+            return False
+        is_open, _reason = is_trading_day("USA")
+        return bool(is_open)
+    except Exception as exc:
+        try:
+            log_to_file(
+                f"🔒 [AI PROVIDER GUARD] USA 정규장 판정 실패 → Vertex 사용 금지: "
+                f"{type(exc).__name__}"
+            )
+        except Exception:
+            pass
+        return False
+
+
+def _free_gemini_key_for_market(market):
+    """Return only the market-specific free API key; never return the paid key."""
+    market = str(market or "").strip().upper()
+    if market == "USA":
+        return "FREE-USA", GEMINI_API_KEY2
+    if market == "KOR":
+        return "FREE-KOR", GEMINI_API_KEY
+    return "FREE", GEMINI_API_KEY
+
+
+def _create_vertex_or_paid_client(cfg, credentials=None, market="USA"):
+    """Use free API only outside USA regular hours; Vertex plus paid fallback only in-session."""
+    if not _usa_regular_vertex_window_open():
+        free_label, free_key = _free_gemini_key_for_market(market)
+        if not free_key:
+            raise RuntimeError(
+                f"{free_label} API 키가 없습니다. USA 정규장 외에는 Vertex/유료 API를 사용하지 않습니다."
+            )
+        log_to_file(
+            f"🔒 [AI PROVIDER GUARD] USA 정규장 외 → {free_label}만 사용 "
+            "(Vertex 및 유료 API 차단)"
+        )
+        return genai.Client(api_key=free_key), free_label
+
     if _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
         log_to_file(
             "🔁 [GEMINI FALLBACK] Vertex quota cooldown active → "
@@ -16637,9 +16683,21 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     market = str(market or "USA").upper().strip()
     ticker = str(ticker or "SOXL").upper().strip()
-    cfg = _get_vertex_ai_config()
+    _use_vertex_provider = _usa_regular_vertex_window_open()
+    if _use_vertex_provider:
+        cfg = _get_vertex_ai_config()
+    else:
+        cfg = {
+            "enabled": True,
+            "project_id": "",
+            "location": "global",
+            "model": str(GEMINI_MODEL or "gemini-3.5-flash").replace("models/", "").strip(),
+        }
+        log_to_file(
+            "🔒 [AI PROVIDER GUARD] USA 정규장 외 수동 분석 → 무료 Gemini API만 사용"
+        )
 
-    if _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
+    if _use_vertex_provider and _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
         remaining = _vertex_quota_remaining_sec()
         send_telegram_message(
             f"🧠 [AI 종합 결과] {market} 시장\n"
@@ -16653,13 +16711,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
         )
         return False
-    elif _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+    elif _use_vertex_provider and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
         log_to_file(
             f"🔁 [GEMINI FALLBACK] Vertex cooldown({_vertex_quota_remaining_sec()}s) "
             "우회 → GEMINI_API_KEY_PAYED 사용"
         )
 
-    if not cfg["enabled"]:
+    if _use_vertex_provider and not cfg["enabled"]:
         send_telegram_message(
             f"🧠 [AI 종합 결과] {market} 시장\n"
             "• Vertex AI: 비활성화 상태입니다. VERTEX_AI_ENABLED 설정을 확인하세요.\n"
@@ -16679,29 +16737,28 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         credentials = None
         project_id = cfg["project_id"]
 
-        if SERVICE_ACCOUNT and os.path.exists(SERVICE_ACCOUNT):
-            try:
-                credentials = Credentials.from_service_account_file(
-                    SERVICE_ACCOUNT,
-                    scopes=["https://www.googleapis.com/auth/cloud-platform"],
-                )
-                if not project_id:
-                    project_id = str(
-                        getattr(credentials, "project_id", "") or ""
-                    ).strip()
-            except Exception as e:
-                log_to_file(
-                    f"⚠️ [VERTEX AUTH] 서비스계정 로드 실패 → ADC 사용: "
-                    f"{type(e).__name__}: {e}"
-                )
+        if _use_vertex_provider:
+            if SERVICE_ACCOUNT and os.path.exists(SERVICE_ACCOUNT):
+                try:
+                    credentials = Credentials.from_service_account_file(
+                        SERVICE_ACCOUNT,
+                        scopes=["https://www.googleapis.com/auth/cloud-platform"],
+                    )
+                    if not project_id:
+                        project_id = str(
+                            getattr(credentials, "project_id", "") or ""
+                        ).strip()
+                except Exception as e:
+                    log_to_file(
+                        f"⚠️ [VERTEX AUTH] 서비스계정 로드 실패 → ADC 사용: "
+                        f"{type(e).__name__}: {e}"
+                    )
 
-        if not project_id:
-            raise RuntimeError(
-                "Vertex AI 프로젝트가 없습니다. "
-                "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
-            )
-
-        df = fetch_yahoo_daily_history(ticker, range_="6mo")
+            if not project_id:
+                raise RuntimeError(
+                    "Vertex AI 프로젝트가 없습니다. "
+                    "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
+                )
         if df.empty or len(df) < 60:
             raise RuntimeError(
                 f"Vertex 입력 일봉 부족: {0 if df is None else len(df)}개"
@@ -16849,7 +16906,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "이 호출에서는 다음 거래일 전망보다 지금의 단기 신규진입 방향 일치 여부를 우선 평가하라."
             )
 
-        client, _ai_provider = _create_vertex_or_paid_client(cfg, credentials)
+        client, _ai_provider = _create_vertex_or_paid_client(cfg, credentials, market=market)
 
         _generation_config = genai_types.GenerateContentConfig(
                 temperature=0.1,
@@ -17308,57 +17365,72 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         return False
 
     ticker = "KOSPI200"
+    _use_vertex_provider = _usa_regular_vertex_window_open()
     try:
-        cfg = _get_vertex_ai_config()
-        if _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
-            remaining = _vertex_quota_remaining_sec()
-            if observation_only:
-                log_to_file(
-                    f"⏭️ [KOR AI OBSERVATION] Vertex quota blocked; no paid fallback key; "
-                    f"no query | retry_protection={remaining}s"
-                )
-            else:
-                send_telegram_message(
-                    "🧠 [AI 종합 결과] 한국 시장\n"
-                    "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
-                    f"• 재호출 보호: 약 {remaining}초\n"
-                    "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-                    + (
-                        "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                        if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
-                        else ""
+        if _use_vertex_provider:
+            cfg = _get_vertex_ai_config()
+            if _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
+                remaining = _vertex_quota_remaining_sec()
+                if observation_only:
+                    log_to_file(
+                        f"⏭️ [KOR AI OBSERVATION] Vertex quota blocked; no paid fallback key; "
+                        f"no query | retry_protection={remaining}s"
                     )
-                )
-            return False
-        elif _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
-            log_to_file(
-                f"🔁 [GEMINI FALLBACK] KOR Vertex cooldown({_vertex_quota_remaining_sec()}s) "
-                "우회 → GEMINI_API_KEY_PAYED 사용"
-            )
-        credentials = None
-        project_id = cfg["project_id"]
-
-        # USA Vertex 경로와 동일하게 서비스계정의 project_id도 fallback으로 사용한다.
-        if SERVICE_ACCOUNT and os.path.exists(SERVICE_ACCOUNT):
-            try:
-                credentials = Credentials.from_service_account_file(
-                    SERVICE_ACCOUNT,
-                    scopes=["https://www.googleapis.com/auth/cloud-platform"],
-                )
-                if not project_id:
-                    project_id = str(
-                        getattr(credentials, "project_id", "") or ""
-                    ).strip()
-            except Exception as e:
+                else:
+                    send_telegram_message(
+                        "🧠 [AI 종합 결과] 한국 시장\n"
+                        "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
+                        f"• 재호출 보호: 약 {remaining}초\n"
+                        "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
+                        + (
+                            "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
+                            if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
+                            else ""
+                        )
+                    )
+                return False
+            elif _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
                 log_to_file(
-                    f"⚠️ [VERTEX AUTH] KOR 서비스계정 로드 실패 → ADC 사용: "
-                    f"{type(e).__name__}: {e}"
+                    f"🔁 [GEMINI FALLBACK] KOR Vertex cooldown({_vertex_quota_remaining_sec()}s) "
+                    "우회 → GEMINI_API_KEY_PAYED 사용"
                 )
 
-        if not project_id:
-            raise RuntimeError(
-                "Vertex AI 프로젝트가 없습니다. "
-                "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
+            credentials = None
+            project_id = cfg["project_id"]
+
+            # USA Vertex 경로와 동일하게 서비스계정의 project_id도 fallback으로 사용한다.
+            if SERVICE_ACCOUNT and os.path.exists(SERVICE_ACCOUNT):
+                try:
+                    credentials = Credentials.from_service_account_file(
+                        SERVICE_ACCOUNT,
+                        scopes=["https://www.googleapis.com/auth/cloud-platform"],
+                    )
+                    if not project_id:
+                        project_id = str(
+                            getattr(credentials, "project_id", "") or ""
+                        ).strip()
+                except Exception as e:
+                    log_to_file(
+                        f"⚠️ [VERTEX AUTH] KOR 서비스계정 로드 실패 → ADC 사용: "
+                        f"{type(e).__name__}: {e}"
+                    )
+
+            if not project_id:
+                raise RuntimeError(
+                    "Vertex AI 프로젝트가 없습니다. "
+                    "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
+                )
+        else:
+            cfg = {
+                "enabled": True,
+                "project_id": "",
+                "location": "global",
+                "model": str(GEMINI_MODEL or "gemini-3.5-flash").replace("models/", "").strip(),
+            }
+            credentials = None
+            project_id = ""
+            log_to_file(
+                "🔒 [AI PROVIDER GUARD] USA 정규장 외 KOR 분석 → 무료 Gemini API만 사용"
             )
 
         k200f = fetch_k200_futures_quote()
@@ -17549,7 +17621,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         # Also initialize _ai_provider: the fallback wrapper requires the actual initial provider.
         vertex_cfg = dict(cfg)
         vertex_cfg["project_id"] = project_id
-        client, _ai_provider = _create_vertex_or_paid_client(vertex_cfg, credentials)
+        client, _ai_provider = _create_vertex_or_paid_client(vertex_cfg, credentials, market="KOR")
 
         response = None
         vertex_attempts = 3
@@ -17600,11 +17672,17 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     or "RESOURCE_EXHAUSTED" in error_text.upper()
                     or "quota" in error_text.lower()
                 )
-                if is_429:
+                if is_429 and str(_ai_provider or "") == "VERTEX_AI":
                     _vertex_quota_mark_blocked("429 RESOURCE_EXHAUSTED")
                     log_to_file(
                         f"⏸️ [VERTEX AI] {ticker} 429 감지 → 재시도 중단 "
                         f"| {int(VERTEX_QUOTA_COOLDOWN_SEC)}초 쿨다운"
+                    )
+                    raise
+                if is_429:
+                    log_to_file(
+                        f"⏸️ [FREE GEMINI] {ticker} 429 rate limit → "
+                        "무료 API 재시도 중단; Vertex/유료 API로 전환하지 않음"
                     )
                     raise
                 if vertex_attempt >= vertex_attempts - 1:
