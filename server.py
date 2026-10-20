@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.08
+# Version: 10.20.09
+# 10.20.09: Tune KOR 3-minute Major Swing entry to 0.50% amplitude and 10-bar gap (~30 minutes); synchronize displayed runtime versions.
 # 10.20.08: Allow KOR [SESSION] open alerts during warmup; persist successful delivery and recheck 09:10 guard with live time.
 # 10.20.07: Re-evaluate KOR entry status after 09:10; resend actionable signals when filters become ALLOW and retry failed Telegram delivery.
 # 10.20.06: Send one KOR opening direction alert after 09:10 even if it matches the persisted direction; preserve order/filter gates.
@@ -17,7 +18,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# KOR engine baseline: 10.18.1 | USA engine baseline: 10.18.9
+# Current engine baselines: KOR 10.20.09 | USA 10.18.12
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -132,8 +133,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.05"
-KOR_ENGINE_VERSION = "10.18.1"
+VERSION = "10.20.09"
+KOR_ENGINE_VERSION = "10.20.09"
 USA_ENGINE_VERSION = "10.18.12"
 
 # ============================================================
@@ -470,8 +471,8 @@ LIVE_CONFIG = {
     # 10.03.14: 시장별 Major Swing 파라미터 분리.
     "MAJOR_SWING_3M_LEFT_BARS": 4,
     "MAJOR_SWING_3M_RIGHT_BARS": 3,
-    "": 0.80,
-    "MAJOR_SWING_3M_MIN_GAP_BARS": 7,
+    "": 0.50,
+    "MAJOR_SWING_3M_MIN_GAP_BARS": 10,
     "MAJOR_SWING_3M_LEFT_BARS_USA": 3,
     "MAJOR_SWING_3M_RIGHT_BARS_USA": 4,
     "": 0.60,
@@ -8707,8 +8708,8 @@ def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
     else:
         entry_left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS", 4) or 4))
         entry_right = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS", 3) or 3))
-        entry_amp = abs(float(LIVE_CONFIG.get("", 0.80) or 0.80))
-        entry_gap = max(0, int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS", 7) or 7))
+        entry_amp = abs(float(LIVE_CONFIG.get("", 0.50) or 0.50))
+        entry_gap = max(0, int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS", 10) or 10))
 
     entry_candidates, entry_chosen, entry_confirmed = _find_major_swing_pivots(
         entry_frame, entry_left, entry_right, entry_amp, entry_gap
