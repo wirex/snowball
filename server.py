@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.15
+# Version: 10.20.16
+# 10.20.16: Reconcile missed EMA5/EMA20 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
 # 10.20.15: USA final Vertex entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
 # 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
@@ -139,9 +140,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.15"
-KOR_ENGINE_VERSION = "10.20.15"
-USA_ENGINE_VERSION = "10.20.15"
+VERSION = "10.20.16"
+KOR_ENGINE_VERSION = "10.20.16"
+USA_ENGINE_VERSION = "10.20.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8663,10 +8664,17 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                             current_ts = pd.Timestamp(frame.index[-1])
                             if pd.notna(signal_ts):
                                 bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
+                        elif signal_key:
+                            # KIS buffers often use RangeIndex; parse the stable YYYYMMDDHHmm bar key instead.
+                            signal_ts = pd.to_datetime(signal_key, format="%Y%m%d%H%M", errors="coerce")
+                            current_ts = pd.to_datetime(bar_key, format="%Y%m%d%H%M", errors="coerce")
+                            if pd.notna(signal_ts) and pd.notna(current_ts):
+                                bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
                     except Exception:
                         bars_since_signal = None
+                    # If bar age is unknown (e.g. after restoring a legacy state), do not bypass the guard.
                     if bars_since_signal is None:
-                        bars_since_signal = int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5) + 1
+                        bars_since_signal = 0
                     guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
                     reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
                     rapid_opposite = (
@@ -8705,6 +8713,37 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                     state.pop("pending_required_count", None)
                     trigger="EMA520_PENDING_CANCELLED"
+            elif (
+                previous_direction in ("BULLISH","BEARISH")
+                and aligned in ("BULLISH","BEARISH")
+                and aligned != previous_direction
+            ):
+                # A crossover may happen while the process is down or before a truncated buffer starts.
+                # Do not keep a stale direction just because this exact bar no longer contains the cross.
+                signal_key = str(state.get("last_signal_bar_key") or "").strip()
+                bars_since_signal = None
+                try:
+                    if signal_key:
+                        signal_ts = pd.to_datetime(signal_key, format="%Y%m%d%H%M", errors="coerce")
+                        if not pd.notna(signal_ts):
+                            signal_ts = pd.to_datetime(signal_key, errors="coerce")
+                        current_ts = pd.to_datetime(bar_key, format="%Y%m%d%H%M", errors="coerce")
+                        if not pd.notna(current_ts):
+                            current_ts = pd.to_datetime(bar_key, errors="coerce")
+                        if pd.notna(signal_ts) and pd.notna(current_ts):
+                            bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
+                except Exception:
+                    bars_since_signal = None
+                guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
+                # Missing signal age is treated as recent; require the stronger 3-completed-bar confirmation.
+                rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
+                required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
+                state["pending_direction"] = aligned
+                state["pending_count"] = 1
+                state["pending_bar_key"] = bar_key
+                state["pending_required_count"] = required_confirm
+                trigger = f"EMA520_RECONCILE_{aligned}_1/{required_confirm}"
             elif previous_direction=="NEUTRAL" and aligned in ("BULLISH","BEARISH"):
                 state["direction"]=aligned
                 state["last_signal_bar_key"]=bar_key
