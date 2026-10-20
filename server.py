@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.04
+# Version: 10.20.05
+# 10.20.05: Fix KOR Vertex candidate validation NameError by using parsed confidence variable
 # 10.20.04: Classify existing Naver briefing as secondary USA Vertex-loop direction signal; preserve 75%/85% reversal safeguards
 # 10.20.03: Let KOR QUANT surface switch candidates early; require Vertex approval before final direction/order path
 # 10.20.02: Observe KOR QUANT with Vertex after 09:10 and on spaced signal changes; Naver briefing is secondary context
@@ -128,7 +129,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.04"
+VERSION = "10.20.05"
 KOR_ENGINE_VERSION = "10.18.1"
 USA_ENGINE_VERSION = "10.18.12"
 
@@ -17457,7 +17458,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             )
             _status = "REJECTED"
             _action_text = ""
-            _first_confidence = confidence_value
+            _first_confidence = confidence
             _pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
             _token_matches = (
                 _confirmation
@@ -17476,7 +17477,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 _first_confidence = float(_pending.get("first_confidence") or 0.0)
                 if (
                     bias == _candidate
-                    and confidence_value >= _minimum_confidence
+                    and confidence >= _minimum_confidence
                     and _previous in ("BULLISH", "BEARISH")
                     and _candidate in ("BULLISH", "BEARISH")
                     and _candidate != _previous
@@ -17487,22 +17488,22 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         "candidate_direction": _candidate,
                         "candidate_key": _candidate_key,
                         "approved_at": _now_ts,
-                        "confidence": confidence_value,
+                        "confidence": confidence,
                         "first_confidence": _first_confidence,
-                        "second_confidence": confidence_value,
+                        "second_confidence": confidence,
                         "trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
                         "candidate_bar_key": str(candidate_bar_key or ""),
                         "approval_type": "SECOND_CHECK",
                     }
                     _status = "APPROVED_CONFIRMED"
                     _action_text = (
-                        f"second Vertex confirms {_candidate} at {confidence_value:.1%} "
+                        f"second Vertex confirms {_candidate} at {confidence:.1%} "
                         f"(minimum {_minimum_confidence:.0%})"
                     )
                 else:
                     _status = "REJECTED_SECOND_CHECK"
                     _action_text = (
-                        f"second Vertex={bias} {confidence_value:.1%}; "
+                        f"second Vertex={bias} {confidence:.1%}; "
                         f"candidate={_candidate}; keep {_previous}"
                     )
                 _clear_kor_vertex_candidate_confirmation(_action_text)
@@ -17511,7 +17512,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 and _candidate in ("BULLISH", "BEARISH")
                 and _previous in ("BULLISH", "BEARISH")
                 and _candidate != _previous
-                and confidence_value >= _immediate_confidence
+                and confidence >= _immediate_confidence
             ):
                 LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {
                     "session_date": _candidate_date,
@@ -17519,8 +17520,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     "candidate_direction": _candidate,
                     "candidate_key": _candidate_key,
                     "approved_at": _now_ts,
-                    "confidence": confidence_value,
-                    "first_confidence": confidence_value,
+                    "confidence": confidence,
+                    "first_confidence": confidence,
                     "second_confidence": 0.0,
                     "trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
                     "candidate_bar_key": str(candidate_bar_key or ""),
@@ -17529,7 +17530,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 _clear_kor_vertex_candidate_confirmation("immediate candidate approval")
                 _status = "APPROVED_IMMEDIATE"
                 _action_text = (
-                    f"Vertex matches candidate {_candidate} at {confidence_value:.1%} "
+                    f"Vertex matches candidate {_candidate} at {confidence:.1%} "
                     f"(immediate threshold {_immediate_confidence:.0%})"
                 )
             elif (
@@ -17537,7 +17538,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 and _candidate in ("BULLISH", "BEARISH")
                 and _previous in ("BULLISH", "BEARISH")
                 and _candidate != _previous
-                and confidence_value >= _minimum_confidence
+                and confidence >= _minimum_confidence
             ):
                 _token = f"{_candidate_date}:{_candidate_key}:{_now_ts:.6f}"
                 _new_pending = {
@@ -17545,7 +17546,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     "previous_direction": _previous,
                     "candidate_direction": _candidate,
                     "candidate_key": _candidate_key,
-                    "first_confidence": confidence_value,
+                    "first_confidence": confidence,
                     "trigger": str(candidate_trigger or "QUANT_CANDIDATE"),
                     "candidate_bar_key": str(candidate_bar_key or ""),
                     "started_ts": _now_ts,
@@ -17555,7 +17556,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 _arm_kor_vertex_candidate_confirmation_timer(_new_pending)
                 _status = "PENDING_SECOND_CHECK"
                 _action_text = (
-                    f"Vertex candidate match {confidence_value:.1%} in "
+                    f"Vertex candidate match {confidence:.1%} in "
                     f"{_minimum_confidence:.0%}–{_immediate_confidence:.0%}; "
                     "hold current direction and recheck in ~60s"
                 )
@@ -17564,14 +17565,14 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     _clear_kor_vertex_candidate_confirmation("candidate result did not qualify")
                 _status = "REJECTED"
                 _action_text = (
-                    f"Vertex={bias} {confidence_value:.1%} does not approve candidate "
+                    f"Vertex={bias} {confidence:.1%} does not approve candidate "
                     f"{_candidate}; keep {_previous}"
                 )
 
             _candidate_message = (
                 f"🧠 [KOR VERTEX CANDIDATE RESULT] status={_status} "
                 f"| previous={_previous} candidate={_candidate} "
-                f"| Vertex={bias} confidence={confidence_value:.1%} "
+                f"| Vertex={bias} confidence={confidence:.1%} "
                 f"| first_confidence={_first_confidence:.1%} "
                 f"| confirm={_confirmation} | key={_candidate_key} "
                 f"| action={_action_text} | NaverBriefing={'YES' if bool(kor_observation_naver_briefing) else 'NO'}"
@@ -17586,7 +17587,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     previous_direction=_previous,
                     candidate_direction=_candidate,
                     vertex_direction=bias,
-                    confidence=confidence_value,
+                    confidence=confidence,
                     first_confidence=_first_confidence,
                     confirmation_query=_confirmation,
                     status=_status,
