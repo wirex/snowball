@@ -15,26 +15,30 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core
+### Quant Core — Version 10.20.18
 
-The current intraday core is **1-minute MARKET STRUCTURE for direction + 3-minute entry filters**.
+The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation + EMA60 trend context**, using completed 1-minute bars for both markets.
 
-| Market | 3-minute Major Swing | Minimum Width | Minimum Gap |
-|---|---|---:|---:|
-| KOR | L4 / R3 | 0.80% | 7 bars (21 min) |
-| USA | L3 / R4 | 0.60% | 8 bars (24 min) |
+- **EMA5/EMA10 cross:** records an early BULLISH/BEARISH candidate for up to 10 completed bars. This candidate alone never creates a trading event.
+- **EMA5/EMA20 cross:** remains the primary direction trigger; the close relative to EMA20 and EMA20 slope must also agree.
+- **Confirmation:** normally 2 completed bars. If the EMA5/EMA10 candidate is missing/mismatched, or the confirmed signal conflicts with EMA60 context, 1 extra completed bar is required. The existing recent-reversal guard remains in place.
+- **EMA60 context:** after sufficient completed-bar history, close versus EMA60 and the 3-bar EMA60 slope classify the background trend. EMA60 is not an absolute direction gate; it strengthens confirmation for countertrend signals.
+- **Completed bars only:** forming bars are excluded from direction confirmation.
+- **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-USA Major Swing direction is calculated from **U.S. regular-market data only**.
+### Entry Filters
 
-### Market Structure
+**KOR**
+- New entries use **2 of 3** confirmation checks:
+  - Close versus EMA20 (BOS-style price check)
+  - EMA20 / EMA50 alignment
+  - RSI2 direction
 
-Direction is determined from **completed 1-minute bars**; the existing 3-minute stream is used for entry filters.
-- **HH / HL / LH / LL** pivot relationships are used to identify the active structure.
-- A direction change is evaluated from a completed-bar close, not a forming bar.
-- The 1-minute structure filters small pivots using a minimum pivot amplitude of **0.30% for KOR** and **0.40% for USA**; same-type pivot-change thresholds are also **0.30% for KOR** and **0.40% for USA**. USA retains its separately configured **0.30% opposite-direction reversal threshold**.
-- USA regular-session opposite-direction changes still require **two completed 1-minute bars**, except for the existing strong deep-reversal fast path.
-- Entry filters remain independent of direction: a filter may block a new entry without redefining the market direction.
-- No separate V-shape signal is used by the core.
+**USA**
+- The EMA510/EMA520/EMA60 direction engine currently reports the USA Quant entry filter as disabled (0/0 ALLOW); that label does not determine the market direction.
+- The EMA5/EMA10 candidate is only an early warning. Final direction still comes from EMA5/EMA20 confirmation, with EMA60 context strengthening countertrend confirmation.
+- The separate USA regular-session Vertex entry gate may still apply when its configured time/session conditions are met.
+- Quant direction changes and final order authorization remain separate; order/session/risk gates still apply.
 
 ### Entry Filters
 
@@ -134,9 +138,13 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.15.05**
+**10.20.18**
 
 ### Recent Version History
+
+- **10.20.18** — Added EMA5/EMA10 early candidates (10 completed-bar validity window), retained EMA5/EMA20 as the final direction trigger, added EMA60 trend context, and required one extra confirmation bar when a candidate is absent/mismatched or EMA60 context opposes the candidate direction.
+- **10.20.17** — Prevented NEUTRAL from becoming directional from EMA alignment alone; startup recovery now requires a real EMA5/EMA20 crossover found in completed-bar history.
+- **10.20.16** — Added guarded reconciliation for an EMA5/EMA20 crossover missed during restart/data gaps.
 
 - **10.15.05** — Added the KST time when SOXL/SOXS reference prices were queried and explicitly tied the Vertex BULLISH/BEARISH forecast to the analysis inputs around that time. The API lookup time is not represented as an exchange execution timestamp; ambiguous Naver hour-only labels are no longer shown as full publish times.
 - **10.15.04** — Simplified manual `/ai` Telegram output to show only core Quant/Vertex results and appended the latest Naver AI briefing to the same response. Removed the separate command-start message; Naver lookup runs only when a user manually invokes `/ai`. AI results remain informational and do not change Quant direction or orders.
