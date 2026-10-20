@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.02
+# Version: 10.21.03
+# 10.21.03: Tighten background Telegram suppression for managed AI calls; preserve manual /ai responses only when user-requested.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
@@ -146,9 +147,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.02"
-KOR_ENGINE_VERSION = "10.21.02"
-USA_ENGINE_VERSION = "10.21.02"
+VERSION = "10.21.03"
+KOR_ENGINE_VERSION = "10.21.03"
+USA_ENGINE_VERSION = "10.21.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1827,8 +1828,12 @@ def send_telegram_message(msg):
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
     ).upper().strip()
     _msg_lower = str(msg or "").lower()
-    _manual_ai_output = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)) and (
-        "/ai" in _msg_lower or "[vertex ai]" in _msg_lower or "수동 /ai" in _msg_lower
+    _manual_ai_output = (
+        bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        and not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+        and (
+            "/ai" in _msg_lower or "[vertex ai]" in _msg_lower or "수동 /ai" in _msg_lower
+        )
     )
 
     # 10.21.02: Telegram은 매매·실제 실행 결과·수동 요청/명령 응답만 유지한다.
@@ -1844,7 +1849,8 @@ def send_telegram_message(msg):
         "[SESSION]", "[BOOT]", "[SYSTEM]", "[MODE]", "[TRADING STATUS]",
         "[USA DATA]", "[KOR DATA]", "[NQ SOXL RISK]", "[FUTURES WARNING]",
         "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[VERTEX QUOTA]",
-        "[USA VERTEX ENTRY GATE]", "[USA VERTEX 최종확인]", "[GEMINI 장전]",
+        "[VERTEX AI]", "[AI 종합 결과]", "[GEMINI]", "[GEMINI 장전]",
+        "[USA VERTEX ENTRY GATE]", "[USA VERTEX 최종확인]",
         "[KOR 장중 방향 괴리", "[KOR 포지션 위험 경고]", "[KOR DIVERGENCE]",
         "[MARKET CLOSE]", "[SERVER START]", "[STARTUP STATUS]",
     )
