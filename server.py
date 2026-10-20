@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.20
+# Version: 10.20.21
+# 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
 # 10.20.20: Add cached NQ completed-5m risk monitor; block only USA SOXL new entries on risk-off or stale futures data.
 # 10.20.19: Remove EMA60 context; keep EMA5/EMA10 as early candidate and EMA5/EMA20 as final direction confirmation.
 # 10.20.17: Prevent NEUTRAL from becoming directional based on EMA alignment alone; recover only a confirmed crossover from completed-bar history.
@@ -28,7 +29,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.20.20
+# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.20.21
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -143,9 +144,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.20"
-KOR_ENGINE_VERSION = "10.20.20"
-USA_ENGINE_VERSION = "10.20.20"
+VERSION = "10.20.21"
+KOR_ENGINE_VERSION = "10.20.21"
+USA_ENGINE_VERSION = "10.20.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9014,6 +9015,287 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
     if mode not in ("KOR", "USA"):
         mode = "KOR"
     return _calculate_ema520_cross_1m(df, mode)
+
+
+def _evaluate_usa_resistance_breakout_1m(df):
+    """Detect a confirmed USA 1m close breakout above recent rolling swing-high resistance.
+
+    Uses completed bars only. The breakout becomes an early BULLISH direction after two
+    consecutive completed closes above the level. It remains active during a normal retest
+    and is released only after two completed closes 0.10% below the line.
+    It does not bypass the independent NQ SOXL entry-risk gate or USA Vertex/order gates.
+    """
+    if not bool(LIVE_CONFIG.get("USA_RESISTANCE_BREAKOUT_ENABLED", True)):
+        return {"status": "DISABLED", "confirmed": False, "resistance": None, "close": None}
+
+    try:
+        lookback = max(15, int(LIVE_CONFIG.get("USA_RESISTANCE_LOOKBACK_BARS", 45) or 45))
+        confirm_bars = max(2, int(LIVE_CONFIG.get("USA_RESISTANCE_CONFIRM_BARS", 2) or 2))
+        buffer_pct = max(0.0, float(LIVE_CONFIG.get("USA_RESISTANCE_BREAK_BUFFER_PCT", 0.03) or 0.03))
+        invalidation_pct = max(0.0, float(LIVE_CONFIG.get("USA_RESISTANCE_INVALIDATION_PCT", 0.10) or 0.10))
+        session_date = str(_session_date("USA") or datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d"))
+
+        state_map = LIVE_CONFIG.setdefault("_USA_RESISTANCE_BREAKOUT_STATE", {})
+        if not isinstance(state_map, dict):
+            state_map = {}
+            LIVE_CONFIG["_USA_RESISTANCE_BREAKOUT_STATE"] = state_map
+        state = state_map.get("USA") or {}
+        if not isinstance(state, dict) or str(state.get("session_date") or "") != session_date:
+            state = {
+                "session_date": session_date,
+                "status": "WAIT",
+                "active": False,
+                "resistance": None,
+                "candidate_count": 0,
+                "candidate_bar_key": "",
+                "last_bar_key": "",
+                "failure_count": 0,
+            }
+
+        if df is None or len(df) < 20:
+            state_map["USA"] = state
+            return {
+                "status": "WAIT", "confirmed": bool(state.get("active", False)),
+                "resistance": state.get("resistance"), "close": None,
+                "reason": "분봉 자료 부족",
+            }
+
+        # KIS buffer convention is [-1] forming / [-2] latest completed.
+        work = df.iloc[:-1].copy()
+        close_col = next((col for col in ("stck_prpr", "close", "Close") if col in work.columns), None)
+        high_col = next((col for col in ("stck_hgpr", "high", "High") if col in work.columns), close_col)
+        if close_col is None or high_col is None or work.empty:
+            state_map["USA"] = state
+            return {
+                "status": "WAIT", "confirmed": bool(state.get("active", False)),
+                "resistance": state.get("resistance"), "close": None,
+                "reason": "종가/고가 컬럼 부족",
+            }
+
+        work["_rb_close"] = pd.to_numeric(work[close_col], errors="coerce")
+        work["_rb_high"] = pd.to_numeric(work[high_col], errors="coerce")
+        work = work.dropna(subset=["_rb_close", "_rb_high"]).reset_index(drop=True)
+        if len(work) < 20:
+            state_map["USA"] = state
+            return {
+                "status": "WAIT", "confirmed": bool(state.get("active", False)),
+                "resistance": state.get("resistance"), "close": None,
+                "reason": "유효 분봉 자료 부족",
+            }
+
+        row = work.iloc[-1]
+        bar_key = ""
+        for key_col in ("minute_key", "datetime", "timestamp", "time"):
+            if key_col in work.columns:
+                raw_key = row.get(key_col)
+                if raw_key is not None and not pd.isna(raw_key):
+                    bar_key = str(raw_key).strip()
+                    if bar_key:
+                        break
+        if not bar_key and "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
+            bar_key = str(row.get("stck_bsop_date") or "") + str(row.get("stck_cntg_hour") or "")[:4]
+        if not bar_key and isinstance(work.index, pd.DatetimeIndex):
+            bar_key = pd.Timestamp(work.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
+        if not bar_key:
+            state_map["USA"] = state
+            return {
+                "status": str(state.get("status") or "WAIT"),
+                "confirmed": bool(state.get("active", False)),
+                "resistance": state.get("resistance"), "close": float(row["_rb_close"]),
+                "reason": "완료봉 시각 키 부족",
+            }
+
+        current_close = float(work["_rb_close"].iloc[-1])
+        previous_close = float(work["_rb_close"].iloc[-2])
+        if current_close <= 0 or previous_close <= 0:
+            state_map["USA"] = state
+            return {
+                "status": str(state.get("status") or "WAIT"),
+                "confirmed": bool(state.get("active", False)),
+                "resistance": state.get("resistance"), "close": current_close,
+                "reason": "비정상 가격",
+            }
+
+        # Fix resistance using the previous lookback completed bars, excluding the
+        # latest three completed bars so the attempted breakout cannot move its own line.
+        history_end = len(work) - (confirm_bars + 1)
+        effective_lookback = min(lookback, history_end)
+        if effective_lookback < 12:
+            state_map["USA"] = state
+            return {
+                "status": "WAIT", "confirmed": bool(state.get("active", False)),
+                "resistance": state.get("resistance"), "close": current_close,
+                "reason": f"저항 계산 이력 부족({effective_lookback}봉)",
+            }
+
+        resistance_history = work["_rb_high"].iloc[history_end-effective_lookback:history_end]
+        resistance = float(resistance_history.max()) if not resistance_history.empty else 0.0
+        if resistance <= 0:
+            state_map["USA"] = state
+            return {
+                "status": "WAIT", "confirmed": bool(state.get("active", False)),
+                "resistance": None, "close": current_close,
+                "reason": "유효 저항선 없음",
+            }
+
+        threshold = resistance * (1.0 + buffer_pct / 100.0)
+        previous_bar_key = str(state.get("last_bar_key") or "")
+        is_new_bar = bar_key != previous_bar_key
+        was_active = bool(state.get("active", False))
+        old_status = str(state.get("status") or "WAIT")
+        newly_confirmed = False
+        failed_breakout = False
+
+        if is_new_bar:
+            if was_active:
+                active_resistance = float(state.get("resistance") or resistance)
+                invalidate_line = active_resistance * (1.0 - invalidation_pct / 100.0)
+                if current_close < invalidate_line:
+                    state["failure_count"] = int(state.get("failure_count", 0) or 0) + 1
+                else:
+                    state["failure_count"] = 0
+
+                if int(state.get("failure_count", 0) or 0) >= confirm_bars:
+                    state.update({
+                        "active": False,
+                        "status": "FAILED",
+                        "candidate_count": 0,
+                        "candidate_bar_key": "",
+                        "failure_count": 0,
+                        "resistance": None,
+                    })
+                    failed_breakout = True
+                else:
+                    state["status"] = "ACTIVE"
+                    state["resistance"] = active_resistance
+            else:
+                candidate_count = max(0, int(state.get("candidate_count", 0) or 0))
+                candidate_level = state.get("resistance")
+                candidate_level = float(candidate_level) if candidate_level else None
+
+                # Confirm only if the same stored resistance is held on the next completed bar.
+                if candidate_count > 0 and candidate_level is not None:
+                    candidate_threshold = candidate_level * (1.0 + buffer_pct / 100.0)
+                    if current_close > candidate_threshold:
+                        state["candidate_count"] = candidate_count + 1
+                        state["candidate_bar_key"] = bar_key
+                        if int(state["candidate_count"]) >= confirm_bars:
+                            state.update({
+                                "active": True,
+                                "status": "ACTIVE",
+                                "resistance": candidate_level,
+                                "candidate_count": 0,
+                                "candidate_bar_key": "",
+                                "failure_count": 0,
+                            })
+                            newly_confirmed = True
+                        else:
+                            state["status"] = "CANDIDATE"
+                    else:
+                        state.update({
+                            "status": "WAIT",
+                            "active": False,
+                            "resistance": None,
+                            "candidate_count": 0,
+                            "candidate_bar_key": "",
+                            "failure_count": 0,
+                        })
+
+                if not bool(state.get("active", False)) and int(state.get("candidate_count", 0) or 0) <= 0:
+                    # Recover a very recent confirmed breakout on restart only when the
+                    # latest bars visibly cross the same rolling resistance.
+                    recent = work["_rb_close"].tail(confirm_bars + 2).tolist()
+                    above_count = 0
+                    for value in reversed(recent):
+                        if float(value) > threshold:
+                            above_count += 1
+                        else:
+                            break
+
+                    if above_count >= confirm_bars and above_count < len(recent):
+                        state.update({
+                            "active": True,
+                            "status": "ACTIVE",
+                            "resistance": resistance,
+                            "candidate_count": 0,
+                            "candidate_bar_key": "",
+                            "failure_count": 0,
+                        })
+                        newly_confirmed = True
+                    elif above_count == 1 and len(recent) >= 2 and float(recent[-2]) <= threshold:
+                        state.update({
+                            "active": False,
+                            "status": "CANDIDATE",
+                            "resistance": resistance,
+                            "candidate_count": 1,
+                            "candidate_bar_key": bar_key,
+                            "failure_count": 0,
+                        })
+
+            state["last_bar_key"] = bar_key
+
+        status = str(state.get("status") or "WAIT")
+        confirmed = bool(state.get("active", False))
+        line = float(state.get("resistance") or resistance)
+        breakout_pct = ((current_close / line) - 1.0) * 100.0 if line > 0 else None
+        result = {
+            "status": status,
+            "confirmed": confirmed,
+            "newly_confirmed": newly_confirmed,
+            "failed": failed_breakout,
+            "resistance": line,
+            "close": current_close,
+            "breakout_pct": breakout_pct,
+            "bar_key": bar_key,
+            "confirm_bars": confirm_bars,
+            "buffer_pct": buffer_pct,
+            "reason": (
+                f"완료 1분봉 {confirm_bars}회 저항 돌파 확인"
+                if confirmed else
+                "저항선 상향 돌파 후보" if status == "CANDIDATE" else
+                "저항 돌파 실패 확인" if failed_breakout else
+                "저항 돌파 조건 미충족"
+            ),
+        }
+
+        if status != old_status or newly_confirmed or failed_breakout:
+            line_text = f"{line:.4f}"
+            close_text = f"{current_close:.4f}"
+            if status == "CANDIDATE":
+                log_to_file(
+                    f"👀 [USA RESISTANCE BREAKOUT CANDIDATE] "
+                    f"bar={bar_key} close={close_text} resistance={line_text} "
+                    f"| buffer={buffer_pct:.3f}% | 다음 완료봉 확인 대기"
+                )
+            elif confirmed and (newly_confirmed or not was_active):
+                log_to_file(
+                    f"✅ [USA RESISTANCE BREAKOUT CONFIRMED] "
+                    f"bar={bar_key} close={close_text} resistance={line_text} "
+                    f"| break={breakout_pct:+.3f}% | completed bars={confirm_bars}"
+                )
+            elif failed_breakout:
+                log_to_file(
+                    f"🧯 [USA RESISTANCE BREAKOUT FAILED] "
+                    f"bar={bar_key} close={close_text} resistance={line_text} "
+                    f"| {confirm_bars}개 완료봉에서 저항선 -{invalidation_pct:.3f}% 이탈"
+                )
+
+        state_map["USA"] = state
+        return result
+
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [USA RESISTANCE BREAKOUT] 계산 실패: {type(e).__name__}: {e}"
+        )
+        state_map = LIVE_CONFIG.get("_USA_RESISTANCE_BREAKOUT_STATE") or {}
+        state = state_map.get("USA") or {}
+        return {
+            "status": str(state.get("status") or "ERROR"),
+            "confirmed": bool(state.get("active", False)),
+            "resistance": state.get("resistance"),
+            "close": None,
+            "reason": f"{type(e).__name__}: {e}",
+        }
 
 
 def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_date, attempt):
@@ -21887,6 +22169,51 @@ def data_thread():
                     quant_result["KOR_DEEP_REVERSAL"] = False
 
 
+            # 10.20.21: Predictive USA swing-resistance breakout using only completed 1m bars.
+            # Two closes above resistance can surface BULLISH before the EMA5/EMA20 golden cross,
+            # but actual SOXL entry remains subject to the independent NQ risk and order gates.
+            usa_resistance_breakout = {"status": "DISABLED", "confirmed": False}
+            if mode == "USA":
+                usa_resistance_breakout = _evaluate_usa_resistance_breakout_1m(df_lev)
+                quant_result["USA_RESISTANCE_BREAKOUT_STATUS"] = str(
+                    usa_resistance_breakout.get("status") or "WAIT"
+                )
+                quant_result["USA_RESISTANCE_BREAKOUT_CONFIRMED"] = bool(
+                    usa_resistance_breakout.get("confirmed", False)
+                )
+                quant_result["USA_RESISTANCE_BREAKOUT_RESISTANCE"] = usa_resistance_breakout.get("resistance")
+                quant_result["USA_RESISTANCE_BREAKOUT_CLOSE"] = usa_resistance_breakout.get("close")
+                quant_result["USA_RESISTANCE_BREAKOUT_BAR_KEY"] = usa_resistance_breakout.get("bar_key")
+                if bool(usa_resistance_breakout.get("confirmed", False)):
+                    _rb_resistance = usa_resistance_breakout.get("resistance")
+                    _rb_close = usa_resistance_breakout.get("close")
+                    _rb_pct = usa_resistance_breakout.get("breakout_pct")
+                    if _rb_close is not None and _rb_resistance is not None and _rb_pct is not None:
+                        _rb_detail = (
+                            f"USA 저항선 돌파 확인: close={float(_rb_close):.4f} "
+                            f"> resistance={float(_rb_resistance):.4f} "
+                            f"({float(_rb_pct):+.3f}%, 완료 1분봉 "
+                            f"{int(usa_resistance_breakout.get('confirm_bars', 2))}회)"
+                        )
+                    else:
+                        _rb_detail = str(usa_resistance_breakout.get("reason") or "완료 1분봉 저항 돌파 확인")
+                    if new_signal != "BULLISH":
+                        _rb_previous_direction = str(new_signal or "NEUTRAL")
+                        new_signal = "BULLISH"
+                        quant_result["TREND_DIRECTION"] = "BULLISH"
+                        quant_result["SIGNAL_ENGINE"] = "USA_RESISTANCE_BREAKOUT_1M"
+                        quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                        quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_RESISTANCE_BREAKOUT"
+                        reason = f"{reason} | USA RESISTANCE BREAKOUT: {_rb_previous_direction}→BULLISH | {_rb_detail}"
+                        quant_result["REASON"] = reason
+                        log_to_file(
+                            f"🚀 [USA RESISTANCE BREAKOUT APPLY] "
+                            f"{_rb_previous_direction}→BULLISH | {_rb_detail}"
+                        )
+                    else:
+                        quant_result["REASON"] = f"{reason} | {_rb_detail}"
+                        reason = quant_result["REASON"]
+
             # 10.10.01: Legacy USA engines used a separate REGULAR 2-bar flip gate.
             # 10.18.4 Power Color uses a GREEN pivot break for instant RED; only GREEN entry needs two-bar confirmation,
             # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
@@ -21991,6 +22318,10 @@ def data_thread():
                         _strong_deep_reversal = (
                             bool(quant_result.get("USA_DEEP_REVERSAL", False))
                             and _deep_reversal_score >= 4
+                        )
+                        _resistance_breakout_fastpass = bool(
+                            quant_result.get("USA_RESISTANCE_BREAKOUT_CONFIRMED", False)
+                            and new_signal == "BULLISH"
                         )
 
                         # 10.17.01: the current completed close must still be beyond the
@@ -22116,11 +22447,18 @@ def data_thread():
                                     f"{_structure_flip_message} | completed_bar={_completed_bar_key}"
                                 )
 
-                        elif _strong_deep_reversal:
+                        elif _strong_deep_reversal or _resistance_breakout_fastpass:
+                            if _resistance_breakout_fastpass:
+                                _fastpass_reason = (
+                                    "완료 1분봉 저항 돌파 2회 확인 "
+                                    f"| resistance={float(quant_result.get('USA_RESISTANCE_BREAKOUT_RESISTANCE') or 0):.4f} "
+                                    f"| close={float(quant_result.get('USA_RESISTANCE_BREAKOUT_CLOSE') or 0):.4f}"
+                                )
+                            else:
+                                _fastpass_reason = f"Deep Reversal score={_deep_reversal_score}/5"
                             log_to_file(
                                 f"⚡ [USA REGULAR FLIP FAST-PASS] "
-                                f"{prev_signal}→{new_signal} | Deep Reversal score="
-                                f"{_deep_reversal_score}/5"
+                                f"{prev_signal}→{new_signal} | {_fastpass_reason}"
                             )
                             _flip_state.update({
                                 "direction": "",
