@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.09
+# Version: 10.20.10
+# 10.20.10: Persist the last successful trade-alert message/time and replay it once after restart only when the live Quant direction still matches.
 # 10.20.09: Tune KOR 3-minute Major Swing entry to 0.50% amplitude and 10-bar gap (~30 minutes); synchronize displayed runtime versions.
 # 10.20.08: Allow KOR [SESSION] open alerts during warmup; persist successful delivery and recheck 09:10 guard with live time.
 # 10.20.07: Re-evaluate KOR entry status after 09:10; resend actionable signals when filters become ALLOW and retry failed Telegram delivery.
@@ -18,7 +19,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR 10.20.09 | USA 10.18.12
+# Current engine baselines: KOR 10.20.10 | USA 10.18.12
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -133,8 +134,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.09"
-KOR_ENGINE_VERSION = "10.20.09"
+VERSION = "10.20.10"
+KOR_ENGINE_VERSION = "10.20.10"
 USA_ENGINE_VERSION = "10.18.12"
 
 # ============================================================
@@ -461,6 +462,8 @@ LIVE_CONFIG = {
     "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
+    # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
+    "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
     "RESOLVED_ENGINE": "MAJOR_SWING_3M",
@@ -4489,6 +4492,174 @@ def _session_date(mode: str) -> str:
     return datetime.now().strftime("%Y-%m-%d")
 
 
+def _session_date_for_timestamp(mode: str, when_kst: datetime) -> str:
+    """주어진 KST 시각이 속한 KOR/USA 엔진 거래일 키를 계산한다."""
+    try:
+        kst = ZoneInfo("Asia/Seoul")
+        ny = ZoneInfo("America/New_York")
+        if when_kst.tzinfo is None:
+            when_kst = when_kst.replace(tzinfo=kst)
+        else:
+            when_kst = when_kst.astimezone(kst)
+        if str(mode or "").upper().strip() == "USA":
+            when_ny = when_kst.astimezone(ny)
+            if get_usa_session(when_ny) == "DAY":
+                return when_kst.strftime("%Y-%m-%d")
+            return when_ny.strftime("%Y-%m-%d")
+        return when_kst.strftime("%Y-%m-%d")
+    except Exception:
+        return when_kst.strftime("%Y-%m-%d")
+
+
+def _last_timing_direction_for_mode(direction_map, mode: str) -> str:
+    """새 형식/레거시 키의 마지막 Telegram 매매 방향을 시장별로 찾는다."""
+    if not isinstance(direction_map, dict):
+        return ""
+    mode = str(mode or "").upper().strip()
+    direct = str(direction_map.get(mode) or "").upper().strip()
+    if direct in ("BULLISH", "BEARISH"):
+        return direct
+    for key in reversed(list(direction_map.keys())):
+        if not str(key).upper().startswith(mode + ":"):
+            continue
+        candidate = str(direction_map.get(key) or "").upper().strip()
+        if candidate in ("BULLISH", "BEARISH"):
+            return candidate
+    return ""
+
+
+def _recover_legacy_timing_alert_from_logs(mode: str, session_date: str, expected_direction: str):
+    """구버전 상태 파일용: 성공적으로 전송된 마지막 매매 알림을 당일 서버 로그에서 복구한다."""
+    mode = str(mode or "").upper().strip()
+    expected_direction = str(expected_direction or "").upper().strip()
+    if mode not in ("KOR", "USA") or expected_direction not in ("BULLISH", "BEARISH"):
+        return None
+
+    kst = ZoneInfo("Asia/Seoul")
+    now_kst = datetime.now(kst)
+    success_re = re.compile(
+        r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]\s*"
+        r"✅ \[매매\]\s+(KOR|USA)\s+단일 매매 Telegram 전송\s+\|\s+"
+        r"direction=(BULLISH|BEARISH)\s+\|\s+선택기준가=(.*?)\s+\|\s+"
+        r"가격조회시각=(.*?)\s+KST"
+    )
+    # USA 정규/프리/애프터는 KST 자정 너머까지 이어지므로 최근 3개 KST 로그를 확인한다.
+    for days_back in range(0, 3):
+        day = now_kst - timedelta(days=days_back)
+        path = os.path.join(LOG_DIR, f"server_{day.strftime('%Y%m%d')}.log")
+        if not os.path.exists(path):
+            continue
+        try:
+            # 시작 로그의 대용량 파일 전체를 읽지 않고 끝부분만 조사한다.
+            with open(path, "rb") as f:
+                f.seek(0, os.SEEK_END)
+                size = f.tell()
+                f.seek(max(0, size - 4 * 1024 * 1024), os.SEEK_SET)
+                raw = f.read().decode("utf-8", errors="ignore")
+            if "\n" not in raw and size > len(raw):
+                continue
+            for line in reversed(raw.splitlines()):
+                match = success_re.search(line)
+                if not match:
+                    continue
+                timestamp_text, found_mode, found_direction, selected_price, lookup_time = match.groups()
+                if found_mode != mode or found_direction != expected_direction:
+                    continue
+                try:
+                    event_time = datetime.strptime(
+                        timestamp_text, "%Y-%m-%d %H:%M:%S"
+                    ).replace(tzinfo=kst)
+                except Exception:
+                    continue
+                if _session_date_for_timestamp(mode, event_time) != str(session_date):
+                    continue
+                if max(0.0, now_kst.timestamp() - event_time.timestamp()) > 24 * 3600:
+                    continue
+                session_name = (
+                    "REGULAR"
+                    if mode == "KOR"
+                    else get_usa_session(event_time.astimezone(ZoneInfo("America/New_York")))
+                )
+                direction_label = (
+                    "BULLISH (상승)" if found_direction == "BULLISH" else "BEARISH (하락)"
+                )
+                message = (
+                    f"📌 [매매] {mode} | {session_name} (구버전 로그 복원)\n"
+                    f"• 방향: 이전 알림 → {direction_label}\n"
+                    f"• 이전 선택 기준가: {selected_price}\n"
+                    f"• 이전 가격 조회 시각: {lookup_time} KST\n"
+                    "• 구버전 로그에는 전체 알림 원문이 없어 요약 정보를 복원했습니다."
+                )
+                return {
+                    "direction": found_direction,
+                    "execution_direction": found_direction,
+                    "signal_ts": event_time.timestamp(),
+                    "signal_time_kst": event_time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "session_date": str(session_date),
+                    "session": session_name,
+                    "message": message,
+                    "recovered_from": "LEGACY_SERVER_LOG",
+                }
+        except Exception as e:
+            try:
+                log_to_file(
+                    f"⚠️ [STARTUP SIGNAL RESTORE] 로그 조회 실패: {type(e).__name__}: {e}"
+                )
+            except Exception:
+                pass
+    return None
+
+
+def _build_startup_restored_timing_message(record, mode: str, current_session: str, now_kst: datetime, current_direction: str, fallback_message: str = "") -> str:
+    """과거 매매 알림을 신규 신호/주문과 혼동하지 않도록 원래 발생시각과 함께 재표시한다."""
+    record = record if isinstance(record, dict) else {}
+    raw_message = str(record.get("message") or fallback_message or "").strip()
+    original_time = str(record.get("signal_time_kst") or "").strip()
+    try:
+        signal_ts = float(record.get("signal_ts") or 0)
+        if not original_time and signal_ts > 0:
+            original_time = datetime.fromtimestamp(
+                signal_ts, ZoneInfo("Asia/Seoul")
+            ).strftime("%Y-%m-%d %H:%M:%S")
+    except Exception:
+        pass
+    if not original_time:
+        original_time = "이전 상태 파일에서 확인 불가"
+    direction = str(record.get("direction") or current_direction or "NEUTRAL").upper().strip()
+    direction_label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
+    lines = raw_message.splitlines() if raw_message else []
+    header = lines[0].strip() if lines and lines[0].lstrip().startswith("📌 [매매]") else (
+        f"📌 [매매] {mode} | {current_session}"
+    )
+    if "재시작 복원" not in header:
+        header += " 🔁 재시작 복원"
+    body = []
+    for line in lines[1:]:
+        trimmed = line.strip()
+        if (
+            trimmed.startswith("• 신호 발생 시각:")
+            or trimmed.startswith("• 이전 신호 발생 시각:")
+            or trimmed.startswith("• 재시작 후 방향 확인 시각:")
+            or trimmed.startswith("• 알림 구분:")
+        ):
+            continue
+        body.append(line)
+    if str(record.get("recovered_from") or "") == "LEGACY_STATE":
+        original_time_label = "이전 알림 시각(상태 파일에서 추정)"
+    else:
+        original_time_label = "이전 신호 발생 시각"
+    metadata = [
+        f"• {original_time_label}: {original_time} KST",
+        f"• 재시작 후 방향 확인 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST",
+        f"• 복원 방향 확인: 현재 Quant {current_direction} / 이전 알림 {direction_label}",
+        "• 알림 구분: 이전 매매 알림을 다시 표시한 것입니다. 새로운 방향전환이나 신규 주문 지시가 아닙니다.",
+        "• 가격/필터 정보는 이전 알림 당시 기록이며, 실제 체결 여부는 별도 체결 로그를 확인하세요.",
+    ]
+    return "\n".join([header] + metadata + body)
+
+
+
+
 def _load_engine_state_document():
     """trading_state.json을 읽어 시장별 상태 구조로 정규화한다."""
     default_state = {
@@ -4628,6 +4799,10 @@ def save_engine_state(preserve_last_direction=True):
                 "LAST_DIRECTIONAL_SIGNAL": effective_direction,
                 "LAST_TIMING_ALERT_DIRECTION": dict(
                     LIVE_CONFIG.get("_LAST_TIMING_ALERT_DIRECTION", {}) or {}
+                ),
+                "LAST_TIMING_ALERT_RECORD": dict(
+                    ((LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD"), dict) else {}
                 ),
                 "TIMING_ALERT_LAST_TS": float(
                     LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
@@ -4919,6 +5094,94 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = dict(
             saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}
         )
+
+        # 10.20.10: 성공한 마지막 매매 알림/발생시각을 같은 세션에서 복원한다.
+        # 이전 버전 상태에는 원문이 없으므로 성공 전송 로그를 먼저 찾고,
+        # 그마저 없을 때만 기존 저장 timestamp를 보조값으로 사용한다.
+        _timing_records = LIVE_CONFIG.setdefault("_LAST_TIMING_ALERT_RECORD", {})
+        _saved_timing_direction = _last_timing_direction_for_mode(
+            saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}, mode
+        )
+        _saved_timing_ts = 0.0
+        try:
+            _saved_timing_ts = float(saved.get("TIMING_ALERT_LAST_TS", 0) or 0)
+        except (TypeError, ValueError):
+            _saved_timing_ts = 0.0
+        _saved_timing_record = saved.get("LAST_TIMING_ALERT_RECORD")
+        _timing_record_ok = False
+        if (
+            saved_trend in ("BULLISH", "BEARISH")
+            and _saved_timing_direction == saved_trend
+            and isinstance(_saved_timing_record, dict)
+            and str(_saved_timing_record.get("direction") or "").upper().strip() == saved_trend
+            and str(_saved_timing_record.get("session_date") or "").strip() == today
+        ):
+            try:
+                _saved_record_ts = float(_saved_timing_record.get("signal_ts") or 0)
+                _saved_record_dt = datetime.fromtimestamp(
+                    _saved_record_ts, ZoneInfo("Asia/Seoul")
+                )
+                _timing_record_ok = (
+                    _saved_record_ts > 0
+                    and _saved_record_ts <= time.time() + 5
+                    and time.time() - _saved_record_ts <= 24 * 3600
+                    and _session_date_for_timestamp(mode, _saved_record_dt) == today
+                )
+            except Exception:
+                _timing_record_ok = False
+        if _timing_record_ok:
+            _timing_records[mode] = dict(_saved_timing_record)
+        else:
+            _timing_records.pop(mode, None)
+            if (
+                saved_trend in ("BULLISH", "BEARISH")
+                and _saved_timing_direction == saved_trend
+            ):
+                _legacy_record = _recover_legacy_timing_alert_from_logs(
+                    mode, today, _saved_timing_direction
+                )
+                if not _legacy_record and _saved_timing_ts > 0:
+                    try:
+                        _legacy_dt = datetime.fromtimestamp(
+                            _saved_timing_ts, ZoneInfo("Asia/Seoul")
+                        )
+                        if (
+                            _session_date_for_timestamp(mode, _legacy_dt) == today
+                            and time.time() - _saved_timing_ts <= 24 * 3600
+                            and _saved_timing_ts <= time.time() + 5
+                        ):
+                            _legacy_session = (
+                                "REGULAR" if mode == "KOR"
+                                else get_usa_session(_legacy_dt.astimezone(ZoneInfo("America/New_York")))
+                            )
+                            _legacy_time = _legacy_dt.strftime("%Y-%m-%d %H:%M:%S")
+                            _legacy_label = (
+                                "BULLISH (상승)" if _saved_timing_direction == "BULLISH"
+                                else "BEARISH (하락)"
+                            )
+                            _legacy_record = {
+                                "direction": _saved_timing_direction,
+                                "execution_direction": _saved_timing_direction,
+                                "signal_ts": _saved_timing_ts,
+                                "signal_time_kst": _legacy_time,
+                                "session_date": today,
+                                "session": _legacy_session,
+                                "message": (
+                                    f"📌 [매매] {mode} | {_legacy_session} (이전 상태 복원)\n"
+                                    f"• 방향: 이전 알림 → {_legacy_label}\n"
+                                    "• 구버전 상태 파일에서 복원한 신호입니다."
+                                ),
+                                "recovered_from": "LEGACY_STATE",
+                            }
+                    except Exception:
+                        _legacy_record = None
+                if isinstance(_legacy_record, dict):
+                    _timing_records[mode] = dict(_legacy_record)
+                    log_to_file(
+                        f"🔄 [STARTUP SIGNAL RESTORE] {mode} 이전 매매 알림 복구 "
+                        f"| direction={_legacy_record.get('direction')} "
+                        f"| time={_legacy_record.get('signal_time_kst')}"
+                    )
 
         # 10.08.08: 횟수 제한 상태는 복원하지 않는다.
         # 10분 재전환 쿨다운에 필요한 마지막 Telegram 시각만 복원한다.
@@ -21439,6 +21702,9 @@ def data_thread():
     # 9.29.26: 서버 재시작 후 첫 유효 Quant 방향(BULLISH/BEARISH)을 1회 알림.
     # 이후 같은 방향 반복 알림은 기존 로직대로 억제한다.
     startup_signal_sent_sessions = {}
+    startup_restore_attempt_ts = {}
+    engine_process_started_ts = time.time()
+    engine_startup_mode = None
 
     # 10.01.01: BUY SIGNAL은 '시장 세션'을 기준으로 1회씩 새로 시작한다.
     # 서버 재시작 자체는 세션 리셋으로 취급하지 않는다.
@@ -21487,6 +21753,8 @@ def data_thread():
             CURRENT_MODE = target_mode
             LIVE_CONFIG["CURRENT_MODE"] = target_mode
             mode = target_mode
+            if engine_startup_mode is None and mode in ("KOR", "USA"):
+                engine_startup_mode = mode
             if mode == "USA":
                 CURRENT_LEV, CURRENT_INV = USA_LEV, USA_INV
             elif mode == "KOR":
@@ -23131,11 +23399,72 @@ def data_thread():
                 _market_open_warmup_quiet = bool(
                     kor_open_warmup_active or usa_open_warmup_active
                 )
+            # 10.20.10: 재시작 직후 현재 Quant 방향이 이전 성공 매매 알림과 일치할 때
+            # 과거 알림을 1회 복원한다. 이전 알림을 새 주문/전환 신호로 취급하지 않는다.
+            startup_replay_signal = False
+            _startup_session_key = f"{mode}:{_session_date(mode)}"
+            _startup_record_map = LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD") or {}
+            _startup_record = (
+                _startup_record_map.get(mode)
+                if isinstance(_startup_record_map, dict) else None
+            )
+            _startup_restore_first_signal = bool(
+                mode == engine_startup_mode
+                and time.time() - engine_process_started_ts <= 15 * 60
+                and new_signal in ("BULLISH", "BEARISH")
+                and not _market_open_warmup_quiet
+                and startup_signal_sent_sessions.get(mode) != _startup_session_key
+            )
+            if _startup_restore_first_signal:
+                # 실제 새로운 전환/개장 유예 해제 알림은 기존 경로가 담당하므로 재생하지 않는다.
+                if real_flip or kor_open_release_signal or kor_entry_ready_release_signal or usa_open_release_signal:
+                    startup_signal_sent_sessions[mode] = _startup_session_key
+                else:
+                    try:
+                        _startup_rec_direction = str(
+                            (_startup_record or {}).get("direction") or ""
+                        ).upper().strip()
+                        _startup_rec_ts = float(
+                            (_startup_record or {}).get("signal_ts") or 0
+                        )
+                        _startup_rec_date = str(
+                            (_startup_record or {}).get("session_date") or ""
+                        ).strip()
+                        _startup_rec_age = time.time() - _startup_rec_ts
+                        _startup_restored_direction = str(
+                            LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION") or ""
+                        ).upper().strip()
+                        _startup_record_valid = bool(
+                            _startup_rec_direction == new_signal
+                            and _startup_restored_direction == new_signal
+                            and _startup_rec_date == _session_date(mode)
+                            and 0 < _startup_rec_ts <= time.time() + 5
+                            and 0 <= _startup_rec_age <= 24 * 3600
+                        )
+                        _startup_last_attempt = float(
+                            startup_restore_attempt_ts.get(mode, 0) or 0
+                        )
+                        if (
+                            _startup_record_valid
+                            and time.time() - _startup_last_attempt >= 30
+                        ):
+                            startup_replay_signal = True
+                            startup_restore_attempt_ts[mode] = time.time()
+                        else:
+                            startup_signal_sent_sessions[mode] = _startup_session_key
+                    except Exception as _startup_restore_error:
+                        startup_signal_sent_sessions[mode] = _startup_session_key
+                        log_to_file(
+                            f"⚠️ [STARTUP SIGNAL RESTORE] 검증 실패: "
+                            f"{type(_startup_restore_error).__name__}: {_startup_restore_error}"
+                        )
+
             timing_alert_allowed = (
                 new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
                 and (
-                    kor_open_release_signal
+                    startup_replay_signal
+                    or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
                 )
@@ -23236,7 +23565,7 @@ def data_thread():
                 signal_price_text = ""
                 soxl_price = None
                 soxs_price = None
-                if timing_alert_allowed:
+                if timing_alert_allowed and not startup_replay_signal:
                     if mode == "USA":
                         signal_selected_ticker = "SOXL" if execution_signal == "BULLISH" else "SOXS"
                         try:
@@ -23519,8 +23848,12 @@ def data_thread():
                     else:
                         _trade_status = "⏸️ 매매 처리 보류/차단"
 
-                    timing_msg = (
+                    _timing_signal_event_dt = datetime.now(ZoneInfo("Asia/Seoul"))
+                    _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
+                    _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
+                    _fresh_timing_msg = (
                         f"📌 [매매] {mode} | {_session_display}\n"
+                        f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
                         f"• 방향: {_timing_from_signal} → {signal_display}\n"
                         + f"• 판단: {target_word}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
@@ -23528,6 +23861,20 @@ def data_thread():
                         + f"\n{_trade_status}\n"
                         f"{signal_price_text}"
                     )
+                    if startup_replay_signal:
+                        _timing_msg_record = (
+                            _startup_record if isinstance(_startup_record, dict) else {}
+                        )
+                        timing_msg = _build_startup_restored_timing_message(
+                            _timing_msg_record,
+                            mode,
+                            _session_display,
+                            datetime.now(ZoneInfo("Asia/Seoul")),
+                            new_signal,
+                            fallback_message=_fresh_timing_msg,
+                        )
+                    else:
+                        timing_msg = _fresh_timing_msg
                     log_to_all(COL_SUMM, timing_msg)
                     if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
                         LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
@@ -23535,6 +23882,22 @@ def data_thread():
                     if _timing_telegram_sent:
                         # Only mark a direction/release as delivered after Telegram confirms success.
                         timing_alert_map[timing_alert_key] = new_signal
+                        if startup_replay_signal:
+                            startup_signal_sent_sessions[mode] = _startup_session_key
+                        else:
+                            _timing_record_map = LIVE_CONFIG.setdefault("_LAST_TIMING_ALERT_RECORD", {})
+                            _timing_record_map[mode] = {
+                                "direction": str(new_signal),
+                                "execution_direction": str(execution_signal),
+                                "signal_ts": float(_timing_signal_event_ts),
+                                "signal_time_kst": str(_timing_signal_event_text),
+                                "session_date": str(_session_date(mode)),
+                                "session": str(_session_display),
+                                "message": str(timing_msg),
+                                "recovered_from": "LIVE_TELEGRAM_ALERT",
+                            }
+                            if mode == engine_startup_mode:
+                                startup_signal_sent_sessions[mode] = _startup_session_key
                         if mode == "KOR" and kor_entry_ready_release_signal:
                             kor_actionable_alert_map[kor_actionable_alert_key] = new_signal
                         if mode == "KOR":
@@ -23564,7 +23927,8 @@ def data_thread():
                     # Switch the price-reference ticker only after an actual USA [매매] alert
                     # is sent with observation mode OFF. BULLISH stays on SOXL; BEARISH uses SOXS.
                     if (
-                        mode == "USA"
+                        not startup_replay_signal
+                        and mode == "USA"
                         and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M"
                         and not is_observation_mode()
                         and execution_signal in ("BULLISH", "BEARISH")
@@ -23675,12 +24039,21 @@ def data_thread():
                         if signal_selected_price is not None and float(signal_selected_price) > 0
                         else f"{signal_selected_ticker}=조회실패"
                     )
-                    log_to_file(
-                        f"✅ [매매] {mode} 단일 매매 Telegram 전송 | "
-                        f"direction={new_signal} | 선택기준가={_selected_price_log} "
-                        f"| 가격조회시각={signal_price_lookup_kst} KST "
-                        f"| 체결가는 별도 체결로그 참조"
-                    )
+                    if startup_replay_signal:
+                        _restored_original_time = str(
+                            (_startup_record or {}).get("signal_time_kst") or "unknown"
+                        )
+                        log_to_file(
+                            f"✅ [매매 복원] {mode} 이전 Telegram 알림 재표시 | "
+                            f"direction={new_signal} | original_signal_time={_restored_original_time} KST"
+                        )
+                    else:
+                        log_to_file(
+                            f"✅ [매매] {mode} 단일 매매 Telegram 전송 | "
+                            f"direction={new_signal} | 선택기준가={_selected_price_log} "
+                            f"| 가격조회시각={signal_price_lookup_kst} KST "
+                            f"| 체결가는 별도 체결로그 참조"
+                        )
 
             if (
                 mode == "USA"
