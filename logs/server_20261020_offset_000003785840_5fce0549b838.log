@@ -1,0 +1,220 @@
+[2026-10-20 15:31:28] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=2 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 2
+[2026-10-20 15:31:28] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:31:38] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=2 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 2
+[2026-10-20 15:31:48] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=2 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 2
+[2026-10-20 15:31:58] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=2 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 2
+[2026-10-20 15:31:58] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:32:10] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 3
+[2026-10-20 15:32:10] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=3 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 3
+[2026-10-20 15:32:20] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=3 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 3
+[2026-10-20 15:32:30] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=3 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 3
+[2026-10-20 15:32:30] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:32:40] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=3 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 3
+[2026-10-20 15:32:50] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=3 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 3
+[2026-10-20 15:33:00] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=4 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:33:00] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:33:12] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:33:12] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=4 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:33:22] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=4 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:33:32] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=4 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:33:32] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:33:42] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=4 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:33:53] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=4 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 4
+[2026-10-20 15:34:03] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=5 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:34:03] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:34:14] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:34:14] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=5 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:34:24] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=5 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:34:35] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=5 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:34:35] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:34:45] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=5 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:34:55] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=5 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 5
+[2026-10-20 15:35:05] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=6 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:35:05] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:35:16] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 15:35:17] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:35:17] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=6 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:35:27] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=6 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:35:37] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=6 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:35:37] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:35:47] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=6 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:35:57] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=6 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 6
+[2026-10-20 15:36:07] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=7 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:36:07] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:36:19] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:36:19] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=7 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:36:29] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=7 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:36:39] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=7 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:36:39] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:36:49] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=7 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:36:59] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=7 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 7
+[2026-10-20 15:37:09] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=8 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 8
+[2026-10-20 15:37:09] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:37:21] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 8
+[2026-10-20 15:37:21] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=8 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 8
+[2026-10-20 15:37:31] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=8 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 8
+[2026-10-20 15:37:41] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=8 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 8
+[2026-10-20 15:37:41] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:37:51] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=8 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 8
+[2026-10-20 15:38:01] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=9 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:38:11] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=9 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:38:11] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:38:23] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:38:23] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=9 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:38:33] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=9 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:38:43] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=9 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:38:43] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:38:53] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=9 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 9
+[2026-10-20 15:39:03] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=10 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:39:13] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=10 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:39:13] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:39:25] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:39:25] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=10 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:39:35] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=10 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:39:45] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=10 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:39:45] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:39:55] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=10 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 10
+[2026-10-20 15:40:05] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=11 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:40:16] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=11 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:40:16] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:40:27] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 15:40:27] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:40:27] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=11 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:40:37] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=11 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:40:47] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=11 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:40:47] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:40:57] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=11 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 11
+[2026-10-20 15:41:08] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=12 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 12
+[2026-10-20 15:41:18] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=12 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 12
+[2026-10-20 15:41:18] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:41:29] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 12
+[2026-10-20 15:41:29] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=12 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 12
+[2026-10-20 15:41:40] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=12 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 12
+[2026-10-20 15:41:50] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=12 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 12
+[2026-10-20 15:41:50] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:42:00] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=13 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:10] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=13 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:20] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=13 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:20] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:42:32] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:32] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=13 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:42] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=13 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:52] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=13 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 13
+[2026-10-20 15:42:52] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:43:02] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=14 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:12] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=14 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:22] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=14 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:22] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:43:34] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:34] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=14 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:44] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=14 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:54] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=14 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 14
+[2026-10-20 15:43:54] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:44:04] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=15 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:14] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=15 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:24] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=15 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:24] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:44:36] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:36] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=15 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:46] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=15 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:56] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=15 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 15
+[2026-10-20 15:44:56] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:45:06] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=16 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:16] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=16 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:27] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=16 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:27] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:45:38] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 15:45:38] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:38] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=16 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:48] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=16 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:58] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=16 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 16
+[2026-10-20 15:45:58] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:46:09] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=17 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 17
+[2026-10-20 15:46:19] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=17 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 17
