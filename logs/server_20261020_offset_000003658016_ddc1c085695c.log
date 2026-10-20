@@ -1,0 +1,352 @@
+[2026-10-20 15:01:28] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=0/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86495.0000 EMA5=86460.2923 EMA20=86471.0636 | slope=-0.012% gap=-0.012% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/2 WAIT
+[2026-10-20 15:01:28] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:01:38] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=0/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86495.0000 EMA5=86460.2923 EMA20=86471.0636 | slope=-0.012% gap=-0.012% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/2 WAIT
+[2026-10-20 15:01:38] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:01:48] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=0/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86495.0000 EMA5=86460.2923 EMA20=86471.0636 | slope=-0.012% gap=-0.012% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/2 WAIT
+[2026-10-20 15:01:48] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:02:00] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:02:01] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:02:01] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:02:02] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.55', 'futs_prdy_vrss': '-34.70', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.88', 'acml_vol': '130540', 'acml_tr_pbmn': '28281935013', 'hts_otst_stpl_qty': '147486', 'otst_stpl_qty_icdc': '-2600', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.33', 'futs_sdpr': '893.25', 'hts_thpr': '859.35', 'dprt': '-0.09', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '2.53'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5530.62', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-237.39', 'bstp_nmix_prdy_ctrt': '-4.12'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '856.02', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-35.28', 'bstp_nmix_prdy_ctrt': '-3.96'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:02:02] 📡 [K200F] A01612 div=F 주간 현재=858.55 전일종가=893.25 대비=-34.70pt (-3.88%)
+[2026-10-20 15:02:03] 📈 [EMA520_CROSS] KOR bar=202610201501 close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 gap=-0.029% close/EMA20=-0.080% EMA20_slope(3)=-0.019% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:02:03] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201501 direction=BEARISH close=86395.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:02:03] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 | slope=-0.019% gap=-0.029% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:02:03] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:02:13] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 | slope=-0.019% gap=-0.029% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:02:13] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:02:23] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 | slope=-0.019% gap=-0.029% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:02:23] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:02:33] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 | slope=-0.019% gap=-0.029% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:02:33] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:02:43] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 | slope=-0.019% gap=-0.029% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:02:43] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:02:54] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86438.5282 EMA20=86463.8198 | slope=-0.019% gap=-0.029% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:02:54] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:03:05] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:03:06] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:03:06] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:03:07] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.85', 'futs_prdy_vrss': '-34.40', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.85', 'acml_vol': '130727', 'acml_tr_pbmn': '28322084988', 'hts_otst_stpl_qty': '147486', 'otst_stpl_qty_icdc': '-2600', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '858.40', 'dprt': '0.05', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.77'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5530.51', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-237.50', 'bstp_nmix_prdy_ctrt': '-4.12'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '855.08', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.22', 'bstp_nmix_prdy_ctrt': '-4.06'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:03:07] 📡 [K200F] A01612 div=F 주간 현재=858.85 전일종가=893.25 대비=-34.40pt (-3.85%)
+[2026-10-20 15:03:07] 📈 [EMA520_CROSS] KOR bar=202610201502 close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 gap=-0.027% close/EMA20=-0.030% EMA20_slope(3)=-0.009% cross=- aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:03:07] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201502 direction=BEARISH close=86435.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:03:07] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 | slope=-0.009% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:03:07] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:03:18] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 | slope=-0.009% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:03:18] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:03:28] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 | slope=-0.009% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:03:28] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:03:38] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 | slope=-0.009% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:03:38] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:03:48] ℹ️ [MODE] 유지: KOR (MarketType=KOR)
+[2026-10-20 15:03:48] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 | slope=-0.009% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:03:48] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:03:58] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86435.0000 EMA5=86437.3522 EMA20=86461.0747 | slope=-0.009% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:03:58] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:04:10] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:04:10] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:04:10] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:04:11] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.40', 'futs_prdy_vrss': '-34.85', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.90', 'acml_vol': '130895', 'acml_tr_pbmn': '28358138775', 'hts_otst_stpl_qty': '147478', 'otst_stpl_qty_icdc': '-2608', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '858.27', 'dprt': '0.01', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.45'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5528.79', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-239.22', 'bstp_nmix_prdy_ctrt': '-4.15'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.99', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.31', 'bstp_nmix_prdy_ctrt': '-4.07'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:04:11] 📡 [K200F] A01612 div=F 주간 현재=858.40 전일종가=893.25 대비=-34.85pt (-3.90%)
+[2026-10-20 15:04:12] 📈 [EMA520_CROSS] KOR bar=202610201503 close=86390.0000 EMA5=86421.5681 EMA20=86454.3051 gap=-0.038% close/EMA20=-0.074% EMA20_slope(3)=-0.019% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:04:12] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201503 direction=BEARISH close=86390.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:04:12] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86390.0000 EMA5=86421.5681 EMA20=86454.3051 | slope=-0.019% gap=-0.038% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:04:12] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:04:22] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86390.0000 EMA5=86421.5681 EMA20=86454.3051 | slope=-0.019% gap=-0.038% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:04:22] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:04:32] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86390.0000 EMA5=86421.5681 EMA20=86454.3051 | slope=-0.019% gap=-0.038% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:04:32] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:04:42] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86390.0000 EMA5=86421.5681 EMA20=86454.3051 | slope=-0.019% gap=-0.038% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:04:42] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:04:52] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86390.0000 EMA5=86421.5681 EMA20=86454.3051 | slope=-0.019% gap=-0.038% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:04:52] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:05:03] 📈 [EMA520_CROSS] KOR bar=202610201504 close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 gap=-0.071% close/EMA20=-0.172% EMA20_slope(3)=-0.029% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:05:03] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201504 direction=BEARISH close=86290.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:05:03] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 | slope=-0.029% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:05:03] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:05:14] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:05:15] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:05:15] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:05:16] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '857.90', 'futs_prdy_vrss': '-35.35', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.96', 'acml_vol': '131089', 'acml_tr_pbmn': '28399744438', 'hts_otst_stpl_qty': '147447', 'otst_stpl_qty_icdc': '-2639', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '858.16', 'dprt': '-0.03', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.06'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5525.78', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-242.23', 'bstp_nmix_prdy_ctrt': '-4.20'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.37', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.93', 'bstp_nmix_prdy_ctrt': '-4.14'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:05:16] 📡 [K200F] A01612 div=F 주간 현재=857.90 전일종가=893.25 대비=-35.35pt (-3.96%)
+[2026-10-20 15:05:17] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 | slope=-0.029% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:05:17] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:05:27] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 | slope=-0.029% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:05:27] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:05:37] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 | slope=-0.029% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:05:37] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:05:47] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 | slope=-0.029% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:05:47] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:05:57] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86377.7121 EMA20=86438.6568 | slope=-0.029% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:05:57] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:06:07] 📈 [EMA520_CROSS] KOR bar=202610201505 close=86350.0000 EMA5=86368.4747 EMA20=86430.2133 gap=-0.071% close/EMA20=-0.093% EMA20_slope(3)=-0.036% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:06:07] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201505 direction=BEARISH close=86350.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:06:07] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86350.0000 EMA5=86368.4747 EMA20=86430.2133 | slope=-0.036% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:06:07] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:06:19] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:06:20] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:06:20] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:06:20] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.55', 'futs_prdy_vrss': '-34.70', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.88', 'acml_vol': '131262', 'acml_tr_pbmn': '28436857975', 'hts_otst_stpl_qty': '147412', 'otst_stpl_qty_icdc': '-2674', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '857.32', 'dprt': '0.14', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '4.55'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5524.33', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-243.68', 'bstp_nmix_prdy_ctrt': '-4.22'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.15', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-37.15', 'bstp_nmix_prdy_ctrt': '-4.17'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:06:20] 📡 [K200F] A01612 div=F 주간 현재=858.55 전일종가=893.25 대비=-34.70pt (-3.88%)
+[2026-10-20 15:06:21] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86350.0000 EMA5=86368.4747 EMA20=86430.2133 | slope=-0.036% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:06:21] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:06:31] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86350.0000 EMA5=86368.4747 EMA20=86430.2133 | slope=-0.036% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:06:31] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:06:41] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86350.0000 EMA5=86368.4747 EMA20=86430.2133 | slope=-0.036% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:06:41] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:06:52] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86350.0000 EMA5=86368.4747 EMA20=86430.2133 | slope=-0.036% gap=-0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:06:52] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:07:02] 📈 [EMA520_CROSS] KOR bar=202610201506 close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 gap=-0.057% close/EMA20=-0.037% EMA20_slope(3)=-0.032% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:07:02] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201506 direction=BEARISH close=86395.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:07:02] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 | slope=-0.032% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:07:02] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:07:12] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 | slope=-0.032% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:07:12] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:07:23] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:07:24] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:07:24] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:07:25] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.35', 'futs_prdy_vrss': '-34.90', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.91', 'acml_vol': '131568', 'acml_tr_pbmn': '28502544400', 'hts_otst_stpl_qty': '147406', 'otst_stpl_qty_icdc': '-2680', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '857.74', 'dprt': '0.07', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.93'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5527.66', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-240.35', 'bstp_nmix_prdy_ctrt': '-4.17'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.55', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.75', 'bstp_nmix_prdy_ctrt': '-4.12'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:07:25] 📡 [K200F] A01612 div=F 주간 현재=858.35 전일종가=893.25 대비=-34.90pt (-3.91%)
+[2026-10-20 15:07:26] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 | slope=-0.032% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:07:26] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:07:36] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 | slope=-0.032% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:07:36] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:07:46] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 | slope=-0.032% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:07:46] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:07:56] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86395.0000 EMA5=86377.3165 EMA20=86426.8588 | slope=-0.032% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:07:56] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:08:06] 📈 [EMA520_CROSS] KOR bar=202610201507 close=86290.0000 EMA5=86348.2110 EMA20=86413.8254 gap=-0.076% close/EMA20=-0.143% EMA20_slope(3)=-0.029% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:08:06] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201507 direction=BEARISH close=86290.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:08:06] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86348.2110 EMA20=86413.8254 | slope=-0.029% gap=-0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:08:06] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:08:17] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86348.2110 EMA20=86413.8254 | slope=-0.029% gap=-0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:08:17] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:08:28] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:08:29] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:08:29] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:08:29] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '856.95', 'futs_prdy_vrss': '-36.30', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-4.06', 'acml_vol': '132062', 'acml_tr_pbmn': '28608394888', 'hts_otst_stpl_qty': '147385', 'otst_stpl_qty_icdc': '-2701', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '856.59', 'dprt': '0.04', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.68'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5517.09', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-250.92', 'bstp_nmix_prdy_ctrt': '-4.35'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '853.27', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-38.03', 'bstp_nmix_prdy_ctrt': '-4.27'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:08:29] 📡 [K200F] A01612 div=F 주간 현재=856.95 전일종가=893.25 대비=-36.30pt (-4.06%)
+[2026-10-20 15:08:30] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86348.2110 EMA20=86413.8254 | slope=-0.029% gap=-0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:08:30] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:08:40] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86348.2110 EMA20=86413.8254 | slope=-0.029% gap=-0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:08:40] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:08:50] ℹ️ [MODE] 유지: KOR (MarketType=KOR)
+[2026-10-20 15:08:51] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86290.0000 EMA5=86348.2110 EMA20=86413.8254 | slope=-0.029% gap=-0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:08:51] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:09:01] 📈 [EMA520_CROSS] KOR bar=202610201508 close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 gap=-0.074% close/EMA20=-0.088% EMA20_slope(3)=-0.028% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:09:01] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201508 direction=BEARISH close=86330.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:09:01] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 | slope=-0.028% gap=-0.074% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:09:01] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:09:11] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 | slope=-0.028% gap=-0.074% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:09:11] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:09:21] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 | slope=-0.028% gap=-0.074% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:09:21] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:09:33] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:09:33] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:09:33] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:09:34] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.80', 'futs_prdy_vrss': '-34.45', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.86', 'acml_vol': '132294', 'acml_tr_pbmn': '28658139163', 'hts_otst_stpl_qty': '147395', 'otst_stpl_qty_icdc': '-2691', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '858.10', 'dprt': '0.08', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '4.02'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5527.42', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-240.59', 'bstp_nmix_prdy_ctrt': '-4.17'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.66', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.64', 'bstp_nmix_prdy_ctrt': '-4.11'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:09:34] 📡 [K200F] A01612 div=F 주간 현재=858.80 전일종가=893.25 대비=-34.45pt (-3.86%)
+[2026-10-20 15:09:35] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 | slope=-0.028% gap=-0.074% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:09:35] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:09:45] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 | slope=-0.028% gap=-0.074% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:09:45] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:09:55] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86330.0000 EMA5=86342.1407 EMA20=86405.8423 | slope=-0.028% gap=-0.074% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:09:55] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:10:05] 📈 [EMA520_CROSS] KOR bar=202610201509 close=86365.0000 EMA5=86349.7604 EMA20=86401.9517 gap=-0.060% close/EMA20=-0.043% EMA20_slope(3)=-0.029% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:10:05] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201509 direction=BEARISH close=86365.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:10:05] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86365.0000 EMA5=86349.7604 EMA20=86401.9517 | slope=-0.029% gap=-0.060% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:10:05] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:10:15] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86365.0000 EMA5=86349.7604 EMA20=86401.9517 | slope=-0.029% gap=-0.060% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:10:15] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:10:25] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86365.0000 EMA5=86349.7604 EMA20=86401.9517 | slope=-0.029% gap=-0.060% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:10:25] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:10:37] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:10:38] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:10:38] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:10:38] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '857.35', 'futs_prdy_vrss': '-35.90', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-4.02', 'acml_vol': '132528', 'acml_tr_pbmn': '28708316188', 'hts_otst_stpl_qty': '147393', 'otst_stpl_qty_icdc': '-2693', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '857.04', 'dprt': '0.04', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.63'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5520.06', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-247.95', 'bstp_nmix_prdy_ctrt': '-4.30'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '853.72', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-37.58', 'bstp_nmix_prdy_ctrt': '-4.22'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:10:38] 📡 [K200F] A01612 div=F 주간 현재=857.35 전일종가=893.25 대비=-35.90pt (-4.02%)
+[2026-10-20 15:10:39] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86365.0000 EMA5=86349.7604 EMA20=86401.9517 | slope=-0.029% gap=-0.060% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:10:39] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:10:50] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86365.0000 EMA5=86349.7604 EMA20=86401.9517 | slope=-0.029% gap=-0.060% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:10:50] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:11:00] 📈 [EMA520_CROSS] KOR bar=202610201510 close=86305.0000 EMA5=86334.8403 EMA20=86392.7182 gap=-0.067% close/EMA20=-0.102% EMA20_slope(3)=-0.024% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:11:00] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201510 direction=BEARISH close=86305.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:11:00] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86305.0000 EMA5=86334.8403 EMA20=86392.7182 | slope=-0.024% gap=-0.067% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:11:00] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:11:10] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86305.0000 EMA5=86334.8403 EMA20=86392.7190 | slope=-0.024% gap=-0.067% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:11:10] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:11:20] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86305.0000 EMA5=86334.8403 EMA20=86392.7190 | slope=-0.024% gap=-0.067% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:11:20] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:11:30] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86305.0000 EMA5=86334.8403 EMA20=86392.7190 | slope=-0.024% gap=-0.067% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:11:30] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:11:42] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:11:43] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:11:43] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:11:43] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '857.90', 'futs_prdy_vrss': '-35.35', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.96', 'acml_vol': '132890', 'acml_tr_pbmn': '28785947925', 'hts_otst_stpl_qty': '147367', 'otst_stpl_qty_icdc': '-2719', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '857.55', 'dprt': '0.04', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.67'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5523.18', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-244.83', 'bstp_nmix_prdy_ctrt': '-4.24'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.57', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.73', 'bstp_nmix_prdy_ctrt': '-4.12'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:11:43] 📡 [K200F] A01612 div=F 주간 현재=857.90 전일종가=893.25 대비=-35.35pt (-3.96%)
+[2026-10-20 15:11:44] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86305.0000 EMA5=86334.8403 EMA20=86392.7190 | slope=-0.024% gap=-0.067% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:11:44] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:11:54] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86305.0000 EMA5=86334.8403 EMA20=86392.7190 | slope=-0.024% gap=-0.067% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:11:54] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:12:04] 📈 [EMA520_CROSS] KOR bar=202610201511 close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 gap=-0.065% close/EMA20=-0.076% EMA20_slope(3)=-0.023% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:12:04] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201511 direction=BEARISH close=86320.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:12:04] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 | slope=-0.023% gap=-0.065% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:12:04] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:12:15] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 | slope=-0.023% gap=-0.065% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:12:15] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:12:25] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 | slope=-0.023% gap=-0.065% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:12:25] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:12:35] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 | slope=-0.023% gap=-0.065% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:12:35] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:12:47] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:12:48] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:12:48] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:12:48] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '857.90', 'futs_prdy_vrss': '-35.35', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.96', 'acml_vol': '133209', 'acml_tr_pbmn': '28854355725', 'hts_otst_stpl_qty': '147336', 'otst_stpl_qty_icdc': '-2750', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '856.70', 'dprt': '0.14', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '4.52'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5519.02', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-248.99', 'bstp_nmix_prdy_ctrt': '-4.32'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '853.38', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-37.92', 'bstp_nmix_prdy_ctrt': '-4.25'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:12:48] 📡 [K200F] A01612 div=F 주간 현재=857.90 전일종가=893.25 대비=-35.35pt (-3.96%)
+[2026-10-20 15:12:49] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 | slope=-0.023% gap=-0.065% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:12:49] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:12:59] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86320.0000 EMA5=86329.8935 EMA20=86385.7931 | slope=-0.023% gap=-0.065% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:12:59] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:13:10] 📈 [EMA520_CROSS] KOR bar=202610201512 close=86335.0000 EMA5=86331.5957 EMA20=86380.9561 gap=-0.057% close/EMA20=-0.053% EMA20_slope(3)=-0.024% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:13:10] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201512 direction=BEARISH close=86335.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:13:10] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86335.0000 EMA5=86331.5957 EMA20=86380.9561 | slope=-0.024% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:13:10] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:13:20] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86335.0000 EMA5=86331.5957 EMA20=86380.9561 | slope=-0.024% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:13:20] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:13:30] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86335.0000 EMA5=86331.5957 EMA20=86380.9561 | slope=-0.024% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:13:30] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:13:40] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86335.0000 EMA5=86331.5957 EMA20=86380.9561 | slope=-0.024% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:13:40] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:13:52] ℹ️ [MODE] 유지: KOR (MarketType=KOR)
+[2026-10-20 15:13:52] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:13:52] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:13:52] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:13:53] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '857.05', 'futs_prdy_vrss': '-36.20', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-4.05', 'acml_vol': '133652', 'acml_tr_pbmn': '28949296813', 'hts_otst_stpl_qty': '147298', 'otst_stpl_qty_icdc': '-2788', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '856.85', 'dprt': '0.02', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.52'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5518.75', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-249.26', 'bstp_nmix_prdy_ctrt': '-4.32'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '853.00', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-38.30', 'bstp_nmix_prdy_ctrt': '-4.30'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:13:53] 📡 [K200F] A01612 div=F 주간 현재=857.05 전일종가=893.25 대비=-36.20pt (-4.05%)
+[2026-10-20 15:13:54] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86335.0000 EMA5=86331.5957 EMA20=86380.9561 | slope=-0.024% gap=-0.057% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:13:54] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:14:05] 📈 [EMA520_CROSS] KOR bar=202610201513 close=86280.0000 EMA5=86314.3971 EMA20=86371.3411 gap=-0.066% close/EMA20=-0.106% EMA20_slope(3)=-0.025% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:14:05] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201513 direction=BEARISH close=86280.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:14:05] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86280.0000 EMA5=86314.3971 EMA20=86371.3411 | slope=-0.025% gap=-0.066% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:14:05] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:14:15] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86280.0000 EMA5=86314.3971 EMA20=86371.3411 | slope=-0.025% gap=-0.066% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:14:15] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:14:26] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86280.0000 EMA5=86314.3971 EMA20=86371.3411 | slope=-0.025% gap=-0.066% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:14:26] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:14:36] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86280.0000 EMA5=86314.3971 EMA20=86371.3411 | slope=-0.025% gap=-0.066% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:14:36] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:14:46] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86280.0000 EMA5=86314.3971 EMA20=86371.3411 | slope=-0.025% gap=-0.066% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:14:46] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:14:58] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:14:58] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:14:58] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:14:59] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '857.55', 'futs_prdy_vrss': '-35.70', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-4.00', 'acml_vol': '134015', 'acml_tr_pbmn': '29027110325', 'hts_otst_stpl_qty': '147278', 'otst_stpl_qty_icdc': '-2808', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '856.71', 'dprt': '0.10', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '4.16'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5516.84', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-251.17', 'bstp_nmix_prdy_ctrt': '-4.35'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '853.00', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-38.30', 'bstp_nmix_prdy_ctrt': '-4.30'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:14:59] 📡 [K200F] A01612 div=F 주간 현재=857.55 전일종가=893.25 대비=-35.70pt (-4.00%)
+[2026-10-20 15:15:00] 📈 [EMA520_CROSS] KOR bar=202610201514 close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 gap=-0.064% close/EMA20=-0.075% EMA20_slope(3)=-0.025% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:15:00] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201514 direction=BEARISH close=86300.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:15:00] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 | slope=-0.025% gap=-0.064% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:15:00] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:15:10] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 | slope=-0.025% gap=-0.064% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:15:10] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:15:20] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 | slope=-0.025% gap=-0.064% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:15:20] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:15:30] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 | slope=-0.025% gap=-0.064% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:15:30] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:15:40] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 | slope=-0.025% gap=-0.064% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:15:40] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:15:50] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=2/2 ALLOW
+EMA520_CROSS_1M | BEARISH close=86300.0000 EMA5=86309.5981 EMA20=86364.5469 | slope=-0.025% gap=-0.064% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=2/2 ALLOW
+[2026-10-20 15:15:50] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:16:02] ✅ [K200F_CODE] 현재 유효 선물코드: ['A01612', 'A01703', 'A01706']
+[2026-10-20 15:16:03] 🔎 [K200F_PREV_DAILY] code=A01612 기준일=20261019 F 일봉종가=893.25
+[2026-10-20 15:16:03] 🌙 [K200F_CM_LAST] code=A01612 야간마감=892.10 기준가=893.25 대비=-1.15pt (-0.13%) 체결시각=300000 조회일=2026-10-19
+[2026-10-20 15:16:04] 🔎 [K200F_RAW] code=A01612 div=F rt_cd=0 msg1=정상처리 되었습니다. msg_cd=MCA00000 body={'output1': {'hts_kor_isnm': 'F 202612', 'futs_prpr': '858.30', 'futs_prdy_vrss': '-34.95', 'prdy_vrss_sign': '5', 'futs_prdy_clpr': '893.25', 'futs_prdy_ctrt': '-3.91', 'acml_vol': '134635', 'acml_tr_pbmn': '29160159838', 'hts_otst_stpl_qty': '147248', 'otst_stpl_qty_icdc': '-2838', 'futs_oprc': '890.75', 'futs_hgpr': '891.65', 'futs_lwpr': '850.60', 'futs_mxpr': '964.70', 'futs_llam': '821.80', 'basis': '3.32', 'futs_sdpr': '893.25', 'hts_thpr': '857.87', 'dprt': '0.05', 'crbr_aply_mxpr': '0.00', 'crbr_aply_llam': '0.00', 'futs_last_tr_date': '20261210', 'hts_rmnn_dynu': '52', 'futs_lstn_medm_hgpr': '1547.05', 'futs_lstn_medm_lwpr': '308.00', 'delta_val': '1.0000', 'gama': '0.0000', 'theta': '0.0000', 'vega': '0.0000', 'rho': '0.0000', 'mrkt_basis': '3.75'}, 'output2': {'bstp_cls_code': '0001', 'hts_kor_isnm': '종합', 'bstp_nmix_prpr': '5527.09', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-240.92', 'bstp_nmix_prdy_ctrt': '-4.18'}, 'output3': {'bstp_cls_code': '2001', 'hts_kor_isnm': 'KOSPI200', 'bstp_nmix_prpr': '854.64', 'prdy_vrss_sign': '5', 'bstp_nmix_prdy_vrss': '-36.66', 'bstp_nmix_prdy_ctrt': '-4.11'}, 'rt_cd': '0', 'msg_cd': 'MCA00000', 'msg1': '정상처리 되었습니다.'}
+[2026-10-20 15:16:04] 📡 [K200F] A01612 div=F 주간 현재=858.30 전일종가=893.25 대비=-34.95pt (-3.91%)
+[2026-10-20 15:16:05] 📈 [EMA520_CROSS] KOR bar=202610201515 close=86370.0000 EMA5=86329.7321 EMA20=86365.0669 gap=-0.041% close/EMA20=+0.006% EMA20_slope(3)=-0.018% cross=- aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:16:05] 📉 [MAJOR_SWING_TRACK] KOR bar=202610201515 direction=BEARISH close=86370.0000 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:16:05] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86370.0000 EMA5=86329.7321 EMA20=86365.0669 | slope=-0.018% gap=-0.041% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:16:05] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:16:15] 🔍 [QUANT] BEARISH → BEARISH | bars=120 | mode=KOR | entry_filter=1/2 WAIT
+EMA520_CROSS_1M | BEARISH close=86370.0000 EMA5=86329.7321 EMA20=86365.0669 | slope=-0.018% gap=-0.041% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=1/2 WAIT
+[2026-10-20 15:16:15] 📌 [TRADING STATUS] KOR | REGULAR | BEARISH | 목표=114800 | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
