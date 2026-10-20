@@ -19,7 +19,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR 10.20.09 | USA 10.18.12
+# Current engine baselines: KOR 10.20.10 | USA 10.18.12
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -4644,8 +4644,12 @@ def _build_startup_restored_timing_message(record, mode: str, current_session: s
         ):
             continue
         body.append(line)
+    if str(record.get("recovered_from") or "") == "LEGACY_STATE":
+        original_time_label = "이전 알림 시각(상태 파일에서 추정)"
+    else:
+        original_time_label = "이전 신호 발생 시각"
     metadata = [
-        f"• 이전 신호 발생 시각: {original_time} KST",
+        f"• {original_time_label}: {original_time} KST",
         f"• 재시작 후 방향 확인 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST",
         f"• 복원 방향 확인: 현재 Quant {current_direction} / 이전 알림 {direction_label}",
         "• 알림 구분: 이전 매매 알림을 다시 표시한 것입니다. 새로운 방향전환이나 신규 주문 지시가 아닙니다.",
@@ -23563,7 +23567,7 @@ def data_thread():
                 signal_price_text = ""
                 soxl_price = None
                 soxs_price = None
-                if timing_alert_allowed:
+                if timing_alert_allowed and not startup_replay_signal:
                     if mode == "USA":
                         signal_selected_ticker = "SOXL" if execution_signal == "BULLISH" else "SOXS"
                         try:
@@ -23925,7 +23929,8 @@ def data_thread():
                     # Switch the price-reference ticker only after an actual USA [매매] alert
                     # is sent with observation mode OFF. BULLISH stays on SOXL; BEARISH uses SOXS.
                     if (
-                        mode == "USA"
+                        not startup_replay_signal
+                        and mode == "USA"
                         and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M"
                         and not is_observation_mode()
                         and execution_signal in ("BULLISH", "BEARISH")
@@ -24036,12 +24041,21 @@ def data_thread():
                         if signal_selected_price is not None and float(signal_selected_price) > 0
                         else f"{signal_selected_ticker}=조회실패"
                     )
-                    log_to_file(
-                        f"✅ [매매] {mode} 단일 매매 Telegram 전송 | "
-                        f"direction={new_signal} | 선택기준가={_selected_price_log} "
-                        f"| 가격조회시각={signal_price_lookup_kst} KST "
-                        f"| 체결가는 별도 체결로그 참조"
-                    )
+                    if startup_replay_signal:
+                        _restored_original_time = str(
+                            (_startup_record or {}).get("signal_time_kst") or "unknown"
+                        )
+                        log_to_file(
+                            f"✅ [매매 복원] {mode} 이전 Telegram 알림 재표시 | "
+                            f"direction={new_signal} | original_signal_time={_restored_original_time} KST"
+                        )
+                    else:
+                        log_to_file(
+                            f"✅ [매매] {mode} 단일 매매 Telegram 전송 | "
+                            f"direction={new_signal} | 선택기준가={_selected_price_log} "
+                            f"| 가격조회시각={signal_price_lookup_kst} KST "
+                            f"| 체결가는 별도 체결로그 참조"
+                        )
 
             if (
                 mode == "USA"
