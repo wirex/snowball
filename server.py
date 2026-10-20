@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.07
-# 10.21.07: Track opposite EMA5/EMA20 crosses through slope-filter lag; confirm on consecutive aligned completed bars.
+# Version: 10.21.08
+# 10.21.08: Use Vertex AI for manual KOR/USA AI calls during all sessions; no off-hours forced Gemini API routing.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
@@ -148,9 +148,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.07"
-KOR_ENGINE_VERSION = "10.21.07"
-USA_ENGINE_VERSION = "10.21.07"
+VERSION = "10.21.08"
+KOR_ENGINE_VERSION = "10.21.08"
+USA_ENGINE_VERSION = "10.21.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16000,8 +16000,8 @@ def _free_gemini_key_for_market(market):
 
 
 def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_vertex=None):
-    """Use free API only outside USA regular hours; Vertex plus paid fallback only in-session."""
-    vertex_allowed = _usa_regular_vertex_window_open() and allow_vertex is not False
+    """Prefer Vertex AI regardless of session; paid Gemini API fallback is restricted to regular hours."""
+    vertex_allowed = allow_vertex is not False
     if not vertex_allowed:
         free_label, free_key = _free_gemini_key_for_market(market)
         if not free_key:
@@ -16014,9 +16014,9 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
         )
         return genai.Client(api_key=free_key), free_label
 
-    if _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+    if _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
         log_to_file(
-            "🔁 [GEMINI FALLBACK] Vertex quota cooldown active → "
+            "🔁 [GEMINI FALLBACK] Vertex quota cooldown active during USA regular session → "
             "GEMINI_API_KEY_PAYED 유료 API 키로 분석 시도"
         )
         return genai.Client(api_key=GEMINI_API_KEY_PAYED), "GEMINI_API_KEY_PAYED"
@@ -16038,26 +16038,8 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
 
 
 def _enforce_free_provider_offhours(client, provider, ticker, model):
-    """Immediately before generation, prohibit Vertex/paid providers outside USA regular hours."""
-    if _usa_regular_vertex_window_open():
-        return client, provider, model
-
-    ticker_text = str(ticker or "").strip().upper()
-    market = "KOR" if ticker_text in ("KOSPI200", "K200F") else "USA"
-    free_label, free_key = _free_gemini_key_for_market(market)
-    if not free_key:
-        raise RuntimeError(
-            f"{free_label} API 키가 없습니다. USA 정규장 외에는 Vertex/유료 API 호출을 금지합니다."
-        )
-
-    if str(provider or "") != free_label:
-        client = genai.Client(api_key=free_key)
-        log_to_file(
-            f"🔒 [AI PROVIDER GUARD] 생성 직전 세션 재검사 → {free_label}로 강제 전환 "
-            "(Vertex/유료 API 차단)"
-        )
-    free_model = str(GEMINI_MODEL or model or "gemini-3.5-flash").replace("models/", "").strip()
-    return client, free_label, free_model
+    """Compatibility shim: keep the selected provider in every session, including off-hours."""
+    return client, provider, model
 
 
 def _generate_content_with_paid_key_fallback(client, provider, ticker, model, contents, config):
@@ -16073,6 +16055,7 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
     except Exception as vertex_error:
         if (
             str(provider or "") != "VERTEX_AI"
+            or not _usa_regular_vertex_window_open()
             or not GEMINI_API_KEY_PAYED
             or not _is_vertex_fallback_error(vertex_error)
         ):
@@ -16745,21 +16728,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     market = str(market or "USA").upper().strip()
     ticker = str(ticker or "SOXL").upper().strip()
-    _use_vertex_provider = _usa_regular_vertex_window_open()
-    if _use_vertex_provider:
-        cfg = _get_vertex_ai_config()
-    else:
-        cfg = {
-            "enabled": True,
-            "project_id": "",
-            "location": "global",
-            "model": str(GEMINI_MODEL or "gemini-3.5-flash").replace("models/", "").strip(),
-        }
-        log_to_file(
-            "🔒 [AI PROVIDER GUARD] USA 정규장 외 수동 분석 → 무료 Gemini API만 사용"
-        )
+    _use_vertex_provider = True
+    cfg = _get_vertex_ai_config()
+    log_to_file("🧭 [AI PROVIDER ROUTE] 수동 USA 분석 → Vertex AI 사용 (미국 정규장 여부와 무관)")
 
-    if _use_vertex_provider and _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
+    if _use_vertex_provider and _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
         remaining = _vertex_quota_remaining_sec()
         send_telegram_message(
             f"🧠 [AI 종합 결과] {market} 시장\n"
@@ -16773,7 +16746,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
         )
         return False
-    elif _use_vertex_provider and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+    elif _use_vertex_provider and _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
         log_to_file(
             f"🔁 [GEMINI FALLBACK] Vertex cooldown({_vertex_quota_remaining_sec()}s) "
             "우회 → GEMINI_API_KEY_PAYED 사용"
@@ -17430,11 +17403,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         return False
 
     ticker = "KOSPI200"
-    _use_vertex_provider = _usa_regular_vertex_window_open()
+    _use_vertex_provider = True
     try:
         if _use_vertex_provider:
             cfg = _get_vertex_ai_config()
-            if _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
+            if _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
                 remaining = _vertex_quota_remaining_sec()
                 if observation_only:
                     log_to_file(
@@ -17454,7 +17427,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         )
                     )
                 return False
-            elif _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+            elif _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
                 log_to_file(
                     f"🔁 [GEMINI FALLBACK] KOR Vertex cooldown({_vertex_quota_remaining_sec()}s) "
                     "우회 → GEMINI_API_KEY_PAYED 사용"
