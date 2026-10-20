@@ -23487,6 +23487,13 @@ def data_thread():
                                         f"{type(_kor_release_save_error).__name__}: {_kor_release_save_error}"
                                     )
                     else:
+                        # Preserve legacy deduplication for ordinary direction alerts.
+                        # Post-guard KOR release/actionable alerts remain pending for retry.
+                        if not (
+                            mode == "KOR"
+                            and (kor_open_release_signal or kor_entry_ready_release_signal)
+                        ):
+                            timing_alert_map[timing_alert_key] = new_signal
                         log_to_file(
                             f"⚠️ [TIMING ALERT DELIVERY] {mode} {new_signal} Telegram 전송 실패; "
                             "알림 상태 미확정, 30초 후 재시도 예정"
