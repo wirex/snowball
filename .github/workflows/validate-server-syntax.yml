@@ -3,6 +3,7 @@ name: Validate server.py syntax
 on:
   push:
     branches:
+      - main
       - feature/10.18.01-usa-slippage-guard
   pull_request:
     branches:
