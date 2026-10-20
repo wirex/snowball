@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Periodically upload redacted, complete lines from Snowball server logs to GitHub."""
+"""Upload redacted server-log chunks into logs/YYYY/MM/DD/; keep the logs root free of chunks."""
 from __future__ import annotations
 
 import argparse
@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-VERSION = "10.15.03"
+VERSION = "10.21.03"
 DEFAULT_REPO = "wirex/snowball"
 DEFAULT_BRANCH = "main"
 DEFAULT_INTERVAL_SECONDS = 900
@@ -103,12 +103,20 @@ def next_complete_chunk(path: Path, offset: int) -> tuple[bytes, int] | None:
     return chunk, offset + len(chunk)
 
 
+def archive_destination(source_name: str, start: int, digest: str, today: str | None = None) -> str:
+    """Return the single canonical date-folder path for an uploaded daily-log chunk."""
+    match = re.fullmatch(r"server_(\d{8})\.log", source_name)
+    date = match.group(1) if match else (today or time.strftime("%Y%m%d"))
+    return (
+        f"logs/{date[:4]}/{date[4:6]}/{date[6:8]}/"
+        f"{source_name[:-4]}_offset_{start:012d}_{digest}.log"
+    )
+
+
 def upload_chunk(token: str, repo: str, branch: str, source_name: str, start: int, raw: bytes) -> str:
     safe = redact(raw.decode("utf-8", errors="replace")).encode("utf-8")
     digest = hashlib.sha256(safe).hexdigest()[:12]
-    match = re.fullmatch(r"server_(\d{8})\.log", source_name)
-    date = match.group(1) if match else time.strftime("%Y%m%d")
-    destination = f"logs/{date[:4]}/{date[4:6]}/{date[6:8]}/{source_name[:-4]}_offset_{start:012d}_{digest}.log"
+    destination = archive_destination(source_name, start, digest)
     encoded_path = "/".join(urllib.parse.quote(part, safe="") for part in destination.split("/"))
     api_path = f"/repos/{repo}/contents/{encoded_path}"
     ref = urllib.parse.quote(branch, safe="")
