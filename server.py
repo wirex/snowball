@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.13
+# Version: 10.20.14
+# 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
 # 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
 # 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
 # 10.20.11: Ensure startup replay alerts cannot authorize new entries; retain last trade message/time restoration from 10.20.10.
@@ -137,9 +138,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.13"
-KOR_ENGINE_VERSION = "10.20.13"
-USA_ENGINE_VERSION = "10.20.13"
+VERSION = "10.20.14"
+KOR_ENGINE_VERSION = "10.20.14"
+USA_ENGINE_VERSION = "10.20.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -509,6 +510,9 @@ LIVE_CONFIG = {
     "EMA520_SLOPE_LOOKBACK": 3,
     "EMA520_SLOPE_MIN_PCT": 0.01,
     "EMA520_CONFIRM_BARS": 2,
+    # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
+    "EMA520_REVERSAL_GUARD_BARS": 5,
+    "EMA520_REVERSAL_CONFIRM_BARS": 3,
     "EMA520_FAST_DISTANCE_PCT": 0.30,
     "EMA520_FAST_SLOPE_PCT": 0.08,
     # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
@@ -8635,31 +8639,63 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             if cross:
                 if aligned!=cross:
                     state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    state.pop("pending_required_count", None)
                     trigger=f"EMA520_REJECTED_FILTER_{cross}"
                 elif cross==previous_direction:
                     state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    state.pop("pending_required_count", None)
                     trigger=f"EMA520_SAME_DIRECTION_{cross}"
-                elif fast:
-                    state["direction"]=cross
-                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                    state["last_signal_bar_key"]=bar_key
-                    trigger,changed=f"EMA520_FAST_{cross}",True
                 else:
-                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
-                    trigger=f"EMA520_PENDING_{cross}_1/{confirm_n}"
+                    # Only guard an opposite cross soon after the previous confirmed flip.
+                    bars_since_signal = None
+                    try:
+                        signal_key = str(state.get("last_signal_bar_key") or "")
+                        if signal_key and isinstance(frame.index, pd.DatetimeIndex):
+                            signal_ts = pd.to_datetime(signal_key, errors="coerce")
+                            current_ts = pd.Timestamp(frame.index[-1])
+                            if pd.notna(signal_ts):
+                                bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
+                    except Exception:
+                        bars_since_signal = None
+                    if bars_since_signal is None:
+                        bars_since_signal = int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5) + 1
+                    guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                    reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
+                    rapid_opposite = (
+                        previous_direction in ("BULLISH", "BEARISH")
+                        and cross != previous_direction
+                        and bars_since_signal <= guard_bars
+                    )
+                    required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
+                    if fast and not rapid_opposite:
+                        state["direction"]=cross
+                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                        state.pop("pending_required_count", None)
+                        state["last_signal_bar_key"]=bar_key
+                        trigger,changed=f"EMA520_FAST_{cross}",True
+                    else:
+                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
+                        state["pending_required_count"]=required_confirm
+                        if rapid_opposite:
+                            trigger=f"EMA520_REVERSAL_GUARD_{cross}_1/{required_confirm}"
+                        else:
+                            trigger=f"EMA520_PENDING_{cross}_1/{required_confirm}"
             elif pending in ("BULLISH","BEARISH"):
+                required_confirm = max(2, int(state.get("pending_required_count", confirm_n) or confirm_n))
                 if aligned==pending and bar_key!=str(state.get("pending_bar_key") or ""):
                     count+=1
                     state["pending_count"],state["pending_bar_key"]=count,bar_key
-                    if count>=confirm_n:
+                    if count>=required_confirm:
                         state["direction"]=pending
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                        state.pop("pending_required_count", None)
                         state["last_signal_bar_key"]=bar_key
                         trigger,changed=f"EMA520_CONFIRMED_{pending}",True
                     else:
-                        trigger=f"EMA520_CONFIRM_{pending}_{count}/{confirm_n}"
+                        trigger=f"EMA520_CONFIRM_{pending}_{count}/{required_confirm}"
                 else:
                     state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    state.pop("pending_required_count", None)
                     trigger="EMA520_PENDING_CANCELLED"
             elif previous_direction=="NEUTRAL" and aligned in ("BULLISH","BEARISH"):
                 state["direction"]=aligned
