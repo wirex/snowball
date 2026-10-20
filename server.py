@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.14
+# Version: 10.20.16
+# 10.20.16: Use confirmed 3-minute EMA5/EMA20 trend as main direction; use 1-minute EMA crossover only for same-direction entry timing.
+# 10.20.15: Fix EMA520 reversal guard to count matching completed-bar keys, independent of DataFrame index type.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
 # 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
 # 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
@@ -138,7 +140,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.14"
+VERSION = "10.20.16"
 KOR_ENGINE_VERSION = "10.20.14"
 USA_ENGINE_VERSION = "10.20.14"
 
@@ -515,6 +517,14 @@ LIVE_CONFIG = {
     "EMA520_REVERSAL_CONFIRM_BARS": 3,
     "EMA520_FAST_DISTANCE_PCT": 0.30,
     "EMA520_FAST_SLOPE_PCT": 0.08,
+    # 10.20.16: 3-minute completed-bar direction is the main trend; 1-minute crossover is entry timing.
+    "EMA320_TREND_SLOPE_LOOKBACK": 3,
+    "EMA320_TREND_SLOPE_MIN_PCT": 0.02,
+    "EMA320_TREND_CONFIRM_BARS": 2,
+    "EMA320_TREND_REVERSAL_GUARD_BARS": 2,
+    "EMA320_TREND_REVERSAL_CONFIRM_BARS": 3,
+    "EMA320_TREND_FAST_DISTANCE_PCT": 0.30,
+    "EMA320_TREND_FAST_SLOPE_PCT": 0.08,
     # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
@@ -2961,6 +2971,16 @@ def reset_engine_session(mode: str, reason: str):
         "last_trigger": "EMA520_SESSION_RESET",
     }
     LIVE_CONFIG["_MA10_DIRECTION_STATE"] = ma10_states
+    ema320_states = LIVE_CONFIG.get("_EMA320_TREND_STATE") or {}
+    if not isinstance(ema320_states, dict):
+        ema320_states = {}
+    ema320_states[mode] = {
+        "session_date": _session_date(mode), "direction": "NEUTRAL",
+        "pending_direction": "", "pending_count": 0, "pending_bar_key": "",
+        "last_bar_key": "", "last_signal_bar_key": "",
+        "last_trigger": "EMA320_SESSION_RESET", "entry_notice_bar_key": "",
+    }
+    LIVE_CONFIG["_EMA320_TREND_STATE"] = ema320_states
 
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
@@ -3010,7 +3030,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
     snapshot = {}
     keys = (
         "CURRENT_MODE", "TREND_DIRECTION", "AI_TREND_DIRECTION", "AI_FINAL_DIRECTION",
-        "_LAST_BUY_SIGNAL_NOTICE",
+        "_LAST_BUY_SIGNAL_NOTICE", "_EMA320_TREND_STATE", "_LAST_ENTRY_TIMING_NOTICE",
         "PENDING_SIGNAL", "PENDING_COUNT", "PENDING_BAR_KEY", "ST_FLIP_TS", "_PRICE_PATTERN_STATE",
         "LAST_CONFIRMED_SIGNAL", "_STATE_RESTORED", "_STATE_RESTORED_DIRECTION",
         "_LAST_FLAT_FILL", "_LAST_OBS_DECISION", "MARKET_CLOSE_DONE",
@@ -4863,6 +4883,10 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
                 ),
+                "EMA320_TREND_STATE": dict(
+                    ((LIVE_CONFIG.get("_EMA320_TREND_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA320_TREND_STATE"), dict) else {}
+                ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
                     "_ENGINE_SESSION",
@@ -6209,20 +6233,29 @@ def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
 # ==============================================================================
 # 10. Quant Engine
 # ==============================================================================
-def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
-    """현재 진행 중인 1분봉(미완성) 제거 → 직전 완성봉 기준으로 계산"""
+def drop_forming_bar(df: pd.DataFrame, mode=None) -> pd.DataFrame:
+    """Remove the forming 1-minute bar using KST for KOR and New York time for USA."""
     if df is None or len(df) < 3:
         return df
-    now_hm = datetime.now().strftime("%H%M")
+    market_mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
+    try:
+        if market_mode == "USA":
+            now_hm = datetime.now(ZoneInfo("America/New_York")).strftime("%H%M")
+        elif market_mode == "KOR":
+            now_hm = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%H%M")
+        else:
+            now_hm = datetime.now().strftime("%H%M")
+    except Exception:
+        now_hm = datetime.now().strftime("%H%M")
     last = df.iloc[-1]
     last_hm = ""
     if "stck_cntg_hour" in df.columns:
-        last_hm = str(last.get("stck_cntg_hour", "")).replace(":", "")[:4]
+        last_hm = str(last.get("stck_cntg_hour", "")).replace(":", "").zfill(6)[:4]
     elif "minute_key" in df.columns:
-        last_hm = str(last.get("minute_key", ""))[-4:]
+        last_hm = str(last.get("minute_key", "")).replace(":", "")[-4:]
     if last_hm == now_hm or last_hm == "":
         return df.iloc[:-1].copy()
-    return df
+    return df.copy()
 
 
 def sync_resolved_engine_display(market_mode: str = None) -> str:
@@ -8763,12 +8796,336 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         }
 
 
+
+
+def _calculate_ema320_trend_1m_entry(df: pd.DataFrame, mode: str) -> dict:
+    """Confirmed completed 3-minute EMA5/EMA20 trend; 1-minute EMA cross only times entries."""
+    mode = str(mode or "KOR").upper().strip()
+    if mode not in ("KOR", "USA"):
+        mode = "KOR"
+    session_date = str(_session_date(mode) or "").strip()
+    states = LIVE_CONFIG.setdefault("_EMA320_TREND_STATE", {})
+    if not isinstance(states, dict):
+        states = {}
+        LIVE_CONFIG["_EMA320_TREND_STATE"] = states
+
+    def _dir(value):
+        value = str(value or "").upper().strip()
+        return value if value in ("BULLISH", "BEARISH") else "NEUTRAL"
+
+    def _row_bar_key(frame, position):
+        row_at = frame.iloc[position]
+        if "minute_key" in frame.columns:
+            key = str(row_at.get("minute_key") or "").strip()
+            if key:
+                return key
+        if "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+            date_text = str(row_at.get("stck_bsop_date") or "").replace("-", "").strip()
+            time_text = str(row_at.get("stck_cntg_hour") or "").replace(":", "").strip().zfill(6)
+            if date_text and time_text:
+                return date_text + time_text[:4]
+        if "datetime" in frame.columns:
+            key = str(row_at.get("datetime") or "").strip()
+            if key:
+                return key
+        if isinstance(frame.index, pd.DatetimeIndex):
+            return pd.Timestamp(frame.index[position]).strftime("%Y-%m-%d %H:%M:%S")
+        return str(frame.index[position])
+
+    def _timestamps(frame):
+        if "minute_key" in frame.columns:
+            raw = frame["minute_key"].astype(str).str.replace(r"\D", "", regex=True)
+            ts = pd.to_datetime(raw.str.slice(0, 14), format="%Y%m%d%H%M%S", errors="coerce")
+            missing = ts.isna()
+            if missing.any():
+                ts.loc[missing] = pd.to_datetime(raw.loc[missing].str.slice(0, 12), format="%Y%m%d%H%M", errors="coerce")
+            if not ts.isna().all():
+                return ts
+        if "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+            dates = frame["stck_bsop_date"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(8)
+            times = frame["stck_cntg_hour"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6)
+            return pd.to_datetime(dates + times.str.slice(0, 6), format="%Y%m%d%H%M%S", errors="coerce")
+        if "datetime" in frame.columns:
+            return pd.to_datetime(frame["datetime"], errors="coerce")
+        if isinstance(frame.index, pd.DatetimeIndex):
+            return pd.Series(pd.to_datetime(frame.index), index=frame.index)
+        raise ValueError("No timestamp column available")
+
+    live_state = states.get(mode)
+    if not isinstance(live_state, dict) or str(live_state.get("session_date") or "") != session_date:
+        restored = {}
+        try:
+            saved = (_load_engine_state_document().get("sessions") or {}).get(mode) or {}
+            candidate = saved.get("EMA320_TREND_STATE")
+            if isinstance(candidate, dict) and str(candidate.get("session_date") or "") == session_date:
+                restored = dict(candidate)
+            else:
+                restored_dir = _dir(saved.get("FINAL_SIGNAL_DIRECTION") or saved.get("LAST_DIRECTIONAL_SIGNAL") or saved.get("TREND_DIRECTION"))
+                restored = {
+                    "session_date": session_date, "direction": restored_dir,
+                    "pending_direction": "", "pending_count": 0, "pending_bar_key": "",
+                    "last_bar_key": "", "last_signal_bar_key": "",
+                    "last_trigger": "EMA320_LEGACY_DIRECTION_RESTORE", "entry_notice_bar_key": "",
+                }
+        except Exception as restore_error:
+            log_to_file(f"⚠️ [EMA320 STATE] {mode} restore failed: {type(restore_error).__name__}: {restore_error}")
+        if not restored:
+            restored = {
+                "session_date": session_date, "direction": "NEUTRAL",
+                "pending_direction": "", "pending_count": 0, "pending_bar_key": "",
+                "last_bar_key": "", "last_signal_bar_key": "",
+                "last_trigger": "EMA320_INITIALIZE", "entry_notice_bar_key": "",
+            }
+        live_state = restored
+        live_state["session_date"] = session_date
+        states[mode] = live_state
+
+    previous_direction = _dir(live_state.get("direction"))
+    try:
+        work = drop_forming_bar(df.copy(), mode=mode) if df is not None else None
+        if work is None or work.empty:
+            raise ValueError("no completed one-minute bars")
+        close_col = next((c for c in ("stck_prpr", "close") if c in work.columns), None)
+        if close_col is None:
+            raise ValueError("close column missing")
+        work["_close"] = pd.to_numeric(work[close_col], errors="coerce")
+        work = work[work["_close"].notna() & (work["_close"] > 0)].copy()
+        work["_ts"] = _timestamps(work)
+        work = work[work["_ts"].notna()].sort_values("_ts").drop_duplicates("_ts", keep="last").reset_index(drop=True)
+        if len(work) < 30:
+            raise ValueError(f"need >=30 completed one-minute bars, got {len(work)}")
+
+        # One-minute cross is only an entry trigger, never the main direction.
+        one_close = work["_close"].reset_index(drop=True)
+        ema1_fast = one_close.ewm(span=5, adjust=False).mean()
+        ema1_slow = one_close.ewm(span=20, adjust=False).mean()
+        e1f, e1f_prev = float(ema1_fast.iloc[-1]), float(ema1_fast.iloc[-2])
+        e1s, e1s_prev = float(ema1_slow.iloc[-1]), float(ema1_slow.iloc[-2])
+        close1 = float(one_close.iloc[-1])
+        entry_cross = (
+            "BULLISH" if e1f_prev <= e1s_prev and e1f > e1s
+            else "BEARISH" if e1f_prev >= e1s_prev and e1f < e1s
+            else ""
+        )
+        entry_close_aligned = (
+            close1 > e1s if entry_cross == "BULLISH"
+            else close1 < e1s if entry_cross == "BEARISH"
+            else False
+        )
+        entry_bar_key = _row_bar_key(work, len(work) - 1)
+
+        # Keep only complete three-minute bars containing exactly the expected three minute starts.
+        work["_bucket"] = work["_ts"].dt.floor("3min")
+        aggregate_rows = []
+        for bucket, group in work.groupby("_bucket", sort=True):
+            group = group.sort_values("_ts")
+            stamps = list(group["_ts"])
+            if len(group) != 3:
+                continue
+            if stamps[0] == bucket and stamps[1] == bucket + pd.Timedelta(minutes=1) and stamps[2] == bucket + pd.Timedelta(minutes=2):
+                aggregate_rows.append({
+                    "bucket_ts": bucket,
+                    "bar_key": bucket.strftime("%Y%m%d%H%M"),
+                    "close": float(group["_close"].iloc[-1]),
+                })
+        bars3 = pd.DataFrame(aggregate_rows)
+        slope_n = max(1, int(LIVE_CONFIG.get("EMA320_TREND_SLOPE_LOOKBACK", 3) or 3))
+        if len(bars3) < 20 + slope_n + 2:
+            raise ValueError(f"need more complete 3-minute bars, got {len(bars3)}")
+
+        closes3 = pd.to_numeric(bars3["close"], errors="coerce").reset_index(drop=True)
+        ema3_fast = closes3.ewm(span=5, adjust=False).mean()
+        ema3_slow = closes3.ewm(span=20, adjust=False).mean()
+        f3, f3_prev = float(ema3_fast.iloc[-1]), float(ema3_fast.iloc[-2])
+        s3, s3_prev = float(ema3_slow.iloc[-1]), float(ema3_slow.iloc[-2])
+        close3 = float(closes3.iloc[-1])
+        slope_base = float(ema3_slow.iloc[-1-slope_n])
+        slope_pct = ((s3 / slope_base) - 1.0) * 100.0 if slope_base > 0 else 0.0
+        gap_pct = ((f3 / s3) - 1.0) * 100.0 if s3 > 0 else 0.0
+        close_gap_pct = ((close3 / s3) - 1.0) * 100.0 if s3 > 0 else 0.0
+        min_slope = max(0.0, float(LIVE_CONFIG.get("EMA320_TREND_SLOPE_MIN_PCT", 0.02) or 0.02))
+        fast_distance = max(0.05, float(LIVE_CONFIG.get("EMA320_TREND_FAST_DISTANCE_PCT", 0.30) or 0.30))
+        fast_slope = max(min_slope, float(LIVE_CONFIG.get("EMA320_TREND_FAST_SLOPE_PCT", 0.08) or 0.08))
+        confirm_n = max(2, int(LIVE_CONFIG.get("EMA320_TREND_CONFIRM_BARS", 2) or 2))
+        guard_bars = max(1, int(LIVE_CONFIG.get("EMA320_TREND_REVERSAL_GUARD_BARS", 2) or 2))
+        reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA320_TREND_REVERSAL_CONFIRM_BARS", 3) or 3))
+
+        golden3 = f3_prev <= s3_prev and f3 > s3
+        dead3 = f3_prev >= s3_prev and f3 < s3
+        cross3 = "BULLISH" if golden3 else "BEARISH" if dead3 else ""
+        aligned3 = ""
+        if f3 > s3 and close3 > s3 and slope_pct >= min_slope:
+            aligned3 = "BULLISH"
+        elif f3 < s3 and close3 < s3 and slope_pct <= -min_slope:
+            aligned3 = "BEARISH"
+        fast3 = (
+            cross3 == "BULLISH" and aligned3 == "BULLISH" and close_gap_pct >= fast_distance and slope_pct >= fast_slope
+        ) or (
+            cross3 == "BEARISH" and aligned3 == "BEARISH" and close_gap_pct <= -fast_distance and slope_pct <= -fast_slope
+        )
+
+        bar_key3 = str(bars3["bar_key"].iloc[-1])
+        new_3m_bar = bar_key3 != str(live_state.get("last_bar_key") or "")
+        changed = False
+        trigger = str(live_state.get("last_trigger") or "EMA320_HOLD")
+        pending = _dir(live_state.get("pending_direction"))
+        pending_count = max(0, int(live_state.get("pending_count", 0) or 0))
+        if new_3m_bar:
+            live_state["last_bar_key"] = bar_key3
+            if cross3:
+                if aligned3 != cross3:
+                    live_state["pending_direction"], live_state["pending_count"], live_state["pending_bar_key"] = "", 0, ""
+                    live_state.pop("pending_required_count", None)
+                    trigger = f"EMA320_REJECTED_FILTER_{cross3}"
+                elif cross3 == previous_direction:
+                    live_state["pending_direction"], live_state["pending_count"], live_state["pending_bar_key"] = "", 0, ""
+                    live_state.pop("pending_required_count", None)
+                    trigger = f"EMA320_SAME_DIRECTION_{cross3}"
+                else:
+                    bars_since_signal = guard_bars + 1
+                    last_signal_key = str(live_state.get("last_signal_bar_key") or "")
+                    if last_signal_key:
+                        first_pos = max(0, len(bars3) - (guard_bars + 1))
+                        for pos in range(len(bars3) - 1, first_pos - 1, -1):
+                            if str(bars3["bar_key"].iloc[pos]) == last_signal_key:
+                                bars_since_signal = len(bars3) - 1 - pos
+                                break
+                    rapid_opposite = previous_direction in ("BULLISH", "BEARISH") and cross3 != previous_direction and bars_since_signal <= guard_bars
+                    required = reversal_confirm_n if rapid_opposite else confirm_n
+                    if fast3 and not rapid_opposite:
+                        live_state["direction"] = cross3
+                        live_state["pending_direction"], live_state["pending_count"], live_state["pending_bar_key"] = "", 0, ""
+                        live_state.pop("pending_required_count", None)
+                        live_state["last_signal_bar_key"] = bar_key3
+                        trigger, changed = f"EMA320_FAST_{cross3}", True
+                    else:
+                        live_state["pending_direction"] = cross3
+                        live_state["pending_count"] = 1
+                        live_state["pending_bar_key"] = bar_key3
+                        live_state["pending_required_count"] = required
+                        trigger = f"EMA320_REVERSAL_GUARD_{cross3}_1/{required}" if rapid_opposite else f"EMA320_PENDING_{cross3}_1/{required}"
+            elif pending in ("BULLISH", "BEARISH"):
+                required = max(2, int(live_state.get("pending_required_count", confirm_n) or confirm_n))
+                if aligned3 == pending and bar_key3 != str(live_state.get("pending_bar_key") or ""):
+                    pending_count += 1
+                    live_state["pending_count"] = pending_count
+                    live_state["pending_bar_key"] = bar_key3
+                    if pending_count >= required:
+                        live_state["direction"] = pending
+                        live_state["pending_direction"], live_state["pending_count"], live_state["pending_bar_key"] = "", 0, ""
+                        live_state.pop("pending_required_count", None)
+                        live_state["last_signal_bar_key"] = bar_key3
+                        trigger, changed = f"EMA320_CONFIRMED_{pending}", True
+                    else:
+                        trigger = f"EMA320_CONFIRM_{pending}_{pending_count}/{required}"
+                else:
+                    live_state["pending_direction"], live_state["pending_count"], live_state["pending_bar_key"] = "", 0, ""
+                    live_state.pop("pending_required_count", None)
+                    trigger = "EMA320_PENDING_CANCELLED"
+            elif previous_direction == "NEUTRAL" and aligned3 in ("BULLISH", "BEARISH"):
+                live_state["direction"] = aligned3
+                live_state["last_signal_bar_key"] = bar_key3
+                trigger, changed = f"EMA320_INITIAL_{aligned3}", True
+            else:
+                trigger = "EMA320_WAIT_CROSS"
+            live_state["last_trigger"] = trigger
+
+        direction = _dir(live_state.get("direction"))
+        pending = _dir(live_state.get("pending_direction"))
+        pending_count = max(0, int(live_state.get("pending_count", 0) or 0))
+        entry_allowed = bool(direction in ("BULLISH", "BEARISH") and entry_cross == direction and entry_close_aligned)
+        entry_reason = (
+            f"3m MAIN={direction}; 1m cross={entry_cross or 'NONE'}; "
+            f"1m close/EMA20={'OK' if entry_close_aligned else 'WAIT'}; entry={'ALLOW' if entry_allowed else 'WAIT'}"
+        )
+        if new_3m_bar:
+            log_to_file(
+                f"📈 [EMA320 MAIN] {mode} bar={bar_key3} close={close3:.4f} EMA5={f3:.4f} EMA20={s3:.4f} "
+                f"slope({slope_n})={slope_pct:+.3f}% cross={cross3 or '-'} aligned={aligned3 or '-'} "
+                f"pending={pending}:{pending_count}/{confirm_n} direction={direction} trigger={trigger}"
+            )
+        if entry_cross:
+            log_event_keepalive(
+                f"EMA1_ENTRY_{mode}_{entry_bar_key}_{entry_cross}",
+                f"🎯 [EMA1 ENTRY TIMING] {mode} 3m-main={direction} | 1m-cross={entry_cross} "
+                f"| entry={'ALLOW' if entry_allowed else 'BLOCK'} | bar={entry_bar_key}",
+                interval_sec=3600,
+            )
+
+        LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA320_TREND_1M_ENTRY"
+        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA320_TREND_1M_ENTRY"
+        return {
+            "MARKET_STATE": "EMA320_TREND_1M_ENTRY", "TREND_DIRECTION": direction,
+            "FINAL_SIGNAL_DIRECTION": direction, "SIGNAL": direction,
+            "SCORE": 1 if direction == "BULLISH" else -1 if direction == "BEARISH" else 0,
+            "SIGNAL_ENGINE": "EMA320_TREND_1M_ENTRY", "RESOLVED_ENGINE": "EMA320_TREND_1M_ENTRY",
+            "CURRENT_RESOLVED_MARKET_TYPE": "EMA320_TREND_1M_ENTRY", "ENGINE": "EMA320_TREND_1M_ENTRY",
+            "EMA_CROSS_ENGINE_ACTIVE": True, "MA10_ENGINE_ACTIVE": True,
+            "EMA320_SESSION_DATE": session_date, "EMA320_BAR_KEY": bar_key3, "EMA320_CLOSE": close3,
+            "EMA320_FAST": f3, "EMA320_SLOW": s3, "EMA320_SLOPE_PCT": slope_pct, "EMA320_GAP_PCT": gap_pct,
+            "EMA320_CLOSE_VS_EMA20_PCT": close_gap_pct, "EMA320_GOLDEN_CROSS": bool(golden3),
+            "EMA320_DEAD_CROSS": bool(dead3), "EMA320_CROSS_DIRECTION": cross3 or "NONE",
+            "EMA320_ALIGNED_DIRECTION": aligned3 or "NONE", "EMA320_PENDING_DIRECTION": pending,
+            "EMA320_PENDING_COUNT": pending_count, "EMA320_CONFIRM_BARS": confirm_n,
+            "EMA320_FAST_REVERSAL": bool(fast3), "EMA320_DIRECTION_CHANGED": bool(changed),
+            "EMA320_PREVIOUS_DIRECTION": previous_direction,
+            "EMA1_ENTRY_TRIGGERED": entry_allowed, "ENTRY_TIMING_TRIGGERED": entry_allowed,
+            "ENTRY_TIMING_DIRECTION": direction if entry_allowed else "NONE", "ENTRY_TIMING_BAR_KEY": entry_bar_key,
+            "EMA1_CROSS_DIRECTION": entry_cross or "NONE", "EMA1_GOLDEN_CROSS": bool(entry_cross == "BULLISH"),
+            "EMA1_DEAD_CROSS": bool(entry_cross == "BEARISH"),
+            # Preserve legacy fields consumed by the existing UI/logging/startup logic.
+            "EMA520_SESSION_DATE": session_date, "MA10_SESSION_DATE": session_date,
+            "EMA520_BAR_KEY": entry_bar_key, "EMA520_CLOSE": close1, "EMA5_VALUE": e1f, "EMA20_VALUE": e1s,
+            "EMA20_SLOPE_PCT": slope_pct, "EMA5_EMA20_GAP_PCT": ((e1f / e1s) - 1.0) * 100.0 if e1s > 0 else 0.0,
+            "EMA520_CLOSE_VS_EMA20_PCT": ((close1 / e1s) - 1.0) * 100.0 if e1s > 0 else 0.0,
+            "EMA520_GOLDEN_CROSS": bool(entry_cross == "BULLISH"), "EMA520_DEAD_CROSS": bool(entry_cross == "BEARISH"),
+            "EMA520_CROSS_DIRECTION": entry_cross or "NONE", "EMA520_ALIGNED_DIRECTION": direction if entry_allowed else "NONE",
+            "EMA520_PENDING_DIRECTION": pending, "EMA520_PENDING_COUNT": pending_count, "EMA520_CONFIRM_BARS": confirm_n,
+            "EMA520_FAST_REVERSAL": bool(fast3), "EMA520_DIRECTION_CHANGED": bool(changed),
+            "EMA520_PREVIOUS_DIRECTION": previous_direction,
+            "MAJOR_SWING_3M_TRIGGER": trigger, "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
+            "MAJOR_SWING_3M_FLIP_BLOCKED": False, "MAJOR_SWING_3M_HISTORY_REPLAYED": False,
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED": True, "MAJOR_SWING_ENTRY_FILTER_ALLOWED": bool(entry_allowed),
+            "MAJOR_SWING_ENTRY_FILTER_SCORE": 1 if entry_allowed else 0, "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 1,
+            "MAJOR_SWING_ENTRY_FILTER_REASON": entry_reason, "MAJOR_SWING_ENTRY_BOS_OK": bool(entry_allowed),
+            "MAJOR_SWING_ENTRY_EMA_OK": bool(entry_allowed), "MAJOR_SWING_ENTRY_RSI2_OK": False,
+            "MAJOR_SWING_ENTRY_EMA20": e1s, "MAJOR_SWING_ENTRY_EMA50": None,
+            "MAJOR_SWING_ENTRY_RSI2": None, "MAJOR_SWING_ENTRY_RSI2_PREV": None,
+            "REASON": (
+                f"EMA320 MAIN (완료 3분봉)={direction} | EMA5={f3:.4f} EMA20={s3:.4f} "
+                f"slope={slope_pct:+.3f}% cross={cross3 or 'NONE'} pending={pending}:{pending_count}/{confirm_n} "
+                f"trigger={trigger} | 1m ENTRY cross={entry_cross or 'NONE'} "
+                f"close/EMA20={'OK' if entry_close_aligned else 'WAIT'} entry={'ALLOW' if entry_allowed else 'WAIT'}"
+            ),
+        }
+    except Exception as e:
+        error = f"EMA320 data unavailable: {type(e).__name__}: {e}"
+        log_event_keepalive(f"EMA320_DATA_{mode}", f"⚠️ [EMA320 MAIN] {mode} {error}", interval_sec=60)
+        direction = _dir(live_state.get("direction"))
+        return {
+            "MARKET_STATE": "EMA320_TREND_1M_ENTRY", "TREND_DIRECTION": direction,
+            "FINAL_SIGNAL_DIRECTION": direction, "SIGNAL": direction,
+            "SCORE": 1 if direction == "BULLISH" else -1 if direction == "BEARISH" else 0,
+            "SIGNAL_ENGINE": "EMA320_TREND_1M_ENTRY", "RESOLVED_ENGINE": "EMA320_TREND_1M_ENTRY",
+            "CURRENT_RESOLVED_MARKET_TYPE": "EMA320_TREND_1M_ENTRY", "ENGINE": "EMA320_TREND_1M_ENTRY",
+            "EMA_CROSS_ENGINE_ACTIVE": True, "MA10_ENGINE_ACTIVE": True,
+            "EMA320_SESSION_DATE": session_date, "EMA520_SESSION_DATE": session_date, "MA10_SESSION_DATE": session_date,
+            "EMA320_DIRECTION_CHANGED": False, "EMA520_DIRECTION_CHANGED": False,
+            "EMA520_PREVIOUS_DIRECTION": direction, "ENTRY_TIMING_TRIGGERED": False,
+            "ENTRY_TIMING_DIRECTION": "NONE", "ENTRY_TIMING_BAR_KEY": "",
+            "MAJOR_SWING_3M_TRIGGER": "EMA320_DATA_WAIT", "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED": True, "MAJOR_SWING_ENTRY_FILTER_ALLOWED": False,
+            "MAJOR_SWING_ENTRY_FILTER_SCORE": 0, "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 1,
+            "MAJOR_SWING_ENTRY_FILTER_REASON": error, "REASON": error,
+        }
+
+
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """Unified KOR/USA direction engine using EMA5/EMA20 crossover."""
+    """3-minute EMA trend is the main direction; 1-minute EMA cross times entries."""
     mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR") or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
-    return _calculate_ema520_cross_1m(df, mode)
+    return _calculate_ema320_trend_1m_entry(df, mode)
 
 
 # ==============================================================================
@@ -21997,8 +22354,10 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}\n"
-                        f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}: {new_signal}\n"
+                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'EMA320_TREND_1M_ENTRY')}\n"
+                        f"• 메인 방향(완료 3분봉): {new_signal}\n"
+                        f"• 진입 타이밍(완료 1분봉): {quant_result.get('EMA1_CROSS_DIRECTION', 'NONE')} "
+                        f"| {'진입 조건 충족' if quant_result.get('ENTRY_TIMING_TRIGGERED', False) else '대기'}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
                         f"{session_first_text}\n"
@@ -22178,6 +22537,10 @@ def data_thread():
             # 10.15.01: 유예 종료 자체로는 기준 방향 알림을 만들지 않는다.
             # 워밍업 중 내부 계산은 유지하며, 유예 이후 실제 방향 전환만 알림/주문 판단으로 전달한다.
 
+            usa_entry_timing_event = bool(
+                mode == "USA" and entry_timing_event
+                and quant_result.get("ENTRY_TIMING_DIRECTION") == new_signal
+            )
             usa_premarket_flip = (
                 mode == "USA"
                 and usa_session_now == "PREMARKET"
@@ -22366,6 +22729,21 @@ def data_thread():
                             f"{type(_startup_restore_error).__name__}: {_startup_restore_error}"
                         )
 
+            # 10.20.16: a matching 1m cross may trigger an entry-time alert without changing the 3m trend.
+            entry_timing_event = bool(
+                quant_result.get("ENTRY_TIMING_TRIGGERED", False)
+                and quant_result.get("ENTRY_TIMING_DIRECTION") == new_signal
+                and new_signal in ("BULLISH", "BEARISH")
+            )
+            entry_timing_bar_key = str(quant_result.get("ENTRY_TIMING_BAR_KEY") or "").strip()
+            entry_timing_alert_allowed = False
+            entry_timing_notice_map = LIVE_CONFIG.setdefault("_LAST_ENTRY_TIMING_NOTICE", {})
+            if entry_timing_event and entry_timing_bar_key and not _market_open_warmup_quiet:
+                _entry_timing_notice_key = f"{_session_date(mode)}:{entry_timing_bar_key}:{new_signal}"
+                if entry_timing_notice_map.get(mode) != _entry_timing_notice_key:
+                    entry_timing_alert_allowed = True
+                    entry_timing_notice_map[mode] = _entry_timing_notice_key
+
             timing_alert_allowed = (
                 new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
@@ -22374,6 +22752,7 @@ def data_thread():
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
+                    or entry_timing_alert_allowed
                 )
             )
 
@@ -22460,7 +22839,7 @@ def data_thread():
                         )
                     )
                     and is_regular_auto_trade_session(mode, execution_side)
-                    and (mode != "USA" or usa_regular_flip)
+                    and (mode != "USA" or usa_regular_flip or usa_entry_timing_event)
                     and "⏳" not in str(reason)
                 )
 
