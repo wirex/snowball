@@ -1,0 +1,3 @@
+[2026-10-21 00:03:11] 🔍 [QUANT] BULLISH → BULLISH | bars=180 | mode=USA | entry_filter=0/0 ALLOW
+EMA510_CANDIDATE + EMA520_CONFIRM | BULLISH close=101.6690 EMA5=101.9437 EMA10=101.9382 EMA20=101.7062 | EMA510=NONE candidate=BEARISH:0/10 | EMA20_slope=+0.088% gap5/20=+0.234% cross20=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW | USA 저항선 돌파 확인: close=101.9527 > resistance=95.5864 (+6.660%, 완료 1분봉 2회)
+[2026-10-21 00:03:11] 📌 [TRADING STATUS] USA | REGULAR | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
