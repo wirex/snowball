@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.05
+# Version: 10.20.06
+# 10.20.06: Send one KOR opening direction alert after 09:10 even if it matches the persisted direction; preserve order/filter gates.
 # 10.20.05: Fix KOR Vertex candidate validation NameError by using parsed confidence variable
 # 10.20.04: Classify existing Naver briefing as secondary USA Vertex-loop direction signal; preserve 75%/85% reversal safeguards
 # 10.20.03: Let KOR QUANT surface switch candidates early; require Vertex approval before final direction/order path
@@ -22988,16 +22989,49 @@ def data_thread():
             if usa_open_release_signal:
                 # Ignore previous-session's last Telegram direction on today's first actionable signal.
                 timing_same_direction = False
-            # 10.15.01: 개장 초기 10분은 내부 계산만 수행한다. 유예 종료 자체는 알림 사유가 아니다.
-            # 이후 Telegram은 직전 확정 방향과 다른 실제 BULLISH/BEARISH 전환만 허용한다.
+            # 10.20.06: KOR 개장 후 첫 확정 방향은 이전 거래일/워밍업 중 기록된 방향과 같아도 1회 알린다.
+            # 09:00~09:09:59 내부 계산 전용은 유지하고, 09:10 이후 첫 방향을 Telegram으로 보낸다.
+            # 주문 시간 게이트와 Entry Filter는 그대로 유지하며 이 경로는 알림 누락만 방지한다.
+            kor_open_release_signal = False
+            kor_open_release_date = ""
+            if mode == "KOR" and new_signal in ("BULLISH", "BEARISH"):
+                try:
+                    _kor_release_now = datetime.now(ZoneInfo("Asia/Seoul"))
+                    kor_open_release_date = _kor_release_now.strftime("%Y-%m-%d")
+                    _kor_released_date = str(
+                        LIVE_CONFIG.get("_KOR_OPEN_WARMUP_RELEASED_KEY") or ""
+                    ).strip()
+                    if (
+                        _kor_release_now.strftime("%H%M") >= "0910"
+                        and _kor_released_date != kor_open_release_date
+                        and not is_kor_open_warmup_active(_kor_release_now)
+                    ):
+                        kor_open_release_signal = True
+                        real_flip = True
+                        prev_signal = "NEUTRAL"
+                        timing_same_direction = False
+                        log_to_file(
+                            f"🚦 [KOR OPEN SIGNAL RELEASE] date={kor_open_release_date} "
+                            f"| first post-open direction={new_signal} "
+                            f"| entry_filter={quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 'N/A')}/"
+                            f"{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 'N/A')}"
+                        )
+                except Exception as _kor_open_release_error:
+                    log_to_file(
+                        f"⚠️ [KOR OPEN SIGNAL RELEASE] "
+                        f"{type(_kor_open_release_error).__name__}: {_kor_open_release_error}"
+                    )
+
             _market_open_warmup_quiet = bool(
                 kor_open_warmup_active or usa_open_warmup_active
             )
             timing_alert_allowed = (
                 new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
-                and not timing_same_direction
-                and real_flip
+                and (
+                    kor_open_release_signal
+                    or (not timing_same_direction and real_flip)
+                )
             )
 
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
@@ -23384,6 +23418,15 @@ def data_thread():
                     log_to_all(COL_SUMM, timing_msg)
                     send_telegram_message(timing_msg)
                     timing_alert_map[timing_alert_key] = new_signal
+                    if mode == "KOR" and kor_open_release_signal and kor_open_release_date:
+                        LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = kor_open_release_date
+                        try:
+                            save_engine_state()
+                        except Exception as _kor_release_save_error:
+                            log_to_file(
+                                f"⚠️ [KOR OPEN SIGNAL RELEASE] state save failed: "
+                                f"{type(_kor_release_save_error).__name__}: {_kor_release_save_error}"
+                            )
 
                     # Switch the price-reference ticker only after an actual USA [매매] alert
                     # is sent with observation mode OFF. BULLISH stays on SOXL; BEARISH uses SOXS.
