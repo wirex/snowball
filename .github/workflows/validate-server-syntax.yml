@@ -20,4 +20,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile server.py
-        run: python -m py_compile server.py
+        run: python -m py_compile server.py test_paid_gemini.py
