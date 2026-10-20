@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.03
-# 10.21.03: Tighten background Telegram suppression for managed AI calls; preserve manual /ai responses only when user-requested.
+# Version: 10.21.04
+# 10.21.04: Prioritize directional Vertex confidence >=75% over Quant for USA entries; harden paid Gemini fallback and fix KOR provider setup.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
@@ -147,9 +147,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.03"
-KOR_ENGINE_VERSION = "10.21.03"
-USA_ENGINE_VERSION = "10.21.03"
+VERSION = "10.21.04"
+KOR_ENGINE_VERSION = "10.21.04"
+USA_ENGINE_VERSION = "10.21.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9383,14 +9383,11 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
                 LIVE_CONFIG["_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY"] = ""
 
     now_ts = time.time()
-    min_confidence = max(
-        0.0,
-        min(1.0, float(LIVE_CONFIG.get("USA_QUANT_VERTEX_ENTRY_CONFIRM_MIN_CONFIDENCE", 0.75) or 0.75)),
-    )
-    matched = bool(
+    # Directional Vertex output with >=75% confidence has priority even when Quant disagrees.
+    vertex_approved = bool(
         ai_ok
-        and vertex_direction == str(quant_direction or "").upper().strip()
-        and vertex_confidence >= min_confidence
+        and vertex_direction in ("BULLISH", "BEARISH")
+        and vertex_confidence >= 0.75
     )
     schedule_second_check = False
     send_text = ""
@@ -9404,16 +9401,29 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
         gate["last_vertex_confidence"] = float(vertex_confidence or 0.0)
         gate["last_vertex_reason"] = vertex_reason or error_reason
         gate["last_query_ts"] = now_ts
-        if matched:
+        if vertex_approved:
+            quant_dir = str(quant_direction or "").upper().strip()
             gate["status"] = "APPROVED"
             gate["approved_ts"] = now_ts
-            gate["approved_direction"] = str(quant_direction or "").upper().strip()
-            gate["reason"] = f"Vertex {vertex_direction} {vertex_confidence:.1%} matches Quant"
-            send_text = (
-                f"✅ [USA VERTEX 최종확인] Quant={quant_direction} / Vertex={vertex_direction} "
-                f"({vertex_confidence:.1%})\n"
-                "• 방향 일치 및 신뢰도 기준 충족 → 신규 진입 허용"
-            )
+            gate["approved_direction"] = vertex_direction
+            gate["direction_override"] = vertex_direction != quant_dir
+            if vertex_direction != quant_dir:
+                gate["reason"] = (
+                    f"Vertex {vertex_direction} {vertex_confidence:.1%} >=75% 우선 승인; "
+                    f"Quant {quant_dir} 방향을 덮어씀"
+                )
+                send_text = (
+                    f"✅ [USA VERTEX 우선확인] Quant={quant_dir} / Vertex={vertex_direction} "
+                    f"({vertex_confidence:.1%})\n"
+                    "• Vertex 신뢰도 75% 이상 → Quant와 달라도 Vertex 방향 우선, 신규 진입 허용"
+                )
+            else:
+                gate["reason"] = f"Vertex {vertex_direction} {vertex_confidence:.1%} >=75% 승인; Quant와 일치"
+                send_text = (
+                    f"✅ [USA VERTEX 최종확인] Quant={quant_dir} / Vertex={vertex_direction} "
+                    f"({vertex_confidence:.1%})\n"
+                    "• Vertex 신뢰도 75% 이상 및 Quant 일치 → 신규 진입 허용"
+                )
         elif attempt == 1:
             gate["status"] = "PENDING_CONFIRM"
             gate["reason"] = (
@@ -9524,13 +9534,13 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
     """Return whether a USA directional entry is approved by the current Vertex check."""
     direction = str(quant_direction or "").upper().strip()
     if direction not in ("BULLISH", "BEARISH"):
-        return True, "NOT_DIRECTIONAL", "", False
+        return True, "NOT_DIRECTIONAL", "", False, direction, 0.0
     if not bool(LIVE_CONFIG.get("USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED", True)):
-        return True, "DISABLED", "Vertex final confirmation disabled", False
+        return True, "DISABLED", "Vertex final confirmation disabled", False, direction, 0.0
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     now_hm = now_ny.strftime("%H%M")
     if get_usa_session(now_ny) != "REGULAR" or not ("0940" <= now_hm < "1550"):
-        return True, "OUTSIDE_ENTRY_WINDOW", "", False
+        return True, "OUTSIDE_ENTRY_WINDOW", "", False, direction, 0.0
     result = quant_result if isinstance(quant_result, dict) else {}
     signal_bar_key = str(
         result.get("EMA520_SIGNAL_BAR_KEY") or result.get("EMA520_BAR_KEY") or "SESSION_DIRECTION"
@@ -9562,7 +9572,7 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
     with USA_QUANT_VERTEX_GATE_LOCK:
         gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
         if str(gate.get("key") or "") != candidate_key:
-            return False, "PENDING_FIRST", "다른 Quant 신호의 Vertex 요청이 진행 중", False
+            return False, "PENDING_FIRST", "다른 Quant 신호의 Vertex 요청이 진행 중", False, direction, 0.0
         status = str(gate.get("status") or "QUEUED")
         reason = str(gate.get("reason") or "")
         release_signal = False
@@ -9570,7 +9580,9 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
             gate["entry_released"] = True
             LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
             release_signal = True
-    return status == "APPROVED", status, reason, release_signal
+    approved_direction = str(gate.get("approved_direction") or direction).upper().strip()
+    approved_confidence = float(gate.get("last_vertex_confidence") or 0.0)
+    return status == "APPROVED", status, reason, release_signal, approved_direction, approved_confidence
 
 
 # ==============================================================================
@@ -15903,6 +15915,19 @@ def _is_vertex_quota_error(error):
     )
 
 
+def _is_vertex_fallback_error(error):
+    """Return True for transient Vertex failures that should try the configured paid Gemini key."""
+    error_text = f"{type(error).__name__}: {error or ''}".upper()
+    return _is_vertex_quota_error(error) or any(
+        marker in error_text
+        for marker in (
+            "500", "502", "503", "504", "UNAVAILABLE", "SERVERERROR",
+            "SERVER ERROR", "INTERNAL SERVER ERROR", "DEADLINE_EXCEEDED",
+            "TIMEOUT", "TIMED OUT", "CONNECTION RESET", "TEMPORARILY UNAVAILABLE",
+        )
+    )
+
+
 def _create_vertex_or_paid_client(cfg, credentials=None):
     """Use the paid Gemini API key during an active Vertex quota cooldown."""
     if _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
@@ -15941,14 +15966,18 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
         if (
             str(provider or "") != "VERTEX_AI"
             or not GEMINI_API_KEY_PAYED
-            or not _is_vertex_quota_error(vertex_error)
+            or not _is_vertex_fallback_error(vertex_error)
         ):
             raise
 
-        _vertex_quota_mark_blocked("Vertex 429 RESOURCE_EXHAUSTED; trying GEMINI_API_KEY_PAYED")
+        if _is_vertex_quota_error(vertex_error):
+            _vertex_quota_mark_blocked("Vertex 429 RESOURCE_EXHAUSTED; trying GEMINI_API_KEY_PAYED")
+            fallback_reason = "quota failure"
+        else:
+            fallback_reason = f"transient {type(vertex_error).__name__}: {str(vertex_error)[:160]}"
         log_to_file(
-            f"🔁 [GEMINI FALLBACK] {ticker} Vertex quota failure → "
-            "유료 키 재시도 | model=" + str(model)
+            f"🔁 [GEMINI FALLBACK] {ticker} Vertex {fallback_reason} → "
+            f"유료 키 재시도 | model={model}"
         )
         paid_client = genai.Client(api_key=GEMINI_API_KEY_PAYED)
         try:
@@ -17516,18 +17545,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             + json.dumps(context, ensure_ascii=False)
         )
 
-        client_kwargs = {
-            "enterprise": True,
-            "project": project_id,
-            "location": cfg["location"],
-        }
-        if credentials is not None:
-            client_kwargs["credentials"] = credentials
-
-        client = genai.Client(
-            **client_kwargs,
-            http_options=genai_types.HttpOptions(api_version="v1"),
-        )
+        # Reuse the shared provider selector so the paid key is selected during cooldown.
+        # Also initialize _ai_provider: the fallback wrapper requires the actual initial provider.
+        vertex_cfg = dict(cfg)
+        vertex_cfg["project_id"] = project_id
+        client, _ai_provider = _create_vertex_or_paid_client(vertex_cfg, credentials)
 
         response = None
         vertex_attempts = 3
@@ -23074,11 +23096,41 @@ def data_thread():
             # 10.20.15: USA regular-session new entries require independent Vertex confirmation.
             # This only gates new entries; execute_decision still handles exits and risk controls.
             if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
-                _vertex_entry_allowed, _vertex_entry_status, _vertex_entry_reason, usa_vertex_entry_release_signal = (
-                    _ensure_usa_quant_vertex_entry_confirmation(quant_result, new_signal)
-                )
+                (
+                    _vertex_entry_allowed,
+                    _vertex_entry_status,
+                    _vertex_entry_reason,
+                    usa_vertex_entry_release_signal,
+                    _vertex_approved_direction,
+                    _vertex_approved_confidence,
+                ) = _ensure_usa_quant_vertex_entry_confirmation(quant_result, new_signal)
                 quant_result["USA_VERTEX_ENTRY_CONFIRM_STATUS"] = _vertex_entry_status
                 quant_result["USA_VERTEX_ENTRY_CONFIRM_REASON"] = _vertex_entry_reason
+                if (
+                    _vertex_entry_allowed
+                    and _vertex_approved_direction in ("BULLISH", "BEARISH")
+                    and _vertex_approved_direction != new_signal
+                ):
+                    _quant_direction_before_vertex = new_signal
+                    new_signal = _vertex_approved_direction
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["USA_QUANT_DIRECTION_BEFORE_VERTEX"] = _quant_direction_before_vertex
+                    quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = True
+                    quant_result["USA_VERTEX_APPROVAL_CONFIDENCE"] = _vertex_approved_confidence
+                    quant_result["SIGNAL_ENGINE"] = "USA_VERTEX_PRIORITY_75"
+                    reason = (
+                        f"{reason} | ✅ [USA VERTEX PRIORITY] "
+                        f"Quant={_quant_direction_before_vertex} → Vertex={new_signal} "
+                        f"({_vertex_approved_confidence:.1%} >=75%)"
+                    )
+                    quant_result["REASON"] = reason
+                    log_to_file(
+                        f"✅ [USA VERTEX PRIORITY] Quant={_quant_direction_before_vertex} "
+                        f"→ Vertex={new_signal} confidence={_vertex_approved_confidence:.1%}"
+                    )
+                elif _vertex_entry_allowed:
+                    quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = False
+                    quant_result["USA_VERTEX_APPROVAL_CONFIDENCE"] = _vertex_approved_confidence
                 if not _vertex_entry_allowed:
                     entry_filter_allowed = False
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
