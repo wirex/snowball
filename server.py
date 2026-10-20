@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.16
+# Version: 10.20.17
+# 10.20.17: Prevent NEUTRAL from becoming directional based on EMA alignment alone; recover only a confirmed crossover from completed-bar history.
 # 10.20.16: Reconcile missed EMA5/EMA20 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
 # 10.20.15: USA final Vertex entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
@@ -25,7 +26,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR/USA EMA520_CROSS_1M 10.20.13
+# Current engine baseline: KOR/USA EMA520_CROSS_1M 10.20.17
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -140,9 +141,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.16"
-KOR_ENGINE_VERSION = "10.20.16"
-USA_ENGINE_VERSION = "10.20.16"
+VERSION = "10.20.17"
+KOR_ENGINE_VERSION = "10.20.17"
+USA_ENGINE_VERSION = "10.20.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8744,10 +8745,104 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 state["pending_bar_key"] = bar_key
                 state["pending_required_count"] = required_confirm
                 trigger = f"EMA520_RECONCILE_{aligned}_1/{required_confirm}"
-            elif previous_direction=="NEUTRAL" and aligned in ("BULLISH","BEARISH"):
-                state["direction"]=aligned
-                state["last_signal_bar_key"]=bar_key
-                trigger,changed=f"EMA520_INITIAL_{aligned}",True
+            elif previous_direction == "NEUTRAL":
+                # Do not manufacture an initial direction from EMA alignment alone.
+                # Rebuild the most recent real EMA5/EMA20 crossover from completed bars.
+                latest_cross_index = None
+                latest_cross_direction = ""
+                for hist_i in range(1, len(closes)):
+                    hist_e5_prev = float(ema5.iloc[hist_i - 1])
+                    hist_e20_prev = float(ema20.iloc[hist_i - 1])
+                    hist_e5_now = float(ema5.iloc[hist_i])
+                    hist_e20_now = float(ema20.iloc[hist_i])
+                    if hist_e5_prev <= hist_e20_prev and hist_e5_now > hist_e20_now:
+                        latest_cross_index = hist_i
+                        latest_cross_direction = "BULLISH"
+                    elif hist_e5_prev >= hist_e20_prev and hist_e5_now < hist_e20_now:
+                        latest_cross_index = hist_i
+                        latest_cross_direction = "BEARISH"
+
+                history_chain_valid = False
+                history_aligned_count = 0
+                if latest_cross_index is not None and aligned == latest_cross_direction:
+                    history_chain_valid = True
+                    # Count only consecutive completed bars aligned from the actual
+                    # crossover through the current bar. Any break invalidates recovery.
+                    for hist_i in range(len(closes) - 1, latest_cross_index - 1, -1):
+                        if hist_i < slope_n:
+                            history_chain_valid = False
+                            break
+                        hist_e5 = float(ema5.iloc[hist_i])
+                        hist_e20 = float(ema20.iloc[hist_i])
+                        hist_close = float(closes.iloc[hist_i])
+                        hist_slope_base = float(ema20.iloc[hist_i - slope_n])
+                        hist_slope = (
+                            ((hist_e20 / hist_slope_base) - 1.0) * 100.0
+                            if hist_slope_base else 0.0
+                        )
+                        if latest_cross_direction == "BULLISH":
+                            hist_aligned = (
+                                "BULLISH"
+                                if hist_e5 > hist_e20
+                                and hist_close > hist_e20
+                                and hist_slope >= min_slope
+                                else ""
+                            )
+                        else:
+                            hist_aligned = (
+                                "BEARISH"
+                                if hist_e5 < hist_e20
+                                and hist_close < hist_e20
+                                and hist_slope <= -min_slope
+                                else ""
+                            )
+                        if hist_aligned != latest_cross_direction:
+                            history_chain_valid = False
+                            break
+                        history_aligned_count += 1
+
+                if history_chain_valid and history_aligned_count >= confirm_n:
+                    cross_row = frame.iloc[latest_cross_index]
+                    if "minute_key" in frame.columns:
+                        recovered_cross_key = str(cross_row.get("minute_key") or "").strip()
+                    elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+                        recovered_cross_key = (
+                            str(cross_row.get("stck_bsop_date") or "")
+                            + str(cross_row.get("stck_cntg_hour") or "")[:4]
+                        )
+                    elif "datetime" in frame.columns:
+                        recovered_cross_key = str(cross_row.get("datetime") or "").strip()
+                    elif isinstance(frame.index, pd.DatetimeIndex):
+                        recovered_cross_key = pd.Timestamp(frame.index[latest_cross_index]).strftime("%Y-%m-%d %H:%M:%S")
+                    else:
+                        recovered_cross_key = bar_key
+                    state["direction"] = latest_cross_direction
+                    state["last_signal_bar_key"] = recovered_cross_key or bar_key
+                    state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                    state.pop("pending_required_count", None)
+                    trigger, changed = f"EMA520_HISTORY_RECOVERED_{latest_cross_direction}", True
+                    log_to_file(
+                        f"🧭 [EMA520_HISTORY_RECOVERY] {mode} recovered={latest_cross_direction} "
+                        f"cross_bar={recovered_cross_key or bar_key} "
+                        f"aligned_bars={history_aligned_count}/{confirm_n} current_bar={bar_key}"
+                    )
+                elif history_chain_valid and history_aligned_count > 0:
+                    # A real crossover exists in the available history, but it has not
+                    # yet met the normal completed-bar confirmation count.
+                    state["pending_direction"] = latest_cross_direction
+                    state["pending_count"] = history_aligned_count
+                    state["pending_bar_key"] = bar_key
+                    state["pending_required_count"] = confirm_n
+                    trigger = (
+                        f"EMA520_HISTORY_PENDING_{latest_cross_direction}_"
+                        f"{history_aligned_count}/{confirm_n}"
+                    )
+                else:
+                    # No verifiable cross, or the bars since the cross no longer agree:
+                    # stay NEUTRAL instead of treating EMA ordering as a crossover.
+                    state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                    state.pop("pending_required_count", None)
+                    trigger = "EMA520_WAIT_HISTORICAL_CROSS"
             else:
                 trigger="EMA520_WAIT_CROSS"
             state["last_trigger"]=trigger
