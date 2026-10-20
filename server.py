@@ -5167,10 +5167,8 @@ def apply_saved_engine_state(current_mode: str) -> str:
                                 "session_date": today,
                                 "session": _legacy_session,
                                 "message": (
-                                    f"📌 [매매] {mode} | {_legacy_session} (이전 상태 복원)
-"
-                                    f"• 방향: 이전 알림 → {_legacy_label}
-"
+                                    f"📌 [매매] {mode} | {_legacy_session} (이전 상태 복원)\n"
+                                    f"• 방향: 이전 알림 → {_legacy_label}\n"
                                     "• 구버전 상태 파일에서 복원한 신호입니다."
                                 ),
                                 "recovered_from": "LEGACY_STATE",
