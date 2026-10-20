@@ -8988,13 +8988,13 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
     """Return whether a USA directional entry is approved by the current Vertex check."""
     direction = str(quant_direction or "").upper().strip()
     if direction not in ("BULLISH", "BEARISH"):
-        return True, "NOT_DIRECTIONAL", ""
+        return True, "NOT_DIRECTIONAL", "", False
     if not bool(LIVE_CONFIG.get("USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED", True)):
-        return True, "DISABLED", "Vertex final confirmation disabled"
+        return True, "DISABLED", "Vertex final confirmation disabled", False
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     now_hm = now_ny.strftime("%H%M")
     if get_usa_session(now_ny) != "REGULAR" or not ("0940" <= now_hm < "1550"):
-        return True, "OUTSIDE_ENTRY_WINDOW", ""
+        return True, "OUTSIDE_ENTRY_WINDOW", "", False
     result = quant_result if isinstance(quant_result, dict) else {}
     signal_bar_key = str(
         result.get("EMA520_SIGNAL_BAR_KEY") or result.get("EMA520_BAR_KEY") or "SESSION_DIRECTION"
@@ -9014,6 +9014,7 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
                 "attempt": 0,
                 "reason": "Vertex 최종 확인 시작 대기",
                 "created_ts": time.time(),
+                "entry_released": False,
             }
             LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
         status = str(gate.get("status") or "QUEUED")
@@ -9025,10 +9026,15 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
     with USA_QUANT_VERTEX_GATE_LOCK:
         gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
         if str(gate.get("key") or "") != candidate_key:
-            return False, "PENDING_FIRST", "다른 Quant 신호의 Vertex 요청이 진행 중"
+            return False, "PENDING_FIRST", "다른 Quant 신호의 Vertex 요청이 진행 중", False
         status = str(gate.get("status") or "QUEUED")
         reason = str(gate.get("reason") or "")
-    return status == "APPROVED", status, reason
+        release_signal = False
+        if status == "APPROVED" and not bool(gate.get("entry_released", False)):
+            gate["entry_released"] = True
+            LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+            release_signal = True
+    return status == "APPROVED", status, reason, release_signal
 
 
 # ==============================================================================
@@ -22102,10 +22108,11 @@ def data_thread():
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
+            usa_vertex_entry_release_signal = False
             # 10.20.15: USA regular-session new entries require independent Vertex confirmation.
             # This only gates new entries; execute_decision still handles exits and risk controls.
             if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
-                _vertex_entry_allowed, _vertex_entry_status, _vertex_entry_reason = (
+                _vertex_entry_allowed, _vertex_entry_status, _vertex_entry_reason, usa_vertex_entry_release_signal = (
                     _ensure_usa_quant_vertex_entry_confirmation(quant_result, new_signal)
                 )
                 quant_result["USA_VERTEX_ENTRY_CONFIRM_STATUS"] = _vertex_entry_status
@@ -22669,6 +22676,7 @@ def data_thread():
                     startup_replay_signal
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
+                    or usa_vertex_entry_release_signal
                     or (not timing_same_direction and real_flip)
                 )
             )
@@ -22756,7 +22764,7 @@ def data_thread():
                         )
                     )
                     and is_regular_auto_trade_session(mode, execution_side)
-                    and (mode != "USA" or usa_regular_flip)
+                    and (mode != "USA" or usa_regular_flip or usa_vertex_entry_release_signal)
                     and "⏳" not in str(reason)
                 )
 
