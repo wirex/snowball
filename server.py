@@ -142,8 +142,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 """
 
 VERSION = "10.20.17"
-KOR_ENGINE_VERSION = "10.20.14"
-USA_ENGINE_VERSION = "10.20.14"
+KOR_ENGINE_VERSION = "10.20.17"
+USA_ENGINE_VERSION = "10.20.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -21234,9 +21234,19 @@ def data_thread():
             # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
             if bool(quant_result.get("EMA_CROSS_ENGINE_ACTIVE", False)):
-                _green_track_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
-                _green_track_close = quant_result.get("EMA520_CLOSE")
-                _green_track_point = quant_result.get("EMA20_VALUE")
+                _green_track_bar_key = str(
+                    quant_result.get("EMA320_BAR_KEY") or quant_result.get("EMA520_BAR_KEY") or ""
+                )
+                _green_track_close = (
+                    quant_result.get("EMA320_CLOSE")
+                    if quant_result.get("EMA320_CLOSE") is not None
+                    else quant_result.get("EMA520_CLOSE")
+                )
+                _green_track_point = (
+                    quant_result.get("EMA320_SLOW")
+                    if quant_result.get("EMA320_SLOW") is not None
+                    else quant_result.get("EMA20_VALUE")
+                )
                 _green_track_trigger = str(quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
                 _green_track_direction = str(new_signal or "NEUTRAL")
             elif mode == "USA":
