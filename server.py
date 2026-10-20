@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.21
+# Version: 10.21.01
+# 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
 # 10.20.20: Add cached NQ completed-5m risk monitor; block only USA SOXL new entries on risk-off or stale futures data.
 # 10.20.19: Remove EMA60 context; keep EMA5/EMA10 as early candidate and EMA5/EMA20 as final direction confirmation.
@@ -29,7 +30,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.20.21
+# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.21.01
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -144,9 +145,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.21"
-KOR_ENGINE_VERSION = "10.20.21"
-USA_ENGINE_VERSION = "10.20.21"
+VERSION = "10.21.01"
+KOR_ENGINE_VERSION = "10.21.01"
+USA_ENGINE_VERSION = "10.21.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9116,9 +9117,10 @@ def _evaluate_usa_resistance_breakout_1m(df):
                 "reason": "비정상 가격",
             }
 
-        # Fix resistance using the previous lookback completed bars, excluding the
-        # latest three completed bars so the attempted breakout cannot move its own line.
-        history_end = len(work) - (confirm_bars + 1)
+        # Resistance is the highest high from the preceding completed bars.
+        # Exclude only the current bar; require a fresh crossing from below rather than
+        # treating an old price already far above a stale line as a new breakout.
+        history_end = len(work) - 1
         effective_lookback = min(lookback, history_end)
         if effective_lookback < 12:
             state_map["USA"] = state
@@ -9202,27 +9204,10 @@ def _evaluate_usa_resistance_breakout_1m(df):
                         })
 
                 if not bool(state.get("active", False)) and int(state.get("candidate_count", 0) or 0) <= 0:
-                    # Recover a very recent confirmed breakout on restart only when the
-                    # latest bars visibly cross the same rolling resistance.
-                    recent = work["_rb_close"].tail(confirm_bars + 2).tolist()
-                    above_count = 0
-                    for value in reversed(recent):
-                        if float(value) > threshold:
-                            above_count += 1
-                        else:
-                            break
-
-                    if above_count >= confirm_bars and above_count < len(recent):
-                        state.update({
-                            "active": True,
-                            "status": "ACTIVE",
-                            "resistance": resistance,
-                            "candidate_count": 0,
-                            "candidate_bar_key": "",
-                            "failure_count": 0,
-                        })
-                        newly_confirmed = True
-                    elif above_count == 1 and len(recent) >= 2 and float(recent[-2]) <= threshold:
+                    # Start a candidate only on a fresh completed-bar cross from below.
+                    # Do not reactivate from a run of old closes that are already above
+                    # the resistance; that made stale resistance lines force BULLISH all day.
+                    if previous_close <= threshold and current_close > threshold:
                         state.update({
                             "active": False,
                             "status": "CANDIDATE",
@@ -22169,22 +22154,49 @@ def data_thread():
                     quant_result["KOR_DEEP_REVERSAL"] = False
 
 
-            # 10.20.21: Predictive USA swing-resistance breakout using only completed 1m bars.
-            # Two closes above resistance can surface BULLISH before the EMA5/EMA20 golden cross,
-            # but actual SOXL entry remains subject to the independent NQ risk and order gates.
-            usa_resistance_breakout = {"status": "DISABLED", "confirmed": False}
+            # 10.21.01: A resistance breakout is a one-shot early BULLISH event, not a persistent direction override.
+            # The underlying EMA direction remains authoritative after the breakout event is emitted.
+            # Actual SOXL entry still must pass the independent NQ risk and order gates.
+            usa_resistance_breakout = {"status": "DISABLED", "confirmed": False, "newly_confirmed": False}
             if mode == "USA":
                 usa_resistance_breakout = _evaluate_usa_resistance_breakout_1m(df_lev)
+
+                _rb_fresh_confirm = bool(usa_resistance_breakout.get("newly_confirmed", False))
+                _rb_active = bool(usa_resistance_breakout.get("confirmed", False))
+
+                # If the EMA engine later confirms BEARISH, it releases any previous
+                # breakout state. The old resistance line must not repeatedly force BULLISH.
+                if new_signal == "BEARISH" and _rb_active and not _rb_fresh_confirm:
+                    _rb_states = LIVE_CONFIG.get("_USA_RESISTANCE_BREAKOUT_STATE") or {}
+                    _rb_state = _rb_states.get("USA") if isinstance(_rb_states, dict) else None
+                    if isinstance(_rb_state, dict):
+                        _rb_state.update({
+                            "active": False,
+                            "status": "RELEASED_BY_EMA_BEARISH",
+                            "resistance": None,
+                            "candidate_count": 0,
+                            "candidate_bar_key": "",
+                            "failure_count": 0,
+                        })
+                    usa_resistance_breakout["confirmed"] = False
+                    _rb_active = False
+                    log_to_file(
+                        "↘️ [USA RESISTANCE BREAKOUT RELEASE] "
+                        "EMA 완료봉 방향이 BEARISH로 확정되어 기존 돌파 상태를 해제"
+                    )
+
                 quant_result["USA_RESISTANCE_BREAKOUT_STATUS"] = str(
                     usa_resistance_breakout.get("status") or "WAIT"
                 )
-                quant_result["USA_RESISTANCE_BREAKOUT_CONFIRMED"] = bool(
-                    usa_resistance_breakout.get("confirmed", False)
-                )
+                quant_result["USA_RESISTANCE_BREAKOUT_ACTIVE"] = _rb_active
+                # This flag is a one-cycle event and is used for the regular-session fast-pass.
+                quant_result["USA_RESISTANCE_BREAKOUT_CONFIRMED"] = _rb_fresh_confirm
                 quant_result["USA_RESISTANCE_BREAKOUT_RESISTANCE"] = usa_resistance_breakout.get("resistance")
                 quant_result["USA_RESISTANCE_BREAKOUT_CLOSE"] = usa_resistance_breakout.get("close")
                 quant_result["USA_RESISTANCE_BREAKOUT_BAR_KEY"] = usa_resistance_breakout.get("bar_key")
-                if bool(usa_resistance_breakout.get("confirmed", False)):
+
+                # Never re-apply an old confirmed breakout on every loop.
+                if _rb_fresh_confirm:
                     _rb_resistance = usa_resistance_breakout.get("resistance")
                     _rb_close = usa_resistance_breakout.get("close")
                     _rb_pct = usa_resistance_breakout.get("breakout_pct")
