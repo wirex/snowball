@@ -1,0 +1,332 @@
+[2026-10-20 16:46:47] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 16:46:47] 🔍 [QUANT] BEARISH → BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8300 EMA5=94.9017 EMA20=94.9423 | slope=-0.023% gap=-0.043% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW
+[2026-10-20 16:46:47] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:46:57] 🔍 [QUANT] BEARISH → BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.7500 EMA5=94.8750 EMA20=94.9347 | slope=-0.031% gap=-0.063% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | entry_filter=0/0 ALLOW
+[2026-10-20 16:46:57] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:47:07] 📈 [EMA520_CROSS] USA bar=202610200347 close=94.8600 EMA5=94.8700 EMA20=94.9275 gap=-0.061% close/EMA20=-0.071% EMA20_slope(3)=-0.031% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:47:07] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200347 direction=BEARISH close=94.8600 REFERENCE=94.9275 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:47:07] 🔍 [QUANT] BEARISH → BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8600 EMA5=94.8700 EMA20=94.9275 | slope=-0.031% gap=-0.061% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:47:07] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:47:17] 🔍 [QUANT] BEARISH → BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9300 EMA5=94.8934 EMA20=94.9342 | slope=-0.024% gap=-0.043% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:47:17] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:47:27] 🔍 [QUANT] BEARISH → BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8400 EMA5=94.8634 EMA20=94.9256 | slope=-0.033% gap=-0.066% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:47:27] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:47:37] 🔍 [QUANT] BEARISH → BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8600 EMA5=94.8700 EMA20=94.9275 | slope=-0.031% gap=-0.061% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:47:37] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:47:49] 🔍 [QUANT] BEARISH → BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8700 EMA5=94.8734 EMA20=94.9285 | slope=-0.030% gap=-0.058% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:47:49] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:47:59] 🔍 [QUANT] BEARISH → BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9300 EMA5=94.8934 EMA20=94.9342 | slope=-0.024% gap=-0.043% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:47:59] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:48:09] 📈 [EMA520_CROSS] USA bar=202610200348 close=94.8600 EMA5=94.8822 EMA20=94.9271 gap=-0.047% close/EMA20=-0.071% EMA20_slope(3)=-0.028% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:48:09] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200348 direction=BEARISH close=94.8600 REFERENCE=94.9271 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:48:09] 🔍 [QUANT] BEARISH → BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8600 EMA5=94.8822 EMA20=94.9271 | slope=-0.028% gap=-0.047% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:48:09] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:48:19] 🔍 [QUANT] BEARISH → BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9700 EMA5=94.9189 EMA20=94.9376 | slope=-0.017% gap=-0.020% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:48:19] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:48:29] 🔍 [QUANT] BEARISH → BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=95.0000 EMA5=94.9289 EMA20=94.9405 | slope=-0.014% gap=-0.012% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:48:29] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:48:40] 🔍 [QUANT] BEARISH → BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9400 EMA5=94.9089 EMA20=94.9348 | slope=-0.020% gap=-0.027% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:48:40] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:48:51] 🔍 [QUANT] BEARISH → BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=95.0100 EMA5=94.9322 EMA20=94.9414 | slope=-0.013% gap=-0.010% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:48:51] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:49:01] 📈 [EMA520_CROSS] USA bar=202610200349 close=94.9400 EMA5=94.9348 EMA20=94.9413 gap=-0.007% close/EMA20=-0.001% EMA20_slope(3)=+0.007% cross=- aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:49:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200349 direction=BEARISH close=94.9400 REFERENCE=94.9413 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:49:01] 🔍 [QUANT] BEARISH → BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9400 EMA5=94.9348 EMA20=94.9413 | slope=+0.007% gap=-0.007% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:49:01] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:49:11] 🔍 [QUANT] BEARISH → BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9800 EMA5=94.9482 EMA20=94.9451 | slope=+0.011% gap=+0.003% cross=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:49:11] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:49:22] 🔍 [QUANT] BEARISH → BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.9700 EMA5=94.9448 EMA20=94.9441 | slope=+0.010% gap=+0.001% cross=BULLISH | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:49:22] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:49:32] 🔍 [QUANT] BEARISH → BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.7600 EMA5=94.8748 EMA20=94.9241 | slope=-0.011% gap=-0.052% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:49:32] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:49:42] 🔍 [QUANT] BEARISH → BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6900 EMA5=94.8515 EMA20=94.9175 | slope=-0.018% gap=-0.070% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:49:42] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:49:53] 🔍 [QUANT] BEARISH → BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6200 EMA5=94.8282 EMA20=94.9108 | slope=-0.025% gap=-0.087% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:49:53] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:50:04] 📈 [EMA520_CROSS] USA bar=202610200350 close=94.5300 EMA5=94.7288 EMA20=94.8745 gap=-0.154% close/EMA20=-0.363% EMA20_slope(3)=-0.063% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:50:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200350 direction=BEARISH close=94.5300 REFERENCE=94.8745 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:50:04] 🔍 [QUANT] BEARISH → BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5300 EMA5=94.7288 EMA20=94.8745 | slope=-0.063% gap=-0.154% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:50:04] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:50:14] 🔍 [QUANT] BEARISH → BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5400 EMA5=94.7321 EMA20=94.8755 | slope=-0.062% gap=-0.151% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:50:14] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:50:24] 🔍 [QUANT] BEARISH → BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5400 EMA5=94.7321 EMA20=94.8755 | slope=-0.062% gap=-0.151% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:50:24] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:50:34] 🔍 [QUANT] BEARISH → BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5000 EMA5=94.7188 EMA20=94.8717 | slope=-0.066% gap=-0.161% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:50:34] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:50:44] 🔍 [QUANT] BEARISH → BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5000 EMA5=94.7188 EMA20=94.8717 | slope=-0.066% gap=-0.161% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:50:44] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:50:56] 🔍 [QUANT] BEARISH → BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6300 EMA5=94.7621 EMA20=94.8841 | slope=-0.053% gap=-0.129% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:50:56] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:51:06] 📈 [EMA520_CROSS] USA bar=202610200351 close=94.5400 EMA5=94.6881 EMA20=94.8513 gap=-0.172% close/EMA20=-0.328% EMA20_slope(3)=-0.095% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:51:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200351 direction=BEARISH close=94.5400 REFERENCE=94.8513 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:51:06] 🔍 [QUANT] BEARISH → BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5400 EMA5=94.6881 EMA20=94.8513 | slope=-0.095% gap=-0.172% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:51:06] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:51:16] 🔍 [QUANT] BEARISH → BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5000 EMA5=94.6747 EMA20=94.8475 | slope=-0.099% gap=-0.182% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:51:16] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:51:26] 🔍 [QUANT] BEARISH → BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5600 EMA5=94.6947 EMA20=94.8532 | slope=-0.093% gap=-0.167% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:51:26] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:51:36] 🔍 [QUANT] BEARISH → BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5800 EMA5=94.7014 EMA20=94.8551 | slope=-0.091% gap=-0.162% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:51:36] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:51:46] 🔍 [QUANT] BEARISH → BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5500 EMA5=94.6914 EMA20=94.8523 | slope=-0.094% gap=-0.170% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:51:46] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:51:58] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 16:51:58] 🔍 [QUANT] BEARISH → BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6700 EMA5=94.7314 EMA20=94.8637 | slope=-0.082% gap=-0.139% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:51:58] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:52:08] 📈 [EMA520_CROSS] USA bar=202610200352 close=94.5900 EMA5=94.6843 EMA20=94.8376 gap=-0.162% close/EMA20=-0.261% EMA20_slope(3)=-0.077% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:52:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200352 direction=BEARISH close=94.5900 REFERENCE=94.8376 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:52:08] 🔍 [QUANT] BEARISH → BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5900 EMA5=94.6843 EMA20=94.8376 | slope=-0.077% gap=-0.162% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:52:08] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:52:18] 🔍 [QUANT] BEARISH → BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5900 EMA5=94.6843 EMA20=94.8376 | slope=-0.077% gap=-0.162% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:52:18] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:52:28] 🔍 [QUANT] BEARISH → BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6200 EMA5=94.6943 EMA20=94.8405 | slope=-0.074% gap=-0.154% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:52:28] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:52:38] 🔍 [QUANT] BEARISH → BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6200 EMA5=94.6943 EMA20=94.8405 | slope=-0.074% gap=-0.154% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:52:38] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:52:48] 🔍 [QUANT] BEARISH → BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6100 EMA5=94.6909 EMA20=94.8395 | slope=-0.075% gap=-0.157% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:52:48] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:53:00] 📈 [EMA520_CROSS] USA bar=202610200353 close=94.5900 EMA5=94.6573 EMA20=94.8158 gap=-0.167% close/EMA20=-0.238% EMA20_slope(3)=-0.072% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:53:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200353 direction=BEARISH close=94.5900 REFERENCE=94.8158 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:53:00] 🔍 [QUANT] BEARISH → BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5900 EMA5=94.6573 EMA20=94.8158 | slope=-0.072% gap=-0.167% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:53:00] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:53:10] 🔍 [QUANT] BEARISH → BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5500 EMA5=94.6440 EMA20=94.8119 | slope=-0.076% gap=-0.177% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:53:10] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:53:20] 🔍 [QUANT] BEARISH → BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6000 EMA5=94.6606 EMA20=94.8167 | slope=-0.071% gap=-0.165% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:53:20] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:53:30] 🔍 [QUANT] BEARISH → BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5400 EMA5=94.6406 EMA20=94.8110 | slope=-0.077% gap=-0.180% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:53:30] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:53:41] 🔍 [QUANT] BEARISH → BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5000 EMA5=94.6273 EMA20=94.8072 | slope=-0.081% gap=-0.190% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:53:41] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:53:51] 🔍 [QUANT] BEARISH → BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4100 EMA5=94.5973 EMA20=94.7986 | slope=-0.090% gap=-0.212% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:53:51] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:54:02] 📈 [EMA520_CROSS] USA bar=202610200354 close=94.4100 EMA5=94.5349 EMA20=94.7616 gap=-0.239% close/EMA20=-0.371% EMA20_slope(3)=-0.108% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:54:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200354 direction=BEARISH close=94.4100 REFERENCE=94.7616 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:54:02] 🔍 [QUANT] BEARISH → BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4100 EMA5=94.5349 EMA20=94.7616 | slope=-0.108% gap=-0.239% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:54:02] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:54:09] 🧠 [GEMINI] 로드 MODEL=gemini-3.6-flash KEYS=FREE-KOR,FREE-USA,PAYED | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED
+[2026-10-20 16:54:09] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-10-20 16:54:09] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-10-20 16:54:09] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-10-20 16:54:09] 🚀 [BOOT] Snowball Engine 시작 | VERSION=10.20.17
+[2026-10-20 16:54:09] 🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화
+[2026-10-20 16:54:10] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-10-20 16:54:10] ℹ️ [SESSION] KOR 장중 재시작 — 해당 시장 신호 유지 예정 (KOR:2026-10-20)
+[2026-10-20 16:54:13] 🔄 [SETTING] 시트 설정 변경 반영됨: SoftStopUSA=0.6%, MaxTrades=600, ReserveKRW=₩300,000, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-10-20 16:54:13] 🇺🇸 [SESSION] USA 주간거래 시작 (KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시))
+[2026-10-20 16:54:14] ✅ [STATE] 11초 전 상태 복원 | USA BEARISH | 2026-10-20 | from=FINAL_SIGNAL_DIRECTION
+[2026-10-20 16:54:14] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA BEARISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-10-20 16:54:15] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-10-20 16:54:15] 🔁 [USA SESSION CONTINUITY] 시작 상태 미기록 → DAY 주간거래 (KST 10:00) | no buffer/state reset | baseline=BEARISH
+[2026-10-20 16:54:15] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200354 direction=BEARISH close=94.4900 REFERENCE=94.7692 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:54:15] ℹ️ [USA SESSION BASELINE] 상태성 Telegram 알림 생략 | 신규 방향 판단은 [매매] 알림으로 통일
+[2026-10-20 16:54:15] 🔍 [QUANT] BEARISH → BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4900 EMA5=94.5615 EMA20=94.7692 | slope=-0.100% gap=-0.219% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:54:15] 👁️ [관망 모드] BEARISH 진입 후보
+• 최초 FINAL=BEARISH
+• LEV=0 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-10-20 16:54:15] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:54:15] 📌 [매매] USA | DAY 🔁 재시작 복원
+• 이전 신호 발생 시각: 2026-10-20 16:46:04 KST
+• 재시작 후 방향 확인 시각: 2026-10-20 16:54:15 KST
+• 복원 방향 확인: 현재 Quant BEARISH / 이전 알림 BEARISH (하락)
+• 알림 구분: 이전 매매 알림을 다시 표시한 것입니다. 새로운 방향전환이나 신규 주문 지시가 아닙니다.
+• 가격/필터 정보는 이전 알림 당시 기록이며, 실제 체결 여부는 별도 체결 로그를 확인하세요.
+• 방향: BULLISH → BEARISH (하락)
+• 판단: SOXS 매수 / SOXL 청산 타이밍
+• Entry Filter: 0/0 ALLOW | USA_ENTRY_FILTER_DISABLED_EMA520
+👁️ 관망모드 — 실제 주문 없음
+💵 선택 종목 기준가: SOXS $48.42 (주문 처리 전 조회 2026-10-20 16:46:04 KST · 실제 체결가 아님)
+• 참고 현재가: SOXL=$94.91 | SOXS=$48.42
+[2026-10-20 16:54:16] ✅ [매매 복원] USA 이전 Telegram 알림 재표시 | direction=BEARISH | original_signal_time=2026-10-20 16:46:04 KST
+[2026-10-20 16:54:26] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 16:54:27] 🔍 [QUANT] BEARISH → BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5300 EMA5=94.5749 EMA20=94.7730 | slope=-0.096% gap=-0.209% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:54:27] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:54:37] 🔍 [QUANT] BEARISH → BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4700 EMA5=94.5549 EMA20=94.7673 | slope=-0.102% gap=-0.224% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:54:37] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:54:47] 🔍 [QUANT] BEARISH → BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5300 EMA5=94.5749 EMA20=94.7730 | slope=-0.096% gap=-0.209% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:54:47] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:54:57] 🔍 [QUANT] BEARISH → BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4600 EMA5=94.5515 EMA20=94.7664 | slope=-0.103% gap=-0.227% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:54:57] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:55:07] 📈 [EMA520_CROSS] USA bar=202610200355 close=94.3500 EMA5=94.4844 EMA20=94.7267 gap=-0.256% close/EMA20=-0.398% EMA20_slope(3)=-0.119% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:55:07] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200355 direction=BEARISH close=94.3500 REFERENCE=94.7267 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:55:07] 🔍 [QUANT] BEARISH → BEARISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.3500 EMA5=94.4844 EMA20=94.7267 | slope=-0.119% gap=-0.256% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:55:07] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:55:19] 🔍 [QUANT] BEARISH → BEARISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.3900 EMA5=94.4977 EMA20=94.7305 | slope=-0.115% gap=-0.246% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:55:19] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:55:29] 🔍 [QUANT] BEARISH → BEARISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4600 EMA5=94.5210 EMA20=94.7372 | slope=-0.108% gap=-0.228% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:55:29] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:55:39] 🔍 [QUANT] BEARISH → BEARISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4600 EMA5=94.5210 EMA20=94.7372 | slope=-0.108% gap=-0.228% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:55:39] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:55:49] 🔍 [QUANT] BEARISH → BEARISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4400 EMA5=94.5144 EMA20=94.7353 | slope=-0.110% gap=-0.233% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:55:49] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:56:00] 📈 [EMA520_CROSS] USA bar=202610200356 close=94.4000 EMA5=94.4762 EMA20=94.7034 gap=-0.240% close/EMA20=-0.320% EMA20_slope(3)=-0.100% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:56:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200356 direction=BEARISH close=94.4000 REFERENCE=94.7034 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:56:00] 🔍 [QUANT] BEARISH → BEARISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4000 EMA5=94.4762 EMA20=94.7034 | slope=-0.100% gap=-0.240% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:56:00] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:56:10] 🔍 [QUANT] BEARISH → BEARISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4000 EMA5=94.4762 EMA20=94.7034 | slope=-0.100% gap=-0.240% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:56:10] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:56:21] 🔍 [QUANT] BEARISH → BEARISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.3600 EMA5=94.4629 EMA20=94.6995 | slope=-0.105% gap=-0.250% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:56:21] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:56:31] 🔍 [QUANT] BEARISH → BEARISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.1400 EMA5=94.3896 EMA20=94.6786 | slope=-0.127% gap=-0.305% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:56:31] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:56:41] 🔍 [QUANT] BEARISH → BEARISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.1600 EMA5=94.3962 EMA20=94.6805 | slope=-0.125% gap=-0.300% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:56:41] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:56:52] 🔍 [QUANT] BEARISH → BEARISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.0500 EMA5=94.3596 EMA20=94.6700 | slope=-0.136% gap=-0.328% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:56:52] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:57:02] 📈 [EMA520_CROSS] USA bar=202610200357 close=94.0500 EMA5=94.2564 EMA20=94.6110 gap=-0.375% close/EMA20=-0.593% EMA20_slope(3)=-0.164% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:57:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200357 direction=BEARISH close=94.0500 REFERENCE=94.6110 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:57:02] 🔍 [QUANT] BEARISH → BEARISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.0500 EMA5=94.2564 EMA20=94.6110 | slope=-0.164% gap=-0.375% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:57:02] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:57:12] 🔍 [QUANT] BEARISH → BEARISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.0700 EMA5=94.2630 EMA20=94.6129 | slope=-0.162% gap=-0.370% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:57:12] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:57:23] 🔍 [QUANT] BEARISH → BEARISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.2900 EMA5=94.3364 EMA20=94.6338 | slope=-0.140% gap=-0.314% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:57:23] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:57:34] 🔍 [QUANT] BEARISH → BEARISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.0500 EMA5=94.2564 EMA20=94.6110 | slope=-0.164% gap=-0.375% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:57:34] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:57:44] 🔍 [QUANT] BEARISH → BEARISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.1800 EMA5=94.2997 EMA20=94.6234 | slope=-0.151% gap=-0.342% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:57:44] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:57:54] 🔍 [QUANT] BEARISH → BEARISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.2000 EMA5=94.3064 EMA20=94.6253 | slope=-0.149% gap=-0.337% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:57:54] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:58:04] 📈 [EMA520_CROSS] USA bar=202610200358 close=94.1500 EMA5=94.2543 EMA20=94.5800 gap=-0.344% close/EMA20=-0.455% EMA20_slope(3)=-0.164% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:58:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200358 direction=BEARISH close=94.1500 REFERENCE=94.5800 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:58:04] 🔍 [QUANT] BEARISH → BEARISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.1500 EMA5=94.2543 EMA20=94.5800 | slope=-0.164% gap=-0.344% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:58:04] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:58:14] 🔍 [QUANT] BEARISH → BEARISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.1500 EMA5=94.2543 EMA20=94.5800 | slope=-0.164% gap=-0.344% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:58:14] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:58:26] 🔍 [QUANT] BEARISH → BEARISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.3800 EMA5=94.3309 EMA20=94.6019 | slope=-0.141% gap=-0.286% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:58:26] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:58:36] 🔍 [QUANT] BEARISH → BEARISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.3800 EMA5=94.3309 EMA20=94.6019 | slope=-0.141% gap=-0.286% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:58:36] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:58:46] 🔍 [QUANT] BEARISH → BEARISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.3700 EMA5=94.3276 EMA20=94.6009 | slope=-0.142% gap=-0.289% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:58:46] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:58:56] 🔍 [QUANT] BEARISH → BEARISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4800 EMA5=94.3643 EMA20=94.6114 | slope=-0.131% gap=-0.261% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:58:56] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:59:06] 📈 [EMA520_CROSS] USA bar=202610200359 close=94.4800 EMA5=94.4028 EMA20=94.5989 gap=-0.207% close/EMA20=-0.126% EMA20_slope(3)=-0.075% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:59:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200359 direction=BEARISH close=94.4800 REFERENCE=94.5989 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:59:06] 🔍 [QUANT] BEARISH → BEARISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4800 EMA5=94.4028 EMA20=94.5989 | slope=-0.075% gap=-0.207% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:59:06] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:59:16] 🔍 [QUANT] BEARISH → BEARISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5400 EMA5=94.4228 EMA20=94.6046 | slope=-0.069% gap=-0.192% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:59:16] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:59:28] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 16:59:28] 🔍 [QUANT] BEARISH → BEARISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6600 EMA5=94.4628 EMA20=94.6160 | slope=-0.057% gap=-0.162% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:59:28] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:59:38] 🔍 [QUANT] BEARISH → BEARISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5700 EMA5=94.4328 EMA20=94.6075 | slope=-0.066% gap=-0.185% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:59:38] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:59:48] 🔍 [QUANT] BEARISH → BEARISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5800 EMA5=94.4362 EMA20=94.6084 | slope=-0.065% gap=-0.182% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:59:48] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:59:58] 🔍 [QUANT] BEARISH → BEARISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.7200 EMA5=94.4828 EMA20=94.6218 | slope=-0.051% gap=-0.147% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:59:58] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:00:00] 🇺🇸 [SYSTEM] 미국 DAY 마켓 종료 → 새 PREMARKET 거래일 초기화 (KST 17:00)
+[2026-10-20 17:00:00] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-10-20 17:00:08] 🇺🇸 [SESSION] USA 주간거래 → USA 프리마켓 (NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / 18:00~23:30 (표준시))
+[2026-10-20 17:00:09] 🟢 [USA 프리마켓] 분석만 수행 | 자동주문 없음 | NY 04:00 / KST 17:00 | USA_FIXED_TREND_1M 통합 추세 계산
+[2026-10-20 17:00:10] 🔁 [USA SESSION CONTINUITY] 20261020:DAY → PREMARKET (미장 프리마켓 시작 | NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / 18:00~23:30 (표준시)) | no buffer/state reset | baseline=BEARISH
+[2026-10-20 17:00:10] 📈 [EMA520_CROSS] USA bar=202610200400 close=94.6859 EMA5=94.5505 EMA20=94.6279 gap=-0.082% close/EMA20=+0.061% EMA20_slope(3)=+0.003% cross=- aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 17:00:10] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200400 direction=BEARISH close=94.6859 REFERENCE=94.6279 trigger=EMA520_WAIT_CROSS
+[2026-10-20 17:00:10] ℹ️ [USA SESSION BASELINE] 상태성 Telegram 알림 생략 | 신규 방향 판단은 [매매] 알림으로 통일
+[2026-10-20 17:00:10] 🔍 [QUANT] BEARISH → BEARISH | bars=91 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6859 EMA5=94.5505 EMA20=94.6279 | slope=+0.003% gap=-0.082% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:00:10] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:00:20] 🔍 [QUANT] BEARISH → BEARISH | bars=91 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.4299 EMA5=94.4652 EMA20=94.6035 | slope=-0.023% gap=-0.146% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:00:20] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:00:31] 🔍 [QUANT] BEARISH → BEARISH | bars=91 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6600 EMA5=94.5419 EMA20=94.6254 | slope=+0.000% gap=-0.088% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:00:31] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:00:41] 🔍 [QUANT] BEARISH → BEARISH | bars=91 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5600 EMA5=94.5086 EMA20=94.6159 | slope=-0.010% gap=-0.113% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:00:41] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:00:52] 🔍 [QUANT] BEARISH → BEARISH | bars=91 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5000 EMA5=94.4886 EMA20=94.6102 | slope=-0.016% gap=-0.129% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:00:52] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:01:02] 📈 [EMA520_CROSS] USA bar=202610200401 close=94.6500 EMA5=94.5424 EMA20=94.6140 gap=-0.076% close/EMA20=+0.038% EMA20_slope(3)=+0.003% cross=- aligned=- pending=NEUTRAL:0/2 direction=BEARISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 17:01:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200401 direction=BEARISH close=94.6500 REFERENCE=94.6140 trigger=EMA520_WAIT_CROSS
+[2026-10-20 17:01:02] 🔍 [QUANT] BEARISH → BEARISH | bars=92 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.6500 EMA5=94.5424 EMA20=94.6140 | slope=+0.003% gap=-0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:01:02] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:01:12] 🔍 [QUANT] BEARISH → BEARISH | bars=92 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.8497 EMA5=94.6089 EMA20=94.6330 | slope=+0.023% gap=-0.025% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:01:12] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:01:22] 🔍 [QUANT] BEARISH → BEARISH | bars=92 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.5532 EMA5=94.5101 EMA20=94.6047 | slope=-0.007% gap=-0.100% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:01:22] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 17:01:34] 🔍 [QUANT] BEARISH → BEARISH | bars=92 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=94.7000 EMA5=94.5590 EMA20=94.6187 | slope=+0.008% gap=-0.063% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 17:01:34] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
