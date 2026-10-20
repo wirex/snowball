@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.16
+# Version: 10.20.17
+# 10.20.17: Keep a matching 1-minute EMA cross eligible for three completed bars so 3-minute confirmation does not miss the entry.
 # 10.20.16: Use confirmed 3-minute EMA5/EMA20 trend as main direction; use 1-minute EMA crossover only for same-direction entry timing.
 # 10.20.15: Fix EMA520 reversal guard to count matching completed-bar keys, independent of DataFrame index type.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
@@ -25,7 +26,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR/USA EMA520_CROSS_1M 10.20.13
+# Current engine baseline candidate: KOR/USA EMA320_TREND_1M_ENTRY 10.20.17
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -140,7 +141,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.16"
+VERSION = "10.20.17"
 KOR_ENGINE_VERSION = "10.20.14"
 USA_ENGINE_VERSION = "10.20.14"
 
@@ -8902,17 +8903,30 @@ def _calculate_ema320_trend_1m_entry(df: pd.DataFrame, mode: str) -> dict:
         e1f, e1f_prev = float(ema1_fast.iloc[-1]), float(ema1_fast.iloc[-2])
         e1s, e1s_prev = float(ema1_slow.iloc[-1]), float(ema1_slow.iloc[-2])
         close1 = float(one_close.iloc[-1])
-        entry_cross = (
-            "BULLISH" if e1f_prev <= e1s_prev and e1f > e1s
-            else "BEARISH" if e1f_prev >= e1s_prev and e1f < e1s
-            else ""
-        )
+        # Find the most recent 1-minute crossover among the latest 3 completed bars.
+        # This bridges the brief delay between a 1m cross and confirmation of the 3m main trend.
+        recent_cross = ""
+        recent_cross_pos = None
+        recent_cross_age = None
+        _scan_start = max(1, len(ema1_fast) - 3)
+        for _pos in range(_scan_start, len(ema1_fast)):
+            _up = ema1_fast.iloc[_pos - 1] <= ema1_slow.iloc[_pos - 1] and ema1_fast.iloc[_pos] > ema1_slow.iloc[_pos]
+            _down = ema1_fast.iloc[_pos - 1] >= ema1_slow.iloc[_pos - 1] and ema1_fast.iloc[_pos] < ema1_slow.iloc[_pos]
+            if _up or _down:
+                recent_cross = "BULLISH" if _up else "BEARISH"
+                recent_cross_pos = _pos
+                recent_cross_age = len(ema1_fast) - 1 - _pos
+        entry_cross = recent_cross if recent_cross_age is not None and recent_cross_age <= 2 else ""
         entry_close_aligned = (
-            close1 > e1s if entry_cross == "BULLISH"
-            else close1 < e1s if entry_cross == "BEARISH"
+            close1 > e1s and e1f > e1s if entry_cross == "BULLISH"
+            else close1 < e1s and e1f < e1s if entry_cross == "BEARISH"
             else False
         )
-        entry_bar_key = _row_bar_key(work, len(work) - 1)
+        entry_bar_key = (
+            _row_bar_key(work, recent_cross_pos)
+            if entry_cross and recent_cross_pos is not None
+            else _row_bar_key(work, len(work) - 1)
+        )
 
         # Keep only complete three-minute bars containing exactly the expected three minute starts.
         work["_bucket"] = work["_ts"].dt.floor("3min")
