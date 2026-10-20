@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.11
+# Version: 10.20.12
+# 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
 # 10.20.11: Ensure startup replay alerts cannot authorize new entries; retain last trade message/time restoration from 10.20.10.
 # 10.20.10: Persist the last successful trade-alert message/time and replay it once after restart only when the live Quant direction still matches.
 # 10.20.09: Tune KOR 3-minute Major Swing entry to 0.50% amplitude and 10-bar gap (~30 minutes); synchronize displayed runtime versions.
@@ -20,7 +21,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR 10.20.11 | USA 10.18.12
+# Current engine baselines: KOR MA10_DIRECTION_1M 10.20.12 | USA MA10_DIRECTION_1M 10.20.12
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -135,9 +136,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.11"
-KOR_ENGINE_VERSION = "10.20.11"
-USA_ENGINE_VERSION = "10.18.12"
+VERSION = "10.20.12"
+KOR_ENGINE_VERSION = "10.20.12"
+USA_ENGINE_VERSION = "10.20.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -503,6 +504,13 @@ LIVE_CONFIG = {
     "USA_TREND_STRUCTURE_FAST_BULLISH_ENABLED": True,
     "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
     # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
+    # 10.20.12: Unified completed-bar MA10 direction engine.
+    "MA10_SLOPE_LOOKBACK": 3,
+    "MA10_SLOPE_MIN_PCT": 0.01,
+    "MA10_DIRECTION_CONFIRM_BARS": 2,
+    "MA10_FAST_REVERSAL_DISTANCE_PCT": 0.30,
+    "MA10_FAST_REVERSAL_SLOPE_PCT": 0.08,
+    # Legacy key retained for configuration compatibility; MA10 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
         "KOR": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
@@ -2935,6 +2943,19 @@ def reset_engine_session(mode: str, reason: str):
     }
     LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
+    ma10_states = LIVE_CONFIG.get("_MA10_DIRECTION_STATE") or {}
+    if not isinstance(ma10_states, dict):
+        ma10_states = {}
+    ma10_states[mode] = {
+        "session_date": _session_date(mode),
+        "direction": "NEUTRAL",
+        "pending_direction": "",
+        "pending_count": 0,
+        "last_bar_key": "",
+        "last_signal_bar_key": "",
+        "last_trigger": "MA10_SESSION_RESET",
+    }
+    LIVE_CONFIG["_MA10_DIRECTION_STATE"] = ma10_states
 
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
@@ -6198,10 +6219,8 @@ def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
 def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
-    if mode == "KOR":
-        engine = "MAJOR_SWING_3M"
-    elif mode == "USA":
-        engine = "USA_FIXED_TREND_1M"
+    if mode in ("KOR", "USA"):
+        engine = "MA10_DIRECTION_1M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -9876,18 +9895,221 @@ def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
         )
         return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
 
-def master_quant_engine(df: pd.DataFrame) -> dict:
-    """KOR uses the 10.18.1 MAJOR_SWING_3M engine; USA uses Vertex fixed-reference trend."""
-    mode = str(
-        LIVE_CONFIG.get("CURRENT_MODE", "KOR")
-        or CURRENT_MODE
-        or "KOR"
-    ).upper().strip()
+
+
+def _calculate_ma10_direction_1m(df: pd.DataFrame, mode: str) -> dict:
+    """Unified KOR/USA direction using completed 1-minute bars and simple moving average(10)."""
+    mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
-    if mode == "USA":
-        return _calculate_vertex_fixed_trend_1m_usa(df)
-    return _calculate_major_swing_3m_signal(df, mode)
+    session_date = str(_session_date(mode) or "").strip()
+    state_map = LIVE_CONFIG.setdefault("_MA10_DIRECTION_STATE", {})
+    if not isinstance(state_map, dict):
+        state_map = {}
+        LIVE_CONFIG["_MA10_DIRECTION_STATE"] = state_map
+
+    def _dir(value):
+        value = str(value or "").upper().strip()
+        return value if value in ("BULLISH", "BEARISH") else "NEUTRAL"
+
+    def _disk_direction():
+        try:
+            sessions = _load_engine_state_document().get("sessions") or {}
+            saved = sessions.get(mode) if isinstance(sessions, dict) else None
+            if not isinstance(saved, dict) or str(saved.get("session_date") or "").strip() != session_date:
+                return "NEUTRAL"
+            for key in ("FINAL_SIGNAL_DIRECTION", "LAST_DIRECTIONAL_SIGNAL", "TREND_DIRECTION", "LAST_CONFIRMED_SIGNAL"):
+                candidate = _dir(saved.get(key))
+                if candidate in ("BULLISH", "BEARISH"):
+                    return candidate
+        except Exception as e:
+            log_to_file(f"⚠️ [MA10 STATE] {mode} load failed: {type(e).__name__}: {e}")
+        return "NEUTRAL"
+
+    state = state_map.get(mode)
+    if not isinstance(state, dict) or str(state.get("session_date") or "") != session_date:
+        restored = _disk_direction()
+        if restored == "NEUTRAL" and str(LIVE_CONFIG.get("_ENGINE_SESSION") or "") == f"{mode}:{session_date}":
+            restored = _dir(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION"))
+        state = {
+            "session_date": session_date, "direction": restored,
+            "pending_direction": "", "pending_count": 0, "last_bar_key": "",
+            "last_signal_bar_key": "",
+            "last_trigger": "MA10_SESSION_RESTORE" if restored != "NEUTRAL" else "MA10_WAIT_HISTORY",
+        }
+        state_map[mode] = state
+
+    previous_direction = _dir(state.get("direction"))
+    try:
+        frame = drop_forming_bar(df.copy()) if df is not None else None
+        if frame is None or frame.empty:
+            raise ValueError("no completed bars")
+        close_col = next((x for x in ("stck_prpr", "close") if x in frame.columns), None)
+        if close_col is None:
+            raise ValueError("close column missing")
+        raw_close = pd.to_numeric(frame[close_col], errors="coerce")
+        valid = raw_close.notna()
+        frame = frame.loc[valid].copy()
+        closes = pd.to_numeric(raw_close.loc[valid], errors="coerce").reset_index(drop=True)
+        slope_lookback = max(1, int(LIVE_CONFIG.get("MA10_SLOPE_LOOKBACK", 3) or 3))
+        if len(closes) < 10 + slope_lookback + 1:
+            raise ValueError(f"need {10 + slope_lookback + 1} completed bars, got {len(closes)}")
+        ma10_series = closes.rolling(window=10, min_periods=10).mean()
+        close_now, ma10_now = float(closes.iloc[-1]), float(ma10_series.iloc[-1])
+        ma10_prior = float(ma10_series.iloc[-1 - slope_lookback])
+        slope_pct = ((ma10_now / ma10_prior) - 1.0) * 100.0 if ma10_prior else 0.0
+        distance_pct = ((close_now / ma10_now) - 1.0) * 100.0 if ma10_now else 0.0
+        min_slope_pct = max(0.0, float(LIVE_CONFIG.get("MA10_SLOPE_MIN_PCT", 0.01) or 0.01))
+        fast_distance_pct = max(0.05, float(LIVE_CONFIG.get("MA10_FAST_REVERSAL_DISTANCE_PCT", 0.30) or 0.30))
+        fast_slope_pct = max(min_slope_pct, float(LIVE_CONFIG.get("MA10_FAST_REVERSAL_SLOPE_PCT", 0.08) or 0.08))
+        confirm_bars = max(2, int(LIVE_CONFIG.get("MA10_DIRECTION_CONFIRM_BARS", 2) or 2))
+
+        row = frame.iloc[-1]
+        if "minute_key" in frame.columns:
+            bar_key = str(row.get("minute_key") or "").strip()
+        elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+            bar_key = str(row.get("stck_bsop_date") or "") + str(row.get("stck_cntg_hour") or "")[:4]
+        elif "datetime" in frame.columns:
+            bar_key = str(row.get("datetime") or "").strip()
+        elif isinstance(frame.index, pd.DatetimeIndex):
+            bar_key = pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            bar_key = str(frame.index[-1])
+
+        candidate = ""
+        if close_now > ma10_now and slope_pct >= min_slope_pct:
+            candidate = "BULLISH"
+        elif close_now < ma10_now and slope_pct <= -min_slope_pct:
+            candidate = "BEARISH"
+        fast_candidate = (
+            candidate == "BULLISH" and distance_pct >= fast_distance_pct and slope_pct >= fast_slope_pct
+        ) or (
+            candidate == "BEARISH" and distance_pct <= -fast_distance_pct and slope_pct <= -fast_slope_pct
+        )
+
+        is_new_bar = bar_key != str(state.get("last_bar_key") or "")
+        changed = False
+        trigger = str(state.get("last_trigger") or "MA10_CONTINUE")
+        if is_new_bar:
+            state["last_bar_key"] = bar_key
+            if not candidate:
+                state["pending_direction"], state["pending_count"] = "", 0
+                trigger = "MA10_PRICE_SLOPE_DISAGREE"
+            elif candidate == previous_direction:
+                state["pending_direction"], state["pending_count"] = "", 0
+                trigger = "MA10_CONTINUE"
+            elif fast_candidate:
+                state["direction"] = candidate
+                state["pending_direction"], state["pending_count"] = "", 0
+                state["last_signal_bar_key"] = bar_key
+                trigger, changed = f"MA10_FAST_{candidate}", True
+            else:
+                pending = _dir(state.get("pending_direction"))
+                count = max(0, int(state.get("pending_count", 0) or 0))
+                count = count + 1 if pending == candidate else 1
+                state["pending_direction"], state["pending_count"] = candidate, count
+                trigger = f"MA10_CONFIRM_{candidate}_{count}/{confirm_bars}"
+                if count >= confirm_bars:
+                    state["direction"] = candidate
+                    state["pending_direction"], state["pending_count"] = "", 0
+                    state["last_signal_bar_key"] = bar_key
+                    trigger, changed = f"MA10_CONFIRMED_{candidate}", True
+            state["last_trigger"] = trigger
+
+        direction = _dir(state.get("direction"))
+        pending_direction = _dir(state.get("pending_direction"))
+        pending_count = max(0, int(state.get("pending_count", 0) or 0))
+
+        # KOR entry safety: retain a 2-of-3 guard independent of Swing pivots.
+        # USA preserves the prior no-entry-filter behavior.
+        entry_allowed, entry_score, entry_min_score = True, 0, 0
+        entry_reason = "USA_ENTRY_FILTER_DISABLED_MA10_CORE"
+        ma10_side_ok = ema_ok = rsi_ok = False
+        ema20_now = ema50_now = rsi_now = rsi_prev = None
+        if direction in ("BULLISH", "BEARISH"):
+            ma10_side_ok = close_now >= ma10_now if direction == "BULLISH" else close_now <= ma10_now
+            ema20 = closes.ewm(span=20, adjust=False).mean()
+            ema50 = closes.ewm(span=50, adjust=False).mean()
+            if len(closes) >= 52:
+                ema20_now, ema50_now = float(ema20.iloc[-1]), float(ema50.iloc[-1])
+                ema_ok = ema20_now >= ema50_now if direction == "BULLISH" else ema20_now <= ema50_now
+            rsi_values = _rsi_wilder(closes, 2)
+            if len(rsi_values) >= 3 and pd.notna(rsi_values.iloc[-1]) and pd.notna(rsi_values.iloc[-2]):
+                rsi_now, rsi_prev = float(rsi_values.iloc[-1]), float(rsi_values.iloc[-2])
+                rsi_ok = (rsi_now >= 50.0 and rsi_now >= rsi_prev) if direction == "BULLISH" else (rsi_now <= 50.0 and rsi_now <= rsi_prev)
+            if mode == "KOR":
+                entry_score = int(bool(ma10_side_ok)) + int(bool(ema_ok)) + int(bool(rsi_ok))
+                entry_min_score = 2
+                entry_allowed = entry_score >= entry_min_score
+                entry_reason = f"MA10/EMA20-50/RSI2 score={entry_score}/3 | MA10={'Y' if ma10_side_ok else 'N'} EMA={'Y' if ema_ok else 'N'} RSI2={'Y' if rsi_ok else 'N'}"
+
+        if is_new_bar:
+            log_to_file(
+                f"📈 [MA10_DIRECTION] {mode} bar={bar_key} close={close_now:.4f} MA10={ma10_now:.4f} "
+                f"distance={distance_pct:+.3f}% slope({slope_lookback})={slope_pct:+.3f}% "
+                f"candidate={candidate or 'HOLD'} pending={pending_direction}:{pending_count}/{confirm_bars} "
+                f"direction={direction} trigger={trigger}"
+            )
+        LIVE_CONFIG["RESOLVED_ENGINE"] = "MA10_DIRECTION_1M"
+        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "MA10_DIRECTION_1M"
+        return {
+            "MARKET_STATE": "MA10_DIRECTION_1M", "TREND_DIRECTION": direction,
+            "FINAL_SIGNAL_DIRECTION": direction, "SIGNAL": direction,
+            "SCORE": 1 if direction == "BULLISH" else -1 if direction == "BEARISH" else 0,
+            "SIGNAL_ENGINE": "MA10_DIRECTION_1M", "RESOLVED_ENGINE": "MA10_DIRECTION_1M",
+            "CURRENT_RESOLVED_MARKET_TYPE": "MA10_DIRECTION_1M", "ENGINE": "MA10_DIRECTION_1M",
+            "MA10_ENGINE_ACTIVE": True, "MA10_SESSION_DATE": session_date, "MA10_BAR_KEY": bar_key,
+            "MA10_CLOSE": close_now, "MA10_VALUE": ma10_now, "MA10_DISTANCE_PCT": distance_pct,
+            "MA10_SLOPE_PCT": slope_pct, "MA10_SLOPE_LOOKBACK": slope_lookback,
+            "MA10_CANDIDATE_DIRECTION": candidate or "NONE", "MA10_PENDING_DIRECTION": pending_direction,
+            "MA10_PENDING_COUNT": pending_count, "MA10_CONFIRM_BARS": confirm_bars,
+            "MA10_FAST_REVERSAL": bool(fast_candidate), "MA10_DIRECTION_CHANGED": bool(changed),
+            "MA10_PREVIOUS_DIRECTION": previous_direction,
+            "MAJOR_SWING_3M_TRIGGER": trigger, "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
+            "MAJOR_SWING_3M_FLIP_BLOCKED": False, "MAJOR_SWING_3M_HISTORY_REPLAYED": False,
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED": mode == "KOR",
+            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": bool(entry_allowed),
+            "MAJOR_SWING_ENTRY_FILTER_SCORE": int(entry_score),
+            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": int(entry_min_score),
+            "MAJOR_SWING_ENTRY_FILTER_REASON": str(entry_reason),
+            "MAJOR_SWING_ENTRY_BOS_OK": bool(ma10_side_ok), "MAJOR_SWING_ENTRY_EMA_OK": bool(ema_ok),
+            "MAJOR_SWING_ENTRY_RSI2_OK": bool(rsi_ok), "MAJOR_SWING_ENTRY_EMA20": ema20_now,
+            "MAJOR_SWING_ENTRY_EMA50": ema50_now, "MAJOR_SWING_ENTRY_RSI2": rsi_now,
+            "MAJOR_SWING_ENTRY_RSI2_PREV": rsi_prev,
+            "REASON": (
+                f"MA10_DIRECTION_1M | direction={direction} | close={close_now:.4f} MA10={ma10_now:.4f} "
+                f"| distance={distance_pct:+.3f}% slope({slope_lookback})={slope_pct:+.3f}% "
+                f"| candidate={candidate or 'NONE'} pending={pending_direction}:{pending_count}/{confirm_bars} "
+                f"| trigger={trigger} | entry_filter={entry_score}/{entry_min_score} {'ALLOW' if entry_allowed else 'WAIT'}"
+            ),
+        }
+    except Exception as e:
+        state["direction"] = previous_direction
+        error_reason = f"MA10 data unavailable: {type(e).__name__}: {e}"
+        log_event_keepalive(f"MA10_DATA_{mode}", f"⚠️ [MA10_DIRECTION] {mode} {error_reason}", interval_sec=60)
+        return {
+            "MARKET_STATE": "MA10_DIRECTION_1M", "TREND_DIRECTION": previous_direction,
+            "FINAL_SIGNAL_DIRECTION": previous_direction, "SIGNAL": previous_direction,
+            "SCORE": 1 if previous_direction == "BULLISH" else -1 if previous_direction == "BEARISH" else 0,
+            "SIGNAL_ENGINE": "MA10_DIRECTION_1M", "RESOLVED_ENGINE": "MA10_DIRECTION_1M",
+            "CURRENT_RESOLVED_MARKET_TYPE": "MA10_DIRECTION_1M", "ENGINE": "MA10_DIRECTION_1M",
+            "MA10_ENGINE_ACTIVE": True, "MA10_SESSION_DATE": session_date,
+            "MA10_DIRECTION_CHANGED": False, "MA10_PREVIOUS_DIRECTION": previous_direction,
+            "MAJOR_SWING_3M_TRIGGER": "MA10_DATA_WAIT", "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED": mode == "KOR",
+            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": False if mode == "KOR" else True,
+            "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
+            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 2 if mode == "KOR" else 0,
+            "MAJOR_SWING_ENTRY_FILTER_REASON": error_reason, "REASON": error_reason,
+        }
+
+
+def master_quant_engine(df: pd.DataFrame) -> dict:
+    """Unified KOR/USA direction engine: completed one-minute bars and SMA(10)."""
+    mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR") or CURRENT_MODE or "KOR").upper().strip()
+    if mode not in ("KOR", "USA"):
+        mode = "KOR"
+    return _calculate_ma10_direction_1m(df, mode)
 
 
 # ==============================================================================
@@ -21958,10 +22180,13 @@ def data_thread():
                 prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
 
             quant_result = master_quant_engine(df_lev)
+            if bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+                _ma10_previous_direction = str(quant_result.get("MA10_PREVIOUS_DIRECTION") or "").upper().strip()
+                if _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
+                    prev_signal = _ma10_previous_direction
             usa_vertex_query_started_this_cycle = False
-            if mode == "USA":
-                # Priority: existing ±1.20% move threshold, then confirmed HH/LL structure,
-                # then the existing NEUTRAL ten-minute retry. One query maximum per cycle.
+            if mode == "USA" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+                # Legacy Vertex rechecks are disabled when MA10 owns both-market direction.
                 usa_vertex_query_started_this_cycle = bool(
                     _schedule_usa_vertex_recheck_on_threshold(quant_result)
                 )
@@ -22068,7 +22293,11 @@ def data_thread():
                     )
 
             # 10.18.9: USA fixed-trend engine owns direction; legacy Deep Reversal must not override it. KOR logic is unchanged.
-            if mode == "USA" and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M":
+            if (
+                mode == "USA"
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
+                and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M"
+            ):
                 deep_signal, deep_reason = _detect_usa_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     _deep_structure_block_reason = ""
@@ -22174,7 +22403,7 @@ def data_thread():
             # 10.07.02: KOR EARLY STRUCTURE REVERSAL
             # Deep Reversal보다 먼저 1분 완료봉의 pivot + BOS를 검사한다.
             # 단순 급등/급락이 아니라 구조 돌파가 있어야 방향을 선행 전환한다.
-            if mode == "KOR":
+            if mode == "KOR" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 early_signal, early_reason = _detect_kor_early_structure_reversal(
                     df_lev,
                     new_signal,
@@ -22197,7 +22426,7 @@ def data_thread():
             # 10.06.09: KOR도 같은 보완 경로를 사용한다.
             # KOR의 일반 SWITCH HARD GATE를 우회하는 것이 아니라,
             # DEEP REVERSAL이 실제 확정된 경우에만 구조확정과 동등하게 취급한다.
-            if mode == "KOR":
+            if mode == "KOR" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 deep_signal, deep_reason = _detect_kor_deep_reversal(df_lev, new_signal)
                 if deep_signal in ("BULLISH", "BEARISH") and deep_signal != str(new_signal).upper():
                     new_signal = deep_signal
@@ -22219,6 +22448,7 @@ def data_thread():
             # so do not double-confirm its reversals. Other legacy USA engines retain their gate.
             if (
                 mode == "USA"
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and str(quant_result.get("ENGINE") or "") != "USA_FIXED_TREND_1M"
             ):
                 _usa_regular_session = str(
@@ -22514,6 +22744,7 @@ def data_thread():
             _kor_stage1_candidate_source = ""
             if (
                 mode == "KOR"
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and prev_signal in ("BULLISH", "BEARISH")
                 and new_signal in ("BULLISH", "BEARISH")
                 and new_signal != prev_signal
@@ -22708,6 +22939,7 @@ def data_thread():
             # KOR의 기존 고정 기준가 필터는 유지한다.
             if (
                 mode != "USA"
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and not bool(quant_result.get("GREEN_POINT_BREAK_TRIGGERED", False))
                 and _close_prefilter_candidate in ("BULLISH", "BEARISH")
                 and _close_prefilter_candidate != _close_prefilter_previous
@@ -22830,7 +23062,11 @@ def data_thread():
             # 10.20.03: KOR reversal decisions are two-stage. Every opposite QUANT candidate is
             # held at the previous direction until the matching Vertex candidate gets approval.
             _kor_ai_approval_used = False
-            if mode == "KOR" and prev_signal in ("BULLISH", "BEARISH"):
+            if (
+                mode == "KOR"
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
+                and prev_signal in ("BULLISH", "BEARISH")
+            ):
                 _kor_approval = LIVE_CONFIG.get("_KOR_VERTEX_AI_APPROVAL_PENDING") or {}
                 _kor_approval_direction = str(_kor_approval.get("candidate_direction") or "").upper().strip()
                 _kor_approval_previous = str(_kor_approval.get("previous_direction") or "").upper().strip()
@@ -22931,7 +23167,12 @@ def data_thread():
             )
 
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
-            if (not AI_MANUAL_ONLY) and not usa_open_warmup_active and not kor_open_warmup_active:
+            if (
+                (not AI_MANUAL_ONLY)
+                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
+                and not usa_open_warmup_active
+                and not kor_open_warmup_active
+            ):
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
@@ -23219,6 +23460,10 @@ def data_thread():
                         and _fixed_open_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
                         and str(_fixed_open_state.get("session_date") or "") == _open_release_date
                         and str(_fixed_open_state.get("direction") or "").upper().strip() == new_signal
+                    ) or (
+                        bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
+                        and str(quant_result.get("MA10_SESSION_DATE") or "") == _open_release_date
+                        and str(quant_result.get("TREND_DIRECTION") or "").upper().strip() == new_signal
                     )
                     _open_released_date = str(
                         LIVE_CONFIG.get("_USA_OPEN_WARMUP_RELEASED_KEY") or ""
