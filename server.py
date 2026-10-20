@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.12
+# Version: 10.20.13
+# 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
 # 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
 # 10.20.11: Ensure startup replay alerts cannot authorize new entries; retain last trade message/time restoration from 10.20.10.
 # 10.20.10: Persist the last successful trade-alert message/time and replay it once after restart only when the live Quant direction still matches.
@@ -21,7 +22,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR MA10_DIRECTION_1M 10.20.12 | USA MA10_DIRECTION_1M 10.20.12
+# Current engine baselines: KOR/USA EMA520_CROSS_1M 10.20.13
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -136,9 +137,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.12"
-KOR_ENGINE_VERSION = "10.20.12"
-USA_ENGINE_VERSION = "10.20.12"
+VERSION = "10.20.13"
+KOR_ENGINE_VERSION = "10.20.13"
+USA_ENGINE_VERSION = "10.20.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -505,12 +506,12 @@ LIVE_CONFIG = {
     "USA_TREND_STRUCTURE_FAST_BULLISH_REBOUND_PCT": 1.00,
     # 10.16.09: 마지막으로 허용된 방향 전환의 완료봉 종가를 기준으로 반대 방향 0.30% 이동 시에만 전환 허용.
     # 10.20.12: Unified completed-bar MA10 direction engine.
-    "MA10_SLOPE_LOOKBACK": 3,
-    "MA10_SLOPE_MIN_PCT": 0.01,
-    "MA10_DIRECTION_CONFIRM_BARS": 2,
-    "MA10_FAST_REVERSAL_DISTANCE_PCT": 0.30,
-    "MA10_FAST_REVERSAL_SLOPE_PCT": 0.08,
-    # Legacy key retained for configuration compatibility; MA10 bypasses this filter.
+    "EMA520_SLOPE_LOOKBACK": 3,
+    "EMA520_SLOPE_MIN_PCT": 0.01,
+    "EMA520_CONFIRM_BARS": 2,
+    "EMA520_FAST_DISTANCE_PCT": 0.30,
+    "EMA520_FAST_SLOPE_PCT": 0.08,
+    # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
         "KOR": {"price": None, "bar_key": "", "direction": "NEUTRAL", "session_date": ""},
@@ -2943,7 +2944,7 @@ def reset_engine_session(mode: str, reason: str):
     }
     LIVE_CONFIG["_MAJOR_SWING_3M_STATE"]=swing_state
     LIVE_CONFIG["_PRICE_PATTERN_STATE"]=pattern_state
-    ma10_states = LIVE_CONFIG.get("_MA10_DIRECTION_STATE") or {}
+    ma10_states = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
     if not isinstance(ma10_states, dict):
         ma10_states = {}
     ma10_states[mode] = {
@@ -2953,7 +2954,7 @@ def reset_engine_session(mode: str, reason: str):
         "pending_count": 0,
         "last_bar_key": "",
         "last_signal_bar_key": "",
-        "last_trigger": "MA10_SESSION_RESET",
+        "last_trigger": "EMA520_SESSION_RESET",
     }
     LIVE_CONFIG["_MA10_DIRECTION_STATE"] = ma10_states
 
@@ -4854,6 +4855,10 @@ def save_engine_state(preserve_last_direction=True):
                     dict(LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {})
                     if mode == "USA" else {}
                 ),
+                "EMA520_CROSS_STATE": dict(
+                    ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
+                ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
                     "_ENGINE_SESSION",
@@ -6220,7 +6225,7 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode in ("KOR", "USA"):
-        engine = "MA10_DIRECTION_1M"
+        engine = "EMA520_CROSS_1M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -8527,1589 +8532,207 @@ def _update_major_swing_direction_from_completed_1m_structure(
     }
 
 
-def _calculate_major_swing_3m_signal(df: pd.DataFrame, mode: str) -> dict:
-    """
-    KOR 10.18.1 MAJOR SWING CORE.
 
-    국장은 기존 MAJOR_SWING_3M 방향/라인 전환 규칙을 유지한다.
-      - 같은 방향의 연속 피봇은 H/L 교대를 깨지 않고 더 극단적인 고점/저점으로 갱신한다.
-      - 최근 두 유효 고점 중 더 높은 레벨을 시장별 임계값 이상 돌파해야 BULLISH 전환한다.
-      - 이전 고점보다 충분히 낮은 LH가 확정되고, 그 고점에서 임계값 이상
-        하락한 완료봉이 나와야 BEARISH 전환한다.
-      - 같은 LH는 한 번만 하락 전환 근거로 사용해 반복 스위칭을 막는다.
 
-    신규진입 확인층(BOS/EMA/RSI2)은 기존 3분봉 기준을 유지하고,
-    실제 주문에는 기존 Entry Filter/시간/위험 게이트를 계속 적용한다.
-    """
-    mode=str(mode or CURRENT_MODE or "KOR").upper().strip()
-    if mode not in ("KOR","USA"):
-        mode="KOR"
-
-    # 10.13.15: 방향 판정에는 세션별 후보전환 지연을 적용하지 않는다.
-    # 완성된 1분봉 피벗과 0.10% 스윙 기준으로 공통 방향을 결정한다.
-    raw=drop_forming_bar(df.copy()) if df is not None else None
-    if raw is None or raw.empty:
-        return {
-            "MARKET_STATE":"MAJOR_SWING_3M",
-            "TREND_DIRECTION":"NEUTRAL",
-            "ENGINE":"MAJOR_SWING_3M",
-            "REASON":f"⚠️ {mode} 3분 Swing 데이터 부족",
-        }
-
-    # ----------------------------------------------------------
-    # 원천 1분봉 → 완성된 3분봉 OHLC
-    # ----------------------------------------------------------
-    work=raw.copy()
-
-    try:
-        if isinstance(work.index, pd.DatetimeIndex):
-            ts=pd.to_datetime(work.index,errors="coerce")
-        elif "datetime" in work.columns:
-            ts=pd.to_datetime(work["datetime"],errors="coerce")
-        elif "minute_key" in work.columns:
-            ts=pd.to_datetime(
-                work["minute_key"].astype(str),
-                format="%Y%m%d%H%M",
-                errors="coerce",
-            )
-        elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
-            ts=pd.to_datetime(
-                work["stck_bsop_date"].astype(str)
-                + work["stck_cntg_hour"].astype(str).str[:4],
-                format="%Y%m%d%H%M",
-                errors="coerce",
-            )
-        else:
-            ts=pd.Series(pd.NaT,index=work.index)
-
-        work=work.copy()
-        work["_ts"]=ts
-        work=work.dropna(subset=["_ts"]).sort_values("_ts")
-
-        o_col=next((x for x in ("stck_oprc","open") if x in work.columns),None)
-        h_col=next((x for x in ("stck_hgpr","high") if x in work.columns),None)
-        l_col=next((x for x in ("stck_lwpr","low") if x in work.columns),None)
-        c_col=next((x for x in ("stck_prpr","close") if x in work.columns),None)
-        if not all((o_col,h_col,l_col,c_col)):
-            raise ValueError("OHLC column missing")
-
-        for col in (o_col,h_col,l_col,c_col):
-            work[col]=pd.to_numeric(work[col],errors="coerce")
-
-        work=work.dropna(subset=[o_col,h_col,l_col,c_col])
-
-        # 10.09.13: USA 구조 분석은 데이터 행에 기록된 세션을 기준으로 필터링한다.
-        # DAY는 KST 주간거래이며 NY 시각으로는 전날 21:00~당일 04:00에 해당하므로
-        # 고정된 04:00~16:00 ET 시간 필터를 적용하면 DAY 데이터가 전부 빠질 수 있다.
-        # AFTER도 방향 분석은 허용하되 실제 자동주문은 별도 정규장 게이트가 차단한다.
-        if mode == "USA" and "session" in work.columns:
-            session_values = work["session"].fillna("").astype(str).str.upper().str.strip()
-            allowed_sessions = {"DAY", "PRE", "REG", "AFTER", "PREMARKET", "REGULAR"}
-            work = work[session_values.isin(allowed_sessions)]
-
-        if work.empty:
-            return {
-                "MARKET_STATE":"MAJOR_SWING_3M",
-                "TREND_DIRECTION":"NEUTRAL",
-                "ENGINE":"MAJOR_SWING_3M",
-                "REASON":(
-                    f"⏳ {mode} 세션 분석 데이터 대기 "
-                    "(DAY/PRE/REG/AFTER)"
-                ),
-            }
-
-        bars1 = work.set_index("_ts")[[o_col, h_col, l_col, c_col]].copy()
-        bars1.columns = ["open", "high", "low", "close"]
-        bars1 = bars1[~bars1.index.duplicated(keep="last")].sort_index()
-
-        grouped=work.set_index("_ts").resample("3min",label="left",closed="left")
-        bars3=pd.DataFrame({
-            "open":grouped[o_col].first(),
-            "high":grouped[h_col].max(),
-            "low":grouped[l_col].min(),
-            "close":grouped[c_col].last(),
-            "count":grouped[c_col].count(),
-        }).dropna()
-
-        # 3분봉이 완성된 경우만 사용한다.
-        bars3=bars3[bars3["count"]>=3].drop(columns=["count"])
-        if bars3.empty:
-            return {
-                "MARKET_STATE":"MAJOR_SWING_3M",
-                "TREND_DIRECTION":"NEUTRAL",
-                "ENGINE":"MAJOR_SWING_3M",
-                "REASON":f"⚠️ {mode} 완성 3분봉 부족",
-            }
-    except Exception as e:
-        return {
-            "MARKET_STATE":"MAJOR_SWING_3M",
-            "TREND_DIRECTION":"NEUTRAL",
-            "ENGINE":"MAJOR_SWING_3M",
-            "REASON":f"⚠️ {mode} 3분 집계 오류: {type(e).__name__}",
-        }
-
-    # ----------------------------------------------------------
-    # 세션별 1분봉 구조 이력
-    # ----------------------------------------------------------
-    states = LIVE_CONFIG.setdefault("_MAJOR_SWING_3M_STATE", {})
-    default_state = {
-        "direction": "NEUTRAL",
-        "last_bar_key": None,
-        "last_confirmed_key": None,
-        "bars": {},
-        "entry_bars": {},
-        "structure_high_label": None,
-        "structure_low_label": None,
-        "structure_pending_direction": "",
-        "structure_pending_break_level": None,
-        "structure_pending_extreme_price": None,
-        "structure_pending_confirm_i": -1,
-        "structure_pending_key": "",
-        "structure_break_key": None,
-        "swing_initialized": False,
-        "swing_direction": "NEUTRAL",
-        "swing_last_processed_key": None,
-        "swing_last_switch_key": None,
-        "swing_extreme_high": None,
-        "swing_extreme_low": None,
-        "swing_anchor_high": None,
-        "swing_anchor_low": None,
-        "swing_last_bearish_pivot_key": "",
-        "swing_usa_rising_support": False,
-        "swing_usa_falling_resistance": False,
-        "swing_usa_last_support_low": None,
-        "swing_usa_last_resistance_high": None,
-        "swing_usa_line_break_buffer_pct": 0.30,
-        "structure_algorithm": None,
-    }
-    state = states.setdefault(mode, dict(default_state))
-
-    # 이전 버전은 state["bars"]에 3분봉을 저장했다.
-    # 시간 단위가 섞이지 않도록 최초 1회만 구조 상태를 초기화한다.
-    _expected_structure_algorithm = (
-        "USA_LINE_BUFFER_V2" if mode == "USA" else "KOR_LINE_BUFFER_V2"
-    )
-    _existing_structure_algorithm = str(state.get("structure_algorithm") or "")
-    if state.get("structure_timeframe") != "1m":
-        state.clear()
-        state.update(dict(default_state))
-    elif _existing_structure_algorithm != _expected_structure_algorithm:
-        if mode == "KOR" and _existing_structure_algorithm in (
-            "KOR_LEGACY_FAST_SWING_V1",
-            "KOR_LINE_BUFFER_V2",
-            "KOR_GREEN_POINT_BREAK_V1",
-        ):
-            # 1분봉 이력은 보존하고 방향 추적기만 1회 재생해 과거 GREEN_POINT를 복원한다.
-            # 기존 FINAL 방향을 즉시 초기화하지 않고, 구조 엔진의 재생 결과로 동기화한다.
-            state["structure_algorithm"] = _expected_structure_algorithm
-            state["swing_initialized"] = False
-            state["swing_last_processed_key"] = None
-            state["swing_direction"] = "NEUTRAL"
-            state["swing_last_switch_key"] = None
-            state["swing_extreme_high"] = None
-            state["swing_extreme_low"] = None
-            state["swing_green_point_price"] = None
-            state["swing_pending_reversal_direction"] = ""
-            state["swing_pending_reversal_count"] = 0
-            state["swing_pending_reversal_key"] = ""
-            state["swing_pending_reversal_trigger"] = ""
-            state["swing_last_green_point_break_price"] = None
-            state["swing_last_green_point_break_close"] = None
-            state["swing_last_green_point_break_key"] = ""
-        else:
-            state.clear()
-            state.update(dict(default_state))
-    state["structure_timeframe"] = "1m"
-    state["structure_algorithm"] = _expected_structure_algorithm
-    for k, v in default_state.items():
-        state.setdefault(k, v)
-
-    latest_day = str(bars1.index[-1].date())
-    saved_day = str(state.get("session_date") or "")
-    if saved_day and saved_day != latest_day:
-        state.clear()
-        state.update(dict(default_state))
-        state["structure_timeframe"] = "1m"
-        state["structure_algorithm"] = _expected_structure_algorithm
-    state["session_date"] = latest_day
-
-    history = state.get("bars") or {}
-    for idx, row in bars1.iterrows():
-        key = idx.strftime("%Y-%m-%d %H:%M:%S")
-        history[key] = {
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-        }
-
-    # 기존 약 10시간 이력에 맞춰 최대 600개 1분봉을 보관한다.
-    if len(history) > 600:
-        for key in sorted(history)[:-600]:
-            history.pop(key, None)
-    state["bars"] = history
-
-    # 3분봉 진입필터 이력은 1분 구조 이력과 분리해 기존처럼 최대 200개를 보관한다.
-    entry_history = state.get("entry_bars") or {}
-    for idx, row in bars3.iterrows():
-        key = idx.strftime("%Y-%m-%d %H:%M:%S")
-        entry_history[key] = {
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-        }
-    if len(entry_history) > 200:
-        for key in sorted(entry_history)[:-200]:
-            entry_history.pop(key, None)
-    state["entry_bars"] = entry_history
-
-    entry_frame = pd.DataFrame.from_dict(entry_history, orient="index")
-    if not entry_frame.empty:
-        entry_frame.index = pd.to_datetime(entry_frame.index)
-        entry_frame = entry_frame.sort_index()
-
-    ordered_keys = sorted(history)
-    if len(ordered_keys) < 8:
-        direction = str(state.get("direction") or "NEUTRAL").upper()
-        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            direction = "NEUTRAL"
-        return {
-            "MARKET_STATE": "MAJOR_SWING_3M",
-            "TREND_DIRECTION": direction,
-            "ENGINE": "MAJOR_SWING_3M",
-            "REASON": f"⏳ {mode} 1분봉 구조 누적 중 ({len(ordered_keys)}/8)",
-        }
-
-    frame = pd.DataFrame.from_dict(history, orient="index")
-    frame.index = pd.to_datetime(frame.index)
-    frame = frame.sort_index()
-
-    left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LEFT_BARS", 2) or 2))
-    right = max(1, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS", 1) or 1))
-    amp_key = (
-        "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_USA"
-        if mode == "USA"
-        else "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT_KOR"
-    )
-    gap_key = (
-        "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_USA"
-        if mode == "USA"
-        else "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS_KOR"
-    )
-    min_amp_default = 0.40 if mode == "USA" else 0.30
-    min_amp = abs(float(LIVE_CONFIG.get(amp_key, min_amp_default) or min_amp_default))
-    gap = max(0, int(LIVE_CONFIG.get(gap_key, 8 if mode == "USA" else 7) or (8 if mode == "USA" else 7)))
-    candidates, chosen, confirmed = _find_major_swing_pivots(
-        frame, left, right, min_amp, gap
-    )
-    # 10.15.12: USA 방향용 피벗은 표시/진입필터용 메이저 피벗과 분리한다.
-    # 짧은 LH/HL 관계가 0.20%·3봉 필터 때문에 누락되지 않도록 0.15%·2봉을 사용한다.
-    # 방향 후보는 _update_major_swing_direction_from_completed_1m_structure 내부에서
-    # 미국 PREMARKET/DAY 완료 1분봉 2개 연속 확인을 통과해야 확정된다.
-    direction_confirmed = confirmed
-    if mode == "USA":
-        _direction_min_amp = max(
-            0.0,
-            float(
-                LIVE_CONFIG.get(
-                    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_AMPLITUDE_PCT_USA",
-                    0.15,
-                ) or 0.15
-            ),
-        )
-        _direction_gap = max(
-            2,
-            int(
-                LIVE_CONFIG.get(
-                    "MAJOR_SWING_STRUCTURE_1M_DIRECTION_MIN_GAP_BARS_USA",
-                    2,
-                ) or 2
-            ),
-        )
-        _, _, direction_confirmed = _find_major_swing_pivots(
-            frame, left, right, _direction_min_amp, _direction_gap
-        )
-    if confirmed:
-        confirm_i,pivot_i,ptype,pivot_price=confirmed[-1]
-        confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
-        pivot_is_new=state.get("last_confirmed_key")!=confirm_key
-    else:
-        # 방향 판정은 아래 완료 1분봉 극값 추적기가 담당한다.
-        # 피벗이 아직 없더라도 진입필터/로그가 사용할 기준 봉은 현재 완료봉으로 둔다.
-        confirm_i=max(0,len(frame)-1)
-        pivot_i=confirm_i
-        ptype="H" if float(frame["close"].iloc[-1])>=float(frame["open"].iloc[-1]) else "L"
-        pivot_price=float(frame["high"].iloc[-1] if ptype=="H" else frame["low"].iloc[-1])
-        confirm_key=f"{frame.index[pivot_i].strftime('%Y-%m-%d %H:%M:%S')}|{ptype}"
-        pivot_is_new=False
-
-    prior_direction=str(state.get("direction") or "NEUTRAL").upper()
-    if prior_direction not in ("BULLISH","BEARISH","NEUTRAL"):
-        prior_direction="NEUTRAL"
-
-    # ----------------------------------------------------------
-    # 10.04.04 시장구조 판정
-    # ----------------------------------------------------------
-    highs=[x for x in confirmed if x[2]=="H"]
-    lows=[x for x in confirmed if x[2]=="L"]
-
-    high_label=None
-    low_label=None
-    latest_high_price=float(highs[-1][3]) if highs else None
-    latest_low_price=float(lows[-1][3]) if lows else None
-    previous_high_price=float(highs[-2][3]) if len(highs)>=2 else None
-    previous_low_price=float(lows[-2][3]) if len(lows)>=2 else None
-
-    # 부가 피벗 라벨 계산: 같은 유형 피벗의 0.10% 이하 변화는 HH/LH/HL/LL 라벨 근거에서 제외한다.
-    # 실제 실시간 방향 전환은 아래 완료봉 극값 추적기의 동일 임계값을 사용한다.
-    _same_type_change_key = (
-        "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA"
-        if mode == "USA"
-        else "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT"
-    )
-    _same_type_change_default = 0.40 if mode == "USA" else 0.30
-    same_type_min_change_pct = max(
-        0.0,
-        float(
-            LIVE_CONFIG.get(
-                _same_type_change_key,
-                _same_type_change_default,
-            ) or _same_type_change_default
-        ),
-    )
-    same_type_change_notes = []
-    high_change_pct = None
-    low_change_pct = None
-
-    if len(highs)>=2:
-        high_change_pct = (
-            abs(latest_high_price / previous_high_price - 1.0) * 100.0
-            if previous_high_price and previous_high_price > 0
-            else 0.0
-        )
-        if high_change_pct <= same_type_min_change_pct:
-            high_label = None
-            same_type_change_notes.append(
-                f"고점 변화 {high_change_pct:.3f}% ≤ 기준 {same_type_min_change_pct:.2f}%"
-            )
-        else:
-            high_label="HH" if latest_high_price>previous_high_price else "LH"
-
-    if len(lows)>=2:
-        low_change_pct = (
-            abs(latest_low_price / previous_low_price - 1.0) * 100.0
-            if previous_low_price and previous_low_price > 0
-            else 0.0
-        )
-        if low_change_pct <= same_type_min_change_pct:
-            low_label = None
-            same_type_change_notes.append(
-                f"저점 변화 {low_change_pct:.3f}% ≤ 기준 {same_type_min_change_pct:.2f}%"
-            )
-        else:
-            low_label="HL" if latest_low_price>previous_low_price else "LL"
-
-    if pivot_is_new:
-        state["structure_high_label"]=high_label
-        state["structure_low_label"]=low_label
-
-    # 10.15.01: USA 반대 방향 전환 기준은 피벗 분류 임계값과 별도로 관리한다.
-    # KOR은 기존 기준을 유지하고, USA만 0.30%로 올려 작은 되돌림 전환을 줄인다.
-    reversal_threshold_pct = same_type_min_change_pct
-    if mode == "USA":
-        _reversal_threshold_default = 0.30
-        reversal_threshold_pct = max(
-            0.0,
-            float(
-                LIVE_CONFIG.get(
-                    "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT_USA",
-                    _reversal_threshold_default,
-                ) or _reversal_threshold_default
-            ),
-        )
-
-    # 10.14.10: KOR/USA 공통 HH/LH 스윙 구조로 방향을 판정한다.
-    # 시장별 차이는 피벗 임계값, 반대전환 임계값 및 USA 정규장 확인 게이트로 관리한다.
-    swing_result = _update_major_swing_direction_from_completed_1m_structure(
-        frame,
-        state,
-        same_type_min_change_pct,
-        confirmed_pivots=direction_confirmed,
-        reversal_threshold_pct=reversal_threshold_pct,
-        market_mode=mode,
-    )
-    direction = str(swing_result.get("direction") or "NEUTRAL").upper()
-    if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        direction = "NEUTRAL"
-
-    # 10.14.21: 과거 완료봉 재생에서 계산된 방향도 결과로는 유효하지만,
-    # 그 과거 전환을 현재 실시간 전환 이벤트로 기록하지 않도록 재생 메타를 분리한다.
-    structure_replayed = bool(swing_result.get("replayed", False))
-    structure_restored_direction = bool(
-        structure_replayed and direction in ("BULLISH", "BEARISH")
-    )
-    # 과거 재생에서 방향을 복원한 것은 신규 실시간 BREAK가 아니다.
-    structure_break_new = bool(swing_result.get("changed")) and not structure_replayed
-    structure_break = structure_break_new
-    structure_trigger = str(swing_result.get("trigger") or "STRUCTURE_WAIT_MIN_CHANGE")
-    candidate_active = False
-
-    # 기존 pending 상태는 이 즉시 스윙 알고리즘에서는 사용하지 않는다.
-    pending_direction = ""
-    pending_break_level = None
-    pending_extreme_price = None
-    pending_confirm_i = -1
-    pending_key = ""
-    state["structure_pending_direction"] = ""
-    state["structure_pending_break_level"] = None
-    state["structure_pending_extreme_price"] = None
-    state["structure_pending_confirm_i"] = -1
-    state["structure_pending_key"] = ""
-
-    if structure_break_new:
-        state["structure_break_key"] = swing_result.get("event_key")
-    state["structure_high_label"] = high_label if pivot_is_new else state.get("structure_high_label")
-    state["structure_low_label"] = low_label if pivot_is_new else state.get("structure_low_label")
-    state["direction"] = direction
-    if confirmed:
-        state["last_confirmed_key"] = confirm_key
-
-    structure_state = f"{high_label or '-'} + {low_label or '-'}"
-    structure_display = f"🔺 고점={high_label or '-'} | 🔻 저점={low_label or '-'}"
-
-    pivot_time = frame.index[pivot_i].strftime("%H:%M")
-    confirm_time = frame.index[confirm_i].strftime("%H:%M")
-    pivot_label = {"H": "고점", "L": "저점"}.get(ptype, ptype)
-
-    # 진입 확인 필터는 기존 3분봉 frame/pivot을 사용해 구조 타임프레임 변경과 분리한다.
-    if mode == "USA":
-        entry_left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS_USA", 3) or 3))
-        entry_right = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS_USA", 4) or 4))
-        entry_amp = abs(float(LIVE_CONFIG.get("", 0.60) or 0.60))
-        entry_gap = max(0, int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS_USA", 8) or 8))
-    else:
-        entry_left = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_LEFT_BARS", 4) or 4))
-        entry_right = max(2, int(LIVE_CONFIG.get("MAJOR_SWING_3M_RIGHT_BARS", 3) or 3))
-        entry_amp = abs(float(LIVE_CONFIG.get("", 0.50) or 0.50))
-        entry_gap = max(0, int(LIVE_CONFIG.get("MAJOR_SWING_3M_MIN_GAP_BARS", 10) or 10))
-
-    entry_candidates, entry_chosen, entry_confirmed = _find_major_swing_pivots(
-        entry_frame, entry_left, entry_right, entry_amp, entry_gap
-    )
-    if entry_confirmed:
-        _entry_confirm_i, entry_pivot_i, entry_ptype, _entry_pivot_price = entry_confirmed[-1]
-    else:
-        entry_pivot_i = max(0, len(entry_frame) - 1)
-        entry_ptype = ptype
-        entry_chosen = []
-
-    entry_filter=_major_swing_entry_filter(
-        entry_frame,
-        entry_chosen,
-        entry_pivot_i,
-        entry_ptype,
-        direction,
-        mode,
-    )
-
-    # 반대 구조 후보가 형성되는 동안 현재 추세의 신규진입을 잠시 보류.
-    if candidate_active and pending_direction==("BEARISH" if direction=="BULLISH" else "BULLISH" if direction=="BEARISH" else ""):
-        entry_filter["allowed"]=False
-        entry_filter["reason"]=(
-            f"{entry_filter.get('reason','')} | MARKET_STRUCTURE_PENDING_{pending_direction}"
-        ).strip()
-
-    pivot_time=frame.index[pivot_i].strftime("%H:%M")
-    confirm_time=frame.index[confirm_i].strftime("%H:%M")
-    pivot_label={"H":"고점","L":"저점"}.get(ptype,ptype)
-
-    if pivot_is_new or structure_break_new or candidate_active or structure_replayed:
-        if structure_replayed:
-            _saved_final_direction = str(
-                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                or LIVE_CONFIG.get("TREND_DIRECTION")
-                or "NEUTRAL"
-            ).upper().strip()
-            _history_switch_key = str(swing_result.get("history_event_key") or "").strip()
-            _history_switch_text = _history_switch_key if _history_switch_key else "기록 없음"
-            reason = (
-                f"🧭 [MARKET STRUCTURE 1M HISTORY RESTORE] "
-                f"저장방향={_saved_final_direction} → 재계산방향={direction} | "
-                f"재생구간={swing_result.get('replay_start_key') or '-'}"
-                f"~{swing_result.get('replay_end_key') or '-'} | "
-                f"과거 마지막 전환봉={_history_switch_text} | "
-                f"최신 계산봉={swing_result.get('processed_key') or '-'} | "
-                f"과거봉 재생 결과이며 실시간 신규 전환 아님 | "
-                f"Trigger={structure_trigger} | "
-                f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
-                f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
-            )
-        elif structure_break_new:
-            decision_time = str(swing_result.get("event_key") or swing_result.get("processed_key") or "")
-            reason = (
-                f"⚡ [MARKET STRUCTURE 1M LIVE SWITCH] {prior_direction} → {direction} | "
-                f"실시간 완료봉={decision_time} | "
-                f"활성고점={float(swing_result.get('extreme_high') or 0.0):.4f} "
-                f"활성저점={float(swing_result.get('extreme_low') or 0.0):.4f} | "
-                f"반대전환 기준>{reversal_threshold_pct:.2f}% | 피벗 변화 기준>{same_type_min_change_pct:.2f}% | "
-                f"Trigger={structure_trigger} | "
-                f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
-                f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
-            )
-        else:
-            reason = (
-                f"🔄 [MARKET STRUCTURE 1M] {structure_display} → {direction} | "
-                f"{pivot_label}={pivot_time} {pivot_price:.2f} | 확정={confirm_time} | "
-                f"Trigger={structure_trigger} | "
-                f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
-                f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
-            )
-        if pending_direction=="BULLISH" and pending_break_level is not None:
-            reason += f" | 상승확정={float(pending_break_level):.2f} 종가돌파 대기"
-        elif pending_direction=="BEARISH" and pending_break_level is not None:
-            reason += f" | 하락확정={float(pending_break_level):.2f} 종가이탈 대기"
-    else:
-        # 일반 장중 반복 루프: 새로운 Pivot/전환/재생이 없을 때도 진단 사유를 유지한다.
-        high_count = len(highs)
-        low_count = len(lows)
-        if direction == "NEUTRAL":
-            if high_count < 2 or low_count < 2:
-                neutral_reason = (
-                    f"STRUCTURE_DATA_INSUFFICIENT "
-                    f"(HighPivot={high_count}/2, LowPivot={low_count}/2)"
-                )
-            else:
-                neutral_reason = (
-                    f"STRUCTURE_UNCONFIRMED "
-                    f"(High={high_label or '-'}, Low={low_label or '-'})"
-                )
-        else:
-            neutral_reason = "DIRECTION_CONFIRMED"
-
-        reason = (
-            f"🧭 [MARKET STRUCTURE 1M] {structure_display} → {direction} 유지 | "
-            f"{neutral_reason} | "
-            f"최근 {pivot_label}={pivot_time} {pivot_price:.2f} | "
-            f"EntryFilter={entry_filter.get('score',0)}/{entry_filter.get('min_score',0)} "
-            f"{'ALLOW' if entry_filter.get('allowed') else 'WAIT'}"
-        )
-
-    # 10.15.12: 매번 방향 판정에 실제 사용한 USA 피벗 비교와 2봉 확인 진행도를 남긴다.
-    # 차트의 LH/HL이 누락됐는지, 피벗은 감지했지만 확인 대기 중인지 로그만으로 구분할 수 있다.
-    _direction_pivot_note = str(swing_result.get("direction_pivot_note") or "").strip()
-    if _direction_pivot_note:
-        reason += f" | [PIVOT COMPARE] {_direction_pivot_note}"
-    if mode == "USA":
-        _confirm_pending_direction = str(
-            swing_result.get("pending_reversal_direction") or ""
-        ).upper().strip()
-        _confirm_pending_count = int(swing_result.get("pending_reversal_count") or 0)
-        _confirm_pending_required = max(
-            1, int(swing_result.get("pending_reversal_required") or 1)
-        )
-        if _confirm_pending_direction in ("BULLISH", "BEARISH") and _confirm_pending_count > 0:
-            reason += (
-                f" | [USA PIVOT CONFIRM] {_confirm_pending_direction} "
-                f"{_confirm_pending_count}/{_confirm_pending_required} 완료봉"
-            )
-
-    if structure_break_new and structure_trigger == "STRUCTURE_BULLISH_REBOUND":
-        _switch_low = swing_result.get("switch_reference_low")
-        _switch_rebound = swing_result.get("switch_rebound_pct")
-        if _switch_low is not None and _switch_rebound is not None:
-            reason += (
-                f" | [LOW-REBOUND SWITCH] 기준저점={float(_switch_low):.4f}"
-                f" 종가반등=+{float(_switch_rebound):.3f}%"
-                f" 기준>={reversal_threshold_pct:.2f}%"
-            )
-
-    if pivot_is_new and same_type_change_notes:
-        reason += " | [SAME-TYPE MIN CHANGE] " + "; ".join(same_type_change_notes)
-
-    # 10.17.01: expose USA structure boundaries to the outer REGULAR flip gate.
-    # Both completed bars must actually close beyond these prices.
-    _usa_structure_completed_close = float(frame["close"].iloc[-1]) if not frame.empty else None
-    _usa_structure_latest_high = None
-    _usa_structure_bull_trigger = None
-    _usa_structure_support_line = None
-    _usa_structure_bear_trigger = None
-    _usa_structure_bull_buffer_pct = 0.05
-    _usa_structure_bear_buffer_pct = 0.30
-    if mode == "USA":
-        try:
-            _usa_structure_bull_buffer_pct = max(
-                0.0,
-                float(LIVE_CONFIG.get("USA_TREND_STRUCTURE_BULLISH_LINE_BUFFER_PCT", 0.05) or 0.05),
-            )
-        except (TypeError, ValueError):
-            _usa_structure_bull_buffer_pct = 0.05
-        try:
-            _usa_structure_bear_buffer_pct = max(
-                0.0,
-                float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LINE_BREAK_BUFFER_PCT", 0.30) or 0.30),
-            )
-        except (TypeError, ValueError):
-            _usa_structure_bear_buffer_pct = 0.30
-
-        _usa_direction_highs = sorted(
-            (p for p in (direction_confirmed or []) if str(p[2]).upper() == "H"),
-            key=lambda p: int(p[1]),
-        )
-        _usa_direction_lows = sorted(
-            (p for p in (direction_confirmed or []) if str(p[2]).upper() == "L"),
-            key=lambda p: int(p[1]),
-        )
-        if _usa_direction_highs:
-            _usa_structure_latest_high = float(_usa_direction_highs[-1][3])
-            _usa_structure_bull_trigger = _usa_structure_latest_high * (
-                1.0 + _usa_structure_bull_buffer_pct / 100.0
-            )
-
-        if _usa_direction_lows:
-            _usa_latest_low_pivot = _usa_direction_lows[-1]
-            _usa_structure_support_line = float(_usa_latest_low_pivot[3])
-            if len(_usa_direction_lows) >= 2:
-                _usa_previous_low_pivot = _usa_direction_lows[-2]
-                _usa_previous_low_price = float(_usa_previous_low_pivot[3])
-                _usa_latest_low_price = float(_usa_latest_low_pivot[3])
-                try:
-                    _usa_min_valley_change_pct = max(
-                        0.0,
-                        float(
-                            LIVE_CONFIG.get(
-                                "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA", 0.30
-                            ) or 0.30
-                        ),
-                    )
-                except (TypeError, ValueError):
-                    _usa_min_valley_change_pct = 0.30
-                _usa_valley_change_pct = (
-                    (_usa_latest_low_price / _usa_previous_low_price - 1.0) * 100.0
-                    if _usa_previous_low_price > 0 else 0.0
-                )
-                # LL일 때는 한 단계 이전 지지선을 기준으로 이탈을 확인한다.
-                if (
-                    _usa_previous_low_price > 0
-                    and _usa_valley_change_pct < -_usa_min_valley_change_pct
-                ):
-                    _usa_structure_support_line = _usa_previous_low_price
-            if _usa_structure_support_line is not None and _usa_structure_support_line > 0:
-                _usa_structure_bear_trigger = _usa_structure_support_line * (
-                    1.0 - _usa_structure_bear_buffer_pct / 100.0
-                )
-
-    LIVE_CONFIG.update({
-        "TREND_DIRECTION":direction,
-        "PRICE_PATTERN_DIRECTION":direction,
-        "PRICE_PATTERN_TRIGGER":structure_trigger,
-        "MAJOR_SWING_3M_TRIGGER":structure_trigger,
-        "MAJOR_SWING_3M_HISTORY_REPLAYED":bool(swing_result.get("replayed", False)),
-        "MAJOR_SWING_3M_DIRECTION_RESTORED":bool(structure_restored_direction),
-        "MAJOR_SWING_3M_HISTORY_REPLAY_FROM":swing_result.get("replay_start_key"),
-        "MAJOR_SWING_3M_HISTORY_REPLAY_TO":swing_result.get("replay_end_key"),
-        "MAJOR_SWING_3M_HISTORY_LAST_SWITCH_TIME":swing_result.get("history_event_key"),
-        "MAJOR_SWING_3M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_3M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_3M_PIVOT_PRICE":pivot_price,
-        "MAJOR_SWING_3M_PIVOT_TYPE":ptype,
-        "MAJOR_SWING_3M_STRUCTURE":structure_state,
-        "MAJOR_SWING_3M_STRUCTURE_HIGH":high_label,
-        "MAJOR_SWING_3M_STRUCTURE_LOW":low_label,
-        "MAJOR_SWING_3M_USA_RISING_SUPPORT":bool(state.get("swing_usa_rising_support", False)),
-        "MAJOR_SWING_3M_USA_FALLING_RESISTANCE":bool(state.get("swing_usa_falling_resistance", False)),
-        "MAJOR_SWING_3M_USA_LAST_SUPPORT_LOW":state.get("swing_usa_last_support_low"),
-        "MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH":state.get("swing_usa_last_resistance_high"),
-        "MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT":float(
-            state.get("swing_usa_line_break_buffer_pct", 0.30) or 0.30
-        ),
-        "USA_STRUCTURE_COMPLETED_CLOSE": _usa_structure_completed_close,
-        "USA_STRUCTURE_BULLISH_REFERENCE_HIGH": _usa_structure_latest_high,
-        "USA_STRUCTURE_BULLISH_TRIGGER_PRICE": _usa_structure_bull_trigger,
-        "USA_STRUCTURE_BEARISH_SUPPORT_LINE": _usa_structure_support_line,
-        "USA_STRUCTURE_BEARISH_TRIGGER_PRICE": _usa_structure_bear_trigger,
-        "USA_STRUCTURE_BULLISH_TRIGGER_OK": bool(
-            _usa_structure_completed_close is not None
-            and _usa_structure_bull_trigger is not None
-            and _usa_structure_completed_close > _usa_structure_bull_trigger
-        ),
-        "USA_STRUCTURE_BEARISH_TRIGGER_OK": bool(
-            _usa_structure_completed_close is not None
-            and _usa_structure_bear_trigger is not None
-            and _usa_structure_completed_close < _usa_structure_bear_trigger
-        ),
-        "MAJOR_SWING_3M_STRUCTURE_PENDING":pending_direction,
-        "MAJOR_SWING_3M_STRUCTURE_PENDING_BREAK_LEVEL":pending_break_level,
-        "MAJOR_SWING_3M_STRUCTURE_PENDING_EXTREME":pending_extreme_price,
-        "MAJOR_SWING_3M_STRUCTURE_BREAK":structure_break,
-        "MAJOR_SWING_3M_STRUCTURE_TRIGGER":structure_trigger,
-        "MAJOR_SWING_STRUCTURE_TIMEFRAME":"1M",
-        "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS":left,
-        "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
-            max(
-                0.0,
-                float(
-                    LIVE_CONFIG.get(
-                        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
-                        if mode == "USA"
-                        else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR",
-                        0.30 if mode == "USA" else 0.20,
-                    )
-                    or (0.30 if mode == "USA" else 0.20)
-                ),
-            )
-        ),
-        "MAJOR_SWING_DIRECTION_DECISION_TIME":(
-            swing_result.get("processed_key")
-            if swing_result.get("replayed")
-            else (swing_result.get("event_key") or swing_result.get("processed_key"))
-        ),
-        "MAJOR_SWING_ACTIVE_EXTREME_HIGH":swing_result.get("extreme_high"),
-        "MAJOR_SWING_ACTIVE_EXTREME_LOW":swing_result.get("extreme_low"),
-        "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
-        "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
-        "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_STRUCTURE_1M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_3M_LEFT_BARS":entry_left,
-        "MAJOR_SWING_3M_RIGHT_BARS":entry_right,
-        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":entry_amp,
-        "MAJOR_SWING_3M_MIN_GAP_BARS":entry_gap,
-        "MAJOR_SWING_3M_CANDIDATES":len(entry_candidates),
-        "MAJOR_SWING_3M_CONFIRMED":bool(pivot_is_new or structure_break_new),
-        # KOR 실제 방향 전환은 구조 BREAK가 새로 확정된 경우에만 유효하다.
-        # pivot 확정 자체는 방향 전환 근거가 아니므로 별도 flag를 둔다.
-        "MAJOR_SWING_3M_FLIP_CONFIRMED":bool(
-            mode == "KOR" and structure_break and structure_break_new
-            and structure_trigger in (
-                "STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK",
-                "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
-                "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
-                "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
-                "STRUCTURE_BULLISH_LAST_LH_BREAK",
-            )
-        ),
-        "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
-        "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
-        "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
-        "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_filter.get("min_score", 0) or 0),
-        "MAJOR_SWING_ENTRY_BOS_OK":bool(entry_filter.get("bos_ok", False)),
-        "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
-        "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
-        "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
-        "MAJOR_SWING_ENTRY_BOS_LEVEL":entry_filter.get("bos_level"),
-        "MAJOR_SWING_ENTRY_EMA20":entry_filter.get("ema20"),
-        "MAJOR_SWING_ENTRY_EMA50":entry_filter.get("ema50"),
-        "MAJOR_SWING_ENTRY_EMA20_SLOPE_PCT":entry_filter.get("ema20_slope_pct"),
-        "MAJOR_SWING_ENTRY_RSI2":entry_filter.get("rsi2"),
-        "MAJOR_SWING_ENTRY_RSI2_PREV":entry_filter.get("rsi2_prev"),
-        "RESOLVED_ENGINE":"MAJOR_SWING_3M",
-        "CURRENT_RESOLVED_MARKET_TYPE":"MAJOR_SWING_3M",
-    })
-
-    return {
-        "MARKET_STATE":"MAJOR_SWING_3M",
-        "TREND_DIRECTION":direction,
-        "ENGINE":"MAJOR_SWING_3M",
-        "MAJOR_SWING_3M_TRIGGER":structure_trigger,
-        "MAJOR_SWING_3M_HISTORY_REPLAYED":bool(swing_result.get("replayed", False)),
-        "MAJOR_SWING_3M_DIRECTION_RESTORED":bool(structure_restored_direction),
-        "MAJOR_SWING_3M_HISTORY_REPLAY_FROM":swing_result.get("replay_start_key"),
-        "MAJOR_SWING_3M_HISTORY_REPLAY_TO":swing_result.get("replay_end_key"),
-        "MAJOR_SWING_3M_HISTORY_LAST_SWITCH_TIME":swing_result.get("history_event_key"),
-        "MAJOR_SWING_3M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_3M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_3M_PIVOT_PRICE":pivot_price,
-        "MAJOR_SWING_3M_PIVOT_TYPE":ptype,
-        "MAJOR_SWING_3M_STRUCTURE":structure_state,
-        "MAJOR_SWING_3M_STRUCTURE_HIGH":high_label,
-        "MAJOR_SWING_3M_STRUCTURE_LOW":low_label,
-        "MAJOR_SWING_3M_USA_RISING_SUPPORT":bool(state.get("swing_usa_rising_support", False)),
-        "MAJOR_SWING_3M_USA_FALLING_RESISTANCE":bool(state.get("swing_usa_falling_resistance", False)),
-        "MAJOR_SWING_3M_USA_LAST_SUPPORT_LOW":state.get("swing_usa_last_support_low"),
-        "MAJOR_SWING_3M_USA_LAST_RESISTANCE_HIGH":state.get("swing_usa_last_resistance_high"),
-        "MAJOR_SWING_3M_LINE_BREAK_BUFFER_PCT":float(
-            state.get("swing_usa_line_break_buffer_pct", 0.30) or 0.30
-        ),
-        "USA_STRUCTURE_COMPLETED_CLOSE": _usa_structure_completed_close,
-        "USA_STRUCTURE_BULLISH_REFERENCE_HIGH": _usa_structure_latest_high,
-        "USA_STRUCTURE_BULLISH_TRIGGER_PRICE": _usa_structure_bull_trigger,
-        "USA_STRUCTURE_BEARISH_SUPPORT_LINE": _usa_structure_support_line,
-        "USA_STRUCTURE_BEARISH_TRIGGER_PRICE": _usa_structure_bear_trigger,
-        "USA_STRUCTURE_BULLISH_TRIGGER_OK": bool(
-            _usa_structure_completed_close is not None
-            and _usa_structure_bull_trigger is not None
-            and _usa_structure_completed_close > _usa_structure_bull_trigger
-        ),
-        "USA_STRUCTURE_BEARISH_TRIGGER_OK": bool(
-            _usa_structure_completed_close is not None
-            and _usa_structure_bear_trigger is not None
-            and _usa_structure_completed_close < _usa_structure_bear_trigger
-        ),
-        "MAJOR_SWING_3M_STRUCTURE_PENDING":pending_direction,
-        "MAJOR_SWING_3M_STRUCTURE_PENDING_BREAK_LEVEL":pending_break_level,
-        "MAJOR_SWING_3M_STRUCTURE_PENDING_EXTREME":pending_extreme_price,
-        "MAJOR_SWING_3M_STRUCTURE_BREAK":structure_break,
-        "MAJOR_SWING_3M_STRUCTURE_TRIGGER":structure_trigger,
-        "MAJOR_SWING_STRUCTURE_TIMEFRAME":"1M",
-        "MAJOR_SWING_STRUCTURE_1M_LEFT_BARS":left,
-        "MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS":right,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_AMPLITUDE_PCT":min_amp,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT":same_type_min_change_pct,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_REVERSAL_PCT":reversal_threshold_pct,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_GAP_BARS":gap,
-        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT":(
-            max(
-                0.0,
-                float(
-                    LIVE_CONFIG.get(
-                        "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_USA"
-                        if mode == "USA"
-                        else "MAJOR_SWING_STRUCTURE_1M_MIN_VALLEY_CHANGE_PCT_KOR",
-                        0.30 if mode == "USA" else 0.20,
-                    )
-                    or (0.30 if mode == "USA" else 0.20)
-                ),
-            )
-        ),
-        "MAJOR_SWING_STRUCTURE_1M_CANDIDATES":len(candidates),
-        "MAJOR_SWING_STRUCTURE_1M_CONFIRMED":bool(pivot_is_new or structure_break_new),
-        "MAJOR_SWING_STRUCTURE_1M_PIVOT_TIME":frame.index[pivot_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_STRUCTURE_1M_CONFIRM_TIME":frame.index[confirm_i].strftime("%Y-%m-%d %H:%M:%S"),
-        "MAJOR_SWING_3M_LEFT_BARS":entry_left,
-        "MAJOR_SWING_3M_RIGHT_BARS":entry_right,
-        "MAJOR_SWING_3M_MIN_AMPLITUDE_PCT":entry_amp,
-        "MAJOR_SWING_3M_MIN_GAP_BARS":entry_gap,
-        "MAJOR_SWING_3M_CANDIDATES":len(entry_candidates),
-        "MAJOR_SWING_3M_CONFIRMED":bool(pivot_is_new or structure_break_new),
-        # KOR SWITCH 허용 여부를 master_quant_engine 반환값으로도 명시한다.
-        # 메인 루프의 HARD GATE가 정상적인 구조 BREAK만 통과시키도록 한다.
-        "MAJOR_SWING_3M_FLIP_CONFIRMED":bool(
-            mode == "KOR" and structure_break and structure_break_new
-            and structure_trigger in (
-                "STRUCTURE_BULLISH_BREAK", "STRUCTURE_BEARISH_BREAK",
-                "STRUCTURE_BULLISH_HL_BREAK", "STRUCTURE_BEARISH_VALLEY_BREAK",
-                "STRUCTURE_BULLISH_BUY_LINE_BREAK", "STRUCTURE_BEARISH_SELL_LINE_BREAK",
-                "STRUCTURE_BULLISH_SUPPORT_RECLAIM",
-                "STRUCTURE_BULLISH_LAST_LH_BREAK",
-            )
-        ),
-        "MAJOR_SWING_ENTRY_FILTER_ENABLED":bool(LIVE_CONFIG.get("MAJOR_SWING_ENTRY_FILTER_ENABLED", True)),
-        "MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_filter.get("allowed", False)),
-        "MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_filter.get("score", 0) or 0),
-        "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_filter.get("min_score", 0) or 0),
-        "MAJOR_SWING_ENTRY_BOS_OK":bool(entry_filter.get("bos_ok", False)),
-        "MAJOR_SWING_ENTRY_EMA_OK":bool(entry_filter.get("ema_ok", False)),
-        "MAJOR_SWING_ENTRY_RSI2_OK":bool(entry_filter.get("rsi2_ok", False)),
-        "MAJOR_SWING_ENTRY_FILTER_REASON":str(entry_filter.get("reason", "")),
-        "ENGINE":"MAJOR_SWING_3M",
-        "REASON":reason,
-    }
-
-
-def _calculate_vertex_fixed_trend_1m_usa(df: pd.DataFrame) -> dict:
-    """USA trend state is selected by Vertex; price moves trigger a fresh Vertex query."""
-    engine_name = "USA_FIXED_TREND_1M"
-    algorithm_id = "USA_VERTEX_RECHECK_LOOP_V1"
-    state = LIVE_CONFIG.setdefault("_USA_FIXED_TREND_STATE", {})
-
-    try:
-        reversal_pct = max(
-            0.10,
-            min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)),
-        )
-    except (TypeError, ValueError):
-        reversal_pct = 1.20
-
-    session_date = str(_session_date("USA") or "").strip()
-    current_session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
-    ai_session_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
-    ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "").upper().strip()
-    if ai_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        ai_direction = "NEUTRAL"
-    try:
-        ai_confidence = float(LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0)
-    except (TypeError, ValueError):
-        ai_confidence = 0.0
-
-    def _safe_float(value):
-        try:
-            parsed_value = float(value)
-            return parsed_value if np.isfinite(parsed_value) else None
-        except (TypeError, ValueError):
-            return None
-
-    state_date = str(state.get("session_date") or "").strip()
-    state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
-    reference_price = _safe_float(state.get("reference_price"))
-    initial_direction = str(state.get("initial_direction") or "NEUTRAL").upper().strip()
-    valid_directions = ("NEUTRAL", "BULLISH", "BEARISH")
-    state_valid = (
-        state.get("algorithm") == algorithm_id
-        and state_date == session_date
-        and state_direction in valid_directions
-        and initial_direction in valid_directions
-        and reference_price is not None
-        and reference_price > 0
-    )
-    if not state_valid:
-        state.clear()
-        state_direction = "NEUTRAL"
-        reference_price = None
-        initial_direction = "NEUTRAL"
-
-    # Observation mode keeps the previous SOXL-based view. SOXS becomes the
-    # active reference only after a BEARISH trade alert is actually sent.
-    reference_ticker = (
-        str(state.get("reference_ticker") or "SOXL").upper().strip()
-        if state_valid else "SOXL"
-    )
-    if reference_ticker not in ("SOXL", "SOXS"):
-        reference_ticker = "SOXL"
-    if is_observation_mode():
-        reference_ticker = "SOXL"
-
-    if state_valid:
-        _stored_reference_ticker = str(
-            state.get("reference_ticker") or "SOXL"
-        ).upper().strip()
-        if _stored_reference_ticker not in ("SOXL", "SOXS"):
-            _stored_reference_ticker = "SOXL"
-        _reference_prices = state.get("reference_prices")
-        if not isinstance(_reference_prices, dict):
-            _reference_prices = {}
-        if reference_price is not None and reference_price > 0:
-            _reference_prices.setdefault(_stored_reference_ticker, reference_price)
-        _target_reference_price = _safe_float(_reference_prices.get(reference_ticker))
-        if (_target_reference_price is None or _target_reference_price <= 0) and reference_ticker == _stored_reference_ticker:
-            _target_reference_price = reference_price
-        if (_target_reference_price is None or _target_reference_price <= 0) and reference_ticker == "SOXL":
-            _target_reference_price = _safe_float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE"))
-        if _target_reference_price is not None and _target_reference_price > 0:
-            _reference_mode_changed = (
-                _stored_reference_ticker != reference_ticker
-                or reference_price is None
-                or abs(float(reference_price) - float(_target_reference_price)) > 1e-9
-            )
-            if _stored_reference_ticker != reference_ticker:
-                # A new reference ticker has its own pivot history and event keys.
-                state["structure_baseline_initialized"] = False
-                state["last_structure_query_key"] = ""
-                state["last_structure_query_type"] = ""
-                state["structure_query_event_keys"] = []
-            state["reference_ticker"] = reference_ticker
-            state["reference_prices"] = _reference_prices
-            state["reference_price"] = float(_target_reference_price)
-            reference_price = float(_target_reference_price)
-            if _reference_mode_changed:
-                state["reversal_line"] = (
-                    reference_price * (1.0 - reversal_pct / 100.0)
-                    if state_direction == "BULLISH"
-                    else reference_price * (1.0 + reversal_pct / 100.0)
-                    if state_direction == "BEARISH"
-                    else None
-                )
-                state["reversal_pct"] = reversal_pct
-                try:
-                    save_engine_state()
-                except Exception as _reference_save_error:
-                    log_to_file(
-                        f"⚠️ [USA REFERENCE MODE] state save failed: "
-                        f"{type(_reference_save_error).__name__}: {_reference_save_error}"
-                    )
-        else:
-            # Never compare a SOXS close to a SOXL anchor (or the reverse).
-            reference_ticker = _stored_reference_ticker
-
-    structure_trigger = ""
-    structure_event_key = ""
-    structure_move_pct = None
-
-    def _result(direction="NEUTRAL", trigger="WAIT_VERTEX", bar_key="", close_price=None):
-        result_direction = str(direction or "NEUTRAL").upper().strip()
-        color = (
-            "GREEN" if result_direction == "BULLISH"
-            else "RED" if result_direction == "BEARISH"
-            else "WAIT"
-        )
-        ref = _safe_float(state.get("reference_price"))
-        close = _safe_float(close_price)
-        if result_direction == "BULLISH" and ref is not None:
-            line = ref * (1.0 - reversal_pct / 100.0)
-        elif result_direction == "BEARISH" and ref is not None:
-            line = ref * (1.0 + reversal_pct / 100.0)
-        else:
-            line = None
-        direction_label = str(state.get("vertex_direction") or ai_direction or "NEUTRAL")
-        if close is not None:
-            reason = (
-                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
-                f"| direction={result_direction} | ticker={reference_ticker} | close={close:.4f}"
-            )
-        else:
-            reason = (
-                f"🧭 [USA_FIXED_TREND_1M] Vertex={direction_label} "
-                f"| direction={result_direction} | ticker={reference_ticker}"
-            )
-        reason += f" | reference({reference_ticker})={ref:.4f}" if ref is not None else f" | reference({reference_ticker})=NA"
-        if close is not None and ref is not None and ref > 0:
-            deviation_pct = (close / ref - 1.0) * 100.0
-            deviation_label = "상승" if deviation_pct > 0 else "하락" if deviation_pct < 0 else "보합"
-            reason += f" | 기준가대비={deviation_pct:+.3f}%({deviation_label})"
-        reason += f" | deviation_trigger=±{reversal_pct:.2f}% | next Vertex query on threshold"
-        return {
-            "MARKET_STATE": engine_name,
-            "TREND_DIRECTION": result_direction,
-            "ENGINE": engine_name,
-            "RESOLVED_ENGINE": engine_name,
-            "SIGNAL_ENGINE": engine_name,
-            "REASON": reason,
-            "POWER_COLOR_REGIME_COLOR": color,
-            "POWER_COLOR_REGIME_DIRECTION": result_direction,
-            "POWER_COLOR_REGIME_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
-            "POWER_COLOR_REGIME_CHANGED": False,
-            "POWER_COLOR_REGIME_BAR_KEY": str(bar_key or state.get("last_bar_key") or ""),
-            "POWER_COLOR_REGIME_CLOSE": close,
-            "POWER_COLOR_REGIME_EXTREME": close,
-            "POWER_COLOR_REGIME_REVERSAL_LINE": line,
-            "POWER_COLOR_REGIME_GREEN_POINT_PRICE": ref,
-            "POWER_COLOR_REGIME_REFERENCE": ref,
-            "POWER_COLOR_REGIME_REVERSAL_PCT": reversal_pct,
-            "POWER_COLOR_REGIME_CONFIRM_BARS": 1,
-            "POWER_COLOR_REGIME_REPLAYED": False,
-            "USA_FIXED_TREND_REFERENCE_PRICE": ref,
-            "USA_FIXED_TREND_REVERSAL_DONE": bool(state.get("reversal_count", 0)),
-            "USA_FIXED_TREND_INITIAL_DIRECTION": str(state.get("initial_direction") or ""),
-            "USA_FIXED_TREND_VERTEX_DIRECTION": direction_label,
-            "USA_FIXED_TREND_REVERSAL_COUNT": int(state.get("reversal_count", 0) or 0),
-            "USA_FIXED_TREND_STRUCTURE_TRIGGER": structure_trigger,
-            "USA_FIXED_TREND_STRUCTURE_EVENT_KEY": structure_event_key,
-            "USA_FIXED_TREND_STRUCTURE_MOVE_PCT": structure_move_pct,
-            "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
-            "MAJOR_SWING_3M_TRIGGER": str(trigger or "VERTEX_STATE_CONTINUE"),
-            "MAJOR_SWING_ENTRY_FILTER_ENABLED": False,
-            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": True,
-            "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
-            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 0,
-            "MAJOR_SWING_ENTRY_FILTER_REASON": "USA_FIXED_TREND_NO_ENTRY_FILTER",
-            "USA_DEEP_REVERSAL": False,
-            "USA_DEEP_REVERSAL_SCORE": 0,
-        }
-
-    if not session_date:
-        return _result("NEUTRAL", "WAIT_SESSION_DATE")
-    if not state_valid:
-        if (
-            ai_session_date != session_date
-            or ai_direction not in valid_directions
-            or current_session not in ("PREMARKET", "REGULAR")
-        ):
-            wait_trigger = (
-                "WAIT_VERTEX_SESSION" if ai_session_date != session_date
-                else "WAIT_MARKET_SESSION" if current_session not in ("PREMARKET", "REGULAR")
-                else "WAIT_VERTEX_DIRECTION"
-            )
-            return _result("NEUTRAL", wait_trigger)
-
-    reference_df = df
-    if reference_ticker == "SOXS":
-        try:
-            reference_df = fetch_market_dataframe(USA_INV, mode="USA")
-        except Exception as _soxs_data_error:
-            log_to_file(
-                f"⚠️ [USA FIXED TREND] SOXS 기준 데이터 조회 실패: "
-                f"{type(_soxs_data_error).__name__}: {_soxs_data_error}"
-            )
-            reference_df = pd.DataFrame()
-        if reference_df is None or len(reference_df) < 2:
-            return _result(
-                state_direction if state_valid else "NEUTRAL",
-                "WAIT_REFERENCE_TICKER_DATA",
-            )
-
-    if reference_df is None or len(reference_df) < 2:
-        return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
-
-    try:
-        # Current last row may be forming. Do not use it to set or move reference.
-        work = reference_df.iloc[:-1].copy()
-        if work.empty:
-            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_DATA")
-        if "minute_key" in work.columns:
-            raw_ts = work["minute_key"].astype(str).str.strip()
-            parsed = pd.to_datetime(raw_ts, format="%Y%m%d%H%M", errors="coerce")
-            parsed = parsed.where(parsed.notna(), pd.to_datetime(raw_ts, errors="coerce"))
-        elif "datetime" in work.columns:
-            parsed = pd.to_datetime(work["datetime"], errors="coerce")
-        elif "stck_bsop_date" in work.columns and "stck_cntg_hour" in work.columns:
-            date_part = work["stck_bsop_date"].astype(str).str.replace(r"\D", "", regex=True).str[-8:]
-            time_part = work["stck_cntg_hour"].astype(str).str.replace(r"\D", "", regex=True).str.zfill(6).str[:4]
-            parsed = pd.to_datetime(date_part + time_part, format="%Y%m%d%H%M", errors="coerce")
-        elif isinstance(work.index, pd.DatetimeIndex):
-            parsed = pd.Series(pd.to_datetime(work.index, errors="coerce"), index=work.index)
-        else:
-            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_TIMESTAMP")
-
-        close_col = next((col for col in ("stck_prpr", "close") if col in work.columns), None)
-        if close_col is None:
-            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_CLOSE_COLUMN")
-        high_col = next((col for col in ("stck_hgpr", "high", "High") if col in work.columns), None)
-        low_col = next((col for col in ("stck_lwpr", "low", "Low") if col in work.columns), None)
-        bars = pd.DataFrame(index=work.index)
-        bars["close"] = pd.to_numeric(work[close_col], errors="coerce").to_numpy()
-        bars["high"] = (
-            pd.to_numeric(work[high_col], errors="coerce").to_numpy()
-            if high_col else bars["close"].to_numpy()
-        )
-        bars["low"] = (
-            pd.to_numeric(work[low_col], errors="coerce").to_numpy()
-            if low_col else bars["close"].to_numpy()
-        )
-        bars["_ts"] = np.asarray(parsed)
-        bars = bars.dropna(subset=["_ts", "close"])
-        bars = bars[bars["close"] > 0]
-        bars["high"] = bars["high"].fillna(bars["close"])
-        bars["low"] = bars["low"].fillna(bars["close"])
-        if bars.empty:
-            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_VALID_BARS")
-        bars = bars.set_index("_ts").sort_index()
-        bars = bars[~bars.index.duplicated(keep="last")]
-        bars = bars[bars.index.strftime("%Y-%m-%d") == session_date].copy()
-        bars = bars[bars.index.strftime("%H%M") < "1600"].copy()
-        if bars.empty:
-            return _result(state_direction if state_valid else "NEUTRAL", "WAIT_SESSION_BARS")
-        bars["_key"] = bars.index.strftime("%Y%m%d%H%M")
-        latest_key = str(bars["_key"].iloc[-1])
-        latest_close = float(bars["close"].iloc[-1])
-        latest_ts = bars.index[-1]
-
-        # Requery Vertex only when the active ETF's existing directional structure weakens:
-        # LH formation, a confirmed HL support break, or a failed HH breakout.
-        # Plain HH/LL formation alone does not trigger a Vertex call.
-        _structure_candidates = []
-        _structure_event_keys = state.get("structure_query_event_keys")
-        if not isinstance(_structure_event_keys, list):
-            _structure_event_keys = []
-        else:
-            _structure_event_keys = [str(_key) for _key in _structure_event_keys if str(_key)]
-        _previous_structure_key = str(state.get("last_structure_query_key") or "").strip()
-        if _previous_structure_key and _previous_structure_key not in _structure_event_keys:
-            # Compatibility for state files written before the event-history list existed.
-            _structure_event_keys.append(_previous_structure_key)
-        _structure_event_keys = _structure_event_keys[-100:]
-        state["structure_query_event_keys"] = _structure_event_keys
-
-        try:
-            _pivot_left = max(
-                1, min(5, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_LEFT_BARS", 2) or 2))
-            )
-            _pivot_right = max(
-                1, min(4, int(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_RIGHT_BARS", 1) or 1))
-            )
-            _min_structure_move_pct = max(
-                0.05,
-                min(
-                    2.0,
-                    float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA", 0.20) or 0.20),
-                ),
-            )
-            _break_buffer_pct = max(
-                0.0,
-                min(
-                    0.50,
-                    float(LIVE_CONFIG.get("USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT", 0.05) or 0.05),
-                ),
-            )
-            _swing_highs = []
-            _swing_lows = []
-            for _i in range(_pivot_left, len(bars) - _pivot_right):
-                _hi = float(bars["high"].iloc[_i])
-                _lo = float(bars["low"].iloc[_i])
-                _left_hi = bars["high"].iloc[_i - _pivot_left:_i]
-                _right_hi = bars["high"].iloc[_i + 1:_i + _pivot_right + 1]
-                _left_lo = bars["low"].iloc[_i - _pivot_left:_i]
-                _right_lo = bars["low"].iloc[_i + 1:_i + _pivot_right + 1]
-                if (
-                    len(_left_hi) == _pivot_left
-                    and len(_right_hi) == _pivot_right
-                    and _hi >= float(_left_hi.max())
-                    and _hi > float(_right_hi.max())
-                ):
-                    _swing_highs.append((_i, str(bars["_key"].iloc[_i]), _hi))
-                if (
-                    len(_left_lo) == _pivot_left
-                    and len(_right_lo) == _pivot_right
-                    and _lo <= float(_left_lo.min())
-                    and _lo < float(_right_lo.min())
-                ):
-                    _swing_lows.append((_i, str(bars["_key"].iloc[_i]), _lo))
-
-            # Trigger A: LH (lower high) is a confirmed warning that upside momentum is weakening.
-            if len(_swing_highs) >= 2:
-                _prior_high = _swing_highs[-2]
-                _recent_high = _swing_highs[-1]
-                _high_move_pct = (
-                    (_recent_high[2] / _prior_high[2] - 1.0) * 100.0
-                    if _prior_high[2] > 0 else 0.0
-                )
-                if _high_move_pct <= -_min_structure_move_pct:
-                    _structure_candidates.append((
-                        2,
-                        f"LH:{_recent_high[1]}",
-                        "LH",
-                        _high_move_pct,
-                    ))
-
-            # Trigger B: a confirmed higher-low support is broken by a completed close.
-            # Look for the newest HL even if a later LL pivot has since been confirmed.
-            _latest_hl = None
-            for _j in range(len(_swing_lows) - 1, 0, -1):
-                _prior_low = _swing_lows[_j - 1]
-                _recent_low = _swing_lows[_j]
-                _low_move_pct = (
-                    (_recent_low[2] / _prior_low[2] - 1.0) * 100.0
-                    if _prior_low[2] > 0 else 0.0
-                )
-                if _low_move_pct >= _min_structure_move_pct:
-                    _latest_hl = (_recent_low, _low_move_pct)
-                    break
-            if _latest_hl is not None:
-                _hl_pivot, _hl_move_pct = _latest_hl
-                _hl_break_line = _hl_pivot[2] * (1.0 - _break_buffer_pct / 100.0)
-                if latest_close <= _hl_break_line:
-                    _hl_break_pct = (latest_close / _hl_pivot[2] - 1.0) * 100.0
-                    _structure_candidates.append((
-                        0,
-                        f"HL_BREAK:{_hl_pivot[1]}",
-                        "HL_BREAK",
-                        _hl_break_pct,
-                    ))
-
-            # Trigger C: a genuine HH breakout has failed when a completed close falls back
-            # below the previous swing-high line by the configured buffer. HH by itself is ignored.
-            if len(_swing_highs) >= 2:
-                _prior_high = _swing_highs[-2]
-                _recent_high = _swing_highs[-1]
-                _hh_move_pct = (
-                    (_recent_high[2] / _prior_high[2] - 1.0) * 100.0
-                    if _prior_high[2] > 0 else 0.0
-                )
-                _failed_hh_line = _prior_high[2] * (1.0 - _break_buffer_pct / 100.0)
-                if (
-                    _hh_move_pct >= _min_structure_move_pct
-                    and latest_close <= _failed_hh_line
-                ):
-                    _structure_candidates.append((
-                        1,
-                        f"HH_FAIL:{_prior_high[1]}:{_recent_high[1]}",
-                        "HH_FAIL",
-                        _hh_move_pct,
-                    ))
-
-        except Exception as _structure_calc_error:
-            log_to_file(
-                f"⚠️ [USA STRUCTURE REQUERY] LH/HL-break/HH-failure calculation failed: "
-                f"{type(_structure_calc_error).__name__}: {_structure_calc_error}"
-            )
-
-        if _structure_candidates:
-            # Priority: HL support break > failed HH breakout > LH formation.
-            _, _candidate_event_key, _candidate_type, _candidate_move_pct = min(
-                _structure_candidates, key=lambda _candidate: _candidate[0]
-            )
-            structure_event_key = _candidate_event_key
-            if not bool(state.get("structure_baseline_initialized", False)):
-                # Seed the current historical structure without querying Vertex at startup.
-                state["structure_baseline_initialized"] = True
-                state["last_structure_query_key"] = _candidate_event_key
-                state["last_structure_query_type"] = _candidate_type
-                if _candidate_event_key not in _structure_event_keys:
-                    _structure_event_keys.append(_candidate_event_key)
-                    state["structure_query_event_keys"] = _structure_event_keys[-100:]
-            elif _candidate_event_key not in _structure_event_keys:
-                structure_trigger = _candidate_type
-                structure_move_pct = _candidate_move_pct
-        elif not bool(state.get("structure_baseline_initialized", False)):
-            state["structure_baseline_initialized"] = True
-            state["last_structure_query_key"] = ""
-            state["last_structure_query_type"] = ""
-
-        if not state_valid:
-            ref_price = _safe_float(LIVE_CONFIG.get("VERTEX_AI_SOXL_CURRENT_PRICE"))
-            if ref_price is None or ref_price <= 0:
-                ref_price = latest_close
-            direction = ai_direction
-            line = (
-                ref_price * (1.0 - reversal_pct / 100.0) if direction == "BULLISH"
-                else ref_price * (1.0 + reversal_pct / 100.0) if direction == "BEARISH"
-                else None
-            )
-            state.update({
-                "initialized": True,
-                "algorithm": algorithm_id,
-                "session_date": session_date,
-                "direction": direction,
-                "initial_direction": direction,
-                "vertex_direction": direction,
-                "vertex_confidence": ai_confidence,
-                "reference_ticker": "SOXL",
-                "reference_price": ref_price,
-                "reference_prices": {"SOXL": ref_price, "SOXS": 0.0},
-                "reversal_line": line,
-                "reversal_pct": reversal_pct,
-                "reversal_count": 0,
-                "query_count": 1,
-                "last_bar_key": latest_key,
-                "last_bar_ts": latest_ts.strftime("%Y-%m-%d %H:%M:%S"),
-                "last_close": latest_close,
-                "last_vertex_ts": float(LIVE_CONFIG.get("VERTEX_AI_LAST_TS", time.time()) or time.time()),
-                "last_trigger": "VERTEX_INITIAL_DIRECTION" if direction != "NEUTRAL" else "VERTEX_INITIAL_NEUTRAL",
-            })
-            log_to_file(
-                f"🧭 [USA_FIXED_TREND INIT] session={session_date} Vertex={direction} "
-                f"reference={ref_price:.4f} trigger=±{reversal_pct:.2f}% bar={latest_key}"
-            )
-            try:
-                save_engine_state()
-            except Exception as save_error:
-                log_to_file(f"⚠️ [USA_FIXED_TREND STATE SAVE] {type(save_error).__name__}: {save_error}")
-        else:
-            if latest_key > str(state.get("last_bar_key") or ""):
-                state["last_bar_key"] = latest_key
-                state["last_bar_ts"] = latest_ts.strftime("%Y-%m-%d %H:%M:%S")
-                state["last_close"] = latest_close
-
-        return _result(
-            str(state.get("direction") or "NEUTRAL"),
-            str(state.get("last_trigger") or "VERTEX_STATE_CONTINUE"),
-            latest_key,
-            latest_close,
-        )
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [USA_FIXED_TREND_1M] calculation failed: {type(e).__name__}: {e}"
-        )
-        return _result(state_direction if state_valid else "NEUTRAL", "FIXED_TREND_CALC_ERROR")
-
-
-
-def _calculate_ma10_direction_1m(df: pd.DataFrame, mode: str) -> dict:
-    """Unified KOR/USA direction using completed 1-minute bars and simple moving average(10)."""
+def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
+    """Unified KOR/USA EMA5/EMA20 crossover direction using completed one-minute bars."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
     session_date = str(_session_date(mode) or "").strip()
-    state_map = LIVE_CONFIG.setdefault("_MA10_DIRECTION_STATE", {})
-    if not isinstance(state_map, dict):
-        state_map = {}
-        LIVE_CONFIG["_MA10_DIRECTION_STATE"] = state_map
+    states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
+    if not isinstance(states, dict):
+        states = {}
+        LIVE_CONFIG["_EMA520_CROSS_STATE"] = states
 
     def _dir(value):
         value = str(value or "").upper().strip()
         return value if value in ("BULLISH", "BEARISH") else "NEUTRAL"
 
-    def _disk_direction():
+    def _restore_state():
         try:
-            sessions = _load_engine_state_document().get("sessions") or {}
-            saved = sessions.get(mode) if isinstance(sessions, dict) else None
+            saved = (_load_engine_state_document().get("sessions") or {}).get(mode) or {}
             if not isinstance(saved, dict) or str(saved.get("session_date") or "").strip() != session_date:
-                return "NEUTRAL"
-            for key in ("FINAL_SIGNAL_DIRECTION", "LAST_DIRECTIONAL_SIGNAL", "TREND_DIRECTION", "LAST_CONFIRMED_SIGNAL"):
-                candidate = _dir(saved.get(key))
-                if candidate in ("BULLISH", "BEARISH"):
-                    return candidate
+                return {}
+            saved_cross = saved.get("EMA520_CROSS_STATE")
+            if isinstance(saved_cross, dict) and str(saved_cross.get("session_date") or "") == session_date:
+                return dict(saved_cross)
+            restored = _dir(saved.get("FINAL_SIGNAL_DIRECTION") or saved.get("LAST_DIRECTIONAL_SIGNAL") or saved.get("TREND_DIRECTION"))
+            return {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_LEGACY_RESTORE"}
         except Exception as e:
-            log_to_file(f"⚠️ [MA10 STATE] {mode} load failed: {type(e).__name__}: {e}")
-        return "NEUTRAL"
+            log_to_file(f"⚠️ [EMA520 STATE] {mode} restore failed: {type(e).__name__}: {e}")
+            return {}
 
-    state = state_map.get(mode)
+    state = states.get(mode)
     if not isinstance(state, dict) or str(state.get("session_date") or "") != session_date:
-        restored = _disk_direction()
-        if restored == "NEUTRAL" and str(LIVE_CONFIG.get("_ENGINE_SESSION") or "") == f"{mode}:{session_date}":
-            restored = _dir(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION"))
-        state = {
-            "session_date": session_date, "direction": restored,
-            "pending_direction": "", "pending_count": 0, "last_bar_key": "",
-            "last_signal_bar_key": "",
-            "last_trigger": "MA10_SESSION_RESTORE" if restored != "NEUTRAL" else "MA10_WAIT_HISTORY",
-        }
-        state_map[mode] = state
-
+        state = _restore_state()
+        if not state:
+            restored = "NEUTRAL"
+            if str(LIVE_CONFIG.get("_ENGINE_SESSION") or "") == f"{mode}:{session_date}":
+                restored = _dir(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION"))
+            state = {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_INITIALIZE"}
+        states[mode] = state
     previous_direction = _dir(state.get("direction"))
+
     try:
         frame = drop_forming_bar(df.copy()) if df is not None else None
         if frame is None or frame.empty:
             raise ValueError("no completed bars")
-        close_col = next((x for x in ("stck_prpr", "close") if x in frame.columns), None)
+        close_col = next((x for x in ("stck_prpr","close") if x in frame.columns),None)
         if close_col is None:
             raise ValueError("close column missing")
-        raw_close = pd.to_numeric(frame[close_col], errors="coerce")
-        valid = raw_close.notna()
+        closes_raw = pd.to_numeric(frame[close_col],errors="coerce")
+        valid = closes_raw.notna()
         frame = frame.loc[valid].copy()
-        closes = pd.to_numeric(raw_close.loc[valid], errors="coerce").reset_index(drop=True)
-        slope_lookback = max(1, int(LIVE_CONFIG.get("MA10_SLOPE_LOOKBACK", 3) or 3))
-        if len(closes) < 10 + slope_lookback + 1:
-            raise ValueError(f"need {10 + slope_lookback + 1} completed bars, got {len(closes)}")
-        ma10_series = closes.rolling(window=10, min_periods=10).mean()
-        close_now, ma10_now = float(closes.iloc[-1]), float(ma10_series.iloc[-1])
-        ma10_prior = float(ma10_series.iloc[-1 - slope_lookback])
-        slope_pct = ((ma10_now / ma10_prior) - 1.0) * 100.0 if ma10_prior else 0.0
-        distance_pct = ((close_now / ma10_now) - 1.0) * 100.0 if ma10_now else 0.0
-        min_slope_pct = max(0.0, float(LIVE_CONFIG.get("MA10_SLOPE_MIN_PCT", 0.01) or 0.01))
-        fast_distance_pct = max(0.05, float(LIVE_CONFIG.get("MA10_FAST_REVERSAL_DISTANCE_PCT", 0.30) or 0.30))
-        fast_slope_pct = max(min_slope_pct, float(LIVE_CONFIG.get("MA10_FAST_REVERSAL_SLOPE_PCT", 0.08) or 0.08))
-        confirm_bars = max(2, int(LIVE_CONFIG.get("MA10_DIRECTION_CONFIRM_BARS", 2) or 2))
+        closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
+        slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
+        if len(closes) < 20+slope_n+2:
+            raise ValueError(f"need {20+slope_n+2} completed bars, got {len(closes)}")
 
-        row = frame.iloc[-1]
+        ema5 = closes.ewm(span=5,adjust=False).mean()
+        ema20 = closes.ewm(span=20,adjust=False).mean()
+        e5,e5_prev = float(ema5.iloc[-1]),float(ema5.iloc[-2])
+        e20,e20_prev = float(ema20.iloc[-1]),float(ema20.iloc[-2])
+        close_now = float(closes.iloc[-1])
+        slope_base = float(ema20.iloc[-1-slope_n])
+        slope_pct = ((e20/slope_base)-1.0)*100.0 if slope_base else 0.0
+        gap_pct = ((e5/e20)-1.0)*100.0 if e20 else 0.0
+        close_gap_pct = ((close_now/e20)-1.0)*100.0 if e20 else 0.0
+        min_slope = max(0.0,float(LIVE_CONFIG.get("EMA520_SLOPE_MIN_PCT",0.01) or 0.01))
+        fast_distance = max(0.05,float(LIVE_CONFIG.get("EMA520_FAST_DISTANCE_PCT",0.30) or 0.30))
+        fast_slope = max(min_slope,float(LIVE_CONFIG.get("EMA520_FAST_SLOPE_PCT",0.08) or 0.08))
+        confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
+
+        row=frame.iloc[-1]
         if "minute_key" in frame.columns:
-            bar_key = str(row.get("minute_key") or "").strip()
+            bar_key=str(row.get("minute_key") or "").strip()
         elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
-            bar_key = str(row.get("stck_bsop_date") or "") + str(row.get("stck_cntg_hour") or "")[:4]
+            bar_key=str(row.get("stck_bsop_date") or "")+str(row.get("stck_cntg_hour") or "")[:4]
         elif "datetime" in frame.columns:
-            bar_key = str(row.get("datetime") or "").strip()
-        elif isinstance(frame.index, pd.DatetimeIndex):
-            bar_key = pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
+            bar_key=str(row.get("datetime") or "").strip()
+        elif isinstance(frame.index,pd.DatetimeIndex):
+            bar_key=pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
         else:
-            bar_key = str(frame.index[-1])
+            bar_key=str(frame.index[-1])
 
-        candidate = ""
-        if close_now > ma10_now and slope_pct >= min_slope_pct:
-            candidate = "BULLISH"
-        elif close_now < ma10_now and slope_pct <= -min_slope_pct:
-            candidate = "BEARISH"
-        fast_candidate = (
-            candidate == "BULLISH" and distance_pct >= fast_distance_pct and slope_pct >= fast_slope_pct
-        ) or (
-            candidate == "BEARISH" and distance_pct <= -fast_distance_pct and slope_pct <= -fast_slope_pct
-        )
+        golden = e5_prev <= e20_prev and e5 > e20
+        dead = e5_prev >= e20_prev and e5 < e20
+        cross = "BULLISH" if golden else "BEARISH" if dead else ""
+        aligned = ""
+        if e5 > e20 and close_now > e20 and slope_pct >= min_slope:
+            aligned = "BULLISH"
+        elif e5 < e20 and close_now < e20 and slope_pct <= -min_slope:
+            aligned = "BEARISH"
+        fast = bool(cross=="BULLISH" and aligned=="BULLISH" and close_gap_pct>=fast_distance and slope_pct>=fast_slope) or bool(cross=="BEARISH" and aligned=="BEARISH" and close_gap_pct<=-fast_distance and slope_pct<=-fast_slope)
 
-        is_new_bar = bar_key != str(state.get("last_bar_key") or "")
-        changed = False
-        trigger = str(state.get("last_trigger") or "MA10_CONTINUE")
-        if is_new_bar:
-            state["last_bar_key"] = bar_key
-            if not candidate:
-                state["pending_direction"], state["pending_count"] = "", 0
-                trigger = "MA10_PRICE_SLOPE_DISAGREE"
-            elif candidate == previous_direction:
-                state["pending_direction"], state["pending_count"] = "", 0
-                trigger = "MA10_CONTINUE"
-            elif fast_candidate:
-                state["direction"] = candidate
-                state["pending_direction"], state["pending_count"] = "", 0
-                state["last_signal_bar_key"] = bar_key
-                trigger, changed = f"MA10_FAST_{candidate}", True
+        new_bar=bar_key!=str(state.get("last_bar_key") or "")
+        changed=False
+        trigger=str(state.get("last_trigger") or "EMA520_HOLD")
+        pending=_dir(state.get("pending_direction"))
+        count=max(0,int(state.get("pending_count",0) or 0))
+        if new_bar:
+            state["last_bar_key"]=bar_key
+            if cross:
+                if aligned!=cross:
+                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    trigger=f"EMA520_REJECTED_FILTER_{cross}"
+                elif cross==previous_direction:
+                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    trigger=f"EMA520_SAME_DIRECTION_{cross}"
+                elif fast:
+                    state["direction"]=cross
+                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    state["last_signal_bar_key"]=bar_key
+                    trigger,changed=f"EMA520_FAST_{cross}",True
+                else:
+                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
+                    trigger=f"EMA520_PENDING_{cross}_1/{confirm_n}"
+            elif pending in ("BULLISH","BEARISH"):
+                if aligned==pending and bar_key!=str(state.get("pending_bar_key") or ""):
+                    count+=1
+                    state["pending_count"],state["pending_bar_key"]=count,bar_key
+                    if count>=confirm_n:
+                        state["direction"]=pending
+                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                        state["last_signal_bar_key"]=bar_key
+                        trigger,changed=f"EMA520_CONFIRMED_{pending}",True
+                    else:
+                        trigger=f"EMA520_CONFIRM_{pending}_{count}/{confirm_n}"
+                else:
+                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    trigger="EMA520_PENDING_CANCELLED"
+            elif previous_direction=="NEUTRAL" and aligned in ("BULLISH","BEARISH"):
+                state["direction"]=aligned
+                state["last_signal_bar_key"]=bar_key
+                trigger,changed=f"EMA520_INITIAL_{aligned}",True
             else:
-                pending = _dir(state.get("pending_direction"))
-                count = max(0, int(state.get("pending_count", 0) or 0))
-                count = count + 1 if pending == candidate else 1
-                state["pending_direction"], state["pending_count"] = candidate, count
-                trigger = f"MA10_CONFIRM_{candidate}_{count}/{confirm_bars}"
-                if count >= confirm_bars:
-                    state["direction"] = candidate
-                    state["pending_direction"], state["pending_count"] = "", 0
-                    state["last_signal_bar_key"] = bar_key
-                    trigger, changed = f"MA10_CONFIRMED_{candidate}", True
-            state["last_trigger"] = trigger
+                trigger="EMA520_WAIT_CROSS"
+            state["last_trigger"]=trigger
 
-        direction = _dir(state.get("direction"))
-        pending_direction = _dir(state.get("pending_direction"))
-        pending_count = max(0, int(state.get("pending_count", 0) or 0))
+        direction=_dir(state.get("direction"))
+        pending=_dir(state.get("pending_direction"))
+        count=max(0,int(state.get("pending_count",0) or 0))
+        entry_allowed,entry_score,entry_min=True,0,0
+        entry_reason="USA_ENTRY_FILTER_DISABLED_EMA520"
+        price_ema20_ok=ema20_50_ok=rsi_ok=False
+        ema50_value=rsi_value=rsi_prev=None
+        if direction in ("BULLISH","BEARISH"):
+            price_ema20_ok=close_now>=e20 if direction=="BULLISH" else close_now<=e20
+            ema50=closes.ewm(span=50,adjust=False).mean()
+            if len(closes)>=52:
+                ema50_value=float(ema50.iloc[-1])
+                ema20_50_ok=e20>=ema50_value if direction=="BULLISH" else e20<=ema50_value
+            rsi_values=_rsi_wilder(closes,2)
+            if len(rsi_values)>=3 and pd.notna(rsi_values.iloc[-1]) and pd.notna(rsi_values.iloc[-2]):
+                rsi_value,rsi_prev=float(rsi_values.iloc[-1]),float(rsi_values.iloc[-2])
+                rsi_ok=(rsi_value>=50 and rsi_value>=rsi_prev) if direction=="BULLISH" else (rsi_value<=50 and rsi_value<=rsi_prev)
+            if mode=="KOR":
+                entry_score=int(price_ema20_ok)+int(ema20_50_ok)+int(rsi_ok)
+                entry_min=2
+                entry_allowed=entry_score>=entry_min
+                entry_reason=f"Close/EMA20/EMA50/RSI2={entry_score}/3; PRICE={price_ema20_ok} EMA20-50={ema20_50_ok} RSI2={rsi_ok}"
 
-        # KOR entry safety: retain a 2-of-3 guard independent of Swing pivots.
-        # USA preserves the prior no-entry-filter behavior.
-        entry_allowed, entry_score, entry_min_score = True, 0, 0
-        entry_reason = "USA_ENTRY_FILTER_DISABLED_MA10_CORE"
-        ma10_side_ok = ema_ok = rsi_ok = False
-        ema20_now = ema50_now = rsi_now = rsi_prev = None
-        if direction in ("BULLISH", "BEARISH"):
-            ma10_side_ok = close_now >= ma10_now if direction == "BULLISH" else close_now <= ma10_now
-            ema20 = closes.ewm(span=20, adjust=False).mean()
-            ema50 = closes.ewm(span=50, adjust=False).mean()
-            if len(closes) >= 52:
-                ema20_now, ema50_now = float(ema20.iloc[-1]), float(ema50.iloc[-1])
-                ema_ok = ema20_now >= ema50_now if direction == "BULLISH" else ema20_now <= ema50_now
-            rsi_values = _rsi_wilder(closes, 2)
-            if len(rsi_values) >= 3 and pd.notna(rsi_values.iloc[-1]) and pd.notna(rsi_values.iloc[-2]):
-                rsi_now, rsi_prev = float(rsi_values.iloc[-1]), float(rsi_values.iloc[-2])
-                rsi_ok = (rsi_now >= 50.0 and rsi_now >= rsi_prev) if direction == "BULLISH" else (rsi_now <= 50.0 and rsi_now <= rsi_prev)
-            if mode == "KOR":
-                entry_score = int(bool(ma10_side_ok)) + int(bool(ema_ok)) + int(bool(rsi_ok))
-                entry_min_score = 2
-                entry_allowed = entry_score >= entry_min_score
-                entry_reason = f"MA10/EMA20-50/RSI2 score={entry_score}/3 | MA10={'Y' if ma10_side_ok else 'N'} EMA={'Y' if ema_ok else 'N'} RSI2={'Y' if rsi_ok else 'N'}"
-
-        if is_new_bar:
-            log_to_file(
-                f"📈 [MA10_DIRECTION] {mode} bar={bar_key} close={close_now:.4f} MA10={ma10_now:.4f} "
-                f"distance={distance_pct:+.3f}% slope({slope_lookback})={slope_pct:+.3f}% "
-                f"candidate={candidate or 'HOLD'} pending={pending_direction}:{pending_count}/{confirm_bars} "
-                f"direction={direction} trigger={trigger}"
-            )
-        LIVE_CONFIG["RESOLVED_ENGINE"] = "MA10_DIRECTION_1M"
-        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "MA10_DIRECTION_1M"
+        if new_bar:
+            log_to_file(f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} EMA5={e5:.4f} EMA20={e20:.4f} gap={gap_pct:+.3f}% close/EMA20={close_gap_pct:+.3f}% EMA20_slope({slope_n})={slope_pct:+.3f}% cross={cross or '-'} aligned={aligned or '-'} pending={pending}:{count}/{confirm_n} direction={direction} trigger={trigger}")
+        LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
+        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
         return {
-            "MARKET_STATE": "MA10_DIRECTION_1M", "TREND_DIRECTION": direction,
-            "FINAL_SIGNAL_DIRECTION": direction, "SIGNAL": direction,
-            "SCORE": 1 if direction == "BULLISH" else -1 if direction == "BEARISH" else 0,
-            "SIGNAL_ENGINE": "MA10_DIRECTION_1M", "RESOLVED_ENGINE": "MA10_DIRECTION_1M",
-            "CURRENT_RESOLVED_MARKET_TYPE": "MA10_DIRECTION_1M", "ENGINE": "MA10_DIRECTION_1M",
-            "MA10_ENGINE_ACTIVE": True, "MA10_SESSION_DATE": session_date, "MA10_BAR_KEY": bar_key,
-            "MA10_CLOSE": close_now, "MA10_VALUE": ma10_now, "MA10_DISTANCE_PCT": distance_pct,
-            "MA10_SLOPE_PCT": slope_pct, "MA10_SLOPE_LOOKBACK": slope_lookback,
-            "MA10_CANDIDATE_DIRECTION": candidate or "NONE", "MA10_PENDING_DIRECTION": pending_direction,
-            "MA10_PENDING_COUNT": pending_count, "MA10_CONFIRM_BARS": confirm_bars,
-            "MA10_FAST_REVERSAL": bool(fast_candidate), "MA10_DIRECTION_CHANGED": bool(changed),
-            "MA10_PREVIOUS_DIRECTION": previous_direction,
-            "MAJOR_SWING_3M_TRIGGER": trigger, "MAJOR_SWING_3M_FLIP_CONFIRMED": bool(changed),
-            "MAJOR_SWING_3M_FLIP_BLOCKED": False, "MAJOR_SWING_3M_HISTORY_REPLAYED": False,
-            "MAJOR_SWING_ENTRY_FILTER_ENABLED": mode == "KOR",
-            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": bool(entry_allowed),
-            "MAJOR_SWING_ENTRY_FILTER_SCORE": int(entry_score),
-            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": int(entry_min_score),
-            "MAJOR_SWING_ENTRY_FILTER_REASON": str(entry_reason),
-            "MAJOR_SWING_ENTRY_BOS_OK": bool(ma10_side_ok), "MAJOR_SWING_ENTRY_EMA_OK": bool(ema_ok),
-            "MAJOR_SWING_ENTRY_RSI2_OK": bool(rsi_ok), "MAJOR_SWING_ENTRY_EMA20": ema20_now,
-            "MAJOR_SWING_ENTRY_EMA50": ema50_now, "MAJOR_SWING_ENTRY_RSI2": rsi_now,
-            "MAJOR_SWING_ENTRY_RSI2_PREV": rsi_prev,
-            "REASON": (
-                f"MA10_DIRECTION_1M | direction={direction} | close={close_now:.4f} MA10={ma10_now:.4f} "
-                f"| distance={distance_pct:+.3f}% slope({slope_lookback})={slope_pct:+.3f}% "
-                f"| candidate={candidate or 'NONE'} pending={pending_direction}:{pending_count}/{confirm_bars} "
-                f"| trigger={trigger} | entry_filter={entry_score}/{entry_min_score} {'ALLOW' if entry_allowed else 'WAIT'}"
-            ),
+            "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":direction,"FINAL_SIGNAL_DIRECTION":direction,"SIGNAL":direction,
+            "SCORE":1 if direction=="BULLISH" else -1 if direction=="BEARISH" else 0,
+            "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
+            "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
+            "EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_CLOSE":close_now,
+            "EMA5_VALUE":e5,"EMA20_VALUE":e20,"EMA20_SLOPE_PCT":slope_pct,"EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
+            "EMA520_GOLDEN_CROSS":bool(golden),"EMA520_DEAD_CROSS":bool(dead),"EMA520_CROSS_DIRECTION":cross or "NONE","EMA520_ALIGNED_DIRECTION":aligned or "NONE",
+            "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,"EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
+            "EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
+            "MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
+            "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
+            "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
+            "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
+            "REASON":f"EMA520_CROSS_1M | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA20={e20:.4f} | slope={slope_pct:+.3f}% gap={gap_pct:+.3f}% cross={cross or 'NONE'} | pending={pending}:{count}/{confirm_n} trigger={trigger} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}",
         }
     except Exception as e:
-        state["direction"] = previous_direction
-        error_reason = f"MA10 data unavailable: {type(e).__name__}: {e}"
-        log_event_keepalive(f"MA10_DATA_{mode}", f"⚠️ [MA10_DIRECTION] {mode} {error_reason}", interval_sec=60)
+        error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
+        log_event_keepalive(f"EMA520_DATA_{mode}",f"⚠️ [EMA520_CROSS] {mode} {error_reason}",interval_sec=60)
         return {
-            "MARKET_STATE": "MA10_DIRECTION_1M", "TREND_DIRECTION": previous_direction,
-            "FINAL_SIGNAL_DIRECTION": previous_direction, "SIGNAL": previous_direction,
-            "SCORE": 1 if previous_direction == "BULLISH" else -1 if previous_direction == "BEARISH" else 0,
-            "SIGNAL_ENGINE": "MA10_DIRECTION_1M", "RESOLVED_ENGINE": "MA10_DIRECTION_1M",
-            "CURRENT_RESOLVED_MARKET_TYPE": "MA10_DIRECTION_1M", "ENGINE": "MA10_DIRECTION_1M",
-            "MA10_ENGINE_ACTIVE": True, "MA10_SESSION_DATE": session_date,
-            "MA10_DIRECTION_CHANGED": False, "MA10_PREVIOUS_DIRECTION": previous_direction,
-            "MAJOR_SWING_3M_TRIGGER": "MA10_DATA_WAIT", "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
-            "MAJOR_SWING_ENTRY_FILTER_ENABLED": mode == "KOR",
-            "MAJOR_SWING_ENTRY_FILTER_ALLOWED": False if mode == "KOR" else True,
-            "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
-            "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 2 if mode == "KOR" else 0,
-            "MAJOR_SWING_ENTRY_FILTER_REASON": error_reason, "REASON": error_reason,
+            "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":previous_direction,"FINAL_SIGNAL_DIRECTION":previous_direction,"SIGNAL":previous_direction,
+            "SCORE":1 if previous_direction=="BULLISH" else -1 if previous_direction=="BEARISH" else 0,
+            "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
+            "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,"EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,
+            "EMA520_DIRECTION_CHANGED":False,"EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
+            "MAJOR_SWING_3M_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_FLIP_CONFIRMED":False,"MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR",
+            "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False if mode=="KOR" else True,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
+            "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"REASON":error_reason,
         }
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """Unified KOR/USA direction engine: completed one-minute bars and SMA(10)."""
+    """Unified KOR/USA direction engine using EMA5/EMA20 crossover."""
     mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR") or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
-    return _calculate_ma10_direction_1m(df, mode)
+    return _calculate_ema520_cross_1m(df, mode)
 
 
 # ==============================================================================
@@ -22203,14 +20826,19 @@ def data_thread():
 
             # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
-            if mode == "USA":
+            if bool(quant_result.get("EMA_CROSS_ENGINE_ACTIVE", False)):
+                _green_track_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
+                _green_track_close = quant_result.get("EMA520_CLOSE")
+                _green_track_point = quant_result.get("EMA20_VALUE")
+                _green_track_trigger = str(quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
+                _green_track_direction = str(new_signal or "NEUTRAL")
+            elif mode == "USA":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
                 _green_track_close = quant_result.get("POWER_COLOR_REGIME_CLOSE")
                 _green_track_point = quant_result.get("POWER_COLOR_REGIME_GREEN_POINT_PRICE")
                 _green_track_trigger = str(quant_result.get("POWER_COLOR_REGIME_TRIGGER") or "")
                 _green_track_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or new_signal or "NEUTRAL")
             else:
-                # KOR uses the restored Major Swing engine; log the completed bar and swing trigger.
                 _kor_trace_frame = drop_forming_bar(df_lev.copy()) if df_lev is not None else None
                 _kor_trace_row = _kor_trace_frame.iloc[-1] if _kor_trace_frame is not None and not _kor_trace_frame.empty else None
                 _green_track_bar_key = ""
@@ -22219,10 +20847,7 @@ def data_thread():
                     if "minute_key" in _kor_trace_frame.columns:
                         _green_track_bar_key = str(_kor_trace_row.get("minute_key") or "")
                     elif "stck_bsop_date" in _kor_trace_frame.columns and "stck_cntg_hour" in _kor_trace_frame.columns:
-                        _green_track_bar_key = (
-                            str(_kor_trace_row.get("stck_bsop_date") or "")
-                            + str(_kor_trace_row.get("stck_cntg_hour") or "")[:4]
-                        )
+                        _green_track_bar_key = str(_kor_trace_row.get("stck_bsop_date") or "") + str(_kor_trace_row.get("stck_cntg_hour") or "")[:4]
                     elif "datetime" in _kor_trace_frame.columns:
                         _green_track_bar_key = str(_kor_trace_row.get("datetime") or "")
                     if "stck_prpr" in _kor_trace_frame.columns:
