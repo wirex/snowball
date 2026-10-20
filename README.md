@@ -15,14 +15,13 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.20.18
+### Quant Core — Version 10.20.19
 
-The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation + EMA60 trend context**, using completed 1-minute bars for both markets.
+The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
 - **EMA5/EMA10 cross:** records an early BULLISH/BEARISH candidate for up to 10 completed bars. This candidate alone never creates a trading event.
 - **EMA5/EMA20 cross:** remains the primary direction trigger; the close relative to EMA20 and EMA20 slope must also agree.
-- **Confirmation:** normally 2 completed bars. If the EMA5/EMA10 candidate is missing/mismatched, or the confirmed signal conflicts with EMA60 context, 1 extra completed bar is required. The existing recent-reversal guard remains in place.
-- **EMA60 context:** after sufficient completed-bar history, close versus EMA60 and the 3-bar EMA60 slope classify the background trend. EMA60 is not an absolute direction gate; it strengthens confirmation for countertrend signals.
+- **Confirmation:** normally 2 completed bars. If the EMA5/EMA10 candidate is missing or mismatched, 1 extra completed bar is required. The existing recent-reversal guard remains in place.
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
@@ -35,8 +34,8 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
   - RSI2 direction
 
 **USA**
-- The EMA510/EMA520/EMA60 direction engine currently reports the USA Quant entry filter as disabled (0/0 ALLOW); that label does not determine the market direction.
-- The EMA5/EMA10 candidate is only an early warning. Final direction still comes from EMA5/EMA20 confirmation, with EMA60 context strengthening countertrend confirmation.
+- The EMA510/EMA520 direction engine currently reports the USA Quant entry filter as disabled (0/0 ALLOW); that label does not determine the market direction.
+- The EMA5/EMA10 candidate is only an early warning. Final direction still comes from EMA5/EMA20 confirmation.
 - The separate USA regular-session Vertex entry gate may still apply when its configured time/session conditions are met.
 - Quant direction changes and final order authorization remain separate; order/session/risk gates still apply.
 
@@ -138,11 +137,12 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.20.18**
+**10.20.19**
 
 ### Recent Version History
 
-- **10.20.18** — Added EMA5/EMA10 early candidates (10 completed-bar validity window), retained EMA5/EMA20 as the final direction trigger, added EMA60 trend context, and required one extra confirmation bar when a candidate is absent/mismatched or EMA60 context opposes the candidate direction.
+- **10.20.19** — Removed EMA60 context and its countertrend confirmation rule; retained EMA5/EMA10 early candidates with EMA5/EMA20 final direction confirmation.
+- **10.20.18** — Added EMA5/EMA10 early candidates (10 completed-bar validity window), retained EMA5/EMA20 as the final direction trigger, and added EMA60 trend context.
 - **10.20.17** — Prevented NEUTRAL from becoming directional from EMA alignment alone; startup recovery now requires a real EMA5/EMA20 crossover found in completed-bar history.
 - **10.20.16** — Added guarded reconciliation for an EMA5/EMA20 crossover missed during restart/data gaps.
 
