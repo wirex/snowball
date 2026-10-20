@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.01
+# Version: 10.21.02
+# 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
 # 10.20.20: Add cached NQ completed-5m risk monitor; block only USA SOXL new entries on risk-off or stale futures data.
@@ -145,9 +146,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.01"
-KOR_ENGINE_VERSION = "10.21.01"
-USA_ENGINE_VERSION = "10.21.01"
+VERSION = "10.21.02"
+KOR_ENGINE_VERSION = "10.21.02"
+USA_ENGINE_VERSION = "10.21.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1829,6 +1830,34 @@ def send_telegram_message(msg):
     _manual_ai_output = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)) and (
         "/ai" in _msg_lower or "[vertex ai]" in _msg_lower or "수동 /ai" in _msg_lower
     )
+
+    # 10.21.02: Telegram은 매매·실제 실행 결과·수동 요청/명령 응답만 유지한다.
+    # 배경 모니터·세션·가격 추적·AI 내부 게이트는 파일 로그에만 남긴다.
+    _telegram_trade_or_execution = any(
+        marker in str(msg)
+        for marker in (
+            "[매매]", "[매매 타이밍]", "[체결]", "[주문 완료]", "[매수 완료]",
+            "[매도 완료]", "[청산 완료]", "[손절 체결]", "[실제 체결]",
+        )
+    )
+    _telegram_background_only_markers = (
+        "[SESSION]", "[BOOT]", "[SYSTEM]", "[MODE]", "[TRADING STATUS]",
+        "[USA DATA]", "[KOR DATA]", "[NQ SOXL RISK]", "[FUTURES WARNING]",
+        "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[VERTEX QUOTA]",
+        "[USA VERTEX ENTRY GATE]", "[USA VERTEX 최종확인]", "[GEMINI 장전]",
+        "[KOR 장중 방향 괴리", "[KOR 포지션 위험 경고]", "[KOR DIVERGENCE]",
+        "[MARKET CLOSE]", "[SERVER START]", "[STARTUP STATUS]",
+    )
+    _background_only = any(
+        marker.lower() in _msg_lower for marker in _telegram_background_only_markers
+    )
+    if _background_only and not _telegram_trade_or_execution and not _manual_ai_output:
+        log_to_file(
+            f"⏭️ [TELEGRAM TRADE-ONLY] 비매매 백그라운드 메시지 억제 "
+            f"| prefix={str(msg).splitlines()[0][:100]}"
+        )
+        return False
+
     if (
         is_market_opening_warmup_active(_opening_warmup_mode)
         and "[매매]" not in str(msg)
@@ -15858,6 +15887,82 @@ def _get_vertex_ai_config():
     }
 
 
+def _is_vertex_quota_error(error):
+    """Return True only for model API quota/rate-limit errors that should try paid API key."""
+    error_text = str(error or "")
+    return (
+        "429" in error_text
+        or "RESOURCE_EXHAUSTED" in error_text.upper()
+        or "quota" in error_text.lower()
+    )
+
+
+def _create_vertex_or_paid_client(cfg, credentials=None):
+    """Use the paid Gemini API key during an active Vertex quota cooldown."""
+    if _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+        log_to_file(
+            "🔁 [GEMINI FALLBACK] Vertex quota cooldown active → "
+            "GEMINI_API_KEY_PAYED 유료 API 키로 분석 시도"
+        )
+        return genai.Client(api_key=GEMINI_API_KEY_PAYED), "GEMINI_API_KEY_PAYED"
+
+    client_kwargs = {
+        "enterprise": True,
+        "project": cfg["project_id"],
+        "location": cfg["location"],
+    }
+    if credentials is not None:
+        client_kwargs["credentials"] = credentials
+    return (
+        genai.Client(
+            **client_kwargs,
+            http_options=genai_types.HttpOptions(api_version="v1"),
+        ),
+        "VERTEX_AI",
+    )
+
+
+def _generate_content_with_paid_key_fallback(client, provider, ticker, model, contents, config):
+    """Retry a Vertex quota failure once with GEMINI_API_KEY_PAYED."""
+    try:
+        response = client.models.generate_content(
+            model=model,
+            contents=contents,
+            config=config,
+        )
+        return response, client, provider
+    except Exception as vertex_error:
+        if (
+            str(provider or "") != "VERTEX_AI"
+            or not GEMINI_API_KEY_PAYED
+            or not _is_vertex_quota_error(vertex_error)
+        ):
+            raise
+
+        _vertex_quota_mark_blocked("Vertex 429 RESOURCE_EXHAUSTED; trying GEMINI_API_KEY_PAYED")
+        log_to_file(
+            f"🔁 [GEMINI FALLBACK] {ticker} Vertex quota failure → "
+            "유료 키 재시도 | model=" + str(model)
+        )
+        paid_client = genai.Client(api_key=GEMINI_API_KEY_PAYED)
+        try:
+            response = paid_client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as paid_error:
+            log_to_file(
+                f"❌ [GEMINI FALLBACK] {ticker} 유료 키 재시도 실패: "
+                f"{type(paid_error).__name__}: {paid_error}"
+            )
+            raise
+        log_to_file(
+            f"✅ [GEMINI FALLBACK] {ticker} GEMINI_API_KEY_PAYED 성공 | model={model}"
+        )
+        return response, paid_client, "GEMINI_API_KEY_PAYED"
+
+
 def fetch_yahoo_daily_history(symbol="SOXL", range_="6mo"):
     """Vertex AI 입력용 Yahoo 일봉 OHLCV."""
     try:
@@ -16499,11 +16604,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     ticker = str(ticker or "SOXL").upper().strip()
     cfg = _get_vertex_ai_config()
 
-    if _vertex_quota_is_blocked():
+    if _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
         remaining = _vertex_quota_remaining_sec()
         send_telegram_message(
             f"🧠 [AI 종합 결과] {market} 시장\n"
-            "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
+            "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
             f"• 재호출 보호: 약 {remaining}초\n"
             "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
             + (
@@ -16513,6 +16618,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
         )
         return False
+    elif _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+        log_to_file(
+            f"🔁 [GEMINI FALLBACK] Vertex cooldown({_vertex_quota_remaining_sec()}s) "
+            "우회 → GEMINI_API_KEY_PAYED 사용"
+        )
 
     if not cfg["enabled"]:
         send_telegram_message(
@@ -16704,23 +16814,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "이 호출에서는 다음 거래일 전망보다 지금의 단기 신규진입 방향 일치 여부를 우선 평가하라."
             )
 
-        client_kwargs = {
-            "enterprise": True,
-            "project": project_id,
-            "location": cfg["location"],
-        }
-        if credentials is not None:
-            client_kwargs["credentials"] = credentials
+        client, _ai_provider = _create_vertex_or_paid_client(cfg, credentials)
 
-        client = genai.Client(
-            **client_kwargs,
-            http_options=genai_types.HttpOptions(api_version="v1"),
-        )
-
-        response = client.models.generate_content(
-            model=cfg["model"],
-            contents=prompt,
-            config=genai_types.GenerateContentConfig(
+        _generation_config = genai_types.GenerateContentConfig(
                 temperature=0.1,
                 candidate_count=1,
                 response_mime_type="application/json",
@@ -16766,8 +16862,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 # JSON 응답이 MAX_TOKENS로 잘리지 않도록 출력 토큰 여유를 확보한다.
                 # 응답 형식은 response_schema로 계속 제한한다.
                 max_output_tokens=4096,
-            ),
         )
+        response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+            client, _ai_provider, ticker, cfg["model"], prompt, _generation_config
+        )
+        log_to_file(f"🧠 [VERTEX PROVIDER] {ticker} provider={_ai_provider}")
         _VERTEX_AI_AVAILABLE = True
 
         raw_text = _vertex_response_text(response)
@@ -17176,17 +17275,17 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     ticker = "KOSPI200"
     try:
         cfg = _get_vertex_ai_config()
-        if _vertex_quota_is_blocked():
+        if _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
             remaining = _vertex_quota_remaining_sec()
             if observation_only:
                 log_to_file(
-                    f"⏭️ [KOR AI OBSERVATION] Vertex quota blocked; no Telegram emitted "
-                    f"| retry_protection={remaining}s"
+                    f"⏭️ [KOR AI OBSERVATION] Vertex quota blocked; no paid fallback key; "
+                    f"no query | retry_protection={remaining}s"
                 )
             else:
                 send_telegram_message(
                     "🧠 [AI 종합 결과] 한국 시장\n"
-                    "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
+                    "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
                     f"• 재호출 보호: 약 {remaining}초\n"
                     "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                     + (
@@ -17196,6 +17295,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     )
                 )
             return False
+        elif _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+            log_to_file(
+                f"🔁 [GEMINI FALLBACK] KOR Vertex cooldown({_vertex_quota_remaining_sec()}s) "
+                "우회 → GEMINI_API_KEY_PAYED 사용"
+            )
         credentials = None
         project_id = cfg["project_id"]
 
@@ -17423,9 +17527,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         vertex_attempts = 3
         for vertex_attempt in range(vertex_attempts):
             try:
-                response = client.models.generate_content(
-                    model=cfg["model"],                    contents=prompt,
-                    config=genai_types.GenerateContentConfig(
+                _kor_generation_config = genai_types.GenerateContentConfig(
                         temperature=0.1,
                         candidate_count=1,
                         response_mime_type="application/json",
@@ -17456,8 +17558,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                             },
                         },
                         max_output_tokens=4096,
-                    ),
                 )
+                response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+                    client, _ai_provider, ticker, cfg["model"], prompt, _kor_generation_config
+                )
+                log_to_file(f"🧠 [VERTEX PROVIDER] {ticker} provider={_ai_provider}")
                 _VERTEX_AI_AVAILABLE = True
                 break
             except Exception as vertex_error:
@@ -23527,7 +23632,7 @@ def data_thread():
                     startup_replay_signal
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
-                    or usa_vertex_entry_release_signal
+                    or (usa_vertex_entry_release_signal and not timing_same_direction)
                     or (not timing_same_direction and real_flip)
                 )
             )
