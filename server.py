@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.14
+# Version: 10.20.15
+# 10.20.15: Fix EMA520 reversal guard to count matching completed-bar keys, independent of DataFrame index type.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
 # 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
 # 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
@@ -138,9 +139,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.14"
-KOR_ENGINE_VERSION = "10.20.14"
-USA_ENGINE_VERSION = "10.20.14"
+VERSION = "10.20.15"
+KOR_ENGINE_VERSION = "10.20.15"
+USA_ENGINE_VERSION = "10.20.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8607,17 +8608,20 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         fast_slope = max(min_slope,float(LIVE_CONFIG.get("EMA520_FAST_SLOPE_PCT",0.08) or 0.08))
         confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
 
-        row=frame.iloc[-1]
-        if "minute_key" in frame.columns:
-            bar_key=str(row.get("minute_key") or "").strip()
-        elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
-            bar_key=str(row.get("stck_bsop_date") or "")+str(row.get("stck_cntg_hour") or "")[:4]
-        elif "datetime" in frame.columns:
-            bar_key=str(row.get("datetime") or "").strip()
-        elif isinstance(frame.index,pd.DatetimeIndex):
-            bar_key=pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
-        else:
-            bar_key=str(frame.index[-1])
+        def _row_bar_key(position: int) -> str:
+            """Build the same stable bar key for any completed row, even with a RangeIndex."""
+            row_at = frame.iloc[position]
+            if "minute_key" in frame.columns:
+                return str(row_at.get("minute_key") or "").strip()
+            if "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+                return str(row_at.get("stck_bsop_date") or "") + str(row_at.get("stck_cntg_hour") or "")[:4]
+            if "datetime" in frame.columns:
+                return str(row_at.get("datetime") or "").strip()
+            if isinstance(frame.index, pd.DatetimeIndex):
+                return pd.Timestamp(frame.index[position]).strftime("%Y-%m-%d %H:%M:%S")
+            return str(frame.index[position])
+
+        bar_key = _row_bar_key(len(frame) - 1)
 
         golden = e5_prev <= e20_prev and e5 > e20
         dead = e5_prev >= e20_prev and e5 < e20
@@ -8646,20 +8650,18 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     state.pop("pending_required_count", None)
                     trigger=f"EMA520_SAME_DIRECTION_{cross}"
                 else:
-                    # Only guard an opposite cross soon after the previous confirmed flip.
-                    bars_since_signal = None
-                    try:
-                        signal_key = str(state.get("last_signal_bar_key") or "")
-                        if signal_key and isinstance(frame.index, pd.DatetimeIndex):
-                            signal_ts = pd.to_datetime(signal_key, errors="coerce")
-                            current_ts = pd.Timestamp(frame.index[-1])
-                            if pd.notna(signal_ts):
-                                bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
-                    except Exception:
-                        bars_since_signal = None
-                    if bars_since_signal is None:
-                        bars_since_signal = int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5) + 1
+                    # Count completed bars by their stable market-data key, not by frame.index.
+                    # Both KOR and USA data normally use a RangeIndex, so timestamp math on
+                    # frame.index silently skipped the guard and treated every reversal as old.
                     guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                    signal_key = str(state.get("last_signal_bar_key") or "").strip()
+                    bars_since_signal = guard_bars + 1  # Missing/out-of-buffer signal => outside the guard window.
+                    if signal_key:
+                        first_recent_pos = max(0, len(frame) - (guard_bars + 1))
+                        for _pos in range(len(frame) - 1, first_recent_pos - 1, -1):
+                            if _row_bar_key(_pos) == signal_key:
+                                bars_since_signal = len(frame) - 1 - _pos
+                                break
                     reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
                     rapid_opposite = (
                         previous_direction in ("BULLISH", "BEARISH")
