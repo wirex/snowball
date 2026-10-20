@@ -1,0 +1,3 @@
+[2026-10-20 18:01:50] 🔍 [QUANT] BEARISH → BEARISH | bars=152 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BEARISH close=95.0327 EMA5=95.0150 EMA20=95.1500 | slope=-0.033% gap=-0.142% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 18:01:50] 📌 [TRADING STATUS] USA | PREMARKET | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
