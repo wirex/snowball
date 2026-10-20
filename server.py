@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.10
+# Version: 10.20.11
+# 10.20.11: Ensure startup replay alerts cannot authorize new entries; retain last trade message/time restoration from 10.20.10.
 # 10.20.10: Persist the last successful trade-alert message/time and replay it once after restart only when the live Quant direction still matches.
 # 10.20.09: Tune KOR 3-minute Major Swing entry to 0.50% amplitude and 10-bar gap (~30 minutes); synchronize displayed runtime versions.
 # 10.20.08: Allow KOR [SESSION] open alerts during warmup; persist successful delivery and recheck 09:10 guard with live time.
@@ -19,7 +20,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baselines: KOR 10.20.10 | USA 10.18.12
+# Current engine baselines: KOR 10.20.11 | USA 10.18.12
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -134,8 +135,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.10"
-KOR_ENGINE_VERSION = "10.20.10"
+VERSION = "10.20.11"
+KOR_ENGINE_VERSION = "10.20.11"
 USA_ENGINE_VERSION = "10.18.12"
 
 # ============================================================
@@ -23662,10 +23663,15 @@ def data_thread():
                         df=df_lev,
                         quant_result=quant_result,
                         initial_entry_signal=execution_signal,
+                        # A replay is only a historical notification; block new entries for this cycle.
+                        # execute_decision may still handle risk/closing of an opposite position.
                         initial_entry_allowed=(
-                            bool(volume_gate.get("allowed", True))
-                            if execution_signal == "BULLISH"
-                            else True
+                            (
+                                bool(volume_gate.get("allowed", True))
+                                if execution_signal == "BULLISH"
+                                else True
+                            )
+                            and not startup_replay_signal
                         ),
                         entry_filter_allowed=entry_filter_allowed,
                     )
@@ -23675,10 +23681,15 @@ def data_thread():
                         df=df_lev,
                         quant_result=quant_result,
                         initial_entry_signal=execution_signal,
+                        # A replay is only a historical notification; block new entries for this cycle.
+                        # execute_decision may still handle risk/closing of an opposite position.
                         initial_entry_allowed=(
-                            bool(volume_gate.get("allowed", True))
-                            if execution_signal == "BULLISH"
-                            else True
+                            (
+                                bool(volume_gate.get("allowed", True))
+                                if execution_signal == "BULLISH"
+                                else True
+                            )
+                            and not startup_replay_signal
                         ),
                         entry_filter_allowed=entry_filter_allowed,
                     )
