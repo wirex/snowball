@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.07
+# Version: 10.20.08
+# 10.20.08: Add once-per-day KOR [SESSION] open alert; evaluate the 09:10 guard with live time before releasing signals.
 # 10.20.07: Re-evaluate KOR entry status after 09:10; resend actionable signals when filters become ALLOW and retry failed Telegram delivery.
 # 10.20.06: Send one KOR opening direction alert after 09:10 even if it matches the persisted direction; preserve order/filter gates.
 # 10.20.05: Fix KOR Vertex candidate validation NameError by using parsed confidence variable
@@ -3074,6 +3075,43 @@ def process_market_session_boundaries(mode: str):
             open_due = hm >= "0900" and hm < "1530"
             close_due = hm >= "1530"
 
+            # 10.20.08: 국장 시작 알림을 신호 리셋과 분리해 거래일당 1회 보낸다.
+            # 프로세스가 장 시작 뒤에 올라와도 정규장 중이면 알림을 놓치지 않는다.
+            notice_key = str(LIVE_CONFIG.get("_KOR_SESSION_NOTICE_KEY") or "")
+            if open_due and notice_key != session_date:
+                notice_now_ts = time.time()
+                last_check_ts = float(
+                    LIVE_CONFIG.get("_KOR_SESSION_NOTICE_CHECK_TS", 0.0) or 0.0
+                )
+                if notice_now_ts - last_check_ts >= 30.0:
+                    LIVE_CONFIG["_KOR_SESSION_NOTICE_CHECK_TS"] = notice_now_ts
+                    try:
+                        kor_is_open, _kor_day_reason = is_trading_day(mode="KOR")
+                    except Exception:
+                        kor_is_open = False
+                        _kor_day_reason = "거래일 판정 예외"
+                    if kor_is_open:
+                        notice_msg = "🇰🇷 [SESSION] KOR 정규장 시작 (KST 09:00~15:30)"
+                        log_to_all(COL_SUMM, notice_msg)
+                        send_telegram_message(notice_msg)
+                        LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = session_date
+                        try:
+                            save_engine_state()
+                        except Exception as _kor_session_save_error:
+                            log_to_file(
+                                f"⚠️ [KOR SESSION NOTICE] 상태 저장 실패: "
+                                f"{type(_kor_session_save_error).__name__}: {_kor_session_save_error}"
+                            )
+                        log_to_file(
+                            f"✅ [KOR SESSION NOTICE] Telegram 전송 경로 실행 | key={session_date}"
+                        )
+                    else:
+                        log_event_keepalive(
+                            "KOR_SESSION_NOTICE_NOT_TRADING_DAY",
+                            f"ℹ️ [KOR SESSION NOTICE] 시작 알림 대기 — {_kor_day_reason}",
+                            interval_sec=300,
+                        )
+
             if open_due and str(
                 LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
             ) != open_key:
@@ -4622,6 +4660,11 @@ def save_engine_state(preserve_last_direction=True):
                 "SESSION_CLOSE_RESET_KEY": str(
                     LIVE_CONFIG.get("SESSION_CLOSE_RESET_KEY", "") or ""
                 ),
+                # 10.20.08: 국장 세션 시작 알림은 재시작 후에도 거래일당 1회만 전송한다.
+                "KOR_SESSION_NOTICE_KEY": (
+                    str(LIVE_CONFIG.get("_KOR_SESSION_NOTICE_KEY", "") or "")
+                    if mode == "KOR" else ""
+                ),
                 # 10.14.16: 개장 워밍업 해제 이벤트는 프로세스 재시작 후에도 1회만 방출한다.
                 "OPEN_WARMUP_SESSION_KEY": str(
                     LIVE_CONFIG.get(
@@ -4910,6 +4953,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["SESSION_CLOSE_RESET_KEY"] = str(
             saved.get("SESSION_CLOSE_RESET_KEY", "") or ""
         )
+        if mode == "KOR":
+            LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = str(
+                saved.get("KOR_SESSION_NOTICE_KEY", "") or ""
+            )
         LIVE_CONFIG["_ENGINE_SESSION"] = f"{mode}:{today}"
 
         # KOR/USA 레거시 추세엔진 후보를 같은 세션에서 복원한다.
@@ -23066,9 +23113,16 @@ def data_thread():
                     kor_open_release_signal = False
                     kor_entry_ready_release_signal = False
 
-            _market_open_warmup_quiet = bool(
-                kor_open_warmup_active or usa_open_warmup_active
-            )
+            # 10.20.08: 데이터 수집 중 09:10을 넘긴 경우, 루프 시작 때 저장한 warmup
+            # 값이 남아 첫 사후 가드 신호를 한 사이클 더 차단하지 않도록 현재 시각으로 재확인한다.
+            try:
+                _market_open_warmup_quiet = bool(
+                    is_market_opening_warmup_active(mode)
+                )
+            except Exception:
+                _market_open_warmup_quiet = bool(
+                    kor_open_warmup_active or usa_open_warmup_active
+                )
             timing_alert_allowed = (
                 new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
