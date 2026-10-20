@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.19
+# Version: 10.20.20
+# 10.20.20: Add cached NQ completed-5m risk monitor; block only USA SOXL new entries on risk-off or stale futures data.
 # 10.20.19: Remove EMA60 context; keep EMA5/EMA10 as early candidate and EMA5/EMA20 as final direction confirmation.
 # 10.20.17: Prevent NEUTRAL from becoming directional based on EMA alignment alone; recover only a confirmed crossover from completed-bar history.
 # 10.20.16: Reconcile missed EMA5/EMA20 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
@@ -27,7 +28,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.20.19
+# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.20.20
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -142,9 +143,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.19"
-KOR_ENGINE_VERSION = "10.20.19"
-USA_ENGINE_VERSION = "10.20.19"
+VERSION = "10.20.20"
+KOR_ENGINE_VERSION = "10.20.20"
+USA_ENGINE_VERSION = "10.20.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9801,6 +9802,243 @@ def _get_kor_premarket_ai_gate(quant_direction):
         return result
 
 
+def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
+    """NQ 선물과 완료 5분봉 추세를 감시해 USA SOXL 신규 자동매수 위험을 평가한다.
+
+    정책:
+      - FUTURES_WATCH: 경고만 전송, 진입은 차단하지 않는다.
+      - RISK_OFF / STRONG_RISK_OFF: SOXL 신규 매수만 차단한다.
+      - NQ 데이터가 없거나 완료 5분봉이 20분보다 오래되면 fail-closed로 신규 매수 보류.
+      - BEARISH 청산/전환 판단과 보유 포지션 관리는 이 필터가 막지 않는다.
+    Yahoo NQ 시세는 지연될 수 있으므로 결과에 데이터 시각/지연을 함께 기록한다.
+    """
+    if not bool(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_FILTER_ENABLED", True)):
+        return {"level": "DISABLED", "blocked": False, "reason": "filter disabled"}
+
+    now_ts = time.time()
+    cached = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
+    cache_ttl = max(15.0, float(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_CACHE_TTL_SEC", 60) or 60))
+    if (
+        not force_refresh
+        and isinstance(cached, dict)
+        and cached.get("level")
+        and now_ts - float(cached.get("ts", 0) or 0) < cache_ttl
+    ):
+        return dict(cached)
+
+    result = {
+        "ts": now_ts,
+        "level": "DATA_UNAVAILABLE",
+        "blocked": True,
+        "reason": "NQ 데이터를 확인하지 못함",
+        "nq_pct": None,
+        "change_5m_pct": None,
+        "change_15m_pct": None,
+        "ema5": None,
+        "ema20": None,
+        "bar_age_min": None,
+        "breadth_bear": None,
+        "weighted_direction": None,
+        "semiconductor_confirmed": False,
+    }
+
+    try:
+        _nq_price, _nq_ref, nq_pct, _nq_quote_ts = fetch_yahoo_last_change(
+            "NQ=F",
+            reference_mode="futures",
+        )
+        frame = _fetch_yahoo_ohlcv_intraday(
+            "NQ=F",
+            interval="5m",
+            range_="1d",
+            include_prepost=True,
+        )
+        if frame is None or frame.empty or "Close" not in frame.columns or "Timestamp" not in frame.columns:
+            result["reason"] = "NQ 완료 5분봉이 비어 있음"
+        else:
+            work = frame.copy()
+            work["Close"] = pd.to_numeric(work["Close"], errors="coerce")
+            work = work.dropna(subset=["Close", "Timestamp"]).reset_index(drop=True)
+            if len(work) < 21:
+                result["reason"] = f"NQ 완료 5분봉 부족({len(work)}/21)"
+            else:
+                last_bar_ts = pd.to_datetime(work["Timestamp"].iloc[-1], utc=True, errors="coerce")
+                bar_age_min = (
+                    (pd.Timestamp.now(tz="UTC") - last_bar_ts).total_seconds() / 60.0
+                    if pd.notna(last_bar_ts) else None
+                )
+                closes = work["Close"].astype(float).reset_index(drop=True)
+                current = float(closes.iloc[-1])
+                previous_5m = float(closes.iloc[-2])
+                previous_15m = float(closes.iloc[-4])
+                change_5m = (current / previous_5m - 1.0) * 100.0 if previous_5m > 0 else None
+                change_15m = (current / previous_15m - 1.0) * 100.0 if previous_15m > 0 else None
+                ema5_series = closes.ewm(span=5, adjust=False).mean()
+                ema20_series = closes.ewm(span=20, adjust=False).mean()
+                ema5 = float(ema5_series.iloc[-1])
+                ema20 = float(ema20_series.iloc[-1])
+
+                result.update({
+                    "nq_pct": float(nq_pct) if nq_pct is not None else None,
+                    "change_5m_pct": change_5m,
+                    "change_15m_pct": change_15m,
+                    "ema5": ema5,
+                    "ema20": ema20,
+                    "bar_age_min": round(float(bar_age_min), 1) if bar_age_min is not None else None,
+                })
+
+                max_age = max(10.0, float(LIVE_CONFIG.get("USA_NQ_RISK_MAX_BAR_AGE_MIN", 20) or 20))
+                if nq_pct is None:
+                    result["reason"] = "NQ 기준 종가 대비 등락률을 확인하지 못함"
+                elif bar_age_min is None or bar_age_min < -2 or bar_age_min > max_age:
+                    result["reason"] = (
+                        f"NQ 완료 5분봉 시각 지연({bar_age_min:.1f}분)"
+                        if bar_age_min is not None
+                        else "NQ 완료 5분봉 시각 오류"
+                    )
+                elif change_5m is None or change_15m is None:
+                    result["reason"] = "NQ 5/15분 변화율 계산 자료 부족"
+                else:
+                    nq_pct = float(nq_pct)
+                    bearish_5m = ema5 < ema20 and change_5m <= -0.03
+                    bearish_persistent = bearish_5m and change_15m <= -0.15
+                    result["level"] = "NORMAL"
+                    result["blocked"] = False
+                    result["reason"] = "NQ 위험 기준 미충족"
+
+                    if nq_pct <= -0.80 and bearish_persistent:
+                        try:
+                            semi_ctx = _get_semiconductor_reversal_context()
+                            semi_age = now_ts - float(semi_ctx.get("ts", 0) or 0)
+                            breadth_bear = float(semi_ctx.get("breadth_bear", 0) or 0)
+                            weighted_direction = float(semi_ctx.get("weighted_direction", 0) or 0)
+                            components = len(semi_ctx.get("components") or {})
+                            semi_confirmed = (
+                                semi_age <= 90
+                                and components >= SEMICON_REVERSAL_MIN_COMPONENTS
+                                and breadth_bear >= SEMICON_REVERSAL_BREADTH_THRESHOLD
+                                and weighted_direction <= -SEMICON_REVERSAL_WEIGHTED_THRESHOLD
+                            )
+                            result.update({
+                                "breadth_bear": breadth_bear,
+                                "weighted_direction": weighted_direction,
+                                "semiconductor_confirmed": bool(semi_confirmed),
+                            })
+                        except Exception as semi_error:
+                            log_to_file(
+                                f"⚠️ [NQ RISK] 반도체 확인 실패: {type(semi_error).__name__}: {semi_error}"
+                            )
+                            semi_confirmed = False
+
+                        if semi_confirmed and change_15m <= -0.25:
+                            result["level"] = "STRONG_RISK_OFF"
+                            result["blocked"] = True
+                            result["reason"] = "NQ -0.80% 이하 + 완료 5분봉 약세 지속 + 반도체 동반 약세"
+                        else:
+                            result["level"] = "RISK_OFF"
+                            result["blocked"] = True
+                            result["reason"] = "NQ -0.80% 이하 + 완료 5분봉 약세 지속"
+                    elif nq_pct <= -0.60 and bearish_persistent:
+                        result["level"] = "RISK_OFF"
+                        result["blocked"] = True
+                        result["reason"] = "NQ -0.60% 이하 + 완료 5분봉 약세 지속"
+                    elif nq_pct <= -0.30 and bearish_5m:
+                        result["level"] = "FUTURES_WATCH"
+                        result["blocked"] = False
+                        result["reason"] = "NQ -0.30% 이하 + 완료 5분봉 약세; 경고만 적용"
+    except Exception as e:
+        result["level"] = "DATA_UNAVAILABLE"
+        result["blocked"] = True
+        result["reason"] = f"{type(e).__name__}: {e}"
+
+    result["ts"] = time.time()
+    LIVE_CONFIG["_USA_NQ_SOXL_RISK_CACHE"] = dict(result)
+
+    previous_level = str(LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_LAST_LEVEL") or "")
+    if result["level"] != previous_level:
+        LIVE_CONFIG["_USA_NQ_SOXL_RISK_LAST_LEVEL"] = result["level"]
+        nq_pct = result.get("nq_pct")
+        change_5m = result.get("change_5m_pct")
+        change_15m = result.get("change_15m_pct")
+        nq_text = f"{float(nq_pct):+.2f}%" if nq_pct is not None else "조회 불가"
+        c5_text = f"{float(change_5m):+.2f}%" if change_5m is not None else "N/A"
+        c15_text = f"{float(change_15m):+.2f}%" if change_15m is not None else "N/A"
+        age_text = (
+            f"{float(result['bar_age_min']):.1f}분 전"
+            if result.get("bar_age_min") is not None else "시각 확인 불가"
+        )
+
+        message = None
+        if result["level"] == "FUTURES_WATCH":
+            message = (
+                "👀 [FUTURES WATCH] USA\n"
+                f"• 나스닥 선물: {nq_text} (Yahoo 시세)\n"
+                f"• 완료 5분봉 변화: {c5_text} / 15분: {c15_text}\n"
+                f"• 봉 시각 지연: {age_text}\n"
+                "• 판단: 약세 경계 — SOXL 매수는 아직 자동 차단하지 않음"
+            )
+        elif result["level"] == "RISK_OFF":
+            message = (
+                "⚠️ [FUTURES WARNING] USA — RISK OFF\n"
+                f"• 나스닥 선물: {nq_text}\n"
+                f"• 완료 5분봉 변화: {c5_text} / 15분: {c15_text}\n"
+                f"• 위험 근거: {result['reason']}\n"
+                "• SOXL 신규 자동 매수: 차단\n"
+                "• 기존 포지션 청산/하락 방향 판단: 기존 Snowball 로직 유지"
+            )
+        elif result["level"] == "STRONG_RISK_OFF":
+            message = (
+                "🚨 [FUTURES WARNING] USA — STRONG RISK OFF\n"
+                f"• 나스닥 선물: {nq_text}\n"
+                f"• 완료 5분봉 변화: {c5_text} / 15분: {c15_text}\n"
+                f"• 반도체 하락 비중: {float(result.get('breadth_bear') or 0):.0%}\n"
+                f"• 위험 근거: {result['reason']}\n"
+                "• SOXL 신규 자동 매수: 차단\n"
+                "• SOXS 매수는 별도 Snowball 방향 확정 신호 필요"
+            )
+        elif result["level"] == "DATA_UNAVAILABLE":
+            message = (
+                "🛡️ [FUTURES DATA GUARD] USA\n"
+                f"• 나스닥 선물 확인 실패/지연: {result['reason']}\n"
+                "• 안전 조치: NQ 확인이 복구될 때까지 SOXL 신규 자동 매수 보류\n"
+                "• 기존 포지션 관리 및 청산 판단은 계속 허용"
+            )
+        elif result["level"] == "NORMAL" and previous_level in (
+            "RISK_OFF", "STRONG_RISK_OFF", "DATA_UNAVAILABLE"
+        ):
+            message = (
+                "✅ [FUTURES RECOVERY] USA\n"
+                f"• 나스닥 선물: {nq_text}\n"
+                f"• 완료 5분봉 변화: {c5_text} / 15분: {c15_text}\n"
+                "• 선물 위험 필터 해제 — 신규 매수는 기존 EMA 확정 및 주문 조건을 계속 통과해야 함"
+            )
+        elif result["level"] == "FUTURES_WATCH" and previous_level in (
+            "RISK_OFF", "STRONG_RISK_OFF", "DATA_UNAVAILABLE"
+        ):
+            message = (
+                "✅ [FUTURES RECOVERY] USA\n"
+                f"• 나스닥 선물: {nq_text}\n"
+                "• 강한 위험 조건이 완화되어 SOXL 신규 매수 차단을 해제했습니다.\n"
+                "• 경계 상태는 유지하며 기존 EMA 확정 신호를 계속 확인합니다."
+            )
+
+        log_to_file(
+            f"🧭 [NQ SOXL RISK] {result['level']} | NQ={nq_text} "
+            f"| 5m={c5_text} 15m={c15_text} | age={age_text} "
+            f"| blocked={result['blocked']} | {result['reason']}"
+        )
+        if message:
+            try:
+                send_telegram_message(message)
+            except Exception as send_error:
+                log_to_file(
+                    f"⚠️ [NQ SOXL RISK] Telegram 전송 실패: "
+                    f"{type(send_error).__name__}: {send_error}"
+                )
+
+    return dict(result)
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -9929,6 +10167,26 @@ def execute_decision(
             f"| {_filter_reason} "
             f"| 반대 포지션 청산 허용 / 신규진입 차단"
         )
+
+    # 10.20.20: 선물 위험은 SOXL 신규 매수만 차단한다. 반대 포지션 청산 경로는 유지한다.
+    if (
+        mode == "USA"
+        and entry_signal == "BULLISH"
+        and entry_allowed
+        and bool(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_FILTER_ENABLED", True))
+    ):
+        _nq_entry_risk = _evaluate_usa_nq_soxl_entry_risk()
+        if bool(_nq_entry_risk.get("blocked", False)):
+            entry_allowed = False
+            _nq_level = str(_nq_entry_risk.get("level") or "DATA_UNAVAILABLE")
+            _nq_reason = str(_nq_entry_risk.get("reason") or "위험 데이터 미확인")
+            _nq_pct = _nq_entry_risk.get("nq_pct")
+            _nq_pct_text = f"{float(_nq_pct):+.2f}%" if _nq_pct is not None else "N/A"
+            log_to_file(
+                f"🛡️ [NQ SOXL ENTRY BLOCK] USA BULLISH 신규 SOXL 매수 보류 "
+                f"| level={_nq_level} NQ={_nq_pct_text} | {_nq_reason} "
+                "| 반대 포지션 청산은 허용"
+            )
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
@@ -21213,6 +21471,16 @@ def data_thread():
             if mode == "NONE":
                 time.sleep(10)
                 continue
+
+            # 10.20.20: USA 세션 진행 중 NQ 위험 상태를 신호 발생 전부터 60초 캐시로 감시한다.
+            if mode == "USA" and bool(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_FILTER_ENABLED", True)):
+                try:
+                    _evaluate_usa_nq_soxl_entry_risk()
+                except Exception as _nq_watch_error:
+                    log_to_file(
+                        f"⚠️ [NQ SOXL RISK MONITOR] "
+                        f"{type(_nq_watch_error).__name__}: {_nq_watch_error}"
+                    )
 
             # 9.25.5: 시장 분석은 USA DAY/PREMARKET/REGULAR/AFTER에서 계속한다.
             # 실제 자동주문은 execute_decision()의 정규장 세션 게이트에서 별도로 차단한다.
