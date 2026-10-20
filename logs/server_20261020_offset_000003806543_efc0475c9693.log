@@ -1,0 +1,273 @@
+[2026-10-20 15:46:29] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=17 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 17
+[2026-10-20 15:46:29] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:46:41] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 17
+[2026-10-20 15:46:41] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=17 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 17
+[2026-10-20 15:46:51] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=17 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 17
+[2026-10-20 15:47:01] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=18 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:47:01] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:47:11] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=18 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:47:21] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=18 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:47:31] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=18 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:47:31] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:47:43] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:47:43] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=18 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:47:53] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=18 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 18
+[2026-10-20 15:48:03] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=19 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:48:03] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:48:13] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=19 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:48:23] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=19 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:48:33] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=19 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:48:33] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:48:45] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:48:45] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=19 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:48:55] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=19 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 19
+[2026-10-20 15:49:05] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=20 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:49:05] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:49:15] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=20 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:49:25] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=20 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:49:35] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=20 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:49:35] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:49:47] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:49:47] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=20 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:49:57] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=20 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 20
+[2026-10-20 15:50:07] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=21 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 21
+[2026-10-20 15:50:07] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:50:18] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=21 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 21
+[2026-10-20 15:50:28] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=21 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 21
+[2026-10-20 15:50:38] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=21 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 21
+[2026-10-20 15:50:38] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:50:49] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 15:50:49] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 21
+[2026-10-20 15:50:49] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=21 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 21
+[2026-10-20 15:51:00] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=22 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:51:10] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=22 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:51:10] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:51:20] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=22 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:51:30] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=22 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:51:40] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=22 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:51:40] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:51:52] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:51:52] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=22 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 22
+[2026-10-20 15:52:02] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=23 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:52:12] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=23 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:52:12] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:52:22] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=23 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:52:32] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=23 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:52:42] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=23 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:52:42] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:52:54] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:52:54] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=23 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 23
+[2026-10-20 15:53:04] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=24 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:53:14] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=24 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:53:14] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:53:24] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=24 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:53:35] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=24 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:53:45] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=24 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:53:45] 📌 [TRADING STATUS] USA | DAY | BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:53:56] ⚠️ [EMA520_CROSS] USA EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:53:56] 🔍 [QUANT] NEUTRAL → NEUTRAL | bars=24 | mode=USA | entry_filter=0/0 ALLOW
+EMA520 data unavailable: ValueError: need 25 completed bars, got 24
+[2026-10-20 15:54:07] 📈 [EMA520_CROSS] USA bar=202610200254 close=96.7500 EMA5=96.6349 EMA20=96.3773 gap=+0.267% close/EMA20=+0.387% EMA20_slope(3)=+0.104% cross=- aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_INITIAL_BULLISH
+[2026-10-20 15:54:07] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200254 direction=BULLISH close=96.7500 REFERENCE=96.3773 trigger=EMA520_INITIAL_BULLISH
+[2026-10-20 15:54:07] 🔍 [QUANT] NEUTRAL → BULLISH | bars=25 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.7500 EMA5=96.6349 EMA20=96.3773 | slope=+0.104% gap=+0.267% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_INITIAL_BULLISH | entry_filter=0/0 ALLOW
+[2026-10-20 15:54:07] 🧭 [SWITCH AUDIT] USA NEUTRAL→BULLISH | KODEX5=0.18639328984157988% 15m=0.78125% range15=0.865304420350288% eff15=0.563909774436097 | K200F5=NA% basis=NA% USDKRW5=0.007532365720175349% DIV=N/A | count=1
+[2026-10-20 15:54:08] 👁️ [관망 모드] BULLISH 진입 후보
+• 최초 FINAL=BULLISH
+• LEV=0 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-10-20 15:54:08] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:54:08] 📌 [매매] USA | DAY
+• 신호 발생 시각: 2026-10-20 15:54:08 KST
+• 방향: NEUTRAL → BULLISH (상승)
+• 판단: SOXL 매수 타이밍
+• Entry Filter: 0/0 ALLOW | USA_ENTRY_FILTER_DISABLED_EMA520
+👁️ 관망모드 — 실제 주문 없음
+💵 선택 종목 기준가: SOXL $96.77 (주문 처리 전 조회 2026-10-20 15:54:08 KST · 실제 체결가 아님)
+• 참고 현재가: SOXL=$96.77 | SOXS=$47.56
+[2026-10-20 15:54:09] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=BULLISH | 선택기준가=SOXL=96.7700 | 가격조회시각=2026-10-20 15:54:08 KST | 체결가는 별도 체결로그 참조
+[2026-10-20 15:54:19] 🔍 [QUANT] BULLISH → BULLISH | bars=25 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8500 EMA5=96.6682 EMA20=96.3868 | slope=+0.114% gap=+0.292% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_INITIAL_BULLISH | entry_filter=0/0 ALLOW
+[2026-10-20 15:54:19] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:54:29] 🔍 [QUANT] BULLISH → BULLISH | bars=25 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8500 EMA5=96.6682 EMA20=96.3868 | slope=+0.114% gap=+0.292% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_INITIAL_BULLISH | entry_filter=0/0 ALLOW
+[2026-10-20 15:54:29] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:54:40] 🔍 [QUANT] BULLISH → BULLISH | bars=25 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8900 EMA5=96.6815 EMA20=96.3906 | slope=+0.118% gap=+0.302% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_INITIAL_BULLISH | entry_filter=0/0 ALLOW
+[2026-10-20 15:54:40] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:54:50] 🔍 [QUANT] BULLISH → BULLISH | bars=25 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.9000 EMA5=96.6849 EMA20=96.3916 | slope=+0.119% gap=+0.304% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_INITIAL_BULLISH | entry_filter=0/0 ALLOW
+[2026-10-20 15:54:50] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:55:01] 📈 [EMA520_CROSS] USA bar=202610200255 close=96.8200 EMA5=96.7299 EMA20=96.4324 gap=+0.309% close/EMA20=+0.402% EMA20_slope(3)=+0.138% cross=- aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:55:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200255 direction=BULLISH close=96.8200 REFERENCE=96.4324 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:55:01] 🔍 [QUANT] BULLISH → BULLISH | bars=26 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8200 EMA5=96.7299 EMA20=96.4324 | slope=+0.138% gap=+0.309% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:55:01] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:55:12] 🔍 [QUANT] BULLISH → BULLISH | bars=26 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8800 EMA5=96.7499 EMA20=96.4381 | slope=+0.143% gap=+0.323% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:55:12] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:55:22] 🔍 [QUANT] BULLISH → BULLISH | bars=26 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8800 EMA5=96.7499 EMA20=96.4381 | slope=+0.143% gap=+0.323% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:55:22] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:55:32] 🔍 [QUANT] BULLISH → BULLISH | bars=26 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8000 EMA5=96.7232 EMA20=96.4305 | slope=+0.136% gap=+0.304% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:55:32] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:55:42] 🔍 [QUANT] BULLISH → BULLISH | bars=26 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8800 EMA5=96.7499 EMA20=96.4381 | slope=+0.143% gap=+0.323% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:55:42] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:55:52] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 15:55:52] 🔍 [QUANT] BULLISH → BULLISH | bars=26 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.8400 EMA5=96.7366 EMA20=96.4343 | slope=+0.139% gap=+0.313% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:55:52] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:56:04] 📈 [EMA520_CROSS] USA bar=202610200256 close=96.5900 EMA5=96.6877 EMA20=96.4491 gap=+0.247% close/EMA20=+0.146% EMA20_slope(3)=+0.115% cross=- aligned=BULLISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:56:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200256 direction=BULLISH close=96.5900 REFERENCE=96.4491 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:56:04] 🔍 [QUANT] BULLISH → BULLISH | bars=27 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.5900 EMA5=96.6877 EMA20=96.4491 | slope=+0.115% gap=+0.247% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:56:04] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:56:14] 🔍 [QUANT] BULLISH → BULLISH | bars=27 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.5500 EMA5=96.6744 EMA20=96.4453 | slope=+0.111% gap=+0.238% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:56:14] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:56:24] 🔍 [QUANT] BULLISH → BULLISH | bars=27 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.5000 EMA5=96.6577 EMA20=96.4405 | slope=+0.106% gap=+0.225% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:56:24] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:56:34] 🔍 [QUANT] BULLISH → BULLISH | bars=27 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.5000 EMA5=96.6577 EMA20=96.4405 | slope=+0.106% gap=+0.225% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:56:34] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:56:44] 🔍 [QUANT] BULLISH → BULLISH | bars=27 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.4300 EMA5=96.6344 EMA20=96.4339 | slope=+0.099% gap=+0.208% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:56:44] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:56:54] 🔍 [QUANT] BULLISH → BULLISH | bars=27 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3400 EMA5=96.6044 EMA20=96.4253 | slope=+0.091% gap=+0.186% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:56:54] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:57:06] 📈 [EMA520_CROSS] USA bar=202610200257 close=96.2100 EMA5=96.4729 EMA20=96.4048 gap=+0.071% close/EMA20=-0.202% EMA20_slope(3)=+0.014% cross=- aligned=- pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:57:06] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200257 direction=BULLISH close=96.2100 REFERENCE=96.4048 trigger=EMA520_WAIT_CROSS
+[2026-10-20 15:57:06] 🔍 [QUANT] BULLISH → BULLISH | bars=28 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2100 EMA5=96.4729 EMA20=96.4048 | slope=+0.014% gap=+0.071% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:57:06] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:57:16] 🔍 [QUANT] BULLISH → BULLISH | bars=28 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.1700 EMA5=96.4596 EMA20=96.4010 | slope=+0.010% gap=+0.061% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:57:16] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:57:26] 🔍 [QUANT] BULLISH → BULLISH | bars=28 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.1500 EMA5=96.4529 EMA20=96.3991 | slope=+0.008% gap=+0.056% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:57:26] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:57:36] 🔍 [QUANT] BULLISH → BULLISH | bars=28 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.1300 EMA5=96.4463 EMA20=96.3972 | slope=+0.006% gap=+0.051% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:57:36] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:57:46] 🔍 [QUANT] BULLISH → BULLISH | bars=28 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2300 EMA5=96.4796 EMA20=96.4067 | slope=+0.016% gap=+0.076% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:57:46] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:57:57] 🔍 [QUANT] BULLISH → BULLISH | bars=28 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.1500 EMA5=96.4529 EMA20=96.3991 | slope=+0.008% gap=+0.056% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 15:57:57] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:58:08] 📈 [EMA520_CROSS] USA bar=202610200258 close=96.1400 EMA5=96.3486 EMA20=96.3744 gap=-0.027% close/EMA20=-0.243% EMA20_slope(3)=-0.062% cross=BEARISH aligned=BEARISH pending=BEARISH:1/2 direction=BULLISH trigger=EMA520_PENDING_BEARISH_1/2
+[2026-10-20 15:58:08] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200258 direction=BULLISH close=96.1400 REFERENCE=96.3744 trigger=EMA520_PENDING_BEARISH_1/2
+[2026-10-20 15:58:08] 🔍 [QUANT] BULLISH → BULLISH | bars=29 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.1400 EMA5=96.3486 EMA20=96.3744 | slope=-0.062% gap=-0.027% cross=BEARISH | pending=BEARISH:1/2 trigger=EMA520_PENDING_BEARISH_1/2 | entry_filter=0/0 ALLOW
+[2026-10-20 15:58:08] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:58:18] 🔍 [QUANT] BULLISH → BULLISH | bars=29 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2600 EMA5=96.3886 EMA20=96.3858 | slope=-0.050% gap=+0.003% cross=NONE | pending=BEARISH:1/2 trigger=EMA520_PENDING_BEARISH_1/2 | entry_filter=0/0 ALLOW
+[2026-10-20 15:58:18] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:58:28] 🔍 [QUANT] BULLISH → BULLISH | bars=29 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2200 EMA5=96.3753 EMA20=96.3820 | slope=-0.054% gap=-0.007% cross=BEARISH | pending=BEARISH:1/2 trigger=EMA520_PENDING_BEARISH_1/2 | entry_filter=0/0 ALLOW
+[2026-10-20 15:58:28] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:58:38] 🔍 [QUANT] BULLISH → BULLISH | bars=29 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2600 EMA5=96.3886 EMA20=96.3858 | slope=-0.050% gap=+0.003% cross=NONE | pending=BEARISH:1/2 trigger=EMA520_PENDING_BEARISH_1/2 | entry_filter=0/0 ALLOW
+[2026-10-20 15:58:38] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:58:49] 🔍 [QUANT] BULLISH → BULLISH | bars=29 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2900 EMA5=96.3986 EMA20=96.3887 | slope=-0.047% gap=+0.010% cross=NONE | pending=BEARISH:1/2 trigger=EMA520_PENDING_BEARISH_1/2 | entry_filter=0/0 ALLOW
+[2026-10-20 15:58:49] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:58:59] 🔍 [QUANT] BULLISH → BULLISH | bars=29 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3100 EMA5=96.4053 EMA20=96.3906 | slope=-0.045% gap=+0.015% cross=NONE | pending=BEARISH:1/2 trigger=EMA520_PENDING_BEARISH_1/2 | entry_filter=0/0 ALLOW
+[2026-10-20 15:58:59] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:59:10] 📈 [EMA520_CROSS] USA bar=202610200259 close=96.3700 EMA5=96.3935 EMA20=96.3886 gap=+0.005% close/EMA20=-0.019% EMA20_slope(3)=-0.038% cross=- aligned=- pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_PENDING_CANCELLED
+[2026-10-20 15:59:10] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200259 direction=BULLISH close=96.3700 REFERENCE=96.3886 trigger=EMA520_PENDING_CANCELLED
+[2026-10-20 15:59:10] 🔍 [QUANT] BULLISH → BULLISH | bars=30 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3700 EMA5=96.3935 EMA20=96.3886 | slope=-0.038% gap=+0.005% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_PENDING_CANCELLED | entry_filter=0/0 ALLOW
+[2026-10-20 15:59:10] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:59:20] 🔍 [QUANT] BULLISH → BULLISH | bars=30 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3800 EMA5=96.3969 EMA20=96.3896 | slope=-0.037% gap=+0.008% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_PENDING_CANCELLED | entry_filter=0/0 ALLOW
+[2026-10-20 15:59:20] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:59:31] 🔍 [QUANT] BULLISH → BULLISH | bars=30 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.4100 EMA5=96.4069 EMA20=96.3924 | slope=-0.034% gap=+0.015% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_PENDING_CANCELLED | entry_filter=0/0 ALLOW
+[2026-10-20 15:59:31] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:59:41] 🔍 [QUANT] BULLISH → BULLISH | bars=30 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3000 EMA5=96.3702 EMA20=96.3820 | slope=-0.045% gap=-0.012% cross=BEARISH | pending=NEUTRAL:0/2 trigger=EMA520_PENDING_CANCELLED | entry_filter=0/0 ALLOW
+[2026-10-20 15:59:41] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 15:59:51] 🔍 [QUANT] BULLISH → BULLISH | bars=30 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3000 EMA5=96.3702 EMA20=96.3820 | slope=-0.045% gap=-0.012% cross=BEARISH | pending=NEUTRAL:0/2 trigger=EMA520_PENDING_CANCELLED | entry_filter=0/0 ALLOW
+[2026-10-20 15:59:51] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:00:01] 📈 [EMA520_CROSS] USA bar=202610200300 close=96.3100 EMA5=96.3501 EMA20=96.3751 gap=-0.026% close/EMA20=-0.068% EMA20_slope(3)=-0.025% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:00:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200300 direction=BULLISH close=96.3100 REFERENCE=96.3751 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:00:01] 🔍 [QUANT] BULLISH → BULLISH | bars=31 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3100 EMA5=96.3501 EMA20=96.3751 | slope=-0.025% gap=-0.026% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:00:01] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:00:13] 🔍 [QUANT] BULLISH → BULLISH | bars=31 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2200 EMA5=96.3201 EMA20=96.3665 | slope=-0.034% gap=-0.048% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:00:13] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:00:23] 🔍 [QUANT] BULLISH → BULLISH | bars=31 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2100 EMA5=96.3168 EMA20=96.3656 | slope=-0.035% gap=-0.051% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:00:23] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:00:33] 🔍 [QUANT] BULLISH → BULLISH | bars=31 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.1600 EMA5=96.3001 EMA20=96.3608 | slope=-0.040% gap=-0.063% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:00:33] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:00:43] 🔍 [QUANT] BULLISH → BULLISH | bars=31 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2300 EMA5=96.3235 EMA20=96.3675 | slope=-0.033% gap=-0.046% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:00:43] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:00:53] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-10-20 16:00:53] 🔍 [QUANT] BULLISH → BULLISH | bars=31 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.3500 EMA5=96.3635 EMA20=96.3789 | slope=-0.021% gap=-0.016% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:00:53] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:01:03] 📈 [EMA520_CROSS] USA bar=202610200301 close=96.2800 EMA5=96.3356 EMA20=96.3695 gap=-0.035% close/EMA20=-0.093% EMA20_slope(3)=-0.022% cross=- aligned=BEARISH pending=NEUTRAL:0/2 direction=BULLISH trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:01:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202610200301 direction=BULLISH close=96.2800 REFERENCE=96.3695 trigger=EMA520_WAIT_CROSS
+[2026-10-20 16:01:03] 🔍 [QUANT] BULLISH → BULLISH | bars=32 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2800 EMA5=96.3356 EMA20=96.3695 | slope=-0.022% gap=-0.035% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:01:03] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:01:15] 🔍 [QUANT] BULLISH → BULLISH | bars=32 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2300 EMA5=96.3190 EMA20=96.3647 | slope=-0.027% gap=-0.047% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:01:15] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-10-20 16:01:25] 🔍 [QUANT] BULLISH → BULLISH | bars=32 | mode=USA | entry_filter=0/0 ALLOW
+EMA520_CROSS_1M | BULLISH close=96.2800 EMA5=96.3356 EMA20=96.3695 | slope=-0.022% gap=-0.035% cross=NONE | pending=NEUTRAL:0/2 trigger=EMA520_WAIT_CROSS | entry_filter=0/0 ALLOW
+[2026-10-20 16:01:25] 📌 [TRADING STATUS] USA | DAY | BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
