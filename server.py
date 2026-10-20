@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.06
+# Version: 10.20.07
+# 10.20.07: Re-evaluate KOR entry status after 09:10; resend actionable signals when filters become ALLOW and retry failed Telegram delivery.
 # 10.20.06: Send one KOR opening direction alert after 09:10 even if it matches the persisted direction; preserve order/filter gates.
 # 10.20.05: Fix KOR Vertex candidate validation NameError by using parsed confidence variable
 # 10.20.04: Classify existing Naver briefing as secondary USA Vertex-loop direction signal; preserve 75%/85% reversal safeguards
@@ -22743,6 +22744,9 @@ def data_thread():
             if (
                 mode != "USA"
                 and not open_quiet
+                # Do not consume the session's internal BUY SIGNAL record during KOR warmup.
+                # After 09:10 the freshly recalculated signal can be recorded again.
+                and not is_market_opening_warmup_active(mode)
                 and new_signal in ("BULLISH", "BEARISH")
                 and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
                 and (first_signal_for_session or new_signal != last_notice_direction)
@@ -23022,6 +23026,46 @@ def data_thread():
                         f"{type(_kor_open_release_error).__name__}: {_kor_open_release_error}"
                     )
 
+            # 10.20.07: If the first post-guard check is ENTRY FILTER WAIT, keep watching.
+            # Once the live KOR filter becomes ALLOW for the same direction, send one actionable
+            # [매매] alert even when the direction itself has not changed.
+            kor_actionable_alert_map = LIVE_CONFIG.setdefault(
+                "_LAST_KOR_ACTIONABLE_SIGNAL", {}
+            )
+            kor_actionable_alert_key = (
+                f"KOR:{kor_open_release_date or datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d')}:REGULAR"
+            )
+            kor_entry_ready_release_signal = False
+            if mode == "KOR" and new_signal in ("BULLISH", "BEARISH") and entry_filter_allowed:
+                try:
+                    _kor_actionable_now = datetime.now(ZoneInfo("Asia/Seoul"))
+                    if (
+                        _kor_actionable_now.strftime("%H%M") >= "0910"
+                        and not is_kor_open_warmup_active(_kor_actionable_now)
+                        and kor_actionable_alert_map.get(kor_actionable_alert_key) != new_signal
+                    ):
+                        kor_entry_ready_release_signal = True
+                except Exception as _kor_actionable_error:
+                    log_to_file(
+                        f"⚠️ [KOR ACTIONABLE SIGNAL] {type(_kor_actionable_error).__name__}: {_kor_actionable_error}"
+                    )
+
+            # If Telegram is temporarily unavailable, retain the post-guard trigger and retry at most every 30 seconds.
+            _kor_open_attempt_blocked = False
+            if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
+                try:
+                    _last_kor_open_attempt = float(
+                        LIVE_CONFIG.get("_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS", 0) or 0
+                    )
+                    _kor_open_attempt_blocked = (
+                        time.time() - _last_kor_open_attempt < 30.0
+                    )
+                except Exception:
+                    _kor_open_attempt_blocked = False
+                if _kor_open_attempt_blocked:
+                    kor_open_release_signal = False
+                    kor_entry_ready_release_signal = False
+
             _market_open_warmup_quiet = bool(
                 kor_open_warmup_active or usa_open_warmup_active
             )
@@ -23030,6 +23074,7 @@ def data_thread():
                 and not _market_open_warmup_quiet
                 and (
                     kor_open_release_signal
+                    or kor_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
                 )
             )
@@ -23378,7 +23423,13 @@ def data_thread():
                     else:
                         usa_action_status = ""
 
-                    _timing_from_signal = prev_signal
+                    _timing_from_signal = (
+                        "가드 종료 후 재평가"
+                        if mode == "KOR" and kor_open_release_signal
+                        else "진입 필터 ALLOW 재확인"
+                        if mode == "KOR" and kor_entry_ready_release_signal and timing_same_direction
+                        else prev_signal
+                    )
                     _entry_score = int(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_SCORE", 0) or 0
                     )
@@ -23416,17 +23467,37 @@ def data_thread():
                         f"{signal_price_text}"
                     )
                     log_to_all(COL_SUMM, timing_msg)
-                    send_telegram_message(timing_msg)
-                    timing_alert_map[timing_alert_key] = new_signal
-                    if mode == "KOR" and kor_open_release_signal and kor_open_release_date:
-                        LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = kor_open_release_date
-                        try:
-                            save_engine_state()
-                        except Exception as _kor_release_save_error:
-                            log_to_file(
-                                f"⚠️ [KOR OPEN SIGNAL RELEASE] state save failed: "
-                                f"{type(_kor_release_save_error).__name__}: {_kor_release_save_error}"
-                            )
+                    if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
+                        LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
+                    _timing_telegram_sent = bool(send_telegram_message(timing_msg))
+                    if _timing_telegram_sent:
+                        # Only mark a direction/release as delivered after Telegram confirms success.
+                        timing_alert_map[timing_alert_key] = new_signal
+                        if mode == "KOR" and kor_entry_ready_release_signal:
+                            kor_actionable_alert_map[kor_actionable_alert_key] = new_signal
+                        if mode == "KOR":
+                            if kor_open_release_signal and kor_open_release_date:
+                                LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = kor_open_release_date
+                            if kor_open_release_signal or kor_entry_ready_release_signal:
+                                try:
+                                    save_engine_state()
+                                except Exception as _kor_release_save_error:
+                                    log_to_file(
+                                        f"⚠️ [KOR OPEN SIGNAL RELEASE] state save failed: "
+                                        f"{type(_kor_release_save_error).__name__}: {_kor_release_save_error}"
+                                    )
+                    else:
+                        # Preserve legacy deduplication for ordinary direction alerts.
+                        # Post-guard KOR release/actionable alerts remain pending for retry.
+                        if not (
+                            mode == "KOR"
+                            and (kor_open_release_signal or kor_entry_ready_release_signal)
+                        ):
+                            timing_alert_map[timing_alert_key] = new_signal
+                        log_to_file(
+                            f"⚠️ [TIMING ALERT DELIVERY] {mode} {new_signal} Telegram 전송 실패; "
+                            "알림 상태 미확정, 30초 후 재시도 예정"
+                        )
 
                     # Switch the price-reference ticker only after an actual USA [매매] alert
                     # is sent with observation mode OFF. BULLISH stays on SOXL; BEARISH uses SOXS.
