@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.06
-# 10.21.06: Recheck session before every generation/retry; force free-key-only routing outside USA regular hours.
+# Version: 10.21.07
+# 10.21.07: Track opposite EMA5/EMA20 crosses through slope-filter lag; confirm on consecutive aligned completed bars.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
@@ -148,9 +148,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.06"
-KOR_ENGINE_VERSION = "10.21.06"
-USA_ENGINE_VERSION = "10.21.06"
+VERSION = "10.21.07"
+KOR_ENGINE_VERSION = "10.21.07"
+USA_ENGINE_VERSION = "10.21.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8730,9 +8730,41 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             state["last_bar_key"]=bar_key
             if cross:
                 if aligned!=cross:
-                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
-                    state.pop("pending_required_count", None)
-                    trigger=f"EMA520_REJECTED_FILTER_{cross}"
+                    # Don't discard a real opposite crossover just because EMA20 slope lags.
+                    # If EMA5 and the completed close are already across EMA20, begin
+                    # guarded confirmation instead of keeping a stale directional state.
+                    raw_side = (
+                        "BULLISH" if e5 > e20 and close_now > e20
+                        else "BEARISH" if e5 < e20 and close_now < e20
+                        else ""
+                    )
+                    if raw_side == cross and cross != previous_direction:
+                        bars_since_signal = None
+                        try:
+                            signal_key = str(state.get("last_signal_bar_key") or "")
+                            if signal_key:
+                                signal_ts = pd.to_datetime(signal_key, format="%Y%m%d%H%M", errors="coerce")
+                                if not pd.notna(signal_ts):
+                                    signal_ts = pd.to_datetime(signal_key, errors="coerce")
+                                current_ts = pd.to_datetime(bar_key, format="%Y%m%d%H%M", errors="coerce")
+                                if not pd.notna(current_ts):
+                                    current_ts = pd.to_datetime(bar_key, errors="coerce")
+                                if pd.notna(signal_ts) and pd.notna(current_ts):
+                                    bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
+                        except Exception:
+                            bars_since_signal = None
+                        guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                        reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
+                        rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
+                        required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
+                        required_confirm = _required_confirm_for(cross, required_confirm)
+                        state["pending_direction"], state["pending_count"], state["pending_bar_key"] = cross, 1, bar_key
+                        state["pending_required_count"] = required_confirm
+                        trigger = f"EMA520_CROSS_PENDING_FILTER_{cross}_1/{required_confirm}"
+                    else:
+                        state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                        state.pop("pending_required_count", None)
+                        trigger=f"EMA520_REJECTED_FILTER_{cross}"
                 elif cross==previous_direction:
                     state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                     state.pop("pending_required_count", None)
