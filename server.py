@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.20.17
+# Version: 10.20.18
+# 10.20.18: Add EMA5/EMA10 early candidate and EMA60 trend context; require stronger confirmation for weak/countertrend candidates.
 # 10.20.17: Prevent NEUTRAL from becoming directional based on EMA alignment alone; recover only a confirmed crossover from completed-bar history.
 # 10.20.16: Reconcile missed EMA5/EMA20 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
 # 10.20.15: USA final Vertex entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
@@ -26,7 +27,7 @@ server.py - KOR / USA Unified Trading System
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
 # 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
-# Current engine baseline: KOR/USA EMA520_CROSS_1M 10.20.17
+# Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM + EMA60_CONTEXT 10.20.18
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
 # 10.18.4: GREEN pivot 가격 하향 이탈 시 USA 즉시 RED 전환; 기존 BEARISH→GREEN 저점 반등 확인 유지
@@ -141,9 +142,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.20.17"
-KOR_ENGINE_VERSION = "10.20.17"
-USA_ENGINE_VERSION = "10.20.17"
+VERSION = "10.20.18"
+KOR_ENGINE_VERSION = "10.20.18"
+USA_ENGINE_VERSION = "10.20.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -514,6 +515,11 @@ LIVE_CONFIG = {
     "EMA520_SLOPE_LOOKBACK": 3,
     "EMA520_SLOPE_MIN_PCT": 0.01,
     "EMA520_CONFIRM_BARS": 2,
+    # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
+    "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
+    # EMA60 is context, not an absolute trend gate; countertrend signals need one extra confirmation bar.
+    "EMA60_SLOPE_LOOKBACK": 3,
+    "EMA60_SLOPE_MIN_PCT": 0.01,
     # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
     "EMA520_REVERSAL_GUARD_BARS": 5,
     "EMA520_REVERSAL_CONFIRM_BARS": 3,
@@ -8598,14 +8604,17 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         frame = frame.loc[valid].copy()
         closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
         slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
-        # EMA20 plus the slope lookback and the current bar: 24 completed bars when slope_n=3.
+        # EMA5/EMA20 direction keeps the existing 24-bar warmup; EMA60 is optional context until ready.
         min_completed_bars = 20 + slope_n + 1
         if len(closes) < min_completed_bars:
             raise ValueError(f"need {min_completed_bars} completed bars, got {len(closes)}")
 
         ema5 = closes.ewm(span=5,adjust=False).mean()
+        ema10 = closes.ewm(span=10,adjust=False).mean()
         ema20 = closes.ewm(span=20,adjust=False).mean()
+        ema60 = closes.ewm(span=60,adjust=False).mean()
         e5,e5_prev = float(ema5.iloc[-1]),float(ema5.iloc[-2])
+        e10,e10_prev = float(ema10.iloc[-1]),float(ema10.iloc[-2])
         e20,e20_prev = float(ema20.iloc[-1]),float(ema20.iloc[-2])
         close_now = float(closes.iloc[-1])
         slope_base = float(ema20.iloc[-1-slope_n])
@@ -8616,6 +8625,20 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         fast_distance = max(0.05,float(LIVE_CONFIG.get("EMA520_FAST_DISTANCE_PCT",0.30) or 0.30))
         fast_slope = max(min_slope,float(LIVE_CONFIG.get("EMA520_FAST_SLOPE_PCT",0.08) or 0.08))
         confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
+        candidate_lookback = max(1,int(LIVE_CONFIG.get("EMA510_CANDIDATE_LOOKBACK_BARS",10) or 10))
+        ema60_slope_n = max(1,int(LIVE_CONFIG.get("EMA60_SLOPE_LOOKBACK",3) or 3))
+        ema60_min_slope = max(0.0,float(LIVE_CONFIG.get("EMA60_SLOPE_MIN_PCT",0.01) or 0.01))
+        ema60_value = float(ema60.iloc[-1]) if len(closes) >= 60 else None
+        ema60_slope_pct = None
+        ema60_bias = ""
+        if len(closes) >= 60 + ema60_slope_n:
+            ema60_slope_base = float(ema60.iloc[-1-ema60_slope_n])
+            ema60_slope_pct = ((ema60_value/ema60_slope_base)-1.0)*100.0 if ema60_slope_base else 0.0
+            if close_now > ema60_value and ema60_slope_pct >= ema60_min_slope:
+                ema60_bias = "BULLISH"
+            elif close_now < ema60_value and ema60_slope_pct <= -ema60_min_slope:
+                ema60_bias = "BEARISH"
+        ema60_bias = ema60_bias or "NEUTRAL"
 
         row=frame.iloc[-1]
         if "minute_key" in frame.columns:
@@ -8632,6 +8655,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         golden = e5_prev <= e20_prev and e5 > e20
         dead = e5_prev >= e20_prev and e5 < e20
         cross = "BULLISH" if golden else "BEARISH" if dead else ""
+        ema510_golden = e5_prev <= e10_prev and e5 > e10
+        ema510_dead = e5_prev >= e10_prev and e5 < e10
+        cross510 = "BULLISH" if ema510_golden else "BEARISH" if ema510_dead else ""
+        ema510_relation = "BULLISH" if e5 > e10 else "BEARISH" if e5 < e10 else ""
         aligned = ""
         if e5 > e20 and close_now > e20 and slope_pct >= min_slope:
             aligned = "BULLISH"
@@ -8644,6 +8671,33 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         trigger=str(state.get("last_trigger") or "EMA520_HOLD")
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
+
+        # EMA5/EMA10 creates an early candidate; this alone can never emit a trading signal.
+        candidate_direction = _dir(state.get("ema510_candidate_direction"))
+        candidate_age = max(0,int(state.get("ema510_candidate_age_bars",0) or 0))
+        candidate_bar_key = str(state.get("ema510_candidate_bar_key") or "")
+        if new_bar:
+            if cross510:
+                candidate_direction, candidate_age, candidate_bar_key = cross510, 0, bar_key
+                state["ema510_candidate_direction"] = candidate_direction
+                state["ema510_candidate_age_bars"] = candidate_age
+                state["ema510_candidate_bar_key"] = candidate_bar_key
+            elif candidate_direction in ("BULLISH","BEARISH"):
+                candidate_age += 1
+                if candidate_age > candidate_lookback or ema510_relation != candidate_direction:
+                    candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
+                state["ema510_candidate_direction"] = candidate_direction
+                state["ema510_candidate_age_bars"] = candidate_age
+                state["ema510_candidate_bar_key"] = candidate_bar_key
+        candidate_matches_direction = (
+            candidate_direction in ("BULLISH","BEARISH")
+            and candidate_age <= candidate_lookback
+            and ema510_relation == candidate_direction
+        )
+        def _required_confirm_for(target_direction, base_required):
+            candidate_matches = bool(candidate_matches_direction and candidate_direction == target_direction)
+            ma60_conflicts = ema60_bias in ("BULLISH","BEARISH") and ema60_bias != target_direction
+            return max(int(base_required), confirm_n + (1 if (not candidate_matches or ma60_conflicts) else 0))
         if new_bar:
             state["last_bar_key"]=bar_key
             if cross:
@@ -8684,11 +8738,21 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         and bars_since_signal <= guard_bars
                     )
                     required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
-                    if fast and not rapid_opposite:
+                    required_confirm = _required_confirm_for(cross, required_confirm)
+                    fast_candidate_ok = (
+                        candidate_matches_direction
+                        and candidate_direction == cross
+                        and ema60_bias in ("NEUTRAL", cross)
+                    )
+                    if fast and fast_candidate_ok and not rapid_opposite:
                         state["direction"]=cross
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                         state.pop("pending_required_count", None)
                         state["last_signal_bar_key"]=bar_key
+                        state["ema510_candidate_direction"] = "NEUTRAL"
+                        state["ema510_candidate_age_bars"] = 0
+                        state["ema510_candidate_bar_key"] = ""
+                        candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
                         trigger,changed=f"EMA520_FAST_{cross}",True
                     else:
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
@@ -8707,6 +8771,11 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                         state.pop("pending_required_count", None)
                         state["last_signal_bar_key"]=bar_key
+                        if candidate_direction == pending:
+                            state["ema510_candidate_direction"] = "NEUTRAL"
+                            state["ema510_candidate_age_bars"] = 0
+                            state["ema510_candidate_bar_key"] = ""
+                            candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
                         trigger,changed=f"EMA520_CONFIRMED_{pending}",True
                     else:
                         trigger=f"EMA520_CONFIRM_{pending}_{count}/{required_confirm}"
@@ -8740,6 +8809,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 # Missing signal age is treated as recent; require the stronger 3-completed-bar confirmation.
                 rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
                 required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
+                required_confirm = _required_confirm_for(aligned, required_confirm)
                 state["pending_direction"] = aligned
                 state["pending_count"] = 1
                 state["pending_bar_key"] = bar_key
@@ -8750,17 +8820,34 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 # Rebuild the most recent real EMA5/EMA20 crossover from completed bars.
                 latest_cross_index = None
                 latest_cross_direction = ""
+                latest_510_cross_index = None
+                latest_510_cross_direction = ""
                 for hist_i in range(1, len(closes)):
                     hist_e5_prev = float(ema5.iloc[hist_i - 1])
                     hist_e20_prev = float(ema20.iloc[hist_i - 1])
                     hist_e5_now = float(ema5.iloc[hist_i])
                     hist_e20_now = float(ema20.iloc[hist_i])
+                    hist_e10_prev = float(ema10.iloc[hist_i - 1])
+                    hist_e10_now = float(ema10.iloc[hist_i])
                     if hist_e5_prev <= hist_e20_prev and hist_e5_now > hist_e20_now:
-                        latest_cross_index = hist_i
-                        latest_cross_direction = "BULLISH"
+                        latest_cross_index, latest_cross_direction = hist_i, "BULLISH"
                     elif hist_e5_prev >= hist_e20_prev and hist_e5_now < hist_e20_now:
-                        latest_cross_index = hist_i
-                        latest_cross_direction = "BEARISH"
+                        latest_cross_index, latest_cross_direction = hist_i, "BEARISH"
+                    if hist_e5_prev <= hist_e10_prev and hist_e5_now > hist_e10_now:
+                        latest_510_cross_index, latest_510_cross_direction = hist_i, "BULLISH"
+                    elif hist_e5_prev >= hist_e10_prev and hist_e5_now < hist_e10_now:
+                        latest_510_cross_index, latest_510_cross_direction = hist_i, "BEARISH"
+
+                history_candidate_matches = (
+                    latest_510_cross_index is not None
+                    and latest_510_cross_direction == latest_cross_direction
+                    and (len(closes) - 1 - latest_510_cross_index) <= candidate_lookback
+                    and ema510_relation == latest_cross_direction
+                )
+                current_candidate_matches = bool(
+                    candidate_matches_direction and candidate_direction == latest_cross_direction
+                )
+                candidate_for_history = history_candidate_matches or current_candidate_matches
 
                 history_chain_valid = False
                 history_aligned_count = 0
@@ -8801,7 +8888,14 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                             break
                         history_aligned_count += 1
 
-                if history_chain_valid and history_aligned_count >= confirm_n:
+                history_required = max(
+                    confirm_n,
+                    confirm_n + (1 if (
+                        not candidate_for_history
+                        or (ema60_bias in ("BULLISH","BEARISH") and ema60_bias != latest_cross_direction)
+                    ) else 0),
+                )
+                if history_chain_valid and history_aligned_count >= history_required:
                     cross_row = frame.iloc[latest_cross_index]
                     if "minute_key" in frame.columns:
                         recovered_cross_key = str(cross_row.get("minute_key") or "").strip()
@@ -8821,10 +8915,15 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
                     state.pop("pending_required_count", None)
                     trigger, changed = f"EMA520_HISTORY_RECOVERED_{latest_cross_direction}", True
+                    state["ema510_candidate_direction"] = "NEUTRAL"
+                    state["ema510_candidate_age_bars"] = 0
+                    state["ema510_candidate_bar_key"] = ""
+                    candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
                     log_to_file(
                         f"🧭 [EMA520_HISTORY_RECOVERY] {mode} recovered={latest_cross_direction} "
                         f"cross_bar={recovered_cross_key or bar_key} "
-                        f"aligned_bars={history_aligned_count}/{confirm_n} current_bar={bar_key}"
+                        f"aligned_bars={history_aligned_count}/{history_required} "
+                        f"candidate={'Y' if candidate_for_history else 'N'} EMA60={ema60_bias} current_bar={bar_key}"
                     )
                 elif history_chain_valid and history_aligned_count > 0:
                     # A real crossover exists in the available history, but it has not
@@ -8832,10 +8931,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     state["pending_direction"] = latest_cross_direction
                     state["pending_count"] = history_aligned_count
                     state["pending_bar_key"] = bar_key
-                    state["pending_required_count"] = confirm_n
+                    state["pending_required_count"] = history_required
                     trigger = (
                         f"EMA520_HISTORY_PENDING_{latest_cross_direction}_"
-                        f"{history_aligned_count}/{confirm_n}"
+                        f"{history_aligned_count}/{history_required}"
                     )
                 else:
                     # No verifiable cross, or the bars since the cross no longer agree:
@@ -8873,8 +8972,25 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 entry_allowed=entry_score>=entry_min
                 entry_reason=f"Close/EMA20/EMA50/RSI2={entry_score}/3; PRICE={price_ema20_ok} EMA20-50={ema20_50_ok} RSI2={rsi_ok}"
 
+        pending_required_for_log = max(2,int(state.get("pending_required_count",confirm_n) or confirm_n))
+        candidate_direction = _dir(state.get("ema510_candidate_direction"))
+        candidate_age = max(0,int(state.get("ema510_candidate_age_bars",0) or 0))
+        candidate_bar_key = str(state.get("ema510_candidate_bar_key") or "")
+        if candidate_direction not in ("BULLISH","BEARISH") or candidate_age > candidate_lookback:
+            candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
         if new_bar:
-            log_to_file(f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} EMA5={e5:.4f} EMA20={e20:.4f} gap={gap_pct:+.3f}% close/EMA20={close_gap_pct:+.3f}% EMA20_slope({slope_n})={slope_pct:+.3f}% cross={cross or '-'} aligned={aligned or '-'} pending={pending}:{count}/{confirm_n} direction={direction} trigger={trigger}")
+            ema60_text = f"{ema60_value:.4f}" if ema60_value is not None else "n/a"
+            ema60_slope_text = f"{ema60_slope_pct:+.3f}%" if ema60_slope_pct is not None else "n/a"
+            log_to_file(
+                f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} "
+                f"EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} "
+                f"gap5/20={gap_pct:+.3f}% close/EMA20={close_gap_pct:+.3f}% "
+                f"EMA20_slope({slope_n})={slope_pct:+.3f}% cross20={cross or '-'} "
+                f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
+                f"EMA60={ema60_text} EMA60_slope={ema60_slope_text} EMA60_bias={ema60_bias} "
+                f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
+                f"direction={direction} trigger={trigger}"
+            )
         LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
         LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
         return {
@@ -8883,15 +8999,24 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
             "EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
-            "EMA5_VALUE":e5,"EMA20_VALUE":e20,"EMA20_SLOPE_PCT":slope_pct,"EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
+            "EMA5_VALUE":e5,"EMA10_VALUE":e10,"EMA20_VALUE":e20,"EMA60_VALUE":ema60_value,
+            "EMA20_SLOPE_PCT":slope_pct,"EMA60_SLOPE_PCT":ema60_slope_pct,
+            "EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
+            "EMA510_GOLDEN_CROSS":bool(ema510_golden),"EMA510_DEAD_CROSS":bool(ema510_dead),
+            "EMA510_CROSS_DIRECTION":cross510 or "NONE",
+            "EMA510_CANDIDATE_DIRECTION":candidate_direction,"EMA510_CANDIDATE_AGE_BARS":candidate_age,
+            "EMA510_CANDIDATE_BAR_KEY":candidate_bar_key,"EMA510_CANDIDATE_LOOKBACK_BARS":candidate_lookback,
+            "EMA60_BIAS":ema60_bias,"EMA60_FILTER_ENABLED":True,
             "EMA520_GOLDEN_CROSS":bool(golden),"EMA520_DEAD_CROSS":bool(dead),"EMA520_CROSS_DIRECTION":cross or "NONE","EMA520_ALIGNED_DIRECTION":aligned or "NONE",
-            "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,"EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
+            "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
+            "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
+            "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
             "EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
             "MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"EMA520_CROSS_1M | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA20={e20:.4f} | slope={slope_pct:+.3f}% gap={gap_pct:+.3f}% cross={cross or 'NONE'} | pending={pending}:{count}/{confirm_n} trigger={trigger} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}",
+            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM + EMA60_CONTEXT | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} EMA60={ema60_value if ema60_value is not None else 'N/A'} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} EMA60_bias={ema60_bias} EMA60_slope={ema60_slope_pct if ema60_slope_pct is not None else 'N/A'} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
