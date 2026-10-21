@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.11
+# Version: 10.21.12
+# 10.21.12: Add QQQ/SPY/^VXN, USA session metadata, cached NQ entry-risk gate to Vertex context; expose entry_risk in response schema.
 # 10.21.11: Expose freshness for VIX/breadth components, clarify nested QUANT/NQ prompt paths, and remove duplicate snapshot helpers.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
@@ -148,9 +149,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.11"
-KOR_ENGINE_VERSION = "10.21.11"
-USA_ENGINE_VERSION = "10.21.11"
+VERSION = "10.21.12"
+KOR_ENGINE_VERSION = "10.21.12"
+USA_ENGINE_VERSION = "10.21.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16729,8 +16730,99 @@ def _build_us10y_yield_context():
     return out
 
 
+def _build_ai_usa_session_context():
+    """Provide explicit New York/KST session context so Vertex can distinguish regular and extended hours."""
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    session = "UNKNOWN"
+    trading_day_open = False
+    trading_day_reason = ""
+    try:
+        session = str(get_usa_session(now_ny) or "UNKNOWN").upper().strip()
+    except Exception as exc:
+        trading_day_reason = f"session lookup failed: {type(exc).__name__}"
+    try:
+        trading_day_open, day_reason = is_trading_day("USA")
+        trading_day_open = bool(trading_day_open)
+        if day_reason:
+            trading_day_reason = str(day_reason)[:180]
+    except Exception as exc:
+        trading_day_open = False
+        trading_day_reason = f"trading-day lookup failed: {type(exc).__name__}"
+
+    return {
+        "analysis_time_kst": now_kst.isoformat(timespec="seconds"),
+        "analysis_time_new_york": now_ny.isoformat(timespec="seconds"),
+        "session": session,
+        "is_trading_day": trading_day_open,
+        "is_regular_session": bool(session == "REGULAR" and trading_day_open),
+        "trading_day_reason": trading_day_reason,
+        "interpretation_rule": (
+            "REGULAR=정규장; PREMARKET/AFTER=시간외 가격일 수 있음; "
+            "DAY/CLOSED=정규장 체결 중으로 가정하지 말 것. 각 지표 freshness를 따를 것."
+        ),
+    }
+
+
+def _build_ai_nq_soxl_entry_risk_context():
+    """Expose the existing order-gate result to Vertex without causing another market-data request."""
+    cached = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
+    if not isinstance(cached, dict) or not cached:
+        return {
+            "cache_available": False,
+            "data_usable": False,
+            "level": "NO_CACHED_RESULT",
+            "freshness": "UNAVAILABLE",
+        }
+
+    now_ts = time.time()
+    try:
+        cached_ts = float(cached.get("ts") or 0.0)
+    except (TypeError, ValueError):
+        cached_ts = 0.0
+    age_seconds = max(0.0, now_ts - cached_ts) if cached_ts > 0 else None
+    ttl_seconds = max(
+        15.0,
+        float(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_CACHE_TTL_SEC", 60) or 60),
+    )
+    freshness = (
+        "UNKNOWN" if age_seconds is None
+        else "FRESH" if age_seconds <= ttl_seconds
+        else "STALE"
+    )
+    level = str(cached.get("level") or "UNKNOWN").upper().strip()
+    usable = bool(
+        freshness == "FRESH"
+        and level not in ("", "UNKNOWN", "DATA_UNAVAILABLE", "DISABLED")
+    )
+
+    return {
+        "cache_available": True,
+        "data_usable": usable,
+        "level": level,
+        "blocked_for_new_soxl_entries": bool(cached.get("blocked", False)),
+        "reason": str(cached.get("reason") or "")[:240],
+        "nq_change_pct": cached.get("nq_pct"),
+        "nq_change_5m_pct": cached.get("change_5m_pct"),
+        "nq_change_15m_pct": cached.get("change_15m_pct"),
+        "nq_ema5": cached.get("ema5"),
+        "nq_ema20": cached.get("ema20"),
+        "nq_bar_age_minutes": cached.get("bar_age_min"),
+        "semiconductor_breadth_bear": cached.get("breadth_bear"),
+        "semiconductor_weighted_direction": cached.get("weighted_direction"),
+        "semiconductor_confirmed": bool(cached.get("semiconductor_confirmed", False)),
+        "cache_age_seconds": round(age_seconds, 1) if age_seconds is not None else None,
+        "cache_ttl_seconds": round(ttl_seconds, 1),
+        "freshness": freshness,
+        "interpretation_rule": (
+            "This is an entry-risk gate, not a standalone market-direction label. "
+            "Ignore as current evidence when data_usable=false."
+        ),
+    }
+
+
 def _build_ai_usa_context():
-    syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC")]
+    syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC"),("QQQ","NASDAQ-100 ETF"),("SPY","S&P 500 ETF"),("^VXN","NASDAQ-100 volatility index")]
     d={s:_build_ai_intraday_features(s,l) for s,l in syms}
 
     # 동일 스냅샷을 재사용해 Yahoo 재조회로 값이 달라지는 것을 방지한다.
@@ -16789,6 +16881,13 @@ def _build_ai_usa_context():
         "primary_soxl": d["SOXL"],
         "semiconductor_index": d["SOXX"],
         "nq_futures": d["NQ=F"],
+        "broad_market": {
+            "qqq_nasdaq100_etf": d["QQQ"],
+            "spy_sp500_etf": d["SPY"],
+            "vxn_nasdaq_volatility": d["^VXN"],
+        },
+        "session_context": _build_ai_usa_session_context(),
+        "nq_soxl_entry_risk_gate": _build_ai_nq_soxl_entry_risk_context(),
         "us10y_treasury_yield": us10y_yield,
         "semiconductor_leaders": [d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")],
         "momentum_alignment": {
@@ -17089,8 +17188,15 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "단, [실시간 신규진입 최종확인] 문구가 추가되면 다음 15~30분의 단기 방향 일치 여부를 우선 판단하라. "
             "horizon 필드는 응답 스키마 호환을 위해 1D로 반환하라. "
             "최근 가격, SMA20/50, RSI14, MACD, 변동성을 함께 평가하라. "
-            "Snowball QUANT 상태와 완료된 1M/5M/15M 단기 방향, SOXX, NQ 선물, VIX, VWAP, "
+            "Snowball QUANT 상태와 완료된 1M/5M/15M 단기 방향, SOXX, NQ 선물, QQQ, SPY, VIX, VXN, VWAP, "
             "반도체 상위종목의 실제 지수비중 가중 방향을 함께 평가하라. "
+            "multi_timeframe_context.session_context로 분석 시각과 미국 시장 세션(REGULAR/PREMARKET/AFTER/DAY/CLOSED)을 확인하고, "
+            "정규장 밖의 시세를 정규장 실시간 가격으로 가정하지 마라. 각 데이터의 완료봉 시각과 freshness를 따르라. "
+            "NQ/QQQ/SPY가 동반 약세이고 VXN 상승 및 SOXX/반도체 breadth 약세까지 겹치면 위험회피 근거를 강화하되, "
+            "단일 보조 지표만으로 방향을 강제하지 말고 SOXL 자체의 최신 완료봉을 우선 확인하라. "
+            "multi_timeframe_context.nq_soxl_entry_risk_gate는 신규 SOXL 진입 위험 게이트다. "
+            "data_usable=false이면 오래된/누락된 결과를 현재 근거로 쓰지 마라. "
+            "blocked_for_new_soxl_entries=true는 신규진입 위험 신호이지 그 자체로 BEARISH 방향을 뜻하지 않으며, 방향과 진입위험을 분리해 판단하라. "
             "일봉 추세와 장중 단기 추세를 반드시 분리해서 판단하라. "
             "단기 판단 우선순위는 SOXL 15M → SOXL VWAP 이격 → SOXX/반도체 breadth → NQ/VIX → "
             "Snowball QUANT/레거시 추세엔진/구조 → 일봉 지표 순이다. "
@@ -17193,6 +17299,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                         },
                         "reason": {
                             "type": "STRING",
+                        },
+                        "entry_risk": {
+                            "type": "STRING",
+                            "enum": ["NORMAL", "OVERBOUGHT", "EXTREME_OVERBOUGHT", "OVERSOLD", "EXTREME_OVERSOLD"],
                         },
                     },
                 },
