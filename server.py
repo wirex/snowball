@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.01
+# Version: 10.22.02
+# 10.22.02: Preserve the last final USA direction while Vertex confirmation is pending; do not replace it with the EMA engine's internal previous direction.
 # 10.22.01: Revalidate delayed USA Vertex retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
 # 10.21.35: Remove blank rows before trade signals; add a single blank row only before restart [SESSION] records.
 # 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA5/EMA10 candidate confirmation is absent.
@@ -169,9 +170,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.01"
-KOR_ENGINE_VERSION = "10.22.01"
-USA_ENGINE_VERSION = "10.22.01"
+VERSION = "10.22.02"
+KOR_ENGINE_VERSION = "10.22.02"
+USA_ENGINE_VERSION = "10.22.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -23268,9 +23269,11 @@ def data_thread():
             # 9.23.01: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
             # 직전 루프에서 확정한 FINAL 방향을 기준으로 한다.
             # EARLY REVERSAL 후보는 완료봉 기준으로 별도 확인한다.
-            prev_signal = LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            prev_signal = str(LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or "").upper().strip()
             if prev_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
-                prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
+                prev_signal = str(LIVE_CONFIG.get("TREND_DIRECTION") or "NEUTRAL").upper().strip()
+            if prev_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                prev_signal = "NEUTRAL"
 
             quant_result = master_quant_engine(df_lev)
             _capture_ai_quant_snapshot(quant_result, mode=mode)
@@ -23282,8 +23285,21 @@ def data_thread():
                 )
             if bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 _ma10_previous_direction = str(quant_result.get("MA10_PREVIOUS_DIRECTION") or "").upper().strip()
-                if _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
+                # 10.22.02: USA_VERTEX transition gating must compare against the last FINAL
+                # direction, not the EMA engine internal state which can already contain the
+                # unapproved candidate direction. Otherwise BEARISH→BULLISH is logged as
+                # BULLISH→BULLISH before Vertex approves the transition.
+                if mode != "USA" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
                     prev_signal = _ma10_previous_direction
+                elif mode == "USA" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH") and _ma10_previous_direction != prev_signal:
+                    _baseline_mismatch_key = f"{prev_signal}:{_ma10_previous_direction}"
+                    if LIVE_CONFIG.get("_USA_FINAL_DIRECTION_BASELINE_MISMATCH_KEY") != _baseline_mismatch_key:
+                        log_to_file(
+                            f"🧭 [USA DIRECTION BASELINE] FINAL={prev_signal} "
+                            f"| EMA internal previous={_ma10_previous_direction} "
+                            "| transition comparison uses FINAL while Vertex approval is pending"
+                        )
+                        LIVE_CONFIG["_USA_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"] = _baseline_mismatch_key
             usa_vertex_query_started_this_cycle = False
             if mode == "USA" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 # Legacy Vertex rechecks are disabled when MA10 owns both-market direction.
