@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.15
+# Version: 10.21.16
+# 10.21.16: Make AI decide KOR/USA direction reversals; use free Gemini outside USA regular hours and fall back to Quant on AI errors.
 # 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
 # 10.21.13: Reject stale/overshot USA resistance breakouts, make each resistance level one-shot per session, and release its one-shot guard only after confirmed failure.
 # 10.21.11: Expose freshness for VIX/breadth components, clarify nested QUANT/NQ prompt paths, and remove duplicate snapshot helpers.
@@ -9477,12 +9478,12 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
 
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         now_hm = now_ny.strftime("%H%M")
+        _usa_session = get_usa_session(now_ny)
         if (
             now_ny.strftime("%Y-%m-%d") != str(session_date or "")
-            or get_usa_session(now_ny) != "REGULAR"
-            or not ("0940" <= now_hm < "1550")
+            or _usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER")
         ):
-            error_reason = f"확인 가능 시간 종료({now_hm} NY)"
+            error_reason = f"활성 USA 세션 외/확인 시간 종료({_usa_session} {now_hm} NY)"
         else:
             with VERTEX_ANALYSIS_LOCK:
                 with USA_QUANT_VERTEX_GATE_LOCK:
@@ -9541,7 +9542,23 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
         gate["last_vertex_confidence"] = float(vertex_confidence or 0.0)
         gate["last_vertex_reason"] = vertex_reason or error_reason
         gate["last_query_ts"] = now_ts
-        if vertex_approved:
+        if not ai_ok:
+            quant_dir = str(quant_direction or "").upper().strip()
+            gate["status"] = "APPROVED"
+            gate["approved_ts"] = now_ts
+            gate["approved_direction"] = quant_dir
+            gate["direction_override"] = False
+            gate["quant_fallback_on_error"] = True
+            gate["reason"] = (
+                f"AI 문의 오류({error_reason or vertex_reason or '응답 실패'}) → Quant {quant_dir} 적용"
+            )
+            send_text = (
+                f"⚠️ [USA QUANT FALLBACK] AI 확인 실패 → Quant 판단 적용\\n"
+                f"• Quant 방향: {quant_dir}\\n"
+                f"• 오류: {(error_reason or vertex_reason or '응답 실패')[:180]}\\n"
+                "• 이번 전환 건은 Quant 신호를 따릅니다."
+            )
+        elif vertex_approved:
             quant_dir = str(quant_direction or "").upper().strip()
             gate["status"] = "APPROVED"
             gate["approved_ts"] = now_ts
@@ -9645,15 +9662,24 @@ def _start_usa_quant_vertex_gate_query(candidate_key, quant_direction, session_d
             return False
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         now_hm = now_ny.strftime("%H%M")
+        _usa_session = get_usa_session(now_ny)
         if (
             now_ny.strftime("%Y-%m-%d") != str(session_date or "")
-            or get_usa_session(now_ny) != "REGULAR"
-            or not ("0940" <= now_hm < "1550")
+            or _usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER")
         ):
-            gate["status"] = "BLOCKED"
-            gate["reason"] = f"Vertex 확인 시간 종료({now_hm} NY)"
-            gate["blocked_ts"] = time.time()
+            # A request that can no longer run is treated like an AI error: honor Quant.
+            gate["status"] = "APPROVED"
+            gate["approved_direction"] = str(quant_direction or "").upper().strip()
+            gate["direction_override"] = False
+            gate["last_vertex_direction"] = "ERROR"
+            gate["last_vertex_confidence"] = 0.0
+            gate["reason"] = f"AI 확인 불가({_usa_session} {now_hm} NY) → Quant 판단 적용"
+            gate["approved_ts"] = time.time()
             LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+            log_to_file(
+                f"⚠️ [USA QUANT FALLBACK] AI 문의 가능 시간이 끝남 → Quant 판단 적용 "
+                f"| candidate={quant_direction} | session={_usa_session} {now_hm} NY"
+            )
             return False
         LIVE_CONFIG["_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY"] = str(candidate_key or "")
         gate["status"] = "PENDING_FIRST" if attempt == 1 else "PENDING_CONFIRM"
@@ -9679,14 +9705,15 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
         return True, "DISABLED", "Vertex final confirmation disabled", False, direction, 0.0
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     now_hm = now_ny.strftime("%H%M")
-    if get_usa_session(now_ny) != "REGULAR" or not ("0940" <= now_hm < "1550"):
-        return True, "OUTSIDE_ENTRY_WINDOW", "", False, direction, 0.0
+    usa_session = get_usa_session(now_ny)
+    if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+        return True, "OUTSIDE_ACTIVE_SESSION", "", False, direction, 0.0
     result = quant_result if isinstance(quant_result, dict) else {}
     signal_bar_key = str(
         result.get("EMA520_SIGNAL_BAR_KEY") or result.get("EMA520_BAR_KEY") or "SESSION_DIRECTION"
     ).strip()
     session_date = now_ny.strftime("%Y-%m-%d")
-    candidate_key = f"{session_date}:{signal_bar_key}:{direction}"
+    candidate_key = f"{session_date}:{usa_session}:{signal_bar_key}:{direction}"
     launch = False
     with USA_QUANT_VERTEX_GATE_LOCK:
         gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
@@ -14853,7 +14880,7 @@ def _run_kor_vertex_candidate_confirmation(
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     if (
         now_kst.strftime("%Y-%m-%d") != str(session_date or "")
-        or not ("0910" <= now_kst.strftime("%H%M") < "1520")
+        or not ("0900" <= now_kst.strftime("%H%M") < "1520")
     ):
         _clear_kor_vertex_candidate_confirmation("session window closed")
         return
@@ -14879,6 +14906,63 @@ def _run_kor_vertex_candidate_confirmation(
     )
 
 
+def _approve_kor_candidate_quant_fallback(
+    session_date, previous_direction, candidate_direction, trigger, candidate_key,
+    candidate_bar_key="", error_reason="AI query failed"
+):
+    """On AI transport/provider/parse errors, let the still-current Quant reversal candidate proceed."""
+    try:
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        previous_direction = str(previous_direction or "").upper().strip()
+        candidate_direction = str(candidate_direction or "").upper().strip()
+        candidate_key = str(candidate_key or "").strip()
+        if (
+            now_kst.strftime("%Y-%m-%d") != str(session_date or "").strip()
+            or previous_direction not in ("BULLISH", "BEARISH")
+            or candidate_direction not in ("BULLISH", "BEARISH")
+            or candidate_direction == previous_direction
+            or str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != candidate_key
+        ):
+            log_to_file(
+                f"⏭️ [KOR QUANT FALLBACK] stale/changed candidate ignored | key={candidate_key}"
+            )
+            return False
+        last_seen = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0)
+        if last_seen <= 0 or time.time() - last_seen > 180.0:
+            log_to_file(
+                f"⏭️ [KOR QUANT FALLBACK] candidate no longer fresh | key={candidate_key}"
+            )
+            return False
+
+        _clear_kor_vertex_candidate_confirmation("AI query error; Quant fallback")
+        LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {
+            "session_date": str(session_date or ""),
+            "previous_direction": previous_direction,
+            "candidate_direction": candidate_direction,
+            "candidate_key": candidate_key,
+            "approved_at": time.time(),
+            "confidence": 0.0,
+            "first_confidence": 0.0,
+            "second_confidence": 0.0,
+            "trigger": str(trigger or "QUANT_CANDIDATE"),
+            "candidate_bar_key": str(candidate_bar_key or ""),
+            "approval_type": "QUANT_FALLBACK_ERROR",
+            "error_reason": str(error_reason or "AI query failed")[:240],
+        }
+        log_to_file(
+            f"⚠️ [KOR QUANT FALLBACK] AI 문의 실패 → Quant 전환 판단 적용 "
+            f"| {previous_direction}→{candidate_direction} | "
+            f"reason={str(error_reason or 'AI query failed')[:180]}"
+        )
+        return True
+    except Exception as fallback_error:
+        log_to_file(
+            f"⚠️ [KOR QUANT FALLBACK] fallback 처리 실패: "
+            f"{type(fallback_error).__name__}: {fallback_error}"
+        )
+        return False
+
+
 def _run_kor_vertex_candidate_review(
     session_date, previous_direction, candidate_direction, trigger, candidate_key,
     candidate_bar_key="", confirmation=False, token=""
@@ -14890,7 +14974,7 @@ def _run_kor_vertex_candidate_review(
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         if (
             now_kst.strftime("%Y-%m-%d") != str(session_date or "")
-            or not ("0910" <= now_kst.strftime("%H%M") < "1520")
+            or not ("0900" <= now_kst.strftime("%H%M") < "1520")
         ):
             if confirmation:
                 _clear_kor_vertex_candidate_confirmation("session date/window changed before second query")
@@ -14928,16 +15012,30 @@ def _run_kor_vertex_candidate_review(
         if not ok:
             log_to_file(
                 f"⚠️ [KOR VERTEX CANDIDATE] review failed | candidate={candidate_direction} "
-                f"| confirmation={confirmation} | final direction unchanged"
+                f"| confirmation={confirmation} | quant fallback requested"
             )
-            if confirmation:
-                _clear_kor_vertex_candidate_confirmation("second Vertex query failed")
+            _approve_kor_candidate_quant_fallback(
+                session_date=session_date,
+                previous_direction=previous_direction,
+                candidate_direction=candidate_direction,
+                trigger=trigger,
+                candidate_key=candidate_key,
+                candidate_bar_key=candidate_bar_key,
+                error_reason="Vertex/free Gemini request returned failure",
+            )
     except Exception as e:
         log_to_file(
             f"⚠️ [KOR VERTEX CANDIDATE] worker exception: {type(e).__name__}: {e}"
         )
-        if confirmation:
-            _clear_kor_vertex_candidate_confirmation("second Vertex query exception")
+        _approve_kor_candidate_quant_fallback(
+            session_date=session_date,
+            previous_direction=previous_direction,
+            candidate_direction=candidate_direction,
+            trigger=trigger,
+            candidate_key=candidate_key,
+            candidate_bar_key=candidate_bar_key,
+            error_reason=f"{type(e).__name__}: {e}",
+        )
     finally:
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
         LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = previous_observation_flag
@@ -14959,7 +15057,7 @@ def _schedule_kor_vertex_candidate_review(
         candidate_direction = str(candidate_direction or "").upper().strip()
         if (
             now_kst.strftime("%Y-%m-%d") != session_date
-            or not ("0910" <= now_kst.strftime("%H%M") < "1520")
+            or not ("0900" <= now_kst.strftime("%H%M") < "1520")
             or previous_direction not in ("BULLISH", "BEARISH")
             or candidate_direction not in ("BULLISH", "BEARISH")
             or candidate_direction == previous_direction
@@ -16150,51 +16248,74 @@ def _free_gemini_key_for_market(market):
 
 
 def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_vertex=None):
-    """Force Vertex AI in every session; paid Gemini API fallback is allowed only in USA regular hours."""
-    # Keep allow_vertex for compatibility with older callers, but never route to a free API key.
-    if allow_vertex is False:
-        log_to_file(
-            "🔒 [AI PROVIDER POLICY] allow_vertex=False ignored; Vertex AI is required for automatic/manual AI queries."
-        )
-    if not bool(cfg.get("enabled", True)):
-        raise RuntimeError(
-            "Vertex AI가 비활성화되어 있습니다. 모든 세션의 AI 문의에 Vertex 사용이 설정되어 있으므로 "
-            "VERTEX_AI_ENABLED 설정을 확인하세요."
-        )
+    """Use Vertex only in the USA regular session; otherwise use the market's free Gemini API."""
+    market = str(market or "USA").upper().strip()
+    usa_regular = bool(market == "USA" and _usa_regular_vertex_window_open())
+    use_vertex = bool(usa_regular and allow_vertex is not False and cfg.get("enabled", True))
 
-    if _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
+    # Paid Gemini API-key service is allowed only during the USA regular session.
+    if usa_regular and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
         log_to_file(
-            "🔁 [GEMINI FALLBACK] Vertex quota cooldown active during USA regular session → "
-            "GEMINI_API_KEY_PAYED 유료 API 키로 분석 시도"
+            "🔁 [AI PROVIDER ROUTE] USA REGULAR Vertex quota cooldown → "
+            "GEMINI_API_KEY_PAYED 유료 API로 전환"
         )
         return genai.Client(api_key=GEMINI_API_KEY_PAYED), "GEMINI_API_KEY_PAYED"
 
-    client_kwargs = {
-        "enterprise": True,
-        "project": cfg["project_id"],
-        "location": cfg["location"],
-    }
-    if credentials is not None:
-        client_kwargs["credentials"] = credentials
-    return (
-        genai.Client(
-            **client_kwargs,
-            http_options=genai_types.HttpOptions(api_version="v1"),
-        ),
-        "VERTEX_AI",
+    if use_vertex and str(cfg.get("project_id") or "").strip():
+        client_kwargs = {
+            "enterprise": True,
+            "project": str(cfg["project_id"]).strip(),
+            "location": str(cfg.get("location") or "global").strip(),
+        }
+        if credentials is not None:
+            client_kwargs["credentials"] = credentials
+        try:
+            client = genai.Client(
+                **client_kwargs,
+                http_options=genai_types.HttpOptions(api_version="v1"),
+            )
+            log_to_file("🔒 [AI PROVIDER ROUTE] USA REGULAR → Vertex AI")
+            return client, "VERTEX_AI"
+        except Exception as vertex_init_error:
+            log_to_file(
+                f"⚠️ [AI PROVIDER ROUTE] Vertex client init 실패: "
+                f"{type(vertex_init_error).__name__}: {vertex_init_error}"
+            )
+    elif usa_regular and allow_vertex is not False:
+        log_to_file(
+            "⚠️ [AI PROVIDER ROUTE] USA REGULAR Vertex 설정 미완료 → 사용 가능한 API 키 확인"
+        )
+
+    # If Vertex cannot be initialized in the USA regular session, use the paid key there
+    # when configured. Outside that one session, only the market-specific free key is eligible.
+    if usa_regular and GEMINI_API_KEY_PAYED:
+        log_to_file("🔁 [AI PROVIDER ROUTE] USA REGULAR → paid Gemini API fallback")
+        return genai.Client(api_key=GEMINI_API_KEY_PAYED), "GEMINI_API_KEY_PAYED"
+
+    key_label, api_key = _free_gemini_key_for_market(market)
+    if not api_key:
+        raise RuntimeError(
+            f"{market} 무료 Gemini API 키가 없습니다. "
+            "해당 시장의 무료 키를 설정한 뒤 다시 확인하세요."
+        )
+    log_to_file(
+        f"🔒 [AI PROVIDER ROUTE] market={market} "
+        f"session={'USA_REGULAR' if usa_regular else 'NON_REGULAR'} → {key_label} 무료 API"
     )
+    return genai.Client(api_key=api_key), key_label
 
 
 def _enforce_free_provider_offhours(client, provider, ticker, model):
-    """Compatibility shim: preserve Vertex for automatic and manual generation in every session."""
-    if str(provider or "") not in ("VERTEX_AI", "GEMINI_API_KEY_PAYED"):
+    """Reject Vertex or paid Gemini usage whenever the USA regular session is not open."""
+    provider = str(provider or "").strip()
+    usa_regular = _usa_regular_vertex_window_open()
+    if not usa_regular and provider in ("VERTEX_AI", "GEMINI_API_KEY_PAYED"):
         raise RuntimeError(
-            f"AI provider policy violation: expected Vertex AI, got {provider!r}; "
-            "Gemini API direct-key routing is not allowed for this analysis path."
+            f"AI provider policy violation: {provider} is prohibited outside USA regular hours."
         )
-    if not _usa_regular_vertex_window_open() and str(provider or "") == "GEMINI_API_KEY_PAYED":
+    if not usa_regular and provider not in ("FREE-KOR", "FREE-USA", "FREE"):
         raise RuntimeError(
-            "Outside USA regular hours, Gemini API fallback is prohibited; Vertex AI is required."
+            f"AI provider policy violation: expected free Gemini API outside USA regular hours, got {provider!r}."
         )
     return client, provider, model
 
@@ -17183,9 +17304,18 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     market = str(market or "USA").upper().strip()
     ticker = str(ticker or "SOXL").upper().strip()
-    _use_vertex_provider = True
-    cfg = _get_vertex_ai_config()
-    log_to_file("🧭 [AI PROVIDER ROUTE] 수동 USA 분석 → Vertex AI 사용 (미국 정규장 여부와 무관)")
+    _use_vertex_provider = bool(market == "USA" and _usa_regular_vertex_window_open())
+    if _use_vertex_provider:
+        cfg = _get_vertex_ai_config()
+        log_to_file("🔒 [AI PROVIDER ROUTE] USA 정규장 → Vertex AI 우선, 오류 시 유료 Gemini fallback 허용")
+    else:
+        cfg = {
+            "enabled": True,
+            "project_id": "",
+            "location": "global",
+            "model": str(GEMINI_MODEL or "gemini-3.7-flash").replace("models/", "").strip(),
+        }
+        log_to_file(f"🔒 [AI PROVIDER ROUTE] {market} 비정규장/국장 분석 → 시장별 무료 Gemini API만 사용")
 
     if _use_vertex_provider and _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
         remaining = _vertex_quota_remaining_sec()
@@ -17872,7 +18002,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         return False
 
     ticker = "KOSPI200"
-    _use_vertex_provider = True
+    # KOR uses its free Gemini API at all times; paid services are USA-regular-only.
+    _use_vertex_provider = False
     try:
         if _use_vertex_provider:
             cfg = _get_vertex_ai_config()
@@ -23284,7 +23415,6 @@ def data_thread():
             _kor_stage1_candidate_source = ""
             if (
                 mode == "KOR"
-                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and prev_signal in ("BULLISH", "BEARISH")
                 and new_signal in ("BULLISH", "BEARISH")
                 and new_signal != prev_signal
@@ -23604,7 +23734,6 @@ def data_thread():
             _kor_ai_approval_used = False
             if (
                 mode == "KOR"
-                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and prev_signal in ("BULLISH", "BEARISH")
             ):
                 _kor_approval = LIVE_CONFIG.get("_KOR_VERTEX_AI_APPROVAL_PENDING") or {}
@@ -23706,8 +23835,14 @@ def data_thread():
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
             usa_vertex_entry_release_signal = False
-            # 10.20.15: USA regular-session new entries require independent Vertex confirmation.
-            # This only gates new entries; execute_decision still handles exits and risk controls.
+            usa_is_direction_reversal = bool(
+                mode == "USA"
+                and prev_signal in ("BULLISH", "BEARISH")
+                and new_signal in ("BULLISH", "BEARISH")
+                and new_signal != prev_signal
+            )
+            # AI must decide all directional reversals in every active USA session.
+            # A failed AI request is explicitly released using the Quant candidate.
             if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
                 (
                     _vertex_entry_allowed,
@@ -23744,6 +23879,29 @@ def data_thread():
                 elif _vertex_entry_allowed:
                     quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = False
                     quant_result["USA_VERTEX_APPROVAL_CONFIDENCE"] = _vertex_approved_confidence
+                if not _vertex_entry_allowed and usa_is_direction_reversal:
+                    _usa_hold_key = str(
+                        quant_result.get("EMA520_SIGNAL_BAR_KEY")
+                        or quant_result.get("EMA520_BAR_KEY")
+                        or f"{prev_signal}:{new_signal}"
+                    )
+                    _usa_hold_log_key = f"{_usa_hold_key}:{prev_signal}:{new_signal}:{_vertex_entry_status}"
+                    if LIVE_CONFIG.get("_USA_VERTEX_TRANSITION_HOLD_LAST_LOG_KEY") != _usa_hold_log_key:
+                        log_to_file(
+                            f"⏳ [USA VERTEX TRANSITION HOLD] {prev_signal} 유지 "
+                            f"| Quant 후보={new_signal} | status={_vertex_entry_status} "
+                            f"| AI 승인 대기"
+                        )
+                        LIVE_CONFIG["_USA_VERTEX_TRANSITION_HOLD_LAST_LOG_KEY"] = _usa_hold_log_key
+                    quant_result["USA_VERTEX_CANDIDATE_DIRECTION"] = new_signal
+                    quant_result["USA_VERTEX_TRANSITION_PENDING"] = True
+                    new_signal = prev_signal
+                    quant_result["TREND_DIRECTION"] = prev_signal
+                    reason = (
+                        f"{reason} | USA Vertex transition pending; keep {prev_signal} "
+                        f"until AI approval or Quant fallback"
+                    )
+                    quant_result["REASON"] = reason
                 if not _vertex_entry_allowed:
                     entry_filter_allowed = False
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False

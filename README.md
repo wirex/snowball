@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.21.15
+### Quant Core — Version 10.21.16
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -137,10 +137,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.21.13**
+**10.21.16**
 
 ### Recent Version History
 
+- **10.21.16** — Require AI adjudication before directional reversals in KOR and all active USA sessions. Use Vertex only during USA regular hours; use market-specific free Gemini APIs for KOR and non-regular USA sessions. AI request/provider/parse errors fall back to the Quant reversal candidate.
 - **10.21.15** — Enable Hard/Soft Stop monitoring in USA AFTER as well as DAY/PREMARKET/REGULAR. The AUTO monitor route now recognises all tradable USA sessions; AFTER stop decisions require a fresh price quote rather than a stale balance-cache quote.
 - **10.21.14** — /auto ON now permits USA DAY, PREMARKET, REGULAR and AFTER sessions with separate buy/sell cutoffs; Korea remains within KRX regular hours. Regular-close liquidation is deferred until the final AFTER-session close when auto trading remains enabled.
 - **10.21.13** — Prevent repeated USA resistance-breakout overrides: reject stale levels more than 0.75% above the resistance by default, consume each applied resistance level once per session, and allow reuse only after a confirmed breakout failure. EMA5/EMA10 crosses remain candidate-only; EMA5/EMA20 direction confirmation is unchanged.
