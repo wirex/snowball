@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.23
+# Version: 10.21.24
+# 10.21.24: NQ futures data unavailable now falls back to Quant for entry gating; independently detected risk-off still blocks SOXL buys.
 # 10.21.23: On USA AI request failure, explicitly approve the Quant direction as the configured fallback.
 # 10.21.22: Fetch six months of Yahoo daily history before feature generation; fix undefined df in AI confirmation.
 # 10.21.21: Apply free-first/paid-on-error to JSON repair calls and expose true Gemini API errors.
@@ -157,9 +158,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.23"
-KOR_ENGINE_VERSION = "10.21.23"
-USA_ENGINE_VERSION = "10.21.23"
+VERSION = "10.21.24"
+KOR_ENGINE_VERSION = "10.21.24"
+USA_ENGINE_VERSION = "10.21.24"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10407,7 +10408,8 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
     정책:
       - FUTURES_WATCH: 경고만 전송, 진입은 차단하지 않는다.
       - RISK_OFF / STRONG_RISK_OFF: SOXL 신규 매수만 차단한다.
-      - NQ 데이터가 없거나 완료 5분봉이 20분보다 오래되면 fail-closed로 신규 매수 보류.
+      - NQ 데이터가 없거나 완료 5분봉이 지연되면 DATA_UNAVAILABLE로 기록하되 Quant 판단을 우선한다.
+      - 데이터 미확인만으로 신규 매수를 차단하지 않는다. 별도로 확인된 RISK_OFF만 신규 SOXL 매수를 차단한다.
       - BEARISH 청산/전환 판단과 보유 포지션 관리는 이 필터가 막지 않는다.
     Yahoo NQ 시세는 지연될 수 있으므로 결과에 데이터 시각/지연을 함께 기록한다.
     """
@@ -10428,8 +10430,8 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
     result = {
         "ts": now_ts,
         "level": "DATA_UNAVAILABLE",
-        "blocked": True,
-        "reason": "NQ 데이터를 확인하지 못함",
+        "blocked": False,
+        "reason": "NQ 데이터를 확인하지 못함 — Quant 판단 우선",
         "nq_pct": None,
         "change_5m_pct": None,
         "change_15m_pct": None,
@@ -10547,8 +10549,8 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
                         result["reason"] = "NQ -0.30% 이하 + 완료 5분봉 약세; 경고만 적용"
     except Exception as e:
         result["level"] = "DATA_UNAVAILABLE"
-        result["blocked"] = True
-        result["reason"] = f"{type(e).__name__}: {e}"
+        result["blocked"] = False
+        result["reason"] = f"NQ 확인 실패 — Quant 판단 우선 ({type(e).__name__}: {e})"
 
     result["ts"] = time.time()
     LIVE_CONFIG["_USA_NQ_SOXL_RISK_CACHE"] = dict(result)
@@ -10599,7 +10601,8 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
             message = (
                 "🛡️ [FUTURES DATA GUARD] USA\n"
                 f"• 나스닥 선물 확인 실패/지연: {result['reason']}\n"
-                "• 안전 조치: NQ 확인이 복구될 때까지 SOXL 신규 자동 매수 보류\n"
+                "• 안전 조치: NQ 확인 불가 — 퀀트 판단 우선\n"
+                "• 신규 매수: 퀀트 신호 및 별도 위험 차단 조건 확인 후 결정\n"
                 "• 기존 포지션 관리 및 청산 판단은 계속 허용"
             )
         elif result["level"] == "NORMAL" and previous_level in (
