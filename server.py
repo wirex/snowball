@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.14
-# 10.21.14: Enable /auto ON across USA DAY/PREMARKET/REGULAR/AFTER with session-specific buy/sell windows; keep KOR regular hours and shift USA auto close to AFTER close.
+# Version: 10.21.15
+# 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
 # 10.21.13: Reject stale/overshot USA resistance breakouts, make each resistance level one-shot per session, and release its one-shot guard only after confirmed failure.
 # 10.21.11: Expose freshness for VIX/breadth components, clarify nested QUANT/NQ prompt paths, and remove duplicate snapshot helpers.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
@@ -150,9 +150,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.14"
-KOR_ENGINE_VERSION = "10.21.14"
-USA_ENGINE_VERSION = "10.21.14"
+VERSION = "10.21.15"
+KOR_ENGINE_VERSION = "10.21.15"
+USA_ENGINE_VERSION = "10.21.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12431,10 +12431,11 @@ def close_all_positions_at_market_close():
 def stop_loss_thread():
     """손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드
 
-    ★ 장마감 보호:
-      - KOR 15:20 이후에는 손절 감시/잔고 조회를 하지 않는다.
-      - 장마감 청산 중(MARKET_CLOSE_IN_PROGRESS)에도 즉시 대기한다.
-      - 장마감 청산 후에는 stale balance 때문에 STOP_SKIP가 반복되지 않는다.
+    세션 정책:
+      - KOR 15:20 이후에는 국내 손절 감시/잔고 조회를 중단한다.
+      - USA DAY/PREMARKET/REGULAR/AFTER에서 Hard/Soft Stop을 감시한다.
+      - USA AFTER에서는 매 감시 주기마다 현재가를 새로 조회하고, 시세 조회 실패 시 오래된 가격으로 손절 판단하지 않는다.
+      - 장마감 청산 중(MARKET_CLOSE_IN_PROGRESS)에는 즉시 대기한다.
     """
     global TODAY_LOSS_COUNT, TRADING_SHUTDOWN_TODAY, BALANCE_REFRESH_REQUESTED, STOP_LOSS_COOLDOWN_DICT
 
@@ -12477,7 +12478,7 @@ def stop_loss_thread():
 
             # ★ 한국장 15:20 이후에는 손절 스레드 자체를 정지.
             # 장마감 청산 함수가 담당한다. stale balance 재조회도 금지.
-            if mode in ("KOR", "AUTO"):
+            if mode == "KOR":
                 kst_hm = now.hour * 100 + now.minute
                 if 1520 <= kst_hm < 1530:
                     hold_timers.clear()
@@ -12489,11 +12490,13 @@ def stop_loss_thread():
                 kst_hm = now.strftime("%H%M")
                 if "0900" <= kst_hm < "1520":
                     bal_mode = "KOR"
-                elif is_usa_regular_hours(ny):
-                    bal_mode = "USA"
                 else:
-                    time.sleep(10)
-                    continue
+                    _auto_usa_session = get_usa_session(ny)
+                    if _auto_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                        bal_mode = "USA"
+                    else:
+                        time.sleep(10)
+                        continue
             else:
                 bal_mode = mode if mode in ("KOR", "USA") else CURRENT_MODE
 
@@ -12501,14 +12504,22 @@ def stop_loss_thread():
                 time.sleep(10)
                 continue
 
-            # USA 프리마켓도 실제 자동매매 세션이므로 보유 포지션의
-            # Hard/Soft Stop 및 Trend Exit 감시를 수행한다.
-            # 장외(CLOSED/AFTER)에서만 리스크 감시를 중단한다.
+            # 10.21.15: 보유 포지션 손절 감시는 모든 자동거래 가능 USA 세션에서 수행한다.
+            # CLOSED에서는 감시하지 않으며, AFTER에서는 매 회 현재가를 강제로 갱신한다.
+            usa_session = ""
             if bal_mode == "USA":
                 usa_session = get_usa_session()
-                if usa_session not in ("DAY", "PREMARKET", "REGULAR"):
+                if usa_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+                    hold_timers.clear()
                     time.sleep(10)
                     continue
+            _stop_monitor_session = f"{bal_mode}:{usa_session or 'REGULAR'}"
+            if LIVE_CONFIG.get("_STOP_LOSS_MONITOR_SESSION") != _stop_monitor_session:
+                LIVE_CONFIG["_STOP_LOSS_MONITOR_SESSION"] = _stop_monitor_session
+                log_to_file(
+                    f"🛡️ [STOP_MONITOR_SESSION] 활성 | {_stop_monitor_session} | "
+                    "Hard/Soft Stop 감시 가능"
+                )
 
             _, _, holdings = account_balance(mode=bal_mode, force=False)
             if not holdings:
@@ -12560,7 +12571,27 @@ def stop_loss_thread():
                 if qty <= 0 or pprice <= 0:
                     continue
 
-                if cprice <= 0:
+                if bal_mode == "USA" and usa_session == "AFTER":
+                    try:
+                        _after_live_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                    except Exception as _after_price_error:
+                        _after_live_price = 0.0
+                        log_event_keepalive(
+                            f"STOP_AFTER_PRICE_{ticker}",
+                            f"⚠️ [STOP AFTER PRICE] {ticker} 애프터 현재가 조회 실패: "
+                            f"{type(_after_price_error).__name__} — 시세 재확인 전 손절 판정 보류",
+                            interval_sec=60,
+                        )
+                    if _after_live_price <= 0:
+                        log_event_keepalive(
+                            f"STOP_AFTER_PRICE_WAIT_{ticker}",
+                            f"⏳ [STOP AFTER PRICE] {ticker} 실시간 현재가 없음 — "
+                            "오래된 잔고 가격으로 손절 판단하지 않고 다음 주기에 재시도",
+                            interval_sec=60,
+                        )
+                        continue
+                    cprice = _after_live_price
+                elif cprice <= 0:
                     try:
                         cprice = float(fetch_current_price(ticker, mode=bal_mode))
                     except Exception:
