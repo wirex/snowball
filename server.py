@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.18
-# 10.21.18: Retry AI response failures once; block new USA entries if both AI confirmation attempts fail.
+# Version: 10.21.19
+# 10.21.19: Fix AI-gate failure notification formatting; retry AI failures once and block unconfirmed USA entries.
 # 10.21.17: Guard short EMA520 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
 # 10.21.16: Make AI decide KOR/USA direction reversals; use free Gemini outside USA regular hours and fall back to Quant on AI errors.
 # 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
@@ -153,9 +153,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.18"
-KOR_ENGINE_VERSION = "10.21.18"
-USA_ENGINE_VERSION = "10.21.18"
+VERSION = "10.21.19"
+KOR_ENGINE_VERSION = "10.21.19"
+USA_ENGINE_VERSION = "10.21.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9631,9 +9631,9 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
                 gate["reason"] = f"1차 AI 응답 실패({ai_error}); 60초 후 재확인"
                 schedule_second_check = True
                 send_text = (
-                    f"⏳ [USA AI 최종확인 대기] Quant={quant_direction} / AI 응답 실패\\n"
-                    f"• 오류: {ai_error}\\n"
-                    "• 60초 후 한 번 더 확인합니다. 확인 전 신규 진입은 보류합니다.\\n"
+                    f"⏳ [USA AI 최종확인 대기] Quant={quant_direction} / AI 응답 실패\n"
+                    f"• 오류: {ai_error}\n"
+                    "• 60초 후 한 번 더 확인합니다. 확인 전 신규 진입은 보류합니다.\n"
                     "• 기존 포지션 청산·손절 감시는 유지됩니다."
                 )
             else:
@@ -9641,9 +9641,9 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
                 gate["blocked_ts"] = now_ts
                 gate["reason"] = f"AI 2회 연속 응답 실패; 신규 진입 차단({ai_error})"
                 send_text = (
-                    f"🛑 [USA AI 최종확인 차단] Quant={quant_direction} / AI 2회 응답 실패\\n"
-                    f"• 오류: {ai_error}\\n"
-                    "• 이번 전환의 신규 진입은 차단합니다. Quant 방향은 기록만 하며, AI 승인으로 간주하지 않습니다.\\n"
+                    f"🛑 [USA AI 최종확인 차단] Quant={quant_direction} / AI 2회 응답 실패\n"
+                    f"• 오류: {ai_error}\n"
+                    "• 이번 전환의 신규 진입은 차단합니다. Quant 방향은 기록만 하며, AI 승인으로 간주하지 않습니다.\n"
                     "• 기존 포지션 청산·손절 감시는 유지됩니다."
                 )
         elif vertex_approved:
