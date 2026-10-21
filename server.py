@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.09
-# 10.21.09: Force Vertex for automatic and manual AI client routing in every session; prohibit off-hours Gemini API fallback.
+# Version: 10.21.10
+# 10.21.10: Pass live QUANT EMA/cross snapshot to Vertex; add per-symbol data freshness and NQ futures context to KOR analysis.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
@@ -148,9 +148,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.09"
-KOR_ENGINE_VERSION = "10.21.09"
-USA_ENGINE_VERSION = "10.21.09"
+VERSION = "10.21.10"
+KOR_ENGINE_VERSION = "10.21.10"
+USA_ENGINE_VERSION = "10.21.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16225,124 +16225,229 @@ def _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prep
         return pd.DataFrame()
 
 
-def _build_ai_intraday_features(symbol,label=None):
-    """5분 완료봉 기준 모멘텀/EMA/RSI/ATR/RVOL 및 실제 HH/HL/LH/LL."""
-    df=_fetch_yahoo_ohlcv_intraday(symbol)
-    if df.empty:return {"symbol":symbol,"label":label or symbol,"data_available":False}
-    close=df["Close"].astype(float);high=df["High"].astype(float);low=df["Low"].astype(float);vol=df["Volume"].fillna(0).astype(float)
-    def chg(n):
-        if len(close)<=n:return None
-        b=float(close.iloc[-1-n]);return (float(close.iloc[-1])/b-1)*100 if b>0 else None
-    ema9=close.ewm(span=9,adjust=False).mean();ema20=close.ewm(span=20,adjust=False).mean()
-    d=close.diff();g=d.where(d>0,0.0).rolling(14).mean();l=(-d.where(d<0,0.0)).rolling(14).mean();rsi=100-100/(1+g/l.replace(0,np.nan))
-    tr=pd.concat([high-low,(high-close.shift(1)).abs(),(low-close.shift(1)).abs()],axis=1).max(axis=1);atr=tr.rolling(14).mean()
-    sh=[];sl=[]
-    for i in range(2,len(df)-2):
-        hi=float(high.iloc[i]);lo=float(low.iloc[i])
-        if hi>=float(high.iloc[i-2:i].max()) and hi>float(high.iloc[i+1:i+3].max()):sh.append(hi)
-        if lo<=float(low.iloc[i-2:i].min()) and lo<float(low.iloc[i+1:i+3].min()):sl.append(lo)
-    hs="INSUFFICIENT" if len(sh)<2 else ("HH" if sh[-1]>sh[-2] else "LH");ls="INSUFFICIENT" if len(sl)<2 else ("HL" if sl[-1]>sl[-2] else "LL")
-    structure="BULLISH" if hs=="HH" and ls=="HL" else "BEARISH" if hs=="LH" and ls=="LL" else "CONFLICT" if hs=="HH" and ls=="LL" else "MIXED" if hs=="LH" and ls=="HL" else "NEUTRAL"
-    avg=float(vol.iloc[-21:-1].mean()) if len(vol)>=21 else 0.0;cur=float(close.iloc[-1]);hi20=float(high.tail(20).max());lo20=float(low.tail(20).min())
-    return {"symbol":symbol,"label":label or symbol,"data_available":True,"bar_interval":"5m_completed","bars_used":int(len(df)),"current":round(cur,4),
-      "change_5m_pct":round(chg(1),4) if chg(1) is not None else None,"change_15m_pct":round(chg(3),4) if chg(3) is not None else None,
-      "change_30m_pct":round(chg(6),4) if chg(6) is not None else None,"change_60m_pct":round(chg(12),4) if chg(12) is not None else None,
-      "ema9":round(float(ema9.iloc[-1]),4),"ema20":round(float(ema20.iloc[-1]),4),
-      "ema20_slope_30m_pct":round((float(ema20.iloc[-1])/float(ema20.iloc[-7])-1)*100,4) if len(ema20)>=7 and float(ema20.iloc[-7])>0 else None,
-      "rsi14":round(float(rsi.iloc[-1]),4) if pd.notna(rsi.iloc[-1]) else None,"atr14":round(float(atr.iloc[-1]),4) if pd.notna(atr.iloc[-1]) else None,
-      "rvol20":round(float(vol.iloc[-1]/avg),4) if avg>0 else None,"recent20_high":round(hi20,4),"recent20_low":round(lo20,4),
-      "distance_to_high_pct":round((cur/hi20-1)*100,4) if hi20>0 else None,"distance_to_low_pct":round((cur/lo20-1)*100,4) if lo20>0 else None,
-      "swing_high_state":hs,"swing_low_state":ls,"structure":structure}
-
-
-def _build_ai_daily_features(symbol,range_="6mo"):
-    """AI용 완료 일봉 기술지표."""
-    df=fetch_yahoo_daily_history(symbol,range_=range_)
-    if df.empty or len(df)<60:return {"symbol":symbol,"data_available":False}
-    w=df.iloc[:-1].copy();c=w["Close"].astype(float);h=w["High"].astype(float);lo=w["Low"].astype(float);v=w["Volume"].fillna(0).astype(float)
-    s20=c.rolling(20).mean();s50=c.rolling(50).mean();e12=c.ewm(span=12,adjust=False).mean();e26=c.ewm(span=26,adjust=False).mean();m=e12-e26;ms=m.ewm(span=9,adjust=False).mean()
-    d=c.diff();g=d.where(d>0,0.0).rolling(14).mean();l=(-d.where(d<0,0.0)).rolling(14).mean();r=100-100/(1+g/l.replace(0,np.nan))
-    return {"symbol":symbol,"data_available":True,"bars_used":int(len(w)),"last_completed_close":round(float(c.iloc[-1]),4),"sma20":round(float(s20.iloc[-1]),4),"sma50":round(float(s50.iloc[-1]),4),
-      "rsi14":round(float(r.iloc[-1]),4) if pd.notna(r.iloc[-1]) else None,"macd":round(float(m.iloc[-1]),6),"macd_signal":round(float(ms.iloc[-1]),6),
-      "daily_return_pct":round(float(c.pct_change().iloc[-1])*100,4),"20d_return_pct":round(float(c.iloc[-1]/c.iloc[-21]-1)*100,4),"60d_return_pct":round(float(c.iloc[-1]/c.iloc[-61]-1)*100,4),
-      "annualized_volatility_pct":round(float(c.pct_change().dropna().std()*np.sqrt(252)*100),4),"20d_high":round(float(h.tail(20).max()),4),"20d_low":round(float(lo.tail(20).min()),4),
-      "rvol20":round(float(v.iloc[-1]/v.iloc[-21:-1].mean()),4) if len(v)>=21 and float(v.iloc[-21:-1].mean())>0 else None}
-
-
-def _build_ai_momentum_alignment(symbol):
-    """AI용 완료봉 1M/5M/15M 방향. 동일 종가 반복 문제를 피하기 위해 봉 자체의 수익률을 사용한다."""
-    result = {"symbol": symbol, "data_available": False}
+def _ai_bar_time_context(timestamp_value, stale_after_minutes=15.0):
+    """Normalize a completed-bar timestamp and expose its age/freshness to the AI."""
+    result = {
+        "source": "Yahoo Finance chart API",
+        "last_completed_bar_utc": None,
+        "data_age_minutes": None,
+        "freshness": "UNKNOWN",
+    }
     try:
-        d1 = _fetch_yahoo_ohlcv_intraday(symbol, interval="1m", range_="1d", include_prepost=True)
-        d5 = _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True)
-
-        def candle_pct(df):
-            if df is None or df.empty:
-                return None
-            row = df.iloc[-1]
-            op = float(row.get("Open", 0) or 0)
-            cl = float(row.get("Close", 0) or 0)
-            if op <= 0 or cl <= 0:
-                return None
-            return round((cl / op - 1.0) * 100.0, 4)
-
-        def window_pct(df, bars):
-            if df is None or df.empty or len(df) < bars:
-                return None
-            part = df.tail(bars)
-            op = float(part["Open"].iloc[0])
-            cl = float(part["Close"].iloc[-1])
-            if op <= 0 or cl <= 0:
-                return None
-            return round((cl / op - 1.0) * 100.0, 4)
-
-        # 1M = 마지막 완료 1분봉 자체, 5M = 마지막 완료 5분봉 자체,
-        # 15M = 완료 5분봉 3개를 합친 15분 방향.
-        result["1m"] = candle_pct(d1)
-        result["5m"] = candle_pct(d5)
-        result["15m"] = window_pct(d5, 3)
-
-        for k in ("1m", "5m", "15m"):
-            v = result.get(k)
-            result[f"{k}_direction"] = (
-                "BULLISH" if v is not None and v > 0.03
-                else "BEARISH" if v is not None and v < -0.03
-                else "NEUTRAL"
-            )
-
-        result["last_1m_timestamp"] = (
-            str(d1["Timestamp"].iloc[-1]) if d1 is not None and not d1.empty else None
+        stamp = pd.Timestamp(timestamp_value)
+        if pd.isna(stamp):
+            return result
+        if stamp.tzinfo is None:
+            stamp = stamp.tz_localize("UTC")
+        else:
+            stamp = stamp.tz_convert("UTC")
+        age_minutes = max(
+            0.0,
+            (pd.Timestamp.now(tz="UTC") - stamp).total_seconds() / 60.0,
         )
-        result["last_5m_timestamp"] = (
-            str(d5["Timestamp"].iloc[-1]) if d5 is not None and not d5.empty else None
-        )
-        result["data_available"] = any(
-            result.get(k) is not None for k in ("1m", "5m", "15m")
-        )
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [AI MOMENTUM] {symbol} 계산 실패: {type(e).__name__}: {e}"
-        )
+        result.update({
+            "last_completed_bar_utc": stamp.isoformat(),
+            "data_age_minutes": round(age_minutes, 2),
+            "freshness": "STALE" if age_minutes > float(stale_after_minutes) else "FRESH",
+        })
+    except Exception:
+        pass
     return result
 
 
+def _build_ai_intraday_features(symbol, label=None):
+    """Completed 5-minute OHLCV technical features with explicit source and timestamp freshness."""
+    df = _fetch_yahoo_ohlcv_intraday(symbol)
+    if df.empty:
+        return {
+            "symbol": symbol, "label": label or symbol, "data_available": False,
+            "source": "Yahoo Finance chart API", "freshness": "UNAVAILABLE",
+        }
+
+    close = df["Close"].astype(float)
+    high = df["High"].astype(float)
+    low = df["Low"].astype(float)
+    vol = df["Volume"].fillna(0).astype(float)
+    bar_time = _ai_bar_time_context(
+        df["Timestamp"].iloc[-1] if "Timestamp" in df.columns else None,
+        stale_after_minutes=15.0,
+    )
+
+    def chg(n):
+        if len(close) <= n:
+            return None
+        base = float(close.iloc[-1 - n])
+        return (float(close.iloc[-1]) / base - 1.0) * 100.0 if base > 0 else None
+
+    ema9 = close.ewm(span=9, adjust=False).mean()
+    ema20 = close.ewm(span=20, adjust=False).mean()
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0.0).rolling(14).mean()
+    loss = (-delta.where(delta < 0, 0.0)).rolling(14).mean()
+    rsi = 100.0 - 100.0 / (1.0 + gain / loss.replace(0, np.nan))
+    true_range = pd.concat([
+        high - low,
+        (high - close.shift(1)).abs(),
+        (low - close.shift(1)).abs(),
+    ], axis=1).max(axis=1)
+    atr = true_range.rolling(14).mean()
+
+    swing_highs, swing_lows = [], []
+    for i in range(2, len(df) - 2):
+        hi, lo = float(high.iloc[i]), float(low.iloc[i])
+        if hi >= float(high.iloc[i - 2:i].max()) and hi > float(high.iloc[i + 1:i + 3].max()):
+            swing_highs.append(hi)
+        if lo <= float(low.iloc[i - 2:i].min()) and lo < float(low.iloc[i + 1:i + 3].min()):
+            swing_lows.append(lo)
+
+    high_state = "INSUFFICIENT" if len(swing_highs) < 2 else ("HH" if swing_highs[-1] > swing_highs[-2] else "LH")
+    low_state = "INSUFFICIENT" if len(swing_lows) < 2 else ("HL" if swing_lows[-1] > swing_lows[-2] else "LL")
+    structure = (
+        "BULLISH" if high_state == "HH" and low_state == "HL"
+        else "BEARISH" if high_state == "LH" and low_state == "LL"
+        else "CONFLICT" if high_state == "HH" and low_state == "LL"
+        else "MIXED" if high_state == "LH" and low_state == "HL"
+        else "NEUTRAL"
+    )
+    average_volume = float(vol.iloc[-21:-1].mean()) if len(vol) >= 21 else 0.0
+    current = float(close.iloc[-1])
+    high20, low20 = float(high.tail(20).max()), float(low.tail(20).min())
+    return {
+        "symbol": symbol, "label": label or symbol, "data_available": True,
+        "bar_interval": "5m_completed", "bars_used": int(len(df)), "current": round(current, 4),
+        "change_5m_pct": round(chg(1), 4) if chg(1) is not None else None,
+        "change_15m_pct": round(chg(3), 4) if chg(3) is not None else None,
+        "change_30m_pct": round(chg(6), 4) if chg(6) is not None else None,
+        "change_60m_pct": round(chg(12), 4) if chg(12) is not None else None,
+        "ema9": round(float(ema9.iloc[-1]), 4), "ema20": round(float(ema20.iloc[-1]), 4),
+        "ema20_slope_30m_pct": (
+            round((float(ema20.iloc[-1]) / float(ema20.iloc[-7]) - 1.0) * 100.0, 4)
+            if len(ema20) >= 7 and float(ema20.iloc[-7]) > 0 else None
+        ),
+        "rsi14": round(float(rsi.iloc[-1]), 4) if pd.notna(rsi.iloc[-1]) else None,
+        "atr14": round(float(atr.iloc[-1]), 4) if pd.notna(atr.iloc[-1]) else None,
+        "rvol20": round(float(vol.iloc[-1] / average_volume), 4) if average_volume > 0 else None,
+        "recent20_high": round(high20, 4), "recent20_low": round(low20, 4),
+        "distance_to_high_pct": round((current / high20 - 1.0) * 100.0, 4) if high20 > 0 else None,
+        "distance_to_low_pct": round((current / low20 - 1.0) * 100.0, 4) if low20 > 0 else None,
+        "swing_high_state": high_state, "swing_low_state": low_state, "structure": structure,
+        **bar_time,
+    }
+def _build_ai_daily_features(symbol, range_="6mo"):
+    """AI features from completed daily bars, with the last completed date disclosed."""
+    df = fetch_yahoo_daily_history(symbol, range_=range_)
+    if df.empty or len(df) < 60:
+        return {
+            "symbol": symbol, "data_available": False,
+            "source": "Yahoo Finance chart API", "freshness": "UNAVAILABLE",
+        }
+    work = df.iloc[:-1].copy()
+    close = work["Close"].astype(float)
+    high = work["High"].astype(float)
+    low = work["Low"].astype(float)
+    volume = work["Volume"].fillna(0).astype(float)
+    sma20, sma50 = close.rolling(20).mean(), close.rolling(50).mean()
+    ema12, ema26 = close.ewm(span=12, adjust=False).mean(), close.ewm(span=26, adjust=False).mean()
+    macd = ema12 - ema26
+    macd_signal = macd.ewm(span=9, adjust=False).mean()
+    delta = close.diff()
+    gain = delta.where(delta > 0, 0.0).rolling(14).mean()
+    loss = (-delta.where(delta < 0, 0.0)).rolling(14).mean()
+    rsi = 100.0 - 100.0 / (1.0 + gain / loss.replace(0, np.nan))
+    last_date = str(work["Date"].iloc[-1]) if "Date" in work.columns else None
+    return {
+        "symbol": symbol, "data_available": True, "source": "Yahoo Finance chart API",
+        "bar_interval": "daily_completed", "last_completed_bar_date": last_date[:10] if last_date else None,
+        "freshness": "DAILY_COMPLETED", "bars_used": int(len(work)),
+        "last_completed_close": round(float(close.iloc[-1]), 4),
+        "sma20": round(float(sma20.iloc[-1]), 4), "sma50": round(float(sma50.iloc[-1]), 4),
+        "rsi14": round(float(rsi.iloc[-1]), 4) if pd.notna(rsi.iloc[-1]) else None,
+        "macd": round(float(macd.iloc[-1]), 6), "macd_signal": round(float(macd_signal.iloc[-1]), 6),
+        "daily_return_pct": round(float(close.pct_change().iloc[-1]) * 100.0, 4),
+        "20d_return_pct": round((float(close.iloc[-1]) / float(close.iloc[-21]) - 1.0) * 100.0, 4),
+        "60d_return_pct": round((float(close.iloc[-1]) / float(close.iloc[-61]) - 1.0) * 100.0, 4),
+        "annualized_volatility_pct": round(float(close.pct_change().dropna().std() * np.sqrt(252) * 100.0), 4),
+        "20d_high": round(float(high.tail(20).max()), 4), "20d_low": round(float(low.tail(20).min()), 4),
+        "rvol20": (
+            round(float(volume.iloc[-1] / volume.iloc[-21:-1].mean()), 4)
+            if len(volume) >= 21 and float(volume.iloc[-21:-1].mean()) > 0 else None
+        ),
+    }
+def _build_ai_momentum_alignment(symbol):
+    """Completed 1m/5m/15m candle momentum plus timestamp and staleness metadata."""
+    result = {"symbol": symbol, "data_available": False, "source": "Yahoo Finance chart API"}
+    try:
+        data_1m = _fetch_yahoo_ohlcv_intraday(symbol, interval="1m", range_="1d", include_prepost=True)
+        data_5m = _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True)
+
+        def candle_pct(frame):
+            if frame is None or frame.empty:
+                return None
+            row = frame.iloc[-1]
+            open_price, close_price = float(row.get("Open", 0) or 0), float(row.get("Close", 0) or 0)
+            return round((close_price / open_price - 1.0) * 100.0, 4) if open_price > 0 and close_price > 0 else None
+
+        def window_pct(frame, bars):
+            if frame is None or frame.empty or len(frame) < bars:
+                return None
+            part = frame.tail(bars)
+            open_price, close_price = float(part["Open"].iloc[0]), float(part["Close"].iloc[-1])
+            return round((close_price / open_price - 1.0) * 100.0, 4) if open_price > 0 and close_price > 0 else None
+
+        result["1m"] = candle_pct(data_1m)
+        result["5m"] = candle_pct(data_5m)
+        result["15m"] = window_pct(data_5m, 3)
+        for key in ("1m", "5m", "15m"):
+            value = result.get(key)
+            result[f"{key}_direction"] = (
+                "BULLISH" if value is not None and value > 0.03
+                else "BEARISH" if value is not None and value < -0.03
+                else "NEUTRAL"
+            )
+        timestamp_1m = data_1m["Timestamp"].iloc[-1] if data_1m is not None and not data_1m.empty else None
+        timestamp_5m = data_5m["Timestamp"].iloc[-1] if data_5m is not None and not data_5m.empty else None
+        meta_1m = _ai_bar_time_context(timestamp_1m, stale_after_minutes=5.0)
+        meta_5m = _ai_bar_time_context(timestamp_5m, stale_after_minutes=15.0)
+        result.update({
+            "last_1m_timestamp": meta_1m["last_completed_bar_utc"],
+            "last_5m_timestamp": meta_5m["last_completed_bar_utc"],
+            "last_1m_age_minutes": meta_1m["data_age_minutes"],
+            "last_5m_age_minutes": meta_5m["data_age_minutes"],
+            "last_1m_freshness": meta_1m["freshness"],
+            "last_5m_freshness": meta_5m["freshness"],
+            "data_available": any(result.get(key) is not None for key in ("1m", "5m", "15m")),
+        })
+    except Exception as e:
+        log_to_file(f"⚠️ [AI MOMENTUM] {symbol} 계산 실패: {type(e).__name__}: {e}")
+        result["error"] = type(e).__name__
+    return result
 def _build_ai_vwap_context(symbol):
-    """AI용 당일 5분봉 VWAP."""
+    """Completed-bar session VWAP plus timestamp and freshness metadata."""
     try:
         df = _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="1d", include_prepost=True)
         if df is None or df.empty:
-            return {"symbol": symbol, "data_available": False}
+            return {
+                "symbol": symbol, "data_available": False,
+                "source": "Yahoo Finance chart API", "freshness": "UNAVAILABLE",
+            }
         typical = (df["High"].astype(float) + df["Low"].astype(float) + df["Close"].astype(float)) / 3.0
-        vol = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0)
-        total = float(vol.sum())
-        vwap = float((typical * vol).sum() / total) if total > 0 else float(df["Close"].iloc[-1])
+        volume = pd.to_numeric(df["Volume"], errors="coerce").fillna(0.0)
+        total_volume = float(volume.sum())
+        vwap = float((typical * volume).sum() / total_volume) if total_volume > 0 else float(df["Close"].iloc[-1])
         current = float(df["Close"].iloc[-1])
-        return {"symbol": symbol, "data_available": True, "vwap": round(vwap, 4),
-                "distance_to_vwap_pct": round((current / vwap - 1.0) * 100.0, 4) if vwap else None}
-    except Exception:
-        return {"symbol": symbol, "data_available": False}
-
-
+        metadata = _ai_bar_time_context(
+            df["Timestamp"].iloc[-1] if "Timestamp" in df.columns else None,
+            stale_after_minutes=15.0,
+        )
+        return {
+            "symbol": symbol, "data_available": True, "vwap": round(vwap, 4),
+            "current": round(current, 4),
+            "distance_to_vwap_pct": round((current / vwap - 1.0) * 100.0, 4) if vwap else None,
+            **metadata,
+        }
+    except Exception as e:
+        log_to_file(f"⚠️ [AI VWAP] {symbol} 계산 실패: {type(e).__name__}: {e}")
+        return {"symbol": symbol, "data_available": False, "freshness": "UNAVAILABLE"}
 def _build_ai_vix_context():
     d = _build_ai_intraday_features("^VIX", "VIX")
     return {"current": d.get("current"), "change_5m_pct": d.get("change_5m_pct"),
@@ -16411,12 +16516,77 @@ def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
         return {"bias": "MIXED", "reason": f"단기 정렬 계산 실패: {type(e).__name__}"}
 
 
-def _build_ai_quant_context():
-    keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
-            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
-            "USA_BEARISH_PROTECT_ACTIVE", "USA_BULLISH_REVERSAL_BLOCKED",
-            "USA_LATE_CLOSE_BLOCKED", "USA_SIDEWAYS_ACTIVE")
-    return {k: LIVE_CONFIG.get(k) for k in keys}
+def _capture_ai_quant_snapshot(quant_result, mode=None):
+    """Save the actual master_quant_engine result for a matching Vertex request."""
+    if not isinstance(quant_result, dict):
+        return {}
+    market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
+    if market not in ("KOR", "USA"):
+        return {}
+    fields = (
+        "TREND_DIRECTION", "FINAL_SIGNAL_DIRECTION", "SIGNAL", "SCORE",
+        "SIGNAL_ENGINE", "RESOLVED_ENGINE", "ENGINE", "REASON",
+        "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY", "EMA520_CLOSE",
+        "EMA5_VALUE", "EMA10_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
+        "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
+        "EMA510_GOLDEN_CROSS", "EMA510_DEAD_CROSS", "EMA510_CROSS_DIRECTION",
+        "EMA510_CANDIDATE_DIRECTION", "EMA510_CANDIDATE_AGE_BARS",
+        "EMA510_CANDIDATE_LOOKBACK_BARS", "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS",
+        "EMA520_CROSS_DIRECTION", "EMA520_ALIGNED_DIRECTION",
+        "EMA520_PENDING_DIRECTION", "EMA520_PENDING_COUNT", "EMA520_CONFIRM_BARS",
+        "EMA520_REQUIRED_CONFIRM_BARS", "EMA520_FAST_REVERSAL", "EMA520_DIRECTION_CHANGED",
+        "EMA520_PREVIOUS_DIRECTION", "MAJOR_SWING_3M_TRIGGER",
+        "MAJOR_SWING_3M_FLIP_CONFIRMED", "MAJOR_SWING_3M_FLIP_BLOCKED",
+        "MAJOR_SWING_ENTRY_FILTER_ENABLED", "MAJOR_SWING_ENTRY_FILTER_ALLOWED",
+        "MAJOR_SWING_ENTRY_FILTER_SCORE", "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE",
+        "MAJOR_SWING_ENTRY_FILTER_REASON", "MAJOR_SWING_ENTRY_BOS_OK",
+        "MAJOR_SWING_ENTRY_EMA_OK", "MAJOR_SWING_ENTRY_RSI2_OK",
+        "MAJOR_SWING_ENTRY_EMA20", "MAJOR_SWING_ENTRY_EMA50",
+        "MAJOR_SWING_ENTRY_RSI2", "MAJOR_SWING_ENTRY_RSI2_PREV",
+        "POWER_COLOR_REGIME_BAR_KEY", "POWER_COLOR_REGIME_CLOSE",
+        "POWER_COLOR_REGIME_DIRECTION", "POWER_COLOR_REGIME_TRIGGER",
+    )
+    snapshot = {key: quant_result.get(key) for key in fields if key in quant_result}
+    snapshot.update({
+        "market": market, "source": "master_quant_engine",
+        "captured_at_epoch": time.time(),
+        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+    })
+    by_mode = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE")
+    if not isinstance(by_mode, dict):
+        by_mode = {}
+        LIVE_CONFIG["_AI_QUANT_SNAPSHOT_BY_MODE"] = by_mode
+    by_mode[market] = snapshot
+    LIVE_CONFIG["_AI_QUANT_LAST_SNAPSHOT"] = snapshot
+    return snapshot
+
+
+def _build_ai_quant_context(mode=None):
+    market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
+    if market not in ("KOR", "USA"):
+        market = "KOR"
+    by_mode = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE") or {}
+    snapshot = by_mode.get(market) if isinstance(by_mode, dict) else None
+    snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
+    captured_at = float(snapshot.get("captured_at_epoch") or 0.0)
+    age_seconds = max(0.0, time.time() - captured_at) if captured_at > 0 else None
+    context = dict(snapshot)
+    context.update({
+        "market": market,
+        "snapshot_available": bool(snapshot),
+        "snapshot_age_seconds": round(age_seconds, 1) if age_seconds is not None else None,
+        "snapshot_stale": age_seconds is None or age_seconds > 60.0,
+        "snapshot_freshness_rule": "Use as current only when snapshot_stale=false; never infer missing EMA values.",
+        "runtime_risk_flags": {
+            key: LIVE_CONFIG.get(key)
+            for key in (
+                "USA_RSI2_VALUE", "USA_BEARISH_PROTECT_ACTIVE",
+                "USA_BULLISH_REVERSAL_BLOCKED", "USA_LATE_CLOSE_BLOCKED",
+                "USA_SIDEWAYS_ACTIVE",
+            )
+        },
+    })
+    return context
 
 
 def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
@@ -16484,12 +16654,77 @@ def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
         return {"bias": "MIXED", "reason": f"단기 정렬 계산 실패: {type(e).__name__}"}
 
 
-def _build_ai_quant_context():
-    keys = ("USA_QUANT_FINAL_DIRECTION", "USA_QUANT_RAW_DIRECTION", "USA_QUANT_CANDIDATE",
-            "USA_QUANT_CANDIDATE_COUNT", "USA_QUANT_CONFIRM_BARS", "USA_RSI2_VALUE", "USA_STRUCTURE_DIRECTION",
-            "USA_BEARISH_PROTECT_ACTIVE", "USA_BULLISH_REVERSAL_BLOCKED",
-            "USA_LATE_CLOSE_BLOCKED", "USA_SIDEWAYS_ACTIVE")
-    return {k: LIVE_CONFIG.get(k) for k in keys}
+def _capture_ai_quant_snapshot(quant_result, mode=None):
+    """Save the actual master_quant_engine result for a matching Vertex request."""
+    if not isinstance(quant_result, dict):
+        return {}
+    market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
+    if market not in ("KOR", "USA"):
+        return {}
+    fields = (
+        "TREND_DIRECTION", "FINAL_SIGNAL_DIRECTION", "SIGNAL", "SCORE",
+        "SIGNAL_ENGINE", "RESOLVED_ENGINE", "ENGINE", "REASON",
+        "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY", "EMA520_CLOSE",
+        "EMA5_VALUE", "EMA10_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
+        "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
+        "EMA510_GOLDEN_CROSS", "EMA510_DEAD_CROSS", "EMA510_CROSS_DIRECTION",
+        "EMA510_CANDIDATE_DIRECTION", "EMA510_CANDIDATE_AGE_BARS",
+        "EMA510_CANDIDATE_LOOKBACK_BARS", "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS",
+        "EMA520_CROSS_DIRECTION", "EMA520_ALIGNED_DIRECTION",
+        "EMA520_PENDING_DIRECTION", "EMA520_PENDING_COUNT", "EMA520_CONFIRM_BARS",
+        "EMA520_REQUIRED_CONFIRM_BARS", "EMA520_FAST_REVERSAL", "EMA520_DIRECTION_CHANGED",
+        "EMA520_PREVIOUS_DIRECTION", "MAJOR_SWING_3M_TRIGGER",
+        "MAJOR_SWING_3M_FLIP_CONFIRMED", "MAJOR_SWING_3M_FLIP_BLOCKED",
+        "MAJOR_SWING_ENTRY_FILTER_ENABLED", "MAJOR_SWING_ENTRY_FILTER_ALLOWED",
+        "MAJOR_SWING_ENTRY_FILTER_SCORE", "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE",
+        "MAJOR_SWING_ENTRY_FILTER_REASON", "MAJOR_SWING_ENTRY_BOS_OK",
+        "MAJOR_SWING_ENTRY_EMA_OK", "MAJOR_SWING_ENTRY_RSI2_OK",
+        "MAJOR_SWING_ENTRY_EMA20", "MAJOR_SWING_ENTRY_EMA50",
+        "MAJOR_SWING_ENTRY_RSI2", "MAJOR_SWING_ENTRY_RSI2_PREV",
+        "POWER_COLOR_REGIME_BAR_KEY", "POWER_COLOR_REGIME_CLOSE",
+        "POWER_COLOR_REGIME_DIRECTION", "POWER_COLOR_REGIME_TRIGGER",
+    )
+    snapshot = {key: quant_result.get(key) for key in fields if key in quant_result}
+    snapshot.update({
+        "market": market, "source": "master_quant_engine",
+        "captured_at_epoch": time.time(),
+        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+    })
+    by_mode = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE")
+    if not isinstance(by_mode, dict):
+        by_mode = {}
+        LIVE_CONFIG["_AI_QUANT_SNAPSHOT_BY_MODE"] = by_mode
+    by_mode[market] = snapshot
+    LIVE_CONFIG["_AI_QUANT_LAST_SNAPSHOT"] = snapshot
+    return snapshot
+
+
+def _build_ai_quant_context(mode=None):
+    market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
+    if market not in ("KOR", "USA"):
+        market = "KOR"
+    by_mode = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE") or {}
+    snapshot = by_mode.get(market) if isinstance(by_mode, dict) else None
+    snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
+    captured_at = float(snapshot.get("captured_at_epoch") or 0.0)
+    age_seconds = max(0.0, time.time() - captured_at) if captured_at > 0 else None
+    context = dict(snapshot)
+    context.update({
+        "market": market,
+        "snapshot_available": bool(snapshot),
+        "snapshot_age_seconds": round(age_seconds, 1) if age_seconds is not None else None,
+        "snapshot_stale": age_seconds is None or age_seconds > 60.0,
+        "snapshot_freshness_rule": "Use as current only when snapshot_stale=false; never infer missing EMA values.",
+        "runtime_risk_flags": {
+            key: LIVE_CONFIG.get(key)
+            for key in (
+                "USA_RSI2_VALUE", "USA_BEARISH_PROTECT_ACTIVE",
+                "USA_BULLISH_REVERSAL_BLOCKED", "USA_LATE_CLOSE_BLOCKED",
+                "USA_SIDEWAYS_ACTIVE",
+            )
+        },
+    })
+    return context
 
 
 def _build_us10y_yield_context():
@@ -16561,7 +16796,7 @@ def _build_ai_usa_context():
     soxl_vwap = _build_ai_vwap_context("SOXL")
     soxx_vwap = _build_ai_vwap_context("SOXX")
     breadth = _build_ai_semiconductor_breadth()
-    quant_state = _build_ai_quant_context()
+    quant_state = _build_ai_quant_context("USA")
     us10y_yield = _build_us10y_yield_context()
     rsi2 = quant_state.get("USA_RSI2_VALUE")
     if rsi2 is not None:
@@ -16584,11 +16819,26 @@ def _build_ai_usa_context():
             sync_lag_minutes = round(abs((pd.Timestamp(soxl_ts) - pd.Timestamp(nq_ts)).total_seconds()) / 60.0, 1)
     except Exception:
         sync_lag_minutes = None
+    soxl_age = soxl_momentum.get("last_1m_age_minutes")
+    nq_age = nq_momentum.get("last_1m_age_minutes")
+    stale_inputs = (
+        soxl_momentum.get("last_1m_freshness") == "STALE"
+        or nq_momentum.get("last_1m_freshness") == "STALE"
+    )
     data_sync = {
         "SOXL_last_1m": soxl_ts,
         "NQ_last_1m": nq_ts,
+        "SOXL_age_minutes": soxl_age,
+        "NQ_age_minutes": nq_age,
+        "SOXL_freshness": soxl_momentum.get("last_1m_freshness", "UNKNOWN"),
+        "NQ_freshness": nq_momentum.get("last_1m_freshness", "UNKNOWN"),
         "SOXL_NQ_lag_minutes": sync_lag_minutes,
-        "warning": "NQ 데이터가 SOXL보다 10분 이상 오래됨" if sync_lag_minutes is not None and sync_lag_minutes >= 10 else "OK",
+        "warning": (
+            "NQ 데이터가 SOXL보다 10분 이상 오래됨"
+            if sync_lag_minutes is not None and sync_lag_minutes >= 10
+            else "STALE_INPUT" if stale_inputs
+            else "OK"
+        ),
     }
 
     return {
@@ -16621,30 +16871,36 @@ def _build_ai_usa_context():
 
 
 def _build_ai_kor_context():
+    """KOR technical context, live QUANT snapshot, KOSPI200 futures and NQ global-risk context."""
     intraday = _build_ai_intraday_features("069500.KS", "KODEX200")
     daily = _build_ai_daily_features("069500.KS", "6mo")
-    f = fetch_k200_futures_quote()
-    w = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+    futures = fetch_k200_futures_quote()
+    windows = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+    nq_futures = _build_ai_intraday_features("NQ=F", "나스닥 선물")
+    quant_state = _build_ai_quant_context("KOR")
     return {
         "kodex200_intraday": intraday,
         "kodex200_daily": daily,
         "k200_futures": (
             {
-                "price": round(float(f["price"]), 4),
-                "change_pct": round(float(f["pct"]), 4),
-                "change_pt": round(float(f["pt"]), 4),
-                "session": str(f.get("session") or ""),
+                "price": round(float(futures["price"]), 4),
+                "change_pct": round(float(futures["pct"]), 4),
+                "change_pt": round(float(futures["pt"]), 4),
+                "session": str(futures.get("session") or ""),
                 "recent_change_pct": {
-                    k: round(float(v), 4) for k, v in w.items() if v is not None
+                    key: round(float(value), 4)
+                    for key, value in windows.items()
+                    if value is not None
                 },
+                "source": "KOSPI200 futures quote",
+                "data_available": True,
             }
-            if f else {"data_available": False}
+            if futures else {"data_available": False, "source": "KOSPI200 futures quote"}
         ),
+        "nq_futures_global_context": nq_futures,
+        "quant_state": quant_state,
         "us10y_treasury_yield": _build_us10y_yield_context(),
     }
-
-
-
 def _vertex_json_text(text_value):
     """Vertex 응답 텍스트에서 JSON 객체를 안전하게 추출한다."""
     if isinstance(text_value, dict):
@@ -16902,6 +17158,9 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "SHORT_TERM_BIAS가 BEARISH이면 Vertex가 이를 MIXED로 재분류하지 말고 BEARISH 단기 정렬로 명시하라. "
             "다만 RSI2 과매도, NQ 상승, QUANT BULLISH 같은 반대 요인이 있으면 최종 bias를 NEUTRAL로 완화할 수 있으며 그 이유를 명시하라. "
             "SHORT_TERM_BIAS가 BULLISH인 경우에도 같은 원칙으로 반대 요인을 함께 평가하라. "
+            "QUANT 방향뿐 아니라 실제 EMA 값, EMA20 기울기, EMA5/EMA20 교차·정렬·pending 확인 수, 전환 사유 및 진입 필터 결과를 함께 평가하라. "
+            "quant_state.snapshot_stale=true이거나 snapshot_available=false이면 과거 QUANT 상태를 현재 상태로 가정하지 말고 그 한계를 반영하라. "
+            "각 시장 데이터의 freshness=STALE 또는 data_age_minutes가 15분을 초과하면 단기 방향 판단에서 큰 비중을 주지 말고, 오래된 데이터에만 근거해 반대 방향으로 전환하지 마라. "
             "QUANT BULLISH는 참고 신호이며 외부 단기 데이터와 충돌하면 충돌 내용을 reason에 명시하라. "
             "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 분류하라. "
             "중요: RSI2 과매수만을 이유로 BULLISH 단기 방향을 NEUTRAL로 낮추지 마라. "
@@ -17635,6 +17894,9 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
             )
             + "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
+            "nq_futures_global_context에 제공된 NQ 선물의 현재가와 5/15/30/60분 변화는 글로벌 위험 선행지표로 보조 사용하되, KOSPI200 선물보다 우선하지 않는다. "
+            "각 시장 데이터의 last_completed_bar_utc/data_age_minutes/freshness를 확인하고 freshness=STALE이거나 시각이 누락된 데이터로 방향을 단정하지 않는다. "
+            "quant_state.snapshot_available과 snapshot_stale을 먼저 확인하고, 스냅샷이 유효하면 EMA5/EMA10/EMA20, EMA20 기울기, 교차·pending·확인 봉 수 및 MAJOR_SWING_3M_TRIGGER를 실제 QUANT 근거로 비교하라. "
             "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
             "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
@@ -22156,6 +22418,7 @@ def data_thread():
                 prev_signal = LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
 
             quant_result = master_quant_engine(df_lev)
+            _capture_ai_quant_snapshot(quant_result, mode=mode)
             if bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 _ma10_previous_direction = str(quant_result.get("MA10_PREVIOUS_DIRECTION") or "").upper().strip()
                 if _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
