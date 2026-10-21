@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.16
+# Version: 10.21.17
+# 10.21.17: Guard short EMA520 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
 # 10.21.16: Make AI decide KOR/USA direction reversals; use free Gemini outside USA regular hours and fall back to Quant on AI errors.
 # 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
 # 10.21.13: Reject stale/overshot USA resistance breakouts, make each resistance level one-shot per session, and release its one-shot guard only after confirmed failure.
@@ -151,9 +152,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.16"
-KOR_ENGINE_VERSION = "10.21.16"
-USA_ENGINE_VERSION = "10.21.16"
+VERSION = "10.21.17"
+KOR_ENGINE_VERSION = "10.21.17"
+USA_ENGINE_VERSION = "10.21.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8670,9 +8671,88 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         closes = pd.to_numeric(closes_raw.loc[valid],errors="coerce").reset_index(drop=True)
         slope_n = max(1,int(LIVE_CONFIG.get("EMA520_SLOPE_LOOKBACK",3) or 3))
         # EMA5/EMA20 direction keeps the existing 24-bar warmup.
+        # A short frame is normal just after a cold start / mode switch; treat it as
+        # WARMUP instead of throwing ValueError or trying to infer a new direction.
         min_completed_bars = 20 + slope_n + 1
         if len(closes) < min_completed_bars:
-            raise ValueError(f"need {min_completed_bars} completed bars, got {len(closes)}")
+            warmup_reason = (
+                f"⏳ [EMA520 WARMUP] {mode} 완료봉 "
+                f"{len(closes)}/{min_completed_bars} — "
+                "데이터 확보 전 방향전환·신규진입 보류"
+            )
+            state["pending_direction"] = ""
+            state["pending_count"] = 0
+            state["pending_bar_key"] = ""
+            state.pop("pending_required_count", None)
+            state["ema510_candidate_direction"] = "NEUTRAL"
+            state["ema510_candidate_age_bars"] = 0
+            state["ema510_candidate_bar_key"] = ""
+            state["last_trigger"] = "EMA520_WARMUP_WAIT"
+
+            warmup_bar_key = ""
+            try:
+                warmup_row = frame.iloc[-1]
+                if "minute_key" in frame.columns:
+                    warmup_bar_key = str(warmup_row.get("minute_key") or "").strip()
+                elif "stck_bsop_date" in frame.columns and "stck_cntg_hour" in frame.columns:
+                    warmup_bar_key = (
+                        str(warmup_row.get("stck_bsop_date") or "")
+                        + str(warmup_row.get("stck_cntg_hour") or "")[:4]
+                    )
+                elif "datetime" in frame.columns:
+                    warmup_bar_key = str(warmup_row.get("datetime") or "").strip()
+                elif isinstance(frame.index, pd.DatetimeIndex):
+                    warmup_bar_key = pd.Timestamp(frame.index[-1]).strftime("%Y-%m-%d %H:%M:%S")
+                else:
+                    warmup_bar_key = str(frame.index[-1])
+            except Exception:
+                warmup_bar_key = ""
+
+            log_event_keepalive(
+                f"EMA520_WARMUP_{mode}",
+                f"{warmup_reason} | 최근 방향={previous_direction}",
+                interval_sec=60,
+            )
+            LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
+            LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+            warmup_close = float(closes.iloc[-1]) if len(closes) else None
+            return {
+                "MARKET_STATE": "EMA520_CROSS_1M",
+                "TREND_DIRECTION": previous_direction,
+                "FINAL_SIGNAL_DIRECTION": previous_direction,
+                "SIGNAL": previous_direction,
+                "SCORE": 1 if previous_direction == "BULLISH" else -1 if previous_direction == "BEARISH" else 0,
+                "SIGNAL_ENGINE": "EMA520_CROSS_1M",
+                "RESOLVED_ENGINE": "EMA520_CROSS_1M",
+                "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
+                "ENGINE": "EMA520_CROSS_1M",
+                "EMA_CROSS_ENGINE_ACTIVE": True,
+                "MA10_ENGINE_ACTIVE": True,
+                "EMA520_WARMUP_ACTIVE": True,
+                "EMA520_COMPLETED_BARS": int(len(closes)),
+                "EMA520_REQUIRED_BARS": int(min_completed_bars),
+                "EMA520_SESSION_DATE": session_date,
+                "MA10_SESSION_DATE": session_date,
+                "EMA520_BAR_KEY": warmup_bar_key,
+                "EMA520_SIGNAL_BAR_KEY": str(state.get("last_signal_bar_key") or ""),
+                "EMA520_CLOSE": warmup_close,
+                "EMA5_VALUE": None,
+                "EMA10_VALUE": None,
+                "EMA20_VALUE": None,
+                "EMA520_DIRECTION_CHANGED": False,
+                "EMA520_PREVIOUS_DIRECTION": previous_direction,
+                "MA10_PREVIOUS_DIRECTION": previous_direction,
+                "MAJOR_SWING_3M_TRIGGER": "EMA520_WARMUP_WAIT",
+                "MAJOR_SWING_3M_FLIP_CONFIRMED": False,
+                "MAJOR_SWING_3M_FLIP_BLOCKED": True,
+                "MAJOR_SWING_ENTRY_FILTER_ENABLED": mode == "KOR",
+                "MAJOR_SWING_ENTRY_FILTER_ALLOWED": False,
+                "MAJOR_SWING_ENTRY_FILTER_SCORE": 0,
+                "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE": 2 if mode == "KOR" else 0,
+                "MAJOR_SWING_ENTRY_FILTER_REASON": warmup_reason,
+                "EMA520_BAR_COUNT": int(len(closes)),
+                "REASON": warmup_reason,
+            }
 
         ema5 = closes.ewm(span=5,adjust=False).mean()
         ema10 = closes.ewm(span=10,adjust=False).mean()
@@ -10581,6 +10661,16 @@ def execute_decision(
                 entry_filter_allowed,
             )
         )
+        if bool(quant_result.get("EMA520_WARMUP_ACTIVE", False)):
+            entry_allowed = False
+            entry_filter_allowed = False
+            log_event_keepalive(
+                "EMA520_WARMUP_ENTRY_BLOCK",
+                f"⏳ [EMA520 WARMUP] {mode} 신규진입 보류 — "
+                f"{quant_result.get('EMA520_COMPLETED_BARS', 0)}/"
+                f"{quant_result.get('EMA520_REQUIRED_BARS', 24)} 완료봉 확보 전",
+                interval_sec=60,
+            )
 
     # 10.21.14: USA는 /auto ON일 때 DAY/PREMARKET/REGULAR/AFTER를 세션별 시간에 따라 허용한다.
     # CLOSED와 세션별 BUY/SELL cutoff는 is_regular_auto_trade_session()에서 제한한다.
@@ -22709,6 +22799,36 @@ def data_thread():
                 time.sleep(5)
                 continue
 
+            # 10.21.17: KOR 모드 중에도 USA 세션의 SOXL 분봉 버퍼를 분당 1회 준비한다.
+            # 모드 전환 직후 USA 완료봉이 5개뿐인 cold-start 상황을 줄인다.
+            if mode == "KOR":
+                try:
+                    _usa_collect_session = get_usa_session()
+                    _usa_collect_now = time.time()
+                    _usa_collect_last = float(
+                        LIVE_CONFIG.get("_USA_EMA_WARMUP_LAST_COLLECT_TS", 0.0) or 0.0
+                    )
+                    if (
+                        _usa_collect_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
+                        and _usa_collect_now - _usa_collect_last >= 55.0
+                    ):
+                        LIVE_CONFIG["_USA_EMA_WARMUP_LAST_COLLECT_TS"] = _usa_collect_now
+                        _usa_warmup_df = fetch_market_dataframe(USA_LEV, mode="USA")
+                        _usa_warmup_bars = 0 if _usa_warmup_df is None else int(len(_usa_warmup_df))
+                        log_event_keepalive(
+                            "USA_EMA_WARMUP_COLLECT",
+                            f"🧱 [USA BUFFER] background collect session={_usa_collect_session} "
+                            f"bars={_usa_warmup_bars} ticker={USA_LEV}",
+                            interval_sec=300,
+                        )
+                except Exception as _usa_collect_error:
+                    log_event_keepalive(
+                        "USA_EMA_WARMUP_COLLECT_ERROR",
+                        f"⚠️ [USA BUFFER] background collect failed: "
+                        f"{type(_usa_collect_error).__name__}: {_usa_collect_error}",
+                        interval_sec=120,
+                    )
+
             # 시세 수신 및 퀀트 분석
             fetch_mode = mode if mode in ("KOR", "USA") else "USA"
             df_lev = fetch_market_dataframe(CURRENT_LEV, mode=fetch_mode)
@@ -22766,6 +22886,12 @@ def data_thread():
 
             quant_result = master_quant_engine(df_lev)
             _capture_ai_quant_snapshot(quant_result, mode=mode)
+            ema520_warmup_active = bool(quant_result.get("EMA520_WARMUP_ACTIVE", False))
+            if ema520_warmup_active:
+                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
+                    quant_result.get("REASON") or "EMA520 completed-bar warmup"
+                )
             if bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 _ma10_previous_direction = str(quant_result.get("MA10_PREVIOUS_DIRECTION") or "").upper().strip()
                 if _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
@@ -23843,7 +23969,8 @@ def data_thread():
             )
             # AI must decide all directional reversals in every active USA session.
             # A failed AI request is explicitly released using the Quant candidate.
-            if mode == "USA" and new_signal in ("BULLISH", "BEARISH"):
+            # 10.21.17: do not send a stale/restored direction to Vertex during EMA warm-up.
+            if mode == "USA" and not ema520_warmup_active and new_signal in ("BULLISH", "BEARISH"):
                 (
                     _vertex_entry_allowed,
                     _vertex_entry_status,
@@ -24108,7 +24235,8 @@ def data_thread():
             # 10.14.01: 방향 전환 인식은 거래 가드와 분리한다.
             # 가드 시간에도 real_flip으로 신호/Telegram을 만들고, 주문은 별도 시간 게이트가 차단한다.
             real_flip = (
-                new_signal != prev_signal
+                not ema520_warmup_active
+                and new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
             )
             # 10.20.02: On confirmed KOR Quant direction changes, request a separate
@@ -24195,7 +24323,8 @@ def data_thread():
 
             # 10.14.01 / 10.18.11: guard time suppresses actions; release the first Vertex direction once after warmup.
             real_flip = (
-                new_signal != prev_signal
+                not ema520_warmup_active
+                and new_signal != prev_signal
                 and new_signal in ("BULLISH", "BEARISH")
             )
             usa_open_release_signal = False
@@ -24219,6 +24348,7 @@ def data_thread():
                     ).strip()
                     if (
                         _fixed_open_state_valid
+                        and not ema520_warmup_active
                         and _open_release_ny.strftime("%H%M") >= "0935"
                         and not usa_open_warmup_active
                         and _open_released_date != _open_release_date
@@ -24329,7 +24459,7 @@ def data_thread():
             # 주문 시간 게이트와 Entry Filter는 그대로 유지하며 이 경로는 알림 누락만 방지한다.
             kor_open_release_signal = False
             kor_open_release_date = ""
-            if mode == "KOR" and new_signal in ("BULLISH", "BEARISH"):
+            if mode == "KOR" and not ema520_warmup_active and new_signal in ("BULLISH", "BEARISH"):
                 try:
                     _kor_release_now = datetime.now(ZoneInfo("Asia/Seoul"))
                     kor_open_release_date = _kor_release_now.strftime("%Y-%m-%d")
@@ -24418,6 +24548,7 @@ def data_thread():
             )
             _startup_restore_first_signal = bool(
                 mode == engine_startup_mode
+                and not ema520_warmup_active
                 and time.time() - engine_process_started_ts <= 15 * 60
                 and new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
@@ -24468,7 +24599,8 @@ def data_thread():
                         )
 
             timing_alert_allowed = (
-                new_signal in ("BULLISH", "BEARISH")
+                not ema520_warmup_active
+                and new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
                 and (
                     startup_replay_signal
