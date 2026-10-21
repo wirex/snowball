@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.03
+# Version: 10.22.04
+# 10.22.04: Allow USA aftermarket paid Gemini API fallback while keeping USA premarket and other off-hours free-only.
 # 10.22.03: Use only the single configured Gemini model across Gemini API and Vertex paths; remove automatic model-version fallback.
 # 10.22.02: Preserve the last final USA direction while Vertex confirmation is pending; do not replace it with the EMA engine's internal previous direction.
 # 10.22.01: Revalidate delayed USA Vertex retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
@@ -171,9 +172,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.03"
-KOR_ENGINE_VERSION = "10.22.03"
-USA_ENGINE_VERSION = "10.22.03"
+VERSION = "10.22.04"
+KOR_ENGINE_VERSION = "10.22.04"
+USA_ENGINE_VERSION = "10.22.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1272,8 +1273,8 @@ if not GEMINI_MODEL:
 
 # Gemini API 키 라우팅:
 # - KOR: GEMINI_API_KEY를 먼저 사용, KOR 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
-# - USA: GEMINI_API_KEY2를 먼저 사용, USA 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
-# - 정규장 외에는 무료 키만 사용하며 유료 키로 넘어가지 않는다.
+# - USA: GEMINI_API_KEY2를 먼저 사용, USA 정규장/애프터마켓 중 무료 키 호출 실패 시에만 PAYED fallback
+# - USA 프리마켓 등 허용 세션 밖은 무료 키만 사용한다.
 # - 서로 다른 시장의 무료 키를 서로 섞어 쓰지 않는다.
 GEMINI_API_KEY_CANDIDATES = []  # 하위 호환/상태 표시용
 
@@ -1305,8 +1306,31 @@ def _market_regular_session_open(market):
     return False
 
 
+def _market_paid_fallback_session_open(market):
+    """유료 Gemini API fallback 허용: USA 정규장/애프터마켓, KOR 정규장."""
+    market = str(market or "").strip().upper()
+    try:
+        if market == "USA":
+            now_ny = datetime.now(ZoneInfo("America/New_York"))
+            if get_usa_session(now_ny) not in ("REGULAR", "AFTER"):
+                return False
+            is_open, _reason = is_trading_day("USA")
+            return bool(is_open)
+        if market == "KOR":
+            return bool(_market_regular_session_open("KOR"))
+    except Exception as exc:
+        try:
+            log_to_file(
+                f"🔒 [AI PROVIDER GUARD] {market} 유료 fallback 시간대 판정 실패 → fallback 금지: "
+                f"{type(exc).__name__}"
+            )
+        except Exception:
+            pass
+    return False
+
+
 def _gemini_key_candidates_for_market(market_type):
-    """시장별 무료 키를 항상 먼저, 정규장일 때만 유료 fallback 키를 뒤에 반환한다."""
+    """시장별 무료 키를 먼저 사용하고, 허용 세션에만 유료 fallback 키를 뒤에 반환한다."""
     market_type = str(market_type or "").strip().upper()
 
     if market_type == "KOR":
@@ -1320,7 +1344,7 @@ def _gemini_key_candidates_for_market(market_type):
     if free_key:
         candidates.append((free_label, free_key))
     if (
-        _market_regular_session_open(market_type)
+        _market_paid_fallback_session_open(market_type)
         and GEMINI_API_KEY_PAYED
         and GEMINI_API_KEY_PAYED not in [k for _, k in candidates]
     ):
@@ -2834,7 +2858,7 @@ JSON:
 
         for model_name in (GEMINI_MODEL,):
             for key_label, api_key in key_candidates:
-                if key_label == "PAYED" and not _usa_regular_vertex_window_open():
+                if key_label == "PAYED" and not _market_paid_fallback_session_open(market_type):
                     continue
                 try:
                     gemini_call_no = _gemini_call_counter(
@@ -14695,7 +14719,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     # 실패 시 모델 버전은 바꾸지 않고, 허용된 시간대에 한해 API 키만 fallback한다.
     for model_name in (GEMINI_MODEL,):
         for key_label, api_key in key_candidates:
-            if key_label == "PAYED" and not _usa_regular_vertex_window_open():
+            if key_label == "PAYED" and not _market_paid_fallback_session_open(market):
                 continue
             tried.append(f"{key_label}/{model_name}")
             try:
@@ -16799,24 +16823,36 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
         raise RuntimeError(
             f"{market} 무료 Gemini API 키가 없습니다. 유료 키를 기본 공급자로 사용하지 않습니다."
         )
-    session_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
+    if market == "USA":
+        try:
+            session_label = get_usa_session(datetime.now(ZoneInfo("America/New_York")))
+        except Exception:
+            session_label = "UNKNOWN"
+    else:
+        session_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
+    paid_window = (
+        "USA REGULAR/AFTER"
+        if market == "USA"
+        else "KOR REGULAR"
+    )
     log_to_file(
         f"🔒 [AI PROVIDER ROUTE] market={market} session={session_label} "
-        f"→ {key_label} 무료 API 먼저 사용; 요청 실패 시 정규장에 한해 PAYED fallback"
+        f"→ {key_label} 무료 API 먼저 사용; 요청 실패 시 {paid_window}에 PAYED fallback"
     )
     return genai.Client(api_key=api_key), key_label
 
 
 def _enforce_free_provider_offhours(client, provider, ticker, model, market="USA"):
-    """Allow market free keys anytime; the paid key is allowed only during that market's regular session."""
+    """Allow paid key only in USA REGULAR/AFTER or KOR REGULAR sessions."""
     provider = str(provider or "").strip()
     market = str(market or "USA").strip().upper()
     if provider in ("FREE-KOR", "FREE-USA", "FREE"):
         return client, provider, model
     if provider == "GEMINI_API_KEY_PAYED":
-        if not _market_regular_session_open(market):
+        if not _market_paid_fallback_session_open(market):
+            allowed = "USA regular/aftermarket" if market == "USA" else "KOR regular"
             raise RuntimeError(
-                f"AI provider policy violation: GEMINI_API_KEY_PAYED is prohibited outside {market} regular hours."
+                f"AI provider policy violation: GEMINI_API_KEY_PAYED is prohibited outside {allowed} hours."
             )
         return client, provider, model
     # This key-first route intentionally does not initialize Vertex service-account clients.
@@ -16826,7 +16862,7 @@ def _enforce_free_provider_offhours(client, provider, ticker, model, market="USA
 
 
 def _generate_content_with_paid_key_fallback(client, provider, ticker, model, contents, config, market="USA"):
-    """Try the market's free API key first; use the paid API key only after an error during that market's regular session."""
+    """Try the market's free API first; use paid fallback after errors in allowed sessions."""
     market = str(market or "USA").strip().upper()
     client, provider, model = _enforce_free_provider_offhours(
         client, provider, ticker, model, market=market
@@ -16845,14 +16881,17 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
         )
         if provider not in ("FREE-KOR", "FREE-USA", "FREE"):
             raise
-        if not _market_regular_session_open(market):
+        if not _market_paid_fallback_session_open(market):
+            allowed = "정규장/애프터마켓" if market == "USA" else "정규장"
             log_to_file(
-                f"⏭️ [AI PAID FALLBACK SKIP] {market} 정규장 외 무료 키 오류; 유료 키 사용 금지"
+                f"⏭️ [AI PAID FALLBACK SKIP] {market} 허용 세션 외 무료 키 오류; "
+                "유료 키 사용 금지"
             )
             raise
         if not GEMINI_API_KEY_PAYED:
+            allowed = "정규장/애프터마켓" if market == "USA" else "정규장"
             log_to_file(
-                f"⚠️ [AI PAID FALLBACK UNAVAILABLE] {market} 정규장이나 GEMINI_API_KEY_PAYED 미설정"
+                f"⚠️ [AI PAID FALLBACK UNAVAILABLE] {market} {allowed}이나 GEMINI_API_KEY_PAYED 미설정"
             )
             raise
 
@@ -17821,8 +17860,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     market = str(market or "USA").upper().strip()
     ticker = str(ticker or "SOXL").upper().strip()
-    # 키 라우팅 요구사항: 정규장 여부와 관계없이 무료 시장별 API 키부터 시도한다.
-    # 정규장 중 무료 API 요청이 실패한 경우에만 GEMINI_API_KEY_PAYED를 fallback으로 사용한다.
+    # 키 라우팅 요구사항: 무료 시장별 API 키부터 시도한다.
+    # USA 정규장/애프터마켓, KOR 정규장 중 무료 요청이 실패한 경우에만 유료 키를 fallback으로 사용한다.
     _use_vertex_provider = False
     cfg = {
         "enabled": True,
@@ -17830,10 +17869,18 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         "location": "global",
         "model": GEMINI_MODEL,
     }
-    _regular_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
+    if market == "USA":
+        try:
+            _regular_label = get_usa_session(datetime.now(ZoneInfo("America/New_York")))
+        except Exception:
+            _regular_label = "UNKNOWN"
+        _paid_window_label = "USA REGULAR/AFTER"
+    else:
+        _regular_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
+        _paid_window_label = "KOR REGULAR"
     log_to_file(
         f"🔒 [AI PROVIDER ROUTE] market={market} session={_regular_label} "
-        "→ FREE API primary; PAYED fallback only after free-key request error"
+        f"→ FREE API primary; {_paid_window_label} paid fallback after free-key request error"
     )
     LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
 
