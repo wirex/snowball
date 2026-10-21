@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.04
+# Version: 10.22.05
+# 10.22.05: Display actual free/paid Gemini API provider in AI summaries, USA confirmation notices, and failure messages.
 # 10.22.04: Allow USA aftermarket paid Gemini API fallback while keeping USA premarket and other off-hours free-only.
 # 10.22.03: Use only the single configured Gemini model across Gemini API and Vertex paths; remove automatic model-version fallback.
 # 10.22.02: Preserve the last final USA direction while Vertex confirmation is pending; do not replace it with the EMA engine's internal previous direction.
@@ -172,9 +173,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.04"
-KOR_ENGINE_VERSION = "10.22.04"
-USA_ENGINE_VERSION = "10.22.04"
+VERSION = "10.22.05"
+KOR_ENGINE_VERSION = "10.22.05"
+USA_ENGINE_VERSION = "10.22.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10163,6 +10164,12 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
             )
         LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
 
+    provider_display = _gemini_provider_display_label(
+        LIVE_CONFIG.get("AI_LAST_PROVIDER_USED")
+    )
+    if send_text:
+        send_text += f"\n• API 사용: {provider_display}"
+
     log_to_file(
         f"🧠 [USA VERTEX ENTRY GATE] status={gate.get('status')} "
         f"attempt={attempt}/2 quant={quant_direction} vertex={vertex_direction or 'ERROR'} "
@@ -16861,20 +16868,46 @@ def _enforce_free_provider_offhours(client, provider, ticker, model, market="USA
     )
 
 
+def _gemini_provider_display_label(provider):
+    """Return a safe user-facing label for the actual Gemini API route; never expose keys."""
+    provider = str(provider or "").strip().upper()
+    if provider in ("FREE-KOR", "FREE-USA", "FREE"):
+        return "무료 Gemini API"
+    if provider in ("GEMINI_API_KEY_PAYED", "PAYED"):
+        return "유료 Gemini API"
+    if provider == "FREE_PENDING":
+        return "무료 Gemini API 호출 중"
+    if provider == "FREE_FAILED":
+        return "무료 API 실패 (유료 API 미사용)"
+    if provider == "FREE_FAILED_PAID_PENDING":
+        return "무료 API 실패 → 유료 API 재시도 중"
+    if provider == "FREE_FAILED_PAID_FAILED":
+        return "무료·유료 API 모두 실패"
+    if provider == "NOT_STARTED":
+        return "API 호출 전"
+    return "사용 API 확인 불가"
+
+
 def _generate_content_with_paid_key_fallback(client, provider, ticker, model, contents, config, market="USA"):
     """Try the market's free API first; use paid fallback after errors in allowed sessions."""
     market = str(market or "USA").strip().upper()
     client, provider, model = _enforce_free_provider_offhours(
         client, provider, ticker, model, market=market
     )
+    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_PENDING"
     try:
         response = client.models.generate_content(
             model=model,
             contents=contents,
             config=config,
         )
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = provider
+        log_to_file(
+            f"✅ [AI FREE API OK] market={market} provider={provider} model={model}"
+        )
         return response, client, provider
     except Exception as free_error:
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED"
         log_to_file(
             f"⚠️ [FREE GEMINI ERROR] market={market} provider={provider} ticker={ticker} "
             f"model={model} error={type(free_error).__name__}: {str(free_error)[:240]}"
@@ -16895,9 +16928,10 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
             )
             raise
 
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED_PAID_PENDING"
         log_to_file(
             f"🔁 [AI PAID FALLBACK] market={market} 무료 키 {provider} 요청 실패 "
-            f"→ GEMINI_API_KEY_PAYED로 1회 재시도"
+            f"→ GEMINI_API_KEY_PAYED(유료 API)로 1회 재시도"
         )
         paid_client = genai.Client(api_key=GEMINI_API_KEY_PAYED)
         try:
@@ -16907,6 +16941,7 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
                 config=config,
             )
         except Exception as paid_error:
+            LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED_PAID_FAILED"
             log_to_file(
                 f"❌ [AI PAID FALLBACK FAILED] market={market} "
                 f"free_error={type(free_error).__name__}: {str(free_error)[:160]} | "
@@ -16916,8 +16951,10 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
                 "GEMINI_API_KEY_PAYED fallback failed after free-key error: "
                 f"{type(paid_error).__name__}: {str(paid_error)[:240]}"
             ) from paid_error
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "GEMINI_API_KEY_PAYED"
         log_to_file(
-            f"✅ [AI PAID FALLBACK OK] market={market} provider=GEMINI_API_KEY_PAYED model={model}"
+            f"✅ [AI PAID FALLBACK OK] market={market} provider=GEMINI_API_KEY_PAYED "
+            f"[유료 Gemini API] model={model}"
         )
         return response, paid_client, "GEMINI_API_KEY_PAYED"
 
@@ -17883,6 +17920,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         f"→ FREE API primary; {_paid_window_label} paid fallback after free-key request error"
     )
     LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
+    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "NOT_STARTED"
 
     try:
         if not _GENAI_OK:
@@ -18444,6 +18482,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         }.get(quant_direction, "확인 불가")
         msg = (
             "🧠 [AI 종합 결과] 미국 시장\n"
+            f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
             f"• 기준가 조회 시각: {price_snapshot_time}\n"
             f"• QUANT 현재 방향: {quant_label}\n"
             f"• Vertex 판단(위 기준가 조회 시점의 자료 기준): {bias_label} → {target_label} ({confidence_text})\n"
@@ -18498,7 +18537,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             send_telegram_message(
                 f"🧠 [AI API 오류] {market} 시장\n"
-                "• 무료 키 호출 및 정규장 유료 키 재시도에 실패했거나 API 쿼터 오류가 발생했습니다.\n"
+                f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• 원인: {error_text[:240]}\n"
                 "• Quant 신호는 AI 승인으로 간주하지 않습니다."
             )
@@ -18508,6 +18547,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             send_telegram_message(
                 f"🧠 [AI API 오류] {market} 시장\n"
+                f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• 오류: {error_text[:240]}\n"
                 "• Quant 신호는 AI 승인으로 간주하지 않습니다."
             )
@@ -18525,6 +18565,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         return False
 
     ticker = "KOSPI200"
+    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "NOT_STARTED"
     # KOR uses FREE-KOR first; GEMINI_API_KEY_PAYED is permitted only after request failure during KOR regular hours.
     _use_vertex_provider = False
     try:
@@ -19341,6 +19382,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         }.get(kor_quant_direction, "확인 불가")
         msg = (
             "🧠 [AI 종합 결과] 한국 시장\n"
+            f"• API 사용: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
             f"• QUANT 현재 방향: {kor_quant_label}\n"
             f"• Vertex 판단: {emoji} {bias_ko} → {target_label} "
             f"(신뢰도 {confidence * 100:.1f}%)\n"
@@ -19369,6 +19411,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         else:
             send_telegram_message(
                 "🧠 [AI 종합 결과] 한국 시장\n"
+                f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• Vertex AI 분석 실패: {type(e).__name__}\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
                 + (
