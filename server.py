@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.27
+# Version: 10.21.28
+# 10.21.28: Record AI API failures and USA Quant fallbacks in Google Sheets TRADING as operational exceptions.
 # 10.21.27: Align the configured fallback for the USA reversal trend-lookback with the 20-bar default.
 # 10.21.26: Measure prior USA downtrend over 20 completed bars so short rebound rallies cannot bypass the 35-bar closing-peak breakout guard.
 # 10.21.25: Guard USA bullish reversals during recent downtrends until a 35-bar closing-peak breakout; keep existing Quant fallback on AI errors.
@@ -161,9 +162,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.27"
-KOR_ENGINE_VERSION = "10.21.27"
-USA_ENGINE_VERSION = "10.21.27"
+VERSION = "10.21.28"
+KOR_ENGINE_VERSION = "10.21.28"
+USA_ENGINE_VERSION = "10.21.28"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1871,6 +1872,23 @@ def send_telegram_message(msg):
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
     ).upper().strip()
     _msg_lower = str(msg or "").lower()
+
+    # 10.21.28: AI availability errors and Quant fallback decisions are important
+    # operational exceptions. Keep them in Google Sheets even though ordinary
+    # background/AI messages remain suppressed by the trade-only policy.
+    _sheet_operational_exception = (
+        "[ai api 오류]" in _msg_lower
+        or "[usa quant fallback]" in _msg_lower
+    )
+    if _sheet_operational_exception:
+        try:
+            log_to_sheet_col(COL_SUMM, str(msg), dedup_sec=10)
+        except Exception as _sheet_log_error:
+            log_to_file(
+                f"⚠️ [TRADING_SHEET] AI 예외 로그 저장 요청 실패: "
+                f"{type(_sheet_log_error).__name__}: {_sheet_log_error}"
+            )
+
     _manual_ai_output = (
         bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
         and not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
@@ -3738,7 +3756,17 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     is_operational_state_row = bool(
         re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
     )
-    if not (is_trade_signal_row or is_confirmed_fill_row or is_operational_state_row):
+    # 10.21.28: Explicitly allow only these two AI operational exceptions in addition
+    # to the existing trade/fill/session state rows; general AI analysis stays excluded.
+    is_ai_api_error_row = bool(re.search(r"\[AI API 오류\]", log_msg, flags=re.IGNORECASE))
+    is_quant_fallback_row = bool(re.search(r"\[USA QUANT FALLBACK\]", log_msg, flags=re.IGNORECASE))
+    if not (
+        is_trade_signal_row
+        or is_confirmed_fill_row
+        or is_operational_state_row
+        or is_ai_api_error_row
+        or is_quant_fallback_row
+    ):
         return False
 
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
