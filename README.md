@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.20.19
+### Quant Core — Version 10.21.12
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -137,10 +137,12 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.20.19**
+**10.21.12**
 
 ### Recent Version History
 
+- **10.21.12** — Enriched Vertex context with QQQ/SPY/^VXN, explicit USA session timestamps/state, the cached NQ/SOXL entry-risk gate, and an allowed `entry_risk` response field. This adds context only; execution and order safeguards remain separate.
+- **10.21.11** — Exposed VIX/semiconductor-breadth freshness and clarified nested QUANT/NQ context paths.
 - **10.20.19** — Removed EMA60 context and its countertrend confirmation rule; retained EMA5/EMA10 early candidates with EMA5/EMA20 final direction confirmation.
 - **10.20.18** — Added EMA5/EMA10 early candidates (10 completed-bar validity window), retained EMA5/EMA20 as the final direction trigger, and added EMA60 trend context.
 - **10.20.17** — Prevented NEUTRAL from becoming directional from EMA alignment alone; startup recovery now requires a real EMA5/EMA20 crossover found in completed-bar history.
