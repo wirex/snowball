@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.02
+# Version: 10.22.03
+# 10.22.03: Use only the single configured Gemini model across Gemini API and Vertex paths; remove automatic model-version fallback.
 # 10.22.02: Preserve the last final USA direction while Vertex confirmation is pending; do not replace it with the EMA engine's internal previous direction.
 # 10.22.01: Revalidate delayed USA Vertex retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
 # 10.21.35: Remove blank rows before trade signals; add a single blank row only before restart [SESSION] records.
@@ -170,9 +171,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.02"
-KOR_ENGINE_VERSION = "10.22.02"
-USA_ENGINE_VERSION = "10.22.02"
+VERSION = "10.22.03"
+KOR_ENGINE_VERSION = "10.22.03"
+USA_ENGINE_VERSION = "10.22.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1256,20 +1257,18 @@ AI_MANUAL_ONLY = True
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
 GEMINI_API_KEY2 = str(CONFIG.get("GEMINI_API_KEY2") or "").strip()
 GEMINI_API_KEY_PAYED = str(CONFIG.get("GEMINI_API_KEY_PAYED") or "").strip()
-GEMINI_MODEL = str(CONFIG.get("GEMINI_MODEL") or "gemini-3.7-flash").strip()
-GEMINI_MODEL = GEMINI_MODEL.replace("models/", "").strip()
-if GEMINI_MODEL.lower() in {
-    "gemini-2.0-flash", "gemini-2.0-flash-001",
-    "gemini-2.5-flash", "gemini-2.5-flash-preview-05-20",
-    "gemini-2.5-flash-preview-09-2025",
-}:
+# One configured model is shared by Gemini API and Vertex-backed analysis.
+# GEMINI_MODEL is canonical; VERTEX_MODEL is accepted for older config files.
+# Do not silently replace an explicitly selected model with another version.
+GEMINI_MODEL = str(
+    CONFIG.get("GEMINI_MODEL")
+    or CONFIG.get("VERTEX_MODEL")
+    or os.getenv("GEMINI_MODEL")
+    or os.getenv("VERTEX_MODEL")
+    or "gemini-3.7-flash"
+).strip().replace("models/", "")
+if not GEMINI_MODEL:
     GEMINI_MODEL = "gemini-3.7-flash"
-
-GEMINI_MODEL_FALLBACKS = [
-    GEMINI_MODEL,
-    "gemini-3.5-flash",
-]
-GEMINI_MODEL_FALLBACKS = list(dict.fromkeys(GEMINI_MODEL_FALLBACKS))
 
 # Gemini API 키 라우팅:
 # - KOR: GEMINI_API_KEY를 먼저 사용, KOR 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
@@ -2833,7 +2832,7 @@ JSON:
         parsed = None
         last_error = None
 
-        for model_name in GEMINI_MODEL_FALLBACKS:
+        for model_name in (GEMINI_MODEL,):
             for key_label, api_key in key_candidates:
                 if key_label == "PAYED" and not _usa_regular_vertex_window_open():
                     continue
@@ -14692,9 +14691,9 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     last_error = None
     tried = []
 
-    # 모델 fallback과 Key fallback을 분리한다.
-    # 3.7 FREE → 3.5 FREE → 3.7 PAYED → 3.5 PAYED 순서.
-    for model_name in GEMINI_MODEL_FALLBACKS:
+    # 모델은 config.json에서 선택한 GEMINI_MODEL 하나만 사용한다.
+    # 실패 시 모델 버전은 바꾸지 않고, 허용된 시간대에 한해 API 키만 fallback한다.
+    for model_name in (GEMINI_MODEL,):
         for key_label, api_key in key_candidates:
             if key_label == "PAYED" and not _usa_regular_vertex_window_open():
                 continue
@@ -16724,11 +16723,7 @@ def _get_vertex_ai_config():
         or os.getenv("GCP_LOCATION")
         or "global"
     ).strip()
-    model = str(
-        CONFIG.get("VERTEX_MODEL")
-        or os.getenv("VERTEX_MODEL")
-        or "gemini-3.5-flash"
-    ).strip().replace("models/", "")
+    model = GEMINI_MODEL
 
     # Gemini 3.5 Flash는 현재 사용 중인 글로벌 모델 리소스와
     # 일치하도록 Gemini Enterprise Agent Platform의 global location을 사용한다.
@@ -17833,7 +17828,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         "enabled": True,
         "project_id": "",
         "location": "global",
-        "model": str(GEMINI_MODEL or "gemini-3.7-flash").replace("models/", "").strip(),
+        "model": GEMINI_MODEL,
     }
     _regular_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
     log_to_file(
@@ -18544,7 +18539,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "enabled": True,
                 "project_id": "",
                 "location": "global",
-                "model": str(GEMINI_MODEL or "gemini-3.5-flash").replace("models/", "").strip(),
+                "model": GEMINI_MODEL,
             }
             credentials = None
             project_id = ""
