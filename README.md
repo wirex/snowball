@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.21.13
+### Quant Core — Version 10.21.14
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -141,6 +141,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ### Recent Version History
 
+- **10.21.14** — /auto ON now permits USA DAY, PREMARKET, REGULAR and AFTER sessions with separate buy/sell cutoffs; Korea remains within KRX regular hours. Regular-close liquidation is deferred until the final AFTER-session close when auto trading remains enabled.
 - **10.21.13** — Prevent repeated USA resistance-breakout overrides: reject stale levels more than 0.75% above the resistance by default, consume each applied resistance level once per session, and allow reuse only after a confirmed breakout failure. EMA5/EMA10 crosses remain candidate-only; EMA5/EMA20 direction confirmation is unchanged.
 - **10.21.12** — Enriched Vertex context with QQQ/SPY/^VXN, explicit USA session timestamps/state, the cached NQ/SOXL entry-risk gate, and an allowed `entry_risk` response field. This adds context only; execution and order safeguards remain separate.
 - **10.21.11** — Exposed VIX/semiconductor-breadth freshness and clarified nested QUANT/NQ context paths.
