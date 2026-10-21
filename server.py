@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.17
+# Version: 10.21.18
+# 10.21.18: Retry AI response failures once; block new USA entries if both AI confirmation attempts fail.
 # 10.21.17: Guard short EMA520 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
 # 10.21.16: Make AI decide KOR/USA direction reversals; use free Gemini outside USA regular hours and fall back to Quant on AI errors.
 # 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
@@ -152,9 +153,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.17"
-KOR_ENGINE_VERSION = "10.21.17"
-USA_ENGINE_VERSION = "10.21.17"
+VERSION = "10.21.18"
+KOR_ENGINE_VERSION = "10.21.18"
+USA_ENGINE_VERSION = "10.21.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9623,21 +9624,28 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
         gate["last_vertex_reason"] = vertex_reason or error_reason
         gate["last_query_ts"] = now_ts
         if not ai_ok:
-            quant_dir = str(quant_direction or "").upper().strip()
-            gate["status"] = "APPROVED"
-            gate["approved_ts"] = now_ts
-            gate["approved_direction"] = quant_dir
-            gate["direction_override"] = False
-            gate["quant_fallback_on_error"] = True
-            gate["reason"] = (
-                f"AI 문의 오류({error_reason or vertex_reason or '응답 실패'}) → Quant {quant_dir} 적용"
-            )
-            send_text = (
-                f"⚠️ [USA QUANT FALLBACK] AI 확인 실패 → Quant 판단 적용\\n"
-                f"• Quant 방향: {quant_dir}\\n"
-                f"• 오류: {(error_reason or vertex_reason or '응답 실패')[:180]}\\n"
-                "• 이번 전환 건은 Quant 신호를 따릅니다."
-            )
+            # 방향 전환은 AI 확인으로 결정한다. 응답 실패를 Quant 승인으로 간주하지 않는다.
+            ai_error = (error_reason or vertex_reason or "응답 실패")[:180]
+            if attempt == 1:
+                gate["status"] = "PENDING_CONFIRM"
+                gate["reason"] = f"1차 AI 응답 실패({ai_error}); 60초 후 재확인"
+                schedule_second_check = True
+                send_text = (
+                    f"⏳ [USA AI 최종확인 대기] Quant={quant_direction} / AI 응답 실패\\n"
+                    f"• 오류: {ai_error}\\n"
+                    "• 60초 후 한 번 더 확인합니다. 확인 전 신규 진입은 보류합니다.\\n"
+                    "• 기존 포지션 청산·손절 감시는 유지됩니다."
+                )
+            else:
+                gate["status"] = "BLOCKED"
+                gate["blocked_ts"] = now_ts
+                gate["reason"] = f"AI 2회 연속 응답 실패; 신규 진입 차단({ai_error})"
+                send_text = (
+                    f"🛑 [USA AI 최종확인 차단] Quant={quant_direction} / AI 2회 응답 실패\\n"
+                    f"• 오류: {ai_error}\\n"
+                    "• 이번 전환의 신규 진입은 차단합니다. Quant 방향은 기록만 하며, AI 승인으로 간주하지 않습니다.\\n"
+                    "• 기존 포지션 청산·손절 감시는 유지됩니다."
+                )
         elif vertex_approved:
             quant_dir = str(quant_direction or "").upper().strip()
             gate["status"] = "APPROVED"
