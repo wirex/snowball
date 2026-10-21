@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.32
+# Version: 10.21.33
+# 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA5/EMA10 candidate confirmation is absent.
 # 10.21.32: Allow earlier USA BULLISH reversal when short EMA20 slope turns up; keep BEARISH filter and completed-bar confirmation.
 # 10.21.31: Insert one blank TRADING sheet row immediately before each [매매] signal row.
 # 10.21.30: Apply a unified completed-bar EMA20 trend gate to KOR and USA; supersede the USA 35-bar bullish breakout gate.
@@ -166,9 +167,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.32"
-KOR_ENGINE_VERSION = "10.21.32"
-USA_ENGINE_VERSION = "10.21.32"
+VERSION = "10.21.33"
+KOR_ENGINE_VERSION = "10.21.33"
+USA_ENGINE_VERSION = "10.21.33"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9073,6 +9074,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         if cross == "BULLISH" and usa_bullish_early_active:
                             required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                         required_confirm = _required_confirm_for(cross, required_confirm)
+                        if cross == "BULLISH" and usa_bullish_early_active:
+                            required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                         state["pending_direction"], state["pending_count"], state["pending_bar_key"] = cross, 1, bar_key
                         state["pending_required_count"] = required_confirm
                         trigger = f"EMA520_CROSS_PENDING_FILTER_{cross}_1/{required_confirm}"
@@ -9116,6 +9119,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     if cross == "BULLISH" and usa_bullish_early_active:
                         required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                     required_confirm = _required_confirm_for(cross, required_confirm)
+                    if cross == "BULLISH" and usa_bullish_early_active:
+                        required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                     fast_candidate_ok = (
                         candidate_matches_direction
                         and candidate_direction == cross
