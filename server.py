@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.33
+# Version: 10.21.34
+# 10.21.34: Add a blank spacer row for restart [SESSION] records as well as [매매] signals.
 # 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA5/EMA10 candidate confirmation is absent.
 # 10.21.32: Allow earlier USA BULLISH reversal when short EMA20 slope turns up; keep BEARISH filter and completed-bar confirmation.
 # 10.21.31: Insert one blank TRADING sheet row immediately before each [매매] signal row.
@@ -167,9 +168,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.33"
-KOR_ENGINE_VERSION = "10.21.33"
-USA_ENGINE_VERSION = "10.21.33"
+VERSION = "10.21.34"
+KOR_ENGINE_VERSION = "10.21.34"
+USA_ENGINE_VERSION = "10.21.34"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3774,6 +3775,11 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     is_operational_state_row = bool(
         re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
     )
+    # 10.21.34: A restart SESSION record marks a new section in TRADING.
+    is_restart_session_row = bool(
+        re.search(r"\[SESSION\]", log_msg, flags=re.IGNORECASE)
+        and re.search(r"(?:재시작|restart)", log_msg, flags=re.IGNORECASE)
+    )
     # 10.21.28: Explicitly allow only these two AI operational exceptions in addition
     # to the existing trade/fill/session state rows; general AI analysis stays excluded.
     is_ai_api_error_row = bool(re.search(r"\[AI API 오류\]", log_msg, flags=re.IGNORECASE))
@@ -3927,10 +3933,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 )
                 inserted = True
 
-                # 10.21.31: Add a visual spacer directly before each trade signal.
-                # Insert the trade row first, then a blank row at row 2 so newer events
-                # can appear above it while the spacer remains immediately above the signal.
-                if is_trade_signal_row:
+                # 10.21.34: Add a spacer before each trade signal and restart SESSION row.
+                # The blank row is inserted at row 2 after the event, leaving a visible gap
+                # above that event in the newest-first TRADING sheet.
+                if is_trade_signal_row or is_restart_session_row:
                     try:
                         sheet.insert_row(
                             [""] * max_len,
@@ -3939,7 +3945,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                         )
                     except Exception as _spacer_error:
                         log_to_file(
-                            f"⚠️ [TRADING_SHEET] 매매 신호 앞 빈 행 추가 실패: "
+                            f"⚠️ [TRADING_SHEET] 매매/재시작 행 앞 빈 행 추가 실패: "
                             f"{type(_spacer_error).__name__}: {_spacer_error}"
                         )
 
