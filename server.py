@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.25
+# Version: 10.21.26
+# 10.21.26: Measure prior USA downtrend over 20 completed bars so short rebound rallies cannot bypass the 35-bar closing-peak breakout guard.
 # 10.21.25: Guard USA bullish reversals during recent downtrends until a 35-bar closing-peak breakout; keep existing Quant fallback on AI errors.
 # 10.21.24: NQ futures data unavailable now falls back to Quant for entry gating; independently detected risk-off still blocks SOXL buys.
 # 10.21.23: On USA AI request failure, explicitly approve the Quant direction as the configured fallback.
@@ -159,9 +160,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.25"
-KOR_ENGINE_VERSION = "10.21.25"
-USA_ENGINE_VERSION = "10.21.25"
+VERSION = "10.21.26"
+KOR_ENGINE_VERSION = "10.21.26"
+USA_ENGINE_VERSION = "10.21.26"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -542,7 +543,7 @@ LIVE_CONFIG = {
     # 10.21.25: USA 반등성 가짜 BULLISH 전환은 중기 하락 추세 중 35개 완료봉 종가 고점 회복 전까지 보류.
     "USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
     "USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 35,
-    "USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 10,
+    "USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 20,
     "USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.05,
     "USA_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.05,
     # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
