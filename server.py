@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.20
+# Version: 10.21.21
+# 10.21.21: Apply free-first/paid-on-error to JSON repair calls and expose true Gemini API errors.
 # 10.21.20: Use market free Gemini keys first; use paid key only after failure during KOR/USA regular sessions.
 # 10.21.19: Fix AI-gate failure notification formatting; retry AI failures once and block unconfirmed USA entries.
 # 10.21.17: Guard short EMA520 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
@@ -154,9 +155,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.20"
-KOR_ENGINE_VERSION = "10.21.20"
-USA_ENGINE_VERSION = "10.21.20"
+VERSION = "10.21.21"
+KOR_ENGINE_VERSION = "10.21.21"
+USA_ENGINE_VERSION = "10.21.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9600,6 +9601,11 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
                 LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION"] = str(quant_direction or "").upper().strip()
                 try:
                     ai_ok = bool(run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None))
+                    if not ai_ok:
+                        error_reason = str(
+                            LIVE_CONFIG.get("AI_LAST_PROVIDER_ERROR")
+                            or "AI 함수가 상세 오류 없이 실패를 반환했습니다."
+                        )
                     if ai_ok:
                         vertex_direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "").upper().strip()
                         try:
@@ -17389,7 +17395,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     global _VERTEX_AI_AVAILABLE
 
     if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
-        log_to_file("⏭️ [VERTEX AI] 수동 /ai 요청 플래그 없음 — API 호출 차단")
+        log_to_file("⏭️ [GEMINI API] 수동 /ai 요청 플래그 없음 — API 호출 차단")
         return False
 
     market = str(market or "USA").upper().strip()
@@ -17408,39 +17414,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         f"🔒 [AI PROVIDER ROUTE] market={market} session={_regular_label} "
         "→ FREE API primary; PAYED fallback only after free-key request error"
     )
-
-    if _use_vertex_provider and _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and not GEMINI_API_KEY_PAYED:
-        remaining = _vertex_quota_remaining_sec()
-        send_telegram_message(
-            f"🧠 [AI 종합 결과] {market} 시장\n"
-            "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
-            f"• 재호출 보호: 약 {remaining}초\n"
-            "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-            + (
-                "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
-                else ""
-            )
-        )
-        return False
-    elif _use_vertex_provider and _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
-        log_to_file(
-            f"🔁 [GEMINI FALLBACK] Vertex cooldown({_vertex_quota_remaining_sec()}s) "
-            "우회 → GEMINI_API_KEY_PAYED 사용"
-        )
-
-    if _use_vertex_provider and not cfg["enabled"]:
-        send_telegram_message(
-            f"🧠 [AI 종합 결과] {market} 시장\n"
-            "• Vertex AI: 비활성화 상태입니다. VERTEX_AI_ENABLED 설정을 확인하세요.\n"
-            "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-            + (
-                "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
-                else ""
-            )
-        )
-        return False
+    LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
 
     try:
         if not _GENAI_OK:
@@ -17482,7 +17456,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         ).tail(30)
         if len(model_df) < 30:
             raise RuntimeError(
-                f"Vertex 입력 데이터 부족: {len(model_df)}개"
+                f"AI 입력 데이터 부족: {len(model_df)}개"
             )
 
         usa_ai_context = _build_ai_usa_context()
@@ -17684,7 +17658,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         response, client, _ai_provider = _generate_content_with_paid_key_fallback(
             client, _ai_provider, ticker, cfg["model"], prompt, _generation_config, market=market
         )
-        log_to_file(f"🧠 [VERTEX PROVIDER] {ticker} provider={_ai_provider}")
+        log_to_file(f"🧠 [AI PROVIDER] {ticker} provider={_ai_provider}")
         _VERTEX_AI_AVAILABLE = True
 
         raw_text = _vertex_response_text(response)
@@ -17717,40 +17691,36 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 "최신 KOR 데이터:\n" + json.dumps(context, ensure_ascii=False)
             )
             try:
-                client, _ai_provider, _retry_model = _enforce_free_provider_offhours(
-                    client, _ai_provider, ticker, cfg["model"], market=market
-                )
-                retry_response = client.models.generate_content(
-                    model=_retry_model,
-                    contents=retry_prompt,
-                    config=genai_types.GenerateContentConfig(
-                        temperature=0.0,
-                        candidate_count=1,
-                        response_mime_type="application/json",
-                        response_schema={
-                            "type": "OBJECT",
-                            "required": [
-                                "bias", "confidence", "target_price", "horizon", "reason"
-                            ],
-                            "properties": {
-                                "bias": {
-                                    "type": "STRING",
-                                    "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
-                                },
-                                "confidence": {"type": "NUMBER"},
-                                "target_price": {
-                                    "type": "NUMBER",
-                                    "nullable": True,
-                                },
-                                "horizon": {
-                                    "type": "STRING",
-                                    "enum": ["1D", "3D"],
-                                },
-                                "reason": {"type": "STRING"},
+                _retry_config = genai_types.GenerateContentConfig(
+                    temperature=0.0,
+                    candidate_count=1,
+                    response_mime_type="application/json",
+                    response_schema={
+                        "type": "OBJECT",
+                        "required": [
+                            "bias", "confidence", "target_price", "horizon", "reason"
+                        ],
+                        "properties": {
+                            "bias": {
+                                "type": "STRING",
+                                "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
                             },
+                            "confidence": {"type": "NUMBER"},
+                            "target_price": {
+                                "type": "NUMBER",
+                                "nullable": True,
+                            },
+                            "horizon": {
+                                "type": "STRING",
+                                "enum": ["1D", "3D"],
+                            },
+                            "reason": {"type": "STRING"},
                         },
-                        max_output_tokens=1024,
-                    ),
+                    },
+                    max_output_tokens=1024,
+                )
+                retry_response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+                    client, _ai_provider, ticker, cfg["model"], retry_prompt, _retry_config, market=market
                 )
                 retry_raw_text = _vertex_response_text(retry_response)
                 retry_result = _vertex_json_text(retry_raw_text)
@@ -17758,7 +17728,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                     raw_text = retry_raw_text
                     result = retry_result
                     log_to_file(
-                        f"🔄 [VERTEX AI] {ticker} KOR JSON 재요청 성공 "
+                        f"🔄 [GEMINI API] {ticker} KOR JSON 재요청 성공 "
                         f"| raw_len={len(retry_raw_text)}"
                     )
                 else:
@@ -17768,13 +17738,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                             str(getattr(candidate, "finish_reason", "") or "")
                         )
                     log_to_file(
-                        f"⚠️ [VERTEX AI] {ticker} KOR JSON 재요청 실패 "
+                        f"⚠️ [GEMINI API] {ticker} KOR JSON 재요청 실패 "
                         f"| raw_len={len(retry_raw_text)} "
                         f"finish={','.join(retry_finish) or 'NA'}"
                     )
             except Exception as retry_error:
                 log_to_file(
-                    f"⚠️ [VERTEX AI] {ticker} KOR JSON 재요청 예외: "
+                    f"⚠️ [GEMINI API] {ticker} KOR JSON 재요청 예외: "
                     f"{type(retry_error).__name__}: {retry_error}"
                 )
 
@@ -17788,11 +17758,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
             finish_text = ",".join(finish_reasons) or "NA"
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} 응답 JSON 파싱 실패 | "
+                f"⚠️ [GEMINI API] {ticker} 응답 JSON 파싱 실패 | "
                 f"raw_len={len(raw_text)} finish={finish_text}"
             )
             send_telegram_message(
-                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 모델 응답을 JSON으로 해석하지 못했습니다.\n"
                 f"• raw_len={len(raw_text)} | finish={finish_text}\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
@@ -17810,11 +17780,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         if missing_fields:
             missing_text = ", ".join(missing_fields)
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} 응답 필드 누락 | "
+                f"⚠️ [GEMINI API] {ticker} 응답 필드 누락 | "
                 f"missing={missing_text} result_keys={sorted(result.keys())}"
             )
             send_telegram_message(
-                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 필수 응답 필드 누락: {missing_text}\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
             )
@@ -17823,16 +17793,16 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         if "target_price" not in result or result.get("target_price") in ("", None):
             result["target_price"] = None
             log_to_file(
-                f"ℹ️ [VERTEX AI] {ticker} target_price 생략 → N/A로 처리"
+                f"ℹ️ [GEMINI API] {ticker} target_price 생략 → N/A로 처리"
             )
 
         bias = str(result["bias"]).strip().upper()
         if bias not in ("BULLISH", "BEARISH", "NEUTRAL"):
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} 잘못된 bias 응답: {bias!r}"
+                f"⚠️ [GEMINI API] {ticker} 잘못된 bias 응답: {bias!r}"
             )
             send_telegram_message(
-                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 잘못된 bias 응답: {bias!r}\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
             )
@@ -17871,13 +17841,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         if not _quant_entry_confirmation_active and bias == "NEUTRAL" and usa_st_bias == "BULLISH" and quant_final == "BULLISH":
             bias = "BULLISH"
             log_to_file(
-                f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BULLISH 유지 | "
+                f"🔄 [GEMINI API] RSI2 진입위험 분리 → BULLISH 유지 | "
                 f"RSI2={rsi2_value} | ENTRY_RISK={entry_risk}"
             )
         elif not _quant_entry_confirmation_active and bias == "NEUTRAL" and usa_st_bias == "BEARISH" and quant_final == "BEARISH":
             bias = "BEARISH"
             log_to_file(
-                f"🔄 [VERTEX AI] RSI2 진입위험 분리 → BEARISH 유지 | "
+                f"🔄 [GEMINI API] RSI2 진입위험 분리 → BEARISH 유지 | "
                 f"RSI2={rsi2_value} | ENTRY_RISK={entry_risk}"
             )
 
@@ -17889,11 +17859,11 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             confidence_text = f"{confidence * 100:.1f}%"
         except Exception as e:
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} confidence 파싱 실패: "
+                f"⚠️ [GEMINI API] {ticker} confidence 파싱 실패: "
                 f"{type(e).__name__}: {e}"
             )
             send_telegram_message(
-                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 "• confidence 응답을 숫자로 해석하지 못했습니다.\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
             )
@@ -17958,10 +17928,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         horizon = str(result["horizon"]).strip().upper()
         if horizon != "1D":
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} 잘못된 horizon 응답: {horizon!r}"
+                f"⚠️ [GEMINI API] {ticker} 잘못된 horizon 응답: {horizon!r}"
             )
             send_telegram_message(
-                f"⚠️ [VERTEX AI] {ticker} 분석 실패\n"
+                f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 잘못된 horizon 응답: {horizon!r}\n"
                 "• 자동매매 방향에는 영향을 주지 않습니다."
             )
@@ -18020,7 +17990,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             f"🧠 [VERTEX AI FULL] {ticker} 전체 분석 원문 끝"
         )
         log_to_file(
-            f"🧠 [VERTEX AI] {ticker} bias={bias} "
+            f"🧠 [GEMINI API] {ticker} bias={bias} "
             f"confidence={confidence} target={target_price} "
             f"target_soxl={target_price_soxl} target_soxs={target_price_soxs} "
             f"horizon={horizon} model={cfg['model']}"
@@ -18041,44 +18011,32 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     except Exception as e:
         _VERTEX_AI_AVAILABLE = False
-        error_text = str(e)
-        is_vertex_429 = (
+        error_text = f"{type(e).__name__}: {e}"
+        LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = error_text[:600]
+        is_api_quota_error = (
             "429" in error_text
             or "RESOURCE_EXHAUSTED" in error_text.upper()
             or "quota" in error_text.lower()
         )
-        if is_vertex_429:
-            _vertex_quota_mark_blocked("429 RESOURCE_EXHAUSTED")
-            remaining = int(VERTEX_QUOTA_COOLDOWN_SEC)
+        if is_api_quota_error:
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} 호출 한도 초과 → "
-                f"{remaining}초 쿨다운 | {type(e).__name__}: {e}"
+                f"⚠️ [GEMINI API] {ticker} 호출 한도/쿼터 오류 | "
+                f"provider=FREE-first/PAYED-on-regular-error | {error_text[:400]}"
             )
             send_telegram_message(
-                f"🧠 [AI 종합 결과] {market} 시장\n"
-                "• Vertex AI: 호출 한도 초과(429), 이번 분석은 생략했습니다.\n"
-                f"• 재호출 보호: 약 {remaining}초\n"
-                "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-                + (
-                    "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                    if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
-                    else ""
-                )
+                f"🧠 [AI API 오류] {market} 시장\n"
+                "• 무료 키 호출 및 정규장 유료 키 재시도에 실패했거나 API 쿼터 오류가 발생했습니다.\n"
+                f"• 원인: {error_text[:240]}\n"
+                "• Quant 신호는 AI 승인으로 간주하지 않습니다."
             )
         else:
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} 수동분석 실패: "
-                f"{type(e).__name__}: {e}"
+                f"⚠️ [GEMINI API] {ticker} 분석 요청 실패: {error_text[:500]}"
             )
             send_telegram_message(
-                f"🧠 [AI 종합 결과] {market} 시장\n"
-                f"• Vertex AI 분석 실패: {type(e).__name__}\n"
-                "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
-                + (
-                    "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-                    if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
-                    else ""
-                )
+                f"🧠 [AI API 오류] {market} 시장\n"
+                f"• 오류: {error_text[:240]}\n"
+                "• Quant 신호는 AI 승인으로 간주하지 않습니다."
             )
         return False
 
@@ -18090,7 +18048,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     comparisons and never modify the active KOR AI direction or trading decisions.
     """
     if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
-        log_to_file("⏭️ [VERTEX AI KOR] 수동 /ai 요청 플래그 없음 — API 호출 차단")
+        log_to_file("⏭️ [GEMINI API KOR] 수동 /ai 요청 플래그 없음 — API 호출 차단")
         return False
 
     ticker = "KOSPI200"
@@ -18395,7 +18353,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 response, client, _ai_provider = _generate_content_with_paid_key_fallback(
                     client, _ai_provider, ticker, cfg["model"], prompt, _kor_generation_config, market="KOR"
                 )
-                log_to_file(f"🧠 [VERTEX PROVIDER] {ticker} provider={_ai_provider}")
+                log_to_file(f"🧠 [AI PROVIDER] {ticker} provider={_ai_provider}")
                 _VERTEX_AI_AVAILABLE = True
                 break
             except Exception as vertex_error:
@@ -18410,7 +18368,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 if is_429 and str(_ai_provider or "") == "VERTEX_AI":
                     _vertex_quota_mark_blocked("429 RESOURCE_EXHAUSTED")
                     log_to_file(
-                        f"⏸️ [VERTEX AI] {ticker} 429 감지 → 재시도 중단 "
+                        f"⏸️ [GEMINI API] {ticker} 429 감지 → 재시도 중단 "
                         f"| {int(VERTEX_QUOTA_COOLDOWN_SEC)}초 쿨다운"
                     )
                     raise
@@ -18424,7 +18382,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     raise
                 delay = min(2 ** vertex_attempt, 8) + random.uniform(0.0, 1.0)
                 log_to_file(
-                    f"⏳ [VERTEX AI] {ticker} 재시도 "
+                    f"⏳ [GEMINI API] {ticker} 재시도 "
                     f"{vertex_attempt + 1}/{vertex_attempts - 1} | {delay:.1f}초 대기"
                 )
                 time.sleep(delay)
@@ -18461,41 +18419,37 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     + json.dumps(context, ensure_ascii=False)
                 )
                 try:
-                    client, _ai_provider, _retry_model = _enforce_free_provider_offhours(
-                        client, _ai_provider, ticker, cfg["model"], market="KOR"
-                    )
-                    retry_response = client.models.generate_content(
-                        model=_retry_model,
-                        contents=retry_prompt,
-                        config=genai_types.GenerateContentConfig(
-                            temperature=0.0,
-                            candidate_count=1,
-                            response_mime_type="application/json",
-                            response_schema={
-                                "type": "OBJECT",
-                                "required": [
-                                    "bias", "confidence", "target_price",
-                                    "horizon", "reason"
-                                ],
-                                "properties": {
-                                    "bias": {
-                                        "type": "STRING",
-                                        "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
-                                    },
-                                    "confidence": {"type": "NUMBER"},
-                                    "target_price": {
-                                        "type": "NUMBER",
-                                        "nullable": True,
-                                    },
-                                    "horizon": {
-                                        "type": "STRING",
-                                        "enum": ["1D", "3D"],
-                                    },
-                                    "reason": {"type": "STRING"},
+                    _retry_config = genai_types.GenerateContentConfig(
+                        temperature=0.0,
+                        candidate_count=1,
+                        response_mime_type="application/json",
+                        response_schema={
+                            "type": "OBJECT",
+                            "required": [
+                                "bias", "confidence", "target_price",
+                                "horizon", "reason"
+                            ],
+                            "properties": {
+                                "bias": {
+                                    "type": "STRING",
+                                    "enum": ["BULLISH", "BEARISH", "NEUTRAL"],
                                 },
+                                "confidence": {"type": "NUMBER"},
+                                "target_price": {
+                                    "type": "NUMBER",
+                                    "nullable": True,
+                                },
+                                "horizon": {
+                                    "type": "STRING",
+                                    "enum": ["1D", "3D"],
+                                },
+                                "reason": {"type": "STRING"},
                             },
-                            max_output_tokens=1024,
-                        ),
+                        },
+                        max_output_tokens=1024,
+                    )
+                    retry_response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+                        client, _ai_provider, ticker, cfg["model"], retry_prompt, _retry_config, market="KOR"
                     )
                     retry_raw_text = _vertex_response_text(retry_response)
                     retry_result = _vertex_json_text(retry_raw_text)
@@ -18503,17 +18457,17 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         raw_text = retry_raw_text
                         result = retry_result
                         log_to_file(
-                            f"🔄 [VERTEX AI] {ticker} KOR JSON 재요청 성공 "
+                            f"🔄 [GEMINI API] {ticker} KOR JSON 재요청 성공 "
                             f"| raw_len={len(retry_raw_text)}"
                         )
                     else:
                         log_to_file(
-                            f"⚠️ [VERTEX AI] {ticker} KOR JSON 재요청 실패 "
+                            f"⚠️ [GEMINI API] {ticker} KOR JSON 재요청 실패 "
                             f"| raw_len={len(retry_raw_text)}"
                         )
                 except Exception as retry_error:
                     log_to_file(
-                        f"⚠️ [VERTEX AI] {ticker} KOR JSON 재요청 예외: "
+                        f"⚠️ [GEMINI API] {ticker} KOR JSON 재요청 예외: "
                         f"{type(retry_error).__name__}: {retry_error}"
                     )
 
@@ -18528,7 +18482,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 pass
             finish_text = ",".join(finish_reasons) or "NA"
             log_to_file(
-                f"⚠️ [VERTEX AI] {ticker} KOR 응답 JSON 파싱 실패 | "
+                f"⚠️ [GEMINI API] {ticker} KOR 응답 JSON 파싱 실패 | "
                 f"raw_len={len(raw_text)} finish={finish_text}"
             )
             if observation_only:
@@ -18538,7 +18492,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 )
             else:
                 send_telegram_message(
-                    f"⚠️ [VERTEX AI] {ticker} KOR 분석 실패\n"
+                    f"⚠️ [GEMINI API] {ticker} KOR 분석 실패\n"
                     f"• 모델 응답을 JSON으로 해석하지 못했습니다.\n"
                     f"• raw_len={len(raw_text)} | finish={finish_text}\n"
                     "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
@@ -18561,7 +18515,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 )
             else:
                 send_telegram_message(
-                    f"⚠️ [VERTEX AI] {ticker} KOR 분석 실패\n"
+                    f"⚠️ [GEMINI API] {ticker} KOR 분석 실패\n"
                     f"• 필수 필드 누락: {missing_text}\n"
                     "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
                 )
@@ -18931,7 +18885,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     except Exception as e:
         _VERTEX_AI_AVAILABLE = False
         log_to_file(
-            f"⚠️ [VERTEX AI] {ticker} KOR 수동분석 실패: "
+            f"⚠️ [GEMINI API] {ticker} KOR 수동분석 실패: "
             f"{type(e).__name__}: {e}"
         )
         if observation_only:
