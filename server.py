@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.12
-# 10.21.12: Add QQQ/SPY/^VXN, USA session metadata, cached NQ entry-risk gate to Vertex context; expose entry_risk in response schema.
+# Version: 10.21.13
+# 10.21.13: Reject stale/overshot USA resistance breakouts, make each resistance level one-shot per session, and release its one-shot guard only after confirmed failure.
 # 10.21.11: Expose freshness for VIX/breadth components, clarify nested QUANT/NQ prompt paths, and remove duplicate snapshot helpers.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
@@ -149,9 +149,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.12"
-KOR_ENGINE_VERSION = "10.21.12"
-USA_ENGINE_VERSION = "10.21.12"
+VERSION = "10.21.13"
+KOR_ENGINE_VERSION = "10.21.13"
+USA_ENGINE_VERSION = "10.21.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9110,6 +9110,13 @@ def _evaluate_usa_resistance_breakout_1m(df):
         confirm_bars = max(2, int(LIVE_CONFIG.get("USA_RESISTANCE_CONFIRM_BARS", 2) or 2))
         buffer_pct = max(0.0, float(LIVE_CONFIG.get("USA_RESISTANCE_BREAK_BUFFER_PCT", 0.03) or 0.03))
         invalidation_pct = max(0.0, float(LIVE_CONFIG.get("USA_RESISTANCE_INVALIDATION_PCT", 0.10) or 0.10))
+        try:
+            max_overshoot_pct = float(
+                LIVE_CONFIG.get("USA_RESISTANCE_BREAKOUT_MAX_OVERSHOOT_PCT", 0.75) or 0.75
+            )
+        except (TypeError, ValueError):
+            max_overshoot_pct = 0.75
+        max_overshoot_pct = max(0.10, min(2.00, max_overshoot_pct))
         session_date = str(_session_date("USA") or datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d"))
 
         state_map = LIVE_CONFIG.setdefault("_USA_RESISTANCE_BREAKOUT_STATE", {})
@@ -9234,6 +9241,13 @@ def _evaluate_usa_resistance_breakout_1m(df):
                     state["failure_count"] = 0
 
                 if int(state.get("failure_count", 0) or 0) >= confirm_bars:
+                    # A confirmed failed breakout may be attempted again after a genuinely
+                    # fresh cross from below; ordinary EMA bearish reversals do not clear this.
+                    failed_level_key = f"{active_resistance:.2f}"
+                    applied_levels = LIVE_CONFIG.get("_USA_RESISTANCE_BREAKOUT_APPLIED_LEVELS") or {}
+                    session_applied = applied_levels.get(session_date) if isinstance(applied_levels, dict) else None
+                    if isinstance(session_applied, dict):
+                        session_applied.pop(failed_level_key, None)
                     state.update({
                         "active": False,
                         "status": "FAILED",
@@ -9299,6 +9313,69 @@ def _evaluate_usa_resistance_breakout_1m(df):
         confirmed = bool(state.get("active", False))
         line = float(state.get("resistance") or resistance)
         breakout_pct = ((current_close / line) - 1.0) * 100.0 if line > 0 else None
+        stale_rejected = False
+        duplicate_suppressed = False
+        if newly_confirmed:
+            if breakout_pct is None or breakout_pct > max_overshoot_pct:
+                stale_rejected = True
+                state.update({
+                    "active": False,
+                    "status": "STALE_REJECTED",
+                    "candidate_count": 0,
+                    "candidate_bar_key": "",
+                    "failure_count": 0,
+                    "resistance": None,
+                })
+                newly_confirmed = False
+                confirmed = False
+            else:
+                applied_levels = LIVE_CONFIG.setdefault("_USA_RESISTANCE_BREAKOUT_APPLIED_LEVELS", {})
+                if not isinstance(applied_levels, dict):
+                    applied_levels = {}
+                    LIVE_CONFIG["_USA_RESISTANCE_BREAKOUT_APPLIED_LEVELS"] = applied_levels
+                session_applied = applied_levels.setdefault(session_date, {})
+                if not isinstance(session_applied, dict):
+                    session_applied = {}
+                    applied_levels[session_date] = session_applied
+                event_level_key = f"{line:.2f}"
+                if event_level_key in session_applied:
+                    duplicate_suppressed = True
+                    state.update({
+                        "active": False,
+                        "status": "DUPLICATE_SUPPRESSED",
+                        "candidate_count": 0,
+                        "candidate_bar_key": "",
+                        "failure_count": 0,
+                        "resistance": None,
+                    })
+                    newly_confirmed = False
+                    confirmed = False
+                else:
+                    session_applied[event_level_key] = {
+                        "bar_key": bar_key,
+                        "breakout_pct": round(float(breakout_pct), 4),
+                    }
+                    # Keep the cache bounded in long-running sessions.
+                    if len(session_applied) > 200:
+                        for _old_key in list(session_applied.keys())[:-200]:
+                            session_applied.pop(_old_key, None)
+        if stale_rejected:
+            status = "STALE_REJECTED"
+            log_to_file(
+                f"🛑 [USA RESISTANCE BREAKOUT REJECTED STALE] bar={bar_key} "
+                f"close={current_close:.4f} resistance={line:.4f} "
+                f"overshoot={breakout_pct:+.3f}% > max={max_overshoot_pct:.2f}% "
+                "| stale/overshot resistance cannot force BULLISH"
+            )
+        elif duplicate_suppressed:
+            status = "DUPLICATE_SUPPRESSED"
+            log_to_file(
+                f"🧱 [USA RESISTANCE BREAKOUT DUPLICATE SUPPRESSED] "
+                f"session={session_date} bar={bar_key} level={line:.4f} "
+                "| same resistance level already applied this session"
+            )
+        status = str(state.get("status") or status or "WAIT")
+        confirmed = bool(state.get("active", False))
         result = {
             "status": status,
             "confirmed": confirmed,
@@ -9310,6 +9387,8 @@ def _evaluate_usa_resistance_breakout_1m(df):
             "bar_key": bar_key,
             "confirm_bars": confirm_bars,
             "buffer_pct": buffer_pct,
+            "max_overshoot_pct": max_overshoot_pct,
+            "one_shot_level_key": f"{line:.2f}" if confirmed else None,
             "reason": (
                 f"완료 1분봉 {confirm_bars}회 저항 돌파 확인"
                 if confirmed else
