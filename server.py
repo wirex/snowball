@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.31
+# Version: 10.21.32
+# 10.21.32: Allow earlier USA BULLISH reversal when short EMA20 slope turns up; keep BEARISH filter and completed-bar confirmation.
 # 10.21.31: Insert one blank TRADING sheet row immediately before each [매매] signal row.
 # 10.21.30: Apply a unified completed-bar EMA20 trend gate to KOR and USA; supersede the USA 35-bar bullish breakout gate.
 # 10.21.29: Add a KOR-only EMA20 trend gate to reduce opposite EMA5/EMA20 whipsaw reversals.
@@ -165,9 +166,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.31"
-KOR_ENGINE_VERSION = "10.21.31"
-USA_ENGINE_VERSION = "10.21.31"
+VERSION = "10.21.32"
+KOR_ENGINE_VERSION = "10.21.32"
+USA_ENGINE_VERSION = "10.21.32"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -544,6 +545,12 @@ LIVE_CONFIG = {
     "USA_EMA20_TREND_FILTER_ENABLED": True,
     "USA_EMA20_TREND_LOOKBACK_BARS": 20,
     "USA_EMA20_TREND_MIN_SLOPE_PCT": 0.05,
+    # 10.21.32: USA BULLISH only gets an early path on a rising short-term EMA20 slope.
+    # Actual direction confirmation still needs completed bars; BEARISH rules are unchanged.
+    "USA_EMA20_BULLISH_EARLY_ENABLED": True,
+    "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS": 5,
+    "USA_EMA20_BULLISH_EARLY_MIN_SLOPE_PCT": 0.01,
+    "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS": 2,
     "EMA520_CONFIRM_BARS": 2,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
@@ -8853,6 +8860,29 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         slope_pct = ((e20/slope_base)-1.0)*100.0 if slope_base else 0.0
         gap_pct = ((e5/e20)-1.0)*100.0 if e20 else 0.0
         close_gap_pct = ((close_now/e20)-1.0)*100.0 if e20 else 0.0
+        usa_bullish_early_enabled = bool(
+            mode == "USA" and LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_ENABLED", True)
+        )
+        usa_bullish_early_lookback = max(
+            3, int(LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS", 5) or 5)
+        )
+        usa_bullish_early_min_slope_pct = max(
+            0.0, float(LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_MIN_SLOPE_PCT", 0.01) or 0.01)
+        )
+        usa_bullish_early_confirm_bars = max(
+            2, int(LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_CONFIRM_BARS", 2) or 2)
+        )
+        usa_bullish_early_slope_pct = None
+        usa_bullish_early_active = False
+        if usa_bullish_early_enabled and len(ema20) > usa_bullish_early_lookback:
+            _usa_early_base = float(ema20.iloc[-1-usa_bullish_early_lookback])
+            if _usa_early_base > 0:
+                usa_bullish_early_slope_pct = ((e20 / _usa_early_base) - 1.0) * 100.0
+                usa_bullish_early_active = bool(
+                    usa_bullish_early_slope_pct >= usa_bullish_early_min_slope_pct
+                    and e5 > e20
+                    and close_now > e20
+                )
         ema20_trend_default_lookback = 8 if mode == "KOR" else 20
         ema20_trend_default_min_slope = 0.02 if mode == "KOR" else 0.05
         ema20_trend_filter_enabled = bool(
@@ -8969,11 +8999,13 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         # Flat EMA20 leaves the existing crossover/confirmation rules unchanged.
         if ema20_trend_filter_enabled and ema20_trend_direction in ("BULLISH", "BEARISH"):
             if cross and cross != ema20_trend_direction:
-                ema20_trend_blocked_cross = cross
-                cross = ""
+                if not (cross == "BULLISH" and usa_bullish_early_active):
+                    ema20_trend_blocked_cross = cross
+                    cross = ""
             if aligned and aligned != ema20_trend_direction:
-                ema20_trend_blocked_alignment = aligned
-                aligned = ""
+                if not (aligned == "BULLISH" and usa_bullish_early_active):
+                    ema20_trend_blocked_alignment = aligned
+                    aligned = ""
         fast = bool(cross=="BULLISH" and aligned=="BULLISH" and close_gap_pct>=fast_distance and slope_pct>=fast_slope) or bool(cross=="BEARISH" and aligned=="BEARISH" and close_gap_pct<=-fast_distance and slope_pct<=-fast_slope)
 
         new_bar=bar_key!=str(state.get("last_bar_key") or "")
@@ -9038,6 +9070,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
                         rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
                         required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
+                        if cross == "BULLISH" and usa_bullish_early_active:
+                            required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                         required_confirm = _required_confirm_for(cross, required_confirm)
                         state["pending_direction"], state["pending_count"], state["pending_bar_key"] = cross, 1, bar_key
                         state["pending_required_count"] = required_confirm
@@ -9079,6 +9113,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         and bars_since_signal <= guard_bars
                     )
                     required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
+                    if cross == "BULLISH" and usa_bullish_early_active:
+                        required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                     required_confirm = _required_confirm_for(cross, required_confirm)
                     fast_candidate_ok = (
                         candidate_matches_direction
@@ -9391,8 +9427,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
                 f"direction={direction} trigger={trigger} "
                 f"ema20_trend={ema20_trend_direction} "
-                f"kor_ema20_slope({ema20_trend_lookback})={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
-                f"kor_ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
+                f"ema20_slope({ema20_trend_lookback})={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
+                f"ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
+                f"usa_bullish_early={'Y' if usa_bullish_early_active else 'N'} "
+                f"usa_bullish_slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} "
                 f"bull_structure={'WAIT' if bullish_structure_blocked and trigger=='USA_BULLISH_STRUCTURE_WAIT' else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
                 f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
@@ -9414,6 +9452,11 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA20_TREND_DIRECTION":ema20_trend_direction,
             "EMA20_TREND_BLOCKED_CROSS":ema20_trend_blocked_cross or "NONE",
             "EMA20_TREND_BLOCKED_ALIGNMENT":ema20_trend_blocked_alignment or "NONE",
+            "USA_EMA20_BULLISH_EARLY_ENABLED":bool(usa_bullish_early_enabled),
+            "USA_EMA20_BULLISH_EARLY_ACTIVE":bool(usa_bullish_early_active),
+            "USA_EMA20_BULLISH_EARLY_SLOPE_PCT":usa_bullish_early_slope_pct,
+            "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS":int(usa_bullish_early_lookback),
+            "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS":int(usa_bullish_early_confirm_bars),
             "EMA520_RAW_CROSS_DIRECTION":raw_cross or "NONE",
             "EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
             "EMA510_GOLDEN_CROSS":bool(ema510_golden),"EMA510_DEAD_CROSS":bool(ema510_dead),
@@ -9433,7 +9476,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | EMA20_TREND={ema20_trend_direction} slope={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or 'NONE'} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}{bullish_structure_wait_reason}",
+            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | EMA20_TREND={ema20_trend_direction} slope={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or 'NONE'} | USA_BULLISH_EARLY={'Y' if usa_bullish_early_active else 'N'} slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}{bullish_structure_wait_reason}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
