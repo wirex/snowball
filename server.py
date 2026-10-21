@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.35
+# Version: 10.22.01
+# 10.22.01: Revalidate delayed USA Vertex retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
 # 10.21.35: Remove blank rows before trade signals; add a single blank row only before restart [SESSION] records.
 # 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA5/EMA10 candidate confirmation is absent.
 # 10.21.32: Allow earlier USA BULLISH reversal when short EMA20 slope turns up; keep BEARISH filter and completed-bar confirmation.
@@ -168,9 +169,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.35"
-KOR_ENGINE_VERSION = "10.21.35"
-USA_ENGINE_VERSION = "10.21.35"
+VERSION = "10.22.01"
+KOR_ENGINE_VERSION = "10.22.01"
+USA_ENGINE_VERSION = "10.22.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -797,6 +798,10 @@ LIVE_CONFIG = {
     "USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED": True,
     "USA_QUANT_VERTEX_ENTRY_CONFIRM_MIN_CONFIDENCE": 0.75,
     "USA_QUANT_VERTEX_ENTRY_CONFIRM_DELAY_SECONDS": 60.0,
+    # 10.22.01: delayed second checks require a fresh, still-valid completed-bar EMA structure.
+    "USA_QUANT_VERTEX_RECHECK_NEAR_EMA20_PCT": 0.10,
+    "USA_QUANT_VERTEX_RECHECK_COUNTER_EMA5_SLOPE_PCT": 0.01,
+    "USA_QUANT_VERTEX_RECHECK_MAX_METRICS_AGE_SECONDS": 180.0,
     # 10.19.06: accept a USA fixed-trend direction change only at this Vertex confidence or higher.
     "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.75,
     # 10.20.01: stronger opposite result may reverse immediately; medium-confidence reversals need a quick second check.
@@ -8866,6 +8871,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         slope_pct = ((e20/slope_base)-1.0)*100.0 if slope_base else 0.0
         gap_pct = ((e5/e20)-1.0)*100.0 if e20 else 0.0
         close_gap_pct = ((close_now/e20)-1.0)*100.0 if e20 else 0.0
+        ema5_slope_base = float(ema5.iloc[-1-slope_n])
+        ema5_slope_pct = ((e5/ema5_slope_base)-1.0)*100.0 if ema5_slope_base else 0.0
         usa_bullish_early_enabled = bool(
             mode == "USA" and LIVE_CONFIG.get("USA_EMA20_BULLISH_EARLY_ENABLED", True)
         )
@@ -9427,6 +9434,21 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         candidate_bar_key = str(state.get("ema510_candidate_bar_key") or "")
         if candidate_direction not in ("BULLISH","BEARISH") or candidate_age > candidate_lookback:
             candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
+
+        # 10.22.01: retain latest completed-bar EMA state for retry validation.
+        _vertex_previous_metrics_bar = str(state.get("_vertex_recheck_bar_key") or "")
+        if bar_key != _vertex_previous_metrics_bar or not state.get("_vertex_recheck_metrics_ts"):
+            state["_vertex_recheck_metrics_ts"] = time.time()
+        state["_vertex_recheck_bar_key"] = str(bar_key or "")
+        state["_vertex_recheck_ema5"] = float(e5)
+        state["_vertex_recheck_ema20"] = float(e20)
+        state["_vertex_recheck_ema5_slope_pct"] = float(ema5_slope_pct)
+        state["_vertex_recheck_gap_pct"] = float(gap_pct)
+        state["_vertex_recheck_close_gap_pct"] = float(close_gap_pct)
+        state["_vertex_recheck_ema20_trend_direction"] = str(ema20_trend_direction or "UNKNOWN")
+        state["_vertex_recheck_engine_direction"] = str(direction or "NEUTRAL")
+        state["_vertex_recheck_pending_direction"] = str(pending or "NEUTRAL")
+
         if new_bar:
             log_to_file(
                 f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} "
@@ -9855,6 +9877,96 @@ def _evaluate_usa_resistance_breakout_1m(df):
         }
 
 
+def _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date):
+    """Validate a delayed USA Vertex retry against the latest completed EMA5/EMA20 bar."""
+    direction = str(quant_direction or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH"):
+        return False, f"유효하지 않은 Quant 후보({direction or 'NEUTRAL'})"
+    now_ts = time.time()
+    try:
+        max_age = max(30.0, min(600.0, float(LIVE_CONFIG.get("USA_QUANT_VERTEX_RECHECK_MAX_METRICS_AGE_SECONDS", 180.0) or 180.0)))
+        near_pct = max(0.01, min(0.50, float(LIVE_CONFIG.get("USA_QUANT_VERTEX_RECHECK_NEAR_EMA20_PCT", 0.10) or 0.10)))
+        counter_slope_min = max(0.0, min(0.20, float(LIVE_CONFIG.get("USA_QUANT_VERTEX_RECHECK_COUNTER_EMA5_SLOPE_PCT", 0.01) or 0.01)))
+    except (TypeError, ValueError):
+        max_age, near_pct, counter_slope_min = 180.0, 0.10, 0.01
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    current_session = get_usa_session(now_ny)
+    if now_ny.strftime("%Y-%m-%d") != str(session_date or "") or current_session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+        return False, f"확인 가능한 USA 세션이 아님({current_session})"
+    gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+    if str(gate.get("key") or "") != str(candidate_key or ""):
+        return False, "후보 키가 이미 변경됨"
+    states = LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}
+    state = states.get("USA") if isinstance(states, dict) else None
+    if not isinstance(state, dict):
+        return False, "최신 EMA520 상태 없음"
+    metric_ts = float(state.get("_vertex_recheck_metrics_ts") or 0.0)
+    metric_age = now_ts - metric_ts if metric_ts > 0 else float("inf")
+    if metric_age > max_age:
+        return False, f"완료봉 EMA 데이터가 오래됨({metric_age:.0f}초)"
+    bar_key = str(state.get("_vertex_recheck_bar_key") or "").strip()
+    signal_bar_key = str(gate.get("signal_bar_key") or "").strip()
+    if signal_bar_key and signal_bar_key not in ("SESSION_DIRECTION", "UNKNOWN") and bar_key and bar_key == signal_bar_key:
+        return False, f"후보 발생 이후 새 완료봉 없음(bar={bar_key})"
+    current_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
+    if current_direction != direction:
+        return False, f"최신 Quant 방향 변경({direction}→{current_direction})"
+    pending_direction = str(state.get("pending_direction") or "").upper().strip()
+    if pending_direction in ("BULLISH", "BEARISH") and pending_direction != direction:
+        return False, f"반대 방향 EMA 전환 대기({pending_direction})"
+    try:
+        gap_pct = float(state.get("_vertex_recheck_gap_pct"))
+        close_gap_pct = float(state.get("_vertex_recheck_close_gap_pct"))
+        ema5_slope_pct = float(state.get("_vertex_recheck_ema5_slope_pct"))
+    except (TypeError, ValueError):
+        return False, "최신 완료봉 EMA5/EMA20 지표 누락"
+    ema20_trend = str(state.get("_vertex_recheck_ema20_trend_direction") or "").upper().strip()
+    if ema20_trend in ("BULLISH", "BEARISH") and ema20_trend != direction:
+        return False, f"EMA20 중기 추세가 반대 방향({ema20_trend})"
+    if direction == "BEARISH":
+        if gap_pct >= 0.0 or close_gap_pct >= 0.0:
+            return False, f"BEARISH 약화: EMA5/종가가 EMA20 위로 진입 (gap={gap_pct:+.3f}%, close_gap={close_gap_pct:+.3f}%)"
+        if abs(gap_pct) <= near_pct and ema5_slope_pct >= counter_slope_min:
+            return False, f"BEARISH 약화: EMA5 반등하며 EMA20 근접 (gap={gap_pct:+.3f}%, EMA5_slope={ema5_slope_pct:+.3f}%)"
+    else:
+        if gap_pct <= 0.0 or close_gap_pct <= 0.0:
+            return False, f"BULLISH 약화: EMA5/종가가 EMA20 아래로 진입 (gap={gap_pct:+.3f}%, close_gap={close_gap_pct:+.3f}%)"
+        if abs(gap_pct) <= near_pct and ema5_slope_pct <= -counter_slope_min:
+            return False, f"BULLISH 약화: EMA5 하락하며 EMA20 근접 (gap={gap_pct:+.3f}%, EMA5_slope={ema5_slope_pct:+.3f}%)"
+    return True, f"EMA5/EMA20 유지 bar={bar_key} gap={gap_pct:+.3f}% EMA5_slope={ema5_slope_pct:+.3f}% age={metric_age:.0f}s"
+
+
+def _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, reason):
+    """Cancel a pending USA Vertex candidate without releasing a trade entry."""
+    with USA_QUANT_VERTEX_GATE_LOCK:
+        gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+        if str(gate.get("key") or "") != str(candidate_key or ""):
+            return False
+        if str(gate.get("status") or "").upper() in ("APPROVED", "BLOCKED", "CANCELLED"):
+            return False
+        gate["status"] = "CANCELLED"
+        gate["cancelled_ts"] = time.time()
+        gate["cancel_reason"] = str(reason or "최신 Quant 후보 유효성 검사 실패")[:400]
+        gate["reason"] = f"60초 후 재확인 취소: {gate['cancel_reason']}"
+        gate["approved_direction"] = ""
+        gate["direction_override"] = False
+        gate["entry_released"] = False
+        LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
+    message = (
+        f"🛑 [USA VERTEX 재확인 취소]\n"
+        f"• Quant 후보: {str(quant_direction or '').upper().strip()}\n"
+        f"• 사유: {str(reason or '최신 완료봉에서 후보 약화')[:240]}\n"
+        "• 최신 완료봉에서 후보가 약해져 2차 Vertex 질문을 취소했습니다.\n"
+        "• 이번 후보의 신규 진입은 보류하며 기존 포지션 청산·손절은 유지합니다."
+    )
+    log_to_file(f"🛑 [USA VERTEX ENTRY GATE] CANCELLED candidate={candidate_key} | quant={quant_direction} | reason={reason}")
+    try:
+        send_telegram_message(message)
+    except Exception:
+        pass
+    return True
+
+
 def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_date, attempt):
     """Run the final USA Vertex check; on mismatch/error, retry once after 60s."""
     ai_ok = False
@@ -9923,6 +10035,13 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
         with USA_QUANT_VERTEX_GATE_LOCK:
             if str(LIVE_CONFIG.get("_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY") or "") == str(candidate_key or ""):
                 LIVE_CONFIG["_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY"] = ""
+
+    # 10.22.01: discard delayed response when completed-bar Quant setup weakened while Vertex was responding.
+    if attempt == 2:
+        _retry_valid, _retry_reason = _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date)
+        if not _retry_valid:
+            _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, _retry_reason)
+            return
 
     now_ts = time.time()
     # Directional Vertex output with >=75% confidence has priority even when Quant disagrees.
@@ -10060,6 +10179,12 @@ def _start_usa_quant_vertex_gate_query(candidate_key, quant_direction, session_d
     """Start one guarded Vertex query for the current USA Quant signal epoch."""
     attempt = int(attempt or 1)
     expected_status = "QUEUED" if attempt == 1 else "PENDING_CONFIRM"
+    # 10.22.01: validate fresh Quant state before issuing the 60-second retry.
+    if attempt == 2:
+        _retry_valid, _retry_reason = _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date)
+        if not _retry_valid:
+            _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, _retry_reason)
+            return False
     with USA_QUANT_VERTEX_GATE_LOCK:
         gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
         if str(gate.get("key") or "") != str(candidate_key or ""):
