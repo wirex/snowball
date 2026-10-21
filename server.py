@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.10
-# 10.21.10: Pass live QUANT EMA/cross snapshot to Vertex; add per-symbol data freshness and NQ futures context to KOR analysis.
+# Version: 10.21.11
+# 10.21.11: Expose freshness for VIX/breadth components, clarify nested QUANT/NQ prompt paths, and remove duplicate snapshot helpers.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
@@ -148,9 +148,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.10"
-KOR_ENGINE_VERSION = "10.21.10"
-USA_ENGINE_VERSION = "10.21.10"
+VERSION = "10.21.11"
+KOR_ENGINE_VERSION = "10.21.11"
+USA_ENGINE_VERSION = "10.21.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16450,9 +16450,18 @@ def _build_ai_vwap_context(symbol):
         return {"symbol": symbol, "data_available": False, "freshness": "UNAVAILABLE"}
 def _build_ai_vix_context():
     d = _build_ai_intraday_features("^VIX", "VIX")
-    return {"current": d.get("current"), "change_5m_pct": d.get("change_5m_pct"),
-            "change_15m_pct": d.get("change_15m_pct"), "change_30m_pct": d.get("change_30m_pct"),
-            "data_available": bool(d.get("data_available"))}
+    return {
+        "symbol": "^VIX",
+        "current": d.get("current"),
+        "change_5m_pct": d.get("change_5m_pct"),
+        "change_15m_pct": d.get("change_15m_pct"),
+        "change_30m_pct": d.get("change_30m_pct"),
+        "data_available": bool(d.get("data_available")),
+        "source": d.get("source", "Yahoo Finance chart API"),
+        "last_completed_bar_utc": d.get("last_completed_bar_utc"),
+        "data_age_minutes": d.get("data_age_minutes"),
+        "freshness": d.get("freshness", "UNKNOWN"),
+    }
 
 
 def _build_ai_semiconductor_breadth():
@@ -16468,7 +16477,15 @@ def _build_ai_semiconductor_breadth():
         if c5 is not None: w5 += weight * float(c5)
         if c15 is not None: w15 += weight * float(c15)
         wsum += weight
-        rows.append({"symbol": symbol, "weight": round(weight, 4), "5m": c5, "15m": c15})
+        rows.append({
+            "symbol": symbol,
+            "weight": round(weight, 4),
+            "5m": c5,
+            "15m": c15,
+            "last_completed_bar_utc": feat.get("last_completed_bar_utc"),
+            "data_age_minutes": feat.get("data_age_minutes"),
+            "freshness": feat.get("freshness", "UNKNOWN"),
+        })
     return {"data_available": bool(rows), "weight_sum": round(wsum, 4),
             "weighted_5m_pct": round(w5, 4), "weighted_15m_pct": round(w15, 4),
             "components": rows}
@@ -16514,79 +16531,6 @@ def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
         }
     except Exception as e:
         return {"bias": "MIXED", "reason": f"단기 정렬 계산 실패: {type(e).__name__}"}
-
-
-def _capture_ai_quant_snapshot(quant_result, mode=None):
-    """Save the actual master_quant_engine result for a matching Vertex request."""
-    if not isinstance(quant_result, dict):
-        return {}
-    market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
-    if market not in ("KOR", "USA"):
-        return {}
-    fields = (
-        "TREND_DIRECTION", "FINAL_SIGNAL_DIRECTION", "SIGNAL", "SCORE",
-        "SIGNAL_ENGINE", "RESOLVED_ENGINE", "ENGINE", "REASON",
-        "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY", "EMA520_CLOSE",
-        "EMA5_VALUE", "EMA10_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
-        "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
-        "EMA510_GOLDEN_CROSS", "EMA510_DEAD_CROSS", "EMA510_CROSS_DIRECTION",
-        "EMA510_CANDIDATE_DIRECTION", "EMA510_CANDIDATE_AGE_BARS",
-        "EMA510_CANDIDATE_LOOKBACK_BARS", "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS",
-        "EMA520_CROSS_DIRECTION", "EMA520_ALIGNED_DIRECTION",
-        "EMA520_PENDING_DIRECTION", "EMA520_PENDING_COUNT", "EMA520_CONFIRM_BARS",
-        "EMA520_REQUIRED_CONFIRM_BARS", "EMA520_FAST_REVERSAL", "EMA520_DIRECTION_CHANGED",
-        "EMA520_PREVIOUS_DIRECTION", "MAJOR_SWING_3M_TRIGGER",
-        "MAJOR_SWING_3M_FLIP_CONFIRMED", "MAJOR_SWING_3M_FLIP_BLOCKED",
-        "MAJOR_SWING_ENTRY_FILTER_ENABLED", "MAJOR_SWING_ENTRY_FILTER_ALLOWED",
-        "MAJOR_SWING_ENTRY_FILTER_SCORE", "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE",
-        "MAJOR_SWING_ENTRY_FILTER_REASON", "MAJOR_SWING_ENTRY_BOS_OK",
-        "MAJOR_SWING_ENTRY_EMA_OK", "MAJOR_SWING_ENTRY_RSI2_OK",
-        "MAJOR_SWING_ENTRY_EMA20", "MAJOR_SWING_ENTRY_EMA50",
-        "MAJOR_SWING_ENTRY_RSI2", "MAJOR_SWING_ENTRY_RSI2_PREV",
-        "POWER_COLOR_REGIME_BAR_KEY", "POWER_COLOR_REGIME_CLOSE",
-        "POWER_COLOR_REGIME_DIRECTION", "POWER_COLOR_REGIME_TRIGGER",
-    )
-    snapshot = {key: quant_result.get(key) for key in fields if key in quant_result}
-    snapshot.update({
-        "market": market, "source": "master_quant_engine",
-        "captured_at_epoch": time.time(),
-        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
-    })
-    by_mode = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE")
-    if not isinstance(by_mode, dict):
-        by_mode = {}
-        LIVE_CONFIG["_AI_QUANT_SNAPSHOT_BY_MODE"] = by_mode
-    by_mode[market] = snapshot
-    LIVE_CONFIG["_AI_QUANT_LAST_SNAPSHOT"] = snapshot
-    return snapshot
-
-
-def _build_ai_quant_context(mode=None):
-    market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
-    if market not in ("KOR", "USA"):
-        market = "KOR"
-    by_mode = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE") or {}
-    snapshot = by_mode.get(market) if isinstance(by_mode, dict) else None
-    snapshot = dict(snapshot) if isinstance(snapshot, dict) else {}
-    captured_at = float(snapshot.get("captured_at_epoch") or 0.0)
-    age_seconds = max(0.0, time.time() - captured_at) if captured_at > 0 else None
-    context = dict(snapshot)
-    context.update({
-        "market": market,
-        "snapshot_available": bool(snapshot),
-        "snapshot_age_seconds": round(age_seconds, 1) if age_seconds is not None else None,
-        "snapshot_stale": age_seconds is None or age_seconds > 60.0,
-        "snapshot_freshness_rule": "Use as current only when snapshot_stale=false; never infer missing EMA values.",
-        "runtime_risk_flags": {
-            key: LIVE_CONFIG.get(key)
-            for key in (
-                "USA_RSI2_VALUE", "USA_BEARISH_PROTECT_ACTIVE",
-                "USA_BULLISH_REVERSAL_BLOCKED", "USA_LATE_CLOSE_BLOCKED",
-                "USA_SIDEWAYS_ACTIVE",
-            )
-        },
-    })
-    return context
 
 
 def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
@@ -17159,7 +17103,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             "다만 RSI2 과매도, NQ 상승, QUANT BULLISH 같은 반대 요인이 있으면 최종 bias를 NEUTRAL로 완화할 수 있으며 그 이유를 명시하라. "
             "SHORT_TERM_BIAS가 BULLISH인 경우에도 같은 원칙으로 반대 요인을 함께 평가하라. "
             "QUANT 방향뿐 아니라 실제 EMA 값, EMA20 기울기, EMA5/EMA20 교차·정렬·pending 확인 수, 전환 사유 및 진입 필터 결과를 함께 평가하라. "
-            "quant_state.snapshot_stale=true이거나 snapshot_available=false이면 과거 QUANT 상태를 현재 상태로 가정하지 말고 그 한계를 반영하라. "
+            "multi_timeframe_context.quant_state.snapshot_stale=true이거나 multi_timeframe_context.quant_state.snapshot_available=false이면 과거 QUANT 상태를 현재 상태로 가정하지 말고 그 한계를 반영하라. "
             "각 시장 데이터의 freshness=STALE 또는 data_age_minutes가 15분을 초과하면 단기 방향 판단에서 큰 비중을 주지 말고, 오래된 데이터에만 근거해 반대 방향으로 전환하지 마라. "
             "QUANT BULLISH는 참고 신호이며 외부 단기 데이터와 충돌하면 충돌 내용을 reason에 명시하라. "
             "RSI2가 85 이상이면 단기 과매수, 95 이상이면 강한 과매수로 분류하라. "
@@ -17894,9 +17838,9 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
             )
             + "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
-            "nq_futures_global_context에 제공된 NQ 선물의 현재가와 5/15/30/60분 변화는 글로벌 위험 선행지표로 보조 사용하되, KOSPI200 선물보다 우선하지 않는다. "
+            "technical_structure.nq_futures_global_context에 제공된 NQ 선물의 현재가와 5/15/30/60분 변화는 글로벌 위험 선행지표로 보조 사용하되, KOSPI200 선물보다 우선하지 않는다. "
             "각 시장 데이터의 last_completed_bar_utc/data_age_minutes/freshness를 확인하고 freshness=STALE이거나 시각이 누락된 데이터로 방향을 단정하지 않는다. "
-            "quant_state.snapshot_available과 snapshot_stale을 먼저 확인하고, 스냅샷이 유효하면 EMA5/EMA10/EMA20, EMA20 기울기, 교차·pending·확인 봉 수 및 MAJOR_SWING_3M_TRIGGER를 실제 QUANT 근거로 비교하라. "
+            "technical_structure.quant_state.snapshot_available과 snapshot_stale을 먼저 확인하고, 스냅샷이 유효하면 EMA5/EMA10/EMA20, EMA20 기울기, 교차·pending·확인 봉 수 및 MAJOR_SWING_3M_TRIGGER를 실제 QUANT 근거로 비교하라. "
             "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
             "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
