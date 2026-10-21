@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.24
+# Version: 10.21.25
+# 10.21.25: Guard USA bullish reversals during recent downtrends until a 35-bar closing-peak breakout; keep existing Quant fallback on AI errors.
 # 10.21.24: NQ futures data unavailable now falls back to Quant for entry gating; independently detected risk-off still blocks SOXL buys.
 # 10.21.23: On USA AI request failure, explicitly approve the Quant direction as the configured fallback.
 # 10.21.22: Fetch six months of Yahoo daily history before feature generation; fix undefined df in AI confirmation.
@@ -158,9 +159,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.24"
-KOR_ENGINE_VERSION = "10.21.24"
-USA_ENGINE_VERSION = "10.21.24"
+VERSION = "10.21.25"
+KOR_ENGINE_VERSION = "10.21.25"
+USA_ENGINE_VERSION = "10.21.25"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -538,6 +539,12 @@ LIVE_CONFIG = {
     "EMA520_REVERSAL_CONFIRM_BARS": 3,
     "EMA520_FAST_DISTANCE_PCT": 0.30,
     "EMA520_FAST_SLOPE_PCT": 0.08,
+    # 10.21.25: USA 반등성 가짜 BULLISH 전환은 중기 하락 추세 중 35개 완료봉 종가 고점 회복 전까지 보류.
+    "USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
+    "USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 35,
+    "USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 10,
+    "USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.05,
+    "USA_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.05,
     # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
@@ -8681,6 +8688,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             state = {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_INITIALIZE"}
         states[mode] = state
     previous_direction = _dir(state.get("direction"))
+    previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
 
     try:
         frame = drop_forming_bar(df.copy()) if df is not None else None
@@ -8794,6 +8802,54 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         fast_slope = max(min_slope,float(LIVE_CONFIG.get("EMA520_FAST_SLOPE_PCT",0.08) or 0.08))
         confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
         candidate_lookback = max(1,int(LIVE_CONFIG.get("EMA510_CANDIDATE_LOOKBACK_BARS",10) or 10))
+
+        # A short 1m bounce can flip EMA5/EMA20 positive inside a wider downtrend.
+        # In that case, require the completed close to clear the recent closing peak
+        # before allowing a new USA BULLISH direction. Pullbacks in a wider uptrend
+        # are unaffected because the longer EMA20 slope is not sufficiently negative.
+        bullish_structure_filter_enabled = bool(
+            mode == "USA"
+            and LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED", True)
+        )
+        bullish_structure_lookback = max(
+            10, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS", 35) or 35)
+        )
+        bullish_structure_trend_lookback = max(
+            5, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS", 10) or 10)
+        )
+        bullish_structure_down_slope = float(
+            LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT", -0.05)
+        )
+        bullish_structure_buffer_pct = max(
+            0.0, float(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT", 0.05) or 0.0)
+        )
+        bullish_structure_prior_peak = None
+        bullish_structure_trend_slope_pct = None
+        bullish_structure_downtrend = False
+        bullish_structure_blocked = False
+        if bullish_structure_filter_enabled:
+            if len(closes) > bullish_structure_trend_lookback + 1:
+                earlier_e20 = float(ema20.iloc[-2 - bullish_structure_trend_lookback])
+                prior_e20 = float(ema20.iloc[-2])
+                if earlier_e20 > 0:
+                    bullish_structure_trend_slope_pct = (
+                        (prior_e20 / earlier_e20) - 1.0
+                    ) * 100.0
+                    bullish_structure_downtrend = (
+                        bullish_structure_trend_slope_pct <= bullish_structure_down_slope
+                    )
+            if len(closes) > bullish_structure_lookback:
+                prior_closes = closes.iloc[-bullish_structure_lookback - 1:-1]
+                if not prior_closes.empty:
+                    bullish_structure_prior_peak = float(prior_closes.max())
+            bullish_structure_blocked = bool(
+                bullish_structure_downtrend
+                and (
+                    bullish_structure_prior_peak is None
+                    or close_now <= bullish_structure_prior_peak
+                    * (1.0 + bullish_structure_buffer_pct / 100.0)
+                )
+            )
 
         row=frame.iloc[-1]
         if "minute_key" in frame.columns:
@@ -9131,6 +9187,61 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         direction=_dir(state.get("direction"))
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
+
+        # Apply the USA structure guard after all EMA/history recovery paths so a
+        # restart-recovered historical golden cross cannot bypass the filter.
+        bullish_structure_wait_reason = ""
+        if (
+            bullish_structure_filter_enabled
+            and bullish_structure_blocked
+            and direction == "BULLISH"
+            and previous_direction != "BULLISH"
+        ):
+            state["direction"] = previous_direction
+            state["last_signal_bar_key"] = previous_signal_bar_key
+            state["pending_direction"] = ""
+            state["pending_count"] = 0
+            state["pending_bar_key"] = ""
+            state.pop("pending_required_count", None)
+            direction = previous_direction
+            pending = "NEUTRAL"
+            count = 0
+            changed = False
+            trigger = "USA_BULLISH_STRUCTURE_WAIT"
+            state["last_trigger"] = trigger
+            _peak_text = (
+                f"{bullish_structure_prior_peak:.4f}"
+                if bullish_structure_prior_peak is not None else "N/A"
+            )
+            if bullish_structure_trend_slope_pct is not None:
+                bullish_structure_wait_reason = (
+                    f" | USA_BULLISH_STRUCTURE_WAIT close={close_now:.4f} "
+                    f"prior_peak={_peak_text} lookback={bullish_structure_lookback} "
+                    f"trend_slope={bullish_structure_trend_slope_pct:+.3f}% "
+                    f"buffer={bullish_structure_buffer_pct:.2f}%"
+                )
+            else:
+                bullish_structure_wait_reason = (
+                    f" | USA_BULLISH_STRUCTURE_WAIT close={close_now:.4f} "
+                    f"prior_peak={_peak_text} lookback={bullish_structure_lookback} "
+                    "trend_slope=N/A"
+                )
+            if new_bar:
+                if bullish_structure_trend_slope_pct is not None:
+                    log_to_file(
+                        f"🛡️ [USA BULLISH STRUCTURE WAIT] bar={bar_key} "
+                        f"previous={previous_direction} close={close_now:.4f} "
+                        f"prior_peak={_peak_text} lookback={bullish_structure_lookback} "
+                        f"long_EMA20_slope={bullish_structure_trend_slope_pct:+.3f}% "
+                        "| require completed-close breakout before new BULLISH"
+                    )
+                else:
+                    log_to_file(
+                        f"🛡️ [USA BULLISH STRUCTURE WAIT] bar={bar_key} "
+                        f"previous={previous_direction} close={close_now:.4f} "
+                        f"prior_peak={_peak_text} lookback={bullish_structure_lookback} "
+                        "| long EMA20 slope unavailable; wait for more history"
+                    )
         # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
         if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
             state["last_signal_bar_key"] = bar_key
@@ -9168,7 +9279,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"EMA20_slope({slope_n})={slope_pct:+.3f}% cross20={cross or '-'} "
                 f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
                 f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
-                f"direction={direction} trigger={trigger}"
+                f"direction={direction} trigger={trigger} "
+                f"bull_structure={'WAIT' if bullish_structure_blocked and trigger=='USA_BULLISH_STRUCTURE_WAIT' else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
+                f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
+                f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
         LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
         LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
@@ -9189,12 +9303,16 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
             "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
+            "USA_BULLISH_STRUCTURE_FILTER_ENABLED":bool(bullish_structure_filter_enabled),
+            "USA_BULLISH_STRUCTURE_BLOCKED":bool(bullish_structure_blocked and trigger=="USA_BULLISH_STRUCTURE_WAIT"),
+            "USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak,
+            "USA_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct,
             "EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
             "MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}",
+            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}{bullish_structure_wait_reason}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
