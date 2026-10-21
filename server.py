@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.26
+# Version: 10.21.27
+# 10.21.27: Align the configured fallback for the USA reversal trend-lookback with the 20-bar default.
 # 10.21.26: Measure prior USA downtrend over 20 completed bars so short rebound rallies cannot bypass the 35-bar closing-peak breakout guard.
 # 10.21.25: Guard USA bullish reversals during recent downtrends until a 35-bar closing-peak breakout; keep existing Quant fallback on AI errors.
 # 10.21.24: NQ futures data unavailable now falls back to Quant for entry gating; independently detected risk-off still blocks SOXL buys.
@@ -160,9 +161,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.26"
-KOR_ENGINE_VERSION = "10.21.26"
-USA_ENGINE_VERSION = "10.21.26"
+VERSION = "10.21.27"
+KOR_ENGINE_VERSION = "10.21.27"
+USA_ENGINE_VERSION = "10.21.27"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -8816,7 +8817,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             10, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS", 35) or 35)
         )
         bullish_structure_trend_lookback = max(
-            5, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS", 10) or 10)
+            5, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS", 20) or 10)
         )
         bullish_structure_down_slope = float(
             LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT", -0.05)
