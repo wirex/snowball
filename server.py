@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.08
-# 10.21.08: Use Vertex AI for manual KOR/USA AI calls during all sessions; no off-hours forced Gemini API routing.
+# Version: 10.21.09
+# 10.21.09: Force Vertex for automatic and manual AI client routing in every session; prohibit off-hours Gemini API fallback.
 # 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
 # 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
@@ -148,9 +148,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.08"
-KOR_ENGINE_VERSION = "10.21.08"
-USA_ENGINE_VERSION = "10.21.08"
+VERSION = "10.21.09"
+KOR_ENGINE_VERSION = "10.21.09"
+USA_ENGINE_VERSION = "10.21.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16000,19 +16000,17 @@ def _free_gemini_key_for_market(market):
 
 
 def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_vertex=None):
-    """Prefer Vertex AI regardless of session; paid Gemini API fallback is restricted to regular hours."""
-    vertex_allowed = allow_vertex is not False
-    if not vertex_allowed:
-        free_label, free_key = _free_gemini_key_for_market(market)
-        if not free_key:
-            raise RuntimeError(
-                f"{free_label} API 키가 없습니다. USA 정규장 외에는 Vertex/유료 API를 사용하지 않습니다."
-            )
+    """Force Vertex AI in every session; paid Gemini API fallback is allowed only in USA regular hours."""
+    # Keep allow_vertex for compatibility with older callers, but never route to a free API key.
+    if allow_vertex is False:
         log_to_file(
-            f"🔒 [AI PROVIDER GUARD] USA 정규장 외 → {free_label}만 사용 "
-            "(Vertex 및 유료 API 차단)"
+            "🔒 [AI PROVIDER POLICY] allow_vertex=False ignored; Vertex AI is required for automatic/manual AI queries."
         )
-        return genai.Client(api_key=free_key), free_label
+    if not bool(cfg.get("enabled", True)):
+        raise RuntimeError(
+            "Vertex AI가 비활성화되어 있습니다. 모든 세션의 AI 문의에 Vertex 사용이 설정되어 있으므로 "
+            "VERTEX_AI_ENABLED 설정을 확인하세요."
+        )
 
     if _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
         log_to_file(
@@ -16038,7 +16036,16 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
 
 
 def _enforce_free_provider_offhours(client, provider, ticker, model):
-    """Compatibility shim: keep the selected provider in every session, including off-hours."""
+    """Compatibility shim: preserve Vertex for automatic and manual generation in every session."""
+    if str(provider or "") not in ("VERTEX_AI", "GEMINI_API_KEY_PAYED"):
+        raise RuntimeError(
+            f"AI provider policy violation: expected Vertex AI, got {provider!r}; "
+            "Gemini API direct-key routing is not allowed for this analysis path."
+        )
+    if not _usa_regular_vertex_window_open() and str(provider or "") == "GEMINI_API_KEY_PAYED":
+        raise RuntimeError(
+            "Outside USA regular hours, Gemini API fallback is prohibited; Vertex AI is required."
+        )
     return client, provider, model
 
 
@@ -19413,6 +19420,14 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
         LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = str(trigger_bar_key or "")
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
         try:
+            try:
+                _auto_now_ny = datetime.now(ZoneInfo("America/New_York"))
+                log_to_file(
+                    f"🧭 [USA AUTO AI ROUTE] reason={reason} session={get_usa_session(_auto_now_ny)} "
+                    f"| provider=VERTEX_AI | local={_auto_now_ny.strftime('%Y-%m-%d %H:%M:%S %Z')}"
+                )
+            except Exception:
+                log_to_file(f"🧭 [USA AUTO AI ROUTE] reason={reason} | provider=VERTEX_AI")
             ok = run_manual_ai_brain("USA")
             if not ok:
                 if str(reason or "").upper() == "REVERSAL_CONFIRM":
