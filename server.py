@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.21
+# Version: 10.21.22
+# 10.21.22: Fetch six months of Yahoo daily history before feature generation; fix undefined df in AI confirmation.
 # 10.21.21: Apply free-first/paid-on-error to JSON repair calls and expose true Gemini API errors.
 # 10.21.20: Use market free Gemini keys first; use paid key only after failure during KOR/USA regular sessions.
 # 10.21.19: Fix AI-gate failure notification formatting; retry AI failures once and block unconfirmed USA entries.
@@ -155,9 +156,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.21"
-KOR_ENGINE_VERSION = "10.21.21"
-USA_ENGINE_VERSION = "10.21.21"
+VERSION = "10.21.22"
+KOR_ENGINE_VERSION = "10.21.22"
+USA_ENGINE_VERSION = "10.21.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -17445,9 +17446,14 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                     "Vertex AI 프로젝트가 없습니다. "
                     "config.json의 VERTEX_PROJECT_ID 또는 GCP_PROJECT_ID를 설정하세요."
                 )
+        # 10.21.22: Load the history locally before referencing df.
+        # Previously df was never assigned, so NameError occurred before any API request.
+        df = fetch_yahoo_daily_history(ticker, range_="6mo")
+        if df is None:
+            df = pd.DataFrame()
         if df.empty or len(df) < 60:
             raise RuntimeError(
-                f"Vertex 입력 일봉 부족: {0 if df is None else len(df)}개"
+                f"AI 입력 일봉 부족: {0 if df is None else len(df)}개"
             )
 
         work = _build_vertex_soxl_features(df)
