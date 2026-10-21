@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.21.30
+# Version: 10.21.31
+# 10.21.31: Insert one blank TRADING sheet row immediately before each [매매] signal row.
 # 10.21.30: Apply a unified completed-bar EMA20 trend gate to KOR and USA; supersede the USA 35-bar bullish breakout gate.
 # 10.21.29: Add a KOR-only EMA20 trend gate to reduce opposite EMA5/EMA20 whipsaw reversals.
 # 10.21.28: Record AI API failures and USA Quant fallbacks in Google Sheets TRADING as operational exceptions.
@@ -164,9 +165,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.21.30"
-KOR_ENGINE_VERSION = "10.21.30"
-USA_ENGINE_VERSION = "10.21.30"
+VERSION = "10.21.31"
+KOR_ENGINE_VERSION = "10.21.31"
+USA_ENGINE_VERSION = "10.21.31"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3917,6 +3918,22 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                     value_input_option="USER_ENTERED",
                 )
                 inserted = True
+
+                # 10.21.31: Add a visual spacer directly before each trade signal.
+                # Insert the trade row first, then a blank row at row 2 so newer events
+                # can appear above it while the spacer remains immediately above the signal.
+                if is_trade_signal_row:
+                    try:
+                        sheet.insert_row(
+                            [""] * max_len,
+                            2,
+                            value_input_option="USER_ENTERED",
+                        )
+                    except Exception as _spacer_error:
+                        log_to_file(
+                            f"⚠️ [TRADING_SHEET] 매매 신호 앞 빈 행 추가 실패: "
+                            f"{type(_spacer_error).__name__}: {_spacer_error}"
+                        )
 
         except Exception as err:
             if "429" in str(err) or "Quota exceeded" in str(err):
