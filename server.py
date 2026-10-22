@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.06
+# Version: 10.22.07
+# 10.22.07: Log the configured Gemini model at startup and for each /ai request.
 # 10.22.06: Add a guarded fast USA BEARISH path and allow early EMA20 alignment to bypass the lagging 20-bar trend lock.
 # 10.22.05: Display actual free/paid Gemini API provider in AI summaries, USA confirmation notices, and failure messages.
 # 10.22.04: Allow USA aftermarket paid Gemini API fallback while keeping USA premarket and other off-hours free-only.
@@ -174,9 +175,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.06"
-KOR_ENGINE_VERSION = "10.22.06"
-USA_ENGINE_VERSION = "10.22.06"
+VERSION = "10.22.07"
+KOR_ENGINE_VERSION = "10.22.07"
+USA_ENGINE_VERSION = "10.22.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1278,6 +1279,19 @@ GEMINI_MODEL = str(
 if not GEMINI_MODEL:
     GEMINI_MODEL = "gemini-3.7-flash"
 
+
+def _gemini_model_config_source():
+    """Identify which local setting selected the single active Gemini model."""
+    if str(CONFIG.get("GEMINI_MODEL") or "").strip():
+        return "config.json:GEMINI_MODEL"
+    if str(CONFIG.get("VERTEX_MODEL") or "").strip():
+        return "config.json:VERTEX_MODEL"
+    if str(os.getenv("GEMINI_MODEL") or "").strip():
+        return "ENV:GEMINI_MODEL"
+    if str(os.getenv("VERTEX_MODEL") or "").strip():
+        return "ENV:VERTEX_MODEL"
+    return "default"
+
 # Gemini API 키 라우팅:
 # - KOR: GEMINI_API_KEY를 먼저 사용, KOR 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
 # - USA: GEMINI_API_KEY2를 먼저 사용, USA 정규장/애프터마켓 중 무료 키 호출 실패 시에만 PAYED fallback
@@ -1380,7 +1394,7 @@ TERMINAL_TRANSITION_KEYWORDS = (
 )
 
 TERMINAL_ALWAYS_KEYWORDS = (
-    "[SYSTEM]", "[ERROR]", "❌", "⚠️", "🚨",
+    "[SYSTEM]", "[ERROR]", "❌", "⚠️", "🚨", "[GEMINI MODEL]", "[AI MODEL]",
 )
 
 def _should_print_terminal_log(msg):
@@ -17955,12 +17969,17 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
     """
     global _VERTEX_AI_AVAILABLE
 
+    market = str(market or "USA").upper().strip()
+    ticker = str(ticker or "SOXL").upper().strip()
+    log_to_file(
+        f"🧠 [AI MODEL] /ai request | market={market} ticker={ticker} "
+        f"model={GEMINI_MODEL} source={_gemini_model_config_source()} "
+        "model_version_fallback=OFF"
+    )
+
     if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
         log_to_file("⏭️ [GEMINI API] 수동 /ai 요청 플래그 없음 — API 호출 차단")
         return False
-
-    market = str(market or "USA").upper().strip()
-    ticker = str(ticker or "SOXL").upper().strip()
     # 키 라우팅 요구사항: 무료 시장별 API 키부터 시도한다.
     # USA 정규장/애프터마켓, KOR 정규장 중 무료 요청이 실패한 경우에만 유료 키를 fallback으로 사용한다.
     _use_vertex_provider = False
@@ -18601,6 +18620,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             send_telegram_message(
                 f"🧠 [AI API 오류] {market} 시장\n"
+                f"• 모델: {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• 원인: {error_text[:240]}\n"
                 "• Quant 신호는 AI 승인으로 간주하지 않습니다."
@@ -18611,6 +18631,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             send_telegram_message(
                 f"🧠 [AI API 오류] {market} 시장\n"
+                f"• 모델: {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• 오류: {error_text[:240]}\n"
                 "• Quant 신호는 AI 승인으로 간주하지 않습니다."
@@ -18624,6 +18645,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     Normal calls retain their existing behavior; observation_only calls only log/record
     comparisons and never modify the active KOR AI direction or trading decisions.
     """
+    log_to_file(
+        f"🧠 [AI MODEL] /ai request | market=KOR ticker=KOSPI200 "
+        f"model={GEMINI_MODEL} source={_gemini_model_config_source()} "
+        "model_version_fallback=OFF"
+    )
     if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
         log_to_file("⏭️ [GEMINI API KOR] 수동 /ai 요청 플래그 없음 — API 호출 차단")
         return False
@@ -25814,6 +25840,10 @@ def _get_completed_bar_key(df):
 # 16. Main Entry Point
 # ==============================================================================
 if __name__ == "__main__":
+    log_to_file(
+        f"🧠 [GEMINI MODEL] STARTUP | model={GEMINI_MODEL} "
+        f"| source={_gemini_model_config_source()} | model_version_fallback=OFF"
+    )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
