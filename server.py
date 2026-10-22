@@ -9210,6 +9210,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     required_confirm = _required_confirm_for(cross, required_confirm)
                     if cross == "BULLISH" and usa_bullish_early_active:
                         required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
+                    elif cross == "BEARISH" and usa_bearish_early_active:
+                        required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
                     fast_candidate_ok = (
                         candidate_matches_direction
                         and candidate_direction == cross
