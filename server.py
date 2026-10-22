@@ -9327,7 +9327,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                                     bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
                         except Exception:
                             bars_since_signal = None
-                        guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                        guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 15 if mode == "KOR" else 5) or (15 if mode == "KOR" else 5)))
                         reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
                         rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
                         required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
@@ -9376,7 +9376,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     # If bar age is unknown (e.g. after restoring a legacy state), do not bypass the guard.
                     if bars_since_signal is None:
                         bars_since_signal = 0
-                    guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                    guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 15 if mode == "KOR" else 5) or (15 if mode == "KOR" else 5)))
                     reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
                     rapid_opposite = (
                         previous_direction in ("BULLISH", "BEARISH")
@@ -9456,7 +9456,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                             bars_since_signal = max(0, int((current_ts - signal_ts).total_seconds() // 60))
                 except Exception:
                     bars_since_signal = None
-                guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 5) or 5))
+                guard_bars = max(1, int(LIVE_CONFIG.get("EMA520_REVERSAL_GUARD_BARS", 15 if mode == "KOR" else 5) or (15 if mode == "KOR" else 5)))
                 reversal_confirm_n = max(2, int(LIVE_CONFIG.get("EMA520_REVERSAL_CONFIRM_BARS", 3) or 3))
                 # Missing signal age is treated as recent; require the stronger 3-completed-bar confirmation.
                 rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
