@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.13
-# 10.22.13: Pass manual /ai delivery permission explicitly so background Telegram filters cannot suppress completed manual AI results.
+# Version: 10.22.14
+# 10.22.14: Rename AI summary labels to explicitly identify Vertex/Gemini results.
 # 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
 # 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
 # 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
@@ -180,9 +180,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.13"
-KOR_ENGINE_VERSION = "10.22.13"
-USA_ENGINE_VERSION = "10.22.13"
+VERSION = "10.22.14"
+KOR_ENGINE_VERSION = "10.22.14"
+USA_ENGINE_VERSION = "10.22.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2100,7 +2100,7 @@ def send_telegram_message(msg, manual_ai=False):
         "[SESSION]", "[BOOT]", "[SYSTEM]", "[MODE]", "[TRADING STATUS]",
         "[USA DATA]", "[KOR DATA]", "[NQ SOXL RISK]", "[FUTURES WARNING]",
         "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[VERTEX QUOTA]",
-        "[VERTEX AI]", "[AI 종합 결과]", "[GEMINI]", "[GEMINI 장전]",
+        "[VERTEX AI]", "[Vertex/Gemini 결과]", "[GEMINI]", "[GEMINI 장전]",
         "[USA VERTEX ENTRY GATE]", "[USA VERTEX 최종확인]",
         "[KOR 장중 방향 괴리", "[KOR 포지션 위험 경고]", "[KOR DIVERGENCE]",
         "[MARKET CLOSE]", "[SERVER START]", "[STARTUP STATUS]",
@@ -18706,7 +18706,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             "NEUTRAL": "중립",
         }.get(quant_direction, "확인 불가")
         msg = (
-            "🧠 [AI 종합 결과] 미국 시장\n"
+            "🧠 [Vertex/Gemini 결과] 미국 시장\n"
             f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
             f"• 기준가 조회 시각: {price_snapshot_time}\n"
@@ -18824,7 +18824,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     )
                 else:
                     send_telegram_message(
-                        "🧠 [AI 종합 결과] 한국 시장\n"
+                        "🧠 [Vertex/Gemini 결과] 한국 시장\n"
                         "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
                         f"• 재호출 보호: 약 {remaining}초\n"
                         "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
@@ -19632,7 +19632,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "NEUTRAL": "중립",
         }.get(kor_quant_direction, "확인 불가")
         msg = (
-            "🧠 [AI 종합 결과] 한국 시장\n"
+            "🧠 [Vertex/Gemini 결과] 한국 시장\n"
             f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
             f"• QUANT 현재 방향: {kor_quant_label}\n"
@@ -19662,7 +19662,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             )
         else:
             send_telegram_message(
-                "🧠 [AI 종합 결과] 한국 시장\n"
+                "🧠 [Vertex/Gemini 결과] 한국 시장\n"
                 f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• Vertex AI 분석 실패: {type(e).__name__}\n"
