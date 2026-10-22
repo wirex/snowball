@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.22
+# Version: 10.22.23
+# 10.22.23: Make USA Vertex state-change confidence threshold configurable from Google Sheets SETTING; default 70%.
 # 10.22.22: Append the free Naver AI briefing to each user-visible AI API result/error message, without extra paid-model calls.
 # 10.22.21: Apply symmetric 60-bar trend-structure whipsaw locks to both KOR and USA with market-specific settings.
 # 10.22.20: Add symmetric USA uptrend lock so shallow MA20 dips cannot trigger false BEARISH reversals.
@@ -187,9 +188,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.22"
-KOR_ENGINE_VERSION = "10.22.22"
-USA_ENGINE_VERSION = "10.22.22"
+VERSION = "10.22.23"
+KOR_ENGINE_VERSION = "10.22.23"
+USA_ENGINE_VERSION = "10.22.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -846,8 +847,8 @@ LIVE_CONFIG = {
     "USA_QUANT_VERTEX_RECHECK_NEAR_EMA20_PCT": 0.10,
     "USA_QUANT_VERTEX_RECHECK_COUNTER_EMA5_SLOPE_PCT": 0.01,
     "USA_QUANT_VERTEX_RECHECK_MAX_METRICS_AGE_SECONDS": 180.0,
-    # 10.19.06: accept a USA fixed-trend direction change only at this Vertex confidence or higher.
-    "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.75,
+    # 10.22.23: SETTING 탭의 USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE 열에서 조정. 기본 일반 전환 기준 70%.
+    "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
     # 10.20.01: stronger opposite result may reverse immediately; medium-confidence reversals need a quick second check.
     "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.85,
     "USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS": 60.0,
@@ -3875,6 +3876,19 @@ def sync_sheet_settings():
             if LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT") != val:
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
+
+        # USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE: accepts 70%, 0.70, or 70 from SETTING.
+        # This is the general/initial state-change threshold; immediate reversal stays separate at 85%.
+        if "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE" in row:
+            raw_confidence = parse_num(row["USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE"], 0.70)
+            if raw_confidence > 1.0 and raw_confidence <= 100.0:
+                raw_confidence /= 100.0
+            if raw_confidence < 0.0 or raw_confidence > 1.0:
+                raw_confidence = 0.70
+            val = float(raw_confidence)
+            if LIVE_CONFIG.get("USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.70) != val:
+                LIVE_CONFIG["USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE"] = val
+                updated_keys.append(f"USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE={val:.0%}")
 
         # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
         if "CURRENT_MODE" in row:
@@ -20677,10 +20691,10 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
     try:
         state_change_min_confidence = max(
             0.0,
-            min(1.0, float(LIVE_CONFIG.get("USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.75) or 0.75)),
+            min(1.0, float(LIVE_CONFIG.get("USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.70) or 0.70)),
         )
     except (TypeError, ValueError):
-        state_change_min_confidence = 0.75
+        state_change_min_confidence = 0.70
     try:
         immediate_reversal_confidence = max(
             state_change_min_confidence,
@@ -20729,7 +20743,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
 
     if managed:
         if is_reversal_confirmation_query:
-            # The second sample only confirms the pending candidate when it agrees and is >=75%.
+            # The second sample only confirms the pending candidate when it agrees and meets the configured general threshold.
             confirmation_is_valid = (
                 directional_state_active
                 and pending_reversal_direction in ("BULLISH", "BEARISH")
@@ -20780,7 +20794,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             and direction != old_direction
             and confidence_value < immediate_reversal_confidence
         ):
-            # A 75–84.9% opposing result starts a single one-minute confirmation; do not flip yet.
+            # An opposing result below the immediate threshold starts a one-minute confirmation; do not flip yet.
             applied_direction = old_direction
             if (
                 pending_reversal_direction != direction
@@ -20846,7 +20860,7 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
         )
         return old_direction
     else:
-        # Initial direction establishment retains the existing 75% minimum confidence rule.
+        # Initial direction establishment uses the same configurable general confidence threshold.
         if (
             direction in ("BULLISH", "BEARISH")
             and direction != old_direction
