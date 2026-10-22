@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.08
+# Version: 10.22.09
+# 10.22.09: Append the Naver AI briefing to manual /ai error notices when Gemini API fails.
 # 10.22.08: Show Snowball code version and configured Gemini model in AI summary and error messages.
 # 10.22.06: Add a guarded fast USA BEARISH path and allow early EMA20 alignment to bypass the lagging 20-bar trend lock.
 # 10.22.05: Display actual free/paid Gemini API provider in AI summaries, USA confirmation notices, and failure messages.
@@ -175,9 +176,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.08"
-KOR_ENGINE_VERSION = "10.22.08"
-USA_ENGINE_VERSION = "10.22.08"
+VERSION = "10.22.09"
+KOR_ENGINE_VERSION = "10.22.09"
+USA_ENGINE_VERSION = "10.22.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18619,24 +18620,33 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                 f"⚠️ [GEMINI API] {ticker} 호출 한도/쿼터 오류 | "
                 f"provider=FREE-first/PAYED-on-regular-error | {error_text[:400]}"
             )
-            send_telegram_message(
-                f"🧠 [AI API 오류] {market} 시장\n"
-                f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
-                f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
-                f"• 원인: {error_text[:240]}\n"
-                "• Quant 신호는 AI 승인으로 간주하지 않습니다."
-            )
+            detail_label = "원인"
         else:
             log_to_file(
                 f"⚠️ [GEMINI API] {ticker} 분석 요청 실패: {error_text[:500]}"
             )
-            send_telegram_message(
-                f"🧠 [AI API 오류] {market} 시장\n"
-                f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
-                f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
-                f"• 오류: {error_text[:240]}\n"
-                "• Quant 신호는 AI 승인으로 간주하지 않습니다."
-            )
+            detail_label = "오류"
+
+        error_msg = (
+            f"🧠 [AI API 오류] {market} 시장\n"
+            f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
+            f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
+            f"• {detail_label}: {error_text[:240]}\n"
+            "• Quant 신호는 AI 승인으로 간주하지 않습니다."
+        )
+        # 네이버 AI 브리핑은 Gemini 성공 여부와 독립적이므로,
+        # 수동 /ai 호출에서 Gemini API가 실패해도 이어서 전달한다.
+        if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
+            try:
+                naver_briefing = _fetch_naver_ai_briefing_for_manual_ai()
+                if naver_briefing:
+                    error_msg += "\n\n" + naver_briefing
+            except Exception as naver_error:
+                log_to_file(
+                    f"⚠️ [NAVER AI BRIEFING] Gemini 오류 후 브리핑 추가 실패: "
+                    f"{type(naver_error).__name__}: {str(naver_error)[:240]}"
+                )
+        send_telegram_message(error_msg)
         return False
 
 
