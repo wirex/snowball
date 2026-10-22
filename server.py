@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.25
-# 10.22.25: Share configurable Vertex general/immediate confidence thresholds across KOR/USA; defaults 70%/80%, equality passes.
+# Version: 10.22.26
+# 10.22.26: Finalize shared KOR/USA Vertex confidence controls: general 70%, immediate 80%; equality at threshold passes.
 # 10.22.24: Share the configurable 70% Vertex state-change threshold across KOR/USA; equality at threshold passes.
 # 10.22.23: Make USA Vertex state-change confidence threshold configurable from Google Sheets SETTING; default 70%.
 # 10.22.22: Append the free Naver AI briefing to each user-visible AI API result/error message, without extra paid-model calls.
@@ -190,9 +190,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.25"
-KOR_ENGINE_VERSION = "10.22.25"
-USA_ENGINE_VERSION = "10.22.25"
+VERSION = "10.22.26"
+KOR_ENGINE_VERSION = "10.22.26"
+USA_ENGINE_VERSION = "10.22.26"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -849,14 +849,14 @@ LIVE_CONFIG = {
     "USA_QUANT_VERTEX_RECHECK_NEAR_EMA20_PCT": 0.10,
     "USA_QUANT_VERTEX_RECHECK_COUNTER_EMA5_SLOPE_PCT": 0.01,
     "USA_QUANT_VERTEX_RECHECK_MAX_METRICS_AGE_SECONDS": 180.0,
-    # 10.22.25: KOR/USA 공통 임계값. SETTING에서 일반 70%, 즉시 전환 80%를 각각 설정한다.
+    # 10.22.26: KOR/USA 공통 임계값. SETTING에서 일반 70%, 즉시 전환 80%를 각각 설정한다.
     "VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
     "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
     # Legacy aliases retained for compatibility; live direction-change logic uses the shared keys.
     "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
     "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
-    # 10.20.01: stronger opposite result may reverse immediately; medium-confidence reversals need a quick second check.
-    "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
+    "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.70,
+    "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
     "USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
@@ -868,7 +868,7 @@ LIVE_CONFIG = {
     "KOR_VERTEX_OBSERVATION_MODE": True,
     "KOR_VERTEX_OBSERVATION_ENABLED": True,
     "KOR_VERTEX_OBSERVATION_SIGNAL_CHANGE_COOLDOWN_SEC": 600.0,
-    # 10.20.03: KOR reversals require Vertex approval; 85% is immediate, 75–84.9% needs a 60s second check.
+    # 10.22.26: KOR uses shared general threshold 70%; 80%+ is immediate, 70–79.9% gets a 60s second check.
     "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.70,  # legacy default aligned with shared threshold
     "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
     "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
@@ -15860,7 +15860,7 @@ def _clear_kor_vertex_candidate_confirmation(reason=""):
 
 
 def _arm_kor_vertex_candidate_confirmation_timer(pending, delay_seconds=None):
-    """Schedule the second Vertex opinion for a 75–84.9% KOR candidate."""
+    """Schedule a second Vertex opinion for a candidate at the shared general threshold but below immediate threshold."""
     try:
         if not isinstance(pending, dict):
             return False
@@ -20551,7 +20551,7 @@ def _clear_usa_vertex_pending_reversal(state=None, reason=""):
 
 
 def _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=None):
-    """Schedule a single confirmation query for a 75–84.9% opposite-direction result."""
+    """Schedule one confirmation query for an opposite result below the shared immediate confidence threshold."""
     try:
         state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
         if not isinstance(state, dict):
