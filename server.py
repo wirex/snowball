@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.21
+# Version: 10.22.22
+# 10.22.22: Append the free Naver AI briefing to each user-visible AI API result/error message, without extra paid-model calls.
 # 10.22.21: Apply symmetric 60-bar trend-structure whipsaw locks to both KOR and USA with market-specific settings.
 # 10.22.20: Add symmetric USA uptrend lock so shallow MA20 dips cannot trigger false BEARISH reversals.
 # 10.22.19: Lock USA BULLISH reversals during a 60-bar downtrend until a completed-close breakout of the prior 60-bar peak.
@@ -186,9 +187,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.21"
-KOR_ENGINE_VERSION = "10.22.21"
-USA_ENGINE_VERSION = "10.22.21"
+VERSION = "10.22.22"
+KOR_ENGINE_VERSION = "10.22.22"
+USA_ENGINE_VERSION = "10.22.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18687,7 +18688,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                 f"⚠️ [GEMINI API] {ticker} 응답 JSON 파싱 실패 | "
                 f"raw_len={len(raw_text)} finish={finish_text}"
             )
-            send_telegram_message(
+            _send_ai_result_with_naver_briefing(
                 f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 모델 응답을 JSON으로 해석하지 못했습니다.\n"
                 f"• raw_len={len(raw_text)} | finish={finish_text}\n"
@@ -18709,7 +18710,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                 f"⚠️ [GEMINI API] {ticker} 응답 필드 누락 | "
                 f"missing={missing_text} result_keys={sorted(result.keys())}"
             )
-            send_telegram_message(
+            _send_ai_result_with_naver_briefing(
                 f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 필수 응답 필드 누락: {missing_text}\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
@@ -18727,7 +18728,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             log_to_file(
                 f"⚠️ [GEMINI API] {ticker} 잘못된 bias 응답: {bias!r}"
             )
-            send_telegram_message(
+            _send_ai_result_with_naver_briefing(
                 f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 잘못된 bias 응답: {bias!r}\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
@@ -18788,7 +18789,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                 f"⚠️ [GEMINI API] {ticker} confidence 파싱 실패: "
                 f"{type(e).__name__}: {e}"
             )
-            send_telegram_message(
+            _send_ai_result_with_naver_briefing(
                 f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 "• confidence 응답을 숫자로 해석하지 못했습니다.\n"
                 "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
@@ -18856,7 +18857,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             log_to_file(
                 f"⚠️ [GEMINI API] {ticker} 잘못된 horizon 응답: {horizon!r}"
             )
-            send_telegram_message(
+            _send_ai_result_with_naver_briefing(
                 f"⚠️ [GEMINI API] {ticker} 분석 실패\n"
                 f"• 잘못된 horizon 응답: {horizon!r}\n"
                 "• 자동매매 방향에는 영향을 주지 않습니다."
@@ -18929,7 +18930,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             pass
 
         if not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False)):
-            send_telegram_message(msg, manual_ai=manual_request)
+            _send_ai_result_with_naver_briefing(msg, manual_ai=manual_request)
         else:
             log_to_file(
                 f"🧠 [USA VERTEX MANAGED] full AI summary retained in file log; "
@@ -18977,7 +18978,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                     f"⚠️ [NAVER AI BRIEFING] Gemini 오류 후 브리핑 추가 실패: "
                     f"{type(naver_error).__name__}: {str(naver_error)[:240]}"
                 )
-        send_telegram_message(error_msg, manual_ai=manual_request)
+        _send_ai_result_with_naver_briefing(error_msg, manual_ai=manual_request)
         return False
 
 
@@ -19013,7 +19014,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         f"no query | retry_protection={remaining}s"
                     )
                 else:
-                    send_telegram_message(
+                    _send_ai_result_with_naver_briefing(
                         "🧠 [Vertex/Gemini 결과] 한국 시장\n"
                         "• Vertex AI: 호출 한도 초과(429), 유료 Gemini API 키가 없어 이번 분석을 생략했습니다.\n"
                         f"• 재호출 보호: 약 {remaining}초\n"
@@ -19446,7 +19447,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     f"| raw_len={len(raw_text)} finish={finish_text}"
                 )
             else:
-                send_telegram_message(
+                _send_ai_result_with_naver_briefing(
                     f"⚠️ [GEMINI API] {ticker} KOR 분석 실패\n"
                     f"• 모델 응답을 JSON으로 해석하지 못했습니다.\n"
                     f"• raw_len={len(raw_text)} | finish={finish_text}\n"
@@ -19469,7 +19470,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     f"⚠️ [KOR AI OBSERVATION] required fields missing: {missing_text}"
                 )
             else:
-                send_telegram_message(
+                _send_ai_result_with_naver_briefing(
                     f"⚠️ [GEMINI API] {ticker} KOR 분석 실패\n"
                     f"• 필수 필드 누락: {missing_text}\n"
                     "• NEUTRAL로 대체하지 않습니다. 자동매매 방향에는 영향을 주지 않습니다."
@@ -19855,7 +19856,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-        send_telegram_message(msg, manual_ai=manual_request)
+        _send_ai_result_with_naver_briefing(msg, manual_ai=manual_request)
         return True
 
     except Exception as e:
@@ -19870,7 +19871,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 f"{type(e).__name__}: {e}"
             )
         else:
-            send_telegram_message(
+            _send_ai_result_with_naver_briefing(
                 "🧠 [Vertex/Gemini 결과] 한국 시장\n"
                 f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
@@ -20413,6 +20414,26 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             "📰 [네이버 AI 브리핑]\n"
             f"• 조회 실패: {type(exc).__name__}"
         )
+
+
+def _send_ai_result_with_naver_briefing(message, manual_ai=False):
+    """Send a visible AI API result together with the latest free Naver AI briefing.
+
+    Only runs on user-visible result/error messages; it does not initiate a model call.
+    Existing messages that already contain the briefing are left unchanged.
+    """
+    result_text = str(message or "").strip()
+    if "📰 [네이버 AI 브리핑]" not in result_text:
+        try:
+            naver_briefing = _fetch_naver_ai_briefing_for_manual_ai()
+            if naver_briefing:
+                result_text = f"{result_text}\n\n{naver_briefing}".strip()
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [NAVER AI BRIEFING] 결과 메시지 결합 실패: "
+                f"{type(exc).__name__}: {str(exc)[:200]}"
+            )
+    send_telegram_message(result_text, manual_ai=manual_ai)
 
 
 def _classify_naver_ai_briefing_direction(briefing_text):
