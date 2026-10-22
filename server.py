@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.20
+# Version: 10.22.21
+# 10.22.21: Apply symmetric 60-bar trend-structure whipsaw locks to both KOR and USA with market-specific settings.
 # 10.22.20: Add symmetric USA uptrend lock so shallow MA20 dips cannot trigger false BEARISH reversals.
 # 10.22.19: Lock USA BULLISH reversals during a 60-bar downtrend until a completed-close breakout of the prior 60-bar peak.
 # 10.22.18: Remove Google Sheets blank spacer-row insertion and prefix the BOOT sheet message with one space.
@@ -185,9 +186,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.20"
-KOR_ENGINE_VERSION = "10.22.20"
-USA_ENGINE_VERSION = "10.22.20"
+VERSION = "10.22.21"
+KOR_ENGINE_VERSION = "10.22.21"
+USA_ENGINE_VERSION = "10.22.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -587,7 +588,18 @@ LIVE_CONFIG = {
     "KOR_EMA520_REVERSAL_FAST_GAP_PCT": 0.30,
     "EMA520_FAST_DISTANCE_PCT": 0.30,
     "EMA520_FAST_SLOPE_PCT": 0.08,
-    # 10.22.19: 중기 하락 추세에서는 60개 완료봉 EMA20 기울기와 직전 60개봉 종가 고점 돌파를 함께 확인한다.
+    # 10.22.21: 국장/미장 모두 60개 완료봉의 장기 추세와 가격 구조로 양방향 휩소를 억제한다.
+    "KOR_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT": -0.15,
+    "KOR_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT": 0.10,
+    "KOR_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED": True,
+    "KOR_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
+    "KOR_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
+    "KOR_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    # USA structure defaults
     "USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED": True,
     "USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS": 60,
     "USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
@@ -9153,24 +9165,23 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         confirm_n = max(2,int(LIVE_CONFIG.get("EMA520_CONFIRM_BARS",2) or 2))
         candidate_lookback = max(1,int(LIVE_CONFIG.get("EMA510_CANDIDATE_LOOKBACK_BARS",10) or 10))
 
-        # 10.22.19: The short EMA20 gate alone can be bypassed by early-bounce and
-        # historical-cross recovery paths. Add a longer USA downtrend lock after those paths:
-        # if EMA20 falls at least 0.15% over 60 completed bars, BULLISH requires a close breakout
-        # above the prior 60-bar closing peak by 0.10%.
+        # 10.22.21: Apply the same long-horizon downtrend lock to both markets.
+        # During a confirmed downtrend, a brief MA20 reclaim cannot create a BULLISH flip.
         bullish_structure_filter_enabled = bool(
-            mode == "USA" and LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED", True)
+            mode in ("KOR", "USA")
+            and LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_FILTER_ENABLED", True)
         )
         bullish_structure_lookback = max(
-            10, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS", 60) or 60)
+            10, int(LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_LOOKBACK_BARS", 60) or 60)
         )
         bullish_structure_trend_lookback = max(
-            5, int(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS", 60) or 60)
+            5, int(LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_TREND_LOOKBACK_BARS", 60) or 60)
         )
         bullish_structure_down_slope = float(
-            LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT", -0.15)
+            LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_DOWNTREND_SLOPE_PCT", -0.15)
         )
         bullish_structure_buffer_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT", 0.10) or 0.10)
+            0.0, float(LIVE_CONFIG.get(f"{mode}_EMA520_BULLISH_STRUCTURE_BREAKOUT_BUFFER_PCT", 0.10) or 0.10)
         )
         bullish_structure_prior_peak = None
         bullish_structure_trend_slope_pct = None
@@ -9200,21 +9211,23 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 )
             )
 
-        # 10.22.20: Symmetric uptrend guard for bearish reversal whipsaws.
+        # 10.22.21: Apply the symmetric long-horizon uptrend lock to both markets.
+        # During a confirmed uptrend, a brief MA20 loss cannot create a BEARISH flip.
         bearish_structure_filter_enabled = bool(
-            mode == "USA" and LIVE_CONFIG.get("USA_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED", True)
+            mode in ("KOR", "USA")
+            and LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_FILTER_ENABLED", True)
         )
         bearish_structure_lookback = max(
-            10, int(LIVE_CONFIG.get("USA_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS", 60) or 60)
+            10, int(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_LOOKBACK_BARS", 60) or 60)
         )
         bearish_structure_trend_lookback = max(
-            5, int(LIVE_CONFIG.get("USA_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS", 60) or 60)
+            5, int(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS", 60) or 60)
         )
         bearish_structure_up_slope = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT", 0.15) or 0.15)
+            0.0, float(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT", 0.15) or 0.15)
         )
         bearish_structure_buffer_pct = max(
-            0.0, float(LIVE_CONFIG.get("USA_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT", 0.10) or 0.10)
+            0.0, float(LIVE_CONFIG.get(f"{mode}_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT", 0.10) or 0.10)
         )
         bearish_structure_prior_trough = None
         bearish_structure_trend_slope_pct = None
@@ -9682,7 +9695,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
 
-        # Apply the USA structure lock after all EMA/crossover-history recovery paths.
+        # Apply the market-specific downtrend lock after all EMA/crossover-history recovery paths.
         # This closes the 10.22.17 failure where HISTORY_RECOVERED_BULLISH bypassed
         # the short EMA20 gate during a clear medium-term downtrend.
         bullish_structure_wait_reason = ""
@@ -9703,14 +9716,14 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 state["last_signal_bar_key"] = bar_key
                 direction = "BEARISH"
                 changed = True
-                trigger = "USA_DOWNTREND_LOCK_BEARISH"
+                trigger = f"{mode}_DOWNTREND_LOCK_BEARISH"
             else:
                 # Block a new BULLISH flip; keep the last valid direction (normally BEARISH/NEUTRAL).
                 state["direction"] = previous_direction
                 state["last_signal_bar_key"] = previous_signal_bar_key
                 direction = previous_direction
                 changed = False
-                trigger = "USA_BULLISH_STRUCTURE_WAIT"
+                trigger = f"{mode}_BULLISH_STRUCTURE_WAIT"
             pending = "NEUTRAL"
             count = 0
             state["last_trigger"] = trigger
@@ -9718,7 +9731,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"{bullish_structure_prior_peak:.4f}"
                 if bullish_structure_prior_peak is not None else "N/A"
             )
-            _lock_label = "USA_DOWNTREND_LOCK_BEARISH" if force_bearish_lock else "USA_BULLISH_STRUCTURE_WAIT"
+            _lock_label = f"{mode}_DOWNTREND_LOCK_BEARISH" if force_bearish_lock else f"{mode}_BULLISH_STRUCTURE_WAIT"
             if bullish_structure_trend_slope_pct is not None:
                 bullish_structure_wait_reason = (
                     f" | {_lock_label} close={close_now:.4f} prior_peak={_peak_text} "
@@ -9741,7 +9754,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     "| require completed-close breakout before BULLISH"
                 )
 
-        # Apply the symmetric USA uptrend lock after EMA/history recovery paths.
+        # Apply the market-specific uptrend lock after EMA/history recovery paths.
         # In a confirmed uptrend, shallow EMA20/price dips must not cause BEARISH flips.
         bearish_structure_wait_reason = ""
         if bearish_structure_filter_enabled and bearish_structure_blocked and direction == "BEARISH":
@@ -9761,14 +9774,14 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 state["last_signal_bar_key"] = bar_key
                 direction = "BULLISH"
                 changed = True
-                trigger = "USA_UPTREND_LOCK_BULLISH"
+                trigger = f"{mode}_UPTREND_LOCK_BULLISH"
             else:
                 # Block a new BEARISH flip; keep the last valid direction (usually BULLISH/NEUTRAL).
                 state["direction"] = previous_direction
                 state["last_signal_bar_key"] = previous_signal_bar_key
                 direction = previous_direction
                 changed = False
-                trigger = "USA_BEARISH_STRUCTURE_WAIT"
+                trigger = f"{mode}_BEARISH_STRUCTURE_WAIT"
             pending = "NEUTRAL"
             count = 0
             state["last_trigger"] = trigger
@@ -9776,7 +9789,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"{bearish_structure_prior_trough:.4f}"
                 if bearish_structure_prior_trough is not None else "N/A"
             )
-            _lock_label = "USA_UPTREND_LOCK_BULLISH" if force_bullish_lock else "USA_BEARISH_STRUCTURE_WAIT"
+            _lock_label = f"{mode}_UPTREND_LOCK_BULLISH" if force_bullish_lock else f"{mode}_BEARISH_STRUCTURE_WAIT"
             if bearish_structure_trend_slope_pct is not None:
                 bearish_structure_wait_reason = (
                     f" | {_lock_label} close={close_now:.4f} prior_trough={_trough_text} "
@@ -9858,7 +9871,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"usa_bullish_slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} "
                 f"usa_bearish_early={'Y' if usa_bearish_early_active else 'N'} "
                 f"usa_bearish_slope5={usa_bearish_early_slope_pct if usa_bearish_early_slope_pct is not None else 'NA'} "
-                f"bull_structure={'WAIT' if bullish_structure_blocked and trigger=='USA_BULLISH_STRUCTURE_WAIT' else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
+                f"bull_structure={'WAIT' if bullish_structure_blocked and trigger.endswith('BULLISH_STRUCTURE_WAIT') else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
                 f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
@@ -9900,14 +9913,22 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
             "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
-            "USA_BULLISH_STRUCTURE_FILTER_ENABLED":bool(bullish_structure_filter_enabled),
-            "USA_BULLISH_STRUCTURE_BLOCKED":bool(bullish_structure_blocked and trigger in ("USA_BULLISH_STRUCTURE_WAIT", "USA_DOWNTREND_LOCK_BEARISH")),
-            "USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak,
-            "USA_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct,
-            "USA_BEARISH_STRUCTURE_FILTER_ENABLED":bool(bearish_structure_filter_enabled),
-            "USA_BEARISH_STRUCTURE_BLOCKED":bool(bearish_structure_blocked and trigger in ("USA_BEARISH_STRUCTURE_WAIT", "USA_UPTREND_LOCK_BULLISH")),
-            "USA_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough,
-            "USA_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct,
+            "KOR_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bullish_structure_filter_enabled),
+            "KOR_BULLISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bullish_structure_blocked and trigger in ("KOR_BULLISH_STRUCTURE_WAIT", "KOR_DOWNTREND_LOCK_BEARISH")),
+            "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
+            "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
+            "KOR_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bearish_structure_filter_enabled),
+            "KOR_BEARISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bearish_structure_blocked and trigger in ("KOR_BEARISH_STRUCTURE_WAIT", "KOR_UPTREND_LOCK_BULLISH")),
+            "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
+            "KOR_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "KOR" else None,
+            "USA_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bullish_structure_filter_enabled),
+            "USA_BULLISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bullish_structure_blocked and trigger in ("USA_BULLISH_STRUCTURE_WAIT", "USA_DOWNTREND_LOCK_BEARISH")),
+            "USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "USA" else None,
+            "USA_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "USA" else None,
+            "USA_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bearish_structure_filter_enabled),
+            "USA_BEARISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bearish_structure_blocked and trigger in ("USA_BEARISH_STRUCTURE_WAIT", "USA_UPTREND_LOCK_BULLISH")),
+            "USA_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "USA" else None,
+            "USA_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "USA" else None,
             "EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
             "MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
