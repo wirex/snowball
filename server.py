@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.17
+# Version: 10.22.18
+# 10.22.18: Remove Google Sheets blank spacer-row insertion and prefix the BOOT sheet message with one space.
 # 10.22.17: USA entry gate accepts matching Quant/Vertex directions regardless of confidence; 75% threshold applies only when directions conflict.
 # 10.22.16: Enforce >=75% AI approval for KOR reversals and persist AI rejection across restarts.
 # 10.22.15: Reduce KOR whipsaws with a 15-bar EMA20 trend filter and guarded opposite-direction confirmation.
@@ -182,9 +183,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.17"
-KOR_ENGINE_VERSION = "10.22.17"
-USA_ENGINE_VERSION = "10.22.17"
+VERSION = "10.22.18"
+KOR_ENGINE_VERSION = "10.22.18"
+USA_ENGINE_VERSION = "10.22.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3954,11 +3955,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     is_operational_state_row = bool(
         re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
     )
-    # 10.21.34: A restart SESSION record marks a new section in TRADING.
-    is_restart_session_row = bool(
-        re.search(r"\[SESSION\]", log_msg, flags=re.IGNORECASE)
-        and re.search(r"(?:재시작|restart)", log_msg, flags=re.IGNORECASE)
-    )
     # 10.21.28: Explicitly allow only these two AI operational exceptions in addition
     # to the existing trade/fill/session state rows; general AI analysis stays excluded.
     is_ai_api_error_row = bool(re.search(r"\[AI API 오류\]", log_msg, flags=re.IGNORECASE))
@@ -4112,20 +4108,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 )
                 inserted = True
 
-                # 10.21.35: Only restart SESSION records get a blank spacer row.
-                # Normal [매매] signals are inserted without an added blank row.
-                if is_restart_session_row:
-                    try:
-                        sheet.insert_row(
-                            [""] * max_len,
-                            2,
-                            value_input_option="USER_ENTERED",
-                        )
-                    except Exception as _spacer_error:
-                        log_to_file(
-                            f"⚠️ [TRADING_SHEET] 재시작 SESSION 앞 빈 행 추가 실패: "
-                            f"{type(_spacer_error).__name__}: {_spacer_error}"
-                        )
 
         except Exception as err:
             if "429" in str(err) or "Quota exceeded" in str(err):
@@ -23398,7 +23380,7 @@ def data_thread():
     )
     _boot_msg = f"🚀 [BOOT] Snowball Engine 시작 | VERSION={VERSION}"
     log_to_file(_boot_msg)
-    log_to_sheet_col(COL_SUMM, _boot_msg)
+    log_to_sheet_col(COL_SUMM, f" {_boot_msg}")
     last_sheet_sync_time = 0
     state_applied_sessions = {}
     # 9.29.26: 서버 재시작 후 첫 유효 Quant 방향(BULLISH/BEARISH)을 1회 알림.
