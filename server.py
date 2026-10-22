@@ -9610,6 +9610,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 trigger = f"EMA20_TREND_WAIT_{_kor_blocked_direction}"
                 state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
                 state.pop("pending_required_count", None)
+            if mode == "KOR" and not changed and kor_reversal_blocked:
+                trigger = "EMA520_REVERSAL_GAP_WAIT"
+                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                state.pop("pending_required_count", None)
             state["last_trigger"]=trigger
 
         direction=_dir(state.get("direction"))
