@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.26
+# Version: 10.23.01
+# 10.23.01: End USA after-hours session at NY 18:00 (KST 07:00 DST / 08:00 standard) with liquidation 10 minutes early; protect pending Vertex rechecks during manual /ai.
 # 10.22.26: Finalize shared KOR/USA Vertex confidence controls: general 70%, immediate 80%; equality at threshold passes.
 # 10.22.24: Share the configurable 70% Vertex state-change threshold across KOR/USA; equality at threshold passes.
 # 10.22.23: Make USA Vertex state-change confidence threshold configurable from Google Sheets SETTING; default 70%.
@@ -190,9 +191,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.26"
-KOR_ENGINE_VERSION = "10.22.26"
-USA_ENGINE_VERSION = "10.22.26"
+VERSION = "10.23.01"
+KOR_ENGINE_VERSION = "10.23.01"
+USA_ENGINE_VERSION = "10.23.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1069,8 +1070,9 @@ def get_usa_session(now_ny=None) -> str:
         return "PREMARKET"
     if "0930" <= hm < "1600":
         return "REGULAR"
-    # NY 20:00은 애프터마켓 종료 시각이므로 AFTER에 포함하지 않는다.
-    if "1600" <= hm < "2000":
+    # 거래 가능한 애프터마켓은 NY 18:00 종료 기준이다.
+    # KST로는 서머타임 07:00 / 표준시 08:00 익일에 종료된다.
+    if "1600" <= hm < "1800":
         return "AFTER"
     return "CLOSED"
 
@@ -1107,8 +1109,8 @@ def _usa_session_time_range_label(session) -> str:
             "23:30~06:00 익일 (표준시)"
         ),
         "AFTER": (
-            "NY 16:00~20:00 / KST 05:00~09:00 익일 (서머타임) / "
-            "06:00~10:00 익일 (표준시)"
+            "NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / "
+            "06:00~08:00 익일 (표준시)"
         ),
     }
     return labels.get(session, "")
@@ -2309,7 +2311,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
       - DAY: 신규 BUY는 KST 16:00 전, SELL은 KST 17:00 전
       - PREMARKET: SELL은 세션 중 허용, 신규 BUY는 KST 17:10 이후
       - REGULAR: 기존 개장 기준을 유지하고 NY 15:50~16:00 주문 가드
-      - AFTER: NY 16:00~19:50 자동매매, 19:50~20:00은 마감 청산 가드
+      - AFTER: NY 16:00~17:50 자동매매, 17:50~18:00은 마감 청산 가드
       - CLOSED: 자동주문 금지
     side=None이면 현재 시각에 BUY 또는 SELL 중 하나라도 가능한지 반환한다.
     수동 Telegram 주문은 별도 경로를 사용한다.
@@ -2378,7 +2380,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
 
     if session == "AFTER":
         # 애프터마켓 종료 10분 전부터는 신규 일반 주문 대신 마감 청산만 허용한다.
-        if "1950" <= ny_hm < "2000":
+        if "1750" <= ny_hm < "1800":
             return False
         return True
 
@@ -4926,7 +4928,7 @@ def _session_date(mode: str) -> str:
     날짜가 잘못 바뀌어 전일 상태를 폐기할 수 있다.
     - DAY: KST 날짜를 미국 거래일 키로 사용
     - PREMARKET/REGULAR/AFTER: NY 날짜를 사용
-      (예: KST 05:00~09:00 AFTER는 전날 NY 거래일을 유지)
+      (예: KST 05:00~07:00 AFTER는 전날 NY 거래일을 유지)
     이렇게 하면 DAY(09/24) → PREMARKET/REGULAR(09/24)는 같은 상태를
     이어받고, AFTER(09/24 KST 새벽)는 전날 NY 거래일 상태를 유지한다.
     """
@@ -5977,7 +5979,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         #
         # PRE   : 04:00 ~ 09:30 NY
         # REG   : 09:30 ~ 16:00 NY
-        # AFTER : 16:00 ~ 20:00 NY
+        # AFTER : 16:00 ~ 18:00 NY (거래 가능 종료 시각)
         # DAY   : KST 10:00 ~ 17:00(서머타임) / 18:00(겨울)
         #
         # ★ 9.28.16:
@@ -10524,12 +10526,25 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
             if str(LIVE_CONFIG.get("_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY") or "") == str(candidate_key or ""):
                 LIVE_CONFIG["_USA_QUANT_VERTEX_GATE_IN_FLIGHT_KEY"] = ""
 
-    # 10.22.01: discard delayed response when completed-bar Quant setup weakened while Vertex was responding.
+    # 10.23.01: manual /ai means the pending 2nd Vertex answer must not be discarded
+    # solely because the latest EMA/Quant candidate weakened while Vertex was responding.
     if attempt == 2:
-        _retry_valid, _retry_reason = _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date)
-        if not _retry_valid:
-            _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, _retry_reason)
-            return
+        with USA_QUANT_VERTEX_GATE_LOCK:
+            _manual_protected_gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+            _manual_protected = (
+                str(_manual_protected_gate.get("key") or "") == str(candidate_key or "")
+                and bool(_manual_protected_gate.get("manual_ai_protect_cancel", False))
+            )
+        if _manual_protected:
+            log_to_file(
+                f"🛡️ [USA VERTEX ENTRY GATE] 수동 /ai 요청 — 2차 응답 후 EMA 후보 취소 검사 생략 "
+                f"| candidate={candidate_key}"
+            )
+        else:
+            _retry_valid, _retry_reason = _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date)
+            if not _retry_valid:
+                _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, _retry_reason)
+                return
 
     now_ts = time.time()
     # 10.22.17: Matching directional outputs pass regardless of confidence.
@@ -10683,12 +10698,25 @@ def _start_usa_quant_vertex_gate_query(candidate_key, quant_direction, session_d
     """Start one guarded Vertex query for the current USA Quant signal epoch."""
     attempt = int(attempt or 1)
     expected_status = "QUEUED" if attempt == 1 else "PENDING_CONFIRM"
-    # 10.22.01: validate fresh Quant state before issuing the 60-second retry.
+    # 10.23.01: validate fresh Quant state before the 60-second retry unless /ai
+    # explicitly protected this candidate from EMA-based cancellation.
     if attempt == 2:
-        _retry_valid, _retry_reason = _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date)
-        if not _retry_valid:
-            _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, _retry_reason)
-            return False
+        with USA_QUANT_VERTEX_GATE_LOCK:
+            _manual_protected_gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+            _manual_protected = (
+                str(_manual_protected_gate.get("key") or "") == str(candidate_key or "")
+                and bool(_manual_protected_gate.get("manual_ai_protect_cancel", False))
+            )
+        if _manual_protected:
+            log_to_file(
+                f"🛡️ [USA VERTEX ENTRY GATE] 수동 /ai 요청 — 2차 Vertex 질문 전 EMA 후보 취소 검사 생략 "
+                f"| candidate={candidate_key}"
+            )
+        else:
+            _retry_valid, _retry_reason = _usa_quant_vertex_retry_guard(candidate_key, quant_direction, session_date)
+            if not _retry_valid:
+                _cancel_usa_quant_vertex_gate_candidate(candidate_key, quant_direction, _retry_reason)
+                return False
     with USA_QUANT_VERTEX_GATE_LOCK:
         gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
         if str(gate.get("key") or "") != str(candidate_key or ""):
@@ -10754,6 +10782,10 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
     ).strip()
     session_date = now_ny.strftime("%Y-%m-%d")
     candidate_key = f"{session_date}:{usa_session}:{signal_bar_key}:{direction}"
+    _manual_ai_request_ts = float(LIVE_CONFIG.get("_USA_MANUAL_AI_REQUEST_TS", 0.0) or 0.0)
+    _manual_ai_recent = bool(
+        _manual_ai_request_ts > 0.0 and 0.0 <= time.time() - _manual_ai_request_ts <= 120.0
+    )
     launch = False
     with USA_QUANT_VERTEX_GATE_LOCK:
         gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
@@ -10768,6 +10800,8 @@ def _ensure_usa_quant_vertex_entry_confirmation(quant_result, quant_direction):
                 "reason": "Vertex 최종 확인 시작 대기",
                 "created_ts": time.time(),
                 "entry_released": False,
+                "manual_ai_protect_cancel": _manual_ai_recent,
+                "manual_ai_protect_ts": _manual_ai_request_ts if _manual_ai_recent else 0.0,
             }
             LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = gate
         status = str(gate.get("status") or "QUEUED")
@@ -16575,13 +16609,13 @@ def check_market_time():
                 )
                 return True
 
-            if "1950" <= ny_hm < "2000":
+            if "1750" <= ny_hm < "1800":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
                         f"⏰ [장마감 청산] 미국 애프터마켓 종료 임박 "
                         f"({_usa_ny_kst_time_label(now_ny)}) → 전량 청산 | "
-                        f"종료 임박 구간: NY 19:50~20:00 / "
-                        f"KST 08:50~09:00 익일 (서머타임) · 09:50~10:00 익일 (표준시)"
+                        f"종료 임박 구간: NY 17:50~18:00 / "
+                        f"KST 06:50~07:00 익일 (서머타임) · 07:50~08:00 익일 (표준시)"
                     )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
@@ -22135,6 +22169,29 @@ def handle_telegram_command(text, chat_id):
         )
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
         LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = True
+        if market == "USA":
+            # 10.23.01: 수동 /ai 중에는 대기 중인 Vertex 2차 확인을
+            # 최신 EMA 후보 약화만으로 취소하지 않는다.
+            _manual_ai_request_ts = time.time()
+            LIVE_CONFIG["_USA_MANUAL_AI_REQUEST_TS"] = _manual_ai_request_ts
+            try:
+                with USA_QUANT_VERTEX_GATE_LOCK:
+                    _manual_gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
+                    _manual_gate_status = str(_manual_gate.get("status") or "").upper()
+                    if _manual_gate_status in ("QUEUED", "PENDING_FIRST", "PENDING_CONFIRM"):
+                        _manual_gate["manual_ai_protect_cancel"] = True
+                        _manual_gate["manual_ai_protect_ts"] = _manual_ai_request_ts
+                        _manual_gate["manual_ai_protect_reason"] = "수동 /ai 요청 중 2차 Vertex 확인 취소 금지"
+                        LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = _manual_gate
+                        log_to_file(
+                            f"🛡️ [/ai] USA Vertex 재확인 취소 보호 적용 "
+                            f"| status={_manual_gate_status} | key={_manual_gate.get('key')}"
+                        )
+            except Exception as _manual_gate_error:
+                log_to_file(
+                    f"⚠️ [/ai] USA Vertex 재확인 보호 설정 실패: "
+                    f"{type(_manual_gate_error).__name__}: {_manual_gate_error}"
+                )
         try:
             # 결과 메시지 하나만 전송한다. 별도 시작/상태 알림은 보내지 않는다.
             run_manual_ai_brain(market, chat_id=chat_id, manual_request=True)
@@ -22154,7 +22211,7 @@ def handle_telegram_command(text, chat_id):
             try:
                 _auto_on_ny = datetime.now(ZoneInfo("America/New_York"))
                 _auto_on_session = get_usa_session(_auto_on_ny)
-                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and _auto_on_ny.strftime("%H%M") < "1950":
+                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and _auto_on_ny.strftime("%H%M") < "1750":
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             except Exception as _auto_on_session_error:
                 log_to_file(
