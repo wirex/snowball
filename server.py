@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.12
+# Version: 10.22.13
+# 10.22.13: Pass manual /ai delivery permission explicitly so background Telegram filters cannot suppress completed manual AI results.
 # 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
 # 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
 # 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
@@ -179,9 +180,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.12"
-KOR_ENGINE_VERSION = "10.22.12"
-USA_ENGINE_VERSION = "10.22.12"
+VERSION = "10.22.13"
+KOR_ENGINE_VERSION = "10.22.13"
+USA_ENGINE_VERSION = "10.22.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2053,7 +2054,7 @@ def _is_neutral_ai_telegram_message(msg):
     return any(marker in text for marker in neutral_markers)
 
 
-def send_telegram_message(msg):
+def send_telegram_message(msg, manual_ai=False):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
     # 10.20.08: 개장 워밍업 중에도 시장 개장 사실을 알리는 [SESSION] 알림은 전송한다.
     # 매매 신호는 09:10 이후 재평가 경로에서만 발송하고, 그 밖의 비매매 알림은 기존 무음을 유지한다.
@@ -2078,7 +2079,7 @@ def send_telegram_message(msg):
                 f"{type(_sheet_log_error).__name__}: {_sheet_log_error}"
             )
 
-    _manual_ai_output = (
+    _manual_ai_output = bool(manual_ai) or (
         bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
         and not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
         and (
@@ -18100,7 +18101,7 @@ def _ai_target_instrument_info(market, bias):
 
 
 @_serialize_vertex_analysis
-def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
+def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False) -> bool:
     """
     /ai USA 수동 분석.
     Vertex AI Gemini에 최근 SOXL 일봉 + 기술지표를 전달하고
@@ -18738,7 +18739,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             pass
 
         if not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False)):
-            send_telegram_message(msg)
+            send_telegram_message(msg, manual_ai=manual_request)
         else:
             log_to_file(
                 f"🧠 [USA VERTEX MANAGED] full AI summary retained in file log; "
@@ -18786,12 +18787,12 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
                     f"⚠️ [NAVER AI BRIEFING] Gemini 오류 후 브리핑 추가 실패: "
                     f"{type(naver_error).__name__}: {str(naver_error)[:240]}"
                 )
-        send_telegram_message(error_msg)
+        send_telegram_message(error_msg, manual_ai=manual_request)
         return False
 
 
 @_serialize_vertex_analysis
-def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="") -> bool:
+def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="", manual_request=False) -> bool:
     """KOR Vertex analysis.
     Normal calls retain their existing behavior; observation_only calls only log/record
     comparisons and never modify the active KOR AI direction or trading decisions.
@@ -18831,7 +18832,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                             "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
                             if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
                             else ""
-                        )
+                        ),
+                        manual_ai=manual_request,
                     )
                 return False
             elif _usa_regular_vertex_window_open() and _vertex_quota_is_blocked() and GEMINI_API_KEY_PAYED:
@@ -19644,7 +19646,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
-        send_telegram_message(msg)
+        send_telegram_message(msg, manual_ai=manual_request)
         return True
 
     except Exception as e:
@@ -19669,7 +19671,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
                     if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False))
                     else ""
-                )
+                ),
+                manual_ai=manual_request,
             )
         return False
 
@@ -21201,7 +21204,7 @@ def _schedule_usa_vertex_neutral_retry(quant_result):
         return False
 
 
-def run_manual_ai_brain(market: str, chat_id=None) -> bool:
+def run_manual_ai_brain(market: str, chat_id=None, manual_request=False) -> bool:
     """
     /ai 수동 명령:
     - USA → Vertex AI + SOXL 기술적 분석 및 미장 추세 loop의 초기 방향 지정
@@ -21218,7 +21221,7 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
     try:
         # USA /ai results start a waiting loop, while automatic threshold rechecks can update active direction.
         if market == "USA":
-            ai_ok = run_vertex_ai_brain(market=market, ticker="SOXL", chat_id=chat_id)
+            ai_ok = run_vertex_ai_brain(market=market, ticker="SOXL", chat_id=chat_id, manual_request=manual_request)
             if not ai_ok:
                 return False
             ai_direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "NEUTRAL").upper().strip()
@@ -21266,7 +21269,7 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
             return True
 
         # KOR /ai replaces the pending result or resets the next 10-minute neutral retry.
-        kor_ok = run_vertex_kor_ai_brain(chat_id=chat_id)
+        kor_ok = run_vertex_kor_ai_brain(chat_id=chat_id, manual_request=manual_request)
         if not kor_ok:
             return False
         kor_direction = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "NEUTRAL").upper().strip()
@@ -21301,7 +21304,7 @@ def run_manual_ai_brain(market: str, chat_id=None) -> bool:
             f"{type(e).__name__}: {e}"
         )
         send_telegram_message(
-            f"⚠️ /ai {market} 장전 Gemini 분석 실패: {e}"
+            f"⚠️ /ai {market} 장전 Gemini 분석 실패: {e}", manual_ai=manual_request
         )
         return False
 
@@ -21843,7 +21846,7 @@ def handle_telegram_command(text, chat_id):
         LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = True
         try:
             # 결과 메시지 하나만 전송한다. 별도 시작/상태 알림은 보내지 않는다.
-            run_manual_ai_brain(market, chat_id=chat_id)
+            run_manual_ai_brain(market, chat_id=chat_id, manual_request=True)
         finally:
             LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = _previous_manual_ai_output_allowed
             LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = _previous_manual_naver_allowed
