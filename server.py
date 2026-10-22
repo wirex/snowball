@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.10
+# Version: 10.22.11
+# 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
 # 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
 # 10.22.09: Append the Naver AI briefing to manual /ai error notices when Gemini API fails.
 # 10.22.08: Show Snowball code version and configured Gemini model in AI summary and error messages.
@@ -177,9 +178,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.10"
-KOR_ENGINE_VERSION = "10.22.10"
-USA_ENGINE_VERSION = "10.22.10"
+VERSION = "10.22.11"
+KOR_ENGINE_VERSION = "10.22.11"
+USA_ENGINE_VERSION = "10.22.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1293,6 +1294,90 @@ def _gemini_model_config_source():
     if str(os.getenv("VERTEX_MODEL") or "").strip():
         return "ENV:VERTEX_MODEL"
     return "default"
+
+
+# Runtime model reload: detect config.json changes before each AI request.
+_GEMINI_MODEL_CONFIG_LOCK = threading.RLock()
+_GEMINI_MODEL_CONFIG_LAST_ERROR_SIGNATURE = None
+try:
+    _config_stat = os.stat(CONFIG_PATH)
+    _GEMINI_MODEL_CONFIG_SIGNATURE = (_config_stat.st_mtime_ns, _config_stat.st_size)
+except OSError:
+    _GEMINI_MODEL_CONFIG_SIGNATURE = None
+
+
+def refresh_gemini_model_config(reason="AI request", force=False):
+    """Reload only model-selection keys when config.json changes; never reload API keys here."""
+    global GEMINI_MODEL
+    global _GEMINI_MODEL_CONFIG_SIGNATURE, _GEMINI_MODEL_CONFIG_LAST_ERROR_SIGNATURE
+
+    try:
+        stat = os.stat(CONFIG_PATH)
+        signature = (stat.st_mtime_ns, stat.st_size)
+    except OSError as exc:
+        log_to_file(
+            f"⚠️ [GEMINI MODEL] config stat failed; keep MODEL={GEMINI_MODEL} "
+            f"| path={CONFIG_PATH} | error={type(exc).__name__}: {exc}"
+        )
+        return GEMINI_MODEL
+
+    if not force and signature == _GEMINI_MODEL_CONFIG_SIGNATURE:
+        return GEMINI_MODEL
+
+    with _GEMINI_MODEL_CONFIG_LOCK:
+        try:
+            stat = os.stat(CONFIG_PATH)
+            signature = (stat.st_mtime_ns, stat.st_size)
+            if not force and signature == _GEMINI_MODEL_CONFIG_SIGNATURE:
+                return GEMINI_MODEL
+
+            with open(CONFIG_PATH, "r", encoding="utf-8") as config_file:
+                fresh_config = json.load(config_file)
+            if not isinstance(fresh_config, dict):
+                raise ValueError("config.json root must be a JSON object")
+        except Exception as exc:
+            if signature != _GEMINI_MODEL_CONFIG_LAST_ERROR_SIGNATURE:
+                log_to_file(
+                    f"⚠️ [GEMINI MODEL] config reload failed; keep MODEL={GEMINI_MODEL} "
+                    f"| path={CONFIG_PATH} | error={type(exc).__name__}: {str(exc)[:240]}"
+                )
+                _GEMINI_MODEL_CONFIG_LAST_ERROR_SIGNATURE = signature
+            return GEMINI_MODEL
+
+        previous_model = GEMINI_MODEL
+        previous_source = _gemini_model_config_source()
+
+        # Update only the two model selector fields; other runtime settings and API keys
+        # remain untouched to avoid changing unrelated configuration during a model reload.
+        for key in ("GEMINI_MODEL", "VERTEX_MODEL"):
+            if key in fresh_config:
+                CONFIG[key] = fresh_config[key]
+            else:
+                CONFIG.pop(key, None)
+
+        new_model = str(
+            CONFIG.get("GEMINI_MODEL")
+            or CONFIG.get("VERTEX_MODEL")
+            or os.getenv("GEMINI_MODEL")
+            or os.getenv("VERTEX_MODEL")
+            or "gemini-3.7-flash"
+        ).strip().replace("models/", "")
+        if not new_model:
+            new_model = "gemini-3.7-flash"
+
+        GEMINI_MODEL = new_model
+        _GEMINI_MODEL_CONFIG_SIGNATURE = signature
+        _GEMINI_MODEL_CONFIG_LAST_ERROR_SIGNATURE = None
+        new_source = _gemini_model_config_source()
+
+        log_to_file(
+            f"🔄 [GEMINI MODEL] CONFIG RELOADED | VERSION={VERSION} "
+            f"| reason={reason} | previous={previous_model} ({previous_source}) "
+            f"| CONFIG_GEMINI_MODEL={str(CONFIG.get('GEMINI_MODEL') or '<미설정>')} "
+            f"| CONFIG_VERTEX_MODEL={str(CONFIG.get('VERTEX_MODEL') or '<미설정>')} "
+            f"| model={GEMINI_MODEL} source={new_source} | path={CONFIG_PATH}"
+        )
+        return GEMINI_MODEL
 
 # Gemini API 키 라우팅:
 # - KOR: GEMINI_API_KEY를 먼저 사용, KOR 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
@@ -2759,6 +2844,7 @@ def _schedule_post_close_ai_review(mode, delay_sec=5.0):
 
 def run_post_close_ai_review(mode):
     """장마감 AI 복기 함수. 수동 전용 정책에서는 자동/직접 호출 모두 수행하지 않는다."""
+    refresh_gemini_model_config(reason=f"post-close review {mode}")
     if AI_MANUAL_ONLY:
         log_to_file("⏭️ [AI REVIEW] AI_MANUAL_ONLY — 장마감 복기 호출 취소")
         return False
@@ -14676,6 +14762,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
            애프터/장전 최신값 + KOSPI200 선물을 우선.
     - KOR의 전일 KODEX200 일변화율은 오늘 09:00 방향 판단 근거에서 제외.
     """
+    refresh_gemini_model_config(reason=f"premarket {market}")
     if AI_MANUAL_ONLY:
         log_to_file("⏭️ [GEMINI PREMARKET] 자동 AI 호출 비활성화 — 수동 /ai만 허용")
         return "중립", "AI_MANUAL_ONLY"
@@ -16824,6 +16911,7 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
     return False
 def _get_vertex_ai_config():
     """Vertex AI 설정을 CONFIG/env에서 읽는다."""
+    refresh_gemini_model_config(reason="Vertex config read")
     enabled_raw = CONFIG.get("VERTEX_AI_ENABLED")
     if enabled_raw is None:
         enabled_raw = os.getenv("VERTEX_AI_ENABLED", "true")
@@ -17982,6 +18070,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
 
     market = str(market or "USA").upper().strip()
     ticker = str(ticker or "SOXL").upper().strip()
+    refresh_gemini_model_config(reason=f"/ai {market}")
     log_to_file(
         f"🧠 [AI MODEL] /ai request | market={market} ticker={ticker} "
         f"model={GEMINI_MODEL} source={_gemini_model_config_source()} "
@@ -18666,6 +18755,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     Normal calls retain their existing behavior; observation_only calls only log/record
     comparisons and never modify the active KOR AI direction or trading decisions.
     """
+    refresh_gemini_model_config(reason="/ai KOR")
     log_to_file(
         f"🧠 [AI MODEL] /ai request | market=KOR ticker=KOSPI200 "
         f"model={GEMINI_MODEL} source={_gemini_model_config_source()} "
