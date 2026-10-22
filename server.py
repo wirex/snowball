@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.09
+# Version: 10.22.10
+# 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
 # 10.22.09: Append the Naver AI briefing to manual /ai error notices when Gemini API fails.
 # 10.22.08: Show Snowball code version and configured Gemini model in AI summary and error messages.
 # 10.22.06: Add a guarded fast USA BEARISH path and allow early EMA20 alignment to bypass the lagging 20-bar trend lock.
@@ -176,9 +177,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.09"
-KOR_ENGINE_VERSION = "10.22.09"
-USA_ENGINE_VERSION = "10.22.09"
+VERSION = "10.22.10"
+KOR_ENGINE_VERSION = "10.22.10"
+USA_ENGINE_VERSION = "10.22.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1914,7 +1915,16 @@ def log_to_file(msg):
 
 if GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK:
     key_labels = ",".join(label for label, _ in GEMINI_API_KEY_CANDIDATES)
-    log_to_file(f"🧠 [GEMINI] 로드 MODEL={GEMINI_MODEL} KEYS={key_labels} | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED")
+    _raw_config_gemini_model = str(CONFIG.get("GEMINI_MODEL") or "").strip() or "<미설정>"
+    _raw_config_vertex_model = str(CONFIG.get("VERTEX_MODEL") or "").strip() or "<미설정>"
+    log_to_file(
+        f"🧠 [GEMINI MODEL] LOADED | VERSION={VERSION} "
+        f"| CONFIG_PATH={CONFIG_PATH} "
+        f"| CONFIG_GEMINI_MODEL={_raw_config_gemini_model} "
+        f"| CONFIG_VERTEX_MODEL={_raw_config_vertex_model} "
+        f"| MODEL={GEMINI_MODEL} SOURCE={_gemini_model_config_source()} "
+        f"| KEYS={key_labels} | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED"
+    )
 else:
     log_to_file("⚠️ [GEMINI] 키/모듈 없음 → 장전 AI 생략")
 
