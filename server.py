@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.11
+# Version: 10.22.12
+# 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
 # 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
 # 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
 # 10.22.09: Append the Naver AI briefing to manual /ai error notices when Gemini API fails.
@@ -178,9 +179,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.11"
-KOR_ENGINE_VERSION = "10.22.11"
-USA_ENGINE_VERSION = "10.22.11"
+VERSION = "10.22.12"
+KOR_ENGINE_VERSION = "10.22.12"
+USA_ENGINE_VERSION = "10.22.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1294,6 +1295,29 @@ def _gemini_model_config_source():
     if str(os.getenv("VERTEX_MODEL") or "").strip():
         return "ENV:VERTEX_MODEL"
     return "default"
+
+
+# Keep AI requests bounded; google-genai timeout units are milliseconds.
+GEMINI_API_TIMEOUT_MS = 30_000
+
+
+def _new_gemini_client(api_key):
+    """Create a Gemini API client with a 30-second timeout and no SDK retries."""
+    if not api_key:
+        raise RuntimeError("Gemini API 키가 비어 있습니다.")
+    if genai is None or genai_types is None:
+        raise RuntimeError("google-genai SDK를 사용할 수 없습니다.")
+    try:
+        http_options = genai_types.HttpOptions(
+            timeout=GEMINI_API_TIMEOUT_MS,
+            retry_options=genai_types.HttpRetryOptions(attempts=1),
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            f"현재 google-genai SDK에서 요청 타임아웃 설정을 구성할 수 없습니다: "
+            f"{type(exc).__name__}: {exc}"
+        ) from exc
+    return genai.Client(api_key=api_key, http_options=http_options)
 
 
 # Runtime model reload: detect config.json changes before each AI request.
@@ -2986,7 +3010,7 @@ JSON:
                         f"🧠 [AI REVIEW] {market_type} 호출 "
                         f"CALL=#{gemini_call_no} KEY={key_label} MODEL={model_name}"
                     )
-                    client = genai.Client(api_key=api_key)
+                    client = _new_gemini_client(api_key)
                     response = client.models.generate_content(
                         model=model_name,
                         contents=prompt,
@@ -14906,7 +14930,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
                 continue
             tried.append(f"{key_label}/{model_name}")
             try:
-                client = genai.Client(api_key=api_key)
+                client = _new_gemini_client(api_key)
                 log_to_file(
                     f"🧠 [GEMINI 장전] {market} 호출 시도 "
                     f"KEY={key_label} MODEL={model_name}"
@@ -17023,7 +17047,7 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
         f"🔒 [AI PROVIDER ROUTE] market={market} session={session_label} "
         f"→ {key_label} 무료 API 먼저 사용; 요청 실패 시 {paid_window}에 PAYED fallback"
     )
-    return genai.Client(api_key=api_key), key_label
+    return _new_gemini_client(api_key), key_label
 
 
 def _enforce_free_provider_offhours(client, provider, ticker, model, market="USA"):
@@ -17072,22 +17096,31 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
         client, provider, ticker, model, market=market
     )
     LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_PENDING"
+    free_request_started = time.monotonic()
+    log_to_file(
+        f"⏳ [GEMINI REQUEST] START market={market} ticker={ticker} "
+        f"provider={provider} model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s sdk_attempts=1"
+    )
     try:
         response = client.models.generate_content(
             model=model,
             contents=contents,
             config=config,
         )
+        elapsed = time.monotonic() - free_request_started
         LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = provider
         log_to_file(
-            f"✅ [AI FREE API OK] market={market} provider={provider} model={model}"
+            f"✅ [AI FREE API OK] market={market} provider={provider} model={model} "
+            f"elapsed={elapsed:.1f}s"
         )
         return response, client, provider
     except Exception as free_error:
+        elapsed = time.monotonic() - free_request_started
         LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED"
         log_to_file(
             f"⚠️ [FREE GEMINI ERROR] market={market} provider={provider} ticker={ticker} "
-            f"model={model} error={type(free_error).__name__}: {str(free_error)[:240]}"
+            f"model={model} elapsed={elapsed:.1f}s "
+            f"error={type(free_error).__name__}: {str(free_error)[:240]}"
         )
         if provider not in ("FREE-KOR", "FREE-USA", "FREE"):
             raise
@@ -17108,9 +17141,15 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
         LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED_PAID_PENDING"
         log_to_file(
             f"🔁 [AI PAID FALLBACK] market={market} 무료 키 {provider} 요청 실패 "
-            f"→ GEMINI_API_KEY_PAYED(유료 API)로 1회 재시도"
+            f"→ GEMINI_API_KEY_PAYED(유료 API)로 1회 재시도 "
+            f"| model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s"
         )
-        paid_client = genai.Client(api_key=GEMINI_API_KEY_PAYED)
+        paid_client = _new_gemini_client(GEMINI_API_KEY_PAYED)
+        paid_request_started = time.monotonic()
+        log_to_file(
+            f"⏳ [GEMINI REQUEST] START market={market} ticker={ticker} "
+            f"provider=PAYED model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s sdk_attempts=1"
+        )
         try:
             response = paid_client.models.generate_content(
                 model=model,
@@ -17118,9 +17157,10 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
                 config=config,
             )
         except Exception as paid_error:
+            paid_elapsed = time.monotonic() - paid_request_started
             LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED_PAID_FAILED"
             log_to_file(
-                f"❌ [AI PAID FALLBACK FAILED] market={market} "
+                f"❌ [AI PAID FALLBACK FAILED] market={market} elapsed={paid_elapsed:.1f}s "
                 f"free_error={type(free_error).__name__}: {str(free_error)[:160]} | "
                 f"paid_error={type(paid_error).__name__}: {str(paid_error)[:200]}"
             )
@@ -17128,10 +17168,11 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
                 "GEMINI_API_KEY_PAYED fallback failed after free-key error: "
                 f"{type(paid_error).__name__}: {str(paid_error)[:240]}"
             ) from paid_error
+        paid_elapsed = time.monotonic() - paid_request_started
         LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "GEMINI_API_KEY_PAYED"
         log_to_file(
             f"✅ [AI PAID FALLBACK OK] market={market} provider=GEMINI_API_KEY_PAYED "
-            f"[유료 Gemini API] model={model}"
+            f"[유료 Gemini API] model={model} elapsed={paid_elapsed:.1f}s"
         )
         return response, paid_client, "GEMINI_API_KEY_PAYED"
 
@@ -18755,6 +18796,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
     Normal calls retain their existing behavior; observation_only calls only log/record
     comparisons and never modify the active KOR AI direction or trading decisions.
     """
+    _kor_ai_started_at = time.monotonic()
     refresh_gemini_model_config(reason="/ai KOR")
     log_to_file(
         f"🧠 [AI MODEL] /ai request | market=KOR ticker=KOSPI200 "
@@ -19021,6 +19063,12 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             }, ensure_ascii=False)
             + "\n\n최신 KOR 데이터:\n"
             + json.dumps(context, ensure_ascii=False)
+        )
+
+        log_to_file(
+            f"⏱️ [KOR /ai PROGRESS] phase=GEMINI_CALL_READY "
+            f"elapsed={time.monotonic() - _kor_ai_started_at:.1f}s "
+            f"model={cfg['model']} prompt_chars={len(prompt)}"
         )
 
         # Reuse the shared provider selector so the paid key is selected during cooldown.
