@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.05
+# Version: 10.22.06
+# 10.22.06: Add a guarded fast USA BEARISH path and allow early EMA20 alignment to bypass the lagging 20-bar trend lock.
 # 10.22.05: Display actual free/paid Gemini API provider in AI summaries, USA confirmation notices, and failure messages.
 # 10.22.04: Allow USA aftermarket paid Gemini API fallback while keeping USA premarket and other off-hours free-only.
 # 10.22.03: Use only the single configured Gemini model across Gemini API and Vertex paths; remove automatic model-version fallback.
@@ -173,9 +174,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.05"
-KOR_ENGINE_VERSION = "10.22.05"
-USA_ENGINE_VERSION = "10.22.05"
+VERSION = "10.22.06"
+KOR_ENGINE_VERSION = "10.22.06"
+USA_ENGINE_VERSION = "10.22.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -552,12 +553,17 @@ LIVE_CONFIG = {
     "USA_EMA20_TREND_FILTER_ENABLED": True,
     "USA_EMA20_TREND_LOOKBACK_BARS": 20,
     "USA_EMA20_TREND_MIN_SLOPE_PCT": 0.05,
-    # 10.21.32: USA BULLISH only gets an early path on a rising short-term EMA20 slope.
-    # Actual direction confirmation still needs completed bars; BEARISH rules are unchanged.
+    # 10.21.32: USA BULLISH early path; 10.22.06 adds a guarded BEARISH early path.
+    # Early paths still require completed-bar alignment and directional confirmation.
     "USA_EMA20_BULLISH_EARLY_ENABLED": True,
     "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS": 5,
     "USA_EMA20_BULLISH_EARLY_MIN_SLOPE_PCT": 0.01,
     "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS": 2,
+    "USA_EMA20_BEARISH_EARLY_ENABLED": True,
+    "USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS": 5,
+    "USA_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT": 0.05,
+    "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
+    "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
@@ -8921,6 +8927,36 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     and e5 > e20
                     and close_now > e20
                 )
+
+        # A stronger short-slope and completed-close buffer prevent shallow dips from
+        # bypassing the 20-bar trend gate while allowing sustained downside to switch earlier.
+        usa_bearish_early_enabled = bool(
+            mode == "USA" and LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_ENABLED", True)
+        )
+        usa_bearish_early_lookback = max(
+            3, int(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS", 5) or 5)
+        )
+        usa_bearish_early_min_slope_pct = max(
+            0.0, float(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT", 0.05) or 0.05)
+        )
+        usa_bearish_early_min_close_gap_pct = max(
+            0.0, float(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT", 0.15) or 0.15)
+        )
+        usa_bearish_early_confirm_bars = max(
+            2, int(LIVE_CONFIG.get("USA_EMA20_BEARISH_EARLY_CONFIRM_BARS", 3) or 3)
+        )
+        usa_bearish_early_slope_pct = None
+        usa_bearish_early_active = False
+        if usa_bearish_early_enabled and len(ema20) > usa_bearish_early_lookback:
+            _usa_bearish_base = float(ema20.iloc[-1-usa_bearish_early_lookback])
+            if _usa_bearish_base > 0:
+                usa_bearish_early_slope_pct = ((e20 / _usa_bearish_base) - 1.0) * 100.0
+                usa_bearish_early_active = bool(
+                    usa_bearish_early_slope_pct <= -usa_bearish_early_min_slope_pct
+                    and e5 < e20
+                    and close_now < e20
+                    and close_gap_pct <= -usa_bearish_early_min_close_gap_pct
+                )
         ema20_trend_default_lookback = 8 if mode == "KOR" else 20
         ema20_trend_default_min_slope = 0.02 if mode == "KOR" else 0.05
         ema20_trend_filter_enabled = bool(
@@ -9029,19 +9065,31 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         cross510 = "BULLISH" if ema510_golden else "BEARISH" if ema510_dead else ""
         ema510_relation = "BULLISH" if e5 > e10 else "BEARISH" if e5 < e10 else ""
         aligned = ""
-        if e5 > e20 and close_now > e20 and slope_pct >= min_slope:
+        if e5 > e20 and close_now > e20 and (
+            slope_pct >= min_slope or (mode == "USA" and usa_bullish_early_active)
+        ):
             aligned = "BULLISH"
-        elif e5 < e20 and close_now < e20 and slope_pct <= -min_slope:
+        elif e5 < e20 and close_now < e20 and (
+            slope_pct <= -min_slope or (mode == "USA" and usa_bearish_early_active)
+        ):
             aligned = "BEARISH"
         # KOR and USA: a clear multi-bar EMA20 trend takes precedence over an isolated EMA5/EMA20 cross.
         # Flat EMA20 leaves the existing crossover/confirmation rules unchanged.
         if ema20_trend_filter_enabled and ema20_trend_direction in ("BULLISH", "BEARISH"):
             if cross and cross != ema20_trend_direction:
-                if not (cross == "BULLISH" and usa_bullish_early_active):
+                early_override = (
+                    (cross == "BULLISH" and mode == "USA" and usa_bullish_early_active)
+                    or (cross == "BEARISH" and mode == "USA" and usa_bearish_early_active)
+                )
+                if not early_override:
                     ema20_trend_blocked_cross = cross
                     cross = ""
             if aligned and aligned != ema20_trend_direction:
-                if not (aligned == "BULLISH" and usa_bullish_early_active):
+                early_override = (
+                    (aligned == "BULLISH" and mode == "USA" and usa_bullish_early_active)
+                    or (aligned == "BEARISH" and mode == "USA" and usa_bearish_early_active)
+                )
+                if not early_override:
                     ema20_trend_blocked_alignment = aligned
                     aligned = ""
         fast = bool(cross=="BULLISH" and aligned=="BULLISH" and close_gap_pct>=fast_distance and slope_pct>=fast_slope) or bool(cross=="BEARISH" and aligned=="BEARISH" and close_gap_pct<=-fast_distance and slope_pct<=-fast_slope)
@@ -9110,9 +9158,13 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
                         if cross == "BULLISH" and usa_bullish_early_active:
                             required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
+                        elif cross == "BEARISH" and usa_bearish_early_active:
+                            required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
                         required_confirm = _required_confirm_for(cross, required_confirm)
                         if cross == "BULLISH" and usa_bullish_early_active:
                             required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
+                        elif cross == "BEARISH" and usa_bearish_early_active:
+                            required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
                         state["pending_direction"], state["pending_count"], state["pending_bar_key"] = cross, 1, bar_key
                         state["pending_required_count"] = required_confirm
                         trigger = f"EMA520_CROSS_PENDING_FILTER_{cross}_1/{required_confirm}"
@@ -9228,6 +9280,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 rapid_opposite = bars_since_signal is None or bars_since_signal <= guard_bars
                 required_confirm = reversal_confirm_n if rapid_opposite else confirm_n
                 required_confirm = _required_confirm_for(aligned, required_confirm)
+                if mode == "USA" and aligned == "BEARISH" and usa_bearish_early_active:
+                    required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
                 state["pending_direction"] = aligned
                 state["pending_count"] = 1
                 state["pending_bar_key"] = bar_key
@@ -9488,6 +9542,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
                 f"usa_bullish_early={'Y' if usa_bullish_early_active else 'N'} "
                 f"usa_bullish_slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} "
+                f"usa_bearish_early={'Y' if usa_bearish_early_active else 'N'} "
+                f"usa_bearish_slope5={usa_bearish_early_slope_pct if usa_bearish_early_slope_pct is not None else 'NA'} "
                 f"bull_structure={'WAIT' if bullish_structure_blocked and trigger=='USA_BULLISH_STRUCTURE_WAIT' else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
                 f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
@@ -9514,6 +9570,12 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "USA_EMA20_BULLISH_EARLY_SLOPE_PCT":usa_bullish_early_slope_pct,
             "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS":int(usa_bullish_early_lookback),
             "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS":int(usa_bullish_early_confirm_bars),
+            "USA_EMA20_BEARISH_EARLY_ENABLED":bool(usa_bearish_early_enabled),
+            "USA_EMA20_BEARISH_EARLY_ACTIVE":bool(usa_bearish_early_active),
+            "USA_EMA20_BEARISH_EARLY_SLOPE_PCT":usa_bearish_early_slope_pct,
+            "USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS":int(usa_bearish_early_lookback),
+            "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT":float(usa_bearish_early_min_close_gap_pct),
+            "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS":int(usa_bearish_early_confirm_bars),
             "EMA520_RAW_CROSS_DIRECTION":raw_cross or "NONE",
             "EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
             "EMA510_GOLDEN_CROSS":bool(ema510_golden),"EMA510_DEAD_CROSS":bool(ema510_dead),
