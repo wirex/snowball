@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.14
-# 10.22.14: Rename AI summary labels to explicitly identify Vertex/Gemini results.
+# Version: 10.22.15
+# 10.22.15: Reduce KOR whipsaws with a 15-bar EMA20 trend filter and guarded opposite-direction confirmation.
 # 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
 # 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
 # 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
@@ -180,9 +180,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.14"
-KOR_ENGINE_VERSION = "10.22.14"
-USA_ENGINE_VERSION = "10.22.14"
+VERSION = "10.22.15"
+KOR_ENGINE_VERSION = "10.22.15"
+USA_ENGINE_VERSION = "10.22.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -554,7 +554,7 @@ LIVE_CONFIG = {
     "EMA520_SLOPE_MIN_PCT": 0.01,
     # 10.21.30: KOR/USA 모두 완료봉 EMA20 추세로 반대 방향 EMA5/EMA20 휩소를 억제한다.
     "KOR_EMA20_TREND_FILTER_ENABLED": True,
-    "KOR_EMA20_TREND_LOOKBACK_BARS": 8,
+    "KOR_EMA20_TREND_LOOKBACK_BARS": 15,
     "KOR_EMA20_TREND_MIN_SLOPE_PCT": 0.02,
     "USA_EMA20_TREND_FILTER_ENABLED": True,
     "USA_EMA20_TREND_LOOKBACK_BARS": 20,
@@ -574,8 +574,12 @@ LIVE_CONFIG = {
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
     # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
-    "EMA520_REVERSAL_GUARD_BARS": 5,
+    "EMA520_REVERSAL_GUARD_BARS": 15,
     "EMA520_REVERSAL_CONFIRM_BARS": 3,
+    # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
+    "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
+    "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
+    "KOR_EMA520_REVERSAL_FAST_GAP_PCT": 0.30,
     "EMA520_FAST_DISTANCE_PCT": 0.30,
     "EMA520_FAST_SLOPE_PCT": 0.08,
     # 10.21.25: USA 반등성 가짜 BULLISH 전환은 중기 하락 추세 중 35개 완료봉 종가 고점 회복 전까지 보류.
@@ -9093,7 +9097,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     and close_now < e20
                     and close_gap_pct <= -usa_bearish_early_min_close_gap_pct
                 )
-        ema20_trend_default_lookback = 8 if mode == "KOR" else 20
+        ema20_trend_default_lookback = 15 if mode == "KOR" else 20
         ema20_trend_default_min_slope = 0.02 if mode == "KOR" else 0.05
         ema20_trend_filter_enabled = bool(
             mode in ("KOR", "USA")
@@ -9230,6 +9234,41 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     aligned = ""
         fast = bool(cross=="BULLISH" and aligned=="BULLISH" and close_gap_pct>=fast_distance and slope_pct>=fast_slope) or bool(cross=="BEARISH" and aligned=="BEARISH" and close_gap_pct<=-fast_distance and slope_pct<=-fast_slope)
 
+        # KOR anti-whipsaw: require meaningful EMA20 displacement for opposite-direction flips.
+        # Strong countertrend moves retain a fast-confirm exception.
+        kor_opposite_reversal = bool(
+            mode == "KOR"
+            and previous_direction in ("BULLISH", "BEARISH")
+            and (
+                (cross in ("BULLISH", "BEARISH") and cross != previous_direction)
+                or (aligned in ("BULLISH", "BEARISH") and aligned != previous_direction)
+            )
+        )
+        kor_reversal_min_gap_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT", 0.15) or 0.15)
+        )
+        kor_reversal_fast_slope_pct = max(
+            0.01, float(LIVE_CONFIG.get("KOR_EMA520_REVERSAL_FAST_SLOPE_PCT", 0.08) or 0.08)
+        )
+        kor_reversal_fast_gap_pct = max(
+            kor_reversal_min_gap_pct,
+            float(LIVE_CONFIG.get("KOR_EMA520_REVERSAL_FAST_GAP_PCT", 0.30) or 0.30)
+        )
+        kor_reversal_fast = bool(
+            mode == "KOR" and kor_opposite_reversal
+            and abs(close_gap_pct) >= kor_reversal_fast_gap_pct
+            and abs(slope_pct) >= kor_reversal_fast_slope_pct
+            and (
+                (cross == "BULLISH" and aligned == "BULLISH" and slope_pct > 0)
+                or (cross == "BEARISH" and aligned == "BEARISH" and slope_pct < 0)
+            )
+        )
+        kor_reversal_blocked = bool(
+            kor_opposite_reversal
+            and abs(close_gap_pct) < kor_reversal_min_gap_pct
+            and not kor_reversal_fast
+        )
+
         new_bar=bar_key!=str(state.get("last_bar_key") or "")
         changed=False
         trigger=str(state.get("last_trigger") or "EMA520_HOLD")
@@ -9273,7 +9312,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         else "BEARISH" if e5 < e20 and close_now < e20
                         else ""
                     )
-                    if raw_side == cross and cross != previous_direction:
+                    if raw_side == cross and cross != previous_direction and not kor_reversal_blocked:
                         bars_since_signal = None
                         try:
                             signal_key = str(state.get("last_signal_bar_key") or "")
@@ -9312,6 +9351,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                     state.pop("pending_required_count", None)
                     trigger=f"EMA520_SAME_DIRECTION_{cross}"
+                elif mode == "KOR" and kor_reversal_blocked:
+                    state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
+                    state.pop("pending_required_count", None)
+                    trigger=f"EMA520_REVERSAL_GAP_WAIT_{cross}"
                 else:
                     # Only guard an opposite cross soon after the previous confirmed flip.
                     bars_since_signal = None
@@ -9352,7 +9395,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                         candidate_matches_direction
                         and candidate_direction == cross
                     )
-                    if fast and fast_candidate_ok and not rapid_opposite:
+                    if (fast or kor_reversal_fast) and (fast_candidate_ok or kor_reversal_fast) and not rapid_opposite:
                         state["direction"]=cross
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                         state.pop("pending_required_count", None)
@@ -9395,6 +9438,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 previous_direction in ("BULLISH","BEARISH")
                 and aligned in ("BULLISH","BEARISH")
                 and aligned != previous_direction
+                and not kor_reversal_blocked
             ):
                 # A crossover may happen while the process is down or before a truncated buffer starts.
                 # Do not keep a stale direction just because this exact bar no longer contains the cross.
@@ -9425,6 +9469,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 state["pending_bar_key"] = bar_key
                 state["pending_required_count"] = required_confirm
                 trigger = f"EMA520_RECONCILE_{aligned}_1/{required_confirm}"
+            elif mode == "KOR" and kor_reversal_blocked:
+                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                state.pop("pending_required_count", None)
+                trigger = "EMA520_REVERSAL_GAP_WAIT"
             elif previous_direction == "NEUTRAL":
                 # Do not manufacture an initial direction from EMA alignment alone.
                 # Rebuild the most recent real EMA5/EMA20 crossover from completed bars.
