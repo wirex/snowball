@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.07
-# 10.22.07: Log the configured Gemini model at startup and for each /ai request.
+# Version: 10.22.08
+# 10.22.08: Show Snowball code version and configured Gemini model in AI summary and error messages.
 # 10.22.06: Add a guarded fast USA BEARISH path and allow early EMA20 alignment to bypass the lagging 20-bar trend lock.
 # 10.22.05: Display actual free/paid Gemini API provider in AI summaries, USA confirmation notices, and failure messages.
 # 10.22.04: Allow USA aftermarket paid Gemini API fallback while keeping USA premarket and other off-hours free-only.
@@ -175,9 +175,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.07"
-KOR_ENGINE_VERSION = "10.22.07"
-USA_ENGINE_VERSION = "10.22.07"
+VERSION = "10.22.08"
+KOR_ENGINE_VERSION = "10.22.08"
+USA_ENGINE_VERSION = "10.22.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18565,6 +18565,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
         }.get(quant_direction, "확인 불가")
         msg = (
             "🧠 [AI 종합 결과] 미국 시장\n"
+            f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
             f"• 기준가 조회 시각: {price_snapshot_time}\n"
             f"• QUANT 현재 방향: {quant_label}\n"
@@ -18620,7 +18621,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             send_telegram_message(
                 f"🧠 [AI API 오류] {market} 시장\n"
-                f"• 모델: {GEMINI_MODEL}\n"
+                f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• 원인: {error_text[:240]}\n"
                 "• Quant 신호는 AI 승인으로 간주하지 않습니다."
@@ -18631,7 +18632,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None) -> bool:
             )
             send_telegram_message(
                 f"🧠 [AI API 오류] {market} 시장\n"
-                f"• 모델: {GEMINI_MODEL}\n"
+                f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• 오류: {error_text[:240]}\n"
                 "• Quant 신호는 AI 승인으로 간주하지 않습니다."
@@ -19472,6 +19473,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         }.get(kor_quant_direction, "확인 불가")
         msg = (
             "🧠 [AI 종합 결과] 한국 시장\n"
+            f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
             f"• QUANT 현재 방향: {kor_quant_label}\n"
             f"• Vertex 판단: {emoji} {bias_ko} → {target_label} "
@@ -19501,6 +19503,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         else:
             send_telegram_message(
                 "🧠 [AI 종합 결과] 한국 시장\n"
+                f"• 버전: Snowball {VERSION} / Gemini {GEMINI_MODEL}\n"
                 f"• API 상태: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
                 f"• Vertex AI 분석 실패: {type(e).__name__}\n"
                 "• Quant 자동매매 방향·주문은 변경하지 않습니다.\n\n"
