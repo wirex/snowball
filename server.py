@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.16
+# Version: 10.22.17
+# 10.22.17: USA entry gate accepts matching Quant/Vertex directions regardless of confidence; 75% threshold applies only when directions conflict.
 # 10.22.16: Enforce >=75% AI approval for KOR reversals and persist AI rejection across restarts.
 # 10.22.15: Reduce KOR whipsaws with a 15-bar EMA20 trend filter and guarded opposite-direction confirmation.
 # 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
@@ -181,9 +182,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.16"
-KOR_ENGINE_VERSION = "10.22.16"
-USA_ENGINE_VERSION = "10.22.16"
+VERSION = "10.22.17"
+KOR_ENGINE_VERSION = "10.22.17"
+USA_ENGINE_VERSION = "10.22.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10346,11 +10347,16 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
             return
 
     now_ts = time.time()
-    # Directional Vertex output with >=75% confidence has priority even when Quant disagrees.
+    # 10.22.17: Matching directional outputs pass regardless of confidence.
+    # The 75% confidence threshold applies only when Vertex conflicts with Quant.
+    _quant_dir_for_vertex_gate = str(quant_direction or "").upper().strip()
     vertex_approved = bool(
         ai_ok
         and vertex_direction in ("BULLISH", "BEARISH")
-        and vertex_confidence >= 0.75
+        and (
+            vertex_confidence >= 0.75
+            or vertex_direction == _quant_dir_for_vertex_gate
+        )
     )
     schedule_second_check = False
     send_text = ""
@@ -10407,11 +10413,16 @@ def _usa_quant_vertex_gate_query_worker(candidate_key, quant_direction, session_
                     "• Vertex 신뢰도 75% 이상 → Quant와 달라도 Vertex 방향 우선, 신규 진입 허용"
                 )
             else:
-                gate["reason"] = f"Vertex {vertex_direction} {vertex_confidence:.1%} >=75% 승인; Quant와 일치"
+                if vertex_confidence >= 0.75:
+                    gate["reason"] = f"Vertex {vertex_direction} {vertex_confidence:.1%} >=75% 승인; Quant와 일치"
+                    approval_detail = "• Quant와 Vertex 방향 일치 및 신뢰도 75% 이상 → 신규 진입 허용"
+                else:
+                    gate["reason"] = f"Vertex {vertex_direction} {vertex_confidence:.1%} <75% but matches Quant; direction agreement allows entry"
+                    approval_detail = "• Quant와 Vertex 방향 일치 → 신뢰도 75% 미만이어도 신규 진입 허용 (75% 기준은 방향 불일치 시 적용)"
                 send_text = (
                     f"✅ [USA VERTEX 최종확인] Quant={quant_dir} / Vertex={vertex_direction} "
                     f"({vertex_confidence:.1%})\n"
-                    "• Vertex 신뢰도 75% 이상 및 Quant 일치 → 신규 진입 허용"
+                    f"{approval_detail}"
                 )
         elif attempt == 1:
             gate["status"] = "PENDING_CONFIRM"
