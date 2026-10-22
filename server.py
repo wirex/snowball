@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.24
+# Version: 10.22.25
+# 10.22.25: Share configurable Vertex general/immediate confidence thresholds across KOR/USA; defaults 70%/80%, equality passes.
 # 10.22.24: Share the configurable 70% Vertex state-change threshold across KOR/USA; equality at threshold passes.
 # 10.22.23: Make USA Vertex state-change confidence threshold configurable from Google Sheets SETTING; default 70%.
 # 10.22.22: Append the free Naver AI briefing to each user-visible AI API result/error message, without extra paid-model calls.
@@ -189,9 +190,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.24"
-KOR_ENGINE_VERSION = "10.22.24"
-USA_ENGINE_VERSION = "10.22.24"
+VERSION = "10.22.25"
+KOR_ENGINE_VERSION = "10.22.25"
+USA_ENGINE_VERSION = "10.22.25"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -848,12 +849,14 @@ LIVE_CONFIG = {
     "USA_QUANT_VERTEX_RECHECK_NEAR_EMA20_PCT": 0.10,
     "USA_QUANT_VERTEX_RECHECK_COUNTER_EMA5_SLOPE_PCT": 0.01,
     "USA_QUANT_VERTEX_RECHECK_MAX_METRICS_AGE_SECONDS": 180.0,
-    # 10.22.24: KOR/USA 공통 일반 전환 신뢰도. SETTING의 VERTEX_STATE_CHANGE_MIN_CONFIDENCE로 설정한다.
+    # 10.22.25: KOR/USA 공통 임계값. SETTING에서 일반 70%, 즉시 전환 80%를 각각 설정한다.
     "VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
-    # Legacy aliases retained for compatibility; live direction-change logic uses the shared key.
+    "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
+    # Legacy aliases retained for compatibility; live direction-change logic uses the shared keys.
     "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
+    "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
     # 10.20.01: stronger opposite result may reverse immediately; medium-confidence reversals need a quick second check.
-    "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.85,
+    "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
     "USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
@@ -867,7 +870,7 @@ LIVE_CONFIG = {
     "KOR_VERTEX_OBSERVATION_SIGNAL_CHANGE_COOLDOWN_SEC": 600.0,
     # 10.20.03: KOR reversals require Vertex approval; 85% is immediate, 75–84.9% needs a 60s second check.
     "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.70,  # legacy default aligned with shared threshold
-    "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.85,
+    "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
     "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
     "KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
@@ -3905,6 +3908,34 @@ def sync_sheet_settings():
                 LIVE_CONFIG["USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE"] = val
                 LIVE_CONFIG["KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE"] = val
                 updated_keys.append(f"VERTEX_STATE_CHANGE_MIN_CONFIDENCE={val:.0%}")
+
+        # VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE: shared KOR/USA immediate reversal threshold.
+        # Accept 80%, 0.80, or 80. Legacy USA/KOR headers are fallback-only.
+        _immediate_setting_key = (
+            "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"
+            if "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE" in row
+            else "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"
+            if "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE" in row
+            else "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE"
+            if "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE" in row
+            else None
+        )
+        if _immediate_setting_key:
+            raw_immediate = parse_num(row.get(_immediate_setting_key), 0.80)
+            if raw_immediate > 1.0 and raw_immediate <= 100.0:
+                raw_immediate /= 100.0
+            if raw_immediate < 0.0 or raw_immediate > 1.0:
+                raw_immediate = 0.80
+            immediate_val = float(raw_immediate)
+            if (
+                LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) != immediate_val
+                or LIVE_CONFIG.get("USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) != immediate_val
+                or LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE", 0.80) != immediate_val
+            ):
+                LIVE_CONFIG["VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"] = immediate_val
+                LIVE_CONFIG["USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"] = immediate_val
+                LIVE_CONFIG["KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE"] = immediate_val
+                updated_keys.append(f"VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE={immediate_val:.0%}")
 
         # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
         if "CURRENT_MODE" in row:
@@ -19578,7 +19609,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             )
             _immediate_confidence = max(
                 _minimum_confidence,
-                min(1.0, float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE", 0.85) or 0.85)),
+                min(1.0, float(LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) if LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE") is not None else 0.80)),
             )
             _now_ts = time.time()
             _latest_key = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "").strip()
@@ -20716,11 +20747,11 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
             state_change_min_confidence,
             min(
                 1.0,
-                float(LIVE_CONFIG.get("USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.85) or 0.85),
+                float(LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) if LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE") is not None else 0.80),
             ),
         )
     except (TypeError, ValueError):
-        immediate_reversal_confidence = 0.85
+        immediate_reversal_confidence = 0.80
 
     pending_reversal_direction = (
         str(state.get("pending_reversal_direction") or "").upper().strip()
@@ -24910,7 +24941,7 @@ def data_thread():
                     and _kor_candidate_fresh
                     and _close_prefilter_price is not None
                     and float(_kor_approval.get("confidence") or 0.0) >= (
-                        float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE", 0.85) or 0.85)
+                        float(LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) if LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE") is not None else 0.80)
                         if str(_kor_approval.get("approval_type") or "").upper() == "IMMEDIATE"
                         else float(LIVE_CONFIG.get("VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.70) if LIVE_CONFIG.get("VERTEX_STATE_CHANGE_MIN_CONFIDENCE") is not None else 0.70)
                     )
