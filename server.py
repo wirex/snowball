@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.22.15
+# Version: 10.22.16
+# 10.22.16: Enforce >=75% AI approval for KOR reversals and persist AI rejection across restarts.
 # 10.22.15: Reduce KOR whipsaws with a 15-bar EMA20 trend filter and guarded opposite-direction confirmation.
 # 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
 # 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
@@ -180,9 +181,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.22.15"
-KOR_ENGINE_VERSION = "10.22.15"
-USA_ENGINE_VERSION = "10.22.15"
+VERSION = "10.22.16"
+KOR_ENGINE_VERSION = "10.22.16"
+USA_ENGINE_VERSION = "10.22.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -843,6 +844,7 @@ LIVE_CONFIG = {
     "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
     "KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
+    "_KOR_VERTEX_REVERSAL_GUARD": {},
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
     # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
@@ -5207,6 +5209,10 @@ def save_engine_state(preserve_last_direction=True):
                 "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
                     "LAST_CONFIRMED_SIGNAL"
                 ),
+                "KOR_VERTEX_REVERSAL_GUARD": dict(
+                    ((LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD"), dict) else {}
+                ) if mode == "KOR" else {},
                 # 10.16.09: 재시작 후에도 마지막 허용 전환 종가를 유지한다.
                 "CLOSE_CHANGE_ANCHOR": dict(
                     ((LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}).get(mode) or {})
@@ -5471,6 +5477,25 @@ def apply_saved_engine_state(current_mode: str) -> str:
             ),
         )
 
+        _saved_kor_guard = saved.get("KOR_VERTEX_REVERSAL_GUARD")
+        _kor_guards = LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}
+        if mode == "KOR" and isinstance(_saved_kor_guard, dict):
+            _guard_date = str(_saved_kor_guard.get("session_date") or "").strip()
+            _guard_previous = str(_saved_kor_guard.get("previous_direction") or "").upper().strip()
+            _guard_candidate = str(_saved_kor_guard.get("candidate_direction") or "").upper().strip()
+            _guard_status = str(_saved_kor_guard.get("status") or "").upper().strip()
+            if (_guard_date == today and _guard_previous in ("BULLISH", "BEARISH")
+                and _guard_candidate in ("BULLISH", "BEARISH") and _guard_candidate != _guard_previous
+                and _guard_status in ("REJECTED", "AI_ERROR", "PENDING")):
+                _kor_guards[mode] = dict(_saved_kor_guard)
+                saved_trend = _guard_previous
+                recovered_from = "KOR_AI_REJECTION_GUARD"
+                log_to_file(f"🛡️ [KOR AI GUARD RESTORE] {_guard_status} keep={_guard_previous} blocked={_guard_candidate}")
+            else:
+                _kor_guards.pop(mode, None)
+        elif mode == "KOR":
+            _kor_guards.pop(mode, None)
+        LIVE_CONFIG["_KOR_VERTEX_REVERSAL_GUARD"] = _kor_guards
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
         LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_trend
         LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = (
@@ -15742,7 +15767,7 @@ def _approve_kor_candidate_quant_fallback(
     session_date, previous_direction, candidate_direction, trigger, candidate_key,
     candidate_bar_key="", error_reason="AI query failed"
 ):
-    """AI error is not approval. Keep the existing direction (fail closed)."""
+    """AI failure is not approval; keep the previous direction."""
     try:
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         previous_direction = str(previous_direction or "").upper().strip()
@@ -15770,10 +15795,7 @@ def _approve_kor_candidate_quant_fallback(
         )
         return False
     except Exception as fallback_error:
-        log_to_file(
-            f"⚠️ [KOR AI ERROR HOLD] handling failed: "
-            f"{type(fallback_error).__name__}: {fallback_error}"
-        )
+        log_to_file(f"⚠️ [KOR AI ERROR HOLD] failed: {type(fallback_error).__name__}: {fallback_error}")
         return False
 
 
@@ -19512,6 +19534,25 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     f"Vertex={bias} {confidence:.1%} does not approve candidate "
                     f"{_candidate}; keep {_previous}"
                 )
+
+            if _status in ("REJECTED", "REJECTED_SECOND_CHECK"):
+                LIVE_CONFIG["_KOR_VERTEX_REVERSAL_GUARD"] = {
+                    "session_date": _candidate_date,
+                    "previous_direction": _previous,
+                    "candidate_direction": _candidate,
+                    "candidate_key": _candidate_key,
+                    "status": "REJECTED",
+                    "confidence": confidence,
+                    "reason": str(_action_text or "")[:240],
+                    "updated_ts": time.time(),
+                }
+                LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
+                LIVE_CONFIG["TREND_DIRECTION"] = _previous
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = _previous
+                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = _previous
+                save_engine_state()
+            elif _status in ("APPROVED_IMMEDIATE", "APPROVED_CONFIRMED"):
+                LIVE_CONFIG["_KOR_VERTEX_REVERSAL_GUARD"] = {}
 
             _candidate_message = (
                 f"🧠 [KOR VERTEX CANDIDATE RESULT] status={_status} "
@@ -24635,6 +24676,24 @@ def data_thread():
             # 10.20.03: KOR reversal decisions are two-stage. Every opposite QUANT candidate is
             # held at the previous direction until the matching Vertex candidate gets approval.
             _kor_ai_approval_used = False
+            _kor_guard = LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}
+            _kor_guard_date = str(_kor_guard.get("session_date") or "").strip()
+            _kor_guard_previous = str(_kor_guard.get("previous_direction") or "").upper().strip()
+            _kor_guard_candidate = str(_kor_guard.get("candidate_direction") or "").upper().strip()
+            _kor_guard_status = str(_kor_guard.get("status") or "").upper().strip()
+            _kor_current_date = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+            _kor_guard_active = bool(
+                mode == "KOR" and _kor_guard_date == _kor_current_date
+                and _kor_guard_status in ("REJECTED", "AI_ERROR")
+                and _kor_guard_previous == prev_signal
+                and _kor_guard_candidate in ("BULLISH", "BEARISH")
+                and _kor_guard_candidate != prev_signal
+            )
+            if _kor_guard_active and new_signal != prev_signal:
+                log_to_file(f"🛡️ [KOR AI REJECTION GATE] {prev_signal} 유지 candidate={new_signal} blocked={_kor_guard_candidate}")
+                new_signal = prev_signal
+                quant_result["TREND_DIRECTION"] = prev_signal
+                quant_result["KOR_AI_REJECTION_GUARD"] = True
             if (
                 mode == "KOR"
                 and prev_signal in ("BULLISH", "BEARISH")
@@ -24665,6 +24724,13 @@ def data_thread():
                     and _kor_approval_age <= _kor_approval_max_age
                     and _kor_candidate_fresh
                     and _close_prefilter_price is not None
+                    and float(_kor_approval.get("confidence") or 0.0) >= (
+                        float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE", 0.85) or 0.85)
+                        if str(_kor_approval.get("approval_type") or "").upper() == "IMMEDIATE"
+                        else float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE", 0.75) or 0.75)
+                    )
+                    and str(_kor_approval.get("approval_type") or "").upper() != "QUANT_FALLBACK_ERROR"
+                    and not (_kor_guard_active and _kor_guard_candidate == _kor_approval_direction)
                 )
                 if _kor_approval and not _kor_approval_valid:
                     log_to_file(
@@ -24846,6 +24912,17 @@ def data_thread():
             # 실제 방향 비교는 마지막 BULLISH/BEARISH를 유지해
             # NEUTRAL → 반대방향의 가짜 신규신호가 생기지 않도록 한다.
             if new_signal in ("BULLISH", "BEARISH"):
+                _active_guard = LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}
+                _active_guard_date = str(_active_guard.get("session_date") or "").strip()
+                _active_guard_prev = str(_active_guard.get("previous_direction") or "").upper().strip()
+                _active_guard_status = str(_active_guard.get("status") or "").upper().strip()
+                if (mode == "KOR" and _active_guard_date == datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+                    and _active_guard_status in ("REJECTED", "AI_ERROR")
+                    and _active_guard_prev in ("BULLISH", "BEARISH")
+                    and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))):
+                    new_signal = _active_guard_prev
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 if mode == "USA":
                     LIVE_CONFIG["_USA_LAST_DIRECTIONAL_SIGNAL"] = new_signal
@@ -26003,6 +26080,17 @@ def data_thread():
             # 그래야 구조 데이터 부족 순간마다 BEARISH/BULLISH의 기준점이
             # NEUTRAL로 리셋되어 가짜 방향전환이 만들어지지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
+                _active_guard = LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}
+                _active_guard_date = str(_active_guard.get("session_date") or "").strip()
+                _active_guard_prev = str(_active_guard.get("previous_direction") or "").upper().strip()
+                _active_guard_status = str(_active_guard.get("status") or "").upper().strip()
+                if (mode == "KOR" and _active_guard_date == datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+                    and _active_guard_status in ("REJECTED", "AI_ERROR")
+                    and _active_guard_prev in ("BULLISH", "BEARISH")
+                    and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))):
+                    new_signal = _active_guard_prev
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
