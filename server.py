@@ -15742,7 +15742,7 @@ def _approve_kor_candidate_quant_fallback(
     session_date, previous_direction, candidate_direction, trigger, candidate_key,
     candidate_bar_key="", error_reason="AI query failed"
 ):
-    """On AI transport/provider/parse errors, let the still-current Quant reversal candidate proceed."""
+    """AI error is not approval. Keep the existing direction (fail closed)."""
     try:
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         previous_direction = str(previous_direction or "").upper().strip()
@@ -15755,41 +15755,23 @@ def _approve_kor_candidate_quant_fallback(
             or candidate_direction == previous_direction
             or str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != candidate_key
         ):
-            log_to_file(
-                f"⏭️ [KOR QUANT FALLBACK] stale/changed candidate ignored | key={candidate_key}"
-            )
+            log_to_file(f"⏭️ [KOR AI ERROR HOLD] stale/changed candidate ignored | key={candidate_key}")
             return False
         last_seen = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0)
         if last_seen <= 0 or time.time() - last_seen > 180.0:
-            log_to_file(
-                f"⏭️ [KOR QUANT FALLBACK] candidate no longer fresh | key={candidate_key}"
-            )
+            log_to_file(f"⏭️ [KOR AI ERROR HOLD] candidate no longer fresh | key={candidate_key}")
             return False
-
-        _clear_kor_vertex_candidate_confirmation("AI query error; Quant fallback")
-        LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {
-            "session_date": str(session_date or ""),
-            "previous_direction": previous_direction,
-            "candidate_direction": candidate_direction,
-            "candidate_key": candidate_key,
-            "approved_at": time.time(),
-            "confidence": 0.0,
-            "first_confidence": 0.0,
-            "second_confidence": 0.0,
-            "trigger": str(trigger or "QUANT_CANDIDATE"),
-            "candidate_bar_key": str(candidate_bar_key or ""),
-            "approval_type": "QUANT_FALLBACK_ERROR",
-            "error_reason": str(error_reason or "AI query failed")[:240],
-        }
+        _clear_kor_vertex_candidate_confirmation("AI query error; approval denied")
+        LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
         log_to_file(
-            f"⚠️ [KOR QUANT FALLBACK] AI 문의 실패 → Quant 전환 판단 적용 "
-            f"| {previous_direction}→{candidate_direction} | "
-            f"reason={str(error_reason or 'AI query failed')[:180]}"
+            f"🛑 [KOR AI ERROR HOLD] AI failure is not approval; keep {previous_direction} "
+            f"| candidate={candidate_direction} | key={candidate_key} "
+            f"| reason={str(error_reason or 'AI query failed')[:180]}"
         )
-        return True
+        return False
     except Exception as fallback_error:
         log_to_file(
-            f"⚠️ [KOR QUANT FALLBACK] fallback 처리 실패: "
+            f"⚠️ [KOR AI ERROR HOLD] handling failed: "
             f"{type(fallback_error).__name__}: {fallback_error}"
         )
         return False
