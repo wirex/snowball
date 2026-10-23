@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.09
+# Version: 10.24.01
+# 10.24.01: Add 10Y note-futures/crude high-stall risk filter and a persistent same-trading-day chop circuit breaker; block new entries only, never exits/stops.
 # 10.23.09: Allow paid Gemini fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
 # 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Vertex approval.
 # 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Vertex approval mandatory.
@@ -199,9 +200,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.09"
-KOR_ENGINE_VERSION = "10.23.09"
-USA_ENGINE_VERSION = "10.23.09"
+VERSION = "10.24.01"
+KOR_ENGINE_VERSION = "10.24.01"
+USA_ENGINE_VERSION = "10.24.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -632,6 +633,26 @@ LIVE_CONFIG = {
     "USA_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
     "USA_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
     "USA_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    # 10.24.01: Macro risk watch. ZN=F is 10Y Treasury-note futures (bond price), ^TNX is yield, CL=F is WTI crude.
+    "USA_MACRO_STALL_FILTER_ENABLED": True,
+    "USA_MACRO_STALL_CACHE_TTL_SEC": 60.0,
+    "USA_MACRO_BOND_NEAR_HIGH_PCT": 0.20,
+    "USA_MACRO_CRUDE_NEAR_HIGH_PCT": 0.35,
+    "USA_MACRO_HIGH_WINDOW_MINUTES": 30,
+    "USA_MACRO_NO_NEW_HIGH_MINUTES": 10,
+    "USA_MACRO_SIDEWAYS_NQ_ABS_15M_PCT": 0.20,
+    "USA_MACRO_SIDEWAYS_SOXX_ABS_15M_PCT": 0.25,
+    "USA_MACRO_BEARISH_NQ_5M_PCT": -0.10,
+    "USA_MACRO_BEARISH_NQ_15M_PCT": -0.20,
+    "USA_MACRO_BEARISH_SOXX_15M_PCT": -0.15,
+    "_USA_MACRO_STALL_CACHE": {},
+    "_USA_MACRO_STALL_HISTORY": [],
+    "_USA_MACRO_STALL_LAST_LEVEL": "",
+    # 10.24.01: Two confirmed actionable direction flips inside 45 minutes pause new entries for the rest of that market day.
+    "CHOP_BREAKER_ENABLED": True,
+    "CHOP_BREAKER_SWITCH_LIMIT": 2,
+    "CHOP_BREAKER_WINDOW_MINUTES": 45,
+    "_CHOP_BREAKER_STATE": {},
     # Legacy key retained for configuration compatibility; EMA520 bypasses this filter.
     "MAJOR_SWING_CLOSE_CHANGE_PREFILTER_PCT": 0.30,
     "_CLOSE_CHANGE_ANCHOR_STATE": {
@@ -5473,6 +5494,10 @@ def save_engine_state(preserve_last_direction=True):
                 "_USA_ST_CANDIDATE_COUNT": int(
                     LIVE_CONFIG.get("_USA_ST_CANDIDATE_COUNT", 0) or 0
                 ),
+                "CHOP_BREAKER_STATE": dict(
+                    ((LIVE_CONFIG.get("_CHOP_BREAKER_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_CHOP_BREAKER_STATE"), dict) else {}
+                ),
             }
     
             state["version"] = 2
@@ -5609,6 +5634,39 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+
+        # 10.24.01: Restore same-trading-day chop lock and recent transition timestamps after restart.
+        _saved_chop_state = saved.get("CHOP_BREAKER_STATE")
+        _chop_state_map = LIVE_CONFIG.get("_CHOP_BREAKER_STATE") or {}
+        if not isinstance(_chop_state_map, dict):
+            _chop_state_map = {}
+        if (
+            isinstance(_saved_chop_state, dict)
+            and str(_saved_chop_state.get("session_date") or "") == today
+        ):
+            _restored_chop = dict(_saved_chop_state)
+            _window_sec = max(
+                5 * 60.0,
+                float(LIVE_CONFIG.get("CHOP_BREAKER_WINDOW_MINUTES", 45) or 45) * 60.0,
+            )
+            _chop_transitions = _restored_chop.get("transitions") or []
+            if isinstance(_chop_transitions, list):
+                _restored_chop["transitions"] = [
+                    item for item in _chop_transitions
+                    if isinstance(item, dict)
+                    and 0 <= time.time() - float(item.get("ts", 0) or 0) <= _window_sec
+                ][-20:]
+            else:
+                _restored_chop["transitions"] = []
+            _chop_state_map[mode] = _restored_chop
+            if bool(_restored_chop.get("paused", False)):
+                log_to_file(
+                    f"🛑 [CHOP CIRCUIT BREAKER RESTORE] {mode} "
+                    f"당일 신규진입 중단 복원 | {_restored_chop.get('pause_reason') or '방향전환 반복'}"
+                )
+        else:
+            _chop_state_map.pop(mode, None)
+        LIVE_CONFIG["_CHOP_BREAKER_STATE"] = _chop_state_map
 
         # 10.18.9: restore USA's fixed reference price and one-flip latch across process restarts.
         if mode == "USA":
@@ -11844,6 +11902,435 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
     return dict(result)
 
 
+def _usa_price_stalled_near_recent_high(history, key, now_ts, near_high_pct):
+    """Return whether an instrument remains near its 30m high without making a new high for 10m."""
+    try:
+        window_min = max(20, int(LIVE_CONFIG.get("USA_MACRO_HIGH_WINDOW_MINUTES", 30) or 30))
+        no_new_high_min = max(5, int(LIVE_CONFIG.get("USA_MACRO_NO_NEW_HIGH_MINUTES", 10) or 10))
+        samples = [
+            item for item in history
+            if isinstance(item, dict)
+            and now_ts - float(item.get("ts", 0) or 0) <= window_min * 60
+            and now_ts >= float(item.get("ts", 0) or 0)
+            and item.get(key) is not None
+        ]
+        prior_cutoff = now_ts - no_new_high_min * 60
+        prior = [x for x in samples if float(x.get("ts", 0) or 0) < prior_cutoff]
+        recent = [x for x in samples if float(x.get("ts", 0) or 0) >= prior_cutoff]
+        if len(samples) < 12 or len(prior) < 5 or len(recent) < 4:
+            return False, {
+                "ready": False, "samples": len(samples), "prior_samples": len(prior),
+                "recent_samples": len(recent), "near_high": False, "no_new_high": False,
+            }
+        prices = [float(x[key]) for x in samples if float(x.get(key) or 0) > 0]
+        prior_prices = [float(x[key]) for x in prior if float(x.get(key) or 0) > 0]
+        recent_prices = [float(x[key]) for x in recent if float(x.get(key) or 0) > 0]
+        if not prices or not prior_prices or not recent_prices:
+            return False, {"ready": False, "samples": len(samples)}
+        current = float(samples[-1][key])
+        high_window = max(prices)
+        high_prior = max(prior_prices)
+        high_recent = max(recent_prices)
+        near_high = current >= high_window * (1.0 - max(0.0, float(near_high_pct)) / 100.0)
+        no_new_high = high_recent <= high_prior * 1.0005
+        return bool(near_high and no_new_high), {
+            "ready": True,
+            "samples": len(samples),
+            "current": current,
+            "high_window": high_window,
+            "high_prior": high_prior,
+            "high_recent": high_recent,
+            "distance_from_high_pct": (current / high_window - 1.0) * 100.0,
+            "near_high": bool(near_high),
+            "no_new_high": bool(no_new_high),
+        }
+    except Exception:
+        return False, {"ready": False}
+
+
+def _evaluate_usa_macro_stall_filter(force_refresh=False):
+    """Monitor 10Y Treasury-note futures + WTI; identify confirmed macro risk-off or a sideways no-entry regime."""
+    if not bool(LIVE_CONFIG.get("USA_MACRO_STALL_FILTER_ENABLED", True)):
+        return {
+            "level": "DISABLED", "block_all_entries": False, "block_bullish": False,
+            "bearish_bias": False, "reason": "filter disabled",
+        }
+
+    now_ts = time.time()
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    session_date = _session_date("USA")
+    session = get_usa_session(now_ny)
+    cached = LIVE_CONFIG.get("_USA_MACRO_STALL_CACHE") or {}
+    cache_ttl = max(15.0, float(LIVE_CONFIG.get("USA_MACRO_STALL_CACHE_TTL_SEC", 60.0) or 60.0))
+    if (
+        not force_refresh
+        and isinstance(cached, dict)
+        and cached.get("level")
+        and str(cached.get("session_date") or "") == session_date
+        and now_ts - float(cached.get("ts", 0) or 0) < cache_ttl
+    ):
+        return dict(cached)
+
+    result = {
+        "ts": now_ts,
+        "session_date": session_date,
+        "session": session,
+        "level": "DATA_UNAVAILABLE",
+        "block_all_entries": False,
+        "block_bullish": False,
+        "bearish_bias": False,
+        "bond_stalled_high": False,
+        "crude_stalled_high": False,
+        "reason": "10Y futures/WTI/NQ/SOXX data not confirmed; do not block on missing data",
+    }
+    if session == "CLOSED":
+        result.update({"level": "CLOSED", "reason": "USA market session closed"})
+        LIVE_CONFIG["_USA_MACRO_STALL_CACHE"] = dict(result)
+        return dict(result)
+
+    try:
+        window_minutes = (5, 10, 15, 30, 60)
+        # ZN=F tracks 10-year Treasury-note futures prices; ^TNX separately tracks yield.
+        bond = fetch_yahoo_intraday_window_changes("ZN=F", window_minutes)
+        crude = fetch_yahoo_intraday_window_changes("CL=F", window_minutes)
+        tnx = fetch_yahoo_intraday_window_changes("^TNX", window_minutes)
+        soxx = fetch_yahoo_intraday_window_changes("SOXX", window_minutes)
+        nq_risk = _evaluate_usa_nq_soxl_entry_risk()
+
+        def _valid_quote(item, max_age_sec=900.0):
+            if not isinstance(item, dict):
+                return False
+            try:
+                price = float(item.get("current"))
+                ts = float(item.get("timestamp"))
+                return price > 0 and ts > 0 and -60.0 <= now_ts - ts <= max_age_sec
+            except (TypeError, ValueError):
+                return False
+
+        if not _valid_quote(bond) or not _valid_quote(crude):
+            result["reason"] = "ZN=F or CL=F unavailable/stale; no macro block"
+        else:
+            history = LIVE_CONFIG.get("_USA_MACRO_STALL_HISTORY") or []
+            if not isinstance(history, list):
+                history = []
+            history = [
+                item for item in history
+                if isinstance(item, dict)
+                and str(item.get("session_date") or "") == session_date
+                and now_ts - float(item.get("ts", 0) or 0) <= 70 * 60
+                and now_ts >= float(item.get("ts", 0) or 0)
+            ]
+            last_sample_ts = float(history[-1].get("ts", 0) or 0) if history else 0.0
+            if not history or now_ts - last_sample_ts >= 45.0:
+                history.append({
+                    "ts": now_ts,
+                    "session_date": session_date,
+                    "bond": float(bond["current"]),
+                    "crude": float(crude["current"]),
+                })
+            LIVE_CONFIG["_USA_MACRO_STALL_HISTORY"] = history[-75:]
+
+            bond_stalled, bond_metrics = _usa_price_stalled_near_recent_high(
+                history, "bond", now_ts,
+                float(LIVE_CONFIG.get("USA_MACRO_BOND_NEAR_HIGH_PCT", 0.20) or 0.20),
+            )
+            crude_stalled, crude_metrics = _usa_price_stalled_near_recent_high(
+                history, "crude", now_ts,
+                float(LIVE_CONFIG.get("USA_MACRO_CRUDE_NEAR_HIGH_PCT", 0.35) or 0.35),
+            )
+            result.update({
+                "bond_price": float(bond["current"]),
+                "crude_price": float(crude["current"]),
+                "bond_change_5m_pct": bond.get("change_5m_pct"),
+                "bond_change_15m_pct": bond.get("change_15m_pct"),
+                "crude_change_5m_pct": crude.get("change_5m_pct"),
+                "crude_change_15m_pct": crude.get("change_15m_pct"),
+                "yield_pct": tnx.get("current") if isinstance(tnx, dict) else None,
+                "yield_change_15m_bp": tnx.get("change_15m_bp") if isinstance(tnx, dict) else None,
+                "soxx_change_5m_pct": soxx.get("change_5m_pct") if isinstance(soxx, dict) else None,
+                "soxx_change_15m_pct": soxx.get("change_15m_pct") if isinstance(soxx, dict) else None,
+                "nq_change_5m_pct": nq_risk.get("change_5m_pct"),
+                "nq_change_15m_pct": nq_risk.get("change_15m_pct"),
+                "bond_stalled_high": bool(bond_stalled),
+                "crude_stalled_high": bool(crude_stalled),
+                "bond_high_context": bond_metrics,
+                "crude_high_context": crude_metrics,
+            })
+
+            history_ready = bool(
+                bond_metrics.get("ready") and crude_metrics.get("ready")
+            )
+            soxx_ok = bool(
+                isinstance(soxx, dict)
+                and soxx.get("change_5m_pct") is not None
+                and soxx.get("change_15m_pct") is not None
+                and _valid_quote(soxx)
+            )
+            nq_ok = bool(
+                nq_risk.get("change_5m_pct") is not None
+                and nq_risk.get("change_15m_pct") is not None
+                and nq_risk.get("bar_age_min") is not None
+                and float(nq_risk.get("bar_age_min")) <= 20.0
+            )
+            if not history_ready:
+                result.update({
+                    "level": "WARMUP",
+                    "reason": (
+                        "고점 정체 감시용 20분 이상 이력 수집 중 "
+                        f"(ZN samples={bond_metrics.get('samples', 0)}, "
+                        f"CL samples={crude_metrics.get('samples', 0)})"
+                    ),
+                })
+            elif not soxx_ok or not nq_ok:
+                result.update({
+                    "level": "DATA_UNAVAILABLE",
+                    "reason": "SOXX/NQ 최신 5·15분 변화 확인 불가; 데이터 미확인만으로 진입 차단 안 함",
+                })
+            else:
+                nq5 = float(nq_risk["change_5m_pct"])
+                nq15 = float(nq_risk["change_15m_pct"])
+                soxx5 = float(soxx["change_5m_pct"])
+                soxx15 = float(soxx["change_15m_pct"])
+                macro_stall = bool(bond_stalled and crude_stalled)
+                bearish_confirmed = bool(
+                    macro_stall
+                    and nq5 <= float(LIVE_CONFIG.get("USA_MACRO_BEARISH_NQ_5M_PCT", -0.10))
+                    and nq15 <= float(LIVE_CONFIG.get("USA_MACRO_BEARISH_NQ_15M_PCT", -0.20))
+                    and soxx15 <= float(LIVE_CONFIG.get("USA_MACRO_BEARISH_SOXX_15M_PCT", -0.15))
+                    and (
+                        float(bond.get("change_15m_pct") or 0.0) <= -0.05
+                        or float(tnx.get("change_15m_bp") or 0.0) >= 2.0
+                    )
+                )
+                sideways = bool(
+                    macro_stall
+                    and abs(nq5) <= 0.10
+                    and abs(nq15) <= float(LIVE_CONFIG.get("USA_MACRO_SIDEWAYS_NQ_ABS_15M_PCT", 0.20))
+                    and abs(soxx15) <= float(LIVE_CONFIG.get("USA_MACRO_SIDEWAYS_SOXX_ABS_15M_PCT", 0.25))
+                    and abs(soxx5) <= 0.12
+                )
+                if bearish_confirmed:
+                    result.update({
+                        "level": "MACRO_RISK_OFF",
+                        "block_all_entries": False,
+                        "block_bullish": True,
+                        "bearish_bias": True,
+                        "reason": (
+                            "10Y 선물·WTI 동시 고점 정체 + NQ 5/15분 및 SOXX 15분 약세 "
+                            "| BULLISH 신규진입 차단, BEARISH는 기존 Quant/Vertex 확인 필요"
+                        ),
+                    })
+                elif sideways:
+                    result.update({
+                        "level": "MACRO_STALL_CHOP",
+                        "block_all_entries": True,
+                        "block_bullish": True,
+                        "bearish_bias": False,
+                        "reason": (
+                            "10Y 선물·WTI 동시 고점 정체 + NQ/SOXX 횡보 "
+                            "| 방향성이 확인될 때까지 모든 신규진입 보류"
+                        ),
+                    })
+                elif macro_stall:
+                    result.update({
+                        "level": "MACRO_STALL_WATCH",
+                        "reason": (
+                            "10Y 선물·WTI 동시 고점 정체 감지; NQ/SOXX의 약세 또는 횡보 확인 대기"
+                        ),
+                    })
+                else:
+                    result.update({
+                        "level": "NORMAL",
+                        "reason": "10Y 선물·WTI 동시 고점 정체 조건 미충족",
+                    })
+    except Exception as exc:
+        result["level"] = "DATA_UNAVAILABLE"
+        result["reason"] = f"거시 위험 감시 오류 — 데이터 미확인만으로 진입 차단 안 함 ({type(exc).__name__}: {exc})"
+
+    result["ts"] = time.time()
+    LIVE_CONFIG["_USA_MACRO_STALL_CACHE"] = dict(result)
+
+    previous_level = str(LIVE_CONFIG.get("_USA_MACRO_STALL_LAST_LEVEL") or "")
+    if result.get("level") != previous_level:
+        LIVE_CONFIG["_USA_MACRO_STALL_LAST_LEVEL"] = result.get("level")
+        bond_price = result.get("bond_price")
+        crude_price = result.get("crude_price")
+        nq5 = result.get("nq_change_5m_pct")
+        nq15 = result.get("nq_change_15m_pct")
+        soxx15 = result.get("soxx_change_15m_pct")
+        fmt_pct = lambda x: f"{float(x):+.2f}%" if x is not None else "N/A"
+        fmt_price = lambda x: f"{float(x):.2f}" if x is not None else "N/A"
+        log_to_file(
+            f"🛡️ [USA MACRO STALL] level={result.get('level')} "
+            f"| ZN=F price={fmt_price(bond_price)} CL=F price={fmt_price(crude_price)} "
+            f"| ^TNX yield={fmt_pct(result.get('yield_pct'))} "
+            f"| NQ 5/15m={fmt_pct(nq5)}/{fmt_pct(nq15)} SOXX 15m={fmt_pct(soxx15)} "
+            f"| block_all={result.get('block_all_entries')} block_bullish={result.get('block_bullish')} "
+            f"| {result.get('reason')}"
+        )
+        message = None
+        if result.get("level") == "MACRO_STALL_CHOP":
+            message = (
+                "⏸️ [USA MACRO STALL / 횡보 위험]\\n"
+                "• 10년물 국채선물과 WTI가 동시에 최근 고점 부근에서 정체\\n"
+                "• NQ 선물과 SOXX도 횡보\\n"
+                "• 신규 자동진입은 보류합니다. 기존 포지션 청산·손절은 계속 허용합니다."
+            )
+        elif result.get("level") == "MACRO_RISK_OFF":
+            message = (
+                "⚠️ [USA MACRO RISK-OFF]\\n"
+                "• 10년물 국채선물·WTI 고점 정체와 NQ/SOXX 약세가 동시 확인되었습니다.\\n"
+                "• BULLISH 신규진입 차단; BEARISH는 기존 Quant/Vertex 확인이 필요합니다.\\n"
+                "• 기존 포지션 청산·손절은 계속 허용합니다."
+            )
+        elif previous_level in ("MACRO_STALL_CHOP", "MACRO_RISK_OFF"):
+            message = (
+                "✅ [USA MACRO RECOVERY]\\n"
+                "• 국채·원유 고점 정체/위험회피 조합이 완화되었습니다.\\n"
+                "• 신규진입은 기존 Quant·Vertex 및 주문 조건을 계속 통과해야 합니다."
+            )
+        if message:
+            try:
+                send_telegram_message(message)
+            except Exception as send_error:
+                log_to_file(
+                    f"⚠️ [USA MACRO STALL] Telegram 전송 실패: "
+                    f"{type(send_error).__name__}: {send_error}"
+                )
+    return dict(result)
+
+
+def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=True):
+    """Pause new entries for the rest of the market trade date after two actionable flips inside 45 minutes."""
+    mode = str(mode or "").upper().strip()
+    direction = _ai_norm_direction(signal)
+    if (
+        mode not in ("KOR", "USA")
+        or direction not in ("BULLISH", "BEARISH")
+        or not bool(LIVE_CONFIG.get("CHOP_BREAKER_ENABLED", True))
+    ):
+        return bool(entry_allowed)
+
+    state_map = LIVE_CONFIG.get("_CHOP_BREAKER_STATE") or {}
+    if not isinstance(state_map, dict):
+        state_map = {}
+    date_key = _session_date(mode)
+    now_ts = time.time()
+    state = state_map.get(mode) or {}
+    if not isinstance(state, dict) or str(state.get("session_date") or "") != date_key:
+        baseline = _ai_norm_direction(LIVE_CONFIG.get("LAST_EXECUTED_SIGNAL") or "")
+        state = {
+            "session_date": date_key,
+            "last_direction": baseline if baseline in ("BULLISH", "BEARISH") else "",
+            "last_transition_bar_key": "",
+            "transitions": [],
+            "paused": False,
+            "pause_reason": "",
+            "paused_at": 0.0,
+        }
+
+    window_sec = max(
+        5 * 60.0,
+        float(LIVE_CONFIG.get("CHOP_BREAKER_WINDOW_MINUTES", 45) or 45) * 60.0,
+    )
+    transitions = state.get("transitions") or []
+    if not isinstance(transitions, list):
+        transitions = []
+    transitions = [
+        item for item in transitions
+        if isinstance(item, dict)
+        and 0 <= now_ts - float(item.get("ts", 0) or 0) <= window_sec
+    ]
+    state["transitions"] = transitions
+    state_map[mode] = state
+    LIVE_CONFIG["_CHOP_BREAKER_STATE"] = state_map
+
+    if bool(state.get("paused", False)):
+        log_event_keepalive(
+            f"{mode}_CHOP_BREAKER_PAUSED",
+            f"🛑 [CHOP CIRCUIT BREAKER] {mode} 당일 신규진입 중단 유지 "
+            f"| {state.get('pause_reason') or '45분 내 방향전환 반복'} "
+            "| 기존 포지션 청산·손절은 허용",
+            interval_sec=300,
+        )
+        return False
+
+    # A blocked/WAIT candidate is not an attempted trade and does not count toward the breaker.
+    if not bool(entry_allowed) or is_observation_mode():
+        return bool(entry_allowed)
+
+    bar_key = ""
+    if isinstance(quant_result, dict):
+        bar_key = str(
+            quant_result.get("EMA520_BAR_KEY")
+            or quant_result.get("MAJOR_SWING_3M_BAR_KEY")
+            or quant_result.get("MAJOR_SWING_3M_TRIGGER_BAR_KEY")
+            or ""
+        ).strip()
+    if not bar_key:
+        bar_key = datetime.now(
+            ZoneInfo("Asia/Seoul") if mode == "KOR" else ZoneInfo("America/New_York")
+        ).strftime("%Y%m%d%H%M")
+
+    last_direction = str(state.get("last_direction") or "").upper().strip()
+    if last_direction not in ("BULLISH", "BEARISH"):
+        state["last_direction"] = direction
+        state["last_seen_bar_key"] = bar_key
+        state_map[mode] = state
+        LIVE_CONFIG["_CHOP_BREAKER_STATE"] = state_map
+        return bool(entry_allowed)
+
+    if direction != last_direction:
+        last_transition_bar_key = str(state.get("last_transition_bar_key") or "")
+        state["last_direction"] = direction
+        if bar_key != last_transition_bar_key:
+            transitions.append({
+                "ts": now_ts,
+                "from": last_direction,
+                "to": direction,
+                "bar_key": bar_key,
+            })
+            transitions = transitions[-20:]
+            state["transitions"] = transitions
+            state["last_transition_bar_key"] = bar_key
+            limit = max(2, int(LIVE_CONFIG.get("CHOP_BREAKER_SWITCH_LIMIT", 2) or 2))
+            if len(transitions) >= limit:
+                state["paused"] = True
+                state["paused_at"] = now_ts
+                state["pause_reason"] = (
+                    f"{len(transitions)}회 방향전환/{window_sec / 60:.0f}분"
+                )
+                log_to_file(
+                    f"🛑 [CHOP CIRCUIT BREAKER] {mode} 당일 신규진입 중단 "
+                    f"| {state['pause_reason']} | 마지막 {last_direction}→{direction} "
+                    f"| bar={bar_key} | 청산·손절은 계속 허용"
+                )
+                try:
+                    send_telegram_message(
+                        f"🛑 [CHOP CIRCUIT BREAKER] {mode}\\n"
+                        f"• {state['pause_reason']} 감지\\n"
+                        "• 오늘 남은 시간 신규 자동진입을 중단합니다.\\n"
+                        "• 기존 포지션 청산·하드/소프트스탑은 계속 허용합니다.\\n"
+                        "• 다음 거래일에 자동 초기화됩니다."
+                    )
+                except Exception as send_error:
+                    log_to_file(
+                        f"⚠️ [CHOP CIRCUIT BREAKER] Telegram 실패: "
+                        f"{type(send_error).__name__}: {send_error}"
+                    )
+                try:
+                    save_engine_state()
+                except Exception as save_error:
+                    log_to_file(
+                        f"⚠️ [CHOP CIRCUIT BREAKER] 상태 저장 실패: "
+                        f"{type(save_error).__name__}: {save_error}"
+                    )
+        state_map[mode] = state
+        LIVE_CONFIG["_CHOP_BREAKER_STATE"] = state_map
+
+    return not bool(state.get("paused", False))
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -12008,6 +12495,36 @@ def execute_decision(
                 "| 반대 포지션 청산은 허용"
             )
 
+    # 10.24.01: Macro filter confirms bearish pressure or holds entries during a bond/oil high-stall chop.
+    # It never forces Quant to BULLISH/BEARISH; exits and stop management remain independent.
+    if mode == "USA" and entry_allowed and entry_signal in ("BULLISH", "BEARISH"):
+        _macro_risk = _evaluate_usa_macro_stall_filter()
+        _macro_level = str(_macro_risk.get("level") or "DATA_UNAVAILABLE")
+        _macro_reason = str(_macro_risk.get("reason") or "")
+        if bool(_macro_risk.get("block_all_entries", False)):
+            entry_allowed = False
+            log_event_keepalive(
+                "USA_MACRO_STALL_ENTRY_BLOCK",
+                f"⏸️ [USA MACRO STALL ENTRY BLOCK] {entry_signal} 신규진입 보류 "
+                f"| {_macro_reason} | 기존 포지션 청산·손절 허용",
+                interval_sec=60,
+            )
+        elif entry_signal == "BULLISH" and bool(_macro_risk.get("block_bullish", False)):
+            entry_allowed = False
+            log_event_keepalive(
+                "USA_MACRO_RISK_OFF_BULLISH_BLOCK",
+                f"🛡️ [USA MACRO RISK-OFF ENTRY BLOCK] BULLISH 신규진입 보류 "
+                f"| {_macro_reason} | BEARISH도 기존 Quant/Vertex 확인 필요",
+                interval_sec=60,
+            )
+        elif entry_signal == "BEARISH" and bool(_macro_risk.get("bearish_bias", False)):
+            log_event_keepalive(
+                "USA_MACRO_RISK_OFF_BEARISH_CONFIRM",
+                f"📉 [USA MACRO RISK-OFF] BEARISH 후보와 거시 약세 정렬 "
+                f"| {_macro_reason} | 기존 Quant/Vertex 승인 유지",
+                interval_sec=300,
+            )
+
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
     if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
@@ -12141,6 +12658,15 @@ def execute_decision(
                 f"({int(ticker_cooldown - now_time)}초 남음)"
             )
             return False
+
+    # 10.24.01: If confirmed direction changes churn twice in 45 minutes, pause all new entries for this market date.
+    # This gate only changes entry_allowed; opposite-position exits, hard/soft stops and risk monitoring still run.
+    entry_allowed = _apply_trade_chop_breaker(
+        mode=mode,
+        signal=entry_signal,
+        quant_result=quant_result,
+        entry_allowed=entry_allowed,
+    )
 
     base_wait = 0.5 if mode == "KOR" else 1.0
 
@@ -24063,6 +24589,16 @@ def data_thread():
                     log_to_file(
                         f"⚠️ [NQ SOXL RISK MONITOR] "
                         f"{type(_nq_watch_error).__name__}: {_nq_watch_error}"
+                    )
+
+            # 10.24.01: 10Y Treasury-note futures/WTI high-stall monitor; cached at 60s.
+            if mode == "USA" and bool(LIVE_CONFIG.get("USA_MACRO_STALL_FILTER_ENABLED", True)):
+                try:
+                    _evaluate_usa_macro_stall_filter()
+                except Exception as _macro_watch_error:
+                    log_to_file(
+                        f"⚠️ [USA MACRO STALL MONITOR] "
+                        f"{type(_macro_watch_error).__name__}: {_macro_watch_error}"
                     )
 
             # 10.23.03: KOR /auto ON이면 08:59 삼성전자 예상체결가를 저장해 09:00 갭 진입 판단에 사용.
