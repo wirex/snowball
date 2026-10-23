@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.07
+# Version: 10.23.08
+# 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Vertex approval.
 # 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Vertex approval mandatory.
 # 10.23.06: Scope the FINAL-direction baseline safeguard to KOR while preserving existing USA startup-baseline behavior; retain KOR same-direction actionable-alert deduplication.
 # 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA520 internal state contains an unapproved Vertex candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
@@ -197,9 +198,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.07"
-KOR_ENGINE_VERSION = "10.23.07"
-USA_ENGINE_VERSION = "10.23.07"
+VERSION = "10.23.08"
+KOR_ENGINE_VERSION = "10.23.08"
+USA_ENGINE_VERSION = "10.23.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24997,7 +24998,7 @@ def data_thread():
                 _kor_ema_recovery_confirm_count = _kor_recovery_count
                 _kor_ema_recovery_priority = bool(
                     _kor_recovery_conditions_ok
-                    and _kor_recovery_confirm_count >= _kor_ema_recovery_required_bars
+                    and _kor_ema_recovery_confirm_count >= _kor_ema_recovery_required_bars
                 )
             else:
                 LIVE_CONFIG["_KOR_EMA_RECOVERY_OVERRIDE_STATE"] = {}
@@ -25054,7 +25055,7 @@ def data_thread():
                     candidate_direction=_kor_stage1_candidate_direction,
                     trigger=_kor_stage1_candidate_source,
                     session_date=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"),
-                    candidate_bar_key=str(_green_track_bar_key or ""),
+                    candidate_bar_key=str(_kor_recovery_bar_key or _green_track_bar_key or ""),
                     priority=_kor_ema_recovery_priority,
                 )
 
