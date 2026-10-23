@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.08
+# Version: 10.23.09
+# 10.23.09: Allow paid Gemini fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
 # 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Vertex approval.
 # 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Vertex approval mandatory.
 # 10.23.06: Scope the FINAL-direction baseline safeguard to KOR while preserving existing USA startup-baseline behavior; retain KOR same-direction actionable-alert deduplication.
@@ -198,9 +199,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.08"
-KOR_ENGINE_VERSION = "10.23.08"
-USA_ENGINE_VERSION = "10.23.08"
+VERSION = "10.23.09"
+KOR_ENGINE_VERSION = "10.23.09"
+USA_ENGINE_VERSION = "10.23.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1465,8 +1466,8 @@ def refresh_gemini_model_config(reason="AI request", force=False):
 
 # Gemini API 키 라우팅:
 # - KOR: GEMINI_API_KEY를 먼저 사용, KOR 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
-# - USA: GEMINI_API_KEY2를 먼저 사용, USA 정규장/애프터마켓 중 무료 키 호출 실패 시에만 PAYED fallback
-# - USA 프리마켓 등 허용 세션 밖은 무료 키만 사용한다.
+# - USA: GEMINI_API_KEY2를 먼저 사용, USA 정규장/프리마켓/애프터마켓 중 무료 키 호출 실패 시에만 PAYED fallback
+# - USA DAY 등 허용 세션 밖은 무료 키만 사용한다.
 # - 서로 다른 시장의 무료 키를 서로 섞어 쓰지 않는다.
 GEMINI_API_KEY_CANDIDATES = []  # 하위 호환/상태 표시용
 
@@ -1499,12 +1500,12 @@ def _market_regular_session_open(market):
 
 
 def _market_paid_fallback_session_open(market):
-    """유료 Gemini API fallback 허용: USA 정규장/애프터마켓, KOR 정규장."""
+    """유료 Gemini API fallback 허용: USA 정규장/프리마켓/애프터마켓, KOR 정규장."""
     market = str(market or "").strip().upper()
     try:
         if market == "USA":
             now_ny = datetime.now(ZoneInfo("America/New_York"))
-            if get_usa_session(now_ny) not in ("REGULAR", "AFTER"):
+            if get_usa_session(now_ny) not in ("REGULAR", "PREMARKET", "AFTER"):
                 return False
             is_open, _reason = is_trading_day("USA")
             return bool(is_open)
@@ -17597,7 +17598,7 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
     else:
         session_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
     paid_window = (
-        "USA REGULAR/AFTER"
+        "USA REGULAR/PREMARKET/AFTER"
         if market == "USA"
         else "KOR REGULAR"
     )
@@ -17609,14 +17610,14 @@ def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_ver
 
 
 def _enforce_free_provider_offhours(client, provider, ticker, model, market="USA"):
-    """Allow paid key only in USA REGULAR/AFTER or KOR REGULAR sessions."""
+    """Allow paid key only in USA REGULAR/PREMARKET/AFTER or KOR REGULAR sessions."""
     provider = str(provider or "").strip()
     market = str(market or "USA").strip().upper()
     if provider in ("FREE-KOR", "FREE-USA", "FREE"):
         return client, provider, model
     if provider == "GEMINI_API_KEY_PAYED":
         if not _market_paid_fallback_session_open(market):
-            allowed = "USA regular/aftermarket" if market == "USA" else "KOR regular"
+            allowed = "USA regular/premarket/aftermarket" if market == "USA" else "KOR regular"
             raise RuntimeError(
                 f"AI provider policy violation: GEMINI_API_KEY_PAYED is prohibited outside {allowed} hours."
             )
@@ -17683,16 +17684,17 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
         if provider not in ("FREE-KOR", "FREE-USA", "FREE"):
             raise
         if not _market_paid_fallback_session_open(market):
-            allowed = "정규장/애프터마켓" if market == "USA" else "정규장"
+            allowed = "정규장/프리마켓/애프터마켓" if market == "USA" else "정규장"
             log_to_file(
-                f"⏭️ [AI PAID FALLBACK SKIP] {market} 허용 세션 외 무료 키 오류; "
+                f"⏭️ [AI PAID FALLBACK SKIP] {market} 허용 세션({allowed}) 외 무료 키 오류; "
                 "유료 키 사용 금지"
             )
             raise
         if not GEMINI_API_KEY_PAYED:
-            allowed = "정규장/애프터마켓" if market == "USA" else "정규장"
+            allowed = "정규장/프리마켓/애프터마켓" if market == "USA" else "정규장"
             log_to_file(
-                f"⚠️ [AI PAID FALLBACK UNAVAILABLE] {market} {allowed}이나 GEMINI_API_KEY_PAYED 미설정"
+                f"⚠️ [AI PAID FALLBACK UNAVAILABLE] {market} 허용 세션={allowed}, "
+                "그러나 GEMINI_API_KEY_PAYED 미설정"
             )
             raise
 
