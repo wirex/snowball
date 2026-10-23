@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.05
+# Version: 10.23.06
+# 10.23.06: Scope the FINAL-direction baseline safeguard to KOR while preserving existing USA startup-baseline behavior; retain KOR same-direction actionable-alert deduplication.
 # 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA520 internal state contains an unapproved Vertex candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
 # 10.23.04: Release the KOR 60-bar bullish lock after completed-bar short recovery is confirmed, so rebounds do not remain BEARISH until the previous 60-bar high is retaken.
 # 10.23.03: Add KOR-only /auto-on Samsung expected-open-gap entry at 09:00; retain the existing 09:10 strategy for gaps inside ±1% or unavailable data.
@@ -195,9 +196,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.05"
-KOR_ENGINE_VERSION = "10.23.05"
-USA_ENGINE_VERSION = "10.23.05"
+VERSION = "10.23.06"
+KOR_ENGINE_VERSION = "10.23.06"
+USA_ENGINE_VERSION = "10.23.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24226,20 +24227,29 @@ def data_thread():
                 # 10.23.05: For KOR and USA, the EMA520 state can already contain a reversal
                 # candidate before Vertex approves it. FINAL_SIGNAL_DIRECTION remains the
                 # authoritative previous direction for transition comparison.
-                if mode in ("KOR", "USA") and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
+                if mode == "KOR" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
                     if prev_signal not in ("BULLISH", "BEARISH") and _ma10_previous_direction in ("BULLISH", "BEARISH"):
                         # Only bootstrap from the EMA state when no confirmed final direction exists.
                         prev_signal = _ma10_previous_direction
                     elif _ma10_previous_direction != prev_signal:
                         _baseline_mismatch_key = f"{prev_signal}:{_ma10_previous_direction}"
-                        _baseline_mismatch_config_key = f"_{mode}_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"
-                        if LIVE_CONFIG.get(_baseline_mismatch_config_key) != _baseline_mismatch_key:
+                        if LIVE_CONFIG.get("_KOR_FINAL_DIRECTION_BASELINE_MISMATCH_KEY") != _baseline_mismatch_key:
                             log_to_file(
-                                f"🧭 [{mode} DIRECTION BASELINE] FINAL={prev_signal} "
+                                f"🧭 [KOR DIRECTION BASELINE] FINAL={prev_signal} "
                                 f"| EMA internal previous={_ma10_previous_direction} "
-                                "| keep FINAL baseline while candidate/Vertex reversal approval is pending"
+                                "| keep FINAL baseline while Vertex reversal approval is pending"
                             )
-                            LIVE_CONFIG[_baseline_mismatch_config_key] = _baseline_mismatch_key
+                            LIVE_CONFIG["_KOR_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"] = _baseline_mismatch_key
+                elif mode == "USA" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH") and _ma10_previous_direction != prev_signal:
+                    # Preserve the prior USA behavior: compare against FINAL but do not overwrite it.
+                    _baseline_mismatch_key = f"{prev_signal}:{_ma10_previous_direction}"
+                    if LIVE_CONFIG.get("_USA_FINAL_DIRECTION_BASELINE_MISMATCH_KEY") != _baseline_mismatch_key:
+                        log_to_file(
+                            f"🧭 [USA DIRECTION BASELINE] FINAL={prev_signal} "
+                            f"| EMA internal previous={_ma10_previous_direction} "
+                            "| transition comparison uses FINAL while Vertex approval is pending"
+                        )
+                        LIVE_CONFIG["_USA_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"] = _baseline_mismatch_key
             usa_vertex_query_started_this_cycle = False
             if mode == "USA" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 # Legacy Vertex rechecks are disabled when MA10 owns both-market direction.
