@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.02
+# Version: 10.23.03
+# 10.23.03: Add KOR-only /auto-on Samsung expected-open-gap entry at 09:00; retain the existing 09:10 strategy for gaps inside ±1% or unavailable data.
 # 10.23.02: Require a sustained USA 60-bar high breakout before BEARISH→BULLISH; allow three-bar strong downside to bypass the long-uptrend BEARISH lock.
 # 10.23.01: End USA after-hours session at NY 18:00 (KST 07:00 DST / 08:00 standard) with liquidation 10 minutes early; protect pending Vertex rechecks during manual /ai.
 # 10.22.26: Finalize shared KOR/USA Vertex confidence controls: general 70%, immediate 80%; equality at threshold passes.
@@ -192,9 +193,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.02"
-KOR_ENGINE_VERSION = "10.23.02"
-USA_ENGINE_VERSION = "10.23.02"
+VERSION = "10.23.03"
+KOR_ENGINE_VERSION = "10.23.03"
+USA_ENGINE_VERSION = "10.23.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2338,6 +2339,15 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     if mode == "KOR":
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
         hm = now_kst.strftime("%H%M")
+        opening = LIVE_CONFIG.get("_KOR_GAP_OPEN_ENTRY_IN_PROGRESS") or {}
+        if (
+            isinstance(opening, dict)
+            and str(opening.get("session_date") or "") == now_kst.strftime("%Y-%m-%d")
+            and str(opening.get("direction") or "").upper() in ("BULLISH", "BEARISH")
+            and time.time() <= float(opening.get("expires_at") or 0.0)
+            and "0900" <= hm < "0901"
+        ):
+            return True
         return "0910" <= hm < "1520"
 
     if mode != "USA":
@@ -4907,6 +4917,117 @@ def fetch_current_price(ticker, mode="KOR"):
     except Exception as e:
         log_to_file(f"❌ [PRICE] 현재가 조회 실패 ({ticker}): {e}")
     return 0.0
+
+
+def _capture_kor_preopen_gap_snapshot(now_kst=None):
+    """Sample Samsung Electronics expected-auction price vs prior close during KST 08:59, only with /auto ON."""
+    try:
+        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
+        if is_observation_mode() or now_kst.weekday() >= 5:
+            return None
+        session_date = now_kst.strftime("%Y-%m-%d")
+        if session_date in KOR_HOLIDAYS or now_kst.strftime("%H%M") != "0859":
+            return None
+        last_poll = float(LIVE_CONFIG.get("_KOR_PREOPEN_GAP_LAST_POLL_TS", 0.0) or 0.0)
+        request_epoch = time.time()
+        if request_epoch - last_poll < 7.0:
+            return None
+        LIVE_CONFIG["_KOR_PREOPEN_GAP_LAST_POLL_TS"] = request_epoch
+        quote_url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-price"
+        params = {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "005930"}
+        quote_headers = build_headers("FHKST01010100")
+        quote_res = kis_request("GET", quote_url, headers=quote_headers, params=params, timeout=5).json()
+        if str(quote_res.get("rt_cd") or "") != "0":
+            raise ValueError(f"Samsung prior-close quote failed: {quote_res.get('msg1') or quote_res.get('msg_cd')}")
+        quote_out = quote_res.get("output") or {}
+        prior_close = float(str(quote_out.get("stck_prdy_clpr") or "0").replace(",", "").strip() or 0)
+        if prior_close <= 0:
+            raise ValueError("Samsung prior close (stck_prdy_clpr) unavailable")
+        expected_url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn"
+        expected_headers = build_headers("FHKST01010200")
+        expected_res = kis_request("GET", expected_url, headers=expected_headers, params=params, timeout=5).json()
+        if str(expected_res.get("rt_cd") or "") != "0":
+            raise ValueError(f"Samsung expected-auction quote failed: {expected_res.get('msg1') or expected_res.get('msg_cd')}")
+        expected_out = expected_res.get("output2") or {}
+        if isinstance(expected_out, list):
+            expected_out = expected_out[0] if expected_out else {}
+        expected_price = float(str(expected_out.get("antc_cnpr") or "0").replace(",", "").strip() or 0)
+        if expected_price <= 0:
+            raise ValueError("Samsung expected opening price (output2.antc_cnpr) unavailable")
+        gap_pct = ((expected_price / prior_close) - 1.0) * 100.0
+        snapshot = {
+            "session_date": session_date,
+            "captured_at_epoch": request_epoch,
+            "captured_at_kst": now_kst.strftime("%Y-%m-%d %H:%M:%S"),
+            "expected_price": expected_price,
+            "prior_close": prior_close,
+            "gap_pct": gap_pct,
+        }
+        LIVE_CONFIG["_KOR_PREOPEN_GAP_SNAPSHOT"] = snapshot
+        log_to_file(
+            f"📊 [KOR PREOPEN GAP] Samsung=005930 expected={expected_price:,.0f} "
+            f"prior_close={prior_close:,.0f} gap={gap_pct:+.3f}% "
+            f"| sample={snapshot['captured_at_kst']} KST | /auto=ON"
+        )
+        return snapshot
+    except Exception as e:
+        log_event_keepalive(
+            "KOR_PREOPEN_GAP_QUOTE_ERROR",
+            f"⚠️ [KOR PREOPEN GAP] 삼성전자 예상체결가 확인 실패: {type(e).__name__}: {e} "
+            "| 09:00 시초 갭 진입은 생략하고 기존 09:10 로직 유지",
+            interval_sec=30,
+        )
+        return None
+
+
+def _claim_kor_preopen_gap_entry(now_kst=None):
+    """Claim one KOR opening entry if Samsung expected opening gap is >= +1% or <= -1%."""
+    try:
+        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
+        if is_observation_mode() or now_kst.strftime("%H%M") != "0900":
+            return None
+        session_date = now_kst.strftime("%Y-%m-%d")
+        if LIVE_CONFIG.get("_KOR_PREOPEN_GAP_DECISION_DATE") == session_date:
+            return None
+        snapshot = LIVE_CONFIG.get("_KOR_PREOPEN_GAP_SNAPSHOT") or {}
+        if not isinstance(snapshot, dict) or str(snapshot.get("session_date") or "") != session_date:
+            return None
+        if not str(snapshot.get("captured_at_kst") or "").startswith(session_date + " 08:59:"):
+            return None
+        captured_epoch = float(snapshot.get("captured_at_epoch") or 0.0)
+        if captured_epoch <= 0 or time.time() - captured_epoch > 90.0:
+            return None
+        gap_pct = float(snapshot.get("gap_pct"))
+        if gap_pct >= 1.0:
+            direction, target = "BULLISH", KOR_LEV
+        elif gap_pct <= -1.0:
+            direction, target = "BEARISH", KOR_INV
+        else:
+            LIVE_CONFIG["_KOR_PREOPEN_GAP_DECISION_DATE"] = session_date
+            log_to_file(
+                f"ℹ️ [KOR PREOPEN GAP] Samsung gap={gap_pct:+.3f}% within (-1%, +1%) "
+                "| 09:00 신규매수 생략, 기존 09:10 전략 사용"
+            )
+            return None
+        LIVE_CONFIG["_KOR_PREOPEN_GAP_DECISION_DATE"] = session_date
+        result = {
+            "session_date": session_date,
+            "direction": direction,
+            "target": target,
+            "gap_pct": gap_pct,
+            "expected_price": float(snapshot.get("expected_price") or 0.0),
+            "prior_close": float(snapshot.get("prior_close") or 0.0),
+            "captured_at_kst": str(snapshot.get("captured_at_kst") or ""),
+        }
+        log_to_file(
+            f"🚦 [KOR OPEN GAP DECISION] {session_date} {direction} → {target} "
+            f"| Samsung gap={gap_pct:+.3f}% expected={result['expected_price']:,.0f} "
+            f"prior_close={result['prior_close']:,.0f} | 09:00 entry selected"
+        )
+        return result
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR OPEN GAP DECISION] {type(e).__name__}: {e} | fallback to 09:10")
+        return None
 
 
 def load_usa_buffer():
@@ -11729,7 +11850,12 @@ def execute_decision(
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
     # 10.13.06: 개장 10분은 Quant 계산만 수행하고 매매 의사결정/주문 실행은 유예한다.
-    if is_market_opening_warmup_active(mode):
+    _kor_gap_open_exec = bool(
+        mode == "KOR"
+        and isinstance(quant_result, dict)
+        and quant_result.get("KOR_GAP_OPEN_ENTRY", False)
+    )
+    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec:
         _warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KOR KST 09:00~09:09"
@@ -12145,7 +12271,11 @@ def execute_decision(
     switch_arm_ts = float(LIVE_CONFIG.get("AUTO_SWITCH_ARM_TS", 0) or 0)
     if switch_arm_ts and time.time() < switch_arm_ts:
         opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
-        if trigger_signal in ("BULLISH", "BEARISH") and opposite_qty > 0:
+        if (
+            trigger_signal in ("BULLISH", "BEARISH")
+            and opposite_qty > 0
+            and not _kor_gap_open_exec
+        ):
             remain = max(0, int(switch_arm_ts - time.time()))
             log_to_file(
                 f"🛡️ [AUTO ON GRACE] {mode} FINAL={trigger_signal} "
@@ -22326,7 +22456,8 @@ def handle_telegram_command(text, chat_id):
                 "USA DAY: 매수 KST 16:00 전 / 매도 17:00 전\n"
                 "USA PREMARKET: 매도 가능, 신규 매수 KST 17:10 이후\n"
                 "USA REGULAR / AFTER: 자동매매 허용 (각 세션 종료 10분은 마감 가드)\n"
-                "KOR: KST 09:10~15:20만 자동매매\n"
+                "KOR: /auto on 상태에서 08:59 삼성전자 예상체결가 갭 +1% 이상이면 09:00 KODEX 200, -1% 이하이면 09:00 KODEX 인버스\n"
+            "     갭이 -1% 초과~+1% 미만이거나 시세 확인 실패 시 기존 09:10~15:20 전략 사용\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
@@ -23893,6 +24024,9 @@ def data_thread():
                         f"{type(_nq_watch_error).__name__}: {_nq_watch_error}"
                     )
 
+            # 10.23.03: KOR /auto ON이면 08:59 삼성전자 예상체결가를 저장해 09:00 갭 진입 판단에 사용.
+            if mode == "KOR":
+                _capture_kor_preopen_gap_snapshot()
             # 9.25.5: 시장 분석은 USA DAY/PREMARKET/REGULAR/AFTER에서 계속한다.
             # 실제 자동주문은 execute_decision()의 정규장 세션 게이트에서 별도로 차단한다.
             if not force_test_active and not check_market_time():
@@ -24105,6 +24239,10 @@ def data_thread():
                     )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
+            _kor_gap_open_entry_ctx = (
+                _claim_kor_preopen_gap_entry()
+                if mode == "KOR" else None
+            )
 
             # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
@@ -25260,6 +25398,50 @@ def data_thread():
                     )
                     quant_result["REASON"] = reason
 
+            # 10.23.03: Samsung expected-open gap is a KOR-only /auto-on opening entry override.
+            kor_gap_open_entry_active = False
+            if isinstance(_kor_gap_open_entry_ctx, dict):
+                _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
+                kor_gap_open_entry_active = _kor_gap_direction in ("BULLISH", "BEARISH")
+                if kor_gap_open_entry_active:
+                    new_signal = _kor_gap_direction
+                    early_trade_signal = _kor_gap_direction
+                    reason = (
+                        f"KOR 09:00 Samsung gap entry | gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
+                        f"| expected={float(_kor_gap_open_entry_ctx.get('expected_price') or 0):,.0f} "
+                        f"| prior_close={float(_kor_gap_open_entry_ctx.get('prior_close') or 0):,.0f} "
+                        f"| target={_kor_gap_open_entry_ctx.get('target')}"
+                    )
+                    quant_result["TREND_DIRECTION"] = _kor_gap_direction
+                    quant_result["FINAL_SIGNAL_DIRECTION"] = _kor_gap_direction
+                    quant_result["SIGNAL"] = _kor_gap_direction
+                    quant_result["SIGNAL_ENGINE"] = "KOR_PREOPEN_GAP_OPEN"
+                    quant_result["MAJOR_SWING_3M_TRIGGER"] = "KOR_PREOPEN_GAP_OPEN"
+                    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "KOR opening gap rule; regular entry filter bypassed for this one-time opening order"
+                    quant_result["EMA520_WARMUP_ACTIVE"] = False
+                    quant_result["KOR_GAP_OPEN_ENTRY"] = True
+                    quant_result["KOR_GAP_OPEN_ENTRY_DATE"] = str(_kor_gap_open_entry_ctx.get("session_date") or "")
+                    quant_result["KOR_GAP_OPEN_GAP_PCT"] = float(_kor_gap_open_entry_ctx.get("gap_pct") or 0)
+                    quant_result["KOR_GAP_OPEN_EXPECTED_PRICE"] = float(_kor_gap_open_entry_ctx.get("expected_price") or 0)
+                    quant_result["KOR_GAP_OPEN_PRIOR_CLOSE"] = float(_kor_gap_open_entry_ctx.get("prior_close") or 0)
+                    quant_result["REASON"] = reason
+                    ema520_warmup_active = False
+                    entry_filter_allowed = True
+                    LIVE_CONFIG["_KOR_GAP_OPEN_ENTRY_IN_PROGRESS"] = {
+                        "session_date": str(_kor_gap_open_entry_ctx.get("session_date") or ""),
+                        "direction": _kor_gap_direction,
+                        "expires_at": time.time() + 55.0,
+                    }
+                    log_to_file(
+                        f"🚦 [KOR OPEN GAP APPLY] {prev_signal}→{new_signal} "
+                        f"| target={_kor_gap_open_entry_ctx.get('target')} "
+                        f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
+                        "| special 09:00 order gates enabled; later 09:10 logic unchanged"
+                    )
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
             if (
                 (not AI_MANUAL_ONLY)
@@ -25294,7 +25476,8 @@ def data_thread():
                 if (mode == "KOR" and _active_guard_date == datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
                     and _active_guard_status in ("REJECTED", "AI_ERROR")
                     and _active_guard_prev in ("BULLISH", "BEARISH")
-                    and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))):
+                    and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))
+                and not bool(quant_result.get("KOR_GAP_OPEN_ENTRY", False))):
                     new_signal = _active_guard_prev
                     quant_result["TREND_DIRECTION"] = new_signal
                     quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
@@ -25416,7 +25599,7 @@ def data_thread():
                 and not open_quiet
                 # Do not consume the session's internal BUY SIGNAL record during KOR warmup.
                 # After 09:10 the freshly recalculated signal can be recorded again.
-                and not is_market_opening_warmup_active(mode)
+                and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                 and new_signal in ("BULLISH", "BEARISH")
                 and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
                 and (first_signal_for_session or new_signal != last_notice_direction)
@@ -25830,9 +26013,10 @@ def data_thread():
             timing_alert_allowed = (
                 not ema520_warmup_active
                 and new_signal in ("BULLISH", "BEARISH")
-                and not _market_open_warmup_quiet
+                and (kor_gap_open_entry_active or not _market_open_warmup_quiet)
                 and (
-                    startup_replay_signal
+                    kor_gap_open_entry_active
+                    or startup_replay_signal
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or (usa_vertex_entry_release_signal and not timing_same_direction)
@@ -25914,7 +26098,7 @@ def data_thread():
                 execution_side = "BUY" if execution_signal == "BULLISH" else "SELL"
                 execute_time_allowed = (
                     not open_quiet
-                    and not is_market_opening_warmup_active(mode)
+                    and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                     and not (
                         mode == "USA"
                         and not usa_vertex_entry_release_signal
@@ -26462,13 +26646,17 @@ def data_thread():
                 if (mode == "KOR" and _active_guard_date == datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
                     and _active_guard_status in ("REJECTED", "AI_ERROR")
                     and _active_guard_prev in ("BULLISH", "BEARISH")
-                    and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))):
+                    and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))
+                and not bool(quant_result.get("KOR_GAP_OPEN_ENTRY", False))):
                     new_signal = _active_guard_prev
                     quant_result["TREND_DIRECTION"] = new_signal
                     quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
 
+            # 10.23.03: Opening-order time override must not leak into the following loop.
+            if kor_gap_open_entry_active:
+                LIVE_CONFIG.pop("_KOR_GAP_OPEN_ENTRY_IN_PROGRESS", None)
             # 상태 저장
             save_engine_state()
             update_trading_status(force=False)
