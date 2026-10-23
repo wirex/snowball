@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.03
+# Version: 10.23.04
+# 10.23.04: Release the KOR 60-bar bullish lock after completed-bar short recovery is confirmed, so rebounds do not remain BEARISH until the previous 60-bar high is retaken.
 # 10.23.03: Add KOR-only /auto-on Samsung expected-open-gap entry at 09:00; retain the existing 09:10 strategy for gaps inside ±1% or unavailable data.
 # 10.23.02: Require a sustained USA 60-bar high breakout before BEARISH→BULLISH; allow three-bar strong downside to bypass the long-uptrend BEARISH lock.
 # 10.23.01: End USA after-hours session at NY 18:00 (KST 07:00 DST / 08:00 standard) with liquidation 10 minutes early; protect pending Vertex rechecks during manual /ai.
@@ -193,9 +194,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.03"
-KOR_ENGINE_VERSION = "10.23.03"
-USA_ENGINE_VERSION = "10.23.03"
+VERSION = "10.23.04"
+KOR_ENGINE_VERSION = "10.23.04"
+USA_ENGINE_VERSION = "10.23.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9381,6 +9382,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         bullish_structure_trend_slope_pct = None
         bullish_structure_downtrend = False
         bullish_structure_blocked = False
+        kor_bullish_recovery_override = False
         usa_bullish_reversal_require_breakout = bool(
             mode == "USA"
             and LIVE_CONFIG.get("USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT", True)
@@ -9403,11 +9405,21 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 prior_closes = closes.iloc[-bullish_structure_lookback - 1:-1]
                 if not prior_closes.empty:
                     bullish_structure_prior_peak = float(prior_closes.max())
-            # A confirmed long downtrend retains the existing lock. Additionally, do not allow
-            # a BEARISH→BULLISH reversal on a shallow bounce: require a completed close above
-            # the prior 60-bar closing peak plus buffer, even if the short trend has just turned up.
+            # KOR recovery exception: don't let the 60-bar peak lock suppress a sustained
+            # short-term reversal. EMA20 must turn up over its KOR lookback, EMA5 must reclaim
+            # EMA10 and EMA20, price must close above EMA20, and the short slope must be positive.
+            # The normal completed-bar pending confirmation (3 bars for an opposite flip) still applies.
+            kor_bullish_recovery_override = bool(
+                mode == "KOR"
+                and ema20_trend_direction == "BULLISH"
+                and e5 > e10 > e20
+                and close_now > e20
+                and slope_pct >= min_slope
+            )
+            # USA retains the stricter 60-bar completed-close breakout rule.
             bullish_structure_blocked = bool(
-                (bullish_structure_downtrend or usa_bullish_reversal_breakout_lock)
+                not kor_bullish_recovery_override
+                and (bullish_structure_downtrend or usa_bullish_reversal_breakout_lock)
                 and (
                     bullish_structure_prior_peak is None
                     or close_now <= bullish_structure_prior_peak
@@ -10150,6 +10162,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"fast_confirm={usa_bearish_fast_confirm_count}/{usa_bearish_fast_confirm_bars} "
                 f"bull_reversal_lock={'Y' if usa_bullish_reversal_breakout_lock else 'N'} "
                 f"bull_structure={'WAIT' if bullish_structure_blocked and trigger.endswith('BULLISH_STRUCTURE_WAIT') else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
+                f"kor_recovery_override={'Y' if kor_bullish_recovery_override else 'N'} "
                 f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
@@ -10193,6 +10206,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
             "KOR_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bullish_structure_filter_enabled),
             "KOR_BULLISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bullish_structure_blocked and trigger in ("KOR_BULLISH_STRUCTURE_WAIT", "KOR_DOWNTREND_LOCK_BEARISH")),
+            "KOR_BULLISH_STRUCTURE_RECOVERY_OVERRIDE":bool(mode == "KOR" and kor_bullish_recovery_override),
             "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
             "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bearish_structure_filter_enabled),
