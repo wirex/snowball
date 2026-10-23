@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.23.06
+# Version: 10.23.07
+# 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Vertex approval mandatory.
 # 10.23.06: Scope the FINAL-direction baseline safeguard to KOR while preserving existing USA startup-baseline behavior; retain KOR same-direction actionable-alert deduplication.
 # 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA520 internal state contains an unapproved Vertex candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
 # 10.23.04: Release the KOR 60-bar bullish lock after completed-bar short recovery is confirmed, so rebounds do not remain BEARISH until the previous 60-bar high is retaken.
@@ -196,9 +197,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.23.06"
-KOR_ENGINE_VERSION = "10.23.06"
-USA_ENGINE_VERSION = "10.23.06"
+VERSION = "10.23.07"
+KOR_ENGINE_VERSION = "10.23.07"
+USA_ENGINE_VERSION = "10.23.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -888,6 +889,12 @@ LIVE_CONFIG = {
     "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
     "KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
+    # 10.23.07: strong KOR EMA recovery gets one priority candidate review after 2 aligned completed bars.
+    "KOR_EMA_RECOVERY_REVIEW_ENABLED": True,
+    "KOR_EMA_RECOVERY_CONFIRM_BARS": 2,
+    "_KOR_EMA_RECOVERY_OVERRIDE_STATE": {},
+    "_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY": "",
+    "_KOR_VERTEX_CANDIDATE_PRIORITY_REVIEW_KEY": "",
     "_KOR_VERTEX_REVERSAL_GUARD": {},
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
@@ -16357,7 +16364,8 @@ def _run_kor_vertex_candidate_review(
 
 
 def _schedule_kor_vertex_candidate_review(
-    previous_direction, candidate_direction, trigger, session_date=None, candidate_bar_key=""
+    previous_direction, candidate_direction, trigger, session_date=None, candidate_bar_key="",
+    priority=False,
 ):
     """Send every raw KOR reversal candidate to Vertex; the candidate cannot switch state without approval."""
     if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_ENABLED", True)):
@@ -16408,17 +16416,31 @@ def _schedule_kor_vertex_candidate_review(
                 float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC", 600.0) or 600.0),
             ),
         )
-        if last_date == session_date and last_key == candidate_key and time.time() - last_ts < cooldown:
+        priority_used_key = str(
+            LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_PRIORITY_REVIEW_KEY") or ""
+        ).strip()
+        priority_review_available = bool(priority and priority_used_key != candidate_key)
+        cooldown_active = bool(
+            last_date == session_date
+            and last_key == candidate_key
+            and time.time() - last_ts < cooldown
+        )
+        if cooldown_active and not priority_review_available:
             return False
 
         LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_DATE"] = session_date
         LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_KEY"] = candidate_key
         LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_TS"] = time.time()
         LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = True
+        if priority_review_available:
+            # One cooldown bypass per candidate key, never on every 10-second loop.
+            LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_PRIORITY_REVIEW_KEY"] = candidate_key
+        priority_label = "EMA_RECOVERY_2BAR" if priority_review_available else "NORMAL"
         log_to_file(
             f"🟠 [KOR VERTEX CANDIDATE TRIGGER] {previous_direction}→{candidate_direction} "
             f"| trigger={trigger} | bar={candidate_bar_key or 'NA'} "
-            f"| cooldown={cooldown:.0f}s | KST={now_kst.strftime('%H:%M:%S')}"
+            f"| cooldown={cooldown:.0f}s | priority={priority_label} "
+            f"| KST={now_kst.strftime('%H:%M:%S')}"
         )
         threading.Thread(
             target=_run_kor_vertex_candidate_review,
@@ -24891,6 +24913,101 @@ def data_thread():
                         "direction": "", "count": 0, "last_bar_key": ""
                     })
 
+            # 10.23.07: Strong KOR EMA recovery accelerates candidate review, but never approves a trade itself.
+            # Count distinct EMA520 completed-bar keys only; repeated 10-second polling cannot add confirmations.
+            _kor_ema_recovery_priority = False
+            _kor_ema_recovery_confirm_count = 0
+            _kor_ema_recovery_required_bars = max(
+                2, int(LIVE_CONFIG.get("KOR_EMA_RECOVERY_CONFIRM_BARS", 2) or 2)
+            )
+            _kor_recovery_session_date = datetime.now(
+                ZoneInfo("Asia/Seoul")
+            ).strftime("%Y-%m-%d")
+            _kor_recovery_bar_key = str(
+                quant_result.get("EMA520_BAR_KEY") or _green_track_bar_key or ""
+            ).strip()
+            _kor_recovery_state = LIVE_CONFIG.get("_KOR_EMA_RECOVERY_OVERRIDE_STATE") or {}
+            if not isinstance(_kor_recovery_state, dict):
+                _kor_recovery_state = {}
+
+            _kor_recovery_candidate_active = bool(
+                mode == "KOR"
+                and bool(LIVE_CONFIG.get("KOR_EMA_RECOVERY_REVIEW_ENABLED", True))
+                and prev_signal == "BEARISH"
+                and str(new_signal or "").upper().strip() == "BULLISH"
+                and str(quant_result.get("MAJOR_SWING_3M_STRUCTURE") or "NEUTRAL").upper().strip() == "NEUTRAL"
+            )
+            _kor_recovery_conditions_ok = False
+            if _kor_recovery_candidate_active:
+                try:
+                    _kor_recovery_ema5 = float(quant_result.get("EMA5_VALUE"))
+                    _kor_recovery_ema20 = float(quant_result.get("EMA20_VALUE"))
+                    _kor_recovery_close = float(quant_result.get("EMA520_CLOSE"))
+                    _kor_recovery_slope = float(quant_result.get("EMA20_SLOPE_PCT"))
+                    _kor_recovery_trend_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT"))
+                    _kor_recovery_gap_pct = float(quant_result.get("EMA5_EMA20_GAP_PCT"))
+                    _kor_recovery_close_gap_pct = float(quant_result.get("EMA520_CLOSE_VS_EMA20_PCT"))
+                    _kor_recovery_conditions_ok = bool(
+                        _kor_recovery_ema5 > _kor_recovery_ema20
+                        and _kor_recovery_close > _kor_recovery_ema20
+                        and _kor_recovery_slope > 0.0
+                        and _kor_recovery_trend_slope > 0.0
+                        and _kor_recovery_gap_pct > 0.0
+                        and _kor_recovery_close_gap_pct > 0.0
+                        and str(quant_result.get("EMA20_TREND_DIRECTION") or "").upper().strip() == "BULLISH"
+                        and str(quant_result.get("EMA520_ALIGNED_DIRECTION") or "").upper().strip() == "BULLISH"
+                        and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", False))
+                    )
+                except (TypeError, ValueError):
+                    _kor_recovery_conditions_ok = False
+
+                _same_recovery_chain = bool(
+                    str(_kor_recovery_state.get("session_date") or "") == _kor_recovery_session_date
+                    and str(_kor_recovery_state.get("previous_direction") or "") == prev_signal
+                    and str(_kor_recovery_state.get("candidate_direction") or "") == "BULLISH"
+                )
+                if not _same_recovery_chain:
+                    _kor_recovery_state = {
+                        "session_date": _kor_recovery_session_date,
+                        "previous_direction": prev_signal,
+                        "candidate_direction": "BULLISH",
+                        "last_bar_key": "",
+                        "count": 0,
+                    }
+
+                _last_recovery_bar_key = str(_kor_recovery_state.get("last_bar_key") or "")
+                try:
+                    _last_recovery_count = max(0, int(_kor_recovery_state.get("count", 0) or 0))
+                except (TypeError, ValueError):
+                    _last_recovery_count = 0
+
+                if not _kor_recovery_conditions_ok:
+                    # A failed completed-bar condition breaks the consecutive recovery chain.
+                    _kor_recovery_count = 0
+                    _kor_recovery_state["last_bar_key"] = _kor_recovery_bar_key
+                elif _kor_recovery_bar_key and _kor_recovery_bar_key != _last_recovery_bar_key:
+                    _kor_recovery_count = _last_recovery_count + 1
+                    _kor_recovery_state["last_bar_key"] = _kor_recovery_bar_key
+                else:
+                    # Same bar polled again: retain the count without incrementing it.
+                    _kor_recovery_count = _last_recovery_count
+
+                _kor_recovery_state["count"] = _kor_recovery_count
+                LIVE_CONFIG["_KOR_EMA_RECOVERY_OVERRIDE_STATE"] = _kor_recovery_state
+                _kor_ema_recovery_confirm_count = _kor_recovery_count
+                _kor_ema_recovery_priority = bool(
+                    _kor_recovery_conditions_ok
+                    and _kor_recovery_confirm_count >= _kor_ema_recovery_required_bars
+                )
+            else:
+                LIVE_CONFIG["_KOR_EMA_RECOVERY_OVERRIDE_STATE"] = {}
+                _kor_ema_recovery_confirm_count = 0
+
+            quant_result["KOR_EMA_RECOVERY_REVIEW_PRIORITY"] = bool(_kor_ema_recovery_priority)
+            quant_result["KOR_EMA_RECOVERY_CONFIRM_COUNT"] = int(_kor_ema_recovery_confirm_count)
+            quant_result["KOR_EMA_RECOVERY_REQUIRED_BARS"] = int(_kor_ema_recovery_required_bars)
+            quant_result["KOR_EMA_RECOVERY_BAR_KEY"] = _kor_recovery_bar_key
+
             # 10.20.03: Capture the first-stage KOR opposite-direction candidate before legacy gates.
             # A candidate may be detected earlier than the final Major Swing BREAK; Vertex decides whether
             # this candidate is allowed to become the active direction. No order or final state changes here.
@@ -24914,12 +25031,31 @@ def data_thread():
                     or quant_result.get("ENGINE")
                     or "QUANT_CANDIDATE"
                 ).upper().strip()
+                if _kor_ema_recovery_priority:
+                    _kor_stage1_candidate_source = (
+                        f"{_kor_stage1_candidate_source}|EMA_RECOVERY_CONFIRMED_"
+                        f"{_kor_ema_recovery_confirm_count}BAR"
+                    )
+                    _priority_log_key = (
+                        f"{_kor_recovery_session_date}:{prev_signal}:"
+                        f"{_kor_stage1_candidate_direction}"
+                    )
+                    if LIVE_CONFIG.get("_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY") != _priority_log_key:
+                        log_to_file(
+                            f"⚡ [KOR EMA RECOVERY PRIORITY] {prev_signal}→{_kor_stage1_candidate_direction} "
+                            f"| aligned_completed_bars={_kor_ema_recovery_confirm_count}/"
+                            f"{_kor_ema_recovery_required_bars} | bar={_kor_recovery_bar_key or 'NA'} "
+                            f"| EMA20 trend= BULLISH | MAJOR_SWING_3M=NEUTRAL "
+                            "| priority Vertex review allowed; final direction/orders still require Vertex approval"
+                        )
+                        LIVE_CONFIG["_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY"] = _priority_log_key
                 _schedule_kor_vertex_candidate_review(
                     previous_direction=prev_signal,
                     candidate_direction=_kor_stage1_candidate_direction,
                     trigger=_kor_stage1_candidate_source,
                     session_date=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"),
                     candidate_bar_key=str(_green_track_bar_key or ""),
+                    priority=_kor_ema_recovery_priority,
                 )
 
             # 10.05.04 KOR SWITCH HARD GATE
@@ -24977,6 +25113,7 @@ def data_thread():
                 and prev_signal in ("BULLISH", "BEARISH")
                 and new_signal != prev_signal
                 and not bool(quant_result.get("MAJOR_SWING_3M_FLIP_CONFIRMED", False))
+                and not _kor_ema_recovery_priority
             ):
                 blocked_signal = new_signal
                 new_signal = prev_signal
