@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.24.03
+# Version: 10.24.04
+# 10.24.04: Correct partial-sell cost basis, persist every fill and calculate daily realized returns from actual sale fills.
 # 10.24.03: Report actual buy/liquidation amounts and weighted daily realized return for KOR/USA, including manual trades while /auto is off.
 # 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA520_CROSS_1M consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
 # 10.24.01: Add 10Y note-futures/crude high-stall risk filter and a persistent same-trading-day chop circuit breaker; block new entries only, never exits/stops.
@@ -202,9 +203,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.24.03"
-KOR_ENGINE_VERSION = "10.24.03"
-USA_ENGINE_VERSION = "10.24.03"
+VERSION = "10.24.04"
+KOR_ENGINE_VERSION = "10.24.04"
+USA_ENGINE_VERSION = "10.24.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2460,6 +2461,8 @@ def _trade_journal_default():
         "updated_at": "",
         "trades": [],
         "open_positions": {},
+        "fill_events": [],
+        "realized_events": [],
     }
 
 
@@ -2476,10 +2479,16 @@ def _trade_journal_load():
         data.setdefault("updated_at", "")
         data.setdefault("trades", [])
         data.setdefault("open_positions", {})
+        data.setdefault("fill_events", [])
+        data.setdefault("realized_events", [])
         if not isinstance(data["trades"], list):
             data["trades"] = []
         if not isinstance(data["open_positions"], dict):
             data["open_positions"] = {}
+        if not isinstance(data["fill_events"], list):
+            data["fill_events"] = []
+        if not isinstance(data["realized_events"], list):
+            data["realized_events"] = []
         return data
     except Exception as e:
         log_to_file(f"⚠️ [TRADE JOURNAL] 읽기 실패 → 빈 저널 사용: {e}")
@@ -2525,6 +2534,39 @@ def _trade_journal_context_from_live():
     }
 
 
+def _append_journal(items, item, limit=4000):
+    items = items if isinstance(items, list) else []
+    items.append(item)
+    if len(items) > limit:
+        del items[:-limit]
+    return items
+
+
+def _normalize_journal_position(p, mode, ticker):
+    """Upgrade old open positions and reject conflicting legacy cost bases."""
+    qty = max(0.0, float(p.get("open_qty", 0) or 0))
+    if qty <= 1e-8 or (int(p.get("accounting_version", 0) or 0) >= 2 and "exit_cost_basis_accum" in p):
+        return p
+    avg = float(p.get("entry_avg_price", 0) or 0)
+    cost = float(p.get("entry_cost", 0) or 0)
+    bought = float(p.get("entry_qty", 0) or 0)
+    known = avg > 0
+    if known and cost > 0 and bought > qty and bought > 0:
+        if abs(cost / bought - avg) / max(avg, 1e-9) > 0.001:
+            known = False
+    p.update({
+        "open_qty": qty, "entry_qty": qty,
+        "entry_cost": qty * avg if known else 0.0,
+        "entry_avg_price": avg if known else 0.0,
+        "cost_basis_known": known, "exit_qty_accum": 0.0,
+        "exit_proceeds_accum": 0.0, "exit_cost_basis_accum": 0.0,
+        "accounting_version": 2,
+        "position_cycle_id": f"{mode}:{ticker}:MIGRATED:{int(time.time()*1000)}",
+    })
+    log_to_file(f"🧾 [TRADE JOURNAL MIGRATION] {mode}/{ticker} basis_known={known}; old partial exits are not reconstructed")
+    return p
+
+
 def record_trade_journal_fill(
     mode,
     ticker,
@@ -2566,6 +2608,14 @@ def record_trade_journal_fill(
     trades = data.setdefault("trades", [])
     now = datetime.now(ZoneInfo("Asia/Seoul"))
     now_iso = now.isoformat()
+    fills = data.setdefault("fill_events", [])
+    exits = data.setdefault("realized_events", [])
+    event_id = f"{mode}:{ticker}:{side}:{now.strftime('%Y%m%d')}:{str(order_no or '')}" if order_no else f"{mode}:{ticker}:{side}:{time.time_ns()}"
+    if any(isinstance(e, dict) and e.get("event_id") == event_id for e in fills):
+        log_to_file(f"ℹ️ [TRADE JOURNAL] duplicate fill ignored: {event_id}")
+        return True
+    fill_event = {"event_id": event_id, "mode": mode, "ticker": ticker, "side": side, "fill_time": now_iso, "filled_qty": qty, "avg_fill_price": price, "gross_amount": qty * price, "currency": "USD" if mode == "USA" else "KRW", "order_no": str(order_no or ""), "is_manual": bool(is_manual), "accounting_version": 2}
+    data["fill_events"] = _append_journal(fills, fill_event)
 
     if side == "BUY":
         p = positions.get(key)
@@ -2586,12 +2636,19 @@ def record_trade_journal_fill(
                 "entry_context": ctx,
                 "exit_qty_accum": 0.0,
                 "exit_proceeds_accum": 0.0,
+                "exit_cost_basis_accum": 0.0,
+                "cost_basis_known": True,
+                "accounting_version": 2,
+                "position_cycle_id": f"{mode}:{ticker}:{int(time.time()*1000)}",
                 "last_update_time": now_iso,
             }
         else:
+            p = _normalize_journal_position(p, mode, ticker)
             old_qty = float(p.get("open_qty", 0) or 0)
             old_cost = float(p.get("entry_cost", 0) or 0)
             new_qty = old_qty + qty
+            if not bool(p.get("cost_basis_known", True)):
+                old_cost = 0.0
             new_cost = old_cost + qty * price
             p["entry_qty"] = float(p.get("entry_qty", old_qty) or old_qty) + qty
             p["open_qty"] = new_qty
@@ -2627,23 +2684,41 @@ def record_trade_journal_fill(
         trades.append(unmatched)
         if len(trades) > TRADE_JOURNAL_MAX_TRADES:
             del trades[:-TRADE_JOURNAL_MAX_TRADES]
+        data["realized_events"] = _append_journal(exits, {"event_id": event_id + ":UNMATCHED", "mode": mode, "ticker": ticker, "exit_time": now_iso, "exit_qty": qty, "exit_avg_price": price, "exit_proceeds": qty * price, "entry_cost_basis": None, "basis_known": False, "realized_pnl_amount": None, "realized_return_pct": None, "accounting_version": 2})
         _trade_journal_save(data)
         log_to_file(
-            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 기존 보유 진입정보 없음 → "
+            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 기존 보유 진입정보 없음 → 
             f"손익 없이 EXIT_ONLY 기록"
         )
         return True
 
+    p = _normalize_journal_position(p, mode, ticker)
     open_qty = float(p.get("open_qty", 0) or 0)
     sell_qty = min(qty, open_qty)
     if sell_qty <= 0:
         return False
-
+    known = bool(p.get("cost_basis_known", True))
+    old_cost = max(0.0, float(p.get("entry_cost", 0) or 0))
+    avg_cost = old_cost / open_qty if known and old_cost > 0 and open_qty > 0 else 0.0
+    if avg_cost <= 0:
+        known = False
+    basis = sell_qty * avg_cost if known else None
+    proceeds = sell_qty * price
+    p["exit_cost_basis_accum"] = float(p.get("exit_cost_basis_accum", 0) or 0) + (basis or 0.0)
+    data["realized_events"] = _append_journal(exits, {"event_id": event_id + ":SELL", "mode": mode, "ticker": ticker, "exit_time": now_iso, "exit_qty": sell_qty, "exit_avg_price": price, "exit_proceeds": proceeds, "entry_cost_basis": basis, "realized_pnl_amount": proceeds-basis if basis is not None else None, "realized_return_pct": ((proceeds-basis)/basis*100.0) if basis is not None and basis > 0 else None, "basis_known": known, "order_no": str(order_no or ""), "accounting_version": 2})
     p["exit_qty_accum"] = float(p.get("exit_qty_accum", 0) or 0) + sell_qty
     p["exit_proceeds_accum"] = (
         float(p.get("exit_proceeds_accum", 0) or 0) + sell_qty * price
     )
     p["open_qty"] = max(0.0, open_qty - sell_qty)
+    if known and basis is not None:
+        p["entry_cost"] = max(0.0, old_cost - basis)
+        p["cost_basis_known"] = True
+    else:
+        p["entry_cost"] = 0.0
+        p["entry_avg_price"] = 0.0
+        p["cost_basis_known"] = False
+    p["entry_avg_price"] = float(p.get("entry_cost", 0) or 0) / p["open_qty"] if p["open_qty"] > 1e-8 and p.get("cost_basis_known") else 0.0
     p["last_exit_time"] = now_iso
     p["last_exit_source"] = "MANUAL" if is_manual else "AUTO"
     p["last_exit_order_no"] = str(order_no or "")
@@ -2658,16 +2733,12 @@ def record_trade_journal_fill(
         )
         return True
 
-    entry_avg = float(p.get("entry_avg_price", 0) or 0)
     exit_qty = float(p.get("exit_qty_accum", 0) or 0)
     exit_proceeds = float(p.get("exit_proceeds_accum", 0) or 0)
+    total_basis = float(p.get("exit_cost_basis_accum", 0) or 0)
+    entry_avg = total_basis / exit_qty if p.get("cost_basis_known") and total_basis > 0 and exit_qty > 0 else 0.0
     exit_avg = exit_proceeds / exit_qty if exit_qty > 0 else 0.0
-
-    realized_pnl_pct = (
-        ((exit_avg - entry_avg) / entry_avg) * 100.0
-        if entry_avg > 0 and exit_avg > 0
-        else None
-    )
+    realized_pnl_pct = ((exit_proceeds - total_basis) / total_basis * 100.0) if p.get("cost_basis_known") and total_basis > 0 else None
 
     trade = {
         "id": f"{mode}-{ticker}-{int(float(p.get('entry_ts', time.time())))}",
@@ -2676,9 +2747,10 @@ def record_trade_journal_fill(
         "entry_time": p.get("entry_time", ""),
         "entry_qty": float(p.get("entry_qty", 0) or 0),
         "entry_avg_price": entry_avg,
-        "entry_cost": float(exit_qty * entry_avg) if entry_avg > 0 else 0.0,
+        "entry_cost": total_basis if realized_pnl_pct is not None else None,
         "exit_proceeds": float(exit_proceeds),
-        "realized_pnl_amount": float(exit_proceeds - (exit_qty * entry_avg)) if entry_avg > 0 else None,
+        "realized_pnl_amount": float(exit_proceeds - total_basis) if realized_pnl_pct is not None else None,
+        "accounting_version": 2,
         "entry_source": p.get("entry_source", ""),
         "entry_order_no": p.get("entry_order_no", ""),
         "entry_context": p.get("entry_context", {}),
@@ -2746,87 +2818,60 @@ def _trade_exit_session_date(trade, mode):
 
 
 def get_daily_realized_return_summary(mode):
-    """
-    해당 시장 거래일에 전량 청산까지 완료된 거래를 합산한다.
-    수익률 = (청산대금 합계 - 해당 청산분의 매수원가 합계) / 매수원가 합계.
-    열린 포지션과 매수 이력이 없는 기존 잔고는 수익률 산출에서 제외한다.
-    """
+    """Aggregate actual sell fills and allocated buy cost for the market trading day."""
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return None
-
-    market_tz = ZoneInfo("America/New_York" if mode == "USA" else "Asia/Seoul")
-    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-    trading_date = now_kst.astimezone(market_tz).date().isoformat()
+    tz = ZoneInfo("America/New_York") if mode == "USA" else ZoneInfo("Asia/Seoul")
+    today = datetime.now(ZoneInfo("Asia/Seoul")).astimezone(tz).date().isoformat()
     data = _trade_journal_load()
-
-    total_buy_cost = 0.0
-    total_liquidation = 0.0
-    completed_count = 0
-
-    for trade in (data.get("trades") or []):
-        if not isinstance(trade, dict):
+    cost = proceeds = pnl = 0.0
+    known_count = unknown_count = 0
+    for ev in data.get("realized_events", []):
+        if not isinstance(ev, dict) or str(ev.get("mode") or "").upper() != mode or _trade_exit_session_date(ev, mode) != today:
             continue
-        if str(trade.get("mode") or "").upper().strip() != mode:
+        if not ev.get("basis_known"):
+            unknown_count += 1
             continue
-        if bool(trade.get("entry_missing", False)):
-            continue
-        if _trade_exit_session_date(trade, mode) != trading_date:
-            continue
-
         try:
-            exit_qty = float(trade.get("exit_qty", 0) or 0)
-            entry_avg = float(trade.get("entry_avg_price", 0) or 0)
-            exit_avg = float(trade.get("exit_avg_price", 0) or 0)
-            buy_cost = float(trade.get("entry_cost", 0) or 0)
-            liquidation = float(trade.get("exit_proceeds", 0) or 0)
+            b, x = float(ev.get("entry_cost_basis") or 0), float(ev.get("exit_proceeds") or 0)
         except (TypeError, ValueError):
+            unknown_count += 1
             continue
-
-        # 구버전 저널 호환: 금액 필드가 없으면 실제 체결수량 × 실제 평균체결가로 복원.
-        if buy_cost <= 0 and exit_qty > 0 and entry_avg > 0:
-            buy_cost = exit_qty * entry_avg
-        if liquidation <= 0 and exit_qty > 0 and exit_avg > 0:
-            liquidation = exit_qty * exit_avg
-        if buy_cost <= 0 or liquidation <= 0:
+        if b <= 0 or x <= 0:
+            unknown_count += 1
             continue
-
-        total_buy_cost += buy_cost
-        total_liquidation += liquidation
-        completed_count += 1
-
-    if completed_count <= 0 or total_buy_cost <= 0:
+        cost += b
+        proceeds += x
+        pnl += x - b
+        known_count += 1
+    if not known_count and not unknown_count:
         return None
-
-    pnl_amount = total_liquidation - total_buy_cost
-    return {
-        "mode": mode,
-        "trading_date": trading_date,
-        "completed_trades": completed_count,
-        "buy_cost": total_buy_cost,
-        "liquidation_amount": total_liquidation,
-        "realized_pnl": pnl_amount,
-        "realized_return_pct": (pnl_amount / total_buy_cost) * 100.0,
-    }
+    return {"mode": mode, "trading_date": today, "known_exits": known_count, "unknown_exits": unknown_count,
+            "buy_cost": cost, "liquidation_amount": proceeds, "realized_pnl": pnl,
+            "realized_return_pct": pnl / cost * 100.0 if cost > 0 else None}
 
 
 def format_daily_realized_return_summary(mode):
-    """체결 저널 기준 당일 누적 실현 수익률을 Telegram/Google Sheets용 문장으로 만든다."""
     summary = get_daily_realized_return_summary(mode)
     if not summary:
         return ""
+    pct = summary["realized_return_pct"]
+    pct_text = f"{pct:+.2f}%" if pct is not None else "계산 불가 (매수 원가 확인 불가)"
+    lines = [
+        f"📊 [당일 누적 실현수익률] {summary['mode']} | 거래일 {summary['trading_date']}",
+        f"• 원가 확인 청산 체결: {summary['known_exits']}건",
+        f"• 청산분 매수원가 합계: {_trade_currency_amount(mode, summary['buy_cost'])}",
+        f"• 실제 청산대금 합계: {_trade_currency_amount(mode, summary['liquidation_amount'])}",
+        f"• 실현손익: {_trade_currency_amount(mode, summary['realized_pnl']) if summary['known_exits'] else '계산 불가'}",
+        f"• 당일 누적 실현수익률: {pct_text}",
+    ]
+    if summary["unknown_exits"]:
+        lines.append(f"⚠️ 원가 확인이 안 되는 청산 {summary['unknown_exits']}건은 수익률 합계에서 제외했습니다.")
+    lines.append("※ 실제 체결가 기준(슬리피지 포함), 수수료·세금 제외. 미청산 수량 평가손익은 제외합니다.")
+    return "\n".join(lines)
 
-    mode = summary["mode"]
-    return (
-        f"📊 [당일 누적 실현수익률] {mode} | 거래일 {summary['trading_date']}\n"
-        f"• 청산 완료 거래: {summary['completed_trades']}건\n"
-        f"• 청산된 거래 매수원금 합계: {_trade_currency_amount(mode, summary['buy_cost'])}\n"
-        f"• 청산대금 합계: {_trade_currency_amount(mode, summary['liquidation_amount'])}\n"
-        f"• 실현손익: {_trade_currency_amount(mode, summary['realized_pnl'])}\n"
-        f"• 당일 누적 실현수익률: {summary['realized_return_pct']:+.2f}%\n"
-        "※ 실제 체결 평균가 기준이며 수수료·세금은 제외합니다. "
-        "미청산 포지션 및 매수 이력이 없는 기존 보유분은 제외합니다."
-    )
+
 
 
 def get_trade_journal_context(market_type, limit=8):
@@ -14164,14 +14209,9 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                         else:
                             fill_msg += f"\n• 이번 청산금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
                             # Send a weighted cumulative return only when a journaled position is fully closed.
-                            if (
-                                remain_qty <= 1e-8
-                                and isinstance(entry_before, dict)
-                                and float(entry_before.get("open_qty", 0) or 0) > 0
-                            ):
-                                _daily_realized_summary = format_daily_realized_return_summary(mode)
-                                if _daily_realized_summary:
-                                    fill_msg += "\n\n" + _daily_realized_summary
+                            _daily_realized_summary = format_daily_realized_return_summary(mode)
+                            if _daily_realized_summary:
+                                fill_msg += "\n\n" + _daily_realized_summary
                     except Exception as _daily_report_error:
                         log_to_file(
                             f"⚠️ [DAILY REALIZED RETURN] {mode}/{ticker} 요약 생성 실패: "
