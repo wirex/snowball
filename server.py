@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.24.01
+# Version: 10.24.02
+# 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA520_CROSS_1M consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
 # 10.24.01: Add 10Y note-futures/crude high-stall risk filter and a persistent same-trading-day chop circuit breaker; block new entries only, never exits/stops.
 # 10.23.09: Allow paid Gemini fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
 # 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Vertex approval.
@@ -200,9 +201,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.24.01"
-KOR_ENGINE_VERSION = "10.24.01"
-USA_ENGINE_VERSION = "10.24.01"
+VERSION = "10.24.02"
+KOR_ENGINE_VERSION = "10.24.02"
+USA_ENGINE_VERSION = "10.24.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -524,16 +525,18 @@ LIVE_CONFIG = {
     # 10.01.02: 실제 정규장 시작/종료를 신호 상태 경계로 사용한다.
     "SESSION_OPEN_RESET_KEY": "",
     "SESSION_CLOSE_RESET_KEY": "",
+    # MARKET_TYPE는 시장상태 정책(AUTO/TREND/SIDEWAYS) 설정값이며 KOR/USA나 엔진명이 아니다.
     "MARKET_TYPE": "AUTO",
-    # 실제 현재 시장에 적용 중인 엔진 표시값 (TRADING C열/상태표시용)
-    "CURRENT_RESOLVED_MARKET_TYPE": "MAJOR_SWING_3M",
+    # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
+    # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
+    "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "MAJOR_SWING_3M",
+    "RESOLVED_ENGINE": "EMA520_CROSS_1M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -10300,7 +10303,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "USA_EMA520_BEARISH_FAST_MIN_SLOPE_PCT":float(usa_bearish_fast_min_slope_pct),
             "USA_EMA520_BEARISH_FAST_MIN_CLOSE_GAP_PCT":float(usa_bearish_fast_min_close_gap_pct),
             "EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
-            "MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
+            "EMA520_TRIGGER":trigger,"MAJOR_SWING_3M_TRIGGER":trigger,"MAJOR_SWING_3M_FLIP_CONFIRMED":bool(changed),"MAJOR_SWING_3M_FLIP_BLOCKED":False,"MAJOR_SWING_3M_HISTORY_REPLAYED":False,
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
@@ -10315,7 +10318,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,"EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,
             "EMA520_DIRECTION_CHANGED":False,"EMA520_PREVIOUS_DIRECTION":previous_direction,"MA10_PREVIOUS_DIRECTION":previous_direction,
-            "MAJOR_SWING_3M_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_FLIP_CONFIRMED":False,"MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR",
+            "EMA520_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_TRIGGER":"EMA520_DATA_WAIT","MAJOR_SWING_3M_FLIP_CONFIRMED":False,"MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR",
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
             "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"EMA520_BAR_KEY":"","EMA520_SIGNAL_BAR_KEY":"","REASON":error_reason,
         }
@@ -17198,7 +17201,7 @@ def check_pre_market_time():
     # 9.24.14: 현재 실제 적용 시장에 해당하는 장전 휴장 메시지만 출력한다.
     # 예: KOR 휴장일 + 현재 USA 모드이면 KOR 휴장 메시지는 숨긴다.
     current_market = str(
-        LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+        LIVE_CONFIG.get("CURRENT_MODE")
         or CURRENT_MODE
         or ""
     ).upper().strip()
@@ -17473,9 +17476,10 @@ def resolve_session_mode():
             return "AUTO", "USA"
 
         # 미장도 휴장인 날은 현재 적용 중인 시장을 강제로 바꾸지 않는다.
+        # CURRENT_RESOLVED_MARKET_TYPE is the engine identifier (e.g. EMA520_CROSS_1M),
+        # not the active market. Preserve the currently resolved KOR/USA market on holidays.
         current_resolved = str(
-            LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
-            or LIVE_CONFIG.get("CURRENT_MODE")
+            LIVE_CONFIG.get("CURRENT_MODE")
             or CURRENT_MODE
             or "NONE"
         ).upper().strip()
@@ -17501,10 +17505,16 @@ def log_mode_keepalive(mode, raw_mode=None):
     display_mode = str(mode or "NONE").upper()
     if display_mode == "AUTO":
         resolved = str(
-            LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
-            or LIVE_CONFIG.get("CURRENT_MODE")
+            LIVE_CONFIG.get("CURRENT_MODE")
+            or CURRENT_MODE
             or "NONE"
         ).upper()
+        if resolved not in ("KOR", "USA", "NONE"):
+            try:
+                _raw_mode, _resolved_mode = resolve_session_mode()
+                resolved = str(_resolved_mode or "NONE").upper()
+            except Exception:
+                resolved = "NONE"
         display_mode = resolved if resolved in ("KOR", "USA", "NONE") else "NONE"
     # 9.24.10: 유지 로그에도 실제 USA 세션(DAY/PREMARKET/REGULAR/AFTER)을 표시.
     if display_mode == "USA":
@@ -23121,10 +23131,16 @@ def handle_telegram_command(text, chat_id):
             display_m = raw_m
             if display_m == "AUTO":
                 resolved_m = str(
-                    LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
-                    or LIVE_CONFIG.get("CURRENT_MODE")
+                    LIVE_CONFIG.get("CURRENT_MODE")
+                    or CURRENT_MODE
                     or "NONE"
                 ).upper()
+                if resolved_m not in ("KOR", "USA", "NONE"):
+                    try:
+                        _raw_mode, _resolved_mode = resolve_session_mode()
+                        resolved_m = str(_resolved_mode or "NONE").upper()
+                    except Exception:
+                        resolved_m = "NONE"
                 display_m = resolved_m if resolved_m in ("KOR", "USA", "NONE") else "NONE"
             send_telegram_message(f"ℹ️ 현재 실행 모드: {CURRENT_MODE}\n• 실제 적용 시장: {display_m}")
 
@@ -24838,7 +24854,7 @@ def data_thread():
                 _green_track_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
                 _green_track_close = quant_result.get("EMA520_CLOSE")
                 _green_track_point = quant_result.get("EMA20_VALUE")
-                _green_track_trigger = str(quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
+                _green_track_trigger = str(quant_result.get("EMA520_TRIGGER") or quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
                 _green_track_direction = str(new_signal or "NEUTRAL")
             elif mode == "USA":
                 _green_track_bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "")
@@ -24863,7 +24879,7 @@ def data_thread():
                     elif "close" in _kor_trace_frame.columns:
                         _green_track_close = _kor_trace_row.get("close")
                 _green_track_point = None
-                _green_track_trigger = str(quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
+                _green_track_trigger = str(quant_result.get("EMA520_TRIGGER") or quant_result.get("MAJOR_SWING_3M_TRIGGER") or "")
                 _green_track_direction = str(new_signal or "NEUTRAL")
 
             try:
@@ -24897,7 +24913,7 @@ def data_thread():
                     )
                 else:
                     log_to_file(
-                        f"📉 [MAJOR_SWING_TRACK] KOR bar={_green_track_bar_key} "
+                        f"📈 [EMA520_TRACK] KOR bar={_green_track_bar_key} "
                         f"direction={_green_track_direction} close={_green_close_text} "
                         f"trigger={_green_track_trigger or '-'}"
                     )
@@ -25597,74 +25613,11 @@ def data_thread():
                     priority=_kor_ema_recovery_priority,
                 )
 
-            # 10.05.04 KOR SWITCH HARD GATE
-            # 10.14.20: 새로운 BREAK가 없어도 핵심 MAJOR_SWING_3M 엔진이 이미 반대 방향을
-            # 산출하고 Trigger=*_CONTINUE라면, 이전 루프/재시작에서 내부 구조 방향은 바뀌었으나
-            # FINAL_SIGNAL_DIRECTION만 하드게이트에 막혀 뒤처진 상태일 수 있다.
-            # 이 경우에만 두 방향을 동기화한다. 레거시/보조 엔진의 반대 신호는 계속 차단한다.
-            _kor_core_engine = str(
-                quant_result.get("ENGINE") or quant_result.get("RESOLVED_ENGINE") or ""
-            ).upper().strip()
-            _kor_core_direction = str(
-                quant_result.get("TREND_DIRECTION") or ""
-            ).upper().strip()
-            _kor_core_trigger = str(
-                quant_result.get("MAJOR_SWING_3M_TRIGGER") or ""
-            ).upper().strip()
-            _kor_core_direction_reconcile = bool(
-                mode == "KOR"
-                and _kor_core_engine == "MAJOR_SWING_3M"
-                and _kor_core_direction == new_signal
-                and new_signal in ("BULLISH", "BEARISH")
-                and prev_signal in ("BULLISH", "BEARISH")
-                and new_signal != prev_signal
-                and _kor_core_trigger in (
-                    "STRUCTURE_BULLISH_CONTINUE",
-                    "STRUCTURE_BEARISH_CONTINUE",
-                    "STRUCTURE_BULLISH_RESTORED",
-                    "STRUCTURE_BEARISH_RESTORED",
-                )
-            )
-
-            if _kor_core_direction_reconcile:
-                # Core 구조 엔진이 현재 계산한 방향과 FINAL 저장 방향을 동기화한다.
-                quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
-                quant_result["MAJOR_SWING_3M_DIRECTION_RECONCILED"] = True
-                if _kor_core_trigger.endswith("_RESTORED"):
-                    log_to_file(
-                        f"🧭 [KOR DIRECTION RESTORE] {prev_signal} → {new_signal} 동기화 "
-                        f"| 과거봉 재생 복원이며 실시간 신규 전환 아님 "
-                        f"| replay={quant_result.get('MAJOR_SWING_3M_HISTORY_REPLAY_FROM', '-')}"
-                        f"~{quant_result.get('MAJOR_SWING_3M_HISTORY_REPLAY_TO', '-')} "
-                        f"| 과거 마지막 전환봉={quant_result.get('MAJOR_SWING_3M_HISTORY_LAST_SWITCH_TIME') or '기록 없음'}"
-                    )
-                else:
-                    log_to_file(
-                        f"🔄 [KOR DIRECTION RECONCILE] {prev_signal} → {new_signal} 허용 "
-                        f"| engine={_kor_core_engine} | Trigger={_kor_core_trigger} "
-                        f"| 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
-                    )
-
-            # 레거시 추세엔진/후보/보조필터에서 올라온 방향은 기존처럼 차단한다.
-            if (
-                mode == "KOR"
-                and new_signal in ("BULLISH", "BEARISH")
-                and prev_signal in ("BULLISH", "BEARISH")
-                and new_signal != prev_signal
-                and not bool(quant_result.get("MAJOR_SWING_3M_FLIP_CONFIRMED", False))
-                and not _kor_ema_recovery_priority
-            ):
-                blocked_signal = new_signal
-                new_signal = prev_signal
-                quant_result["TREND_DIRECTION"] = prev_signal
-                quant_result["MAJOR_SWING_3M_FLIP_BLOCKED"] = True
-                reason = (
-                    f"🛡️ [KOR SWITCH HARD GATE] {prev_signal} → {blocked_signal} "
-                    f"차단 | MAJOR_SWING_3M 구조 BREAK 미확정"
-                    f" | 구조={quant_result.get('MAJOR_SWING_3M_STRUCTURE', 'NEUTRAL')}"
-                    f" | Trigger={quant_result.get('MAJOR_SWING_3M_TRIGGER', 'NONE')}"
-                )
-                log_to_file(reason)
+            # 10.24.02: The former KOR MAJOR_SWING_3M hard gate is removed.
+            # Every opposite EMA520 candidate is captured above and must pass the KOR Vertex
+            # approval/hold logic below before FINAL_SIGNAL_DIRECTION or orders can change.
+            # This avoids a stale Major Swing field blocking the active EMA5/EMA20 engine;
+            # Vertex approval remains mandatory for an opposite-direction switch.
 
             # 10.16.09: KOR은 모든 엔진/보조 신호 이후에 고정 기준가 사전 필터를 적용한다.
             # USA는 10.16.10에서 피벗 지지/저항 구조 가드로 대체하고 Deep Reversal에도 같은 조건을 적용한다.
@@ -26743,7 +26696,7 @@ def data_thread():
             # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
             # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
             # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
-            # 10.09.01: 장중 방향/알림/주문은 MAJOR_SWING_3M Quant만 결정한다.
+            # 10.24.02: 장중 방향/알림/주문은 EMA520_CROSS_1M(EMA5/EMA20 완료봉) Quant가 결정한다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
