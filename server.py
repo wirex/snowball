@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.24.04
+# Version: 10.24.05
+# 10.24.05: Clarify untracked sale reporting and exclude unmatchable excess fills from daily realized-return totals.
 # 10.24.04: Correct partial-sell cost basis, persist every fill and calculate daily realized returns from actual sale fills.
 # 10.24.03: Report actual buy/liquidation amounts and weighted daily realized return for KOR/USA, including manual trades while /auto is off.
 # 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA520_CROSS_1M consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
@@ -203,9 +204,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.24.04"
-KOR_ENGINE_VERSION = "10.24.04"
-USA_ENGINE_VERSION = "10.24.04"
+VERSION = "10.24.05"
+KOR_ENGINE_VERSION = "10.24.05"
+USA_ENGINE_VERSION = "10.24.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2706,6 +2707,15 @@ def record_trade_journal_fill(
     proceeds = sell_qty * price
     p["exit_cost_basis_accum"] = float(p.get("exit_cost_basis_accum", 0) or 0) + (basis or 0.0)
     data["realized_events"] = _append_journal(exits, {"event_id": event_id + ":SELL", "mode": mode, "ticker": ticker, "exit_time": now_iso, "exit_qty": sell_qty, "exit_avg_price": price, "exit_proceeds": proceeds, "entry_cost_basis": basis, "realized_pnl_amount": proceeds-basis if basis is not None else None, "realized_return_pct": ((proceeds-basis)/basis*100.0) if basis is not None and basis > 0 else None, "basis_known": known, "order_no": str(order_no or ""), "accounting_version": 2})
+    if qty > sell_qty + 1e-8:
+        data["realized_events"] = _append_journal(data["realized_events"], {
+            "event_id": event_id + ":EXCESS", "mode": mode, "ticker": ticker,
+            "exit_time": now_iso, "exit_qty": qty - sell_qty, "exit_avg_price": price,
+            "exit_proceeds": (qty - sell_qty) * price, "entry_cost_basis": None,
+            "realized_pnl_amount": None, "realized_return_pct": None,
+            "basis_known": False, "order_no": str(order_no or ""),
+            "note": "SELL_QTY_EXCEEDS_JOURNALED_POSITION", "accounting_version": 2,
+        })
     p["exit_qty_accum"] = float(p.get("exit_qty_accum", 0) or 0) + sell_qty
     p["exit_proceeds_accum"] = (
         float(p.get("exit_proceeds_accum", 0) or 0) + sell_qty * price
@@ -2862,13 +2872,13 @@ def format_daily_realized_return_summary(mode):
         f"📊 [당일 누적 실현수익률] {summary['mode']} | 거래일 {summary['trading_date']}",
         f"• 원가 확인 청산 체결: {summary['known_exits']}건",
         f"• 청산분 매수원가 합계: {_trade_currency_amount(mode, summary['buy_cost'])}",
-        f"• 실제 청산대금 합계: {_trade_currency_amount(mode, summary['liquidation_amount'])}",
+        f"• 원가 확인된 청산대금 합계: {_trade_currency_amount(mode, summary['liquidation_amount'])}",
         f"• 실현손익: {_trade_currency_amount(mode, summary['realized_pnl']) if summary['known_exits'] else '계산 불가'}",
         f"• 당일 누적 실현수익률: {pct_text}",
     ]
     if summary["unknown_exits"]:
         lines.append(f"⚠️ 원가 확인이 안 되는 청산 {summary['unknown_exits']}건은 수익률 합계에서 제외했습니다.")
-    lines.append("※ 실제 체결가 기준(슬리피지 포함), 수수료·세금 제외. 미청산 수량 평가손익은 제외합니다.")
+    lines.append("※ 실제 체결가 기준(슬리피지 포함), 수수료·세금 제외. 미청산 수량 평가손익과 보완 전 과거 청산은 제외합니다.")
     return "\n".join(lines)
 
 
@@ -14208,7 +14218,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                                     )
                         else:
                             fill_msg += f"\n• 이번 청산금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
-                            # Send a weighted cumulative return only when a journaled position is fully closed.
+                            # Include daily realized return after partial as well as full sales.
                             _daily_realized_summary = format_daily_realized_return_summary(mode)
                             if _daily_realized_summary:
                                 fill_msg += "\n\n" + _daily_realized_summary
