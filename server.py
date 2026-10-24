@@ -2653,7 +2653,7 @@ def record_trade_journal_fill(
             p["entry_qty"] = float(p.get("entry_qty", old_qty) or old_qty) + qty
             p["open_qty"] = new_qty
             p["entry_cost"] = new_cost
-            p["entry_avg_price"] = new_cost / new_qty if new_qty > 0 else 0.0
+            p["entry_avg_price"] = new_cost / new_qty if new_qty > 0 and bool(p.get("cost_basis_known", True)) else 0.0
             p["entry_source"] = "MIXED" if str(p.get("entry_source", "")) != ("MANUAL" if is_manual else "AUTO") else p.get("entry_source")
             p["last_update_time"] = now_iso
 
@@ -2687,7 +2687,7 @@ def record_trade_journal_fill(
         data["realized_events"] = _append_journal(exits, {"event_id": event_id + ":UNMATCHED", "mode": mode, "ticker": ticker, "exit_time": now_iso, "exit_qty": qty, "exit_avg_price": price, "exit_proceeds": qty * price, "entry_cost_basis": None, "basis_known": False, "realized_pnl_amount": None, "realized_return_pct": None, "accounting_version": 2})
         _trade_journal_save(data)
         log_to_file(
-            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 기존 보유 진입정보 없음 → 
+            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 기존 보유 진입정보 없음 → "
             f"손익 없이 EXIT_ONLY 기록"
         )
         return True
