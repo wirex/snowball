@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.24.02
+# Version: 10.24.03
+# 10.24.03: Report actual buy/liquidation amounts and weighted daily realized return for KOR/USA, including manual trades while /auto is off.
 # 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA520_CROSS_1M consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
 # 10.24.01: Add 10Y note-futures/crude high-stall risk filter and a persistent same-trading-day chop circuit breaker; block new entries only, never exits/stops.
 # 10.23.09: Allow paid Gemini fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
@@ -201,9 +202,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.24.02"
-KOR_ENGINE_VERSION = "10.24.02"
-USA_ENGINE_VERSION = "10.24.02"
+VERSION = "10.24.03"
+KOR_ENGINE_VERSION = "10.24.03"
+USA_ENGINE_VERSION = "10.24.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2675,6 +2676,9 @@ def record_trade_journal_fill(
         "entry_time": p.get("entry_time", ""),
         "entry_qty": float(p.get("entry_qty", 0) or 0),
         "entry_avg_price": entry_avg,
+        "entry_cost": float(exit_qty * entry_avg) if entry_avg > 0 else 0.0,
+        "exit_proceeds": float(exit_proceeds),
+        "realized_pnl_amount": float(exit_proceeds - (exit_qty * entry_avg)) if entry_avg > 0 else None,
         "entry_source": p.get("entry_source", ""),
         "entry_order_no": p.get("entry_order_no", ""),
         "entry_context": p.get("entry_context", {}),
@@ -2708,6 +2712,121 @@ def record_trade_journal_fill(
         f"진입={entry_avg:.4f} → 청산={exit_avg:.4f} | PNL={pnl_text}"
     )
     return True
+
+
+
+def _trade_currency_amount(mode, amount):
+    """실제 체결 금액 표시: USA는 USD, KOR는 KRW."""
+    try:
+        value = float(amount or 0)
+    except (TypeError, ValueError):
+        value = 0.0
+    if str(mode or "").upper().strip() == "USA":
+        return "$" + f"{value:,.2f}"
+    return "₩" + f"{value:,.0f}"
+
+
+def _trade_exit_session_date(trade, mode):
+    """체결 시각(KST 저장)을 각 시장의 거래일로 변환한다."""
+    try:
+        raw = str((trade or {}).get("exit_time") or "").strip()
+        if not raw:
+            return ""
+        exit_dt = datetime.fromisoformat(raw)
+        if exit_dt.tzinfo is None:
+            exit_dt = exit_dt.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+        market_tz = ZoneInfo(
+            "America/New_York"
+            if str(mode or "").upper().strip() == "USA"
+            else "Asia/Seoul"
+        )
+        return exit_dt.astimezone(market_tz).date().isoformat()
+    except Exception:
+        return ""
+
+
+def get_daily_realized_return_summary(mode):
+    """
+    해당 시장 거래일에 전량 청산까지 완료된 거래를 합산한다.
+    수익률 = (청산대금 합계 - 해당 청산분의 매수원가 합계) / 매수원가 합계.
+    열린 포지션과 매수 이력이 없는 기존 잔고는 수익률 산출에서 제외한다.
+    """
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return None
+
+    market_tz = ZoneInfo("America/New_York" if mode == "USA" else "Asia/Seoul")
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    trading_date = now_kst.astimezone(market_tz).date().isoformat()
+    data = _trade_journal_load()
+
+    total_buy_cost = 0.0
+    total_liquidation = 0.0
+    completed_count = 0
+
+    for trade in (data.get("trades") or []):
+        if not isinstance(trade, dict):
+            continue
+        if str(trade.get("mode") or "").upper().strip() != mode:
+            continue
+        if bool(trade.get("entry_missing", False)):
+            continue
+        if _trade_exit_session_date(trade, mode) != trading_date:
+            continue
+
+        try:
+            exit_qty = float(trade.get("exit_qty", 0) or 0)
+            entry_avg = float(trade.get("entry_avg_price", 0) or 0)
+            exit_avg = float(trade.get("exit_avg_price", 0) or 0)
+            buy_cost = float(trade.get("entry_cost", 0) or 0)
+            liquidation = float(trade.get("exit_proceeds", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+
+        # 구버전 저널 호환: 금액 필드가 없으면 실제 체결수량 × 실제 평균체결가로 복원.
+        if buy_cost <= 0 and exit_qty > 0 and entry_avg > 0:
+            buy_cost = exit_qty * entry_avg
+        if liquidation <= 0 and exit_qty > 0 and exit_avg > 0:
+            liquidation = exit_qty * exit_avg
+        if buy_cost <= 0 or liquidation <= 0:
+            continue
+
+        total_buy_cost += buy_cost
+        total_liquidation += liquidation
+        completed_count += 1
+
+    if completed_count <= 0 or total_buy_cost <= 0:
+        return None
+
+    pnl_amount = total_liquidation - total_buy_cost
+    return {
+        "mode": mode,
+        "trading_date": trading_date,
+        "completed_trades": completed_count,
+        "buy_cost": total_buy_cost,
+        "liquidation_amount": total_liquidation,
+        "realized_pnl": pnl_amount,
+        "realized_return_pct": (pnl_amount / total_buy_cost) * 100.0,
+    }
+
+
+def format_daily_realized_return_summary(mode):
+    """체결 저널 기준 당일 누적 실현 수익률을 Telegram/Google Sheets용 문장으로 만든다."""
+    summary = get_daily_realized_return_summary(mode)
+    if not summary:
+        return ""
+
+    mode = summary["mode"]
+    return (
+        f"📊 [당일 누적 실현수익률] {mode} | 거래일 {summary['trading_date']}\n"
+        f"• 청산 완료 거래: {summary['completed_trades']}건\n"
+        f"• 청산된 거래 매수원금 합계: {_trade_currency_amount(mode, summary['buy_cost'])}\n"
+        f"• 청산대금 합계: {_trade_currency_amount(mode, summary['liquidation_amount'])}\n"
+        f"• 실현손익: {_trade_currency_amount(mode, summary['realized_pnl'])}\n"
+        f"• 당일 누적 실현수익률: {summary['realized_return_pct']:+.2f}%\n"
+        "※ 실제 체결 평균가 기준이며 수수료·세금은 제외합니다. "
+        "미청산 포지션 및 매수 이력이 없는 기존 보유분은 제외합니다."
+    )
 
 
 def get_trade_journal_context(market_type, limit=8):
@@ -14027,6 +14146,36 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                             f"{entry_lines}"
                             f"{pnl_line}"
                             f"• 매도 후 잔여: {remain_qty:g}주"
+                        )
+
+                    # 10.24.03: Report actual gross fill amounts regardless of /auto state.
+                    try:
+                        _fill_gross_amount = float(filled_qty or 0) * float(avg_fill_price or 0)
+                        if side == "BUY":
+                            fill_msg += f"\n• 이번 매수금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
+                            if isinstance(open_after, dict):
+                                _current_open_qty = float(open_after.get("open_qty", 0) or 0)
+                                _current_entry_avg = float(open_after.get("entry_avg_price", 0) or 0)
+                                if _current_open_qty > 0 and _current_entry_avg > 0:
+                                    fill_msg += (
+                                        f"\n• 현재 잔여 포지션 매수원가(평단 기준): "
+                                        f"{_trade_currency_amount(mode, _current_open_qty * _current_entry_avg)}"
+                                    )
+                        else:
+                            fill_msg += f"\n• 이번 청산금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
+                            # Send a weighted cumulative return only when a journaled position is fully closed.
+                            if (
+                                remain_qty <= 1e-8
+                                and isinstance(entry_before, dict)
+                                and float(entry_before.get("open_qty", 0) or 0) > 0
+                            ):
+                                _daily_realized_summary = format_daily_realized_return_summary(mode)
+                                if _daily_realized_summary:
+                                    fill_msg += "\n\n" + _daily_realized_summary
+                    except Exception as _daily_report_error:
+                        log_to_file(
+                            f"⚠️ [DAILY REALIZED RETURN] {mode}/{ticker} 요약 생성 실패: "
+                            f"{type(_daily_report_error).__name__}: {_daily_report_error}"
                         )
 
                     log_to_all(COL_DECI,fill_msg)
