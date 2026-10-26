@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.26.02
+# Version: 10.26.03
+# 10.26.03: Track KOR observation-mode virtual ETF positions; show one aggregated daily P&L/return only in the market-close observation message.
 # 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA5/EMA20, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
 # 10.26.01: Use live KOSPI200 futures quote history for KOR 5/15/30/60-minute momentum; frozen premarket snapshots must not reject intraday reversals.
 # 10.24.05: Clarify untracked sale reporting and exclude unmatchable excess fills from daily realized-return totals.
@@ -206,9 +207,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.26.02"
-KOR_ENGINE_VERSION = "10.26.02"
-USA_ENGINE_VERSION = "10.26.02"
+VERSION = "10.26.03"
+KOR_ENGINE_VERSION = "10.26.03"
+USA_ENGINE_VERSION = "10.26.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -353,6 +354,7 @@ STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
 LOG_DIR = os.path.join(SYS_DIR, "logs")
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
+OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 AI_TRADE_REVIEW_PATH = os.path.join(SYS_DIR, "ai_trade_review.json")
 AI_TRADE_REVIEW_MAX = 100
@@ -815,6 +817,7 @@ LIVE_CONFIG = {
     # 10.01.12: 이벤트 keepalive 기본 간격.
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
     "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
+    "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
     # ==============================================================
     # AI / Gemini 표시 상태
     # 장중 매매 결정은 MAJOR_SWING_3M Quant가 담당하고,
@@ -2893,6 +2896,259 @@ def format_daily_realized_return_summary(mode):
         lines.append(f"⚠️ 원가 확인이 안 되는 청산 {summary['unknown_exits']}건은 수익률 합계에서 제외했습니다.")
     lines.append("※ 실제 체결가 기준(슬리피지 포함), 수수료·세금 제외. 미청산 수량 평가손익과 보완 전 과거 청산은 제외합니다.")
     return "\n".join(lines)
+
+
+
+
+def _kor_observation_virtual_initial_capital():
+    """Configured starting amount for virtual-only KOR observation results."""
+    try:
+        return max(1.0, float(LIVE_CONFIG.get("OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW", 1000000.0) or 1000000.0))
+    except (TypeError, ValueError):
+        return 1000000.0
+
+
+def _kor_observation_virtual_new_day(trade_date=None):
+    trade_date = str(trade_date or datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat())
+    capital = _kor_observation_virtual_initial_capital()
+    return {
+        "version": 1,
+        "trade_date": trade_date,
+        "initial_capital": capital,
+        "equity": capital,
+        "open_position": None,
+        "trades": [],
+        "updated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+        "pricing_method": "KIS_KOR_ETF_REFERENCE_PRICE",
+    }
+
+
+def _kor_observation_virtual_load(create=False):
+    """Load today's virtual KOR portfolio; never read/write the actual trade journal."""
+    today = datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    try:
+        if not os.path.exists(OBSERVATION_TRADE_JOURNAL_PATH):
+            return _kor_observation_virtual_new_day(today) if create else None
+        with open(OBSERVATION_TRADE_JOURNAL_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+        if not isinstance(state, dict) or str(state.get("trade_date") or "") != today:
+            return _kor_observation_virtual_new_day(today) if create else None
+        state.setdefault("initial_capital", _kor_observation_virtual_initial_capital())
+        state.setdefault("equity", state["initial_capital"])
+        state.setdefault("open_position", None)
+        state.setdefault("trades", [])
+        if not isinstance(state.get("trades"), list):
+            state["trades"] = []
+        return state
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR OBS VIRTUAL] 장부 읽기 실패: {type(e).__name__}: {e}")
+        return _kor_observation_virtual_new_day(today) if create else None
+
+
+def _kor_observation_virtual_save(state):
+    try:
+        os.makedirs(os.path.dirname(OBSERVATION_TRADE_JOURNAL_PATH), exist_ok=True)
+        state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
+        temp_path = OBSERVATION_TRADE_JOURNAL_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=2)
+        os.replace(temp_path, OBSERVATION_TRADE_JOURNAL_PATH)
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [KOR OBS VIRTUAL] 장부 저장 실패: {type(e).__name__}: {e}")
+        return False
+
+
+def _kor_observation_virtual_close_position(state, exit_price, exit_time=None, reason="SIGNAL_SWITCH"):
+    """Close the current paper position at a quoted price and compound its proceeds."""
+    if not isinstance(state, dict):
+        return False
+    position = state.get("open_position")
+    if not isinstance(position, dict):
+        return True
+    try:
+        price = float(exit_price or 0.0)
+        qty = float(position.get("quantity", 0.0) or 0.0)
+        basis = float(position.get("entry_cost", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return False
+    if price <= 0 or qty <= 0 or basis <= 0:
+        return False
+    proceeds = qty * price
+    pnl = proceeds - basis
+    trade = {
+        "trade_date": str(state.get("trade_date") or ""),
+        "ticker": str(position.get("ticker") or ""),
+        "direction": str(position.get("direction") or ""),
+        "entry_time": str(position.get("entry_time") or ""),
+        "entry_price": float(position.get("entry_price") or 0.0),
+        "quantity": qty,
+        "buy_cost": basis,
+        "exit_time": str(exit_time or datetime.now(ZoneInfo("Asia/Seoul")).isoformat()),
+        "exit_price": price,
+        "sale_proceeds": proceeds,
+        "realized_pnl": pnl,
+        "realized_return_pct": pnl / basis * 100.0,
+        "exit_reason": str(reason or "SIGNAL_SWITCH"),
+    }
+    trades = state.setdefault("trades", [])
+    trades.append(trade)
+    if len(trades) > 500:
+        del trades[:-500]
+    state["equity"] = proceeds
+    state["open_position"] = None
+    log_to_file(
+        f"🧪 [KOR OBS VIRTUAL CLOSE] {trade['ticker']} "
+        f"{trade['entry_price']:.2f}→{price:.2f} "
+        f"| buy={basis:.2f} sell={proceeds:.2f} pnl={pnl:+.2f} "
+        f"| reason={reason}"
+    )
+    return True
+
+
+def record_kor_observation_virtual_signal(
+    direction, prices, entry_allowed=True, signal_time=None
+):
+    """
+    Virtual trading for KOR observation mode only.
+    Switch: close the previous selected ETF at its current quoted price; then,
+    when Entry Filter allows, re-invest the entire virtual equity in the new ETF.
+    Fractional units are used only for normalized paper calculations.
+    """
+    direction = str(direction or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH") or not isinstance(prices, dict):
+        return False
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    if not ("0900" <= now.strftime("%H%M") < "1530"):
+        return False
+    ticker = str(KOR_LEV if direction == "BULLISH" else KOR_INV).upper().strip()
+    try:
+        target_price = float(prices.get(ticker) or 0.0)
+    except (TypeError, ValueError):
+        target_price = 0.0
+    state = _kor_observation_virtual_load(create=False)
+    position = state.get("open_position") if isinstance(state, dict) else None
+
+    # A repeated same-direction alert is informational, not a new paper purchase.
+    if isinstance(position, dict) and str(position.get("ticker") or "").upper() == ticker:
+        return True
+
+    # A reverse signal closes the old ETF even when Entry Filter blocks the new entry.
+    if isinstance(position, dict):
+        try:
+            old_ticker = str(position.get("ticker") or "").upper().strip()
+            old_price = float(prices.get(old_ticker) or 0.0)
+        except (TypeError, ValueError):
+            old_price = 0.0
+        if old_price <= 0:
+            log_to_file(
+                f"⚠️ [KOR OBS VIRTUAL] 반대신호 가상청산 보류 "
+                f"| old={position.get('ticker')} price_unavailable | new={ticker}"
+            )
+            return False
+        if not _kor_observation_virtual_close_position(
+            state, old_price, signal_time or now.isoformat(), "SIGNAL_SWITCH"
+        ):
+            return False
+        _kor_observation_virtual_save(state)
+        position = None
+
+    if not bool(entry_allowed):
+        log_to_file(
+            f"⏸️ [KOR OBS VIRTUAL] 신규 가상진입 대기 "
+            f"| direction={direction} | ENTRY_FILTER=WAIT"
+        )
+        if isinstance(state, dict):
+            _kor_observation_virtual_save(state)
+        return True
+
+    if target_price <= 0:
+        log_to_file(
+            f"⚠️ [KOR OBS VIRTUAL] 가상진입 기준가 없음 "
+            f"| direction={direction} ticker={ticker}"
+        )
+        return False
+
+    if not isinstance(state, dict):
+        state = _kor_observation_virtual_new_day(now.date().isoformat())
+    equity = float(state.get("equity", state.get("initial_capital", 1000000.0)) or 0.0)
+    if equity <= 0:
+        log_to_file(f"⚠️ [KOR OBS VIRTUAL] 가상자본이 0 이하라 진입하지 않음 | equity={equity}")
+        return False
+    qty = equity / target_price
+    state["open_position"] = {
+        "ticker": ticker,
+        "direction": direction,
+        "entry_time": str(signal_time or now.isoformat()),
+        "entry_price": target_price,
+        "quantity": qty,
+        "entry_cost": equity,
+    }
+    _kor_observation_virtual_save(state)
+    log_to_file(
+        f"🧪 [KOR OBS VIRTUAL BUY] {ticker} direction={direction} "
+        f"price={target_price:.2f} qty={qty:.6f} amount={equity:.2f} "
+        f"| entry_filter=ALLOW"
+    )
+    return True
+
+
+def format_kor_observation_virtual_daily_summary(close_open_position=True):
+    """Close today's virtual position at a live ETF quote and aggregate the day's paper trades."""
+    state = _kor_observation_virtual_load(create=False)
+    today = datetime.now(ZoneInfo("Asia/Seoul")).date().isoformat()
+    if not isinstance(state, dict):
+        return (
+            f"📊 [당일 가상매매 집계] KOR | 거래일 {today}\n"
+            "• 가상 매매 내역: 없음\n"
+            "• 당일 누적 수익률: 계산할 가상 매매가 없습니다."
+        )
+
+    pending_close = False
+    position = state.get("open_position")
+    if close_open_position and isinstance(position, dict):
+        ticker = str(position.get("ticker") or "").upper().strip()
+        close_price = 0.0
+        try:
+            close_price = float(fetch_current_price(ticker, mode="KOR") or 0.0)
+        except Exception as e:
+            log_to_file(f"⚠️ [KOR OBS VIRTUAL] 장마감 기준가 조회 실패 {ticker}: {e}")
+        if close_price > 0 and _kor_observation_virtual_close_position(
+            state, close_price, datetime.now(ZoneInfo("Asia/Seoul")).isoformat(), "MARKET_CLOSE"
+        ):
+            _kor_observation_virtual_save(state)
+        else:
+            pending_close = True
+            log_to_file(
+                f"⚠️ [KOR OBS VIRTUAL] 장마감 가상청산 기준가를 못 가져옴 "
+                f"| ticker={ticker} price={close_price}"
+            )
+
+    trades = [t for t in (state.get("trades") or []) if isinstance(t, dict)]
+    buy_cost = sum(max(0.0, float(t.get("buy_cost", 0) or 0)) for t in trades)
+    sale_proceeds = sum(max(0.0, float(t.get("sale_proceeds", 0) or 0)) for t in trades)
+    pnl = sum(float(t.get("realized_pnl", 0) or 0) for t in trades)
+    trade_count = len(trades)
+    pct = pnl / buy_cost * 100.0 if buy_cost > 0 else None
+    pct_text = f"{pct:+.2f}%" if pct is not None else "계산 불가 (가상 청산 기록 없음)"
+    lines = [
+        f"📊 [당일 가상매매 집계] KOR | 거래일 {today}",
+        f"• 가상 청산 거래 수: {trade_count}건",
+        f"• 총 가상 매수원가: {_trade_currency_amount('KOR', buy_cost)}",
+        f"• 총 가상 청산대금: {_trade_currency_amount('KOR', sale_proceeds)}",
+        f"• 당일 누적 가상손익: {_trade_currency_amount('KOR', pnl)}",
+        f"• 당일 누적 수익률: {pct_text}",
+    ]
+    if pending_close:
+        lines.append(
+            "⚠️ 장마감 기준가를 조회하지 못해 마지막 가상 포지션은 손익 집계에서 제외했습니다."
+        )
+    lines.append(
+        f"※ 관망모드 가상계산 · 시작 가상자본 {_trade_currency_amount('KOR', state.get('initial_capital', 0))} "
+        "· ETF 기준가 기준(실제 체결 아님) · 분할주수 허용 · 수수료/세금 미반영"
+    )
+    return "\n".join(lines)
+
 
 
 
@@ -14287,11 +14543,8 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                             if entry_avg > 0
                             else "• 최초 매수정보: 저널에 기록된 진입정보 없음\n"
                         )
-                        pnl_line = (
-                            f"• 이번 체결 기준 손익: {pnl_pct:+.2f}%\n"
-                            if pnl_pct is not None
-                            else ""
-                        )
+                        # 10.26.03: Daily percentage is reported once at the KOR observation close, not per fill.
+                        pnl_line = ""
                         fill_msg = (
                             f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
                             f"• 매도 체결시각: {fill_now_kst} KST\n"
@@ -14316,10 +14569,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                                     )
                         else:
                             fill_msg += f"\n• 이번 청산금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
-                            # Include daily realized return after partial as well as full sales.
-                            _daily_realized_summary = format_daily_realized_return_summary(mode)
-                            if _daily_realized_summary:
-                                fill_msg += "\n\n" + _daily_realized_summary
+                            # 10.26.03: Do not repeat daily percentage on each SELL fill; aggregate at market close.
                     except Exception as _daily_report_error:
                         log_to_file(
                             f"⚠️ [DAILY REALIZED RETURN] {mode}/{ticker} 요약 생성 실패: "
@@ -14427,6 +14677,19 @@ def close_all_positions_at_market_close():
         obs_close_msg = (
             f"👁️ [OBSERVATION_MODE] 관망 모드 — 장마감 강제 청산({mode}) 가상 완료 처리"
         )
+        if mode == "KOR":
+            try:
+                _kor_virtual_daily_summary = format_kor_observation_virtual_daily_summary(
+                    close_open_position=True
+                )
+                if _kor_virtual_daily_summary:
+                    obs_close_msg += "\n\n" + _kor_virtual_daily_summary
+            except Exception as _kor_virtual_close_error:
+                log_to_file(
+                    f"⚠️ [KOR OBS VIRTUAL] 장마감 집계 실패: "
+                    f"{type(_kor_virtual_close_error).__name__}: {_kor_virtual_close_error}"
+                )
+                obs_close_msg += "\n\n📊 [당일 가상매매 집계] KOR\n⚠️ 집계 실패 — 로그를 확인해 주세요."
         log_to_all(COL_SUMM, obs_close_msg)
         # /auto off(관망) 상태와 관계없이 장마감 알림은 반드시 Telegram으로 전송
         send_telegram_message(obs_close_msg)
@@ -27270,6 +27533,24 @@ def data_thread():
                             f"• KODEX 인버스(-1배, 114800): {_kor_inv_text}\n"
                             f"• 선택 대상: {_kor_selected_name}"
                         )
+
+                    # 10.26.03: Observation mode records a separate paper position at the quoted ETF prices.
+                    if mode == "KOR" and is_observation_mode() and execution_signal in ("BULLISH", "BEARISH"):
+                        try:
+                            record_kor_observation_virtual_signal(
+                                direction=execution_signal,
+                                prices={
+                                    str(KOR_LEV).upper(): float(kor_lev_price or 0.0),
+                                    str(KOR_INV).upper(): float(kor_inv_price or 0.0),
+                                },
+                                entry_allowed=bool(entry_filter_allowed),
+                                signal_time=signal_price_lookup_kst,
+                            )
+                        except Exception as _kor_virtual_signal_error:
+                            log_to_file(
+                                f"⚠️ [KOR OBS VIRTUAL] 신호 기록 실패: "
+                                f"{type(_kor_virtual_signal_error).__name__}: {_kor_virtual_signal_error}"
+                            )
 
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
                 # 별도의 close_all_positions_at_market_close() 강제청산은 그대로 유지한다.
