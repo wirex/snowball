@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.26.04
-# 10.26.04: Liquidate USA target positions in the final regular-session guard, disable automatic trading after the regular close, and report realized trading stats.
+# Version: 10.26.03
 # 10.26.03: Track KOR observation-mode virtual ETF positions; show one aggregated daily P&L/return only in the market-close observation message.
 # 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA5/EMA20, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
 # 10.26.01: Use live KOSPI200 futures quote history for KOR 5/15/30/60-minute momentum; frozen premarket snapshots must not reject intraday reversals.
@@ -208,9 +207,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.26.04"
-KOR_ENGINE_VERSION = "10.26.04"
-USA_ENGINE_VERSION = "10.26.04"
+VERSION = "10.26.03"
+KOR_ENGINE_VERSION = "10.26.03"
+USA_ENGINE_VERSION = "10.26.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14717,28 +14716,11 @@ def close_all_positions_at_market_close():
         # -------------------------------------------------------------
         # 1. 최초 잔고를 한 번만 읽는다.
         # -------------------------------------------------------------
-        total_eval, cash_balance, holdings = account_balance(mode=mode, force=True)
+        _, _, holdings = account_balance(mode=mode, force=True)
         norm_holdings = {
             str(k).strip().upper(): v
             for k, v in (holdings or {}).items()
         }
-
-        # If the account balance is available and neither target ETF is held, this is a successful no-op.
-        # Avoid reporting a false MARKET_CLOSE_FAIL on flat days.
-        target_qty_sum = 0.0
-        for ticker in targets:
-            try:
-                target_qty_sum += max(0.0, float((norm_holdings.get(ticker, {}) or {}).get("qty", 0) or 0))
-            except (TypeError, ValueError):
-                continue
-        if target_qty_sum <= 0 and (_safe_float(total_eval) > 0 or _safe_float(cash_balance) > 0):
-            no_position_msg = f"✅ [MARKET_CLOSE] {mode} 청산 대상 포지션 없음 — 추가 주문 생략"
-            log_to_all(COL_SUMM, no_position_msg)
-            send_telegram_message(no_position_msg)
-            LIVE_CONFIG["CURRENT_POSITION"] = "NEUTRAL"
-            LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
-            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-            return True
 
         for ticker in targets:
             info = norm_holdings.get(ticker, {}) or {}
@@ -18021,8 +18003,7 @@ def check_pre_market_time():
 
 
 def check_market_time():
-    """장 시간 검사, 정규장 마감 청산 및 장 마감 후 자동매매 차단."""
-    global OBSERVATION_MODE
+    """장 시간 검사 및 장마감 임박 시 강제 청산."""
     mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     kst_str = now_kst.strftime("%H%M")
@@ -18052,19 +18033,28 @@ def check_market_time():
         ny_hm = now_ny.strftime("%H%M")
 
         if usa_session == "REGULAR":
-            # 정규장 종료 10분 전에는 일반 주문이 차단되므로, 이 구간을 최종 청산 시간으로 사용한다.
-            # 정규장 종료 뒤에는 포지션을 AFTER까지 유지하지 않는다.
+            # 정규장 마감 10분은 일반 주문을 멈추지만, /auto ON이면 AFTER까지 포지션을 유지한다.
             if "1550" <= ny_hm < "1600":
                 LIVE_CONFIG["USA_SESSION"] = usa_session
+                if not is_observation_mode():
+                    LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
+                    log_event_keepalive(
+                        "USA_REGULAR_TO_AFTER_GUARD",
+                        f"⏸️ [USA REGULAR CLOSE GUARD] 일반 자동주문 일시정지, AFTER 세션까지 포지션 유지 | "
+                        f"{_usa_ny_kst_time_label(now_ny)}"
+                    )
+                    return True
+
+                # AUTO OFF는 기존 관망 상태 정리를 유지한다. 실주문 대신 가상 청산 상태만 정리한다.
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                    if not is_observation_mode():
-                        close_msg = (
-                            f"⏰ [USA 정규장 마감] 종료 10분 전 보유 포지션 청산 시작 "
-                            f"| {_usa_ny_kst_time_label(now_ny)}"
-                        )
-                        log_to_all(COL_SUMM, close_msg)
-                        send_telegram_message(close_msg)
+                    close_msg = (
+                        f"⏰ [장마감 상태 정리] 미국 정규장 종료 임박 "
+                        f"({_usa_ny_kst_time_label(now_ny)})"
+                    )
+                    log_to_all(COL_SUMM, close_msg)
+                    send_telegram_message(close_msg)
                     close_all_positions_at_market_close()
+                    LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
                 return True
 
             LIVE_CONFIG["USA_SESSION"] = usa_session
@@ -18080,50 +18070,31 @@ def check_market_time():
 
         if usa_session == "AFTER":
             LIVE_CONFIG["USA_SESSION"] = usa_session
-            regular_close_date = now_ny.strftime("%Y-%m-%d")
-            auto_was_on = not is_observation_mode()
+            if is_observation_mode():
+                # AUTO OFF: 주문은 막고 기존 정규장 종료 상태를 유지한다.
+                LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+                log_event_keepalive(
+                    "USA_AFTER_OBSERVE",
+                    f"👁️ [USA AFTER] 관망 모드 — 분석만 수행 | {_usa_ny_kst_time_label(now_ny)}"
+                )
+                return True
 
-            if auto_was_on:
-                # Safety fallback: if the loop missed the final 10-minute regular-session guard,
-                # attempt liquidation as soon as AFTER begins, then disable auto trading regardless.
+            if "1750" <= ny_hm < "1800":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
-                        f"⚠️ [USA 정규장 마감 보완] 마감 청산 가드 미실행 확인 "
-                        f"| {_usa_ny_kst_time_label(now_ny)} → 잔여 포지션 청산 시도"
+                        f"⏰ [장마감 청산] 미국 애프터마켓 종료 임박 "
+                        f"({_usa_ny_kst_time_label(now_ny)}) → 전량 청산 | "
+                        f"종료 임박 구간: NY 17:50~18:00 / "
+                        f"KST 06:50~07:00 익일 (서머타임) · 07:50~08:00 익일 (표준시)"
                     )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
                     close_all_positions_at_market_close()
+                    LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+                return True
 
-                OBSERVATION_MODE = True
-                LIVE_CONFIG["OBSERVATION_MODE"] = True
-                LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
-                LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
-                log_to_file(
-                    f"🔒 [USA AUTO OFF] 정규장 종료 후 자동매매 OFF "
-                    f"| {_usa_ny_kst_time_label(now_ny)}"
-                )
-
-            # Send one regular-close report per NY trading date, regardless of /auto state.
-            if str(LIVE_CONFIG.get("_USA_REGULAR_CLOSE_REPORT_DATE") or "") != regular_close_date:
-                close_msg = (
-                    f"🔒 [USA 정규장 종료] NY 16:00 | {_usa_ny_kst_time_label(now_ny)}\n"
-                    "자동매매 OFF — 애프터마켓 자동주문을 하지 않으며 정규장 이후 포지션을 유지하지 않습니다."
-                )
-                daily_summary = format_daily_realized_return_summary("USA")
-                if daily_summary:
-                    close_msg += "\n\n" + daily_summary
-                else:
-                    close_msg += "\n\n📊 [당일 실현 통계] 기록된 청산 체결이 없습니다."
-                log_to_all(COL_SUMM, close_msg)
-                send_telegram_message(close_msg)
-                LIVE_CONFIG["_USA_REGULAR_CLOSE_REPORT_DATE"] = regular_close_date
-
-            # In AFTER, continue observation/analysis only; auto trading remains OFF.
-            log_event_keepalive(
-                "USA_AFTER_OBSERVE",
-                f"👁️ [USA AFTER] 관망 모드 — 자동주문 금지, 분석만 수행 | {_usa_ny_kst_time_label(now_ny)}"
-            )
+            # AFTER 세션 중에는 자동주문을 허용하고, 세션 마지막 10분은 위에서 청산한다.
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
         # CLOSED는 분석/자동주문 모두 중지한다.
@@ -23739,8 +23710,7 @@ def handle_telegram_command(text, chat_id):
                 "지원 세션에서 자동매매를 실행합니다.\n"
                 "USA DAY: 매수 KST 16:00 전 / 매도 17:00 전\n"
                 "USA PREMARKET: 매도 가능, 신규 매수 KST 17:10 이후\n"
-                "USA REGULAR: 정규장 종료 10분 전 보유 포지션 정리 시작\n"
-                "USA AFTER: 정규장 종료 후 자동매매 OFF, 애프터마켓 자동주문 금지\n"
+                "USA REGULAR / AFTER: 자동매매 허용 (각 세션 종료 10분은 마감 가드)\n"
                 "KOR: /auto on 상태에서 08:59 삼성전자 예상체결가 갭 +1% 이상이면 09:00 KODEX 200, -1% 이하이면 09:00 KODEX 인버스\n"
             "     갭이 -1% 초과~+1% 미만이거나 시세 확인 실패 시 기존 09:10~15:20 전략 사용\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
