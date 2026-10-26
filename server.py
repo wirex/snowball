@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.24.05
+# Version: 10.26.01
+# 10.26.01: Use live KOSPI200 futures quote history for KOR 5/15/30/60-minute momentum; frozen premarket snapshots must not reject intraday reversals.
 # 10.24.05: Clarify untracked sale reporting and exclude unmatchable excess fills from daily realized-return totals.
 # 10.24.04: Correct partial-sell cost basis, persist every fill and calculate daily realized returns from actual sale fills.
 # 10.24.03: Report actual buy/liquidation amounts and weighted daily realized return for KOR/USA, including manual trades while /auto is off.
@@ -204,9 +205,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.24.05"
-KOR_ENGINE_VERSION = "10.24.05"
-USA_ENGINE_VERSION = "10.24.05"
+VERSION = "10.26.01"
+KOR_ENGINE_VERSION = "10.26.01"
+USA_ENGINE_VERSION = "10.26.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -472,6 +473,12 @@ K200F_CACHE = None
 K200F_CACHE_TS = 0.0
 K200F_CACHE_TTL_SEC = 5.0
 K200F_FETCH_IN_PROGRESS = False
+# 10.26.01: Live futures window history, independent of premarket snapshot collection.
+K200F_LIVE_HISTORY = []
+K200F_LIVE_HISTORY_DATE = ""
+K200F_LIVE_HISTORY_LOCK = threading.Lock()
+K200F_LIVE_SAMPLE_INTERVAL_SEC = 20.0
+K200F_LIVE_HISTORY_MAX = 1200
 KIS_TOKEN_LOCK = threading.Lock()
 KIS_TOKEN_RETRY_AFTER = 0.0
 KIS_TOKEN_LAST_FAIL_LOG_TS = 0.0
@@ -15432,6 +15439,107 @@ def _fetch_k200_night_summary(code, ref_dt):
         return None
 
 
+def _record_k200f_live_snapshot(quote, observed_ts=None):
+    """Record live KIS futures quotes during the regular KOR session."""
+    global K200F_LIVE_HISTORY, K200F_LIVE_HISTORY_DATE
+    if not isinstance(quote, dict):
+        return False
+    try:
+        price = float(quote.get("price") or 0.0)
+        stamp = float(observed_ts or time.time())
+    except (TypeError, ValueError):
+        return False
+    if price <= 0 or str(quote.get("session") or "") != "주간":
+        return False
+    kst = datetime.fromtimestamp(stamp, ZoneInfo("Asia/Seoul"))
+    hhmm = kst.hour * 100 + kst.minute
+    if not (900 <= hhmm <= 1530):
+        return False
+    trade_date = kst.date().isoformat()
+    with K200F_LIVE_HISTORY_LOCK:
+        if K200F_LIVE_HISTORY_DATE != trade_date:
+            K200F_LIVE_HISTORY = []
+            K200F_LIVE_HISTORY_DATE = trade_date
+        if K200F_LIVE_HISTORY:
+            last_ts = float(K200F_LIVE_HISTORY[-1].get("ts") or 0.0)
+            if stamp <= last_ts + 0.1 or stamp - last_ts < float(K200F_LIVE_SAMPLE_INTERVAL_SEC):
+                return False
+        K200F_LIVE_HISTORY.append({
+            "ts": stamp, "price": price, "session_date": trade_date,
+            "source": "KIS_DOMESTIC_FUTURES_QUOTE",
+        })
+        if len(K200F_LIVE_HISTORY) > int(K200F_LIVE_HISTORY_MAX):
+            del K200F_LIVE_HISTORY[:-int(K200F_LIVE_HISTORY_MAX)]
+        cutoff = stamp - 95 * 60.0
+        K200F_LIVE_HISTORY = [
+            item for item in K200F_LIVE_HISTORY
+            if float(item.get("ts") or 0.0) >= cutoff
+        ]
+    return True
+
+
+def _k200f_live_window_changes(minutes=(5, 15, 30, 60), now_ts=None):
+    """Calculate real KOSPI200 futures percentage changes from live KIS snapshots."""
+    now_ts = float(now_ts or time.time())
+    now_kst = datetime.fromtimestamp(now_ts, ZoneInfo("Asia/Seoul"))
+    trade_date = now_kst.date().isoformat()
+    with K200F_LIVE_HISTORY_LOCK:
+        history = [
+            dict(item) for item in K200F_LIVE_HISTORY
+            if str(item.get("session_date") or "") == trade_date
+        ]
+    result = {
+        "_source": "K200F_LIVE_INTRADAY_HISTORY",
+        "_freshness": "UNAVAILABLE",
+        "_data_age_minutes": None,
+        "_sample_count": len(history),
+    }
+    if not history:
+        return result
+    latest = history[-1]
+    latest_ts = float(latest.get("ts") or 0.0)
+    latest_price = float(latest.get("price") or 0.0)
+    age_minutes = max(0.0, (now_ts - latest_ts) / 60.0)
+    result["_data_age_minutes"] = round(age_minutes, 2)
+    result["current"] = latest_price
+    result["_last_quote_time_kst"] = datetime.fromtimestamp(latest_ts, ZoneInfo("Asia/Seoul")).isoformat()
+    if latest_price <= 0 or age_minutes > 1.5:
+        result["_freshness"] = "STALE"
+        return result
+    result["_freshness"] = "FRESH"
+    for mins in minutes:
+        target_ts = latest_ts - float(mins) * 60.0
+        prior = None
+        for item in reversed(history[:-1]):
+            sample_ts = float(item.get("ts") or 0.0)
+            if sample_ts <= target_ts:
+                prior = item
+                break
+        if not prior:
+            continue
+        base_ts = float(prior.get("ts") or 0.0)
+        base_price = float(prior.get("price") or 0.0)
+        max_base_gap_sec = max(120.0, float(mins) * 60.0 * 0.15)
+        if base_price <= 0 or target_ts - base_ts > max_base_gap_sec or latest_ts - base_ts < float(mins) * 60.0 * 0.75:
+            continue
+        result[f"change_{mins}m_pct"] = round((latest_price / base_price - 1.0) * 100.0, 4)
+    return result
+
+
+def _kor_k200_momentum_windows(minutes=(5, 15, 30, 60)):
+    """Pre-open uses premarket snapshots; regular-session reversal checks use live futures history."""
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    hhmm = now.hour * 100 + now.minute
+    if 900 <= hhmm <= 1530:
+        return _k200f_live_window_changes(minutes)
+    result = _premarket_window_changes("KOR", "K200F", minutes)
+    result["_source"] = "KOR_PREMARKET_HISTORY"
+    result["_freshness"] = "PREMARKET_ONLY" if result else "UNAVAILABLE"
+    result["_data_age_minutes"] = None
+    result["_sample_count"] = len(PREMARKET_HISTORY.get("KOR", []) or [])
+    return result
+
+
 def fetch_k200_futures_quote():
     """
     KOSPI200 선물 현재가 조회.
@@ -15464,7 +15572,9 @@ def fetch_k200_futures_quote():
     now_ts = time.time()
     with K200F_CACHE_LOCK:
         if K200F_CACHE is not None and (now_ts - K200F_CACHE_TS) < K200F_CACHE_TTL_SEC:
-            return dict(K200F_CACHE)
+            cached_quote = dict(K200F_CACHE)
+            _record_k200f_live_snapshot(cached_quote, K200F_CACHE_TS)
+            return cached_quote
         if K200F_FETCH_IN_PROGRESS:
             if K200F_CACHE is not None:
                 return dict(K200F_CACHE)
@@ -15474,7 +15584,9 @@ def fetch_k200_futures_quote():
                 time.sleep(0.05)
                 K200F_CACHE_LOCK.acquire()
             if K200F_CACHE is not None and (time.time() - K200F_CACHE_TS) < K200F_CACHE_TTL_SEC:
-                return dict(K200F_CACHE)
+                cached_quote = dict(K200F_CACHE)
+                _record_k200f_live_snapshot(cached_quote, K200F_CACHE_TS)
+                return cached_quote
             if K200F_FETCH_IN_PROGRESS:
                 return None
         K200F_FETCH_IN_PROGRESS = True
@@ -15747,6 +15859,7 @@ def fetch_k200_futures_quote():
                     with K200F_CACHE_LOCK:
                         K200F_CACHE = dict(result)
                         K200F_CACHE_TS = time.time()
+                        _record_k200f_live_snapshot(result, K200F_CACHE_TS)
                     return result
 
                 except Exception as e:
@@ -16112,7 +16225,7 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "대신 애프터/장전 최신 움직임과 KOSPI200 선물의 현재 방향을 우선한다. "
 
         "KOR 장전에서는 KOSPI200 선물이 가장 중요한 핵심 선행지표다. "
-        "현재 등락률뿐 아니라 장전 5분·15분·30분·60분 가격 변화가 같은 방향으로 정렬되는지 반드시 확인한다. "
+        "최근 5/15/30/60분 변화율은 recent_change_source와 recent_change_freshness를 먼저 확인한다. "
         "KOSPI200 선물 모멘텀이 강하게 한 방향으로 유지되면 다른 해외 보조지표보다 우선해서 판단한다. "
         "다만 K200 선물과 해외 핵심지표가 명확히 충돌하면 STRONG을 남발하지 않고 NORMAL 또는 WAIT로 낮춘다. "
 
@@ -16182,7 +16295,10 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
         "KOR이면 추가 원칙:\n"
         "- 애프터/장전 최신 움직임을 최우선으로 본다.\n"
         "- KOSPI200 선물을 가장 중요한 선행지표로 본다.\n"
-        "- KOSPI200 선물 현재값과 5/15/30/60분 변화율을 함께 본다.\n"
+        "- KOSPI200 선물 현재값과 최근 5/15/30/60분 변화율을 함께 본다.\n"
+        "- 장중에는 recent_change_source=K200F_LIVE_INTRADAY_HISTORY이고 recent_change_freshness=FRESH인 값만 실제 선물 모멘텀으로 인정한다.\n"
+        "- KOR_PREMARKET_HISTORY의 변화율은 개장 전 데이터이므로 09:00 이후 방향 전환 판단에 사용하지 않는다.\n"
+        "- 장중 창구간 변화율이 없거나 STALE이면 unavailable로 처리하며, 전일 대비 change_pct를 15/30분 변화율로 오인하지 않는다.\n"
         "- KOSPI200 선물의 방향이 강하게 유지되면 보조지표보다 우선한다.\n"
         "- 전일 미국 정규장 등락률은 방향 판단에서 제외한다.\n"
         "- 전일 KODEX200 등락률도 방향 판단에서 제외한다.\n"
@@ -19294,7 +19410,7 @@ def _build_ai_kor_context():
     intraday = _build_ai_intraday_features("069500.KS", "KODEX200")
     daily = _build_ai_daily_features("069500.KS", "6mo")
     futures = fetch_k200_futures_quote()
-    windows = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+    windows = _kor_k200_momentum_windows((5, 15, 30, 60))
     nq_futures = _build_ai_intraday_features("NQ=F", "나스닥 선물")
     quant_state = _build_ai_quant_context("KOR")
     return {
@@ -19309,8 +19425,12 @@ def _build_ai_kor_context():
                 "recent_change_pct": {
                     key: round(float(value), 4)
                     for key, value in windows.items()
-                    if value is not None
+                    if key.startswith("change_") and isinstance(value, (int, float))
                 },
+                "recent_change_source": str(windows.get("_source") or "UNAVAILABLE"),
+                "recent_change_freshness": str(windows.get("_freshness") or "UNKNOWN"),
+                "recent_change_age_minutes": windows.get("_data_age_minutes"),
+                "recent_change_sample_count": int(windows.get("_sample_count") or 0),
                 "source": "KOSPI200 futures quote",
                 "data_available": True,
             }
@@ -20178,9 +20298,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         if not k200f:
             raise RuntimeError("KOSPI200 야간선물 데이터를 가져오지 못했습니다.")
 
-        k200_window = _premarket_window_changes(
-            "KOR", "K200F", (5, 15, 30, 60)
-        )
+        k200_window = _kor_k200_momentum_windows((5, 15, 30, 60))
 
         kor_ai_context = _build_ai_kor_context()
 
@@ -20244,8 +20362,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         window_rows = {
             key: round(float(value), 4)
             for key, value in k200_window.items()
-            if value is not None
+            if key.startswith("change_") and isinstance(value, (int, float))
         }
+        window_source = str(k200_window.get("_source") or "UNAVAILABLE")
+        window_freshness = str(k200_window.get("_freshness") or "UNKNOWN")
+        window_age_minutes = k200_window.get("_data_age_minutes")
 
         context = {
             "market": "KOR",
@@ -20256,6 +20377,10 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "change_pt": round(float(k200f["pt"]), 4),
                 "session": str(k200f.get("session") or ""),
                 "recent_change_pct": window_rows,
+                "recent_change_source": window_source,
+                "recent_change_freshness": window_freshness,
+                "recent_change_age_minutes": window_age_minutes,
+                "recent_change_sample_count": int(k200_window.get("_sample_count") or 0),
             },
             "semiconductor_top10": component_rows,
             "supporting_market_data": {
@@ -21005,7 +21130,7 @@ def _get_kor_timing_market_confirmation(direction):
             return result
         k200_pct = float(k200f.get("pct", 0) or 0)
         result["k200"] = k200f
-        k200_window = _premarket_window_changes("KOR", "K200F", (5, 15, 30, 60))
+        k200_window = _kor_k200_momentum_windows((5, 15, 30, 60))
         result["momentum"] = k200_window
         sign = 1 if direction == "BULLISH" else -1
         min_pct = abs(float(LIVE_CONFIG.get("KOR_TIMING_K200F_MIN_PCT", 0.05) or 0.05))
