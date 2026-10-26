@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.26.01
+# Version: 10.26.02
+# 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA5/EMA20, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
 # 10.26.01: Use live KOSPI200 futures quote history for KOR 5/15/30/60-minute momentum; frozen premarket snapshots must not reject intraday reversals.
 # 10.24.05: Clarify untracked sale reporting and exclude unmatchable excess fills from daily realized-return totals.
 # 10.24.04: Correct partial-sell cost basis, persist every fill and calculate daily realized returns from actual sale fills.
@@ -205,9 +206,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.26.01"
-KOR_ENGINE_VERSION = "10.26.01"
-USA_ENGINE_VERSION = "10.26.01"
+VERSION = "10.26.02"
+KOR_ENGINE_VERSION = "10.26.02"
+USA_ENGINE_VERSION = "10.26.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -589,6 +590,11 @@ LIVE_CONFIG = {
     "KOR_EMA20_TREND_FILTER_ENABLED": True,
     "KOR_EMA20_TREND_LOOKBACK_BARS": 15,
     "KOR_EMA20_TREND_MIN_SLOPE_PCT": 0.02,
+    # 10.26.02: Strong KOR bearish reversal may bypass a lagging 15-bar EMA20 trend after 2 completed bars.
+    "KOR_EMA20_BEARISH_EARLY_ENABLED": True,
+    "KOR_EMA20_BEARISH_EARLY_CONFIRM_BARS": 2,
+    "KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.20,
+    "KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT": 0.03,
     "USA_EMA20_TREND_FILTER_ENABLED": True,
     "USA_EMA20_TREND_LOOKBACK_BARS": 20,
     "USA_EMA20_TREND_MIN_SLOPE_PCT": 0.05,
@@ -9787,6 +9793,52 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         else:
             bar_key=str(frame.index[-1])
 
+        # 10.26.02: KOR early BEARISH exception. Check the latest consecutive completed bars
+        # independently, so a lagging 15-bar trend cannot hide a confirmed short-term reversal.
+        kor_bearish_early_enabled = bool(
+            mode == "KOR" and LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_ENABLED", True)
+        )
+        kor_bearish_early_confirm_bars = max(
+            2, int(LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_CONFIRM_BARS", 2) or 2)
+        )
+        kor_bearish_early_min_close_gap_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT", 0.20) or 0.20)
+        )
+        kor_bearish_early_min_slope_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT", 0.03) or 0.03)
+        )
+        kor_bearish_early_confirm_count = 0
+        kor_bearish_early_active = False
+        if kor_bearish_early_enabled and len(closes) > slope_n + kor_bearish_early_confirm_bars:
+            for _kor_early_i in range(
+                len(closes) - 1,
+                len(closes) - kor_bearish_early_confirm_bars - 1,
+                -1,
+            ):
+                _kor_early_base_i = _kor_early_i - slope_n
+                if _kor_early_base_i < 0:
+                    break
+                _kor_early_close = float(closes.iloc[_kor_early_i])
+                _kor_early_e5 = float(ema5.iloc[_kor_early_i])
+                _kor_early_e20 = float(ema20.iloc[_kor_early_i])
+                _kor_early_base_e20 = float(ema20.iloc[_kor_early_base_i])
+                if _kor_early_e20 <= 0 or _kor_early_base_e20 <= 0:
+                    break
+                _kor_early_gap_pct = ((_kor_early_close / _kor_early_e20) - 1.0) * 100.0
+                _kor_early_slope_pct = ((_kor_early_e20 / _kor_early_base_e20) - 1.0) * 100.0
+                _kor_early_bar_ok = bool(
+                    _kor_early_e5 < _kor_early_e20
+                    and _kor_early_close < _kor_early_e20
+                    and _kor_early_gap_pct <= -kor_bearish_early_min_close_gap_pct
+                    and _kor_early_slope_pct <= -kor_bearish_early_min_slope_pct
+                )
+                if not _kor_early_bar_ok:
+                    break
+                kor_bearish_early_confirm_count += 1
+            kor_bearish_early_active = (
+                kor_bearish_early_confirm_count >= kor_bearish_early_confirm_bars
+            )
+
         golden = e5_prev <= e20_prev and e5 > e20
         dead = e5_prev >= e20_prev and e5 < e20
         cross = "BULLISH" if golden else "BEARISH" if dead else ""
@@ -9812,6 +9864,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     (cross == "BULLISH" and mode == "USA" and usa_bullish_early_active)
                     or (cross == "BEARISH" and mode == "USA" and usa_bearish_early_active)
                     or (cross == "BEARISH" and mode == "USA" and usa_bearish_fast_confirmed)
+                    or (cross == "BEARISH" and mode == "KOR" and kor_bearish_early_active)
                 )
                 if not early_override:
                     ema20_trend_blocked_cross = cross
@@ -9821,6 +9874,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     (aligned == "BULLISH" and mode == "USA" and usa_bullish_early_active)
                     or (aligned == "BEARISH" and mode == "USA" and usa_bearish_early_active)
                     or (aligned == "BEARISH" and mode == "USA" and usa_bearish_fast_confirmed)
+                    or (aligned == "BEARISH" and mode == "KOR" and kor_bearish_early_active)
                 )
                 if not early_override:
                     ema20_trend_blocked_alignment = aligned
@@ -9895,7 +9949,35 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             return max(int(base_required), confirm_n + (1 if not candidate_matches else 0))
         if new_bar:
             state["last_bar_key"]=bar_key
-            if cross:
+            if (
+                mode == "KOR"
+                and previous_direction == "BULLISH"
+                and kor_bearish_early_active
+                and aligned == "BEARISH"
+                and not kor_reversal_blocked
+                and not bearish_structure_blocked
+            ):
+                # The two-bar rule above is already the reversal confirmation.
+                # Promote the QUANT candidate now; outer KOR AI approval still controls the final switch.
+                state["direction"] = "BEARISH"
+                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                state.pop("pending_required_count", None)
+                state["last_signal_bar_key"] = bar_key
+                state["ema510_candidate_direction"] = "NEUTRAL"
+                state["ema510_candidate_age_bars"] = 0
+                state["ema510_candidate_bar_key"] = ""
+                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
+                trigger = "KOR_BEARISH_EARLY_2BAR"
+                changed = True
+                log_to_file(
+                    f"⚡ [KOR BEARISH EARLY] bar={bar_key} "
+                    f"confirmed={kor_bearish_early_confirm_count}/{kor_bearish_early_confirm_bars} "
+                    f"| close_gap={close_gap_pct:+.3f}% (<=-{kor_bearish_early_min_close_gap_pct:.2f}%) "
+                    f"| EMA20_slope({slope_n})={slope_pct:+.3f}% (<=-{kor_bearish_early_min_slope_pct:.2f}%) "
+                    f"| EMA5<EMA20={e5 < e20} close<EMA20={close_now < e20} "
+                    "| bypassing lagging 15-bar EMA20 trend filter; outer KOR AI approval retained"
+                )
+            elif cross:
                 if aligned!=cross:
                     # Don't discard a real opposite crossover just because EMA20 slope lags.
                     # If EMA5 and the completed close are already across EMA20, begin
@@ -10416,6 +10498,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"bull_reversal_lock={'Y' if usa_bullish_reversal_breakout_lock else 'N'} "
                 f"bull_structure={'WAIT' if bullish_structure_blocked and trigger.endswith('BULLISH_STRUCTURE_WAIT') else 'OBSERVE' if bullish_structure_blocked else 'OK' if bullish_structure_filter_enabled else 'OFF'} "
                 f"kor_recovery_override={'Y' if kor_bullish_recovery_override else 'N'} "
+                f"kor_bearish_early={'Y' if kor_bearish_early_active else 'N'} "
+                f"kor_bearish_early_confirm={kor_bearish_early_confirm_count}/{kor_bearish_early_confirm_bars} "
                 f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
@@ -10457,12 +10541,19 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
             "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
+            "KOR_EMA20_BEARISH_EARLY_ENABLED":bool(kor_bearish_early_enabled),
+            "KOR_EMA20_BEARISH_EARLY_ACTIVE":bool(kor_bearish_early_active),
+            "KOR_EMA20_BEARISH_EARLY_CONFIRM_COUNT":int(kor_bearish_early_confirm_count),
+            "KOR_EMA20_BEARISH_EARLY_CONFIRM_BARS":int(kor_bearish_early_confirm_bars),
+            "KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT":float(kor_bearish_early_min_close_gap_pct),
+            "KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT":float(kor_bearish_early_min_slope_pct),
             "KOR_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bullish_structure_filter_enabled),
             "KOR_BULLISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bullish_structure_blocked and trigger in ("KOR_BULLISH_STRUCTURE_WAIT", "KOR_DOWNTREND_LOCK_BEARISH")),
             "KOR_BULLISH_STRUCTURE_RECOVERY_OVERRIDE":bool(mode == "KOR" and kor_bullish_recovery_override),
             "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
             "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bearish_structure_filter_enabled),
+            "KOR_BEARISH_EARLY_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BEARISH_EARLY_2BAR"),
             "KOR_BEARISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bearish_structure_blocked and trigger in ("KOR_BEARISH_STRUCTURE_WAIT", "KOR_UPTREND_LOCK_BULLISH")),
             "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "KOR" else None,
