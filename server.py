@@ -12703,22 +12703,22 @@ def _evaluate_usa_macro_stall_filter(force_refresh=False):
         message = None
         if result.get("level") == "MACRO_STALL_CHOP":
             message = (
-                "⏸️ [USA MACRO STALL / 횡보 위험]\\n"
-                "• 10년물 국채선물과 WTI가 동시에 최근 고점 부근에서 정체\\n"
-                "• NQ 선물과 SOXX도 횡보\\n"
+                "⏸️ [USA MACRO STALL / 횡보 위험]\n"
+                "• 10년물 국채선물과 WTI가 동시에 최근 고점 부근에서 정체\n"
+                "• NQ 선물과 SOXX도 횡보\n"
                 "• 신규 자동진입은 보류합니다. 기존 포지션 청산·손절은 계속 허용합니다."
             )
         elif result.get("level") == "MACRO_RISK_OFF":
             message = (
-                "⚠️ [USA MACRO RISK-OFF]\\n"
-                "• 10년물 국채선물·WTI 고점 정체와 NQ/SOXX 약세가 동시 확인되었습니다.\\n"
-                "• BULLISH 신규진입 차단; BEARISH는 기존 Quant/Vertex 확인이 필요합니다.\\n"
+                "⚠️ [USA MACRO RISK-OFF]\n"
+                "• 10년물 국채선물·WTI 고점 정체와 NQ/SOXX 약세가 동시 확인되었습니다.\n"
+                "• BULLISH 신규진입 차단; BEARISH는 기존 Quant/Vertex 확인이 필요합니다.\n"
                 "• 기존 포지션 청산·손절은 계속 허용합니다."
             )
         elif previous_level in ("MACRO_STALL_CHOP", "MACRO_RISK_OFF"):
             message = (
-                "✅ [USA MACRO RECOVERY]\\n"
-                "• 국채·원유 고점 정체/위험회피 조합이 완화되었습니다.\\n"
+                "✅ [USA MACRO RECOVERY]\n"
+                "• 국채·원유 고점 정체/위험회피 조합이 완화되었습니다.\n"
                 "• 신규진입은 기존 Quant·Vertex 및 주문 조건을 계속 통과해야 합니다."
             )
         if message:
