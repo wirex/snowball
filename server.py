@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.26.03
+# Version: 10.26.04
+# 10.26.04: Fix literal \\n sequences in USA macro stall/recovery Telegram alerts so each bullet renders on its own line.
 # 10.26.03: Track KOR observation-mode virtual ETF positions; show one aggregated daily P&L/return only in the market-close observation message.
 # 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA5/EMA20, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
 # 10.26.01: Use live KOSPI200 futures quote history for KOR 5/15/30/60-minute momentum; frozen premarket snapshots must not reject intraday reversals.
@@ -207,9 +208,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.26.03"
-KOR_ENGINE_VERSION = "10.26.03"
-USA_ENGINE_VERSION = "10.26.03"
+VERSION = "10.26.04"
+KOR_ENGINE_VERSION = "10.26.04"
+USA_ENGINE_VERSION = "10.26.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
