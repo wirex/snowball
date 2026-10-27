@@ -24274,7 +24274,7 @@ def handle_telegram_command(text, chat_id):
             try:
                 _auto_on_ny = datetime.now(ZoneInfo("America/New_York"))
                 _auto_on_session = get_usa_session(_auto_on_ny)
-                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and _auto_on_ny.strftime("%H%M") < "1950"
+                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and _auto_on_ny.strftime("%H%M") < "1950":
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             except Exception as _auto_on_session_error:
                 log_to_file(
