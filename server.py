@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.10
+# Version: 10.27.11
+# 10.27.11: Remove all KOR/USA Vertex approval and order-hold gates; Quant controls direction, regular time/risk gates remain.
 # 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
 # 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
@@ -218,9 +219,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.10"
-KOR_ENGINE_VERSION = "10.27.10"
-USA_ENGINE_VERSION = "10.27.06"
+VERSION = "10.27.11"
+KOR_ENGINE_VERSION = "10.27.11"
+USA_ENGINE_VERSION = "10.27.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -924,7 +925,7 @@ LIVE_CONFIG = {
     # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
     "USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
     # 10.20.15: Final Vertex confirmation is required before a USA directional entry.
-    "USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED": True,
+    "USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED": False,  # 10.27.11: legacy setting; automatic direction no longer waits for Vertex.
     "USA_QUANT_VERTEX_ENTRY_CONFIRM_MIN_CONFIDENCE": 0.75,
     "USA_QUANT_VERTEX_ENTRY_CONFIRM_DELAY_SECONDS": 60.0,
     # 10.22.01: delayed second checks require a fresh, still-valid completed-bar EMA structure.
@@ -26947,87 +26948,14 @@ def data_thread():
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
-            usa_vertex_entry_release_signal = False
-            usa_is_direction_reversal = bool(
-                mode == "USA"
-                and prev_signal in ("BULLISH", "BEARISH")
-                and new_signal in ("BULLISH", "BEARISH")
-                and new_signal != prev_signal
-            )
-            # AI must decide all directional reversals in every active USA session.
-            # A failed AI request is explicitly released using the Quant candidate.
-            # 10.21.17: do not send a stale/restored direction to Vertex during EMA warm-up.
+            # 10.27.11: USA direction is Quant-only; Vertex cannot confirm, override, or delay flips.
             if mode == "USA" and not ema520_warmup_active and new_signal in ("BULLISH", "BEARISH"):
-                (
-                    _vertex_entry_allowed,
-                    _vertex_entry_status,
-                    _vertex_entry_reason,
-                    usa_vertex_entry_release_signal,
-                    _vertex_approved_direction,
-                    _vertex_approved_confidence,
-                ) = _ensure_usa_quant_vertex_entry_confirmation(quant_result, new_signal)
-                quant_result["USA_VERTEX_ENTRY_CONFIRM_STATUS"] = _vertex_entry_status
-                quant_result["USA_VERTEX_ENTRY_CONFIRM_REASON"] = _vertex_entry_reason
-                if (
-                    _vertex_entry_allowed
-                    and _vertex_approved_direction in ("BULLISH", "BEARISH")
-                    and _vertex_approved_direction != new_signal
-                ):
-                    _quant_direction_before_vertex = new_signal
-                    new_signal = _vertex_approved_direction
-                    quant_result["TREND_DIRECTION"] = new_signal
-                    quant_result["USA_QUANT_DIRECTION_BEFORE_VERTEX"] = _quant_direction_before_vertex
-                    quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = True
-                    quant_result["USA_VERTEX_APPROVAL_CONFIDENCE"] = _vertex_approved_confidence
-                    quant_result["SIGNAL_ENGINE"] = "USA_VERTEX_PRIORITY_75"
-                    reason = (
-                        f"{reason} | ✅ [USA VERTEX PRIORITY] "
-                        f"Quant={_quant_direction_before_vertex} → Vertex={new_signal} "
-                        f"({_vertex_approved_confidence:.1%} >=75%)"
-                    )
-                    quant_result["REASON"] = reason
-                    log_to_file(
-                        f"✅ [USA VERTEX PRIORITY] Quant={_quant_direction_before_vertex} "
-                        f"→ Vertex={new_signal} confidence={_vertex_approved_confidence:.1%}"
-                    )
-                elif _vertex_entry_allowed:
-                    quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = False
-                    quant_result["USA_VERTEX_APPROVAL_CONFIDENCE"] = _vertex_approved_confidence
-                if not _vertex_entry_allowed and usa_is_direction_reversal:
-                    _usa_hold_key = str(
-                        quant_result.get("EMA520_SIGNAL_BAR_KEY")
-                        or quant_result.get("EMA520_BAR_KEY")
-                        or f"{prev_signal}:{new_signal}"
-                    )
-                    _usa_hold_log_key = f"{_usa_hold_key}:{prev_signal}:{new_signal}:{_vertex_entry_status}"
-                    if LIVE_CONFIG.get("_USA_VERTEX_TRANSITION_HOLD_LAST_LOG_KEY") != _usa_hold_log_key:
-                        log_to_file(
-                            f"⏳ [USA VERTEX TRANSITION HOLD] {prev_signal} 유지 "
-                            f"| Quant 후보={new_signal} | status={_vertex_entry_status} "
-                            f"| AI 승인 대기"
-                        )
-                        LIVE_CONFIG["_USA_VERTEX_TRANSITION_HOLD_LAST_LOG_KEY"] = _usa_hold_log_key
-                    quant_result["USA_VERTEX_CANDIDATE_DIRECTION"] = new_signal
-                    quant_result["USA_VERTEX_TRANSITION_PENDING"] = True
-                    new_signal = prev_signal
-                    quant_result["TREND_DIRECTION"] = prev_signal
-                    reason = (
-                        f"{reason} | USA Vertex transition pending; keep {prev_signal} "
-                        f"until AI approval or Quant fallback"
-                    )
-                    quant_result["REASON"] = reason
-                if not _vertex_entry_allowed:
-                    entry_filter_allowed = False
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
-                        f"Vertex final confirmation {_vertex_entry_status}: "
-                        f"{_vertex_entry_reason or '방향 일치/신뢰도 확인 대기'}"
-                    )
-                    reason = (
-                        f"{reason} | USA_VERTEX_FINAL_{_vertex_entry_status}: "
-                        f"{_vertex_entry_reason or '신규 진입 대기'}"
-                    )
-                    quant_result["REASON"] = reason
+                quant_result["USA_VERTEX_ENTRY_CONFIRM_STATUS"] = "DISABLED_QUANT_ONLY"
+                quant_result["USA_VERTEX_ENTRY_CONFIRM_REASON"] = (
+                    "Vertex approval gate removed; Quant direction is authoritative"
+                )
+                quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = False
+                quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
 
             # 10.23.03: Samsung expected-open gap is a KOR-only /auto-on opening entry override.
             kor_gap_open_entry_active = False
@@ -27636,7 +27564,6 @@ def data_thread():
                     or startup_replay_signal
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
-                    or (usa_vertex_entry_release_signal and not timing_same_direction)
                     or (not timing_same_direction and real_flip)
                 )
             )
@@ -27716,16 +27643,8 @@ def data_thread():
                 execute_time_allowed = (
                     not open_quiet
                     and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
-                    and not (
-                        mode == "USA"
-                        and not usa_vertex_entry_release_signal
-                        and (
-                            usa_vertex_query_started_this_cycle
-                            or bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False))
-                        )
-                    )
                     and is_regular_auto_trade_session(mode, execution_side)
-                    and (mode != "USA" or usa_actionable_flip or usa_vertex_entry_release_signal)
+                    and (mode != "USA" or usa_actionable_flip)
                     and "⏳" not in str(reason)
                 )
 
