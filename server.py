@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.04
+# Version: 10.27.05
+# 10.27.05: Remove KOR 09:00-09:10 opening guard; use Samsung 08:59 expected-auction gap sign to choose BULLISH/BEARISH at 09:00 and allow regular trading from 09:00.
 # 10.27.04: Evaluate USA observation-mode paper trades on each decision cycle, avoiding missed first entries after restarts and adding NQ/macro entry gates.
 # 10.27.03: Add a persistent USA observation-mode virtual trading ledger and show its close-of-regular-session P&L even when AUTO is OFF.
 # 10.27.02: Correct Telegram line breaks in the USA regular-close statistics message.
@@ -212,9 +213,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.04"
-KOR_ENGINE_VERSION = "10.27.04"
-USA_ENGINE_VERSION = "10.27.04"
+VERSION = "10.27.05"
+KOR_ENGINE_VERSION = "10.27.05"
+USA_ENGINE_VERSION = "10.27.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1204,15 +1205,8 @@ def is_usa_open_warmup_active(now_ny=None) -> bool:
 
 
 def is_kor_open_warmup_active(now_kst=None) -> bool:
-    """KOR 정규장 KST 09:00~09:09:59는 내부 계산만 수행하고 신호/주문을 유예한다."""
-    try:
-        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
-        if now_kst.weekday() >= 5 or now_kst.strftime("%Y-%m-%d") in KOR_HOLIDAYS:
-            return False
-        hm = now_kst.strftime("%H%M")
-        return "0900" <= hm < "0910"
-    except Exception:
-        return False
+    """10.27.05: KOR opening guard removed; normal signal/order processing starts at 09:00."""
+    return False
 
 
 def is_market_opening_warmup_active(mode=None) -> bool:
@@ -2167,8 +2161,8 @@ def _is_neutral_ai_telegram_message(msg):
 
 def send_telegram_message(msg, manual_ai=False):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
-    # 10.20.08: 개장 워밍업 중에도 시장 개장 사실을 알리는 [SESSION] 알림은 전송한다.
-    # 매매 신호는 09:10 이후 재평가 경로에서만 발송하고, 그 밖의 비매매 알림은 기존 무음을 유지한다.
+    # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
+    # Other non-trading/background message policy remains unchanged.
     _opening_warmup_mode = str(
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
     ).upper().strip()
@@ -2379,7 +2373,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     """
     /auto ON의 자동주문 세션 게이트.
     KOR:
-      - 기존 국내 정규장 자동매매 09:10~15:20 KST 유지
+      - 국내 정규장 자동매매 09:00~15:20 KST
     USA:
       - DAY: 신규 BUY는 KST 16:00 전, SELL은 KST 17:00 전
       - PREMARKET: SELL은 세션 중 허용, 신규 BUY는 KST 17:10 이후
@@ -2411,7 +2405,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
             and "0900" <= hm < "0901"
         ):
             return True
-        return "0910" <= hm < "1520"
+        return "0900" <= hm < "1520"
 
     if mode != "USA":
         return False
@@ -5759,10 +5753,10 @@ def fetch_current_price(ticker, mode="KOR"):
 
 
 def _capture_kor_preopen_gap_snapshot(now_kst=None):
-    """Sample Samsung Electronics expected-auction price vs prior close during KST 08:59, only with /auto ON."""
+    """Sample Samsung expected-auction price vs prior close during KST 08:59, even when AUTO is OFF."""
     try:
         now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
-        if is_observation_mode() or now_kst.weekday() >= 5:
+        if now_kst.weekday() >= 5:
             return None
         session_date = now_kst.strftime("%Y-%m-%d")
         if session_date in KOR_HOLIDAYS or now_kst.strftime("%H%M") != "0859":
@@ -5813,17 +5807,17 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
         log_event_keepalive(
             "KOR_PREOPEN_GAP_QUOTE_ERROR",
             f"⚠️ [KOR PREOPEN GAP] 삼성전자 예상체결가 확인 실패: {type(e).__name__}: {e} "
-            "| 09:00 시초 갭 진입은 생략하고 기존 09:10 로직 유지",
+            "| 09:00 삼성전자 기준 방향 산출 실패 → 09:00 Quant 방향으로 판단",
             interval_sec=30,
         )
         return None
 
 
 def _claim_kor_preopen_gap_entry(now_kst=None):
-    """Claim one KOR opening entry if Samsung expected opening gap is >= +1% or <= -1%."""
+    """At 09:00, map any positive Samsung preopen gap to BULLISH and any negative gap to BEARISH."""
     try:
         now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
-        if is_observation_mode() or now_kst.strftime("%H%M") != "0900":
+        if not ("0900" <= now_kst.strftime("%H%M") < "0901"):
             return None
         session_date = now_kst.strftime("%Y-%m-%d")
         if LIVE_CONFIG.get("_KOR_PREOPEN_GAP_DECISION_DATE") == session_date:
@@ -5837,15 +5831,15 @@ def _claim_kor_preopen_gap_entry(now_kst=None):
         if captured_epoch <= 0 or time.time() - captured_epoch > 90.0:
             return None
         gap_pct = float(snapshot.get("gap_pct"))
-        if gap_pct >= 1.0:
+        if gap_pct > 0:
             direction, target = "BULLISH", KOR_LEV
-        elif gap_pct <= -1.0:
+        elif gap_pct < 0:
             direction, target = "BEARISH", KOR_INV
         else:
             LIVE_CONFIG["_KOR_PREOPEN_GAP_DECISION_DATE"] = session_date
             log_to_file(
-                f"ℹ️ [KOR PREOPEN GAP] Samsung gap={gap_pct:+.3f}% within (-1%, +1%) "
-                "| 09:00 신규매수 생략, 기존 09:10 전략 사용"
+                f"ℹ️ [KOR PREOPEN GAP] Samsung expected gap is flat ({gap_pct:+.3f}%) "
+                "| no Samsung directional edge; use Quant direction from 09:00"
             )
             return None
         LIVE_CONFIG["_KOR_PREOPEN_GAP_DECISION_DATE"] = session_date
@@ -5865,7 +5859,7 @@ def _claim_kor_preopen_gap_entry(now_kst=None):
         )
         return result
     except Exception as e:
-        log_to_file(f"⚠️ [KOR OPEN GAP DECISION] {type(e).__name__}: {e} | fallback to 09:10")
+        log_to_file(f"⚠️ [KOR OPEN GAP DECISION] {type(e).__name__}: {e} | Samsung bias unavailable; use 09:00 Quant direction")
         return None
 
 
@@ -18084,7 +18078,7 @@ def _schedule_kor_vertex_observation(
         now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
         session_date = str(session_date or now_kst.strftime("%Y-%m-%d")).strip()
         hm = now_kst.strftime("%H%M")
-        if not ("0910" <= hm < "1520") or session_date != now_kst.strftime("%Y-%m-%d"):
+        if not ("0900" <= hm < "1520") or session_date != now_kst.strftime("%Y-%m-%d"):
             return False
         quant_direction = str(quant_direction or "NEUTRAL").upper().strip()
         if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
@@ -18288,7 +18282,7 @@ def check_pre_market_time():
         LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
 
     # --------------------------------------------------------------
-    # KOR: 09:00 개장 후 10분 가드타임이 끝난 09:10 이후 Vertex 관찰 분석을 1회 실행한다.
+    # KOR: 개장 가드 없이 09:00부터 Vertex 관찰 분석을 허용한다.
     # 이 분석은 매매 방향/주문에 연결하지 않고 로그와 JSONL 비교 기록만 남긴다.
     # --------------------------------------------------------------
     if kor_trade_day and "0800" <= kst_time < "0900":
@@ -18296,12 +18290,11 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    # KOR Vertex observation baseline: after the 10-minute opening guard (09:10 KST).
-    # Use a new observation-only marker so an earlier 09:05 marker cannot suppress this path.
+    # KOR Vertex observation baseline: from 09:00 KST. This path is audit-only and does not set trade direction.
     kor_open_session_date = now_kst.strftime("%Y-%m-%d")
     if (
         kor_trade_day
-        and "0910" <= kst_time < "1520"
+        and "0900" <= kst_time < "1520"
         and _claim_kor_vertex_observation_once(kor_open_session_date)
     ):
         _kor_quant_at_open = str(
@@ -18371,7 +18364,7 @@ def check_pre_market_time():
             name="USAInitialVertexQuery",
         ).start()
 
-    # Neutral/missing KOR Vertex results retry 10 minutes after first use at 09:10 KST.
+    # Neutral/missing KOR Vertex results retry 10 minutes after first use, starting at 09:00 KST.
     _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst)
 
 
@@ -24123,8 +24116,8 @@ def handle_telegram_command(text, chat_id):
                 "USA DAY: 매수 KST 16:00 전 / 매도 17:00 전\n"
                 "USA PREMARKET: 매도 가능, 신규 매수 KST 17:10 이후\n"
                 "USA REGULAR / AFTER: 자동매매 허용 (각 세션 종료 10분은 마감 가드)\n"
-                "KOR: /auto on 상태에서 08:59 삼성전자 예상체결가 갭 +1% 이상이면 09:00 KODEX 200, -1% 이하이면 09:00 KODEX 인버스\n"
-            "     갭이 -1% 초과~+1% 미만이거나 시세 확인 실패 시 기존 09:10~15:20 전략 사용\n"
+                "KOR: 08:59 삼성전자 예상체결가를 전일 종가와 비교해 09:00 방향 결정 (갭 상승=BULLISH/KODEX 200, 갭 하락=BEARISH/KODEX 인버스)\n"
+            "     삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
@@ -25652,7 +25645,7 @@ def data_thread():
                 # 개장 직후 10분은 매매/신호 알림을 억제하지만, 09:05 예정된 Vertex 판단은 허용한다.
                 log_event_keepalive(
                     "KOR_OPEN_WARMUP_PREMARKET_SKIP",
-                    "⏭️ [KOR OPEN WARMUP] 내부 계산 전용 — 장전 리포트 생략, KST 09:10 이후 Vertex 관찰 분석 실행",
+                    "⏭️ [KOR OPEN WARMUP] 장전 리포트 생략 — KST 09:00부터 방향 판단 및 Vertex 관찰 분석",
                     interval_sec=60,
                 )
             try:
@@ -25707,7 +25700,7 @@ def data_thread():
                         f"{type(_macro_watch_error).__name__}: {_macro_watch_error}"
                     )
 
-            # 10.23.03: KOR /auto ON이면 08:59 삼성전자 예상체결가를 저장해 09:00 갭 진입 판단에 사용.
+            # 10.27.05: KOR 08:59 삼성전자 예상체결가를 AUTO 상태와 무관하게 저장해 09:00 방향 판단에 사용.
             if mode == "KOR":
                 _capture_kor_preopen_gap_snapshot()
             # 9.25.5: 시장 분석은 USA DAY/PREMARKET/REGULAR/AFTER에서 계속한다.
@@ -25746,7 +25739,7 @@ def data_thread():
                 time.sleep(10)
                 continue
             # 10.13.06: KOR 개장 워밍업 키는 데이터 수집 실패와 무관하게 미리 기록한다.
-            # 그래야 09:00~09:10 사이 분봉이 일시적으로 부족해도 이후 첫 방향을 1회 알릴 수 있다.
+            # 09:00부터 신호 판단을 수행하므로 개장 데이터 수집 상태만 날짜별로 기록한다.
             if mode == "KOR":
                 _kor_open_warmup_pre_now = datetime.now(ZoneInfo("Asia/Seoul"))
                 _kor_open_warmup_pre_date = _kor_open_warmup_pre_now.strftime("%Y-%m-%d")
@@ -25851,7 +25844,7 @@ def data_thread():
                     LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or ""
                 ).upper().strip()
 
-            # 10.13.06: KOR 09:00~09:09 내부 계산 전용 상태 및 날짜 키.
+            # 10.27.05: KOR opening guard disabled; leave session-date bookkeeping for restart safety.
             kor_open_warmup_active = (
                 mode == "KOR" and is_kor_open_warmup_active()
             )
@@ -27343,8 +27336,7 @@ def data_thread():
             if (
                 mode != "USA"
                 and not open_quiet
-                # Do not consume the session's internal BUY SIGNAL record during KOR warmup.
-                # After 09:10 the freshly recalculated signal can be recorded again.
+                # KOR opening guard is disabled; the actionable direction may be recorded from 09:00.
                 and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                 and new_signal in ("BULLISH", "BEARISH")
                 and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
@@ -27612,8 +27604,7 @@ def data_thread():
             if usa_open_release_signal:
                 # Ignore previous-session's last Telegram direction on today's first actionable signal.
                 timing_same_direction = False
-            # 10.20.06: KOR 개장 후 첫 확정 방향은 이전 거래일/워밍업 중 기록된 방향과 같아도 1회 알린다.
-            # 09:00~09:09:59 내부 계산 전용은 유지하고, 09:10 이후 첫 방향을 Telegram으로 보낸다.
+            # 10.27.05: KOR first confirmed direction can be notified from 09:00, even if it matches the persisted direction.
             # 주문 시간 게이트와 Entry Filter는 그대로 유지하며 이 경로는 알림 누락만 방지한다.
             kor_open_release_signal = False
             kor_open_release_date = ""
@@ -27625,7 +27616,7 @@ def data_thread():
                         LIVE_CONFIG.get("_KOR_OPEN_WARMUP_RELEASED_KEY") or ""
                     ).strip()
                     if (
-                        _kor_release_now.strftime("%H%M") >= "0910"
+                        _kor_release_now.strftime("%H%M") >= "0900"
                         and _kor_released_date != kor_open_release_date
                         and not is_kor_open_warmup_active(_kor_release_now)
                     ):
@@ -27659,7 +27650,7 @@ def data_thread():
                 try:
                     _kor_actionable_now = datetime.now(ZoneInfo("Asia/Seoul"))
                     if (
-                        _kor_actionable_now.strftime("%H%M") >= "0910"
+                        _kor_actionable_now.strftime("%H%M") >= "0900"
                         and not is_kor_open_warmup_active(_kor_actionable_now)
                         and kor_actionable_alert_map.get(kor_actionable_alert_key) != new_signal
                     ):
@@ -27669,7 +27660,7 @@ def data_thread():
                         f"⚠️ [KOR ACTIONABLE SIGNAL] {type(_kor_actionable_error).__name__}: {_kor_actionable_error}"
                     )
 
-            # If Telegram is temporarily unavailable, retain the post-guard trigger and retry at most every 30 seconds.
+            # If Telegram is temporarily unavailable, retain the opening trigger and retry at most every 30 seconds.
             _kor_open_attempt_blocked = False
             if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
                 try:
@@ -27685,8 +27676,7 @@ def data_thread():
                     kor_open_release_signal = False
                     kor_entry_ready_release_signal = False
 
-            # 10.20.08: 데이터 수집 중 09:10을 넘긴 경우, 루프 시작 때 저장한 warmup
-            # 값이 남아 첫 사후 가드 신호를 한 사이클 더 차단하지 않도록 현재 시각으로 재확인한다.
+            # 10.27.05: Recheck opening-guard state at the current time; KOR guard is disabled.
             try:
                 _market_open_warmup_quiet = bool(
                     is_market_opening_warmup_active(mode)
