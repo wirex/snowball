@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.15
+# Version: 10.27.16
+# 10.27.16: Add /bullish and /bearish baseline commands and synchronize persistent EMA/final signal state.
 # 10.27.15: Finalize KOR stale-direction reconciliation and make its completed-bar audit key safe.
 # 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
@@ -222,9 +223,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.15"
-KOR_ENGINE_VERSION = "10.27.15"
-USA_ENGINE_VERSION = "10.27.15"
+VERSION = "10.27.16"
+KOR_ENGINE_VERSION = "10.27.16"
+USA_ENGINE_VERSION = "10.27.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24013,6 +24014,147 @@ def handle_telegram_command(text, chat_id):
             "  → 엔진은 계속 실행되므로 다음 장에 필요하면 /auto on\n"
         )
         send_telegram_message(msg)
+
+    elif cmd in ("/bullish", "/bull", "/buillish", "/bearish", "/bear"):
+        # Direction commands define the signal baseline only; they never place orders.
+        manual_direction = (
+            "BULLISH" if cmd in ("/bullish", "/bull", "/buillish") else "BEARISH"
+        )
+        manual_session_date = str(_session_date(mode) or "").strip()
+        manual_now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        manual_now_iso = manual_now_kst.isoformat()
+
+        # Read the latest calculated completed-bar snapshot so the command baseline
+        # starts from the current bar rather than replaying an already-processed bar.
+        snapshots = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE") or {}
+        manual_snapshot = snapshots.get(mode) if isinstance(snapshots, dict) else {}
+        if not isinstance(manual_snapshot, dict):
+            manual_snapshot = {}
+        snapshot_session_date = str(
+            manual_snapshot.get("EMA520_SESSION_DATE") or ""
+        ).strip()
+        snapshot_bar_key = str(
+            manual_snapshot.get("EMA520_BAR_KEY") or ""
+        ).strip()
+        snapshot_close = None
+        try:
+            _snapshot_close_value = float(manual_snapshot.get("EMA520_CLOSE"))
+            if pd.notna(_snapshot_close_value) and _snapshot_close_value > 0 and _snapshot_close_value < float("inf"):
+                snapshot_close = _snapshot_close_value
+        except (TypeError, ValueError):
+            snapshot_close = None
+        snapshot_is_current_session = bool(
+            snapshot_session_date in ("", manual_session_date)
+        )
+        if not snapshot_is_current_session:
+            snapshot_bar_key = ""
+            snapshot_close = None
+
+        ema_states = LIVE_CONFIG.setdefault("_EMA520_CROSS_STATE", {})
+        if not isinstance(ema_states, dict):
+            ema_states = {}
+            LIVE_CONFIG["_EMA520_CROSS_STATE"] = ema_states
+        ema_state = ema_states.get(mode)
+        if not isinstance(ema_state, dict):
+            ema_state = {}
+        if str(ema_state.get("session_date") or "").strip() != manual_session_date:
+            ema_state = {}
+
+        manual_baseline_bar_key = snapshot_bar_key or str(
+            ema_state.get("last_bar_key") or ""
+        ).strip()
+        ema_state.update({
+            "session_date": manual_session_date,
+            "direction": manual_direction,
+            "pending_direction": "",
+            "pending_count": 0,
+            "pending_bar_key": "",
+            "last_trigger": f"TELEGRAM_MANUAL_BASELINE_{manual_direction}",
+            "last_bar_key": manual_baseline_bar_key,
+            "last_signal_bar_key": manual_baseline_bar_key,
+            "ema510_candidate_direction": "NEUTRAL",
+            "ema510_candidate_age_bars": 0,
+            "ema510_candidate_bar_key": "",
+            "manual_baseline_direction": manual_direction,
+            "manual_baseline_at": manual_now_iso,
+            "manual_baseline_bar_key": manual_baseline_bar_key,
+        })
+        ema_state.pop("pending_required_count", None)
+        ema_states[mode] = ema_state
+
+        # Synchronize the authoritative direction and legacy-compatible state fields.
+        LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = manual_direction
+        LIVE_CONFIG["TREND_DIRECTION"] = manual_direction
+        LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = manual_direction
+        LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = manual_direction
+        LIVE_CONFIG["PENDING_SIGNAL"] = ""
+        LIVE_CONFIG["PENDING_COUNT"] = 0
+        LIVE_CONFIG["PENDING_BAR_KEY"] = ""
+        LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = manual_direction
+
+        # The first new reversal must be compared with the manual baseline, not stale
+        # Telegram-deduplication state from the direction that existed before the command.
+        timing_alerts = LIVE_CONFIG.setdefault("_LAST_TIMING_ALERT_DIRECTION", {})
+        if not isinstance(timing_alerts, dict):
+            timing_alerts = {}
+            LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = timing_alerts
+        timing_alerts[mode] = manual_direction
+
+        if mode == "KOR":
+            action_alerts = LIVE_CONFIG.setdefault("_LAST_KOR_ACTIONABLE_SIGNAL", {})
+            if not isinstance(action_alerts, dict):
+                action_alerts = {}
+                LIVE_CONFIG["_LAST_KOR_ACTIONABLE_SIGNAL"] = action_alerts
+            action_key = (
+                f"KOR:{manual_now_kst.strftime('%Y-%m-%d')}:REGULAR"
+            )
+            action_alerts[action_key] = manual_direction
+            LIVE_CONFIG.pop("_KOR_FINAL_DIRECTION_RECONCILIATION_LAST_KEY", None)
+
+        # Rebase the KOR fixed-close change guard to the manual baseline's current
+        # completed close, when available. Missing data is explicit and will be
+        # initialized safely by the normal engine before allowing a reversal.
+        anchors = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE")
+        if not isinstance(anchors, dict):
+            anchors = {}
+        anchors = dict(anchors)
+        anchors[mode] = {
+            "price": snapshot_close,
+            "bar_key": manual_baseline_bar_key,
+            "direction": manual_direction,
+            "session_date": manual_session_date,
+        }
+        LIVE_CONFIG["_CLOSE_CHANGE_ANCHOR_STATE"] = anchors
+
+        # Persist the baseline under the actual resolved market key. The resolver
+        # may use AUTO for the raw setting, so temporarily select the effective mode.
+        _manual_original_mode = LIVE_CONFIG.get("CURRENT_MODE")
+        try:
+            LIVE_CONFIG["CURRENT_MODE"] = mode
+            save_engine_state()
+        except Exception as _manual_save_error:
+            log_to_file(
+                f"⚠️ [MANUAL DIRECTION BASELINE] 저장 실패 | {mode} {manual_direction} "
+                f"| {type(_manual_save_error).__name__}: {_manual_save_error}"
+            )
+        finally:
+            if _manual_original_mode not in ("KOR", "USA"):
+                LIVE_CONFIG["CURRENT_MODE"] = _manual_original_mode
+
+        log_to_file(
+            f"🧭 [MANUAL DIRECTION BASELINE] mode={mode} direction={manual_direction} "
+            f"| completed_bar={manual_baseline_bar_key or 'NA'} "
+            f"| close={snapshot_close if snapshot_close is not None else 'NA'} "
+            "| signal baseline only; no order submitted"
+        )
+        send_telegram_message(
+            f"🧭 [수동 방향 기준 설정] {manual_direction}\n"
+            f"• 적용 시장: {mode}\n"
+            f"• 기준 방향과 EMA 내부 상태를 {manual_direction}으로 동기화했습니다.\n"
+            "• 다음 새 완료봉부터 해당 방향을 기준으로 Quant가 반대 전환을 계산합니다.\n"
+            "• 같은 방향 조건이면 그대로 유지하고, 반대 방향은 완료봉 확인 후 전환합니다.\n"
+            "• 이 명령은 기준 방향 설정만 수행하며 실제 매수·매도 주문은 내지 않습니다."
+        )
 
     elif cmd == "/fast":
         arg = parts[1].lower() if len(parts) >= 2 else ""
