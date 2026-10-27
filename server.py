@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.05
+# Version: 10.27.06
+# 10.27.06: Correct KOR preopen/09:00 status text so AUTO OFF is explicitly included and no obsolete 09:10 fallback is advertised.
 # 10.27.05: Remove KOR 09:00-09:10 opening guard; use Samsung 08:59 expected-auction gap sign to choose BULLISH/BEARISH at 09:00 and allow regular trading from 09:00.
 # 10.27.04: Evaluate USA observation-mode paper trades on each decision cycle, avoiding missed first entries after restarts and adding NQ/macro entry gates.
 # 10.27.03: Add a persistent USA observation-mode virtual trading ledger and show its close-of-regular-session P&L even when AUTO is OFF.
@@ -213,9 +214,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.05"
-KOR_ENGINE_VERSION = "10.27.05"
-USA_ENGINE_VERSION = "10.27.05"
+VERSION = "10.27.06"
+KOR_ENGINE_VERSION = "10.27.06"
+USA_ENGINE_VERSION = "10.27.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5800,7 +5801,7 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
         log_to_file(
             f"📊 [KOR PREOPEN GAP] Samsung=005930 expected={expected_price:,.0f} "
             f"prior_close={prior_close:,.0f} gap={gap_pct:+.3f}% "
-            f"| sample={snapshot['captured_at_kst']} KST | /auto=ON"
+            f"| sample={snapshot['captured_at_kst']} KST | AUTO={'ON' if not is_observation_mode() else 'OFF(관망)'}"
         )
         return snapshot
     except Exception as e:
@@ -24117,7 +24118,7 @@ def handle_telegram_command(text, chat_id):
                 "USA PREMARKET: 매도 가능, 신규 매수 KST 17:10 이후\n"
                 "USA REGULAR / AFTER: 자동매매 허용 (각 세션 종료 10분은 마감 가드)\n"
                 "KOR: 08:59 삼성전자 예상체결가를 전일 종가와 비교해 09:00 방향 결정 (갭 상승=BULLISH/KODEX 200, 갭 하락=BEARISH/KODEX 인버스)\n"
-            "     삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
+                "삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
             )
         elif arg in ("off", "false", "0", "관망"):
@@ -27179,7 +27180,7 @@ def data_thread():
                         f"🚦 [KOR OPEN GAP APPLY] {prev_signal}→{new_signal} "
                         f"| target={_kor_gap_open_entry_ctx.get('target')} "
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
-                        "| special 09:00 order gates enabled; later 09:10 logic unchanged"
+                        "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
             if (
