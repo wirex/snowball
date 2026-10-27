@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.26.04
+# Version: 10.27.01
+# 10.27.01: Send a USA regular-session close statistics message at NY 16:00 / KST 05:00, including explicit zero-trade status when AUTO is OFF.
 # 10.26.04: Fix literal \\n sequences in USA macro stall/recovery Telegram alerts so each bullet renders on its own line.
 # 10.26.03: Track KOR observation-mode virtual ETF positions; show one aggregated daily P&L/return only in the market-close observation message.
 # 10.26.02: KOR early BEARISH reversal after 2 completed bars meet EMA5/EMA20, close-gap (-0.20%) and 3-bar EMA20-slope (-0.03%) conditions; retain AI approval and long-term structure guard.
@@ -208,9 +209,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.26.04"
-KOR_ENGINE_VERSION = "10.26.04"
-USA_ENGINE_VERSION = "10.26.04"
+VERSION = "10.27.01"
+KOR_ENGINE_VERSION = "10.27.01"
+USA_ENGINE_VERSION = "10.27.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18071,6 +18072,33 @@ def check_market_time():
 
         if usa_session == "AFTER":
             LIVE_CONFIG["USA_SESSION"] = usa_session
+
+            # 10.27.01: Emit a regular-session result snapshot once at the actual NY 16:00 close.
+            # AUTO OFF can have many direction signals but zero fills, so say that explicitly instead
+            # of silently omitting the statistics message.
+            regular_close_date = now_ny.strftime("%Y-%m-%d")
+            if str(LIVE_CONFIG.get("_USA_REGULAR_CLOSE_STATS_DATE") or "") != regular_close_date:
+                stats_msg = (
+                    f"📊 [USA 정규장 통계] 거래일 {regular_close_date} "
+                    f"| 정규장 종료 NY 16:00 / KST {_usa_ny_kst_time_label(now_ny).split(' / ')[1]}\\n"
+                )
+                realized_summary = format_daily_realized_return_summary("USA")
+                if realized_summary:
+                    stats_msg += "\\n" + realized_summary
+                else:
+                    stats_msg += (
+                        "• 실제 청산 체결: 0건 (현재까지 집계 가능한 체결 내역 없음)\\n"
+                        "• 실현손익/실현수익률: 집계 대상 없음\\n"
+                        + (
+                            "• 상태: 자동매매 OFF(관망) — 신호만 관찰했고 실제 주문은 실행하지 않았습니다."
+                            if is_observation_mode()
+                            else "• 상태: 정규장 내 집계 가능한 청산 체결이 없습니다."
+                        )
+                    )
+                log_to_all(COL_SUMM, stats_msg)
+                send_telegram_message(stats_msg)
+                LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
+
             if is_observation_mode():
                 # AUTO OFF: 주문은 막고 기존 정규장 종료 상태를 유지한다.
                 LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
