@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.08
+# Version: 10.27.09
+# 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
 # 10.27.07: Keep hard/soft stop monitoring active after daily trading shutdown; new entries remain blocked.
 # 10.27.06: Correct KOR preopen/09:00 status text so AUTO OFF is explicitly included and no obsolete 09:10 fallback is advertised.
@@ -216,8 +217,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.08"
-KOR_ENGINE_VERSION = "10.27.06"
+VERSION = "10.27.09"
+KOR_ENGINE_VERSION = "10.27.09"
 USA_ENGINE_VERSION = "10.27.06"
 
 # ============================================================
@@ -631,6 +632,14 @@ LIVE_CONFIG = {
     "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
     "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
     "KOR_EMA520_REVERSAL_FAST_GAP_PCT": 0.30,
+    # 10.27.09: Fast KOR reversal candidate after fresh EMA5/EMA10 crosses.
+    # This raises the candidate sooner but never bypasses the outer Vertex approval gate.
+    "KOR_EMA520_FAST_REVERSAL_ENABLED": True,
+    "KOR_EMA520_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS": 3,
+    "KOR_EMA520_FAST_BEARISH_MIN_CLOSE_GAP_PCT": 0.08,
+    "KOR_EMA520_FAST_BEARISH_MIN_SLOPE_PCT": 0.005,
+    "KOR_EMA520_FAST_BULLISH_MIN_CLOSE_GAP_PCT": 0.10,
+    "KOR_EMA520_FAST_BULLISH_MIN_SLOPE_PCT": 0.02,
     "EMA520_FAST_DISTANCE_PCT": 0.30,
     "EMA520_FAST_SLOPE_PCT": 0.08,
     # 10.22.21: 국장/미장 모두 60개 완료봉의 장기 추세와 가격 구조로 양방향 휩소를 억제한다.
@@ -10452,6 +10461,72 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 kor_bearish_early_confirm_count >= kor_bearish_early_confirm_bars
             )
 
+        # 10.27.09: Fast local reversal candidates after a fresh EMA5/EMA10 cross.
+        # Use completed-bar values only. This bypasses lagging trend locks for candidate
+        # review only; Vertex still controls the final active direction and any order.
+        kor_fast_reversal_enabled = bool(
+            mode == "KOR" and LIVE_CONFIG.get("KOR_EMA520_FAST_REVERSAL_ENABLED", True)
+        )
+        kor_fast_candidate_direction = _dir(state.get("ema510_candidate_direction"))
+        kor_fast_candidate_age = max(0, int(state.get("ema510_candidate_age_bars", 0) or 0))
+        kor_fast_candidate_max_age = max(
+            1, int(LIVE_CONFIG.get("KOR_EMA520_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS", 3) or 3)
+        )
+        kor_fast_candidate_recent = bool(
+            kor_fast_candidate_direction in ("BULLISH", "BEARISH")
+            and kor_fast_candidate_age <= kor_fast_candidate_max_age
+        )
+        try:
+            kor_fast_previous_close = float(closes.iloc[-2]) if len(closes) >= 2 else float(close_now)
+        except Exception:
+            kor_fast_previous_close = float(close_now)
+
+        kor_fast_bearish_min_gap_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BEARISH_MIN_CLOSE_GAP_PCT", 0.08) or 0.08)
+        )
+        kor_fast_bearish_min_slope_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BEARISH_MIN_SLOPE_PCT", 0.005) or 0.005)
+        )
+        kor_fast_bullish_min_gap_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BULLISH_MIN_CLOSE_GAP_PCT", 0.10) or 0.10)
+        )
+        kor_fast_bullish_min_slope_pct = max(
+            0.0, float(LIVE_CONFIG.get("KOR_EMA520_FAST_BULLISH_MIN_SLOPE_PCT", 0.02) or 0.02)
+        )
+        kor_bearish_fast_active = bool(
+            kor_fast_reversal_enabled
+            and previous_direction == "BULLISH"
+            and kor_fast_candidate_recent
+            and kor_fast_candidate_direction == "BEARISH"
+            and e5 < e10
+            and e5 < e20
+            and close_now < e20
+            and close_gap_pct <= -kor_fast_bearish_min_gap_pct
+            and slope_pct <= -kor_fast_bearish_min_slope_pct
+            and close_now < kor_fast_previous_close
+        )
+        kor_bullish_fast_active = bool(
+            kor_fast_reversal_enabled
+            and previous_direction == "BEARISH"
+            and kor_fast_candidate_recent
+            and kor_fast_candidate_direction == "BULLISH"
+            and e5 > e10
+            and e5 > e20
+            and close_now > e20
+            and close_gap_pct >= kor_fast_bullish_min_gap_pct
+            and slope_pct >= kor_fast_bullish_min_slope_pct
+            and close_now > kor_fast_previous_close
+        )
+        if kor_bearish_fast_active:
+            # A fresh EMA5/EMA10 dead-cross plus downside EMA20 momentum can release
+            # the lagging KOR 60-bar uptrend lock for candidate review.
+            bearish_structure_blocked = False
+        if kor_bullish_fast_active:
+            # A fresh EMA5/EMA10 golden-cross plus upside EMA20 momentum can release
+            # the lagging KOR 60-bar downtrend lock for candidate review.
+            bullish_structure_blocked = False
+            kor_bullish_recovery_override = True
+
         golden = e5_prev <= e20_prev and e5 > e20
         dead = e5_prev >= e20_prev and e5 < e20
         cross = "BULLISH" if golden else "BEARISH" if dead else ""
@@ -10462,11 +10537,15 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         ema510_relation = "BULLISH" if e5 > e10 else "BEARISH" if e5 < e10 else ""
         aligned = ""
         if e5 > e20 and close_now > e20 and (
-            slope_pct >= min_slope or (mode == "USA" and usa_bullish_early_active)
+            slope_pct >= min_slope
+            or (mode == "USA" and usa_bullish_early_active)
+            or (mode == "KOR" and kor_bullish_fast_active)
         ):
             aligned = "BULLISH"
         elif e5 < e20 and close_now < e20 and (
-            slope_pct <= -min_slope or (mode == "USA" and usa_bearish_early_active)
+            slope_pct <= -min_slope
+            or (mode == "USA" and usa_bearish_early_active)
+            or (mode == "KOR" and kor_bearish_fast_active)
         ):
             aligned = "BEARISH"
         # KOR and USA: a clear multi-bar EMA20 trend takes precedence over an isolated EMA5/EMA20 cross.
@@ -10478,6 +10557,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     or (cross == "BEARISH" and mode == "USA" and usa_bearish_early_active)
                     or (cross == "BEARISH" and mode == "USA" and usa_bearish_fast_confirmed)
                     or (cross == "BEARISH" and mode == "KOR" and kor_bearish_early_active)
+                    or (cross == "BEARISH" and mode == "KOR" and kor_bearish_fast_active)
+                    or (cross == "BULLISH" and mode == "KOR" and kor_bullish_fast_active)
                 )
                 if not early_override:
                     ema20_trend_blocked_cross = cross
@@ -10488,6 +10569,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                     or (aligned == "BEARISH" and mode == "USA" and usa_bearish_early_active)
                     or (aligned == "BEARISH" and mode == "USA" and usa_bearish_fast_confirmed)
                     or (aligned == "BEARISH" and mode == "KOR" and kor_bearish_early_active)
+                    or (aligned == "BEARISH" and mode == "KOR" and kor_bearish_fast_active)
+                    or (aligned == "BULLISH" and mode == "KOR" and kor_bullish_fast_active)
                 )
                 if not early_override:
                     ema20_trend_blocked_alignment = aligned
@@ -10527,6 +10610,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             kor_opposite_reversal
             and abs(close_gap_pct) < kor_reversal_min_gap_pct
             and not kor_reversal_fast
+            and not kor_bearish_fast_active
+            and not kor_bullish_fast_active
         )
 
         new_bar=bar_key!=str(state.get("last_bar_key") or "")
@@ -10563,6 +10648,58 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         if new_bar:
             state["last_bar_key"]=bar_key
             if (
+                mode == "KOR"
+                and previous_direction == "BEARISH"
+                and kor_bullish_fast_active
+                and aligned == "BULLISH"
+                and not kor_reversal_blocked
+                and not bullish_structure_blocked
+            ):
+                # Fast bullish candidate after a fresh EMA5/EMA10 golden-cross.
+                # Vertex approval is still required for the outer FINAL direction.
+                state["direction"] = "BULLISH"
+                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                state.pop("pending_required_count", None)
+                state["last_signal_bar_key"] = bar_key
+                state["ema510_candidate_direction"] = "NEUTRAL"
+                state["ema510_candidate_age_bars"] = 0
+                state["ema510_candidate_bar_key"] = ""
+                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
+                trigger = "KOR_BULLISH_FAST_1BAR"
+                changed = True
+                log_to_file(
+                    f"⚡ [KOR BULLISH FAST] bar={bar_key} "
+                    f"| close_gap={close_gap_pct:+.3f}% "
+                    f"| EMA20_slope({slope_n})={slope_pct:+.3f}% "
+                    "| fresh EMA5/EMA10 golden-cross + price/EMA20 recovery; Vertex approval retained"
+                )
+            elif (
+                mode == "KOR"
+                and previous_direction == "BULLISH"
+                and kor_bearish_fast_active
+                and aligned == "BEARISH"
+                and not kor_reversal_blocked
+                and not bearish_structure_blocked
+            ):
+                # Fast bearish candidate after a fresh EMA5/EMA10 dead-cross.
+                # Vertex approval is still required for the outer FINAL direction.
+                state["direction"] = "BEARISH"
+                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
+                state.pop("pending_required_count", None)
+                state["last_signal_bar_key"] = bar_key
+                state["ema510_candidate_direction"] = "NEUTRAL"
+                state["ema510_candidate_age_bars"] = 0
+                state["ema510_candidate_bar_key"] = ""
+                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
+                trigger = "KOR_BEARISH_FAST_1BAR"
+                changed = True
+                log_to_file(
+                    f"⚡ [KOR BEARISH FAST] bar={bar_key} "
+                    f"| close_gap={close_gap_pct:+.3f}% "
+                    f"| EMA20_slope({slope_n})={slope_pct:+.3f}% "
+                    "| fresh EMA5/EMA10 dead-cross + price/EMA20 downside; Vertex approval retained"
+                )
+            elif (
                 mode == "KOR"
                 and previous_direction == "BULLISH"
                 and kor_bearish_early_active
@@ -11113,6 +11250,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"kor_recovery_override={'Y' if kor_bullish_recovery_override else 'N'} "
                 f"kor_bearish_early={'Y' if kor_bearish_early_active else 'N'} "
                 f"kor_bearish_early_confirm={kor_bearish_early_confirm_count}/{kor_bearish_early_confirm_bars} "
+                f"kor_fast_bearish={'Y' if kor_bearish_fast_active else 'N'} "
+                f"kor_fast_bullish={'Y' if kor_bullish_fast_active else 'N'} "
                 f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
@@ -11167,6 +11306,9 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bearish_structure_filter_enabled),
             "KOR_BEARISH_EARLY_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BEARISH_EARLY_2BAR"),
+            "KOR_BEARISH_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BEARISH_FAST_1BAR"),
+            "KOR_BULLISH_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BULLISH_FAST_1BAR"),
+            "KOR_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger in ("KOR_BEARISH_FAST_1BAR", "KOR_BULLISH_FAST_1BAR")),
             "KOR_BEARISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bearish_structure_blocked and trigger in ("KOR_BEARISH_STRUCTURE_WAIT", "KOR_UPTREND_LOCK_BULLISH")),
             "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "KOR" else None,
@@ -26692,13 +26834,18 @@ def data_thread():
                             "| priority Vertex review allowed; final direction/orders still require Vertex approval"
                         )
                         LIVE_CONFIG["_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY"] = _priority_log_key
+                _kor_fast_candidate_priority = bool(
+                    quant_result.get("KOR_FAST_REVERSAL_CONFIRMED", False)
+                )
+                if _kor_fast_candidate_priority:
+                    _kor_stage1_candidate_source = f"{_kor_stage1_candidate_source}|FAST_REVERSAL_1BAR"
                 _schedule_kor_vertex_candidate_review(
                     previous_direction=prev_signal,
                     candidate_direction=_kor_stage1_candidate_direction,
                     trigger=_kor_stage1_candidate_source,
                     session_date=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"),
                     candidate_bar_key=str(_kor_recovery_bar_key or _green_track_bar_key or ""),
-                    priority=_kor_ema_recovery_priority,
+                    priority=bool(_kor_ema_recovery_priority or _kor_fast_candidate_priority),
                 )
 
             # 10.24.02: The former KOR MAJOR_SWING_3M hard gate is removed.
