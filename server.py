@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.02
+# Version: 10.27.03
+# 10.27.03: Add a persistent USA observation-mode virtual trading ledger and show its close-of-regular-session P&L even when AUTO is OFF.
 # 10.27.02: Correct Telegram line breaks in the USA regular-close statistics message.
 # 10.27.01: Send a USA regular-session close statistics message at NY 16:00 / KST 05:00, including explicit zero-trade status when AUTO is OFF.
 # 10.26.04: Fix literal \\n sequences in USA macro stall/recovery Telegram alerts so each bullet renders on its own line.
@@ -210,9 +211,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.02"
-KOR_ENGINE_VERSION = "10.27.02"
-USA_ENGINE_VERSION = "10.27.02"
+VERSION = "10.27.03"
+KOR_ENGINE_VERSION = "10.27.03"
+USA_ENGINE_VERSION = "10.27.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -358,6 +359,7 @@ LOG_DIR = os.path.join(SYS_DIR, "logs")
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
+USA_OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "usa_observation_trade_journal.json")
 TRADE_JOURNAL_MAX_TRADES = 200
 AI_TRADE_REVIEW_PATH = os.path.join(SYS_DIR, "ai_trade_review.json")
 AI_TRADE_REVIEW_MAX = 100
@@ -821,6 +823,8 @@ LIVE_CONFIG = {
     "EVENT_KEEPALIVE_LOG_INTERVAL_SEC": 300,
     "OBSERVATION_MODE": True,          # 서버 시작 기본값: 자동매매 OFF(관망)
     "OBSERVATION_VIRTUAL_INITIAL_CAPITAL_KRW": 1000000.0,  # 관망 모드 가상매매 기준자본(실계좌와 분리)
+    "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
+    "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
     # ==============================================================
     # AI / Gemini 표시 상태
     # 장중 매매 결정은 MAJOR_SWING_3M Quant가 담당하고,
@@ -3154,6 +3158,300 @@ def format_kor_observation_virtual_daily_summary(close_open_position=True):
 
 
 
+
+
+def _usa_observation_virtual_initial_capital():
+    """Configured starting capital for the USA observation-mode paper portfolio."""
+    try:
+        return max(
+            1.0,
+            float(LIVE_CONFIG.get("USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD", 10000.0) or 10000.0),
+        )
+    except (TypeError, ValueError):
+        return 10000.0
+
+
+def _usa_observation_virtual_slippage_pct():
+    """Per-side assumed slippage percentage applied to virtual buy/sell reference prices."""
+    raw = LIVE_CONFIG.get("USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT", 0.05)
+    try:
+        return max(0.0, float(0.05 if raw is None else raw))
+    except (TypeError, ValueError):
+        return 0.05
+
+
+def _usa_observation_virtual_new_day(trade_date=None):
+    trade_date = str(
+        trade_date or datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    )
+    capital = _usa_observation_virtual_initial_capital()
+    return {
+        "version": 1,
+        "trade_date": trade_date,
+        "initial_capital": capital,
+        "equity": capital,
+        "open_position": None,
+        "trades": [],
+        "updated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+        "pricing_method": "KIS_USA_ETF_REFERENCE_PRICE_WITH_ASSUMED_SLIPPAGE",
+        "slippage_pct_per_side": _usa_observation_virtual_slippage_pct(),
+    }
+
+
+def _usa_observation_virtual_load(create=False):
+    """Load the persistent USA paper portfolio for the current New York trading date."""
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    try:
+        if not os.path.exists(USA_OBSERVATION_TRADE_JOURNAL_PATH):
+            return _usa_observation_virtual_new_day(today) if create else None
+        with open(USA_OBSERVATION_TRADE_JOURNAL_PATH, "r", encoding="utf-8") as f:
+            state = json.load(f)
+        if not isinstance(state, dict) or str(state.get("trade_date") or "") != today:
+            return _usa_observation_virtual_new_day(today) if create else None
+        state.setdefault("initial_capital", _usa_observation_virtual_initial_capital())
+        state.setdefault("equity", state["initial_capital"])
+        state.setdefault("open_position", None)
+        state.setdefault("trades", [])
+        state.setdefault("slippage_pct_per_side", _usa_observation_virtual_slippage_pct())
+        if not isinstance(state.get("trades"), list):
+            state["trades"] = []
+        return state
+    except Exception as e:
+        log_to_file(f"⚠️ [USA OBS VIRTUAL] 장부 읽기 실패: {type(e).__name__}: {e}")
+        return _usa_observation_virtual_new_day(today) if create else None
+
+
+def _usa_observation_virtual_save(state):
+    try:
+        os.makedirs(os.path.dirname(USA_OBSERVATION_TRADE_JOURNAL_PATH), exist_ok=True)
+        state["updated_at"] = datetime.now(ZoneInfo("Asia/Seoul")).isoformat()
+        temp_path = USA_OBSERVATION_TRADE_JOURNAL_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=2)
+        os.replace(temp_path, USA_OBSERVATION_TRADE_JOURNAL_PATH)
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [USA OBS VIRTUAL] 장부 저장 실패: {type(e).__name__}: {e}")
+        return False
+
+
+def _usa_observation_virtual_close_position(
+    state, reference_exit_price, exit_time=None, reason="SIGNAL_SWITCH"
+):
+    """Close the virtual ETF position using reference price less assumed sell-side slippage."""
+    if not isinstance(state, dict):
+        return False
+    position = state.get("open_position")
+    if not isinstance(position, dict):
+        return True
+    try:
+        ref_price = float(reference_exit_price or 0.0)
+        qty = float(position.get("quantity", 0.0) or 0.0)
+        basis = float(position.get("entry_cost", 0.0) or 0.0)
+        slip_pct = max(0.0, float(state.get("slippage_pct_per_side", 0.05) or 0.0))
+    except (TypeError, ValueError):
+        return False
+    if ref_price <= 0 or qty <= 0 or basis <= 0:
+        return False
+    exit_price = ref_price * (1.0 - slip_pct / 100.0)
+    proceeds = qty * exit_price
+    pnl = proceeds - basis
+    trade = {
+        "trade_date": str(state.get("trade_date") or ""),
+        "ticker": str(position.get("ticker") or ""),
+        "direction": str(position.get("direction") or ""),
+        "entry_time": str(position.get("entry_time") or ""),
+        "reference_entry_price": float(position.get("reference_entry_price") or position.get("entry_price") or 0.0),
+        "entry_price": float(position.get("entry_price") or 0.0),
+        "quantity": qty,
+        "buy_cost": basis,
+        "exit_time": str(exit_time or datetime.now(ZoneInfo("Asia/Seoul")).isoformat()),
+        "reference_exit_price": ref_price,
+        "exit_price": exit_price,
+        "sale_proceeds": proceeds,
+        "realized_pnl": pnl,
+        "realized_return_pct": pnl / basis * 100.0,
+        "exit_reason": str(reason or "SIGNAL_SWITCH"),
+        "slippage_pct_per_side": slip_pct,
+    }
+    trades = state.setdefault("trades", [])
+    trades.append(trade)
+    if len(trades) > 1000:
+        del trades[:-1000]
+    state["equity"] = proceeds
+    state["open_position"] = None
+    log_to_file(
+        f"🧪 [USA OBS VIRTUAL CLOSE] {trade['ticker']} "
+        f"{trade['reference_entry_price']:.4f}→{ref_price:.4f} "
+        f"| simulated_sell={exit_price:.4f} buy={basis:.2f} sell={proceeds:.2f} "
+        f"pnl={pnl:+.2f} | reason={reason} slippage={slip_pct:.3f}%/side"
+    )
+    return True
+
+
+def record_usa_observation_virtual_signal(
+    direction, prices, entry_allowed=True, signal_time=None
+):
+    """
+    Simulate USA signal switching while AUTO is OFF.
+    On a reversal, close the previous ETF first; only then open the opposite ETF if
+    its entry filter passes. A new entry is not opened during the NY 15:50 close guard.
+    """
+    direction = str(direction or "").upper().strip()
+    if direction not in ("BULLISH", "BEARISH") or not isinstance(prices, dict):
+        return False
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    if get_usa_session(now_ny) != "REGULAR":
+        return False
+
+    ticker = str(USA_LEV if direction == "BULLISH" else USA_INV).upper().strip()
+    try:
+        target_reference_price = float(prices.get(ticker) or 0.0)
+    except (TypeError, ValueError):
+        target_reference_price = 0.0
+
+    state = _usa_observation_virtual_load(create=True)
+    position = state.get("open_position") if isinstance(state, dict) else None
+
+    # Repeated same-direction updates do not create duplicate virtual buys.
+    if isinstance(position, dict) and str(position.get("ticker") or "").upper() == ticker:
+        return True
+
+    # A reversed signal closes the old virtual ETF at its own reference quote first.
+    if isinstance(position, dict):
+        old_ticker = str(position.get("ticker") or "").upper().strip()
+        try:
+            old_reference_price = float(prices.get(old_ticker) or 0.0)
+        except (TypeError, ValueError):
+            old_reference_price = 0.0
+        if old_reference_price <= 0:
+            log_to_file(
+                f"⚠️ [USA OBS VIRTUAL] 반대신호 가상청산 보류 "
+                f"| old={old_ticker} price_unavailable | new={ticker}"
+            )
+            return False
+        if not _usa_observation_virtual_close_position(
+            state, old_reference_price, signal_time or now_ny.isoformat(), "SIGNAL_SWITCH"
+        ):
+            return False
+        _usa_observation_virtual_save(state)
+        position = None
+
+    if not bool(entry_allowed):
+        log_to_file(
+            f"⏸️ [USA OBS VIRTUAL] 신규 가상진입 보류 "
+            f"| direction={direction} | ENTRY_FILTER=WAIT"
+        )
+        _usa_observation_virtual_save(state)
+        return True
+
+    # Match the real strategy's NY 15:50~16:00 no-new-entry guard.
+    if now_ny.strftime("%H%M") >= "1550":
+        log_to_file(
+            f"⏸️ [USA OBS VIRTUAL] 마감 가드로 신규 가상진입 금지 "
+            f"| direction={direction} | NY={now_ny.strftime('%H:%M')}"
+        )
+        _usa_observation_virtual_save(state)
+        return True
+
+    if target_reference_price <= 0:
+        log_to_file(
+            f"⚠️ [USA OBS VIRTUAL] 가상진입 기준가 없음 "
+            f"| direction={direction} ticker={ticker}"
+        )
+        _usa_observation_virtual_save(state)
+        return False
+
+    equity = float(state.get("equity", state.get("initial_capital", 10000.0)) or 0.0)
+    if equity <= 0:
+        log_to_file(f"⚠️ [USA OBS VIRTUAL] 가상자본이 0 이하라 진입하지 않음 | equity={equity}")
+        return False
+
+    slip_pct = max(0.0, float(state.get("slippage_pct_per_side", 0.05) or 0.0))
+    entry_price = target_reference_price * (1.0 + slip_pct / 100.0)
+    qty = equity / entry_price
+    state["open_position"] = {
+        "ticker": ticker,
+        "direction": direction,
+        "entry_time": str(signal_time or datetime.now(ZoneInfo("Asia/Seoul")).isoformat()),
+        "reference_entry_price": target_reference_price,
+        "entry_price": entry_price,
+        "quantity": qty,
+        "entry_cost": equity,
+        "slippage_pct_per_side": slip_pct,
+    }
+    _usa_observation_virtual_save(state)
+    log_to_file(
+        f"🧪 [USA OBS VIRTUAL BUY] {ticker} direction={direction} "
+        f"reference={target_reference_price:.4f} simulated_buy={entry_price:.4f} "
+        f"qty={qty:.6f} amount={equity:.2f} | entry_filter=ALLOW "
+        f"slippage={slip_pct:.3f}%/side"
+    )
+    return True
+
+
+def format_usa_observation_virtual_daily_summary(close_open_position=True):
+    """Close any open USA paper position at the regular-session close and report the day's simulated P&L."""
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    state = _usa_observation_virtual_load(create=False)
+    if not isinstance(state, dict):
+        state = _usa_observation_virtual_new_day(today)
+
+    pending_close = False
+    position = state.get("open_position")
+    if close_open_position and isinstance(position, dict):
+        ticker = str(position.get("ticker") or "").upper().strip()
+        close_reference_price = 0.0
+        try:
+            close_reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+        except Exception as e:
+            log_to_file(f"⚠️ [USA OBS VIRTUAL] 장마감 기준가 조회 실패 {ticker}: {e}")
+        if close_reference_price > 0 and _usa_observation_virtual_close_position(
+            state,
+            close_reference_price,
+            datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+            "REGULAR_MARKET_CLOSE",
+        ):
+            _usa_observation_virtual_save(state)
+        else:
+            pending_close = True
+            log_to_file(
+                f"⚠️ [USA OBS VIRTUAL] 장마감 가상청산 기준가를 못 가져옴 "
+                f"| ticker={ticker} price={close_reference_price}"
+            )
+
+    trades = [t for t in (state.get("trades") or []) if isinstance(t, dict)]
+    buy_cost = sum(max(0.0, float(t.get("buy_cost", 0) or 0)) for t in trades)
+    sale_proceeds = sum(max(0.0, float(t.get("sale_proceeds", 0) or 0)) for t in trades)
+    pnl = sum(float(t.get("realized_pnl", 0) or 0) for t in trades)
+    trade_count = len(trades)
+    initial_capital = float(state.get("initial_capital", _usa_observation_virtual_initial_capital()) or 0.0)
+    pct = pnl / initial_capital * 100.0 if initial_capital > 0 else None
+    pct_text = f"{pct:+.2f}%" if pct is not None else "계산 불가"
+    final_equity_text = (
+        "평가 불가 (장마감 가상청산 기준가 조회 실패)"
+        if pending_close
+        else _trade_currency_amount("USA", initial_capital + pnl)
+    )
+    lines = [
+        f"📊 [당일 가상매매 집계] USA | 거래일 {today}",
+        f"• 가상 청산 거래 수: {trade_count}건",
+        f"• 시작 가상자본: {_trade_currency_amount('USA', initial_capital)}",
+        f"• 총 가상 매수원가: {_trade_currency_amount('USA', buy_cost)}",
+        f"• 총 가상 청산대금: {_trade_currency_amount('USA', sale_proceeds)}",
+        f"• 당일 누적 가상손익: {_trade_currency_amount('USA', pnl)}",
+        f"• 당일 누적 가상수익률: {pct_text}",
+        f"• 종료 가상자본(실현 기준): {final_equity_text}",
+    ]
+    if pending_close:
+        lines.append("⚠️ 열린 가상 포지션은 기준가 조회 실패로 최종 수익률에 반영되지 않았습니다.")
+    if trade_count == 0 and not isinstance(state.get("open_position"), dict):
+        lines.append("• 기록된 가상 진입/청산 없음 — 이번 거래일은 통계가 0건입니다.")
+    lines.append(
+        f"※ AUTO OFF 관망모드 가상매매 · 매수/매도 각각 슬리피지 {float(state.get('slippage_pct_per_side', 0.05) or 0.0):.3f}% 가정 "
+        "· 분할주수 허용 · 수수료/세금 미반영 · 실제 체결/계좌손익과 별도"
+    )
+    return "\n".join(lines)
 
 
 def get_trade_journal_context(market_type, limit=8):
@@ -18083,19 +18381,31 @@ def check_market_time():
                     f"📊 [USA 정규장 통계] 거래일 {regular_close_date} "
                     f"| 정규장 종료 NY 16:00 / KST {_usa_ny_kst_time_label(now_ny).split(' / ')[1]}\n"
                 )
-                realized_summary = format_daily_realized_return_summary("USA")
-                if realized_summary:
-                    stats_msg += "\n" + realized_summary
-                else:
-                    stats_msg += (
-                        "• 실제 청산 체결: 0건 (현재까지 집계 가능한 체결 내역 없음)\n"
-                        "• 실현손익/실현수익률: 집계 대상 없음\n"
-                        + (
-                            "• 상태: 자동매매 OFF(관망) — 신호만 관찰했고 실제 주문은 실행하지 않았습니다."
-                            if is_observation_mode()
-                            else "• 상태: 정규장 내 집계 가능한 청산 체결이 없습니다."
+                if is_observation_mode():
+                    try:
+                        virtual_summary = format_usa_observation_virtual_daily_summary(
+                            close_open_position=True
                         )
-                    )
+                        stats_msg += "\n" + virtual_summary
+                    except Exception as _usa_virtual_summary_error:
+                        log_to_file(
+                            f"⚠️ [USA OBS VIRTUAL] 정규장 통계 집계 실패: "
+                            f"{type(_usa_virtual_summary_error).__name__}: {_usa_virtual_summary_error}"
+                        )
+                        stats_msg += (
+                            "\n📊 [당일 가상매매 집계] USA\n"
+                            "⚠️ 통계 집계에 실패했습니다. 로그를 확인해 주세요."
+                        )
+                else:
+                    realized_summary = format_daily_realized_return_summary("USA")
+                    if realized_summary:
+                        stats_msg += "\n" + realized_summary
+                    else:
+                        stats_msg += (
+                            "• 실제 청산 체결: 0건 (현재까지 집계 가능한 체결 내역 없음)\n"
+                            "• 실현손익/실현수익률: 집계 대상 없음\n"
+                            "• 상태: 정규장 내 집계 가능한 청산 체결이 없습니다."
+                        )
                 log_to_all(COL_SUMM, stats_msg)
                 send_telegram_message(stats_msg)
                 LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
@@ -27580,6 +27890,24 @@ def data_thread():
                             log_to_file(
                                 f"⚠️ [KOR OBS VIRTUAL] 신호 기록 실패: "
                                 f"{type(_kor_virtual_signal_error).__name__}: {_kor_virtual_signal_error}"
+                            )
+
+                    # 10.27.03: While AUTO is OFF, persist the same actionable USA direction flips as a separate paper-trading ledger.
+                    if mode == "USA" and is_observation_mode():
+                        try:
+                            record_usa_observation_virtual_signal(
+                                direction=execution_signal,
+                                prices={
+                                    str(USA_LEV).upper(): float(soxl_price or 0.0),
+                                    str(USA_INV).upper(): float(soxs_price or 0.0),
+                                },
+                                entry_allowed=bool(entry_filter_allowed),
+                                signal_time=signal_price_lookup_kst,
+                            )
+                        except Exception as _usa_virtual_signal_error:
+                            log_to_file(
+                                f"⚠️ [USA OBS VIRTUAL] 신호 기록 실패: "
+                                f"{type(_usa_virtual_signal_error).__name__}: {_usa_virtual_signal_error}"
                             )
 
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
