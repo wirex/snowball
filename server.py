@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.21
-# 10.27.21: Require a 60-bar trough breakdown for normal USA BULLISH-to-BEARISH flips; retain strong-downside exception.
+# Version: 10.27.22
+# 10.27.22: Rewrite Telegram /help to match supported commands and remove /bu direction/buy alias collision.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
@@ -227,9 +227,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.21"
-KOR_ENGINE_VERSION = "10.27.21"
-USA_ENGINE_VERSION = "10.27.21"
+VERSION = "10.27.22"
+KOR_ENGINE_VERSION = "10.27.22"
+USA_ENGINE_VERSION = "10.27.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -23943,66 +23943,64 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내\n\n"
-            "📊 상태/설정\n"
-            "• /help : 전체 명령어 안내\n"
-            "• /status 또는 /st : 시스템 상태/잔고/포지션 조회\n"
-            "• /sync : 구글 시트 설정 즉시 동기화\n"
-            "• /reset : 당일 셧다운/손절횟수/보호상태 초기화\n"            "• /reset kor : KOR 신호/보호/타이밍 상태 초기화\n"            "• /reset usa : USA 신호/레거시 추세엔진 후보 상태 초기화\n"
-            "\n"
-            "⚙️ 자동매매 제어\n"
-            "• /auto : 현재 자동매매 상태 조회\n"
-            "• /auto on : 자동매매 ON / 실주문 허용\n"
-            "• /at on : /auto on 단축 명령\n"
-            "• /auto off : 자동매매 OFF / 관망모드\n"
-            "• /fast : 단기 반대움직임 자동 스위칭 상태 조회\n"            "• /fast on : 단기 반대움직임 경고 발생 시 자동 /sw 전환\n"            "• /fast off : 자동 스위칭 해제(경고만 표시)\n"
-            "• /stop : 엔진의 자동매매 전체 즉시 중지\n"
-            "• /start : 엔진 재개 / 매수 금지 및 셧다운 해제\n"
-            "\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (10.27.22)\n\n"
+            "📊 상태 / 설정\n"
+            "• /help : 이 명령어 안내\n"
+            "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
+            "• /sync, /sy, /sheet : Google Sheet 설정 동기화\n"
+            "• /reset 또는 /re : 당일 리스크/셧다운/보호 상태 초기화 (주의: 리스크 제한 재설정)\n"
+            "• /reset kor 또는 /re kor : KOR 신호·보호·타이밍 상태 초기화\n"
+            "• /reset usa 또는 /re usa : USA 신호·레거시 추세엔진 후보 상태 초기화\n\n"
+            "⚙️ 자동매매 / 엔진 제어\n"
+            "• /auto 또는 /at : 자동매매 ON/OFF 상태 조회\n"
+            "• /auto on 또는 /at on : 자동매매 ON (실주문 허용)\n"
+            "• /auto off 또는 /at off : 자동매매 OFF (관망; 자동 주문 차단)\n"
+            "• /fast : 빠른 반대 방향 자동 스위칭 설정 조회\n"
+            "• /fast on : FAST SWITCH 경고 시 자동 /sw 전환\n"
+            "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
+            "• /stop : 엔진 전체 정지 (자동 매수·매도 중지)\n"
+            "• /start : 엔진 재개, 신규 매수 허용 및 당일 셧다운 해제\n"
+            "• /exit 또는 /ex : 신규 자동 매수만 차단; 기존 포지션의 자동 익절·손절·예약 매도는 계속\n\n"
             "🌐 시장 모드\n"
-            "• /mode kor : 한국장 모드 강제\n"
-            "• /mode usa : 미국장 모드 강제\n"
-            "• /mode auto : 시장시간에 따라 자동 전환\n"
-            "• /mode none : 수동 시장모드 해제\n"
-            "\n"
-            "💰 수동 매매\n"
-            "• /buy : 현재 모드의 기본 전략 종목 매수\n"
-            "• /buy lev : 레버리지 종목 매수\n"
-            "• /buy inv : 인버스 종목 매수\n"
-            "• /buy lev 가격 : 레버리지 지정가 매수\n"
-            "• /buy inv 가격 : 인버스 지정가 매수\n"
-            "• /sell : 현재 모드의 보유 전략종목 전량 매도\n"
-            "• /se : /sell 단축 명령\n"
-            "• /sell lev 가격 : 레버리지 지정가 매도\n"
-            "• /sell inv 가격 : 인버스 지정가 매도\n"
-            "• /se lev 가격 : 지정가 매도 / 같은 종목 재입력 시 기존 대기주문 교체\n"
-            "• /se inv 가격 : 지정가 매도 / 같은 종목 재입력 시 기존 대기주문 교체\n"
-            "• /exit 또는 /ex : 신규 매수만 중지 / 기존 포지션 매도·손절은 계속\n"
-            "• /exit = /ex\n"
-            "\n"
+            "• /mode 또는 /mo : 현재 모드/실제 적용 시장 조회\n"
+            "• /mode kor 또는 /mo kor : KOR 모드 수동 지정\n"
+            "• /mode usa 또는 /mo usa : USA 모드 수동 지정\n"
+            "• /mode auto 또는 /mo auto : 수동 지정 해제, 시간 기준 AUTO 전환\n"
+            "• /mode none 또는 /mo none : 시장 모드 NONE으로 지정\n"
+            "• /mode wait 또는 /mo wait : NONE으로 지정 (WAIT 별칭)\n\n"
+            "🧭 방향 기준 설정 (신호 기준만 변경, 주문하지 않음)\n"
+            "• /bullish, /bull, /buillish : BULLISH 기준 설정\n"
+            "• /bearish, /bear, /be : BEARISH 기준 설정\n"
+            "※ /bu 는 매수 별칭입니다. 방향 기준 설정에는 /bull 또는 /bear 를 사용하세요.\n\n"
+            "💰 수동 매수 / 매도\n"
+            "• /buy lev 또는 /bu lev : 현재 모드 레버리지 종목 시장가성 매수 (최우선 ASK 기준)\n"
+            "• /buy inv 또는 /bu inv : 현재 모드 인버스 종목 시장가성 매수 (최우선 ASK 기준)\n"
+            "• /buy lev 가격 또는 /bu lev 가격 : 레버리지 지정가 매수\n"
+            "• /buy inv 가격 또는 /bu inv 가격 : 인버스 지정가 매수\n"
+            "• /sell 또는 /se : 현재 모드 보유 전략 종목 전량 시장가 청산\n"
+            "• /sell lev 가격 또는 /se lev 가격 : 보유 레버리지 종목 지정가 전량 매도\n"
+            "• /sell inv 가격 또는 /se inv 가격 : 보유 인버스 종목 지정가 전량 매도\n"
+            "• 지정가 매도 동일 종목의 대기주문 재입력 시 기존 대기주문 교체 처리\n\n"
             "🔄 포지션 전환\n"
-            "• /sw : 현재 보유 포지션을 반대 방향으로 전환\n"
-            "• /sw lev : 전량 매도 후 레버리지 전환\n"
-            "• /sw inv : 전량 매도 후 인버스 전환\n"
-            "• /switch lev / /switch inv : /sw와 동일\n"
-            "\n"
-            "\n"
-            "🤖 AI/Gemini\n"
-            "• /ai : 현재 시장 AI 분석 실행 (USA/KOR=Vertex AI)\n"
-            "• /ai usa : 미국 SOXL Vertex AI 향방 분석\n"
-            "• /ai kor : 한국시장 AI 분석\n"
-            "\n"
-            "😴 장 마감하고 싶을 때\n"
-            "• /exit : 마지막 전략 매수 포지션만 매도하고 자동매매 OFF\n"
-            "  → 다른 종목/포지션은 건드리지 않음\n"
-            "  → 엔진은 계속 실행되므로 다음 장에 필요하면 /auto on\n"
+            "• /sw, /switch, /swich : 단일 보유 포지션을 반대 방향으로 전환\n"
+            "• /sw lev 또는 /switch lev : 전량 정리 후 레버리지 방향으로 전환/진입\n"
+            "• /sw inv 또는 /switch inv : 전량 정리 후 인버스 방향으로 전환/진입\n"
+            "※ 레버리지와 인버스를 모두 보유한 경우 /sw lev 또는 /sw inv 로 대상을 지정하세요.\n\n"
+            "🤖 AI 분석\n"
+            "• /ai : 현재 실제 적용 시장 수동 AI 재평가\n"
+            "• /ai usa, /ai us, /ai 미장, /ai soxl : USA 분석\n"
+            "• /ai kor, /ai kr, /ai 국장 : KOR 분석\n\n"
+            "⚠️ 주의\n"
+            "• /auto off 는 자동주문을 차단하지만 /exit 는 신규 매수만 차단합니다. 기존 포지션 매도/손절은 계속 감시합니다.\n"
+            "• /stop 은 엔진을 정지시킵니다. /start 는 엔진을 재개하고 당일 셧다운 상태도 해제합니다.\n"
+            "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
         )
         send_telegram_message(msg)
 
-    elif cmd in ("/bullish", "/bull", "/bu", "/buillish", "/bearish", "/bear", "/be"):
+    elif cmd in ("/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be"):
         # Direction commands define the signal baseline only; they never place orders.
         manual_direction = (
-            "BULLISH" if cmd in ("/bullish", "/bull", "/bu", "/buillish") else "BEARISH"
+            "BULLISH" if cmd in ("/bullish", "/bull", "/buillish") else "BEARISH"
         )
         manual_session_date = str(_session_date(mode) or "").strip()
         manual_now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
