@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.11
-# 10.27.11: Remove all KOR/USA Vertex approval and order-hold gates; Quant controls direction, regular time/risk gates remain.
+# Version: 10.27.12
+# 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
 # 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
 # 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
@@ -219,9 +219,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.11"
-KOR_ENGINE_VERSION = "10.27.11"
-USA_ENGINE_VERSION = "10.27.11"
+VERSION = "10.27.12"
+KOR_ENGINE_VERSION = "10.27.12"
+USA_ENGINE_VERSION = "10.27.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1381,7 +1381,8 @@ except Exception:
     genai_types = None
     _GENAI_OK = False
 
-# Vertex AI는 /ai 실행 시점에만 사용하는 별도 경로다.
+# Vertex/Gemini API 허용 경로: 수동 /ai + 국장 08:55 KST / 미장 NY 09:25 1회.
+# 그 밖의 방향전환·중립 재시도·가격이탈·구조 재확인 자동 호출은 금지한다.
 _VERTEX_AI_AVAILABLE = None
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
@@ -18069,7 +18070,9 @@ def _schedule_kor_vertex_candidate_review(
     previous_direction, candidate_direction, trigger, session_date=None, candidate_bar_key="",
     priority=False,
 ):
-    """Send every raw KOR reversal candidate to Vertex; the candidate cannot switch state without approval."""
+    """Legacy candidate AI scheduler; disabled by the /ai + pre-open-only policy."""
+    if AI_MANUAL_ONLY:
+        return False
     if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_ENABLED", True)):
         return False
     if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_MODE", True)):
@@ -18204,7 +18207,9 @@ def _run_kor_vertex_observation(session_date, quant_direction, trigger):
 def _schedule_kor_vertex_observation(
     quant_direction, trigger, session_date=None, now_kst=None, force=False
 ):
-    """Schedule audit-only KOR Vertex checks: daily after-guard baseline plus spaced Quant flips."""
+    """Legacy KOR observation scheduler; disabled by the /ai + pre-open-only policy."""
+    if AI_MANUAL_ONLY:
+        return False
     if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_ENABLED", True)):
         return False
     if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_MODE", True)):
@@ -18290,7 +18295,9 @@ def _run_kor_vertex_neutral_retry(session_date):
 
 
 def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
-    """Legacy result-mutating retry is disabled while KOR uses the observe-only Vertex path."""
+    """Legacy neutral retry; disabled by the /ai + pre-open-only policy."""
+    if AI_MANUAL_ONLY:
+        return False
     if bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_MODE", True)):
         return False
     try:
@@ -18339,6 +18346,55 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
         log_to_file(f"⚠️ [KOR VERTEX NEUTRAL] scheduler error: {type(e).__name__}: {e}")
         LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_IN_FLIGHT"] = False
         return False
+
+
+def _run_scheduled_preopen_ai(market, session_date, time_label):
+    """Run one explicitly scheduled Vertex analysis five minutes before a market opens."""
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        return False
+    tz_name = "Asia/Seoul" if market == "KOR" else "America/New_York"
+    now_local = datetime.now(ZoneInfo(tz_name))
+    if now_local.strftime("%Y-%m-%d") != str(session_date or "").strip():
+        log_to_file(
+            f"⏭️ [{market} PREOPEN AI] stale request skipped | requested={session_date} "
+            f"current={now_local.strftime('%Y-%m-%d')}"
+        )
+        return False
+
+    # Serialize with manual /ai and make the scheduler exception explicit and temporary.
+    with VERTEX_ANALYSIS_LOCK:
+        previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
+        previous_scheduled = bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))
+        previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+        previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
+        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
+        LIVE_CONFIG["_SCHEDULED_PREOPEN_AI_CALL"] = True
+        if market == "USA":
+            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
+            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = "PREOPEN_5M"
+        try:
+            log_to_file(
+                f"🧠 [{market} PREOPEN AI] one-shot scheduled call | "
+                f"time={time_label} local={now_local.strftime('%Y-%m-%d %H:%M:%S %Z')} "
+                f"| date={session_date}"
+            )
+            ok = run_manual_ai_brain(market, chat_id=None, manual_request=False)
+            log_to_file(
+                f"{'✅' if ok else '⚠️'} [{market} PREOPEN AI] "
+                f"{'completed' if ok else 'failed'} | no automatic retry"
+            )
+            return bool(ok)
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [{market} PREOPEN AI] exception | {type(e).__name__}: {e}"
+            )
+            return False
+        finally:
+            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
+            LIVE_CONFIG["_SCHEDULED_PREOPEN_AI_CALL"] = previous_scheduled
+            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
+            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
 
 
 def check_pre_market_time():
@@ -18417,41 +18473,29 @@ def check_pre_market_time():
         LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
 
     # --------------------------------------------------------------
-    # KOR: 개장 가드 없이 09:00부터 Vertex 관찰 분석을 허용한다.
-    # 이 분석은 매매 방향/주문에 연결하지 않고 로그와 JSONL 비교 기록만 남긴다.
+    # KOR: 스냅샷은 계속 수집하되 Vertex API는 정규장 5분 전(08:55 KST)에 하루 1회만 호출한다.
     # --------------------------------------------------------------
     if kor_trade_day and "0800" <= kst_time < "0900":
         interval = int(LIVE_CONFIG.get("PREMARKET_SNAPSHOT_INTERVAL_SEC", 300) or 300)
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    # KOR Vertex observation baseline: from 09:00 KST. This path is audit-only and does not set trade direction.
     kor_open_session_date = now_kst.strftime("%Y-%m-%d")
     if (
         kor_trade_day
-        and "0900" <= kst_time < "1520"
-        and _claim_kor_vertex_observation_once(kor_open_session_date)
+        and "0855" <= kst_time < "0900"
+        and _claim_vertex_session_once("KOR", kor_open_session_date)
     ):
-        _kor_quant_at_open = str(
-            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-            or LIVE_CONFIG.get("TREND_DIRECTION")
-            or "NEUTRAL"
-        ).upper().strip()
-        if _kor_quant_at_open not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            _kor_quant_at_open = "NEUTRAL"
-        KOR_NOTIFY_DONE = True
         log_to_file(
-            f"🧠 [KOR OPEN VERTEX OBSERVATION] guard-ended baseline queued | "
-            f"KST={now_kst.strftime('%H:%M:%S')} | Quant={_kor_quant_at_open} "
-            f"| date={kor_open_session_date} | observation only"
+            f"🧠 [KOR PREOPEN AI] KST 08:55 scheduled one-shot queued "
+            f"| KST={now_kst.strftime('%H:%M:%S')} | date={kor_open_session_date}"
         )
-        _schedule_kor_vertex_observation(
-            quant_direction=_kor_quant_at_open,
-            trigger="OPEN_GUARD_END",
-            session_date=kor_open_session_date,
-            now_kst=now_kst,
-            force=True,
-        )
+        threading.Thread(
+            target=_run_scheduled_preopen_ai,
+            args=("KOR", kor_open_session_date, "KST 08:55"),
+            daemon=True,
+            name="KORPreOpenVertex",
+        ).start()
 
     # --------------------------------------------------------------
 
@@ -18475,28 +18519,26 @@ def check_pre_market_time():
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
             collect_premarket_snapshot("USA")
 
-        # USA Vertex initial query: five minutes after NY regular open (09:35 NY).
+        # USA Vertex API is called once five minutes before regular open (09:25 New York time).
     usa_open_session_date = now_ny.strftime("%Y-%m-%d")
     if (
         usa_trade_day
-        and "0935" <= ny_time < "0940"
+        and "0925" <= ny_time < "0930"
         and _claim_vertex_session_once("USA", usa_open_session_date)
     ):
         USA_OPEN_NOTIFY_DONE = True
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_open_session_date
         LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
         LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
         log_to_file(
-            f"🧠 [USA OPEN VERTEX] opening +5m query queued | "
+            f"🧠 [USA PREOPEN AI] NY 09:25 scheduled one-shot queued | "
             f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | date={usa_open_session_date}"
         )
         threading.Thread(
-            target=_run_usa_vertex_managed_query,
-            args=("INITIAL_OPEN", usa_open_session_date, None, ""),
+            target=_run_scheduled_preopen_ai,
+            args=("USA", usa_open_session_date, "NY 09:25"),
             daemon=True,
-            name="USAInitialVertexQuery",
+            name="USAPreOpenVertex",
         ).start()
 
     # Neutral/missing KOR Vertex results retry 10 minutes after first use, starting at 09:00 KST.
@@ -20427,8 +20469,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         "model_version_fallback=OFF"
     )
 
-    if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
-        log_to_file("⏭️ [GEMINI API] 수동 /ai 요청 플래그 없음 — API 호출 차단")
+    if AI_MANUAL_ONLY and not (manual_request or bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))):
+        log_to_file("⏭️ [GEMINI API] 허용된 호출 경로가 아님 — /ai 또는 정규장 5분 전 1회만 허용")
         return False
     # 키 라우팅 요구사항: 무료 시장별 API 키부터 시도한다.
     # USA 정규장/애프터마켓, KOR 정규장 중 무료 요청이 실패한 경우에만 유료 키를 fallback으로 사용한다.
@@ -21112,8 +21154,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         f"model={GEMINI_MODEL} source={_gemini_model_config_source()} "
         "model_version_fallback=OFF"
     )
-    if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
-        log_to_file("⏭️ [GEMINI API KOR] 수동 /ai 요청 플래그 없음 — API 호출 차단")
+    if AI_MANUAL_ONLY and not (manual_request or bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))):
+        log_to_file("⏭️ [GEMINI API KOR] 허용된 호출 경로가 아님 — /ai 또는 정규장 5분 전 1회만 허용")
         return False
 
     ticker = "KOSPI200"
@@ -22469,7 +22511,9 @@ def _clear_usa_vertex_pending_reversal(state=None, reason=""):
 
 
 def _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=None):
-    """Schedule one confirmation query for an opposite result below the shared immediate confidence threshold."""
+    """Legacy follow-up query; disabled by the /ai + pre-open-only policy."""
+    if AI_MANUAL_ONLY:
+        return False
     try:
         state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
         if not isinstance(state, dict):
@@ -23018,7 +23062,11 @@ def _apply_usa_vertex_result_to_fixed_state(ai_direction, confidence, managed_re
 
 
 def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trigger_bar_key=""):
-    """Run Vertex outside the trading loop and serialize its result/state update."""
+    """Legacy managed query worker; all non-/ai automatic requests are disabled."""
+    if AI_MANUAL_ONLY:
+        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
+        log_to_file(f"⏭️ [USA VERTEX LOOP] legacy automatic request disabled | reason={reason}")
+        return
     if str(_session_date("USA") or "").strip() != str(session_date or "").strip():
         LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
         if str(reason or "").upper() == "REVERSAL_CONFIRM":
@@ -23091,6 +23139,8 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
 
 def _schedule_usa_vertex_recheck_on_threshold(quant_result):
     """Requery Vertex when the active reference ticker moves ±threshold from its anchor."""
+    if AI_MANUAL_ONLY:
+        return False
     try:
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
@@ -23171,6 +23221,8 @@ def _schedule_usa_vertex_recheck_on_threshold(quant_result):
 
 def _schedule_usa_vertex_recheck_on_structure(quant_result):
     """Ask Vertex when the active reference ETF weakens: LH, HL breakdown, or failed HH breakout."""
+    if AI_MANUAL_ONLY:
+        return False
     try:
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
@@ -23290,6 +23342,8 @@ def _schedule_usa_vertex_recheck_on_structure(quant_result):
 
 def _schedule_usa_vertex_neutral_retry(quant_result):
     """If USA remains NEUTRAL, requery Vertex ten minutes after first use/latest /ai result."""
+    if AI_MANUAL_ONLY:
+        return False
     try:
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session_date = now_ny.strftime("%Y-%m-%d")
@@ -23419,8 +23473,8 @@ def run_manual_ai_brain(market: str, chat_id=None, manual_request=False) -> bool
     - USA → Vertex AI + SOXL 기술적 분석 및 미장 추세 loop의 초기 방향 지정
     - KOR → Vertex AI + KOSPI200 선물/반도체 분석; 결과를 당일 보조 방향확인에 저장
     """
-    if AI_MANUAL_ONLY and not bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False)):
-        log_to_file("⏭️ [AI] 수동 /ai 요청 플래그 없음 — AI 호출 차단")
+    if AI_MANUAL_ONLY and not (manual_request or bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))):
+        log_to_file("⏭️ [AI] 허용된 호출 경로가 아님 — /ai 또는 정규장 5분 전 1회만 허용")
         return False
 
     market = str(market or "").upper().strip()
