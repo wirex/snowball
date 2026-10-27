@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.13
+# Version: 10.27.14
+# 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
 # 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
 # 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
@@ -220,9 +221,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.13"
-KOR_ENGINE_VERSION = "10.27.13"
-USA_ENGINE_VERSION = "10.27.13"
+VERSION = "10.27.14"
+KOR_ENGINE_VERSION = "10.27.14"
+USA_ENGINE_VERSION = "10.27.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -20048,6 +20049,9 @@ def _capture_ai_quant_snapshot(quant_result, mode=None):
         "EMA520_PENDING_DIRECTION", "EMA520_PENDING_COUNT", "EMA520_CONFIRM_BARS",
         "EMA520_REQUIRED_CONFIRM_BARS", "EMA520_FAST_REVERSAL", "EMA520_DIRECTION_CHANGED",
         "EMA520_PREVIOUS_DIRECTION", "MAJOR_SWING_3M_TRIGGER",
+        "KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED",
+        "KOR_FINAL_DIRECTION_RECONCILIATION_CANDIDATE",
+        "KOR_FINAL_DIRECTION_RECONCILIATION_REASON",
         "MAJOR_SWING_3M_FLIP_CONFIRMED", "MAJOR_SWING_3M_FLIP_BLOCKED",
         "MAJOR_SWING_ENTRY_FILTER_ENABLED", "MAJOR_SWING_ENTRY_FILTER_ALLOWED",
         "MAJOR_SWING_ENTRY_FILTER_SCORE", "MAJOR_SWING_ENTRY_FILTER_MIN_SCORE",
@@ -25977,6 +25981,91 @@ def data_thread():
                 _claim_kor_preopen_gap_entry()
                 if mode == "KOR" else None
             )
+
+            # 10.27.14: Do not let an unconfirmed/stale internal EMA direction overwrite FINAL KOR direction.
+            # This specifically protects against an old internal BEARISH state being re-emitted while the
+            # completed-bar engine is waiting for BULLISH confirmation (and applies symmetrically).
+            _kor_direction_reconciliation_blocked = False
+            _kor_gap_override_direction = (
+                str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
+                if isinstance(_kor_gap_open_entry_ctx, dict) else ""
+            )
+            if (
+                mode == "KOR"
+                and bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
+                and prev_signal in ("BULLISH", "BEARISH")
+                and str(new_signal or "").upper().strip() in ("BULLISH", "BEARISH")
+                and str(new_signal or "").upper().strip() != prev_signal
+                and not bool(quant_result.get("EMA520_DIRECTION_CHANGED", False))
+                and not bool(quant_result.get("MAJOR_SWING_3M_FLIP_CONFIRMED", False))
+                and _kor_gap_override_direction not in ("BULLISH", "BEARISH")
+            ):
+                _kor_target_direction = str(new_signal or "").upper().strip()
+                _kor_pending_direction = str(
+                    quant_result.get("EMA520_PENDING_DIRECTION") or "NEUTRAL"
+                ).upper().strip()
+                _kor_aligned_direction = str(
+                    quant_result.get("EMA520_ALIGNED_DIRECTION") or "NEUTRAL"
+                ).upper().strip()
+                _kor_candidate_direction = str(
+                    quant_result.get("EMA510_CANDIDATE_DIRECTION") or "NEUTRAL"
+                ).upper().strip()
+                _kor_wait_trigger = str(
+                    quant_result.get("EMA520_TRIGGER")
+                    or quant_result.get("MAJOR_SWING_3M_TRIGGER")
+                    or ""
+                ).upper().strip()
+                _kor_trigger_waits_for_previous = bool(
+                    prev_signal in _kor_wait_trigger
+                    and any(
+                        _token in _kor_wait_trigger
+                        for _token in ("WAIT", "PENDING", "RECONCILE", "HOLD")
+                    )
+                )
+                _kor_confirmation_still_supports_previous = bool(
+                    _kor_pending_direction == prev_signal
+                    or _kor_aligned_direction == prev_signal
+                    or _kor_candidate_direction == prev_signal
+                    or _kor_trigger_waits_for_previous
+                )
+                if _kor_confirmation_still_supports_previous:
+                    _kor_direction_reconciliation_blocked = True
+                    new_signal = prev_signal
+                    quant_result["TREND_DIRECTION"] = prev_signal
+                    quant_result["FINAL_SIGNAL_DIRECTION"] = prev_signal
+                    quant_result["SIGNAL"] = prev_signal
+                    quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED"] = True
+                    quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_CANDIDATE"] = _kor_target_direction
+                    quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_REASON"] = (
+                        "No fresh completed-bar direction change; pending/aligned EMA state still supports FINAL direction"
+                    )
+                    reason = (
+                        f"{reason} | 🛡️ [KOR FINAL DIRECTION RECONCILIATION] "
+                        f"{prev_signal} 유지; unconfirmed internal={_kor_target_direction} 보류 "
+                        f"| trigger={_kor_wait_trigger or '-'} "
+                        f"pending={_kor_pending_direction} aligned={_kor_aligned_direction} "
+                        f"candidate={_kor_candidate_direction} | fresh_flip=N"
+                    )
+                    quant_result["REASON"] = reason
+                    LIVE_CONFIG["TREND_DIRECTION"] = prev_signal
+                    LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = prev_signal
+                    _kor_reconciliation_bar = str(
+                        quant_result.get("EMA520_BAR_KEY") or _green_track_bar_key or "NA"
+                    )
+                    _kor_reconciliation_log_key = (
+                        f"{_kor_reconciliation_bar}:{prev_signal}:{_kor_target_direction}"
+                    )
+                    if LIVE_CONFIG.get("_KOR_FINAL_DIRECTION_RECONCILIATION_LAST_KEY") != _kor_reconciliation_log_key:
+                        log_to_file(
+                            f"🛡️ [KOR FINAL DIRECTION RECONCILIATION] {prev_signal} 유지 "
+                            f"| stale/internal={_kor_target_direction} "
+                            f"| trigger={_kor_wait_trigger or '-'} "
+                            f"| pending={_kor_pending_direction} aligned={_kor_aligned_direction} "
+                            f"candidate={_kor_candidate_direction} | bar={_kor_reconciliation_bar}"
+                        )
+                        LIVE_CONFIG["_KOR_FINAL_DIRECTION_RECONCILIATION_LAST_KEY"] = _kor_reconciliation_log_key
+                    # Refresh the AI/audit snapshot after the final-direction reconciliation.
+                    _capture_ai_quant_snapshot(quant_result, mode=mode)
 
             # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
