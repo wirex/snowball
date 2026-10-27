@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.14
+# Version: 10.27.15
+# 10.27.15: Finalize KOR stale-direction reconciliation and make its completed-bar audit key safe.
 # 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
 # 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
@@ -221,9 +222,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.14"
-KOR_ENGINE_VERSION = "10.27.14"
-USA_ENGINE_VERSION = "10.27.14"
+VERSION = "10.27.15"
+KOR_ENGINE_VERSION = "10.27.15"
+USA_ENGINE_VERSION = "10.27.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -26050,7 +26051,7 @@ def data_thread():
                     LIVE_CONFIG["TREND_DIRECTION"] = prev_signal
                     LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = prev_signal
                     _kor_reconciliation_bar = str(
-                        quant_result.get("EMA520_BAR_KEY") or _green_track_bar_key or "NA"
+                        quant_result.get("EMA520_BAR_KEY") or "NA"
                     )
                     _kor_reconciliation_log_key = (
                         f"{_kor_reconciliation_bar}:{prev_signal}:{_kor_target_direction}"
