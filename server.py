@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.06
+# Version: 10.27.07
+# 10.27.07: Keep hard/soft stop monitoring active after daily trading shutdown; new entries remain blocked.
 # 10.27.06: Correct KOR preopen/09:00 status text so AUTO OFF is explicitly included and no obsolete 09:10 fallback is advertised.
 # 10.27.05: Remove KOR 09:00-09:10 opening guard; use Samsung 08:59 expected-auction gap sign to choose BULLISH/BEARISH at 09:00 and allow regular trading from 09:00.
 # 10.27.04: Evaluate USA observation-mode paper trades on each decision cycle, avoiding missed first entries after restarts and adding NQ/macro entry gates.
@@ -214,7 +215,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.06"
+VERSION = "10.27.07"
 KOR_ENGINE_VERSION = "10.27.06"
 USA_ENGINE_VERSION = "10.27.06"
 
@@ -15273,9 +15274,11 @@ def stop_loss_thread():
         try:
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
-                is_shutdown = TRADING_SHUTDOWN_TODAY
 
-            if not is_running or is_shutdown:
+            # Daily shutdown blocks new entries, but existing holdings must remain
+            # protected by hard/soft stop monitoring until they are sold or the
+            # engine is explicitly stopped.
+            if not is_running:
                 time.sleep(5)
                 continue
 
