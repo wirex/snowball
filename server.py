@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.16
+# Version: 10.27.17
+# 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
 # 10.27.16: Add /bullish and /bearish baseline commands and synchronize persistent EMA/final signal state.
 # 10.27.15: Finalize KOR stale-direction reconciliation and make its completed-bar audit key safe.
 # 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
@@ -223,9 +224,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.16"
-KOR_ENGINE_VERSION = "10.27.16"
-USA_ENGINE_VERSION = "10.27.16"
+VERSION = "10.27.17"
+KOR_ENGINE_VERSION = "10.27.17"
+USA_ENGINE_VERSION = "10.27.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24015,10 +24016,10 @@ def handle_telegram_command(text, chat_id):
         )
         send_telegram_message(msg)
 
-    elif cmd in ("/bullish", "/bull", "/buillish", "/bearish", "/bear"):
+    elif cmd in ("/bullish", "/bull", "/bu", "/buillish", "/bearish", "/bear", "/be"):
         # Direction commands define the signal baseline only; they never place orders.
         manual_direction = (
-            "BULLISH" if cmd in ("/bullish", "/bull", "/buillish") else "BEARISH"
+            "BULLISH" if cmd in ("/bullish", "/bull", "/bu", "/buillish") else "BEARISH"
         )
         manual_session_date = str(_session_date(mode) or "").strip()
         manual_now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
