@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.17
+# Version: 10.27.18
+# 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
 # 10.27.16: Add /bullish and /bearish baseline commands and synchronize persistent EMA/final signal state.
 # 10.27.15: Finalize KOR stale-direction reconciliation and make its completed-bar audit key safe.
@@ -224,9 +225,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.17"
-KOR_ENGINE_VERSION = "10.27.17"
-USA_ENGINE_VERSION = "10.27.17"
+VERSION = "10.27.18"
+KOR_ENGINE_VERSION = "10.27.18"
+USA_ENGINE_VERSION = "10.27.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -26455,36 +26456,16 @@ def data_thread():
                     quant_result["KOR_DEEP_REVERSAL"] = False
 
 
-            # 10.21.01: A resistance breakout is a one-shot early BULLISH event, not a persistent direction override.
-            # The underlying EMA direction remains authoritative after the breakout event is emitted.
-            # Actual SOXL entry still must pass the independent NQ risk and order gates.
+            # 10.27.18: A confirmed USA resistance breakout remains the directional baseline until price confirms failure.
+            # Do not release it merely because the EMA engine still reports its pre-breakout BEARISH direction.
+            # The evaluator marks a failure only after the configured number of completed bars closes below the invalidation line.
             usa_resistance_breakout = {"status": "DISABLED", "confirmed": False, "newly_confirmed": False}
             if mode == "USA":
                 usa_resistance_breakout = _evaluate_usa_resistance_breakout_1m(df_lev)
 
                 _rb_fresh_confirm = bool(usa_resistance_breakout.get("newly_confirmed", False))
                 _rb_active = bool(usa_resistance_breakout.get("confirmed", False))
-
-                # If the EMA engine later confirms BEARISH, it releases any previous
-                # breakout state. The old resistance line must not repeatedly force BULLISH.
-                if new_signal == "BEARISH" and _rb_active and not _rb_fresh_confirm:
-                    _rb_states = LIVE_CONFIG.get("_USA_RESISTANCE_BREAKOUT_STATE") or {}
-                    _rb_state = _rb_states.get("USA") if isinstance(_rb_states, dict) else None
-                    if isinstance(_rb_state, dict):
-                        _rb_state.update({
-                            "active": False,
-                            "status": "RELEASED_BY_EMA_BEARISH",
-                            "resistance": None,
-                            "candidate_count": 0,
-                            "candidate_bar_key": "",
-                            "failure_count": 0,
-                        })
-                    usa_resistance_breakout["confirmed"] = False
-                    _rb_active = False
-                    log_to_file(
-                        "↘️ [USA RESISTANCE BREAKOUT RELEASE] "
-                        "EMA 완료봉 방향이 BEARISH로 확정되어 기존 돌파 상태를 해제"
-                    )
+                _rb_failed = bool(usa_resistance_breakout.get("failed", False))
 
                 quant_result["USA_RESISTANCE_BREAKOUT_STATUS"] = str(
                     usa_resistance_breakout.get("status") or "WAIT"
@@ -26496,36 +26477,66 @@ def data_thread():
                 quant_result["USA_RESISTANCE_BREAKOUT_CLOSE"] = usa_resistance_breakout.get("close")
                 quant_result["USA_RESISTANCE_BREAKOUT_BAR_KEY"] = usa_resistance_breakout.get("bar_key")
 
-                # Never re-apply an old confirmed breakout on every loop.
-                if _rb_fresh_confirm:
+                if _rb_failed:
+                    log_to_file(
+                        "↘️ [USA RESISTANCE BREAKOUT RELEASE] "
+                        "가격이 무효화 기준 아래에서 설정된 완료봉 수만큼 확정되어 BULLISH 유지 해제"
+                    )
+
+                if _rb_active:
                     _rb_resistance = usa_resistance_breakout.get("resistance")
                     _rb_close = usa_resistance_breakout.get("close")
                     _rb_pct = usa_resistance_breakout.get("breakout_pct")
-                    if _rb_close is not None and _rb_resistance is not None and _rb_pct is not None:
-                        _rb_detail = (
-                            f"USA 저항선 돌파 확인: close={float(_rb_close):.4f} "
-                            f"> resistance={float(_rb_resistance):.4f} "
-                            f"({float(_rb_pct):+.3f}%, 완료 1분봉 "
-                            f"{int(usa_resistance_breakout.get('confirm_bars', 2))}회)"
-                        )
-                    else:
-                        _rb_detail = str(usa_resistance_breakout.get("reason") or "완료 1분봉 저항 돌파 확인")
-                    if new_signal != "BULLISH":
+
+                    if _rb_fresh_confirm:
+                        if _rb_close is not None and _rb_resistance is not None and _rb_pct is not None:
+                            _rb_detail = (
+                                f"USA 저항선 돌파 확인: close={float(_rb_close):.4f} "
+                                f"> resistance={float(_rb_resistance):.4f} "
+                                f"({float(_rb_pct):+.3f}%, 완료 1분봉 "
+                                f"{int(usa_resistance_breakout.get('confirm_bars', 2))}회)"
+                            )
+                        else:
+                            _rb_detail = str(usa_resistance_breakout.get("reason") or "완료 1분봉 저항 돌파 확인")
+
+                        if new_signal != "BULLISH":
+                            _rb_previous_direction = str(new_signal or "NEUTRAL")
+                            new_signal = "BULLISH"
+                            quant_result["TREND_DIRECTION"] = "BULLISH"
+                            quant_result["SIGNAL_ENGINE"] = "USA_RESISTANCE_BREAKOUT_1M"
+                            quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
+                            quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_RESISTANCE_BREAKOUT"
+                            reason = f"{reason} | USA RESISTANCE BREAKOUT: {_rb_previous_direction}→BULLISH | {_rb_detail}"
+                            quant_result["REASON"] = reason
+                            log_to_file(
+                                f"🚀 [USA RESISTANCE BREAKOUT APPLY] "
+                                f"{_rb_previous_direction}→BULLISH | {_rb_detail}"
+                            )
+                        else:
+                            quant_result["REASON"] = f"{reason} | {_rb_detail}"
+                            reason = quant_result["REASON"]
+
+                    elif new_signal != "BULLISH":
+                        # Keep the confirmed breakout direction on subsequent polling cycles.
+                        # This is a hold, not a new reversal event: do not reassert flip-confirmation flags.
                         _rb_previous_direction = str(new_signal or "NEUTRAL")
                         new_signal = "BULLISH"
                         quant_result["TREND_DIRECTION"] = "BULLISH"
-                        quant_result["SIGNAL_ENGINE"] = "USA_RESISTANCE_BREAKOUT_1M"
-                        quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = True
-                        quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_RESISTANCE_BREAKOUT"
-                        reason = f"{reason} | USA RESISTANCE BREAKOUT: {_rb_previous_direction}→BULLISH | {_rb_detail}"
-                        quant_result["REASON"] = reason
-                        log_to_file(
-                            f"🚀 [USA RESISTANCE BREAKOUT APPLY] "
-                            f"{_rb_previous_direction}→BULLISH | {_rb_detail}"
+                        quant_result["SIGNAL_ENGINE"] = "USA_RESISTANCE_BREAKOUT_1M_ACTIVE"
+                        _rb_hold_detail = (
+                            f"USA RESISTANCE BREAKOUT ACTIVE HOLD: raw_ema={_rb_previous_direction}, "
+                            "final=BULLISH until confirmed breakout failure"
                         )
-                    else:
-                        quant_result["REASON"] = f"{reason} | {_rb_detail}"
-                        reason = quant_result["REASON"]
+                        reason = f"{reason} | {_rb_hold_detail}"
+                        quant_result["REASON"] = reason
+
+                        _rb_hold_log_key = str(usa_resistance_breakout.get("bar_key") or "")
+                        if LIVE_CONFIG.get("_USA_RESISTANCE_BREAKOUT_HOLD_LOG_KEY") != _rb_hold_log_key:
+                            LIVE_CONFIG["_USA_RESISTANCE_BREAKOUT_HOLD_LOG_KEY"] = _rb_hold_log_key
+                            log_to_file(
+                                f"🧷 [USA RESISTANCE BREAKOUT HOLD] raw_ema={_rb_previous_direction} "
+                                "| 최종 BULLISH 유지; 실패 확정 전에는 EMA 이전 방향으로 되돌리지 않음"
+                            )
 
             # 10.10.01: Legacy USA engines used a separate REGULAR 2-bar flip gate.
             # 10.18.4 Power Color uses a GREEN pivot break for instant RED; only GREEN entry needs two-bar confirmation,
