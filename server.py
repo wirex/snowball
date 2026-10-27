@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.18
+# Version: 10.27.19
+# 10.27.19: Keep USA macro stall/risk state logging and entry blocks, but disable macro-only Telegram notifications.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
 # 10.27.16: Add /bullish and /bearish baseline commands and synchronize persistent EMA/final signal state.
@@ -225,9 +226,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.18"
-KOR_ENGINE_VERSION = "10.27.18"
-USA_ENGINE_VERSION = "10.27.18"
+VERSION = "10.27.19"
+KOR_ENGINE_VERSION = "10.27.19"
+USA_ENGINE_VERSION = "10.27.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13193,35 +13194,9 @@ def _evaluate_usa_macro_stall_filter(force_refresh=False):
             f"| block_all={result.get('block_all_entries')} block_bullish={result.get('block_bullish')} "
             f"| {result.get('reason')}"
         )
-        message = None
-        if result.get("level") == "MACRO_STALL_CHOP":
-            message = (
-                "⏸️ [USA MACRO STALL / 횡보 위험]\n"
-                "• 10년물 국채선물과 WTI가 동시에 최근 고점 부근에서 정체\n"
-                "• NQ 선물과 SOXX도 횡보\n"
-                "• 신규 자동진입은 보류합니다. 기존 포지션 청산·손절은 계속 허용합니다."
-            )
-        elif result.get("level") == "MACRO_RISK_OFF":
-            message = (
-                "⚠️ [USA MACRO RISK-OFF]\n"
-                "• 10년물 국채선물·WTI 고점 정체와 NQ/SOXX 약세가 동시 확인되었습니다.\n"
-                "• BULLISH 신규진입 차단; BEARISH는 기존 Quant/Vertex 확인이 필요합니다.\n"
-                "• 기존 포지션 청산·손절은 계속 허용합니다."
-            )
-        elif previous_level in ("MACRO_STALL_CHOP", "MACRO_RISK_OFF"):
-            message = (
-                "✅ [USA MACRO RECOVERY]\n"
-                "• 국채·원유 고점 정체/위험회피 조합이 완화되었습니다.\n"
-                "• 신규진입은 기존 Quant·Vertex 및 주문 조건을 계속 통과해야 합니다."
-            )
-        if message:
-            try:
-                send_telegram_message(message)
-            except Exception as send_error:
-                log_to_file(
-                    f"⚠️ [USA MACRO STALL] Telegram 전송 실패: "
-                    f"{type(send_error).__name__}: {send_error}"
-                )
+        # 10.27.19: Macro-only status is operational telemetry, not a buy/sell timing alert.
+        # Keep the state-change log and all risk/entry-block logic above, but do not send
+        # MACRO_STALL_CHOP, MACRO_RISK_OFF, or MACRO_RECOVERY notifications to Telegram.
     return dict(result)
 
 
