@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.20
+# Version: 10.27.21
+# 10.27.21: Require a 60-bar trough breakdown for normal USA BULLISH-to-BEARISH flips; retain strong-downside exception.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
@@ -226,9 +227,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.20"
-KOR_ENGINE_VERSION = "10.27.20"
-USA_ENGINE_VERSION = "10.27.20"
+VERSION = "10.27.21"
+KOR_ENGINE_VERSION = "10.27.21"
+USA_ENGINE_VERSION = "10.27.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10341,15 +10342,21 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 prior_closes = closes.iloc[-bearish_structure_lookback - 1:-1]
                 if not prior_closes.empty:
                     bearish_structure_prior_trough = float(prior_closes.min())
-            # In a confirmed uptrend, only a real close below the previous closing trough
-            # (with buffer) can release the BEARISH reversal lock.
+            # 10.27.21: For USA BULLISH -> BEARISH reversals, require a completed close
+            # below the prior 60-bar closing trough by the configured buffer, regardless
+            # of whether the long EMA20 slope is still positive. KOR retains its prior
+            # uptrend-only structure lock.
+            bearish_structure_breakdown_confirmed = bool(
+                bearish_structure_prior_trough is not None
+                and close_now < bearish_structure_prior_trough
+                * (1.0 - bearish_structure_buffer_pct / 100.0)
+            )
             bearish_structure_blocked = bool(
-                bearish_structure_uptrend
-                and (
-                    bearish_structure_prior_trough is None
-                    or close_now >= bearish_structure_prior_trough
-                    * (1.0 - bearish_structure_buffer_pct / 100.0)
+                (
+                    bearish_structure_uptrend
+                    or (mode == "USA" and previous_direction == "BULLISH")
                 )
+                and not bearish_structure_breakdown_confirmed
             )
         # 10.23.02: A strong bearish move must persist across completed bars before it can
         # override the 60-bar uptrend lock. Evaluate each of the latest N completed bars.
