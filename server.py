@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.19
-# 10.27.19: Keep USA macro stall/risk state logging and entry blocks, but disable macro-only Telegram notifications.
+# Version: 10.27.20
+# 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
 # 10.27.16: Add /bullish and /bearish baseline commands and synchronize persistent EMA/final signal state.
@@ -226,9 +226,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.19"
-KOR_ENGINE_VERSION = "10.27.19"
-USA_ENGINE_VERSION = "10.27.19"
+VERSION = "10.27.20"
+KOR_ENGINE_VERSION = "10.27.20"
+USA_ENGINE_VERSION = "10.27.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1165,9 +1165,9 @@ def get_usa_session(now_ny=None) -> str:
         return "PREMARKET"
     if "0930" <= hm < "1600":
         return "REGULAR"
-    # 거래 가능한 애프터마켓은 NY 18:00 종료 기준이다.
-    # KST로는 서머타임 07:00 / 표준시 08:00 익일에 종료된다.
-    if "1600" <= hm < "1800":
+    # 10.27.20: extended-hours trading session now ends at NY 20:00.
+    # KST close: 09:00 next day during DST / 10:00 next day during standard time.
+    if "1600" <= hm < "2000":
         return "AFTER"
     return "CLOSED"
 
@@ -1204,8 +1204,8 @@ def _usa_session_time_range_label(session) -> str:
             "23:30~06:00 익일 (표준시)"
         ),
         "AFTER": (
-            "NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / "
-            "06:00~08:00 익일 (표준시)"
+            "NY 16:00~20:00 / KST 05:00~09:00 익일 (서머타임) / "
+            "06:00~10:00 익일 (표준시)"
         ),
     }
     return labels.get(session, "")
@@ -2400,7 +2400,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
       - DAY: 신규 BUY는 KST 16:00 전, SELL은 KST 17:00 전
       - PREMARKET: SELL은 세션 중 허용, 신규 BUY는 KST 17:10 이후
       - REGULAR: 기존 개장 기준을 유지하고 NY 15:50~16:00 주문 가드
-      - AFTER: NY 16:00~17:50 자동매매, 17:50~18:00은 마감 청산 가드
+      - AFTER: NY 16:00~19:50 자동매매, 19:50~20:00은 마감 청산 가드
       - CLOSED: 자동주문 금지
     side=None이면 현재 시각에 BUY 또는 SELL 중 하나라도 가능한지 반환한다.
     수동 Telegram 주문은 별도 경로를 사용한다.
@@ -2477,8 +2477,8 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         return True
 
     if session == "AFTER":
-        # 애프터마켓 종료 10분 전부터는 신규 일반 주문 대신 마감 청산만 허용한다.
-        if "1750" <= ny_hm < "1800":
+        # 10.27.20: block new switch trades during the final 10 minutes; close-out routine handles liquidation.
+        if "1950" <= ny_hm < "2000":
             return False
         return True
 
@@ -6987,7 +6987,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         #
         # PRE   : 04:00 ~ 09:30 NY
         # REG   : 09:30 ~ 16:00 NY
-        # AFTER : 16:00 ~ 18:00 NY (거래 가능 종료 시각)
+        # AFTER : 16:00 ~ 20:00 NY (거래 가능 종료 시각)
         # DAY   : KST 10:00 ~ 17:00(서머타임) / 18:00(겨울)
         #
         # ★ 9.28.16:
@@ -18642,13 +18642,13 @@ def check_market_time():
                 )
                 return True
 
-            if "1750" <= ny_hm < "1800":
+            if "1950" <= ny_hm < "2000":
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_msg = (
                         f"⏰ [장마감 청산] 미국 애프터마켓 종료 임박 "
                         f"({_usa_ny_kst_time_label(now_ny)}) → 전량 청산 | "
-                        f"종료 임박 구간: NY 17:50~18:00 / "
-                        f"KST 06:50~07:00 익일 (서머타임) · 07:50~08:00 익일 (표준시)"
+                        f"종료 임박 구간: NY 19:50~20:00 / "
+                        f"KST 08:50~09:00 익일 (서머타임) · 09:50~10:00 익일 (표준시)"
                     )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
@@ -24274,7 +24274,7 @@ def handle_telegram_command(text, chat_id):
             try:
                 _auto_on_ny = datetime.now(ZoneInfo("America/New_York"))
                 _auto_on_session = get_usa_session(_auto_on_ny)
-                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and _auto_on_ny.strftime("%H%M") < "1750":
+                if _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and _auto_on_ny.strftime("%H%M") < "1950"
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             except Exception as _auto_on_session_error:
                 log_to_file(
@@ -24286,7 +24286,8 @@ def handle_telegram_command(text, chat_id):
                 "지원 세션에서 자동매매를 실행합니다.\n"
                 "USA DAY: 매수 KST 16:00 전 / 매도 17:00 전\n"
                 "USA PREMARKET: 매도 가능, 신규 매수 KST 17:10 이후\n"
-                "USA REGULAR / AFTER: 자동매매 허용 (각 세션 종료 10분은 마감 가드)\n"
+                "USA REGULAR / AFTER: 자동매매 허용 (정규장 15:50~16:00, 애프터 19:50~20:00은 마감 가드)\n"
+                "USA 연장거래: 프리마켓 NY 04:00 시작 ~ 애프터마켓 NY 20:00 종료\n"
                 "KOR: 08:59 삼성전자 예상체결가를 전일 종가와 비교해 09:00 방향 결정 (갭 상승=BULLISH/KODEX 200, 갭 하락=BEARISH/KODEX 인버스)\n"
                 "삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
                 "※ 3분간 기존 포지션 손절 유예. BULLISH+레버리지 / BEARISH+인버스는 손절하지 않습니다."
