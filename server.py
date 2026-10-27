@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.03
+# Version: 10.27.04
+# 10.27.04: Evaluate USA observation-mode paper trades on each decision cycle, avoiding missed first entries after restarts and adding NQ/macro entry gates.
 # 10.27.03: Add a persistent USA observation-mode virtual trading ledger and show its close-of-regular-session P&L even when AUTO is OFF.
 # 10.27.02: Correct Telegram line breaks in the USA regular-close statistics message.
 # 10.27.01: Send a USA regular-session close statistics message at NY 16:00 / KST 05:00, including explicit zero-trade status when AUTO is OFF.
@@ -211,9 +212,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.03"
-KOR_ENGINE_VERSION = "10.27.03"
-USA_ENGINE_VERSION = "10.27.03"
+VERSION = "10.27.04"
+KOR_ENGINE_VERSION = "10.27.04"
+USA_ENGINE_VERSION = "10.27.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3290,34 +3291,31 @@ def _usa_observation_virtual_close_position(
 
 
 def record_usa_observation_virtual_signal(
-    direction, prices, entry_allowed=True, signal_time=None
+    direction, prices=None, entry_allowed=True, signal_time=None
 ):
     """
-    Simulate USA signal switching while AUTO is OFF.
-    On a reversal, close the previous ETF first; only then open the opposite ETF if
-    its entry filter passes. A new entry is not opened during the NY 15:50 close guard.
+    Simulate USA signal switches while AUTO is OFF.
+    One directional signal opens one virtual ETF position; repeated same-direction
+    decisions do not add to it. Reversals close the old ETF first, then open the
+    opposite ETF only if entry filters and USA risk gates permit it.
     """
     direction = str(direction or "").upper().strip()
-    if direction not in ("BULLISH", "BEARISH") or not isinstance(prices, dict):
+    if direction not in ("BULLISH", "BEARISH"):
         return False
+    prices = prices if isinstance(prices, dict) else {}
     now_ny = datetime.now(ZoneInfo("America/New_York"))
     if get_usa_session(now_ny) != "REGULAR":
         return False
 
     ticker = str(USA_LEV if direction == "BULLISH" else USA_INV).upper().strip()
-    try:
-        target_reference_price = float(prices.get(ticker) or 0.0)
-    except (TypeError, ValueError):
-        target_reference_price = 0.0
-
     state = _usa_observation_virtual_load(create=True)
     position = state.get("open_position") if isinstance(state, dict) else None
 
-    # Repeated same-direction updates do not create duplicate virtual buys.
+    # Same position: no duplicate virtual buy and no repeated quote/API request.
     if isinstance(position, dict) and str(position.get("ticker") or "").upper() == ticker:
         return True
 
-    # A reversed signal closes the old virtual ETF at its own reference quote first.
+    # Reversal: close the old ETF at its own price, even if the new entry is blocked.
     if isinstance(position, dict):
         old_ticker = str(position.get("ticker") or "").upper().strip()
         try:
@@ -3325,41 +3323,102 @@ def record_usa_observation_virtual_signal(
         except (TypeError, ValueError):
             old_reference_price = 0.0
         if old_reference_price <= 0:
+            try:
+                old_reference_price = float(fetch_current_price(old_ticker, mode="USA") or 0.0)
+            except Exception as e:
+                log_to_file(
+                    f"⚠️ [USA OBS VIRTUAL] 반대신호 가상청산 가격 조회 실패 "
+                    f"| ticker={old_ticker} | {type(e).__name__}: {e}"
+                )
+                old_reference_price = 0.0
+        if old_reference_price <= 0:
             log_to_file(
                 f"⚠️ [USA OBS VIRTUAL] 반대신호 가상청산 보류 "
                 f"| old={old_ticker} price_unavailable | new={ticker}"
             )
             return False
         if not _usa_observation_virtual_close_position(
-            state, old_reference_price, signal_time or now_ny.isoformat(), "SIGNAL_SWITCH"
+            state,
+            old_reference_price,
+            signal_time or now_ny.isoformat(),
+            "SIGNAL_SWITCH",
         ):
             return False
         _usa_observation_virtual_save(state)
         position = None
 
+    # Apply the same strategy entry gates used for live entries. Exits above remain allowed.
     if not bool(entry_allowed):
-        log_to_file(
-            f"⏸️ [USA OBS VIRTUAL] 신규 가상진입 보류 "
-            f"| direction={direction} | ENTRY_FILTER=WAIT"
-        )
-        _usa_observation_virtual_save(state)
         return True
 
-    # Match the real strategy's NY 15:50~16:00 no-new-entry guard.
     if now_ny.strftime("%H%M") >= "1550":
-        log_to_file(
-            f"⏸️ [USA OBS VIRTUAL] 마감 가드로 신규 가상진입 금지 "
-            f"| direction={direction} | NY={now_ny.strftime('%H:%M')}"
+        log_event_keepalive(
+            "USA_OBS_VIRTUAL_CLOSE_GUARD",
+            f"⏸️ [USA OBS VIRTUAL] 마감 가드로 신규 가상진입 금지 | direction={direction} "
+            f"| NY={now_ny.strftime('%H:%M')}",
+            interval_sec=60,
         )
-        _usa_observation_virtual_save(state)
         return True
 
+    if direction == "BULLISH" and bool(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_FILTER_ENABLED", True)):
+        try:
+            nq_entry_risk = _evaluate_usa_nq_soxl_entry_risk()
+            if bool(nq_entry_risk.get("blocked", False)):
+                log_event_keepalive(
+                    "USA_OBS_VIRTUAL_NQ_BLOCK",
+                    f"🛡️ [USA OBS VIRTUAL] NQ 위험으로 SOXL 가상진입 보류 "
+                    f"| {nq_entry_risk.get('reason') or 'NQ 위험 기준 충족'}",
+                    interval_sec=60,
+                )
+                return True
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [USA OBS VIRTUAL] NQ 진입 필터 확인 실패 — 진입은 기존 조건으로 진행: "
+                f"{type(e).__name__}: {e}"
+            )
+
+    try:
+        macro_risk = _evaluate_usa_macro_stall_filter()
+        if bool(macro_risk.get("block_all_entries", False)):
+            log_event_keepalive(
+                "USA_OBS_VIRTUAL_MACRO_BLOCK",
+                f"⏸️ [USA OBS VIRTUAL] 거시 위험으로 신규 가상진입 보류 "
+                f"| {macro_risk.get('reason') or 'MACRO_STALL'}",
+                interval_sec=60,
+            )
+            return True
+        if direction == "BULLISH" and bool(macro_risk.get("block_bullish", False)):
+            log_event_keepalive(
+                "USA_OBS_VIRTUAL_MACRO_BULLISH_BLOCK",
+                f"🛡️ [USA OBS VIRTUAL] MACRO RISK-OFF로 SOXL 가상진입 보류 "
+                f"| {macro_risk.get('reason') or 'BULLISH blocked'}",
+                interval_sec=60,
+            )
+            return True
+    except Exception as e:
+        log_to_file(
+            f"⚠️ [USA OBS VIRTUAL] 거시 진입 필터 확인 실패 — 진입은 기존 조건으로 진행: "
+            f"{type(e).__name__}: {e}"
+        )
+
+    try:
+        target_reference_price = float(prices.get(ticker) or 0.0)
+    except (TypeError, ValueError):
+        target_reference_price = 0.0
+    if target_reference_price <= 0:
+        try:
+            target_reference_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+        except Exception as e:
+            log_to_file(
+                f"⚠️ [USA OBS VIRTUAL] 가상진입 가격 조회 실패 "
+                f"| ticker={ticker} | {type(e).__name__}: {e}"
+            )
+            target_reference_price = 0.0
     if target_reference_price <= 0:
         log_to_file(
             f"⚠️ [USA OBS VIRTUAL] 가상진입 기준가 없음 "
             f"| direction={direction} ticker={ticker}"
         )
-        _usa_observation_virtual_save(state)
         return False
 
     equity = float(state.get("equity", state.get("initial_capital", 10000.0)) or 0.0)
@@ -13259,6 +13318,19 @@ def execute_decision(
     # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
     # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
     if is_observation_mode():
+        if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH"):
+            try:
+                record_usa_observation_virtual_signal(
+                    direction=trigger_signal,
+                    prices={},
+                    entry_allowed=bool(initial_entry_allowed and entry_filter_allowed),
+                    signal_time=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+                )
+            except Exception as _usa_obs_virtual_error:
+                log_to_file(
+                    f"⚠️ [USA OBS VIRTUAL] 결정 루프 기록 실패: "
+                    f"{type(_usa_obs_virtual_error).__name__}: {_usa_obs_virtual_error}"
+                )
         target_lev = USA_LEV if mode == "USA" else KOR_LEV
         target_inv = USA_INV if mode == "USA" else KOR_INV
         cached = (BALANCE_CACHE.get(mode) or {}).get("holdings") or {}
@@ -27890,24 +27962,6 @@ def data_thread():
                             log_to_file(
                                 f"⚠️ [KOR OBS VIRTUAL] 신호 기록 실패: "
                                 f"{type(_kor_virtual_signal_error).__name__}: {_kor_virtual_signal_error}"
-                            )
-
-                    # 10.27.03: While AUTO is OFF, persist the same actionable USA direction flips as a separate paper-trading ledger.
-                    if mode == "USA" and is_observation_mode():
-                        try:
-                            record_usa_observation_virtual_signal(
-                                direction=execution_signal,
-                                prices={
-                                    str(USA_LEV).upper(): float(soxl_price or 0.0),
-                                    str(USA_INV).upper(): float(soxs_price or 0.0),
-                                },
-                                entry_allowed=bool(entry_filter_allowed),
-                                signal_time=signal_price_lookup_kst,
-                            )
-                        except Exception as _usa_virtual_signal_error:
-                            log_to_file(
-                                f"⚠️ [USA OBS VIRTUAL] 신호 기록 실패: "
-                                f"{type(_usa_virtual_signal_error).__name__}: {_usa_virtual_signal_error}"
                             )
 
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
