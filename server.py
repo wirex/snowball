@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.12
+# Version: 10.27.13
+# 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
 # 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
 # 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
 # 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
@@ -219,9 +220,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.12"
-KOR_ENGINE_VERSION = "10.27.12"
-USA_ENGINE_VERSION = "10.27.12"
+VERSION = "10.27.13"
+KOR_ENGINE_VERSION = "10.27.13"
+USA_ENGINE_VERSION = "10.27.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18398,11 +18399,12 @@ def _run_scheduled_preopen_ai(market, session_date, time_label):
 
 
 def check_pre_market_time():
-    """KOR/USA 장전 데이터 관찰 및 리포트 스케줄.
+    """KOR/USA 장전 스냅샷 및 리포트 스케줄.
 
-    Gemini는 반복 호출하지 않는다.
-    - KOR: 거래일에만 08:00부터 5분 간격 관찰 → 08:30부터 10분 간격 Telegram 리포트 → 08:50~09:00 최종판단 1회
-    - USA: 거래일에만 NY 07:30부터 10분 간격 관찰+Telegram 리포트 → NY 09:20~09:30 최종판단 1회    - KOR/USA 공휴일은 서로 독립 판정하여 휴장 시장의 장전 리포트/Gemini를 차단
+    - KOR: 08:00부터 스냅샷 수집, Vertex/Gemini는 08:55 KST에 하루 1회
+    - USA: NY 07:30부터 스냅샷 수집, Vertex/Gemini는 NY 09:25에 하루 1회
+    - 그 외 자동 중립 재시도/가격이탈/구조/방향전환 재분석은 비활성화
+    - KOR/USA 휴장일은 서로 독립 처리한다.
     """
     global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE, KOR_PREMARKET_LAST_REPORT_TS
     global KOR_DIVERGENCE_HISTORY, KOR_DIVERGENCE_LAST_SNAPSHOT_TS, KOR_DIVERGENCE_LAST_ALERT_TS, KOR_DIVERGENCE_ACTIVE
@@ -18500,7 +18502,7 @@ def check_pre_market_time():
     # --------------------------------------------------------------
 
     # USA: 장전 데이터는 스냅샷 용도로만 수집한다.
-    # 정규장 5분 후(뉴욕 09:35)에 최초 Vertex 판단을 하고 이후 ±1.20% 이탈마다 재질의한다.
+    # Vertex API는 정규장 5분 전(뉴욕 09:25)에 하루 1회만 호출하며, 이후 자동 재질의하지 않는다.
     # --------------------------------------------------------------
     usa_observe_minutes = int(
         LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120
@@ -18541,8 +18543,7 @@ def check_pre_market_time():
             name="USAPreOpenVertex",
         ).start()
 
-    # Neutral/missing KOR Vertex results retry 10 minutes after first use, starting at 09:00 KST.
-    _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst)
+    # AI_MANUAL_ONLY: 개장 후 KOR 중립 결과의 자동 재호출은 비활성화한다.
 
 
 def check_market_time():
