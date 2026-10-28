@@ -21653,7 +21653,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                  if forecast_window.get("session") == "REGULAR" else
                  "국내 정규장 밖에는 K200F 선물의 현재 방향과 5/15/30/60분 모멘텀을 우선해 다음 정규장 방향을 판단하고, KODEX 200 현물의 오래된 봉은 현재 시세로 간주하지 않는다. "
              )
-            "technical_structure.nq_futures_global_context에 제공된 NQ 선물의 현재가와 5/15/30/60분 변화는 글로벌 위험 선행지표로 보조 사용하되, KOSPI200 선물보다 우선하지 않는다. "
+            + "technical_structure.nq_futures_global_context에 제공된 NQ 선물의 현재가와 5/15/30/60분 변화는 글로벌 위험 선행지표로 보조 사용하되, KOSPI200 선물보다 우선하지 않는다. "
             "각 시장 데이터의 last_completed_bar_utc/data_age_minutes/freshness를 확인하고 freshness=STALE이거나 시각이 누락된 데이터로 방향을 단정하지 않는다. "
             "technical_structure.quant_state.snapshot_available과 snapshot_stale을 먼저 확인하고, 스냅샷이 유효하면 EMA5/EMA10/EMA20, EMA20 기울기, 교차·pending·확인 봉 수 및 MAJOR_SWING_3M_TRIGGER를 실제 QUANT 근거로 비교하라. "
             "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
