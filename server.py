@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.27.22
-# 10.27.22: Rewrite Telegram /help to match supported commands and remove /bu direction/buy alias collision.
+# Version: 10.28.01
+# 10.28.01: Suppress NQ stale-data alerts during the scheduled New York 17:00-18:00 futures maintenance pause.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
@@ -227,9 +227,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.27.22"
-KOR_ENGINE_VERSION = "10.27.22"
-USA_ENGINE_VERSION = "10.27.22"
+VERSION = "10.28.01"
+KOR_ENGINE_VERSION = "10.28.01"
+USA_ENGINE_VERSION = "10.28.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12710,6 +12710,40 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
     if not bool(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_FILTER_ENABLED", True)):
         return {"level": "DISABLED", "blocked": False, "reason": "filter disabled"}
 
+    # CME equity-index futures have a scheduled daily maintenance pause from
+    # 17:00 to 18:00 America/New_York. During this expected no-trade window,
+    # stale 5m bars are not a data outage and must not trigger a Telegram guard alert.
+    _nq_ny_now = datetime.now(ZoneInfo("America/New_York"))
+    _nq_in_scheduled_pause = (
+        _nq_ny_now.weekday() <= 4
+        and _nq_ny_now.hour == 17
+    )
+    if _nq_in_scheduled_pause:
+        _scheduled = {
+            "ts": time.time(),
+            "level": "SCHEDULED_PAUSE",
+            "blocked": False,
+            "reason": "NQ 정기 거래 중단 시간(뉴욕 17:00~18:00)",
+            "nq_pct": None,
+            "change_5m_pct": None,
+            "change_15m_pct": None,
+            "ema5": None,
+            "ema20": None,
+            "bar_age_min": None,
+            "breadth_bear": None,
+            "weighted_direction": None,
+            "semiconductor_confirmed": False,
+        }
+        _prior_nq_level = str(LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_LAST_LEVEL") or "")
+        LIVE_CONFIG["_USA_NQ_SOXL_RISK_CACHE"] = dict(_scheduled)
+        LIVE_CONFIG["_USA_NQ_SOXL_RISK_LAST_LEVEL"] = "SCHEDULED_PAUSE"
+        if _prior_nq_level != "SCHEDULED_PAUSE":
+            log_to_file(
+                "🕔 [NQ SOXL RISK] SCHEDULED_PAUSE | "
+                "뉴욕 17:00~18:00 정기 휴장 — stale NQ 경고 생략, 신규매수 차단 없음"
+            )
+        return dict(_scheduled)
+
     now_ts = time.time()
     cached = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
     cache_ttl = max(15.0, float(LIVE_CONFIG.get("USA_NQ_SOXL_RISK_CACHE_TTL_SEC", 60) or 60))
@@ -12900,7 +12934,7 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
                 "• 기존 포지션 관리 및 청산 판단은 계속 허용"
             )
         elif result["level"] == "NORMAL" and previous_level in (
-            "RISK_OFF", "STRONG_RISK_OFF", "DATA_UNAVAILABLE"
+            "RISK_OFF", "STRONG_RISK_OFF", "DATA_UNAVAILABLE", "SCHEDULED_PAUSE"
         ):
             message = (
                 "✅ [FUTURES RECOVERY] USA\n"
