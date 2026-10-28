@@ -21665,7 +21665,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "미국 10년물 국채수익률(us10y_treasury_yield)도 보조지표로 확인하고, 최근 금리가 급등하면서 미국 반도체/NQ가 하락하면 글로벌 위험회피 압력을 하락 근거로 반영한다. "
             "금리 데이터가 누락되면 값을 추정하지 말고 unavailable로 취급한다. "
             "전일 KODEX200 수익률이나 과거 정규장 수익률은 제공되지 않았으므로 추정하지 않는다. "
-            "데이터가 충돌하면 KOSPI200 선물의 최신 단기 모멘텀을 우선한다. "
+            "데이터가 충돌하면 국내 정규장 중에는 KODEX 200 최신 완료봉과 K200F 선물의 일치 여부를 함께 확인하고, 정규장 밖에는 KOSPI200 선물의 최신 단기 모멘텀을 우선한다. "
             "단기 방향이 명확하지 않으면 NEUTRAL을 사용한다.\n\n"
             "반드시 JSON 하나만 반환한다. "
             "keys=bias,confidence,target_price,horizon,reason. "
