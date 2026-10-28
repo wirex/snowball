@@ -11163,7 +11163,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 trigger = f"{mode}_UPTREND_LOCK_BULLISH"
             else:
                 # Block a new BEARISH flip; keep the last valid direction (usually BULLISH/NEUTRAL).
-                # Exception: preserve the fresh fast bearish reversal already accepted above.
+                # Preserve the fast bearish reversal at this completed-bar key.
                 if _kor_recent_bearish_flip_same_bar:
                     state["direction"] = "BEARISH"
                     direction = "BEARISH"
