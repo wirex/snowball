@@ -227,10 +227,11 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
+# 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.28.05"
-KOR_ENGINE_VERSION = "10.28.05"
-USA_ENGINE_VERSION = "10.28.05"
+VERSION = "10.28.06"
+KOR_ENGINE_VERSION = "10.28.06"
+USA_ENGINE_VERSION = "10.28.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6149,8 +6150,18 @@ def _build_startup_restored_timing_message(record, mode: str, current_session: s
         pass
     if not original_time:
         original_time = "이전 상태 파일에서 확인 불가"
+    current_direction = str(current_direction or "NEUTRAL").upper().strip()
+    current_direction_label = {
+        "BULLISH": "BULLISH (상승)",
+        "BEARISH": "BEARISH (하락)",
+        "NEUTRAL": "NEUTRAL (중립)",
+    }.get(current_direction, current_direction)
     direction = str(record.get("direction") or current_direction or "NEUTRAL").upper().strip()
-    direction_label = "BULLISH (상승)" if direction == "BULLISH" else "BEARISH (하락)"
+    direction_label = (
+        "BULLISH (상승)" if direction == "BULLISH"
+        else "BEARISH (하락)" if direction == "BEARISH"
+        else "NEUTRAL (중립)"
+    )
     lines = raw_message.splitlines() if raw_message else []
     header = lines[0].strip() if lines and lines[0].lstrip().startswith("📌 [매매]") else (
         f"📌 [매매] {mode} | {current_session}"
@@ -6165,9 +6176,13 @@ def _build_startup_restored_timing_message(record, mode: str, current_session: s
             or trimmed.startswith("• 이전 신호 발생 시각:")
             or trimmed.startswith("• 재시작 후 방향 확인 시각:")
             or trimmed.startswith("• 알림 구분:")
+            or trimmed.startswith("• 방향:")
         ):
             continue
-        body.append(line)
+        if trimmed.startswith("• 판단:"):
+            body.append("• 이전 알림 당시 판단:" + trimmed[len("• 판단:"):])
+        else:
+            body.append(line)
     if str(record.get("recovered_from") or "") == "LEGACY_STATE":
         original_time_label = "이전 알림 시각(상태 파일에서 추정)"
     else:
@@ -6175,6 +6190,7 @@ def _build_startup_restored_timing_message(record, mode: str, current_session: s
     metadata = [
         f"• {original_time_label}: {original_time} KST",
         f"• 재시작 후 방향 확인 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST",
+        f"• 복원된 방향: {current_direction_label}",
         f"• 복원 방향 확인: 현재 Quant {current_direction} / 이전 알림 {direction_label}",
         "• 알림 구분: 이전 매매 알림을 다시 표시한 것입니다. 새로운 방향전환이나 신규 주문 지시가 아닙니다.",
         "• 가격/필터 정보는 이전 알림 당시 기록이며, 실제 체결 여부는 별도 체결 로그를 확인하세요.",
