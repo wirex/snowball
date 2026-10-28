@@ -11,6 +11,7 @@ server.py - KOR / USA Unified Trading System
 # 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
 # 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
+# 10.28.07: Make manual /ai session-aware; pass fresh VIX/VXN/WTI/NVDA features to USA and KOR; identify SOXL/KODEX 200 targets.
 # 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
 # 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
@@ -229,9 +230,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.28.06"
-KOR_ENGINE_VERSION = "10.28.06"
-USA_ENGINE_VERSION = "10.28.06"
+VERSION = "10.28.07"
+KOR_ENGINE_VERSION = "10.28.07"
+USA_ENGINE_VERSION = "10.28.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -20338,6 +20339,49 @@ def _build_ai_usa_session_context():
     }
 
 
+def _manual_ai_forecast_window(market):
+    """Choose a transparent direction-forecast window from the actual session at /ai time."""
+    market = str(market or "").upper().strip()
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    result = {
+        "market": market,
+        "analysis_time_kst": now_kst.isoformat(timespec="seconds"),
+        "session": "UNKNOWN",
+        "label": "현재 시점의 데이터로 단기 방향을 판단; 데이터가 불명확하면 NEUTRAL",
+    }
+    if market == "USA":
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        session = str(get_usa_session(now_ny) or "UNKNOWN").upper().strip()
+        result["analysis_time_new_york"] = now_ny.isoformat(timespec="seconds")
+        result["session"] = session
+        labels = {
+            "REGULAR": "현재부터 오늘 미국 정규장 마감(16:00 ET)까지; 향후 30~60분의 완료봉 추세를 우선 확인",
+            "PREMARKET": "오늘 미국 정규장(09:30~16:00 ET) 방향; 프리마켓 NQ·반도체 움직임을 선행지표로 사용",
+            "DAY": "현재 KIS 미국 주간거래 세션 내 방향; NQ 선물을 우선하고 정규장 현물 지표가 오래되면 비중을 낮춤",
+            "AFTER": "다음 미국 정규장(다음 거래일 09:30~16:00 ET) 방향; 애프터마켓은 선행정보로 사용",
+            "CLOSED": "다음 미국 정규장(다음 거래일 09:30~16:00 ET) 방향; 휴장 여부와 데이터 freshness를 확인",
+        }
+        result["label"] = labels.get(session, labels["CLOSED"])
+        return result
+
+    if market == "KOR":
+        hm = int(now_kst.strftime("%H%M"))
+        try:
+            is_open_day, _reason = is_trading_day("KOR")
+            is_open_day = bool(is_open_day)
+        except Exception:
+            is_open_day = now_kst.weekday() < 5
+        if is_open_day and now_kst.weekday() < 5 and 900 <= hm < 1530:
+            result["session"] = "REGULAR"
+            result["label"] = "현재부터 오늘 국내 정규장 마감(15:30 KST)까지; KODEX 200 완료봉 추세를 우선"
+        else:
+            result["session"] = "CLOSED"
+            result["label"] = "다음 국내 정규장(09:00~15:30 KST) 방향; K200F 선물과 글로벌 위험지표를 선행 참고"
+        return result
+
+    return result
+
+
 def _build_ai_nq_soxl_entry_risk_context():
     """Expose the existing order-gate result to Vertex without causing another market-data request."""
     cached = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
@@ -20395,8 +20439,47 @@ def _build_ai_nq_soxl_entry_risk_context():
     }
 
 
+def _build_ai_global_risk_context(existing_features=None):
+    """Latest completed 5-minute VIX/VXN/WTI/NVDA features, with timestamps/freshness."""
+    existing_features = existing_features if isinstance(existing_features, dict) else {}
+    specs = [
+        ("^VIX", "vix", "VIX"),
+        ("^VXN", "vxn", "NASDAQ-100 VXN"),
+        ("CL=F", "wti_crude_oil", "WTI crude oil"),
+        ("NVDA", "nvidia", "NVIDIA"),
+    ]
+    out = {}
+    missing = []
+    for symbol, key, label in specs:
+        existing = existing_features.get(symbol)
+        if isinstance(existing, dict):
+            out[key] = existing
+        else:
+            missing.append((symbol, key, label))
+    if missing:
+        with ThreadPoolExecutor(max_workers=min(4, len(missing))) as executor:
+            future_map = {
+                executor.submit(_build_ai_intraday_features, symbol, label): (symbol, key)
+                for symbol, key, label in missing
+            }
+            for future, (symbol, key) in future_map.items():
+                try:
+                    out[key] = future.result()
+                except Exception as exc:
+                    out[key] = {
+                        "symbol": symbol, "data_available": False,
+                        "freshness": "UNAVAILABLE",
+                        "error": type(exc).__name__,
+                    }
+    out["interpretation_rule"] = (
+        "Use only available, fresh completed-bar data. Rising WTI is not automatically bearish; "
+        "weigh it as a macro risk factor when it coincides with rising VIX/VXN and weakness in NQ/NVDA/SOXX."
+    )
+    return out
+
+
 def _build_ai_usa_context():
-    syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC"),("QQQ","NASDAQ-100 ETF"),("SPY","S&P 500 ETF"),("^VXN","NASDAQ-100 volatility index")]
+    syms=[("SOXL","SOXL"),("SOXX","SOXX"),("NQ=F","NQ선물"),("NVDA","NVDA"),("MU","MU"),("AMD","AMD"),("AVGO","AVGO"),("TSM","TSMC"),("QQQ","NASDAQ-100 ETF"),("SPY","S&P 500 ETF"),("^VIX","VIX"),("^VXN","NASDAQ-100 volatility index"),("CL=F","WTI crude oil")]
     d={s:_build_ai_intraday_features(s,l) for s,l in syms}
 
     # 동일 스냅샷을 재사용해 Yahoo 재조회로 값이 달라지는 것을 방지한다.
@@ -20461,6 +20544,8 @@ def _build_ai_usa_context():
             "vxn_nasdaq_volatility": d["^VXN"],
         },
         "session_context": _build_ai_usa_session_context(),
+        "global_risk_indicators": _build_ai_global_risk_context(d),
+        "wti_crude_oil": d["CL=F"],
         "nq_soxl_entry_risk_gate": _build_ai_nq_soxl_entry_risk_context(),
         "us10y_treasury_yield": us10y_yield,
         "semiconductor_leaders": [d[s] for s in ("NVDA","MU","AMD","AVGO","TSM") if d[s].get("data_available")],
@@ -20469,7 +20554,7 @@ def _build_ai_usa_context():
             "SOXX": soxx_momentum,
             "NQ": nq_momentum,
         },
-        "vix": _build_ai_vix_context(),
+        "vix": d["^VIX"],
         "vwap": {
             "SOXL": soxl_vwap,
             "SOXX": soxx_vwap,
@@ -20692,6 +20777,15 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             )
 
         usa_ai_context = _build_ai_usa_context()
+        forecast_window = _manual_ai_forecast_window("USA")
+        _quant_entry_candidate = str(
+            LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION") or ""
+        ).upper().strip()
+        forecast_window_label = (
+            "향후 15~30분 신규진입 후보 확인"
+            if _quant_entry_candidate in ("BULLISH", "BEARISH")
+            else forecast_window["label"]
+        )
 
         live_price = 0.0
         try:
@@ -20761,9 +20855,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         prompt = (
             "너는 SOXL 단기 방향 분석 모델이다. "
             "주가의 미래를 보장하지 말고, 제공된 데이터만으로 방향을 판단하라. "
-            "일반 분석의 전망기간은 1D(다음 거래일)로 고정한다. "
-            "단, [실시간 신규진입 최종확인] 문구가 추가되면 다음 15~30분의 단기 방향 일치 여부를 우선 판단하라. "
-            "horizon 필드는 응답 스키마 호환을 위해 1D로 반환하라. "
+            f"방향 전망기간은 현재 세션 기준으로 {forecast_window_label}이다. "
+            "정규장 중에는 최신 완료봉을 이용해 당일 남은 세션의 방향을 판단하고, 프리마켓은 오늘 정규장, 애프터/휴장/주간거래는 다음 정규장 전망을 우선한다. "
+            "target_price의 horizon=1D는 다음 거래일 목표가격 기준으로 유지하며 방향 전망기간과 별개다. "
+            "단, [실시간 신규진입 최종확인]이 있으면 방향 판단은 다음 15~30분을 우선한다. "
             "최근 가격, SMA20/50, RSI14, MACD, 변동성을 함께 평가하라. "
             "Snowball QUANT 상태와 완료된 1M/5M/15M 단기 방향, SOXX, NQ 선물, QQQ, SPY, VIX, VXN, VWAP, "
             "반도체 상위종목의 실제 지수비중 가중 방향을 함께 평가하라. "
@@ -20795,6 +20890,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             "SOXL 단기 Bias와 QUANT/레거시 추세엔진가 BULLISH로 정렬되어 있으면 RSI2가 85/95 이상이어도 방향은 BULLISH로 유지하고 "
             "ENTRY_RISK만 OVERBOUGHT/EXTREME_OVERBOUGHT로 표시하라. "
             "RSI2 과매수는 BULLISH를 자동으로 BEARISH로 뒤집는 조건이 아니라 추격매수 위험 요인으로 reason에 반영하라. "
+            "global_risk_indicators의 VIX, VXN, WTI(CL=F), NVIDIA(NVDA)와 각 데이터의 freshness/완료봉 시각을 반드시 확인하라. "
+            "WTI 상승만으로 BEARISH를 단정하지 말고, WTI 상승과 VIX/VXN 상승, NQ·NVDA·SOXX 약세가 동시에 나타날 때 거시 위험회피 근거를 강화하라. "
             "미국 10년물 국채수익률(us10y_treasury_yield)을 반드시 확인하라. 현재 금리, 전일 대비 변화(%p/bp), 5/15/30/60/120분 변화가 제공되면 함께 평가하라. "
             "금리가 단시간에 급등하고 NQ 선물과 SOXX가 함께 하락하면 금리발 위험회피(risk-off)로 판단 근거에 명시하고 하락 위험을 높여라. "
             "금리 데이터가 누락되면 값을 추정하지 말고 unavailable로 취급하라. "
@@ -20814,7 +20911,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                 "SOXL": round(soxl_current, 4) if soxl_current > 0 else None,
                 "SOXS": round(soxs_current, 4) if soxs_current > 0 else None,
             }, ensure_ascii=False)
-            + "\n\n현재 기술지표:\n"
+            + f"\n\n방향 전망기간: {forecast_window_label}\n분석시각(KST): {forecast_window.get('analysis_time_kst')}\n세션: {forecast_window.get('session')}\n" + "\n\n현재 기술지표:\n"
             + json.dumps(recent_context, ensure_ascii=False)
             + "\n\n최근 30개 일봉:\n"
             + json.dumps(rows, ensure_ascii=False)
@@ -21206,6 +21303,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
             f"• 기준가 조회 시각: {price_snapshot_time}\n"
+            f"• 분석 대상: SOXL | 방향 전망기간: {forecast_window_label}\n"
             f"• QUANT 현재 방향: {quant_label}\n"
             f"• Vertex 판단(위 기준가 조회 시점의 자료 기준): {bias_label} → {target_label} ({confidence_text})\n"
             f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
@@ -21383,6 +21481,12 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         k200_window = _kor_k200_momentum_windows((5, 15, 30, 60))
 
         kor_ai_context = _build_ai_kor_context()
+        global_risk_context = _build_ai_global_risk_context()
+        forecast_window = _manual_ai_forecast_window("KOR")
+        forecast_window_label = (
+            "현재 장중 전환 후보의 향후 15~30분 확인"
+            if candidate_validation else forecast_window["label"]
+        )
 
         # 9.30.9: KOR /ai가 Yahoo 순차 조회 때문에 오래 걸리지 않도록 병렬 조회한다.
         # 동일한 session 기준을 유지하면서 종목별 네트워크 대기를 병렬화한다.
@@ -21465,6 +21569,12 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 "recent_change_sample_count": int(k200_window.get("_sample_count") or 0),
             },
             "semiconductor_top10": component_rows,
+            "global_risk_indicators": global_risk_context,
+            "analysis_forecast_window": {
+                "label": forecast_window_label,
+                "analysis_time_kst": forecast_window.get("analysis_time_kst"),
+                "session": forecast_window.get("session"),
+            },
             "supporting_market_data": {
                 key: {
                     "price": round(float(item["price"]), 4),
@@ -21535,14 +21645,21 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 f"제공된 최신 데이터로 현재 장중 후보방향 {candidate_direction}이 유효한지 판단하라. "
                 "장중 반전 후보와 관련한 단기 방향만 평가하고, 후보 방향 지지가 약하면 후보와 다른 bias 또는 NEUTRAL을 반환하라. "
                 if candidate_validation else
-                "제공된 최신 데이터만으로 KOSPI200의 다음 1~3 거래일 방향을 판단하라. "
+                f"KODEX 200(069500) 기준 방향 전망기간은 {forecast_window_label}이다. 제공된 최신 데이터만으로 해당 기간의 상승·하락·중립을 판단하라. "
+                "target_price의 horizon(1D/3D)은 목표가격 기준이며 방향 전망기간과 구분한다. "
             )
-            + "KOSPI200 야간선물의 현재 방향과 5/15/30/60분 모멘텀을 최우선으로 본다. "
+            + (
+                 "국내 정규장 중에는 KODEX 200(069500)의 최신 완료봉 모멘텀/EMA/RSI/구조를 1차로 보고 K200F 선물로 확인한다. "
+                 if forecast_window.get("session") == "REGULAR" else
+                 "국내 정규장 밖에는 K200F 선물의 현재 방향과 5/15/30/60분 모멘텀을 우선해 다음 정규장 방향을 판단하고, KODEX 200 현물의 오래된 봉은 현재 시세로 간주하지 않는다. "
+             )
             "technical_structure.nq_futures_global_context에 제공된 NQ 선물의 현재가와 5/15/30/60분 변화는 글로벌 위험 선행지표로 보조 사용하되, KOSPI200 선물보다 우선하지 않는다. "
             "각 시장 데이터의 last_completed_bar_utc/data_age_minutes/freshness를 확인하고 freshness=STALE이거나 시각이 누락된 데이터로 방향을 단정하지 않는다. "
             "technical_structure.quant_state.snapshot_available과 snapshot_stale을 먼저 확인하고, 스냅샷이 유효하면 EMA5/EMA10/EMA20, EMA20 기울기, 교차·pending·확인 봉 수 및 MAJOR_SWING_3M_TRIGGER를 실제 QUANT 근거로 비교하라. "
             "KODEX200 완료 5분봉 모멘텀/EMA20/RSI14/ATR/실제 Swing Point 구조와 일봉 SMA20/50/RSI14/MACD도 확인한다. "
-            "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
+            "global_risk_indicators의 최신 완료 5분봉 VIX, VXN, WTI(CL=F), NVIDIA(NVDA)와 freshness를 반드시 확인해 글로벌 위험선호를 판단한다. "
+             "WTI 상승 하나만으로 하락을 단정하지 말고, WTI/VIX/VXN 동반 상승과 NQ/NVDA/반도체 약세가 함께 나타날 때 위험회피 가중치를 높인다. "
+             "미국 반도체 상위 10개 종목은 실제 기초지수 비중(index_weight)을 반영해 보조 판단한다. "
             "HH+HL은 상승구조, LH+LL은 하락구조, HH+LL 또는 LH+HL은 혼합/충돌이며 LL 하나만으로 하락전환하지 않는다. "
             "하이닉스 ADR과 VIXY도 보조지표로 사용한다. "
             "미국 10년물 국채수익률(us10y_treasury_yield)도 보조지표로 확인하고, 최근 금리가 급등하면서 미국 반도체/NQ가 하락하면 글로벌 위험회피 압력을 하락 근거로 반영한다. "
@@ -22012,6 +22129,8 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "🧠 [Vertex/Gemini 결과] 한국 시장\n"
             f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
+            f"• 분석 대상: KODEX 200 (069500) | 방향 전망기간: {forecast_window_label}\n"
+            f"• 분석 시각: {forecast_window.get('analysis_time_kst')}\n"
             f"• QUANT 현재 방향: {kor_quant_label}\n"
             f"• Vertex 판단: {emoji} {bias_ko} → {target_label} "
             f"(신뢰도 {confidence * 100:.1f}%)\n"
