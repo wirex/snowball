@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.03
-# 10.28.03: Reduce KOR EMA whipsaws by keeping 60-bar structure locks authoritative and preventing unconfirmed forced reversals.
+# Version: 10.28.04
+# 10.28.04: Send USA session boundary alerts (especially DAY→PREMARKET) through Telegram despite trade-only background suppression.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
@@ -227,9 +227,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.28.03"
-KOR_ENGINE_VERSION = "10.28.03"
-USA_ENGINE_VERSION = "10.28.03"
+VERSION = "10.28.04"
+KOR_ENGINE_VERSION = "10.28.04"
+USA_ENGINE_VERSION = "10.28.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2236,7 +2236,19 @@ def send_telegram_message(msg, manual_ai=False):
     _background_only = any(
         marker.lower() in _msg_lower for marker in _telegram_background_only_markers
     )
-    if _background_only and not _telegram_trade_or_execution and not _manual_ai_output:
+    # 10.28.04: Send explicit session start/transition/end alerts even in trade-only mode.
+    # In particular, the USA DAY -> PREMARKET transition marks the point when new
+    # extended-hours price discovery begins; suppressing it leaves users seeing only DAY state.
+    _telegram_session_boundary = bool(
+        "[SESSION]" in str(msg)
+        and any(_session_word in str(msg) for _session_word in ("→", " 시작", " 종료"))
+    )
+    if (
+        _background_only
+        and not _telegram_trade_or_execution
+        and not _manual_ai_output
+        and not _telegram_session_boundary
+    ):
         log_to_file(
             f"⏭️ [TELEGRAM TRADE-ONLY] 비매매 백그라운드 메시지 억제 "
             f"| prefix={str(msg).splitlines()[0][:100]}"
