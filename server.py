@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.09
+# Version: 10.28.10
+# 10.28.10: Restrict automatic Google AI observation to EMA5/EMA20 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
 # 10.28.09: Scope NQ risk-transition observer triggers to USA sessions while keeping all periodic AI output observation-only.
 # 10.28.08: Add Google Gemini observation-only periodic market reports to Telegram; never apply them to Quant or orders.
 # 10.28.07: Make manual /ai session-aware; include fresh VIX/VXN/WTI/NVDA data and explicit SOXL/KODEX 200 targets.
@@ -232,9 +233,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.28.09"
-KOR_ENGINE_VERSION = "10.28.09"
-USA_ENGINE_VERSION = "10.28.09"
+VERSION = "10.28.10"
+KOR_ENGINE_VERSION = "10.28.10"
+USA_ENGINE_VERSION = "10.28.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6382,6 +6383,18 @@ def save_engine_state(preserve_last_direction=True):
                 "EMA520_CROSS_STATE": dict(
                     ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
+                ),
+                "GOOGLE_AI_OBSERVER_LAST_TS": float(
+                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0
+                ),
+                "GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT": str(
+                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT", "") or ""
+                ),
+                "GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET": dict(
+                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET") or {}
+                ),
+                "GOOGLE_AI_OBSERVER_CROSS_PENDING": dict(
+                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING") or {}
                 ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
@@ -18496,6 +18509,139 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
 
 
 
+
+def _restore_google_ai_observer_state():
+    """Restore cooldown/event data persisted with the trading state."""
+    if bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_STATE_RESTORED", False)):
+        return
+    try:
+        doc = _load_engine_state_document()
+        sessions = doc.get("sessions") or {}
+        latest_ts = 0.0
+        latest_event = ""
+        seen_by_market = {}
+        pending = {}
+        pending_ts = -1.0
+        for saved in sessions.values():
+            if not isinstance(saved, dict):
+                continue
+            try:
+                saved_ts = float(saved.get("GOOGLE_AI_OBSERVER_LAST_TS") or 0)
+            except (TypeError, ValueError):
+                saved_ts = 0.0
+            if saved_ts >= latest_ts:
+                latest_ts = saved_ts
+                latest_event = str(saved.get("GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT") or latest_event)
+            saved_seen = saved.get("GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET")
+            if isinstance(saved_seen, dict):
+                seen_by_market.update({
+                    str(k): str(v) for k, v in saved_seen.items() if k and v
+                })
+            saved_pending = saved.get("GOOGLE_AI_OBSERVER_CROSS_PENDING")
+            if isinstance(saved_pending, dict) and saved_pending:
+                try:
+                    created_ts = float(saved_pending.get("created_ts") or 0)
+                except (TypeError, ValueError):
+                    created_ts = 0.0
+                if created_ts >= pending_ts:
+                    pending, pending_ts = dict(saved_pending), created_ts
+
+        try:
+            runtime_ts = float(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0)
+        except (TypeError, ValueError):
+            runtime_ts = 0.0
+        if runtime_ts <= 0 and latest_ts > 0:
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = latest_ts
+        if not str(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT") or "") and latest_event:
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT"] = latest_event
+        runtime_seen = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET")
+        if not isinstance(runtime_seen, dict):
+            runtime_seen = {}
+        runtime_seen.update(seen_by_market)
+        LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET"] = runtime_seen
+        runtime_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
+        if not isinstance(runtime_pending, dict) or not runtime_pending:
+            if pending:
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = pending
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [GOOGLE AI OBSERVER] state restore failed: {type(exc).__name__}: {exc}"
+        )
+    finally:
+        LIVE_CONFIG["_GOOGLE_AI_OBSERVER_STATE_RESTORED"] = True
+
+
+def _queue_google_ai_observer_cross(quant_result, mode, quant_direction=None):
+    """Queue only a new completed-bar EMA5/EMA20 golden/dead cross; never alters Quant."""
+    if not isinstance(quant_result, dict):
+        return False
+    market = str(mode or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        return False
+
+    golden = bool(quant_result.get("EMA520_GOLDEN_CROSS", False))
+    dead = bool(quant_result.get("EMA520_DEAD_CROSS", False))
+    if golden == dead:
+        return False
+
+    _restore_google_ai_observer_state()
+    cross_direction = "BULLISH" if golden else "BEARISH"
+    cross_type = "GOLDEN_CROSS" if golden else "DEAD_CROSS"
+    session_date = str(quant_result.get("EMA520_SESSION_DATE") or "").strip()
+    bar_key = str(
+        quant_result.get("EMA520_BAR_KEY")
+        or quant_result.get("EMA520_SIGNAL_BAR_KEY")
+        or ""
+    ).strip()
+    if not session_date or not bar_key:
+        return False
+
+    event_key = f"{market}:{session_date}:{bar_key}:{cross_type}"
+    seen = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET")
+    if not isinstance(seen, dict):
+        seen = {}
+        LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET"] = seen
+    if str(seen.get(market) or "") == event_key:
+        return False
+
+    seen[market] = event_key
+    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT"] = event_key
+    reference_direction = str(
+        quant_direction
+        or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+        or LIVE_CONFIG.get("TREND_DIRECTION")
+        or "NEUTRAL"
+    ).upper().strip()
+    if reference_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+        reference_direction = "NEUTRAL"
+    trigger = (
+        f"EMA5/EMA20 {cross_type} ({cross_direction}) | "
+        f"completed_bar={bar_key} | session={session_date}"
+    )
+    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {
+        "event_key": event_key,
+        "market": market,
+        "session": str(LIVE_CONFIG.get("USA_SESSION") or "") if market == "USA" else "REGULAR",
+        "session_date": session_date,
+        "bar_key": bar_key,
+        "cross_direction": cross_direction,
+        "trigger": trigger,
+        "quant_direction": reference_direction,
+        "created_ts": time.time(),
+    }
+    log_to_file(
+        f"🔔 [GOOGLE AI OBSERVER] EMA5/EMA20 cross queued | {event_key} "
+        f"| Quant(reference)={reference_direction} | cooldown=300s"
+    )
+    try:
+        save_engine_state()
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [GOOGLE AI OBSERVER] cross queue persist failed: {type(exc).__name__}: {exc}"
+        )
+    return True
+
+
 def _google_ai_observer_active_session():
     """Return the current market/session eligible for observation-only Google Gemini reports."""
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -18525,10 +18671,10 @@ def _google_ai_observer_active_session():
 
 
 def google_ai_observation_thread():
-    """Periodic Google Gemini analysis, delivered to Telegram without changing any trade state."""
+    """Google Gemini observer: cross-triggered only, 5-minute minimum gap, Telegram-only."""
     log_to_file(
-        "🔎 [GOOGLE AI OBSERVER] started | KOR/USA regular=10m, USA extended/day=15m "
-        "| results are informational only; Quant/orders unchanged"
+        "🔎 [GOOGLE AI OBSERVER] started | trigger=completed EMA5/EMA20 golden/dead cross only "
+        "| global automatic-call cooldown=300s | Quant/orders unchanged"
     )
     while True:
         try:
@@ -18538,12 +18684,13 @@ def google_ai_observation_thread():
             else:
                 observer_enabled = bool(enabled_value)
             if not observer_enabled or not GEMINI_ENABLED:
-                time.sleep(30)
+                time.sleep(5)
                 continue
 
-            market, session = _google_ai_observer_active_session()
-            if market not in ("KOR", "USA"):
-                time.sleep(15)
+            _restore_google_ai_observer_state()
+            pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
+            if not isinstance(pending, dict) or not pending:
+                time.sleep(3)
                 continue
 
             now_ts = time.time()
@@ -18552,53 +18699,52 @@ def google_ai_observation_thread():
             except (TypeError, ValueError):
                 last_ts = 0.0
             elapsed = max(0.0, now_ts - last_ts) if last_ts > 0 else float("inf")
-            interval = 600.0 if market == "KOR" or session == "REGULAR" else 900.0
-
-            last_market = str(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_MARKET") or "")
-            last_session = str(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_SESSION") or "")
-            session_changed = bool(last_market and (market != last_market or session != last_session))
-
-            # On transition into a strong NQ/SOXL risk-off block, allow one extra observation,
-            # but never query more frequently than once per five minutes.
-            risk_pending = False
-            if market == "USA":
-                risk_cache = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
-                if not isinstance(risk_cache, dict):
-                    risk_cache = {}
-                risk_level = str(risk_cache.get("level") or "").upper().strip()
-                risk_blocked = bool(risk_cache.get("blocked", False)) or risk_level in ("RISK_OFF", "BLOCKED", "STRONG_RISK_OFF")
-                previous_risk_blocked = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED", False))
-                if risk_blocked and not previous_risk_blocked:
-                    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING"] = True
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED"] = risk_blocked
-                risk_pending = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING", False))
-
-            periodic_due = last_ts <= 0 or elapsed >= interval
-            event_due = elapsed >= 300.0 and (risk_pending or session_changed)
-            if not (periodic_due or event_due):
-                time.sleep(15)
+            if last_ts > 0 and elapsed < 300.0:
+                time.sleep(min(5.0, max(1.0, 300.0 - elapsed)))
                 continue
+
             if bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_IN_FLIGHT", False)):
-                time.sleep(10)
+                time.sleep(2)
                 continue
 
-            if risk_pending:
-                trigger = "NQ_RISK_OFF_TRANSITION"
-            elif session_changed:
-                trigger = "MARKET_SESSION_TRANSITION"
-            else:
-                trigger = "PERIODIC"
+            # Read latest pending event again in case a newer cross arrived while waiting.
+            pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
+            if not isinstance(pending, dict) or not pending:
+                continue
+            market = str(pending.get("market") or "").upper().strip()
+            if market not in ("KOR", "USA"):
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
+                log_to_file("⏭️ [GOOGLE AI OBSERVER] invalid pending market; dropped")
+                continue
+            event_key = str(pending.get("event_key") or "")
+            trigger = str(pending.get("trigger") or "EMA5/EMA20 CROSS")
+            quant_direction = str(
+                pending.get("quant_direction")
+                or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                or "NEUTRAL"
+            ).upper().strip()
+            if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                quant_direction = "NEUTRAL"
+            session = str(pending.get("session") or "")
 
             LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = True
             LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = now_ts
             LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_MARKET"] = market
             LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_SESSION"] = session
-            if risk_pending:
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING"] = False
+            current_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
+            if isinstance(current_pending, dict) and str(current_pending.get("event_key") or "") == event_key:
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
+            try:
+                save_engine_state()
+            except Exception as state_error:
+                log_to_file(
+                    f"⚠️ [GOOGLE AI OBSERVER] cooldown persist failed: "
+                    f"{type(state_error).__name__}: {state_error}"
+                )
 
             log_to_file(
                 f"🔎 [GOOGLE AI OBSERVER] request | market={market} session={session} "
-                f"trigger={trigger} interval={int(interval)}s model={GEMINI_MODEL}"
+                f"trigger={trigger} cooldown=300s model={GEMINI_MODEL} | event={event_key}"
             )
             try:
                 if market == "USA":
@@ -18608,15 +18754,10 @@ def google_ai_observation_thread():
                         chat_id=None,
                         manual_request=True,
                         observation_only=True,
+                        observation_trigger=trigger,
+                        observation_quant_direction=quant_direction,
                     )
                 else:
-                    quant_direction = str(
-                        LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                        if str(CURRENT_MODE or "").upper() == "KOR"
-                        else "NEUTRAL"
-                    ).upper().strip()
-                    if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-                        quant_direction = "NEUTRAL"
                     ok = run_vertex_kor_ai_brain(
                         chat_id=None,
                         observation_only=True,
@@ -18625,23 +18766,29 @@ def google_ai_observation_thread():
                         manual_request=True,
                     )
                 log_to_file(
-                    f"{'✅' if ok else '⚠️'} [GOOGLE AI OBSERVER] "
-                    f"market={market} session={session} trigger={trigger} "
-                    f"success={bool(ok)} | Quant/orders unchanged"
+                    f"{'✅' if ok else '⚠️'} [GOOGLE AI OBSERVER] market={market} "
+                    f"trigger={trigger} success={bool(ok)} | Quant/orders unchanged"
                 )
             except Exception as exc:
                 log_to_file(
                     f"⚠️ [GOOGLE AI OBSERVER] request failed | market={market} "
-                    f"session={session} trigger={trigger} {type(exc).__name__}: {exc}"
+                    f"trigger={trigger} {type(exc).__name__}: {exc}"
                 )
             finally:
                 LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = False
         except Exception as exc:
             log_to_file(f"⚠️ [GOOGLE AI OBSERVER] loop error: {type(exc).__name__}: {exc}")
-        time.sleep(15)
+        time.sleep(2)
 
 def _run_scheduled_preopen_ai(market, session_date, time_label):
     """Run one explicitly scheduled Vertex analysis five minutes before a market opens."""
+    # 10.28.10: Automatic Google AI requests are cross-triggered only; no scheduled pre-open call.
+    log_to_file(
+        f"⏭️ [{str(market or '').upper()} PREOPEN AI] skipped — automatic Google AI only runs "
+        "after an EMA5/EMA20 golden/dead cross. Manual /ai remains enabled."
+    )
+    return False
+
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
         return False
@@ -20830,7 +20977,7 @@ def _ai_target_instrument_info(market, bias):
 
 
 @_serialize_vertex_analysis
-def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False) -> bool:
+def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False, observation_trigger="", observation_quant_direction="") -> bool:
     """
     USA Google Gemini analysis. observation_only=True stores the result separately and never writes active AI direction/order state.
     Direction/target/confidence/reason are returned in the normal analysis payload; observation-only results are Telegram-only reference.
@@ -21456,17 +21603,20 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             )
             or ""
         ).upper().strip()
+        if observation_only and str(observation_quant_direction or "").upper().strip() in ("BULLISH", "BEARISH", "NEUTRAL"):
+            quant_direction = str(observation_quant_direction).upper().strip()
         quant_label = {
-            "BULLISH": "상승",
-            "BEARISH": "하락",
-            "NEUTRAL": "중립",
-        }.get(quant_direction, "확인 불가")
+            "BULLISH": "🟢 BULLISH",
+            "BEARISH": "🔴 BEARISH",
+            "NEUTRAL": "⚪ NEUTRAL",
+        }.get(quant_direction, "⚪ 확인 불가")
         msg = (
             ("🔎 [Google Gemini 관찰 결과] 미국 시장\n" if observation_only else "🧠 [Vertex/Gemini 결과] 미국 시장\n")
             + f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             + f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
             + f"• 기준가 조회 시각: {price_snapshot_time}\n"
             + f"• 분석 대상: SOXL | 방향 전망기간: {forecast_window_label}\n"
+            + (f"• 호출 계기: {observation_trigger}\n" if observation_only and observation_trigger else "")
             + f"• QUANT 현재 방향(참고): {quant_label}\n"
             + f"• Google Gemini 판단(위 기준가 조회 시점 자료): {bias_label} → {target_label} ({confidence_text})\n"
             + f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
@@ -22215,12 +22365,13 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             )
             log_to_file(obs_line + f" | reason={reason}")
             kor_obs_quant_label = {
-                "BULLISH": "상승", "BEARISH": "하락", "NEUTRAL": "중립"
-            }.get(quant_direction_observation, "확인 불가")
+                "BULLISH": "🟢 BULLISH", "BEARISH": "🔴 BEARISH", "NEUTRAL": "⚪ NEUTRAL"
+            }.get(quant_direction_observation, "⚪ 확인 불가")
             observer_msg = (
                 "🔎 [Google Gemini 관찰 결과] 한국 시장\n"
                 f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
                 f"• 분석 대상: KODEX 200 (069500) | 방향 전망기간: {forecast_window_label}\n"
+                f"• 호출 계기: {observation_trigger or 'EMA5/EMA20 교차'}\n"
                 f"• QUANT 현재 방향(참고): {kor_obs_quant_label}\n"
                 f"• Google Gemini 판단: {emoji} {bias_ko} (신뢰도 {confidence * 100:.1f}%)\n"
                 f"• KOSPI200 선물: {float(k200f['price']):.2f} ({float(k200f['pct']):+.2f}%)\n"
@@ -22303,17 +22454,17 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             if str(CURRENT_MODE or "").upper() == "KOR" else ""
         ).upper().strip()
         kor_quant_label = {
-            "BULLISH": "상승",
-            "BEARISH": "하락",
-            "NEUTRAL": "중립",
-        }.get(kor_quant_direction, "확인 불가")
+            "BULLISH": "🟢 BULLISH",
+            "BEARISH": "🔴 BEARISH",
+            "NEUTRAL": "⚪ NEUTRAL",
+        }.get(kor_quant_direction, "⚪ 확인 불가")
         msg = (
             "🧠 [Vertex/Gemini 결과] 한국 시장\n"
             f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
             f"• 분석 대상: KODEX 200 (069500) | 방향 전망기간: {forecast_window_label}\n"
             f"• 분석 시각: {forecast_window.get('analysis_time_kst')}\n"
-            f"• QUANT 현재 방향: {kor_quant_label}\n"
+            f"• QUANT 현재 방향(참고): {kor_quant_label}\n"
             f"• Vertex 판단: {emoji} {bias_ko} → {target_label} "
             f"(신뢰도 {confidence * 100:.1f}%)\n"
             f"• KOSPI200 선물: {float(k200f['price']):.2f} "
@@ -28940,6 +29091,14 @@ def data_thread():
                 # 10.27.10: persist Quant directly; Vertex result is informational only.
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+
+            # 10.28.10: The Google AI observer is queued only from a completed EMA5/EMA20 cross.
+            # Its result remains Telegram-only and never feeds back into Quant or orders.
+            _queue_google_ai_observer_cross(
+                quant_result,
+                mode=mode,
+                quant_direction=LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or new_signal,
+            )
 
             # 10.23.03: Opening-order time override must not leak into the following loop.
             if kor_gap_open_entry_active:
