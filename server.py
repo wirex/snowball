@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.02
-# 10.28.02: Prevent KOR same-bar BEARISH/BULLISH whipsaw: keep a fresh fast bearish reversal from being immediately overwritten by the 60-bar uptrend lock.
+# Version: 10.28.03
+# 10.28.03: Reduce KOR EMA whipsaws by keeping 60-bar structure locks authoritative and preventing unconfirmed forced reversals.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
@@ -227,9 +227,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.28.02"
-KOR_ENGINE_VERSION = "10.28.02"
-USA_ENGINE_VERSION = "10.28.02"
+VERSION = "10.28.03"
+KOR_ENGINE_VERSION = "10.28.03"
+USA_ENGINE_VERSION = "10.28.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10520,15 +10520,10 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             and slope_pct >= kor_fast_bullish_min_slope_pct
             and close_now > kor_fast_previous_close
         )
-        if kor_bearish_fast_active:
-            # A fresh EMA5/EMA10 dead-cross plus downside EMA20 momentum can release
-            # the lagging KOR 60-bar uptrend lock for candidate review.
-            bearish_structure_blocked = False
-        if kor_bullish_fast_active:
-            # A fresh EMA5/EMA10 golden-cross plus upside EMA20 momentum can release
-            # the lagging KOR 60-bar downtrend lock for candidate review.
-            bullish_structure_blocked = False
-            kor_bullish_recovery_override = True
+        # 10.28.03: A fast EMA5/EMA10 candidate may bypass the short EMA20 slope
+        # filter for evaluation, but cannot independently bypass the 60-bar structure
+        # lock. Only a long-horizon structure break or the separately computed,
+        # confirmed KOR recovery can release that lock.
 
         golden = e5_prev <= e20_prev and e5 > e20
         dead = e5_prev >= e20_prev and e5 < e20
@@ -11138,11 +11133,16 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             # source of opposing alerts with identical bar/close/EMA values.
             _kor_recent_bearish_flip_same_bar = bool(
                 mode == "KOR"
+                and previous_direction == "BEARISH"
                 and trigger == "KOR_BEARISH_FAST_1BAR"
                 and str(state.get("last_signal_bar_key") or "") == str(bar_key)
             )
+            # KOR structure locks block counter-trend candidates; they must not force
+            # an already-active BEARISH state back to BULLISH without a confirmed
+            # bullish reversal. USA's existing lock behavior is unchanged.
             force_bullish_lock = (
                 previous_direction == "BEARISH"
+                and mode != "KOR"
                 and not _kor_recent_bearish_flip_same_bar
             )
             state["pending_direction"] = ""
@@ -11163,12 +11163,13 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 trigger = f"{mode}_UPTREND_LOCK_BULLISH"
             else:
                 # Block a new BEARISH flip; keep the last valid direction (usually BULLISH/NEUTRAL).
-                # Preserve the fast bearish reversal at this completed-bar key.
+                # Preserve the already-active KOR BEARISH state on a repeated evaluation
+                # of the same completed bar without creating another direction-change event.
                 if _kor_recent_bearish_flip_same_bar:
                     state["direction"] = "BEARISH"
                     direction = "BEARISH"
-                    changed = True
-                    trigger = "KOR_BEARISH_FAST_1BAR"
+                    changed = False
+                    trigger = "KOR_BEARISH_STRUCTURE_WAIT"
                 else:
                     state["direction"] = previous_direction
                     state["last_signal_bar_key"] = previous_signal_bar_key
