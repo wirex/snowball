@@ -105,12 +105,20 @@ AI BRAIN is used as a verification and risk-control layer around the quantitativ
 - Gemini is used for configured AI analysis
 - Trade Journal and AI Trade Review provide historical execution context
 
-### Manual `/ai` Direction Outlook — Version 10.28.07
+### Manual `/ai` Direction Outlook — Version 10.28.08
 
 - `/ai` follows the currently resolved market mode. USA analysis targets **SOXL**; KOR analysis targets **KODEX 200 (069500)**. Bearish results can reference SOXS or KODEX Inverse as the opposite-direction instrument.
 - Direction outlook period depends on the session: USA regular session = remaining session (with the next 30–60 minutes emphasized); premarket = today's regular session; after-hours/closed = the next regular session. KOR regular hours = the remainder of today's session; outside regular hours = the next domestic session.
 - AI inputs include latest completed-bar data and timestamps/freshness for SOXL, SOXX, Nasdaq futures, NVDA and semiconductor leaders, VIX, VXN, WTI crude oil (CL=F), U.S. 10-year yield, VWAP, and Snowball Quant context. Missing or stale data must be treated as unavailable or down-weighted, not guessed.
 - The direction outlook window and target-price horizon are separate fields: existing target-price horizon compatibility is retained. The analysis is informational and does not guarantee a particular prediction accuracy or directly authorize orders.
+
+### Scheduled Google Gemini Observation — Version 10.28.08
+
+- The observation thread uses the existing Google Gemini API/key routing only; no OpenAI API or OpenAI SDK is added. It is controlled by GOOGLE_AI_OBSERVER_ENABLED, which defaults to enabled when absent.
+- KOR regular session: every 10 minutes. USA regular session: every 10 minutes. USA DAY, PREMARKET, and AFTER sessions: every 15 minutes. Closed/holiday sessions are skipped.
+- A new USA NQ/SOXL risk-off block or a market-session transition can trigger one additional observation, subject to a minimum five-minute gap.
+- Observer results are delivered to Telegram as reference-only reports. USA results are stored under GOOGLE_AI_OBSERVATION_USA_*; KOR uses existing KOR_VERTEX_OBSERVATION_* audit fields. They do not update active Quant direction, approved signal, order, or position fields.
+- The existing manual /ai path is unchanged; the periodic observer calls the analysis functions in observation-only mode and does not call the trading-direction synchronization dispatcher.
 
 ## Integrations
 
@@ -137,10 +145,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.28.07**
+**10.28.08**
 
 ### Recent Version History
 
+- **10.28.08** — Add periodic Google Gemini reference-only Telegram reports (10-minute regular / 15-minute extended sessions), with a throttled extra query on USA risk-off/session transitions; isolate observer output from active Quant/trading state.
 - **10.28.07** — Make manual `/ai` session-aware for SOXL (USA) and KODEX 200 (KOR); include fresh VIX/VXN/WTI/NVDA features and display the session-appropriate direction forecast window.
 
 - **10.21.16** — Require AI adjudication before directional reversals in KOR and all active USA sessions. Use Vertex only during USA regular hours; use market-specific free Gemini APIs for KOR and non-regular USA sessions. AI request/provider/parse errors fall back to the Quant reversal candidate.
