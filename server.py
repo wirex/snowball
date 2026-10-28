@@ -11144,6 +11144,11 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             force_bullish_lock = (
                 previous_direction == "BEARISH"
                 and not _kor_recent_bearish_flip_same_bar
+                and not (
+                    mode == "KOR"
+                    and trigger == "KOR_BEARISH_FAST_1BAR"
+                    and str(state.get("last_signal_bar_key") or "") == str(bar_key)
+                )
             )
             state["pending_direction"] = ""
             state["pending_count"] = 0
