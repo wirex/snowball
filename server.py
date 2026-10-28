@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.04
+# Version: 10.28.07
+# 10.28.07: Make manual /ai session-aware; include fresh VIX/VXN/WTI/NVDA data and explicit SOXL/KODEX 200 targets.
 # 10.28.04: Send USA session boundary alerts (especially DAY→PREMARKET) through Telegram despite trade-only background suppression.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
@@ -11,7 +12,6 @@ server.py - KOR / USA Unified Trading System
 # 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
 # 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
-# 10.28.07: Make manual /ai session-aware; pass fresh VIX/VXN/WTI/NVDA features to USA and KOR; identify SOXL/KODEX 200 targets.
 # 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
 # 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
