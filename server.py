@@ -227,9 +227,10 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.28.04"
-KOR_ENGINE_VERSION = "10.28.04"
-USA_ENGINE_VERSION = "10.28.04"
+# 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
+VERSION = "10.28.05"
+KOR_ENGINE_VERSION = "10.28.05"
+USA_ENGINE_VERSION = "10.28.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2286,6 +2287,79 @@ def send_telegram_message(msg, manual_ai=False):
     # 9.28.18: Telegram 전송 시에만 구분자 "|"를 줄바꿈으로 표시한다.
     # 파일/콘솔 로그의 "|"는 그대로 유지하고, Telegram 가독성만 개선한다.
     telegram_msg = str(msg).replace("|", "\n")
+
+    # 10.28.05: Make the current direction immediately visible in standard trade-alert titles.
+    # Prefer the current Quant direction on restart recovery; otherwise use the final
+    # direction shown on the trade alert's "방향" line (e.g. BEARISH → BULLISH).
+    try:
+        _telegram_title_lines = telegram_msg.splitlines()
+        if (
+            _telegram_title_lines
+            and _telegram_title_lines[0].lstrip().startswith("📌 [매매]")
+        ):
+            _title_direction = ""
+            _current_quant_match = re.search(
+                r"현재\s*Quant\s+(BULLISH|BEARISH|NEUTRAL)\b",
+                telegram_msg,
+                flags=re.IGNORECASE,
+            )
+            if _current_quant_match:
+                _title_direction = _current_quant_match.group(1).upper()
+            else:
+                _direction_line = next(
+                    (
+                        _line for _line in _telegram_title_lines
+                        if re.search(r"방향\s*:", _line)
+                    ),
+                    "",
+                )
+                _direction_tokens = re.findall(
+                    r"\b(BULLISH|BEARISH|NEUTRAL)\b",
+                    _direction_line,
+                    flags=re.IGNORECASE,
+                )
+                if _direction_tokens:
+                    _title_direction = _direction_tokens[-1].upper()
+
+            if _title_direction:
+                _title = _telegram_title_lines[0].strip()
+                # Avoid duplicating the tag if the alert already carries it.
+                _title = re.sub(
+                    r"\s*[—–-]\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
+                    "",
+                    _title,
+                    flags=re.IGNORECASE,
+                )
+                _title = re.sub(
+                    r"\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
+                    "",
+                    _title,
+                    flags=re.IGNORECASE,
+                )
+                _market_title_match = re.match(
+                    r"^(📌\s*\[매매\]\s*(?:USA|KOR))\b(.*)$",
+                    _title,
+                    flags=re.IGNORECASE,
+                )
+                if _market_title_match:
+                    _title_prefix = _market_title_match.group(1).strip()
+                    _title_suffix = _market_title_match.group(2).strip()
+                    _telegram_title_lines[0] = (
+                        f"{_title_prefix} — [{_title_direction}]"
+                    )
+                    # Keep any session suffix visible after the standardized title.
+                    if _title_suffix:
+                        _telegram_title_lines.insert(1, _title_suffix)
+                else:
+                    _telegram_title_lines[0] = (
+                        f"{_title.rstrip()} — [{_title_direction}]"
+                    )
+                telegram_msg = "\n".join(_telegram_title_lines)
+    except Exception as _telegram_title_error:
+        log_to_file(
+            f"⚠️ [TELEGRAM TITLE] 방향 제목 보정 실패: "
+            f"{type(_telegram_title_error).__name__}: {_telegram_title_error}"
+        )
 
     # 기본은 HTML 유지. 단, HTML 문법 오류(400)가 나면 parse_mode 없이 1회 재전송한다.
     # 이렇게 하면 특수문자/가격/로그 문자열 때문에 Telegram이 전체 메시지를 거부해도
