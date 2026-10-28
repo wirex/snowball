@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.28.07
+### Quant Core — Version 10.28.10
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -24,6 +24,13 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Confirmation:** normally 2 completed bars. If the EMA5/EMA10 candidate is missing or mismatched, 1 extra completed bar is required. The existing recent-reversal guard remains in place.
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
+
+### Google AI Crossover Observer — Version 10.28.10
+
+- Automatic Google Gemini analysis runs only when a completed-bar **EMA5/EMA20 golden cross or dead cross** is detected.
+- A pending cross is handled with a persistent **300-second cooldown** between automatic calls. A new cross during the cooldown waits in the pending queue; the latest queued cross is analyzed after the cooldown.
+- Periodic, session-transition, NQ-risk-transition, and scheduled pre-open automatic AI calls are disabled. Manual `/ai` remains available.
+- Results are sent to Telegram for reference only and do not update Quant direction/state/signals or authorize/block orders. Quant reference labels use `🟢 BULLISH`, `🔴 BEARISH`, and `⚪ NEUTRAL`.
 
 ### Entry Filters
 
