@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.08
+# Version: 10.28.09
+# 10.28.09: Scope NQ risk-transition observer triggers to USA sessions while keeping all periodic AI output observation-only.
 # 10.28.08: Add Google Gemini observation-only periodic market reports to Telegram; never apply them to Quant or orders.
 # 10.28.07: Make manual /ai session-aware; include fresh VIX/VXN/WTI/NVDA data and explicit SOXL/KODEX 200 targets.
 # 10.28.04: Send USA session boundary alerts (especially DAY→PREMARKET) through Telegram despite trade-only background suppression.
@@ -231,9 +232,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.28.08"
-KOR_ENGINE_VERSION = "10.28.08"
-USA_ENGINE_VERSION = "10.28.08"
+VERSION = "10.28.09"
+KOR_ENGINE_VERSION = "10.28.09"
+USA_ENGINE_VERSION = "10.28.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18559,16 +18560,18 @@ def google_ai_observation_thread():
 
             # On transition into a strong NQ/SOXL risk-off block, allow one extra observation,
             # but never query more frequently than once per five minutes.
-            risk_cache = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
-            if not isinstance(risk_cache, dict):
-                risk_cache = {}
-            risk_level = str(risk_cache.get("level") or "").upper().strip()
-            risk_blocked = bool(risk_cache.get("blocked", False)) or risk_level in ("RISK_OFF", "BLOCKED", "STRONG_RISK_OFF")
-            previous_risk_blocked = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED", False))
-            if market == "USA" and risk_blocked and not previous_risk_blocked:
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING"] = True
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED"] = risk_blocked
-            risk_pending = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING", False))
+            risk_pending = False
+            if market == "USA":
+                risk_cache = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
+                if not isinstance(risk_cache, dict):
+                    risk_cache = {}
+                risk_level = str(risk_cache.get("level") or "").upper().strip()
+                risk_blocked = bool(risk_cache.get("blocked", False)) or risk_level in ("RISK_OFF", "BLOCKED", "STRONG_RISK_OFF")
+                previous_risk_blocked = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED", False))
+                if risk_blocked and not previous_risk_blocked:
+                    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING"] = True
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED"] = risk_blocked
+                risk_pending = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING", False))
 
             periodic_due = last_ts <= 0 or elapsed >= interval
             event_due = elapsed >= 300.0 and (risk_pending or session_changed)
