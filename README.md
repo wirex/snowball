@@ -112,7 +112,7 @@ AI BRAIN is used as a verification and risk-control layer around the quantitativ
 - AI inputs include latest completed-bar data and timestamps/freshness for SOXL, SOXX, Nasdaq futures, NVDA and semiconductor leaders, VIX, VXN, WTI crude oil (CL=F), U.S. 10-year yield, VWAP, and Snowball Quant context. Missing or stale data must be treated as unavailable or down-weighted, not guessed.
 - The direction outlook window and target-price horizon are separate fields: existing target-price horizon compatibility is retained. The analysis is informational and does not guarantee a particular prediction accuracy or directly authorize orders.
 
-### Scheduled Google Gemini Observation — Version 10.28.08
+### Scheduled Google Gemini Observation — Version 10.28.09
 
 - The observation thread uses the existing Google Gemini API/key routing only; no OpenAI API or OpenAI SDK is added. It is controlled by GOOGLE_AI_OBSERVER_ENABLED, which defaults to enabled when absent.
 - KOR regular session: every 10 minutes. USA regular session: every 10 minutes. USA DAY, PREMARKET, and AFTER sessions: every 15 minutes. Closed/holiday sessions are skipped.
@@ -145,10 +145,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.28.08**
+**10.28.09**
 
 ### Recent Version History
 
+- **10.28.09** — Keep NQ risk-transition extra observations scoped to USA sessions, while preserving separate reference-only output and no Quant/order state changes.
 - **10.28.08** — Add periodic Google Gemini reference-only Telegram reports (10-minute regular / 15-minute extended sessions), with a throttled extra query on USA risk-off/session transitions; isolate observer output from active Quant/trading state.
 - **10.28.07** — Make manual `/ai` session-aware for SOXL (USA) and KODEX 200 (KOR); include fresh VIX/VXN/WTI/NVDA features and display the session-appropriate direction forecast window.
 
