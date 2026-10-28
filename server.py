@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.01
-# 10.28.01: Suppress NQ stale-data alerts during the scheduled New York 17:00-18:00 futures maintenance pause.
+# Version: 10.28.02
+# 10.28.02: Prevent KOR same-bar BEARISH/BULLISH whipsaw: keep a fresh fast bearish reversal from being immediately overwritten by the 60-bar uptrend lock.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
 # 10.27.18: Keep confirmed USA resistance-breakout direction active until price confirms breakout failure.
 # 10.27.17: Add /be and /bu short aliases for manual direction baseline commands.
@@ -227,9 +227,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 1분봉 HH/HL/LH/LL 구조 판단 + 3분봉 진입 확인
 """
 
-VERSION = "10.28.01"
-KOR_ENGINE_VERSION = "10.28.01"
-USA_ENGINE_VERSION = "10.28.01"
+VERSION = "10.28.02"
+KOR_ENGINE_VERSION = "10.28.02"
+USA_ENGINE_VERSION = "10.28.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -11133,7 +11133,18 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         # In a confirmed uptrend, shallow EMA20/price dips must not cause BEARISH flips.
         bearish_structure_wait_reason = ""
         if bearish_structure_filter_enabled and bearish_structure_blocked and direction == "BEARISH":
-            force_bullish_lock = previous_direction == "BEARISH"
+            # 10.28.02: A KOR fast bearish flip on this completed bar must not be
+            # immediately overwritten by the longer-term uptrend lock. This was the
+            # source of opposing alerts with identical bar/close/EMA values.
+            _kor_recent_bearish_flip_same_bar = bool(
+                mode == "KOR"
+                and trigger == "KOR_BEARISH_FAST_1BAR"
+                and str(state.get("last_signal_bar_key") or "") == str(bar_key)
+            )
+            force_bullish_lock = (
+                previous_direction == "BEARISH"
+                and not _kor_recent_bearish_flip_same_bar
+            )
             state["pending_direction"] = ""
             state["pending_count"] = 0
             state["pending_bar_key"] = ""
@@ -11152,11 +11163,18 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 trigger = f"{mode}_UPTREND_LOCK_BULLISH"
             else:
                 # Block a new BEARISH flip; keep the last valid direction (usually BULLISH/NEUTRAL).
-                state["direction"] = previous_direction
-                state["last_signal_bar_key"] = previous_signal_bar_key
-                direction = previous_direction
-                changed = False
-                trigger = f"{mode}_BEARISH_STRUCTURE_WAIT"
+                # Exception: preserve the fresh fast bearish reversal already accepted above.
+                if _kor_recent_bearish_flip_same_bar:
+                    state["direction"] = "BEARISH"
+                    direction = "BEARISH"
+                    changed = True
+                    trigger = "KOR_BEARISH_FAST_1BAR"
+                else:
+                    state["direction"] = previous_direction
+                    state["last_signal_bar_key"] = previous_signal_bar_key
+                    direction = previous_direction
+                    changed = False
+                    trigger = f"{mode}_BEARISH_STRUCTURE_WAIT"
             pending = "NEUTRAL"
             count = 0
             state["last_trigger"] = trigger
