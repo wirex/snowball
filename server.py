@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.07
+# Version: 10.28.08
+# 10.28.08: Add Google Gemini observation-only periodic market reports to Telegram; never apply them to Quant or orders.
 # 10.28.07: Make manual /ai session-aware; include fresh VIX/VXN/WTI/NVDA data and explicit SOXL/KODEX 200 targets.
 # 10.28.04: Send USA session boundary alerts (especially DAY→PREMARKET) through Telegram despite trade-only background suppression.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
@@ -230,9 +231,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.28.07"
-KOR_ENGINE_VERSION = "10.28.07"
-USA_ENGINE_VERSION = "10.28.07"
+VERSION = "10.28.08"
+KOR_ENGINE_VERSION = "10.28.08"
+USA_ENGINE_VERSION = "10.28.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1392,12 +1393,12 @@ except Exception:
     genai_types = None
     _GENAI_OK = False
 
-# Vertex/Gemini API 허용 경로: 수동 /ai + 국장 08:55 KST / 미장 NY 09:25 1회.
-# 그 밖의 방향전환·중립 재시도·가격이탈·구조 재확인 자동 호출은 금지한다.
+# Google Gemini 호출 경로: 수동 /ai, 장전 1회, 그리고 Quant/주문과 분리된 관찰 전용 주기 호출.
+# 관찰 전용 결과는 별도 필드와 텔레그램에만 기록하며 활성 방향/주문 상태에 반영하지 않는다.
 _VERTEX_AI_AVAILABLE = None
 
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
-# 기본적으로 AI는 수동 /ai 전용. 10.14.15에서 USA 정규장 시작 전 Vertex 1회만 별도 허용한다.
+# 기본 AI 게이트는 유지하되 관찰 전용 스케줄러는 manual_request 경로로 호출한다.
 AI_MANUAL_ONLY = True
 GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
 GEMINI_API_KEY2 = str(CONFIG.get("GEMINI_API_KEY2") or "").strip()
@@ -18492,6 +18493,150 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
         return False
 
 
+
+
+def _google_ai_observer_active_session():
+    """Return the current market/session eligible for observation-only Google Gemini reports."""
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    try:
+        kor_trade_day, _kor_reason = is_trading_day(mode="KOR")
+        kor_trade_day = bool(kor_trade_day)
+    except Exception:
+        kor_trade_day = now_kst.weekday() < 5
+
+    # Prioritize KOR during its regular session, because it overlaps the USA DAY session.
+    hm_kst = int(now_kst.strftime("%H%M"))
+    if kor_trade_day and now_kst.weekday() < 5 and 900 <= hm_kst < 1530:
+        return "KOR", "REGULAR"
+
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    try:
+        usa_trade_day, _usa_reason = is_trading_day(mode="USA")
+        usa_trade_day = bool(usa_trade_day)
+        usa_session = str(get_usa_session(now_ny) or "CLOSED").upper().strip()
+    except Exception as exc:
+        log_to_file(f"⚠️ [GOOGLE AI OBSERVER] USA session lookup failed: {type(exc).__name__}: {exc}")
+        return "", "CLOSED"
+
+    if usa_trade_day and usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+        return "USA", usa_session
+    return "", "CLOSED"
+
+
+def google_ai_observation_thread():
+    """Periodic Google Gemini analysis, delivered to Telegram without changing any trade state."""
+    log_to_file(
+        "🔎 [GOOGLE AI OBSERVER] started | KOR/USA regular=10m, USA extended/day=15m "
+        "| results are informational only; Quant/orders unchanged"
+    )
+    while True:
+        try:
+            enabled_value = CONFIG.get("GOOGLE_AI_OBSERVER_ENABLED", True)
+            if isinstance(enabled_value, str):
+                observer_enabled = enabled_value.strip().lower() not in ("0", "false", "off", "no", "disabled")
+            else:
+                observer_enabled = bool(enabled_value)
+            if not observer_enabled or not GEMINI_ENABLED:
+                time.sleep(30)
+                continue
+
+            market, session = _google_ai_observer_active_session()
+            if market not in ("KOR", "USA"):
+                time.sleep(15)
+                continue
+
+            now_ts = time.time()
+            try:
+                last_ts = float(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0.0) or 0.0)
+            except (TypeError, ValueError):
+                last_ts = 0.0
+            elapsed = max(0.0, now_ts - last_ts) if last_ts > 0 else float("inf")
+            interval = 600.0 if market == "KOR" or session == "REGULAR" else 900.0
+
+            last_market = str(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_MARKET") or "")
+            last_session = str(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_SESSION") or "")
+            session_changed = bool(last_market and (market != last_market or session != last_session))
+
+            # On transition into a strong NQ/SOXL risk-off block, allow one extra observation,
+            # but never query more frequently than once per five minutes.
+            risk_cache = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
+            if not isinstance(risk_cache, dict):
+                risk_cache = {}
+            risk_level = str(risk_cache.get("level") or "").upper().strip()
+            risk_blocked = bool(risk_cache.get("blocked", False)) or risk_level in ("RISK_OFF", "BLOCKED", "STRONG_RISK_OFF")
+            previous_risk_blocked = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED", False))
+            if market == "USA" and risk_blocked and not previous_risk_blocked:
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING"] = True
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_PREV_NQ_BLOCKED"] = risk_blocked
+            risk_pending = bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING", False))
+
+            periodic_due = last_ts <= 0 or elapsed >= interval
+            event_due = elapsed >= 300.0 and (risk_pending or session_changed)
+            if not (periodic_due or event_due):
+                time.sleep(15)
+                continue
+            if bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_IN_FLIGHT", False)):
+                time.sleep(10)
+                continue
+
+            if risk_pending:
+                trigger = "NQ_RISK_OFF_TRANSITION"
+            elif session_changed:
+                trigger = "MARKET_SESSION_TRANSITION"
+            else:
+                trigger = "PERIODIC"
+
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = True
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = now_ts
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_MARKET"] = market
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_SESSION"] = session
+            if risk_pending:
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_RISK_TRIGGER_PENDING"] = False
+
+            log_to_file(
+                f"🔎 [GOOGLE AI OBSERVER] request | market={market} session={session} "
+                f"trigger={trigger} interval={int(interval)}s model={GEMINI_MODEL}"
+            )
+            try:
+                if market == "USA":
+                    ok = run_vertex_ai_brain(
+                        market="USA",
+                        ticker="SOXL",
+                        chat_id=None,
+                        manual_request=True,
+                        observation_only=True,
+                    )
+                else:
+                    quant_direction = str(
+                        LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                        if str(CURRENT_MODE or "").upper() == "KOR"
+                        else "NEUTRAL"
+                    ).upper().strip()
+                    if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+                        quant_direction = "NEUTRAL"
+                    ok = run_vertex_kor_ai_brain(
+                        chat_id=None,
+                        observation_only=True,
+                        observation_quant_direction=quant_direction,
+                        observation_trigger=trigger,
+                        manual_request=True,
+                    )
+                log_to_file(
+                    f"{'✅' if ok else '⚠️'} [GOOGLE AI OBSERVER] "
+                    f"market={market} session={session} trigger={trigger} "
+                    f"success={bool(ok)} | Quant/orders unchanged"
+                )
+            except Exception as exc:
+                log_to_file(
+                    f"⚠️ [GOOGLE AI OBSERVER] request failed | market={market} "
+                    f"session={session} trigger={trigger} {type(exc).__name__}: {exc}"
+                )
+            finally:
+                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = False
+        except Exception as exc:
+            log_to_file(f"⚠️ [GOOGLE AI OBSERVER] loop error: {type(exc).__name__}: {exc}")
+        time.sleep(15)
+
 def _run_scheduled_preopen_ai(market, session_date, time_label):
     """Run one explicitly scheduled Vertex analysis five minutes before a market opens."""
     market = str(market or "").upper().strip()
@@ -20682,12 +20827,10 @@ def _ai_target_instrument_info(market, bias):
 
 
 @_serialize_vertex_analysis
-def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False) -> bool:
+def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False) -> bool:
     """
-    /ai USA 수동 분석.
-    Vertex AI Gemini에 최근 SOXL 일봉 + 기술지표를 전달하고
-    단기 방향/예상가격/신뢰도/근거를 JSON으로 받는다.
-    실제 자동매매 방향과 포지션은 변경하지 않는다.
+    USA Google Gemini analysis. observation_only=True stores the result separately and never writes active AI direction/order state.
+    Direction/target/confidence/reason are returned in the normal analysis payload; observation-only results are Telegram-only reference.
     """
     global _VERTEX_AI_AVAILABLE
 
@@ -20700,8 +20843,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         "model_version_fallback=OFF"
     )
 
-    if AI_MANUAL_ONLY and not (manual_request or bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))):
-        log_to_file("⏭️ [GEMINI API] 허용된 호출 경로가 아님 — /ai 또는 정규장 5분 전 1회만 허용")
+    if AI_MANUAL_ONLY and not (manual_request or observation_only or bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))):
+        log_to_file("⏭️ [GEMINI API] 허용된 호출 경로가 아님 — /ai, 장전 1회 또는 관찰 전용 호출만 허용")
         return False
     # 키 라우팅 요구사항: 무료 시장별 API 키부터 시도한다.
     # USA 정규장/애프터마켓, KOR 정규장 중 무료 요청이 실패한 경우에만 유료 키를 fallback으로 사용한다.
@@ -20853,7 +20996,8 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         }
 
         prompt = (
-            "너는 SOXL 단기 방향 분석 모델이다. "
+            ("이번 호출은 주기적 참고 관찰이다. 결과는 텔레그램 안내 전용이며 Snowball QUANT 방향, 활성 AI 방향, 매매 신호, 주문 또는 포지션을 변경하거나 승인하지 않는다. " if observation_only else "")
+            + "너는 SOXL 단기 방향 분석 모델이다. "
             "주가의 미래를 보장하지 말고, 제공된 데이터만으로 방향을 판단하라. "
             f"방향 전망기간은 현재 세션 기준으로 {forecast_window_label}이다. "
             "정규장 중에는 최신 완료봉으로 당일 남은 정규장 방향을 판단하고, 프리마켓은 오늘 정규장, DAY(주간거래)는 현재 주간거래 세션을 평가하되 미국 현물 지표가 오래되면 NQ를 우선하며, 애프터/휴장은 다음 정규장 전망을 우선한다. "
@@ -21266,19 +21410,35 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             )
             return False
 
-        LIVE_CONFIG["VERTEX_AI_DIRECTION"] = bias
-        LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = confidence
-        LIVE_CONFIG["VERTEX_AI_TARGET_PRICE"] = target_price
-        LIVE_CONFIG["VERTEX_AI_TARGET_TICKER"] = target_ticker
-        LIVE_CONFIG["VERTEX_AI_TARGET_LABEL"] = target_label
-        LIVE_CONFIG["VERTEX_AI_TARGET_CURRENT_PRICE"] = target_current
-        LIVE_CONFIG["VERTEX_AI_HORIZON"] = horizon
-        LIVE_CONFIG["VERTEX_AI_REASON"] = reason
-        LIVE_CONFIG["VERTEX_AI_ENTRY_RISK"] = entry_risk
-        LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
-        LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
-        LIVE_CONFIG["VERTEX_AI_SOXL_CURRENT_PRICE"] = float(soxl_current or 0.0)
-        LIVE_CONFIG["VERTEX_AI_SOXS_CURRENT_PRICE"] = float(soxs_current or 0.0)
+        if observation_only:
+            # Strictly separate namespace: never overwrite fields consumed by trading/Quant logic.
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_DIRECTION"] = bias
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_CONFIDENCE"] = confidence
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_TARGET_PRICE"] = target_price
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_TARGET_TICKER"] = target_ticker
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_TARGET_LABEL"] = target_label
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_TARGET_CURRENT_PRICE"] = target_current
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_HORIZON"] = horizon
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_REASON"] = reason
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_ENTRY_RISK"] = entry_risk
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_LAST_TS"] = time.time()
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_MODEL"] = cfg["model"]
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_SOXL_CURRENT_PRICE"] = float(soxl_current or 0.0)
+            LIVE_CONFIG["GOOGLE_AI_OBSERVATION_USA_SOXS_CURRENT_PRICE"] = float(soxs_current or 0.0)
+        else:
+            LIVE_CONFIG["VERTEX_AI_DIRECTION"] = bias
+            LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = confidence
+            LIVE_CONFIG["VERTEX_AI_TARGET_PRICE"] = target_price
+            LIVE_CONFIG["VERTEX_AI_TARGET_TICKER"] = target_ticker
+            LIVE_CONFIG["VERTEX_AI_TARGET_LABEL"] = target_label
+            LIVE_CONFIG["VERTEX_AI_TARGET_CURRENT_PRICE"] = target_current
+            LIVE_CONFIG["VERTEX_AI_HORIZON"] = horizon
+            LIVE_CONFIG["VERTEX_AI_REASON"] = reason
+            LIVE_CONFIG["VERTEX_AI_ENTRY_RISK"] = entry_risk
+            LIVE_CONFIG["VERTEX_AI_LAST_TS"] = time.time()
+            LIVE_CONFIG["VERTEX_AI_MODEL"] = cfg["model"]
+            LIVE_CONFIG["VERTEX_AI_SOXL_CURRENT_PRICE"] = float(soxl_current or 0.0)
+            LIVE_CONFIG["VERTEX_AI_SOXS_CURRENT_PRICE"] = float(soxs_current or 0.0)
 
         soxl_current_text = f"${soxl_current:,.2f}" if soxl_current > 0 else "N/A"
         soxs_current_text = f"${soxs_current:,.2f}" if soxs_current > 0 else "N/A"
@@ -21299,17 +21459,17 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             "NEUTRAL": "중립",
         }.get(quant_direction, "확인 불가")
         msg = (
-            "🧠 [Vertex/Gemini 결과] 미국 시장\n"
-            f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
-            f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
-            f"• 기준가 조회 시각: {price_snapshot_time}\n"
-            f"• 분석 대상: SOXL | 방향 전망기간: {forecast_window_label}\n"
-            f"• QUANT 현재 방향: {quant_label}\n"
-            f"• Vertex 판단(위 기준가 조회 시점의 자료 기준): {bias_label} → {target_label} ({confidence_text})\n"
-            f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
-            f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
-            f"• 핵심 근거: {reason}\n"
-            "• 미장 추세: 시작 전이면 Vertex 방향을 반영하고, 진행 중에는 수동 /ai가 기준가를 재설정하지 않습니다."
+            ("🔎 [Google Gemini 관찰 결과] 미국 시장\n" if observation_only else "🧠 [Vertex/Gemini 결과] 미국 시장\n")
+            + f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
+            + f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
+            + f"• 기준가 조회 시각: {price_snapshot_time}\n"
+            + f"• 분석 대상: SOXL | 방향 전망기간: {forecast_window_label}\n"
+            + f"• QUANT 현재 방향(참고): {quant_label}\n"
+            + f"• Google Gemini 판단(위 기준가 조회 시점 자료): {bias_label} → {target_label} ({confidence_text})\n"
+            + f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
+            + f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
+            + f"• 핵심 근거: {reason}\n"
+            + ("• 분석 모드: 참고용 관찰만 수행; QUANT 방향·신호·주문·포지션에 반영하지 않습니다." if observation_only else "• 미장 추세: 수동 /ai 결과는 별도이며 자동매매 방향/포지션은 이 함수에서 변경하지 않습니다.")
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
             msg += "\n\n" + _fetch_naver_ai_briefing_for_manual_ai()
@@ -21332,8 +21492,10 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         except Exception:
             pass
 
-        if not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False)):
-            _send_ai_result_with_naver_briefing(msg, manual_ai=manual_request)
+        if observation_only:
+            send_telegram_message(msg, manual_ai=True)
+        elif not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False)):
+            _send_ai_result_with_naver_briefing(msg, manual_ai=(manual_request and not observation_only))
         else:
             log_to_file(
                 f"🧠 [USA VERTEX MANAGED] full AI summary retained in file log; "
@@ -21381,7 +21543,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                     f"⚠️ [NAVER AI BRIEFING] Gemini 오류 후 브리핑 추가 실패: "
                     f"{type(naver_error).__name__}: {str(naver_error)[:240]}"
                 )
-        _send_ai_result_with_naver_briefing(error_msg, manual_ai=manual_request)
+        _send_ai_result_with_naver_briefing(error_msg, manual_ai=(manual_request and not observation_only))
         return False
 
 
@@ -22049,6 +22211,23 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 f"| ts={observation_kst} KST | no trading-state change"
             )
             log_to_file(obs_line + f" | reason={reason}")
+            kor_obs_quant_label = {
+                "BULLISH": "상승", "BEARISH": "하락", "NEUTRAL": "중립"
+            }.get(quant_direction_observation, "확인 불가")
+            observer_msg = (
+                "🔎 [Google Gemini 관찰 결과] 한국 시장\n"
+                f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
+                f"• 분석 대상: KODEX 200 (069500) | 방향 전망기간: {forecast_window_label}\n"
+                f"• QUANT 현재 방향(참고): {kor_obs_quant_label}\n"
+                f"• Google Gemini 판단: {emoji} {bias_ko} (신뢰도 {confidence * 100:.1f}%)\n"
+                f"• KOSPI200 선물: {float(k200f['price']):.2f} ({float(k200f['pct']):+.2f}%)\n"
+                f"• 목표가 ({horizon}): {target_text}\n"
+                f"• 핵심 근거: {reason}\n"
+                "• 분석 모드: 참고용 관찰만 수행; QUANT 방향·신호·주문·포지션에 반영하지 않습니다."
+            )
+            if kor_observation_naver_briefing:
+                observer_msg += "\n\n" + str(kor_observation_naver_briefing).strip()
+            send_telegram_message(observer_msg, manual_ai=True)
             try:
                 append_backtest_event(
                     "KOR_AI_OBSERVATION",
@@ -28801,10 +28980,16 @@ if __name__ == "__main__":
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
+    t_ai_observer = threading.Thread(
+        target=google_ai_observation_thread,
+        name="GoogleAIMarketObserver",
+        daemon=True,
+    )
 
     t_data.start()
     t_stop.start()
     t_tele.start()
+    t_ai_observer.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
