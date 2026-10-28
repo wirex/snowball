@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.21.16
+### Quant Core — Version 10.28.07
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -64,29 +64,22 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 
 ## Automatic Trading Time Policy
 
-`/auto on` enables automatic trading, but it **does not bypass market-session gates**.
+`/auto on` enables automatic trading, but it **does not bypass market-session, risk, or order-validation gates**. All times below are Korea Standard Time (KST) unless marked New York (ET).
 
-### KOR — KST
+### KOR
 
-- **09:05~15:20**: automatic BUY/SELL allowed.
-- Before 09:05: automatic trading blocked.
-- **15:20~15:30**: normal automatic trading blocked; market-close liquidation handles the remaining position.
+- **09:00~15:20**: automatic BUY/SELL may run during the domestic regular session.
+- Outside this window: automatic orders are blocked; separate close/liquidation handling may apply.
 
-### USA — KST
+### USA
 
-Automatic trading is allowed **only during the U.S. regular market**.
+- **DAY**: KST 10:00~17:00 during U.S. daylight-saving time / 10:00~18:00 during standard time. New BUY orders are allowed before **16:00 KST**; SELL orders before **17:00 KST**.
+- **PREMARKET**: NY 04:00~09:30; KST 17:00~22:30 during daylight-saving time / 18:00~23:30 during standard time. SELL is allowed during the session; new BUY orders are allowed from **17:10 KST** when the session gate is open.
+- **REGULAR**: NY 09:30~16:00; KST 22:30~05:00 next day during daylight-saving time / 23:30~06:00 next day during standard time. The configured automatic start time and order guards still apply; new orders are blocked during NY 15:50~16:00.
+- **AFTER**: NY 16:00~20:00; KST 05:00~09:00 next day during daylight-saving time / 06:00~10:00 next day during standard time. The final NY 10 minutes block normal automatic orders and are handled by the close-out routine.
+- **CLOSED**: automatic orders are blocked.
 
-**Summer time**
-- **22:30~05:00**: automatic BUY/SELL allowed.
-- **04:50~05:00**: automatic BUY/switching blocked; automatic SELL / liquidation only.
-
-**Winter time**
-- **23:30~06:00**: automatic BUY/SELL allowed.
-- **05:50~06:00**: automatic BUY/switching blocked; automatic SELL / liquidation only.
-
-During USA DAY, PREMARKET, AFTER, and CLOSED sessions:
-- **Automatic trading: prohibited**
-- **Manual Telegram trading: allowed**
+Manual Telegram commands use a separate path; market-session rules and execution checks still apply to actual orders.
 
 ## Risk & Execution
 
@@ -111,6 +104,13 @@ AI BRAIN is used as a verification and risk-control layer around the quantitativ
 - AI-only entry is disabled by default
 - Gemini is used for configured AI analysis
 - Trade Journal and AI Trade Review provide historical execution context
+
+### Manual `/ai` Direction Outlook — Version 10.28.07
+
+- `/ai` follows the currently resolved market mode. USA analysis targets **SOXL**; KOR analysis targets **KODEX 200 (069500)**. Bearish results can reference SOXS or KODEX Inverse as the opposite-direction instrument.
+- Direction outlook period depends on the session: USA regular session = remaining session (with the next 30–60 minutes emphasized); premarket = today's regular session; after-hours/closed = the next regular session. KOR regular hours = the remainder of today's session; outside regular hours = the next domestic session.
+- AI inputs include latest completed-bar data and timestamps/freshness for SOXL, SOXX, Nasdaq futures, NVDA and semiconductor leaders, VIX, VXN, WTI crude oil (CL=F), U.S. 10-year yield, VWAP, and Snowball Quant context. Missing or stale data must be treated as unavailable or down-weighted, not guessed.
+- The direction outlook window and target-price horizon are separate fields: existing target-price horizon compatibility is retained. The analysis is informational and does not guarantee a particular prediction accuracy or directly authorize orders.
 
 ## Integrations
 
@@ -137,9 +137,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.21.16**
+**10.28.07**
 
 ### Recent Version History
+
+- **10.28.07** — Make manual `/ai` session-aware for SOXL (USA) and KODEX 200 (KOR); include fresh VIX/VXN/WTI/NVDA features and display the session-appropriate direction forecast window.
 
 - **10.21.16** — Require AI adjudication before directional reversals in KOR and all active USA sessions. Use Vertex only during USA regular hours; use market-specific free Gemini APIs for KOR and non-regular USA sessions. AI request/provider/parse errors fall back to the Quant reversal candidate.
 - **10.21.15** — Enable Hard/Soft Stop monitoring in USA AFTER as well as DAY/PREMARKET/REGULAR. The AUTO monitor route now recognises all tradable USA sessions; AFTER stop decisions require a fresh price quote rather than a stale balance-cache quote.
