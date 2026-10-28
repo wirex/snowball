@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.28.10
+# Version: 10.29.01
+# 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
 # 10.28.10: Restrict automatic Google AI observation to EMA5/EMA20 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
 # 10.28.09: Scope NQ risk-transition observer triggers to USA sessions while keeping all periodic AI output observation-only.
 # 10.28.08: Add Google Gemini observation-only periodic market reports to Telegram; never apply them to Quant or orders.
@@ -233,9 +234,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.28.10"
-KOR_ENGINE_VERSION = "10.28.10"
-USA_ENGINE_VERSION = "10.28.10"
+VERSION = "10.29.01"
+KOR_ENGINE_VERSION = "10.29.01"
+USA_ENGINE_VERSION = "10.29.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18618,6 +18619,18 @@ def _queue_google_ai_observer_cross(quant_result, mode, quant_direction=None):
         f"EMA5/EMA20 {cross_type} ({cross_direction}) | "
         f"completed_bar={bar_key} | session={session_date}"
     )
+    cross_fields = (
+        "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY",
+        "EMA520_CLOSE", "EMA5_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
+        "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
+        "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS", "EMA520_CROSS_DIRECTION",
+        "EMA520_ALIGNED_DIRECTION", "EMA520_DIRECTION_CHANGED",
+    )
+    cross_snapshot = {
+        key: quant_result.get(key) for key in cross_fields if key in quant_result
+    }
+    cross_snapshot["EVENT_CROSS_TYPE"] = cross_type
+    cross_snapshot["EVENT_CROSS_DIRECTION"] = cross_direction
     LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {
         "event_key": event_key,
         "market": market,
@@ -18626,6 +18639,7 @@ def _queue_google_ai_observer_cross(quant_result, mode, quant_direction=None):
         "bar_key": bar_key,
         "cross_direction": cross_direction,
         "trigger": trigger,
+        "cross_snapshot": cross_snapshot,
         "quant_direction": reference_direction,
         "created_ts": time.time(),
     }
@@ -18726,6 +18740,9 @@ def google_ai_observation_thread():
             if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
                 quant_direction = "NEUTRAL"
             session = str(pending.get("session") or "")
+            cross_snapshot = pending.get("cross_snapshot")
+            if not isinstance(cross_snapshot, dict):
+                cross_snapshot = {}
 
             LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = True
             LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = now_ts
@@ -18756,6 +18773,7 @@ def google_ai_observation_thread():
                         observation_only=True,
                         observation_trigger=trigger,
                         observation_quant_direction=quant_direction,
+                        observation_cross_snapshot=cross_snapshot,
                     )
                 else:
                     ok = run_vertex_kor_ai_brain(
@@ -18764,6 +18782,7 @@ def google_ai_observation_thread():
                         observation_quant_direction=quant_direction,
                         observation_trigger=trigger,
                         manual_request=True,
+                        observation_cross_snapshot=cross_snapshot,
                     )
                 log_to_file(
                     f"{'✅' if ok else '⚠️'} [GOOGLE AI OBSERVER] market={market} "
@@ -20542,6 +20561,140 @@ def _build_ai_quant_context(mode=None):
     return context
 
 
+
+def _format_ai_observation_trigger(trigger):
+    """Turn the cross-event trigger into readable Telegram lines."""
+    parts = [part.strip() for part in str(trigger or "").split("|") if part.strip()]
+    if not parts:
+        return ""
+    lines = [f"• 호출 계기: {parts[0]}"]
+    for part in parts[1:]:
+        if part.startswith("completed_bar="):
+            lines.append(f"  - {part}")
+        elif part.startswith("session="):
+            lines.append(f"  - {part}")
+        else:
+            lines.append(f"  - {part}")
+    return "\n".join(lines)
+
+
+def _format_ai_ema520_cross_report(market, quant_snapshot=None, trigger=""):
+    """Format the actual EMA5/EMA20 result using the completed-bar Quant snapshot."""
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        market = "KOR"
+    snapshot = dict(quant_snapshot) if isinstance(quant_snapshot, dict) else {}
+    trigger_text = str(trigger or "").strip()
+    event_type = str(snapshot.get("EVENT_CROSS_TYPE") or "").upper().strip()
+    event_direction = str(snapshot.get("EVENT_CROSS_DIRECTION") or "").upper().strip()
+
+    # For manual /ai, use the current Quant snapshot. Cross-triggered observations
+    # receive the exact event snapshot captured when the completed bar crossed.
+    snapshot_stale = bool(snapshot.get("snapshot_stale", False))
+    golden = bool(snapshot.get("EMA520_GOLDEN_CROSS", False))
+    dead = bool(snapshot.get("EMA520_DEAD_CROSS", False))
+    if event_type not in ("GOLDEN_CROSS", "DEAD_CROSS"):
+        if not snapshot_stale and golden != dead:
+            event_type = "GOLDEN_CROSS" if golden else "DEAD_CROSS"
+            event_direction = "BULLISH" if golden else "BEARISH"
+        elif "GOLDEN_CROSS" in trigger_text.upper():
+            event_type, event_direction = "GOLDEN_CROSS", "BULLISH"
+        elif "DEAD_CROSS" in trigger_text.upper():
+            event_type, event_direction = "DEAD_CROSS", "BEARISH"
+
+    if event_type == "GOLDEN_CROSS":
+        event_direction = event_direction if event_direction in ("BULLISH", "BEARISH") else "BULLISH"
+        result_line = f"  - 완료봉 교차 결과: 🟢 골든크로스 ({event_direction})"
+    elif event_type == "DEAD_CROSS":
+        event_direction = event_direction if event_direction in ("BULLISH", "BEARISH") else "BEARISH"
+        result_line = f"  - 완료봉 교차 결과: 🔴 데드크로스 ({event_direction})"
+    else:
+        ema5_raw = snapshot.get("EMA5_VALUE")
+        ema20_raw = snapshot.get("EMA20_VALUE")
+        aligned = str(snapshot.get("EMA520_ALIGNED_DIRECTION") or "").upper().strip()
+        try:
+            ema5_num, ema20_num = float(ema5_raw), float(ema20_raw)
+            if ema5_num > ema20_num:
+                aligned = "BULLISH"
+            elif ema5_num < ema20_num:
+                aligned = "BEARISH"
+        except (TypeError, ValueError):
+            pass
+        if aligned in ("BULLISH", "BEARISH"):
+            aligned_label = "EMA5 > EMA20 (상승 정렬)" if aligned == "BULLISH" else "EMA5 < EMA20 (하락 정렬)"
+            result_line = f"  - 이번 완료봉 신규 교차: 없음 | 현재 정렬: {aligned_label}"
+        else:
+            result_line = "  - 이번 완료봉 신규 교차: 확인 불가"
+
+    def _as_float(value):
+        try:
+            number = float(value)
+            if number != number or number in (float("inf"), float("-inf")):
+                return None
+            return number
+        except (TypeError, ValueError):
+            return None
+
+    def _price_text(value):
+        number = _as_float(value)
+        if number is None or number <= 0:
+            return "N/A"
+        return "$" + format(number, ",.2f") if market == "USA" else "₩" + format(number, ",.0f")
+
+    lines = ["• EMA5/EMA20 크로스 결과:", result_line]
+    session_date = str(snapshot.get("EMA520_SESSION_DATE") or snapshot.get("session_date") or "").strip()
+    bar_key = str(snapshot.get("EMA520_BAR_KEY") or snapshot.get("EMA520_SIGNAL_BAR_KEY") or snapshot.get("bar_key") or "").strip()
+    trigger_has_bar = "completed_bar=" in trigger_text
+    trigger_has_session = "session=" in trigger_text
+    if (bar_key or session_date) and not (trigger_has_bar and trigger_has_session):
+        lines.append(f"  - 완료봉 / 세션: {bar_key or 'N/A'} / {session_date or 'N/A'}")
+
+    ema5 = _as_float(snapshot.get("EMA5_VALUE"))
+    ema20 = _as_float(snapshot.get("EMA20_VALUE"))
+    close = _as_float(snapshot.get("EMA520_CLOSE"))
+    if ema5 is not None or ema20 is not None:
+        lines.append(f"  - EMA5: {_price_text(ema5)} | EMA20: {_price_text(ema20)}")
+    if close is not None:
+        lines.append(f"  - 완료봉 종가: {_price_text(close)}")
+    gap_pct = _as_float(snapshot.get("EMA5_EMA20_GAP_PCT"))
+    if gap_pct is not None:
+        lines.append(f"  - EMA5/EMA20 간격: {gap_pct:+.3f}%")
+    slope_pct = _as_float(snapshot.get("EMA20_SLOPE_PCT"))
+    if slope_pct is not None:
+        lines.append(f"  - EMA20 기울기: {slope_pct:+.3f}%")
+
+    if snapshot_stale:
+        age = _as_float(snapshot.get("snapshot_age_seconds"))
+        age_text = f"{age:.0f}초 경과" if age is not None else "오래된 데이터"
+        lines.append(f"  - 참고: 최신 완료봉 스냅샷이 {age_text}; 현재 실시간 크로스로 단정하지 않습니다.")
+    return "\n".join(lines)
+
+
+def _format_ai_reason_explanation(reason, market="USA"):
+    """Keep the model's original reason and explain commonly used market terms when present."""
+    reason_text = str(reason or "").strip() or "AI가 구체적인 근거를 반환하지 않았습니다."
+    market = str(market or "").upper().strip()
+    lines = [f"• 핵심 근거: {reason_text}"]
+    if market != "USA":
+        return "\n".join(lines)
+
+    lower = reason_text.lower()
+    explanations = []
+    has_vwap = "vwap" in lower
+    has_soxx = "soxx" in lower
+    has_breadth = "breadth" in lower or "시장 폭" in reason_text or "반도체 종목" in reason_text
+    if has_vwap:
+        explanations.append("  ① VWAP 하회: 현재가가 거래량 가중 평균가격보다 낮아 단기 매도 압력이 우세할 가능성을 시사합니다.")
+    if has_soxx:
+        explanations.append("  ② SOXX 약세: 반도체 ETF까지 약하면 개별 종목뿐 아니라 업종 전반의 약세일 가능성이 있습니다.")
+    if has_breadth:
+        explanations.append("  ③ 반도체 breadth 약세: 여러 반도체 종목에 약세가 퍼지는지를 보여주는 시장 폭 신호입니다.")
+    lines.extend(explanations)
+    if has_vwap and has_soxx and has_breadth:
+        lines.append("  ➡️ 종합 해석: 세 지표가 같은 방향이면 단기 하락 정렬 지속 가능성을 뒷받침하지만, 하락 확정이나 즉시 매도 지시를 뜻하지는 않습니다.")
+    return "\n".join(lines)
+
+
 def _build_us10y_yield_context():
     """Yahoo Finance ^TNX의 미국 10년물 국채수익률과 변화폭을 반환한다."""
     out = {
@@ -20977,7 +21130,7 @@ def _ai_target_instrument_info(market, bias):
 
 
 @_serialize_vertex_analysis
-def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False, observation_trigger="", observation_quant_direction="") -> bool:
+def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False, observation_trigger="", observation_quant_direction="", observation_cross_snapshot=None) -> bool:
     """
     USA Google Gemini analysis. observation_only=True stores the result separately and never writes active AI direction/order state.
     Direction/target/confidence/reason are returned in the normal analysis payload; observation-only results are Telegram-only reference.
@@ -21610,18 +21763,29 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             "BEARISH": "🔴 BEARISH",
             "NEUTRAL": "⚪ NEUTRAL",
         }.get(quant_direction, "⚪ 확인 불가")
+        _ai_cross_snapshot = (
+            observation_cross_snapshot
+            if isinstance(observation_cross_snapshot, dict)
+            else _build_ai_quant_context("USA")
+        )
+        _ai_cross_report = _format_ai_ema520_cross_report(
+            "USA", _ai_cross_snapshot,
+            trigger=observation_trigger if observation_only else "",
+        )
         msg = (
             ("🔎 [Google Gemini 관찰 결과] 미국 시장\n" if observation_only else "🧠 [Vertex/Gemini 결과] 미국 시장\n")
             + f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             + f"• API 사용: {_gemini_provider_display_label(_ai_provider)}\n"
             + f"• 기준가 조회 시각: {price_snapshot_time}\n"
-            + f"• 분석 대상: SOXL | 방향 전망기간: {forecast_window_label}\n"
-            + (f"• 호출 계기: {observation_trigger}\n" if observation_only and observation_trigger else "")
+            + f"• 분석 대상: SOXL\n"
+            + f"• 방향 전망기간: {forecast_window_label}\n"
+            + (f"{_format_ai_observation_trigger(observation_trigger)}\n" if observation_only and observation_trigger else "")
+            + f"{_ai_cross_report}\n"
             + f"• QUANT 현재 방향(참고): {quant_label}\n"
             + f"• Google Gemini 판단(위 기준가 조회 시점 자료): {bias_label} → {target_label} ({confidence_text})\n"
-            + f"• 기준가(USD): SOXL {soxl_current_text} | SOXS {soxs_current_text}\n"
-            + f"• 목표가 ({horizon}): SOXL {soxl_target_text} | SOXS {soxs_target_text}\n"
-            + f"• 핵심 근거: {reason}\n"
+            + f"• 기준가 (USD):\n  - SOXL {soxl_current_text}\n  - SOXS {soxs_current_text}\n"
+            + f"• 목표가 ({horizon}):\n  - SOXL {soxl_target_text}\n  - SOXS {soxs_target_text}\n"
+            + f"{_format_ai_reason_explanation(reason, 'USA')}\n"
             + ("• 분석 모드: 참고용 관찰만 수행; QUANT 방향·신호·주문·포지션에 반영하지 않습니다." if observation_only else "• 미장 추세: 수동 /ai 결과는 별도이며 자동매매 방향/포지션은 이 함수에서 변경하지 않습니다.")
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
@@ -21701,7 +21865,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
 
 
 @_serialize_vertex_analysis
-def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="", manual_request=False) -> bool:
+def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="", manual_request=False, observation_cross_snapshot=None) -> bool:
     """KOR Vertex analysis.
     Normal calls retain their existing behavior; observation_only calls only log/record
     comparisons and never modify the active KOR AI direction or trading decisions.
@@ -22367,16 +22531,26 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             kor_obs_quant_label = {
                 "BULLISH": "🟢 BULLISH", "BEARISH": "🔴 BEARISH", "NEUTRAL": "⚪ NEUTRAL"
             }.get(quant_direction_observation, "⚪ 확인 불가")
+            _kor_cross_snapshot = (
+                observation_cross_snapshot
+                if isinstance(observation_cross_snapshot, dict)
+                else _build_ai_quant_context("KOR")
+            )
+            _kor_cross_report = _format_ai_ema520_cross_report(
+                "KOR", _kor_cross_snapshot,
+                trigger=observation_trigger or "",
+            )
             observer_msg = (
                 "🔎 [Google Gemini 관찰 결과] 한국 시장\n"
                 f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
                 f"• 분석 대상: KODEX 200 (069500) | 방향 전망기간: {forecast_window_label}\n"
-                f"• 호출 계기: {observation_trigger or 'EMA5/EMA20 교차'}\n"
+                f"{_format_ai_observation_trigger(observation_trigger or 'EMA5/EMA20 교차')}\n"
+                f"{_kor_cross_report}\n"
                 f"• QUANT 현재 방향(참고): {kor_obs_quant_label}\n"
                 f"• Google Gemini 판단: {emoji} {bias_ko} (신뢰도 {confidence * 100:.1f}%)\n"
                 f"• KOSPI200 선물: {float(k200f['price']):.2f} ({float(k200f['pct']):+.2f}%)\n"
                 f"• 목표가 ({horizon}): {target_text}\n"
-                f"• 핵심 근거: {reason}\n"
+                f"{_format_ai_reason_explanation(reason, 'KOR')}\n"
                 "• 분석 모드: 참고용 관찰만 수행; QUANT 방향·신호·주문·포지션에 반영하지 않습니다."
             )
             if kor_observation_naver_briefing:
@@ -22458,19 +22632,23 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             "BEARISH": "🔴 BEARISH",
             "NEUTRAL": "⚪ NEUTRAL",
         }.get(kor_quant_direction, "⚪ 확인 불가")
+        _kor_cross_report = _format_ai_ema520_cross_report(
+            "KOR", _build_ai_quant_context("KOR")
+        )
         msg = (
             "🧠 [Vertex/Gemini 결과] 한국 시장\n"
             f"• 버전: Snowball {VERSION} / Gemini {cfg['model']}\n"
             f"• API 사용: {_gemini_provider_display_label(LIVE_CONFIG.get('AI_LAST_PROVIDER_USED'))}\n"
             f"• 분석 대상: KODEX 200 (069500) | 방향 전망기간: {forecast_window_label}\n"
             f"• 분석 시각: {forecast_window.get('analysis_time_kst')}\n"
+            f"{_kor_cross_report}\n"
             f"• QUANT 현재 방향(참고): {kor_quant_label}\n"
             f"• Vertex 판단: {emoji} {bias_ko} → {target_label} "
             f"(신뢰도 {confidence * 100:.1f}%)\n"
             f"• KOSPI200 선물: {float(k200f['price']):.2f} "
             f"({float(k200f['pct']):+.2f}%)\n"
             f"• 목표가 ({horizon}): {target_text}{target_pct_text}\n"
-            f"• 핵심 근거: {reason}\n"
+            f"{_format_ai_reason_explanation(reason, 'KOR')}\n"
             "⚠️ 참고 분석이며 자동매매 방향·주문은 변경하지 않습니다."
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
