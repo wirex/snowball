@@ -20783,7 +20783,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         ).upper().strip()
         forecast_window_label = (
             "향후 15~30분 신규진입 후보 확인"
-            if _quant_entry_candidate in ("BULLISH", "BEARISH")
+            if (not manual_request) and _quant_entry_candidate in ("BULLISH", "BEARISH")
             else forecast_window["label"]
         )
 
@@ -20921,7 +20921,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         _quant_entry_candidate = str(
             LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_QUERY_DIRECTION") or ""
         ).upper().strip()
-        if _quant_entry_candidate in ("BULLISH", "BEARISH"):
+        if (not manual_request) and _quant_entry_candidate in ("BULLISH", "BEARISH"):
             prompt += (
                 "\n\n[실시간 신규진입 최종확인]\n"
                 f"Snowball Quant의 현재 신규진입 후보는 {_quant_entry_candidate}이다. "
