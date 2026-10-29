@@ -5680,6 +5680,12 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return 0.0
+    session = f"{mode}:{_session_date(mode)}"
+    baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
+    session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
+    existing = float(baseline_map.get(mode, 0) or 0)
+    if existing > 0 and session_map.get(mode) == session:
+        return existing
     try:
         retry_map = LIVE_CONFIG.get("_EQUITY_BASELINE_RETRY_AFTER") or {}
         retry_until = float(retry_map.get(mode, 0) or 0) if isinstance(retry_map, dict) else 0.0
@@ -5687,12 +5693,6 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
             return 0.0
     except (TypeError, ValueError):
         pass
-    session = f"{mode}:{_session_date(mode)}"
-    baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
-    session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
-    existing = float(baseline_map.get(mode, 0) or 0)
-    if existing > 0 and session_map.get(mode) == session:
-        return existing
     try:
         total_eval, _, _ = account_balance(mode=mode, force=force)
         total_eval = float(total_eval or 0)
