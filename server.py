@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.16
-# 10.29.16: Write actual KOR/USA/NONE market mode to TRADING sheet MARKET_TYPE column; keep signal engine separate.
+# Version: 10.29.17
+# 10.29.17: Keep TRADING sheet MARKET_TYPE as signal-engine identifier; show GAINZALGO_PYTHON for the active default engine.
 # 10.29.15: Run GainzAlgo's core BUY/SELL rules locally in server.py; remove webhook dependency and retain Snowball order/risk/stop handling.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
@@ -244,9 +244,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.16"
-KOR_ENGINE_VERSION = "10.29.16"
-USA_ENGINE_VERSION = "10.29.16"
+VERSION = "10.29.17"
+KOR_ENGINE_VERSION = "10.29.17"
+USA_ENGINE_VERSION = "10.29.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5095,12 +5095,24 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         if _status_direction_match:
             sheet_trend_direction = _status_direction_match.group(1).upper()
 
-    # 10.29.16: TRADING 시트 C열 MARKET_TYPE은 전략/엔진명이 아니라
-    # 실제 거래시장 모드(KOR/USA/NONE)를 기록한다. 엔진명은 별도 진단 로그에서 관리.
-    sheet_market_type = str(
+    # 10.29.17: TRADING 시트 C열 MARKET_TYPE은 시장명(KOR/USA)이 아니라 실제 신호 엔진명이다.
+    # 기본 신호원이 GainzAlgo Python이면 로그 종류와 관계없이 GAINZALGO_PYTHON으로 일관되게 기록한다.
+    sheet_market_mode = str(
         LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
     ).upper().strip()
-    if sheet_market_type not in ("KOR", "USA"):
+    if sheet_market_mode in ("KOR", "USA"):
+        _sheet_signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "GAINZALGO") or "GAINZALGO").upper().strip()
+        if _sheet_signal_source == "GAINZALGO":
+            sheet_market_type = "GAINZALGO_PYTHON"
+        elif _sheet_signal_source == "EMA520":
+            sheet_market_type = "EMA520_CROSS_1M"
+        else:
+            sheet_market_type = str(
+                LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
+                or LIVE_CONFIG.get("RESOLVED_ENGINE")
+                or "UNKNOWN_ENGINE"
+            ).upper().strip()
+    else:
         sheet_market_type = "NONE"
 
     try:
@@ -8001,10 +8013,16 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
 
 
 def sync_resolved_engine_display(market_mode: str = None) -> str:
-    """현재 시장에서 실제 사용하는 엔진을 TRADING 표시값과 동기화한다."""
+    """현재 시장의 실제 신호 엔진을 TRADING 시트 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode in ("KOR", "USA"):
-        engine = "EMA520_CROSS_1M"
+        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "GAINZALGO") or "GAINZALGO").upper().strip()
+        if signal_source == "GAINZALGO":
+            engine = "GAINZALGO_PYTHON"
+        elif signal_source == "EMA520":
+            engine = "EMA520_CROSS_1M"
+        else:
+            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "UNKNOWN_ENGINE").upper().strip()
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
