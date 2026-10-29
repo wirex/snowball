@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.21
+# Version: 10.30.01
+# 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
 # 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
 # 10.29.20: Append the running Snowball VERSION to USA PREMARKET session-entry Telegram/summary alerts.
 # 10.29.19: Require a successful fresh Naver fetch for confirmation; fix summary extraction and clarify startup observer log.
@@ -248,9 +249,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.21"
-KOR_ENGINE_VERSION = "10.29.21"
-USA_ENGINE_VERSION = "10.29.21"
+VERSION = "10.30.01"
+KOR_ENGINE_VERSION = "10.30.01"
+USA_ENGINE_VERSION = "10.30.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -29549,7 +29550,7 @@ def data_thread():
                     LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
                     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh confirmed GainzAlgo webhook"
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh confirmed GainzAlgo Python signal"
                     quant_result["EMA520_WARMUP_ACTIVE"] = False
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     entry_filter_allowed = False
@@ -30794,12 +30795,13 @@ def data_thread():
 def calculate_gainzalgo_python_signal(source_df, market="USA"):
     """Return one new, confirmed 1-minute GainzAlgo-style BUY/SELL event.
 
-    Mirrors the provided Pine entry defaults:
+    Uses completed 1-minute bars and:
       - base momentum threshold 0.01%, ATR(14)-adjusted
-      - 5-minute EMA20 + session VWAP direction filter
-      - volume > SMA(volume, 50) and rising SMA(volume, 5)
-      - close breakout above/below the previous 5-bar high/low
-      - minimum 5-bar signal distance and repeated-direction restriction
+      - completed 5-minute EMA20 + session VWAP direction filter
+      - volume > SMA(volume, 50) OR rising SMA(volume, 5)
+      - fresh close crossover above/below the previous 3-bar high/low
+      - minimum 5-bar signal distance; fresh same-direction setups may signal again
+      - execution and stop/re-entry safety gates remain in the order-management layer
 
     Uses Snowball/KIS candles directly. No webhook, tunnel, or separate server
     is required. Small differences from TradingView candles/volume can change
@@ -30966,18 +30968,35 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
 
         vol_sma50 = volume_s.rolling(50, min_periods=50).mean()
         vol_sma5 = volume_s.rolling(5, min_periods=5).mean()
-        volume_condition = (
+        volume_above_sma50 = (
             not pd.isna(vol_sma50.iloc[-1])
-            and not pd.isna(vol_sma5.iloc[-1])
-            and not pd.isna(vol_sma5.iloc[-2])
             and float(volume_s.iloc[-1]) > float(vol_sma50.iloc[-1])
-            and float(vol_sma5.iloc[-1] - vol_sma5.iloc[-2]) > 0.0
         )
+        volume_sma5_rising = (
+            not pd.isna(vol_sma5.iloc[-1])
+            and not pd.isna(vol_sma5.iloc[-2])
+            and float(vol_sma5.iloc[-1]) > float(vol_sma5.iloc[-2])
+        )
+        # Ease the AND gate: relative volume OR a rising short-term volume average.
+        volume_condition = volume_above_sma50 or volume_sma5_rising
 
-        previous_5bar_high = high_s.rolling(5, min_periods=5).max().shift(1).iloc[-1]
-        previous_5bar_low = low_s.rolling(5, min_periods=5).min().shift(1).iloc[-1]
-        breakout_buy = not pd.isna(previous_5bar_high) and current_close > float(previous_5bar_high)
-        breakout_sell = not pd.isna(previous_5bar_low) and current_close < float(previous_5bar_low)
+        previous_3bar_high = high_s.rolling(3, min_periods=3).max().shift(1).iloc[-1]
+        previous_3bar_low = low_s.rolling(3, min_periods=3).min().shift(1).iloc[-1]
+        prior_3bar_high = high_s.rolling(3, min_periods=3).max().shift(2).iloc[-1]
+        prior_3bar_low = low_s.rolling(3, min_periods=3).min().shift(2).iloc[-1]
+        # Signal only on a fresh crossover, not on every candle that stays beyond the level.
+        breakout_buy = (
+            not pd.isna(previous_3bar_high)
+            and not pd.isna(prior_3bar_high)
+            and current_close > float(previous_3bar_high)
+            and float(prev_close) <= float(prior_3bar_high)
+        )
+        breakout_sell = (
+            not pd.isna(previous_3bar_low)
+            and not pd.isna(prior_3bar_low)
+            and current_close < float(previous_3bar_low)
+            and float(prev_close) >= float(prior_3bar_low)
+        )
 
         # The supplied Pine defaults use 5M for both higher/lower trend filters.
         # Emulate previous confirmed 5-minute values for request.security(...)[1].
@@ -31026,24 +31045,16 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         distance_ok = (
             current_bar_count - int(state.get("last_signal_bar_count", -6) or -6)
         ) >= min_signal_distance
-        previous_signal = str(state.get("last_signal") or "Neutral")
-        last_trend = int(state.get("last_trend", 0) or 0)
-        buy_allowed = (
-            previous_signal != "Buy"
-            or (previous_signal == "Buy" and trend_5m != last_trend and trend_5m != 1)
-        )
-        sell_allowed = (
-            previous_signal != "Sell"
-            or (previous_signal == "Sell" and trend_5m != last_trend and trend_5m != -1)
-        )
 
+        # No permanent same-direction lock: the setup must freshly cross its 3-bar
+        # level, and the common 5-bar cooldown still limits duplicate signals.
         buy_condition = bool(
             early_buy and distance_ok and trend_5m == 1
-            and volume_condition and breakout_buy and buy_allowed
+            and volume_condition and breakout_buy
         )
         sell_condition = bool(
             early_sell and distance_ok and trend_5m == -1
-            and volume_condition and breakout_sell and sell_allowed
+            and volume_condition and breakout_sell
         )
         if not buy_condition and not sell_condition:
             return None
