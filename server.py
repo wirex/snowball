@@ -4618,9 +4618,11 @@ def ensure_session_equity_baseline():
             )
             open_sec = 9 * 3600
             capture_start = 8 * 3600 + 59 * 60 + 30
-            late_cutoff = 9 * 3600 + 2 * 60
+            kor_close_sec = 15 * 3600 + 30 * 60
 
-            if capture_start <= kor_sec <= late_cutoff:
+            # If the open-time query was throttled, continue trying (with retry cooldown)
+            # during regular hours and label a delayed successful capture honestly.
+            if capture_start <= kor_sec <= kor_close_sec:
                 reason = (
                     "KOR_OPEN_SESSION"
                     if kor_sec <= open_sec + 120
@@ -4650,9 +4652,11 @@ def ensure_session_equity_baseline():
             )
             open_sec = 9 * 3600 + 30 * 60
             capture_start = 9 * 3600 + 29 * 60 + 30
-            late_cutoff = 9 * 3600 + 32 * 60
+            usa_close_sec = 16 * 3600
 
-            if capture_start <= usa_sec <= late_cutoff:
+            # Same recovery rule for USA: never fabricate a zero baseline, but allow
+            # a clearly marked late-start baseline if the open-time request failed.
+            if capture_start <= usa_sec <= usa_close_sec:
                 reason = (
                     "USA_OPEN_SESSION"
                     if usa_sec <= open_sec + 120
