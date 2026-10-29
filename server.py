@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.01
+# Version: 10.29.02
+# 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
 # 10.28.10: Restrict automatic Google AI observation to EMA5/EMA20 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
 # 10.28.09: Scope NQ risk-transition observer triggers to USA sessions while keeping all periodic AI output observation-only.
@@ -234,9 +235,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.01"
-KOR_ENGINE_VERSION = "10.29.01"
-USA_ENGINE_VERSION = "10.29.01"
+VERSION = "10.29.02"
+KOR_ENGINE_VERSION = "10.29.02"
+USA_ENGINE_VERSION = "10.29.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1008,6 +1009,10 @@ BALANCE_CACHE = {
     "USA": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {}},
     "KOR": {"timestamp": 0, "total_eval": 0, "cash": 0, "holdings": {}},
 }
+# 10.29.02: Account-ledger calls are serialized and rate-limited independently of force=True.
+BALANCE_QUERY_LOCK = threading.RLock()
+BALANCE_LAST_REQUEST_TS = {"KOR": 0.0, "USA": 0.0}
+BALANCE_MIN_REQUEST_INTERVAL_SEC = 5.0
 
 # 장전 알림 플래그
 KOR_NOTIFY_DONE = False
@@ -5362,12 +5367,12 @@ def fetch_usa_bid_ask(ticker):
         return 0.0, 0.0
 
 
-def account_balance(mode=None, force=False):
+def _account_balance_impl(mode=None, force=False):
     """
     국내/미국 잔고 조회
     반환: (total_eval, cash, holdings) 또는 ALL일 때 6개 값
     """
-    global BALANCE_CACHE
+    global BALANCE_CACHE, BALANCE_LAST_REQUEST_TS
 
     if not mode:
         mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
@@ -5383,19 +5388,31 @@ def account_balance(mode=None, force=False):
         return 0.0, 0.0, {}
 
     now = time.time()
-    # 잔고 캐시 TTL (초) — 원장 초당 한도(EGW00215) 방지
+    # 정상 조회 결과는 45초 캐시한다. force=True도 최소 호출 간격과 오류 backoff는 우회하지 않는다.
     BALANCE_CACHE_TTL = 45.0
-    backoff_until = float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0)
-
     cache = BALANCE_CACHE.get(mode, {"timestamp": 0, "total_eval": 0.0, "cash": 0.0, "holdings": {}})
 
     def _get_cached():
         return cache.get("total_eval", 0.0), cache.get("cash", 0.0), cache.get("holdings", {})
 
-    if backoff_until and now < backoff_until and not force:
+    backoff_until = float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0)
+    empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+    try:
+        empty_backoff_until = float(empty_backoffs.get(mode, 0) or 0)
+    except (TypeError, ValueError):
+        empty_backoff_until = 0.0
+    if now < max(backoff_until, empty_backoff_until):
         return _get_cached()
     if not force and (now - cache.get("timestamp", 0) < BALANCE_CACHE_TTL):
         return _get_cached()
+
+    # Repeated force=True calls from the data, risk, and order-monitor threads
+    # must not flood the KIS account ledger. The RLock serializes the full query;
+    # this per-market interval also limits sequential forced refreshes.
+    last_request_ts = float(BALANCE_LAST_REQUEST_TS.get(mode, 0.0) or 0.0)
+    if last_request_ts > 0 and now - last_request_ts < BALANCE_MIN_REQUEST_INTERVAL_SEC:
+        return _get_cached()
+    BALANCE_LAST_REQUEST_TS[mode] = now
 
     tok = get_access_token()
     if not tok:
@@ -5430,7 +5447,11 @@ def account_balance(mode=None, force=False):
                     msg_cd = str(res.get("msg_cd") or "")
                     last_error = f"{msg_cd} / {res.get('msg1')}"
                     if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
-                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = time.time() + 30
+                        # This is an account-ledger rate limit; even force=True stays blocked.
+                        LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = max(
+                            float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0),
+                            time.time() + 60.0,
+                        )
                         return _get_cached()
                     continue
 
@@ -5542,7 +5563,11 @@ def account_balance(mode=None, force=False):
                 msg_cd = str(res.get("msg_cd") or "")
                 log_to_file(f"⚠️ [KOR] 잔고조회 실패: {msg_cd} / {res.get('msg1')}")
                 if "EGW00215" in msg_cd or "초당" in str(res.get("msg1") or ""):
-                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = time.time() + 30
+                    # Do not allow force=True to bypass this 60-second server backoff.
+                    LIVE_CONFIG["_BALANCE_BACKOFF_UNTIL"] = max(
+                        float(LIVE_CONFIG.get("_BALANCE_BACKOFF_UNTIL", 0) or 0),
+                        time.time() + 60.0,
+                    )
                 return _get_cached()
 
             output2 = res.get("output2", {})
@@ -5568,6 +5593,46 @@ def account_balance(mode=None, force=False):
                     "current_price": _safe_float(item.get("prpr")),
                 }
 
+            # Recover total evaluation when KIS omits tot_evlu_amt but usable cash/holdings exist.
+            if total_eval <= 0:
+                holdings_market_value = 0.0
+                for _item in holdings.values():
+                    try:
+                        _qty = float(_item.get("qty", 0) or 0)
+                        _price = float(_item.get("current_price", 0) or 0)
+                        if _qty > 0 and _price > 0:
+                            holdings_market_value += _qty * _price
+                    except (TypeError, ValueError):
+                        continue
+                if cash > 0 or holdings_market_value > 0:
+                    total_eval = round(float(cash) + holdings_market_value, 2)
+                    log_to_file(
+                        f"🔧 [EQUITY] KOR 평가금액 필드 보정: "
+                        f"cash={cash:,.0f} + holdings={holdings_market_value:,.0f} "
+                        f"→ total={total_eval:,.0f}원"
+                    )
+
+            # An all-zero successful-looking payload is not a usable equity baseline.
+            # Keep the value explicit, but negative-cache it so every loop cannot force another ledger call.
+            if total_eval <= 0 and cash <= 0 and not holdings:
+                empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+                empty_backoffs = dict(empty_backoffs)
+                empty_backoffs[mode] = time.time() + 30.0
+                LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+                key_text = ",".join(sorted(str(key) for key in out2.keys())) if isinstance(out2, dict) else "none"
+                log_to_file(
+                    f"⚠️ [KOR] 잔고 응답이 모두 0이고 보유종목도 없음 "
+                    f"| output2_fields={key_text or 'none'} | 30초 후 재확인 "
+                    "| 기준 평가금액은 유효한 양수 값이 확인될 때까지 설정하지 않음"
+                )
+                return _get_cached()
+
+            empty_backoffs = LIVE_CONFIG.get("_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL") or {}
+            if isinstance(empty_backoffs, dict):
+                empty_backoffs = dict(empty_backoffs)
+                empty_backoffs.pop(mode, None)
+                LIVE_CONFIG["_BALANCE_EMPTY_RESPONSE_BACKOFF_UNTIL"] = empty_backoffs
+
             hold_keys = list(holdings.keys())
             log_key = f"KOR_{total_eval:.0f}_{cash:.0f}_{hold_keys}"
             if force or LIVE_CONFIG.get("_LAST_BAL_LOG_KOR") != log_key:
@@ -5585,6 +5650,12 @@ def account_balance(mode=None, force=False):
     except Exception as e:
         log_to_file(f"❌ [{mode}] 계좌 잔고 조회 예외: {e}")
         return _get_cached()
+
+
+def account_balance(mode=None, force=False):
+    """Serialized public wrapper for the rate-limited account-ledger query."""
+    with BALANCE_QUERY_LOCK:
+        return _account_balance_impl(mode=mode, force=force)
 
 
 def _get_position_snapshot(mode, ticker):
@@ -5609,6 +5680,13 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
     mode = str(mode or "").upper().strip()
     if mode not in ("KOR", "USA"):
         return 0.0
+    try:
+        retry_map = LIVE_CONFIG.get("_EQUITY_BASELINE_RETRY_AFTER") or {}
+        retry_until = float(retry_map.get(mode, 0) or 0) if isinstance(retry_map, dict) else 0.0
+        if time.time() < retry_until:
+            return 0.0
+    except (TypeError, ValueError):
+        pass
     session = f"{mode}:{_session_date(mode)}"
     baseline_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE") or {}
     session_map = LIVE_CONFIG.get("DAILY_EQUITY_SESSION") or {}
@@ -5619,8 +5697,22 @@ def capture_daily_equity_baseline(mode, force=True, reason="SESSION"):
         total_eval, _, _ = account_balance(mode=mode, force=force)
         total_eval = float(total_eval or 0)
         if total_eval <= 0:
-            log_to_file(f"⚠️ [EQUITY] {mode} 기준 평가금액을 가져오지 못함 → 기준값 미설정")
+            # Repeatedly asking the account ledger for the same unavailable value
+            # is what previously caused one error/log per main-loop iteration.
+            retry_map = LIVE_CONFIG.get("_EQUITY_BASELINE_RETRY_AFTER") or {}
+            retry_map = dict(retry_map)
+            retry_map[mode] = time.time() + 30.0
+            LIVE_CONFIG["_EQUITY_BASELINE_RETRY_AFTER"] = retry_map
+            log_to_file(
+                f"⚠️ [EQUITY] {mode} 기준 평가금액을 가져오지 못함 → 기준값 미설정 "
+                "| 30초 대기 후 다시 확인"
+            )
             return 0.0
+        retry_map = LIVE_CONFIG.get("_EQUITY_BASELINE_RETRY_AFTER") or {}
+        if isinstance(retry_map, dict):
+            retry_map = dict(retry_map)
+            retry_map.pop(mode, None)
+            LIVE_CONFIG["_EQUITY_BASELINE_RETRY_AFTER"] = retry_map
         baseline_map[mode] = total_eval
         session_map[mode] = session
         reason_map = LIVE_CONFIG.get("DAILY_EQUITY_BASELINE_REASON") or {}
@@ -5888,9 +5980,63 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
         if str(quote_res.get("rt_cd") or "") != "0":
             raise ValueError(f"Samsung prior-close quote failed: {quote_res.get('msg1') or quote_res.get('msg_cd')}")
         quote_out = quote_res.get("output") or {}
-        prior_close = float(str(quote_out.get("stck_prdy_clpr") or "0").replace(",", "").strip() or 0)
+        prior_close = float(str(
+            quote_out.get("stck_prdy_clpr")
+            or quote_out.get("stck_sdpr")
+            or quote_out.get("prdy_clpr")
+            or "0"
+        ).replace(",", "").strip() or 0)
+        prior_close_source = "inquire-price.stck_prdy_clpr"
+
+        # If the quote endpoint omits stck_prdy_clpr, use the documented daily-price
+        # endpoint and select the most recent trading date strictly before today.
         if prior_close <= 0:
-            raise ValueError("Samsung prior close (stck_prdy_clpr) unavailable")
+            daily_url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-daily-price"
+            daily_headers = build_headers("FHKST01010400")
+            daily_params = {
+                "FID_COND_MRKT_DIV_CODE": "J",
+                "FID_INPUT_ISCD": "005930",
+                "FID_PERIOD_DIV_CODE": "D",
+                "FID_ORG_ADJ_PRC": "0",
+            }
+            daily_res = kis_request(
+                "GET", daily_url, headers=daily_headers, params=daily_params, timeout=5
+            ).json()
+            if str(daily_res.get("rt_cd") or "") != "0":
+                raise ValueError(
+                    "Samsung prior close unavailable from quote endpoint and daily-price fallback failed: "
+                    f"{daily_res.get('msg1') or daily_res.get('msg_cd')}"
+                )
+            rows = daily_res.get("output") or []
+            if isinstance(rows, dict):
+                rows = [rows]
+            today_key = session_date.replace("-", "")
+            for daily_row in rows if isinstance(rows, list) else []:
+                if not isinstance(daily_row, dict):
+                    continue
+                row_date = str(daily_row.get("stck_bsop_date") or "").strip()
+                if not row_date or row_date >= today_key:
+                    continue
+                candidate_close = float(str(
+                    daily_row.get("stck_clpr")
+                    or daily_row.get("stck_prpr")
+                    or "0"
+                ).replace(",", "").strip() or 0)
+                if candidate_close > 0:
+                    prior_close = candidate_close
+                    prior_close_source = f"inquire-daily-price[{row_date}]"
+                    break
+            if prior_close <= 0:
+                output_keys = ",".join(sorted(str(key) for key in quote_out.keys())) if isinstance(quote_out, dict) else "none"
+                raise ValueError(
+                    "Samsung prior close unavailable in quote/daily-price endpoints "
+                    f"(quote output fields={output_keys or 'none'})"
+                )
+            log_to_file(
+                f"🔧 [KOR PREOPEN GAP] 삼성전자 전일종가 일자별 시세 API로 보정 "
+                f"| source={prior_close_source} close={prior_close:,.0f}"
+            )
+
         expected_url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn"
         expected_headers = build_headers("FHKST01010200")
         expected_res = kis_request("GET", expected_url, headers=expected_headers, params=params, timeout=5).json()
@@ -5909,12 +6055,13 @@ def _capture_kor_preopen_gap_snapshot(now_kst=None):
             "captured_at_kst": now_kst.strftime("%Y-%m-%d %H:%M:%S"),
             "expected_price": expected_price,
             "prior_close": prior_close,
+            "prior_close_source": prior_close_source,
             "gap_pct": gap_pct,
         }
         LIVE_CONFIG["_KOR_PREOPEN_GAP_SNAPSHOT"] = snapshot
         log_to_file(
             f"📊 [KOR PREOPEN GAP] Samsung=005930 expected={expected_price:,.0f} "
-            f"prior_close={prior_close:,.0f} gap={gap_pct:+.3f}% "
+            f"prior_close={prior_close:,.0f} source={prior_close_source} gap={gap_pct:+.3f}% "
             f"| sample={snapshot['captured_at_kst']} KST | AUTO={'ON' if not is_observation_mode() else 'OFF(관망)'}"
         )
         return snapshot
