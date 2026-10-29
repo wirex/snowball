@@ -19049,6 +19049,9 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
         "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
         "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS", "EMA520_CROSS_DIRECTION",
         "EMA520_ALIGNED_DIRECTION", "EMA520_DIRECTION_CHANGED",
+        "NAVER_CROSS_DIRECTION", "NAVER_CROSS_GATE_BLOCKED",
+        "NAVER_CROSS_GATE_REASON", "NAVER_CROSS_GATE_BEARISH_ALIGNED_BARS",
+        "NAVER_CROSS_GATE_REQUIRED_BARS",
     )
     cross_snapshot = {
         key: quant_result.get(key) for key in cross_fields if key in quant_result
@@ -19186,6 +19189,16 @@ def naver_ai_cross_briefing_thread():
                 cache = {}
             details = _classify_naver_ai_briefing_details(str(cache.get("briefing") or ""))
             cache_direction = str(details.get("direction") or cache.get("direction") or "UNAVAILABLE")
+            cross_snapshot = pending.get("cross_snapshot") or {}
+            if not isinstance(cross_snapshot, dict):
+                cross_snapshot = {}
+            _gate_blocked = bool(cross_snapshot.get("NAVER_CROSS_GATE_BLOCKED", False))
+            _gate_reason = str(cross_snapshot.get("NAVER_CROSS_GATE_REASON") or "").strip()
+            _gate_status_text = (
+                "⏸️ MA5/MA20 전환 보류 — 네이버 방향과 충돌하여 추가 완료봉 확인 대기"
+                if _gate_blocked
+                else "네이버 판단은 보조 확인으로만 사용; 단독 방향 변경/주문 없음"
+            )
             message = (
                 "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
                 f"• 시장: {market} / {session or '세션 미확인'}\n"
@@ -19194,10 +19207,11 @@ def naver_ai_cross_briefing_thread():
                 f"• 네이버 브리핑 판단: {cache_direction}\n"
                 f"• 판단 근거: {details.get('reason') or cache.get('reason') or '분류 근거 없음'}\n"
                 f"• 브리핑 발행일: {details.get('published_date') or '확인 불가'}\n"
-                f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
-                f"{cache.get('briefing') or '📰 [네이버 AI 브리핑] 조회 결과 없음'}\n\n"
-                "ℹ️ 교차 알림 자체에서는 Google/Gemini API를 호출하지 않습니다. "
-                "네이버 판단은 보조 확인에만 사용하며 독립적으로 방향을 바꾸거나 주문하지 않습니다."
+                f"• 전환 반영: {_gate_status_text}\n"
+                + (f"• 확인 사유: {_gate_reason}\n" if _gate_reason else "")
+                + f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
+                + f"{cache.get('briefing') or '📰 [네이버 AI 브리핑] 조회 결과 없음'}\n\n"
+                + "ℹ️ 교차 알림 자체에서는 Google/Gemini API를 호출하지 않습니다."
             )
             try:
                 send_telegram_message(message)
