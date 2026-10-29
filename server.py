@@ -29136,6 +29136,8 @@ def data_thread():
                         quant_result["ENGINE"] = "GAINZALGO_WEBHOOK"
                         quant_result["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
                         quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
+                        LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
+                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
                         quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                         quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                         quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
@@ -29173,6 +29175,8 @@ def data_thread():
                     quant_result["ENGINE"] = "GAINZALGO_WEBHOOK"
                     quant_result["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
                     quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
+                    LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
+                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh confirmed GainzAlgo webhook"
                     quant_result["EMA520_WARMUP_ACTIVE"] = False
@@ -29771,7 +29775,7 @@ def data_thread():
             # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
             # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
             # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
-            # 10.24.02: 장중 방향/알림/주문은 EMA520_CROSS_1M(EMA5/EMA20 완료봉) Quant가 결정한다.
+            # 10.29.14: 장중 방향/알림/주문은 GainzAlgo 완료봉 Webhook이 결정한다. EMA5/EMA20은 기본 매매방향 공급원에서 제외한다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
