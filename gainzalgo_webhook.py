@@ -38,7 +38,7 @@ def _enabled() -> bool:
 def _load_seen_state() -> None:
     path_text = os.getenv(
         "SNOWBALL_GAINZALGO_DEDUPE_FILE",
-        str(Path(__file__).resolve().with_name(".gainzalgo_webhook_seen.json")),
+        str(Path.home() / ".snowball" / "gainzalgo_webhook_seen.json"),
     )
     try:
         raw = json.loads(Path(path_text).read_text(encoding="utf-8"))
@@ -55,7 +55,7 @@ def _load_seen_state() -> None:
 def _save_seen_state() -> None:
     path_text = os.getenv(
         "SNOWBALL_GAINZALGO_DEDUPE_FILE",
-        str(Path(__file__).resolve().with_name(".gainzalgo_webhook_seen.json")),
+        str(Path.home() / ".snowball" / "gainzalgo_webhook_seen.json"),
     )
     path = Path(path_text)
     try:
