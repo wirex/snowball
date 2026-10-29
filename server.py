@@ -269,7 +269,19 @@ import random
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from gainzalgo_webhook import run_gainzalgo_webhook
+try:
+    from gainzalgo_webhook import run_gainzalgo_webhook
+except Exception as _gainzalgo_import_exc:
+    _GAINZALGO_IMPORT_ERROR = f"{type(_gainzalgo_import_exc).__name__}: {_gainzalgo_import_exc}"
+    def run_gainzalgo_webhook(log_fn=None, notify_fn=None):
+        msg = f"⚠️ [GAINZALGO WEBHOOK] optional module unavailable: {_GAINZALGO_IMPORT_ERROR}"
+        try:
+            if log_fn:
+                log_fn(msg)
+            else:
+                print(msg, flush=True)
+        except Exception:
+            pass
 
 # 10.01.14: keepalive / Google Sheets 보호 상태.
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
