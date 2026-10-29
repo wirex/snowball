@@ -266,6 +266,7 @@ import socket
 import threading
 import traceback
 import random
+import hashlib
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -27695,7 +27696,7 @@ def data_thread():
                         )
                         LIVE_CONFIG["_USA_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"] = _baseline_mismatch_key
             usa_vertex_query_started_this_cycle = False
-            if mode == "USA" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+            if MAIN_SIGNAL_SOURCE != "GAINZALGO" and mode == "USA" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 # Legacy Vertex rechecks are disabled when MA10 owns both-market direction.
                 usa_vertex_query_started_this_cycle = bool(
                     _schedule_usa_vertex_recheck_on_threshold(quant_result)
@@ -29075,7 +29076,8 @@ def data_thread():
 
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
             if (
-                (not AI_MANUAL_ONLY)
+                MAIN_SIGNAL_SOURCE != "GAINZALGO"
+                and (not AI_MANUAL_ONLY)
                 and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
                 and not usa_open_warmup_active
                 and not kor_open_warmup_active
@@ -29083,8 +29085,8 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 10.29.14: GainzAlgo is the sole direction source by default. Without a fresh
-            # completed-bar webhook event, suppress new direction/order decisions rather than
+            # 10.29.15: GainzAlgo Python rules are the sole direction source by default. Without a fresh
+            # completed-bar BUY/SELL condition, suppress new direction/order decisions rather than
             # silently falling back to MA5/MA20. Existing position/stop monitoring remains active.
             _gainz_event = None
             _gainz_new_signal_event = False
@@ -29094,7 +29096,7 @@ def data_thread():
                     _gainz_event = calculate_gainzalgo_python_signal(df_lev, market=mode)
                 except Exception as _gainz_read_error:
                     log_to_file(
-                        f"⚠️ [GAINZALGO MAIN] queue read failed: "
+                        f"⚠️ [GAINZALGO MAIN] local calculation failed: "
                         f"{type(_gainz_read_error).__name__}: {_gainz_read_error}"
                     )
                     _gainz_event = None
@@ -29121,12 +29123,12 @@ def data_thread():
                         quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                         quant_result["SIGNAL"] = new_signal
                         quant_result["REASON"] = reason
-                        quant_result["SIGNAL_ENGINE"] = "GAINZALGO_WEBHOOK"
-                        quant_result["ENGINE"] = "GAINZALGO_WEBHOOK"
-                        quant_result["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
-                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
-                        LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
-                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
+                        quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
+                        quant_result["ENGINE"] = "GAINZALGO_PYTHON"
+                        quant_result["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
+                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
+                        LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
+                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
                         quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                         quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                         quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
@@ -29160,12 +29162,12 @@ def data_thread():
                     quant_result["TREND_DIRECTION"] = "NEUTRAL"
                     quant_result["SIGNAL"] = "NEUTRAL"
                     quant_result["REASON"] = reason
-                    quant_result["SIGNAL_ENGINE"] = "GAINZALGO_WEBHOOK"
-                    quant_result["ENGINE"] = "GAINZALGO_WEBHOOK"
-                    quant_result["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
-                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
-                    LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
-                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
+                    quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
+                    quant_result["ENGINE"] = "GAINZALGO_PYTHON"
+                    quant_result["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
+                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
+                    LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
+                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh confirmed GainzAlgo webhook"
                     quant_result["EMA520_WARMUP_ACTIVE"] = False
