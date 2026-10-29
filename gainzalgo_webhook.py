@@ -255,12 +255,16 @@ def run_gainzalgo_webhook(
                 f"• 처리: 수신·기록 완료 (주문 실행 안 함)"
             )
             log(f"📥 [GAINZALGO WEBHOOK] {symbol} {signal} {interval}m price={price} bar_close={bar_close_ms} age={age_seconds:.1f}s")
-            if notify_fn:
-                try:
-                    notify_fn("[매매 타이밍] " + alert_text)
-                except Exception as exc:
-                    log(f"⚠️ [GAINZALGO WEBHOOK] Telegram notification failed: {type(exc).__name__}: {exc}")
+            # TradingView cancels webhooks if the receiver takes too long. Respond first;
+            # Telegram delivery runs in a daemon thread and cannot block the HTTP ACK.
             _json_response(self, 200, {"status": "received", "signal_id": key[:16], "mode": "observe-only"})
+            if notify_fn:
+                def _notify():
+                    try:
+                        notify_fn("[매매 타이밍] " + alert_text)
+                    except Exception as exc:
+                        log(f"⚠️ [GAINZALGO WEBHOOK] Telegram notification failed: {type(exc).__name__}: {exc}")
+                threading.Thread(target=_notify, name="GainzAlgoTelegram", daemon=True).start()
 
     try:
         server = ThreadingHTTPServer((host, port), Handler)
