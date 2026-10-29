@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.07
+# Version: 10.29.08
+# 10.29.08: Add colored circle indicators to MA5/MA20 crossover direction labels; display-only change.
 # 10.29.07: Classify fresh Naver briefing without Google APIs and use it as a cautious confirmation gate on MA5/MA20 reversals; preserve manual /ai API routing.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
@@ -237,9 +238,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.07"
-KOR_ENGINE_VERSION = "10.29.07"
-USA_ENGINE_VERSION = "10.29.07"
+VERSION = "10.29.08"
+KOR_ENGINE_VERSION = "10.29.08"
+USA_ENGINE_VERSION = "10.29.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19189,6 +19190,11 @@ def naver_ai_cross_briefing_thread():
                 cache = {}
             details = _classify_naver_ai_briefing_details(str(cache.get("briefing") or ""))
             cache_direction = str(details.get("direction") or cache.get("direction") or "UNAVAILABLE")
+            _direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+            _quant_direction_normalized = str(quant_direction or "UNAVAILABLE").upper().strip()
+            _naver_direction_normalized = str(cache_direction or "UNAVAILABLE").upper().strip()
+            _quant_direction_label = f"{_direction_icons.get(_quant_direction_normalized, '❔')} {_quant_direction_normalized}"
+            _naver_direction_label = f"{_direction_icons.get(_naver_direction_normalized, '❔')} {_naver_direction_normalized}"
             cross_snapshot = pending.get("cross_snapshot") or {}
             if not isinstance(cross_snapshot, dict):
                 cross_snapshot = {}
@@ -19203,8 +19209,8 @@ def naver_ai_cross_briefing_thread():
                 "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
                 f"• 시장: {market} / {session or '세션 미확인'}\n"
                 f"• 교차: {trigger}\n"
-                f"• Quant 방향(참고): {quant_direction}\n"
-                f"• 네이버 브리핑 판단: {cache_direction}\n"
+                f"• Quant 방향(참고): {_quant_direction_label}\n"
+                f"• 네이버 브리핑 판단: {_naver_direction_label}\n"
                 f"• 판단 근거: {details.get('reason') or cache.get('reason') or '분류 근거 없음'}\n"
                 f"• 브리핑 발행일: {details.get('published_date') or '확인 불가'}\n"
                 f"• 전환 반영: {_gate_status_text}\n"
