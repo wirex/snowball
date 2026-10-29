@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.06
+### Quant Core — Version 10.29.07
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -26,11 +26,12 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.06
+### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.07
 
-- Completed-bar EMA5/EMA20 golden/dead crosses no longer trigger Gemini or paid-model API calls.
-- On a new cross, the system fetches the latest Naver AI market briefing and sends it to Telegram with the cross direction, session, and completed-bar key.
-- The Naver briefing is reference-only. It does not change Quant direction, signal state, or authorize/block orders.
+- Completed-bar EMA5/EMA20 golden/dead crosses do not call Gemini or Google APIs. The latest public Naver AI briefing is refreshed in a background worker and sent to Telegram on the next cross.
+- A local rule-based classifier reports `BULLISH`, `BEARISH`, `NEUTRAL`, or `UNAVAILABLE`, with keyword-count rationale and Naver publication date. No model API is used for this classification.
+- When a fresh, same-KST-day Naver briefing conflicts with a confirmed EMA5/EMA20 reversal, the reversal is held at the prior direction until EMA20 trend/fast-reversal confirmation or three distinct completed bars support the new direction. If the briefing is stale, undated, neutral, or unavailable, it does not gate the reversal.
+- Naver direction never independently creates the opposite direction and does not change the manual `/ai` paid API route. It is a secondary confirmation only.
 - Manual `/ai` remains unchanged and continues through the existing manual AI/API routing, including the configured paid API path.
 - The obsolete `GOOGLE_AI_OBSERVER_ENABLED` setting is no longer read by the application.
 
@@ -161,10 +162,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.29.06**
+**10.29.07**
 
 ### Recent Version History
 
+- **10.29.07** — Classify the fresh Naver AI briefing locally, show its BULLISH/BEARISH/NEUTRAL result and rationale at EMA5/EMA20 crosses, and use fresh same-day disagreement as a cautious reversal confirmation gate. Automatic Gemini calls remain disabled on crosses; manual `/ai` remains unchanged.
 - **10.29.06** — Disable automatic Gemini/API calls on completed EMA5/EMA20 cross events; send a Naver AI briefing instead. Manual `/ai` remains unchanged.
 - **10.29.05** — After a USA resistance breakout fails, release only the bullish hold override; block stale BEARISH direction until a confirmed bearish EMA reversal, sustained bearish trend, or three distinct completed bearish-aligned bars. Log the original active resistance and invalidation price.
 

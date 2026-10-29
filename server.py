@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.06
-# 10.29.06: Disable automatic Gemini calls on EMA5/EMA20 crosses; send Naver AI briefing on the cross instead while leaving manual /ai unchanged.
+# Version: 10.29.07
+# 10.29.07: Classify fresh Naver briefing without Google APIs and use it as a cautious confirmation gate on MA5/MA20 reversals; preserve manual /ai API routing.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
@@ -237,9 +237,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.06"
-KOR_ENGINE_VERSION = "10.29.06"
-USA_ENGINE_VERSION = "10.29.06"
+VERSION = "10.29.07"
+KOR_ENGINE_VERSION = "10.29.07"
+USA_ENGINE_VERSION = "10.29.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19109,14 +19109,28 @@ def _google_ai_observer_active_session():
 
 
 def naver_ai_cross_briefing_thread():
-    """On each completed EMA5/EMA20 cross, send the Naver AI briefing without calling Gemini."""
+    """Refresh Naver briefing in background; on EMA5/EMA20 crosses, classify and send it without Gemini."""
     log_to_file(
-        "📰 [NAVER CROSS BRIEFING] started | trigger=completed EMA5/EMA20 golden/dead cross "
-        "| Gemini auto-call=OFF | manual /ai unchanged"
+        "📰 [NAVER CROSS BRIEFING] started | prefetch=900s "
+        "| EMA5/EMA20 cross sends classified Naver briefing | Gemini auto-call=OFF | manual /ai unchanged"
     )
     while True:
         try:
             _restore_naver_cross_briefing_state()
+            cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+            cache_age = 999999.0
+            if isinstance(cache, dict):
+                try:
+                    cache_age = max(0.0, time.time() - float(cache.get("fetched_ts") or 0.0))
+                except (TypeError, ValueError):
+                    cache_age = 999999.0
+            refresh_seconds = max(
+                300.0,
+                float(LIVE_CONFIG.get("NAVER_CROSS_BRIEFING_REFRESH_SECONDS", 900) or 900)
+            )
+            if not isinstance(cache, dict) or cache_age >= refresh_seconds:
+                cache = _refresh_naver_cross_briefing_cache(force=True)
+
             pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
             if not isinstance(pending, dict) or not pending:
                 time.sleep(2)
@@ -19133,7 +19147,6 @@ def naver_ai_cross_briefing_thread():
             if not isinstance(current_pending, dict) or not current_pending:
                 continue
             if str(current_pending.get("event_key") or "") != event_key:
-                # A newer cross arrived while this item was being read; process the latest one.
                 pending = dict(current_pending)
                 event_key = str(pending.get("event_key") or "")
                 market = str(pending.get("market") or "").upper().strip()
@@ -19166,30 +19179,35 @@ def naver_ai_cross_briefing_thread():
                     f"{type(state_error).__name__}: {state_error}"
                 )
 
-            log_to_file(
-                f"📰 [NAVER CROSS BRIEFING] fetch | market={market} session={session} "
-                f"cross={cross_direction} bar={bar_key} | Gemini not called | event={event_key}"
+            cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+            if not isinstance(cache, dict):
+                cache = _refresh_naver_cross_briefing_cache(force=True)
+            if not isinstance(cache, dict):
+                cache = {}
+            details = _classify_naver_ai_briefing_details(str(cache.get("briefing") or ""))
+            cache_direction = str(details.get("direction") or cache.get("direction") or "UNAVAILABLE")
+            message = (
+                "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
+                f"• 시장: {market} / {session or '세션 미확인'}\n"
+                f"• 교차: {trigger}\n"
+                f"• Quant 방향(참고): {quant_direction}\n"
+                f"• 네이버 브리핑 판단: {cache_direction}\n"
+                f"• 판단 근거: {details.get('reason') or cache.get('reason') or '분류 근거 없음'}\n"
+                f"• 브리핑 발행일: {details.get('published_date') or '확인 불가'}\n"
+                f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
+                f"{cache.get('briefing') or '📰 [네이버 AI 브리핑] 조회 결과 없음'}\n\n"
+                "ℹ️ 교차 알림 자체에서는 Google/Gemini API를 호출하지 않습니다. "
+                "네이버 판단은 보조 확인에만 사용하며 독립적으로 방향을 바꾸거나 주문하지 않습니다."
             )
             try:
-                briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
-                message = (
-                    "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
-                    f"• 시장: {market} / {session or '세션 미확인'}\n"
-                    f"• 교차: {trigger}\n"
-                    f"• Quant 방향(참고): {quant_direction}\n"
-                    f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
-                    f"{briefing}\n\n"
-                    "ℹ️ 자동 Gemini/유료 API는 호출하지 않았습니다. "
-                    "이 브리핑은 참고용이며 Quant 방향과 주문을 변경하지 않습니다."
-                )
                 send_telegram_message(message)
                 log_to_file(
-                    f"✅ [NAVER CROSS BRIEFING] sent | market={market} "
-                    f"cross={cross_direction} | Gemini not called | event={event_key}"
+                    f"✅ [NAVER CROSS BRIEFING] sent | market={market} cross={cross_direction} "
+                    f"| Naver={cache_direction} | Gemini not called | event={event_key}"
                 )
             except Exception as exc:
                 log_to_file(
-                    f"⚠️ [NAVER CROSS BRIEFING] failed | market={market} "
+                    f"⚠️ [NAVER CROSS BRIEFING] send failed | market={market} "
                     f"event={event_key} {type(exc).__name__}: {exc}"
                 )
         except Exception as exc:
@@ -23645,6 +23663,308 @@ def _classify_naver_ai_briefing_direction(briefing_text):
     if negative > positive and negative >= 2:
         return "BEARISH"
     return "NEUTRAL"
+
+
+def _classify_naver_ai_briefing_details(briefing_text):
+    """Return rule-based Naver briefing direction/score/date details without calling any model API."""
+    value = str(briefing_text or "").strip()
+    direction = _classify_naver_ai_briefing_direction(value)
+    positive_terms = (
+        "강세", "상승", "매수 유입", "매수세", "반등", "상향", "돌파", "호실적",
+        "실적 개선", "수요 증가", "상승세", "오름세"
+    )
+    negative_terms = (
+        "약세", "하락", "매도 유입", "매도세", "급락", "하향", "이탈", "실적 악화",
+        "수요 감소", "하락세", "위험회피"
+    )
+    positive_score = sum(value.count(term) for term in positive_terms)
+    negative_score = sum(value.count(term) for term in negative_terms)
+    published_date = ""
+    published_match = re.search(
+        r"게시 시각\(네이버 제공\):\s*(20\\d{2}-\\d{2}-\\d{2})",
+        value,
+    )
+    if published_match:
+        published_date = published_match.group(1)
+    today_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
+    published_today = bool(published_date and published_date == today_kst)
+    if direction == "BULLISH":
+        reason = f"상승 키워드 {positive_score}개 > 하락 키워드 {negative_score}개"
+    elif direction == "BEARISH":
+        reason = f"하락 키워드 {negative_score}개 > 상승 키워드 {positive_score}개"
+    elif direction == "UNAVAILABLE":
+        reason = "브리핑 자료를 사용할 수 없음"
+    else:
+        reason = f"방향 근거 불충분/혼재 (상승 {positive_score}, 하락 {negative_score})"
+    if not published_date:
+        reason += " | 발행일 확인 불가"
+    elif not published_today:
+        reason += f" | 오늘 발행 아님({published_date})"
+    return {
+        "direction": direction,
+        "positive_score": int(positive_score),
+        "negative_score": int(negative_score),
+        "published_date": published_date,
+        "published_today": published_today,
+        "reason": reason,
+    }
+
+
+def _refresh_naver_cross_briefing_cache(force=False):
+    """Refresh the public Naver briefing cache; no Gemini/Google API is used."""
+    now_ts = time.time()
+    old = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+    if not isinstance(old, dict):
+        old = {}
+    try:
+        last_fetch = float(old.get("fetched_ts") or 0.0)
+    except (TypeError, ValueError):
+        last_fetch = 0.0
+    refresh_seconds = max(
+        300.0,
+        float(LIVE_CONFIG.get("NAVER_CROSS_BRIEFING_REFRESH_SECONDS", 900) or 900)
+    )
+    if not force and old and last_fetch > 0 and now_ts - last_fetch < refresh_seconds:
+        return old
+
+    try:
+        briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
+        details = _classify_naver_ai_briefing_details(briefing)
+        cache = {
+            "briefing": str(briefing or ""),
+            "direction": str(details.get("direction") or "UNAVAILABLE"),
+            "positive_score": int(details.get("positive_score", 0) or 0),
+            "negative_score": int(details.get("negative_score", 0) or 0),
+            "published_date": str(details.get("published_date") or ""),
+            "published_today": bool(details.get("published_today", False)),
+            "reason": str(details.get("reason") or ""),
+            "fetched_ts": now_ts,
+        }
+        LIVE_CONFIG["_NAVER_CROSS_BRIEFING_CACHE"] = cache
+        log_to_file(
+            f"📰 [NAVER BRIEFING CLASSIFY] direction={cache['direction']} "
+            f"| positive={cache['positive_score']} negative={cache['negative_score']} "
+            f"| published={cache['published_date'] or 'UNKNOWN'} "
+            f"| today={cache['published_today']} | {cache['reason']}"
+        )
+        return cache
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [NAVER BRIEFING CLASSIFY] refresh failed: "
+            f"{type(exc).__name__}: {exc}"
+        )
+        return old
+
+
+def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_result, reason):
+    """Use a fresh, same-day Naver direction as a secondary MA5/MA20 reversal confirmation gate."""
+    direction = str(new_signal or "").upper().strip()
+    previous = str(previous_signal or "").upper().strip()
+    market = str(mode or "").upper().strip()
+    if (
+        market not in ("KOR", "USA")
+        or direction not in ("BULLISH", "BEARISH")
+        or previous not in ("BULLISH", "BEARISH")
+        or direction == previous
+        or not isinstance(quant_result, dict)
+    ):
+        return direction, reason
+
+    # Restrict this gate to the EMA5/EMA20 engine's own confirmed crossover transition.
+    # Special opening-gap and structural breakout overrides must keep their existing rules.
+    signal_engine = str(quant_result.get("SIGNAL_ENGINE") or "").upper().strip()
+    if signal_engine != "EMA520_CROSS_1M":
+        return direction, reason
+    is_ma_transition = bool(
+        quant_result.get("EMA520_DIRECTION_CHANGED", False)
+        or quant_result.get("EMA520_GOLDEN_CROSS", False)
+        or quant_result.get("EMA520_DEAD_CROSS", False)
+    )
+    if not is_ma_transition:
+        return direction, reason
+
+    cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+    if not isinstance(cache, dict):
+        return direction, reason
+    naver_direction = str(cache.get("direction") or "UNAVAILABLE").upper().strip()
+    if naver_direction not in ("BULLISH", "BEARISH"):
+        return direction, reason
+    if not bool(cache.get("published_today", False)):
+        return direction, reason
+    try:
+        cache_age = time.time() - float(cache.get("fetched_ts") or 0.0)
+    except (TypeError, ValueError):
+        cache_age = 999999.0
+    if cache_age < 0 or cache_age > 1800.0:
+        return direction, reason
+
+    gate_states = LIVE_CONFIG.setdefault("_NAVER_CROSS_CONFLICT_CONFIRM_STATE", {})
+    if not isinstance(gate_states, dict):
+        gate_states = {}
+        LIVE_CONFIG["_NAVER_CROSS_CONFLICT_CONFIRM_STATE"] = gate_states
+    state = gate_states.get(market)
+    if not isinstance(state, dict):
+        state = {}
+
+    if naver_direction == direction:
+        gate_states[market] = {
+            "direction": direction,
+            "count": 0,
+            "last_bar_key": "",
+            "session_date": str(_session_date(market) or ""),
+        }
+        log_event_keepalive(
+            f"NAVER_CROSS_AGREE_{market}",
+            f"✅ [NAVER MA520 GATE] {market} Quant={direction} / Naver={naver_direction} "
+            "| 같은 방향 — 추가 지연 없음",
+            interval_sec=60,
+        )
+        quant_result["NAVER_CROSS_DIRECTION"] = naver_direction
+        quant_result["NAVER_CROSS_GATE_BLOCKED"] = False
+        quant_result["NAVER_CROSS_GATE_REASON"] = "Naver direction agrees with Quant"
+        return direction, reason
+
+    try:
+        e5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+        e20 = float(quant_result.get("EMA20_VALUE") or 0.0)
+        close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+        short_slope = float(quant_result.get("EMA20_SLOPE_PCT") or 0.0)
+        long_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0)
+    except (TypeError, ValueError):
+        e5 = e20 = close = short_slope = long_slope = 0.0
+    trend_direction = str(quant_result.get("EMA20_TREND_DIRECTION") or "").upper().strip()
+    bar_key = str(
+        quant_result.get("EMA520_BAR_KEY")
+        or quant_result.get("EMA520_SIGNAL_BAR_KEY")
+        or ""
+    ).strip()
+    aligned = bool(
+        e5 > 0 and e20 > 0 and close > 0
+        and (
+            e5 > e20 and close > e20 and short_slope > 0
+            if direction == "BULLISH"
+            else e5 < e20 and close < e20 and short_slope < 0
+        )
+    )
+    try:
+        trend_min_slope = max(
+            0.01,
+            float(LIVE_CONFIG.get(f"{market}_EMA20_TREND_MIN_SLOPE_PCT", 0.05 if market == "USA" else 0.02) or (0.05 if market == "USA" else 0.02))
+        )
+    except (TypeError, ValueError):
+        trend_min_slope = 0.05 if market == "USA" else 0.02
+    long_trend_confirms = bool(
+        aligned
+        and trend_direction == direction
+        and (
+            long_slope >= trend_min_slope
+            if direction == "BULLISH"
+            else long_slope <= -trend_min_slope
+        )
+    )
+    fast_reversal_confirms = bool(
+        aligned
+        and (
+            quant_result.get("EMA520_FAST_REVERSAL", False)
+            or (
+                direction == "BEARISH"
+                and quant_result.get("USA_EMA520_BEARISH_FAST_CONFIRMED", False)
+            )
+            or (
+                direction == "BEARISH"
+                and quant_result.get("KOR_BEARISH_FAST_REVERSAL_CONFIRMED", False)
+            )
+            or (
+                direction == "BULLISH"
+                and quant_result.get("KOR_BULLISH_FAST_REVERSAL_CONFIRMED", False)
+            )
+        )
+    )
+    if long_trend_confirms or fast_reversal_confirms:
+        gate_states[market] = {
+            "direction": direction,
+            "count": 0,
+            "last_bar_key": bar_key,
+            "session_date": str(_session_date(market) or ""),
+        }
+        quant_result["NAVER_CROSS_DIRECTION"] = naver_direction
+        quant_result["NAVER_CROSS_GATE_BLOCKED"] = False
+        quant_result["NAVER_CROSS_GATE_REASON"] = (
+            "strong EMA20 trend confirms" if long_trend_confirms else "fast reversal confirmed"
+        )
+        log_to_file(
+            f"✅ [NAVER MA520 GATE] {market} Naver={naver_direction} opposes Quant={direction}, "
+            f"but strong technical confirmation passes | bar={bar_key} "
+            f"EMA5={e5:.4f} EMA20={e20:.4f} close={close:.4f} "
+            f"EMA20_trend={trend_direction} long_slope={long_slope:+.3f}%"
+        )
+        return direction, reason
+
+    session_date = str(_session_date(market) or "")
+    if (
+        str(state.get("direction") or "") != direction
+        or str(state.get("session_date") or "") != session_date
+    ):
+        state = {
+            "direction": direction,
+            "count": 0,
+            "last_bar_key": "",
+            "session_date": session_date,
+        }
+    count = max(0, int(state.get("count", 0) or 0))
+    last_bar_key = str(state.get("last_bar_key") or "")
+    if bar_key and bar_key != last_bar_key:
+        count = count + 1 if aligned else 0
+        state["last_bar_key"] = bar_key
+        state["count"] = count
+    gate_states[market] = state
+    required_bars = max(
+        2, int(LIVE_CONFIG.get("NAVER_CROSS_CONFLICT_CONFIRM_BARS", 3) or 3)
+    )
+    quant_result["NAVER_CROSS_DIRECTION"] = naver_direction
+    quant_result["NAVER_CROSS_GATE_BEARISH_ALIGNED_BARS"] = count
+    quant_result["NAVER_CROSS_GATE_REQUIRED_BARS"] = required_bars
+
+    if aligned and count >= required_bars:
+        state["count"] = 0
+        state["last_bar_key"] = bar_key
+        gate_states[market] = state
+        quant_result["NAVER_CROSS_GATE_BLOCKED"] = False
+        quant_result["NAVER_CROSS_GATE_REASON"] = f"{required_bars} completed bars confirmed"
+        log_to_file(
+            f"✅ [NAVER MA520 GATE] {market} opposing Naver={naver_direction}, "
+            f"but Quant {direction} confirmed by {count} aligned completed bars"
+        )
+        return direction, reason
+
+    quant_result["NAVER_CROSS_RAW_DIRECTION"] = direction
+    quant_result["NAVER_CROSS_GATE_BLOCKED"] = True
+    quant_result["NAVER_CROSS_GATE_REASON"] = (
+        f"Naver={naver_direction} opposes Quant={direction}; "
+        f"need {required_bars} completed aligned bars or strong EMA20/fast-reversal confirmation"
+    )
+    quant_result["TREND_DIRECTION"] = previous
+    quant_result["FINAL_SIGNAL_DIRECTION"] = previous
+    quant_result["SIGNAL"] = previous
+    quant_result["SCORE"] = 1 if previous == "BULLISH" else -1
+    quant_result["SIGNAL_ENGINE"] = "NAVER_CROSS_CONFLICT_GATE"
+    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = False
+    quant_result["MAJOR_SWING_3M_TRIGGER"] = "NAVER_CROSS_CONFLICT_GATE"
+    blocked_reason = (
+        f"{reason} | NAVER CROSS GATE: Quant {direction}는 네이버 {naver_direction}과 반대; "
+        f"이전 방향 {previous} 유지, 하락/상승 정렬 완료봉 {count}/{required_bars} 확인 대기"
+    )
+    quant_result["REASON"] = blocked_reason
+    log_event_keepalive(
+        f"NAVER_CROSS_BLOCK_{market}",
+        f"🛡️ [NAVER MA520 GATE] {market} Quant={direction} / Naver={naver_direction} "
+        f"| hold={previous} | aligned_bars={count}/{required_bars} "
+        f"| EMA5={e5:.4f} EMA20={e20:.4f} close={close:.4f} "
+        f"| short_slope={short_slope:+.3f}% long_trend={trend_direction} "
+        f"long_slope={long_slope:+.3f}% | {cache.get('reason', '')}",
+        interval_sec=30,
+    )
+    return previous, blocked_reason
 
 
 def _cancel_usa_vertex_reversal_confirmation_timer():
@@ -28630,6 +28950,24 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
+            # 10.29.07: Use only a fresh, same-day Naver briefing as an optional MA5/MA20 reversal confirmation.
+            # Naver never creates a direction on its own; a conflict delays the reversal until
+            # strong EMA20/fast-reversal confirmation or three distinct aligned completed bars.
+            if not kor_gap_open_entry_active:
+                _naver_gate_signal_before = str(new_signal or "").upper().strip()
+                new_signal, reason = _apply_naver_cross_direction_gate(
+                    new_signal,
+                    prev_signal,
+                    mode,
+                    quant_result,
+                    reason,
+                )
+                if new_signal != _naver_gate_signal_before:
+                    log_to_file(
+                        f"🛡️ [NAVER MA520 GATE APPLY] {mode} "
+                        f"{_naver_gate_signal_before}→{new_signal} | {reason}"
+                    )
+
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
             if (
                 (not AI_MANUAL_ONLY)
@@ -29886,7 +30224,7 @@ if __name__ == "__main__":
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_ai_observer = threading.Thread(
         target=naver_ai_cross_briefing_thread,
-        name="GoogleAIMarketObserver",
+        name="NaverCrossBriefing",
         daemon=True,
     )
 
