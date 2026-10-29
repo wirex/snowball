@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.03
+### Quant Core — Version 10.29.04
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -162,9 +162,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.28.09**
+**10.29.04**
 
 ### Recent Version History
+
+- **10.29.04** — Use fresh KIS session-correct quotes for every USA stop evaluation and immediately revalidate before a stop order; prefer actual-fill journal basis only when journal quantity matches KIS holdings; route USA DAY entries/exits and passive-order cancellations through the dedicated KIS daytime endpoints.
 
 - **10.28.09** — Keep NQ risk-transition extra observations scoped to USA sessions, while preserving separate reference-only output and no Quant/order state changes.
 - **10.28.08** — Add periodic Google Gemini reference-only Telegram reports (10-minute regular / 15-minute extended sessions), with a throttled extra query on USA risk-off/session transitions; isolate observer output from active Quant/trading state.

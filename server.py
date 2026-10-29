@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.03
+# Version: 10.29.04
+# 10.29.04: Use fresh session-correct USA quotes and trade-journal fill basis for stop checks; route USA DAY orders/cancellations through KIS daytime APIs.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
@@ -236,9 +237,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.03"
-KOR_ENGINE_VERSION = "10.29.03"
-USA_ENGINE_VERSION = "10.29.03"
+VERSION = "10.29.04"
+KOR_ENGINE_VERSION = "10.29.04"
+USA_ENGINE_VERSION = "10.29.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5353,7 +5354,8 @@ def fetch_usa_bid_ask(ticker):
     if not ticker:
         return 0.0, 0.0
 
-    excd = "AMS" if ticker in ("SOXL", "SOXS") else "NAS"
+    usa_session = get_usa_session()
+    excd = ("BAA" if usa_session == "DAY" else "AMS") if ticker in ("SOXL", "SOXS") else "NAS"
     url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/inquire-asking-price"
     headers = build_headers("HHDFS00000300")
     params = {"AUTH": "", "EXCD": excd, "SYMB": ticker}
@@ -14801,8 +14803,21 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
     if mode != "USA" or not ticker or not order_no:
         return False
     try:
-        url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order-rvsecncl"
-        tr_id = "TTTT1004U"
+        _cancel_session = get_usa_session()
+        _cancel_daytime = _cancel_session == "DAY"
+        _cancel_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
+        if _cancel_daytime and _cancel_mock:
+            log_to_file(
+                f"🛑 [USA DAY CANCEL] 모의 URL에서는 주간정정취소 TR ID가 확인되지 않아 취소 요청 차단 "
+                f"| ticker={ticker} | ODNO={order_no}"
+            )
+            return False
+        if _cancel_daytime:
+            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/daytime-order-rvsecncl"
+            tr_id = "TTTS6038U"
+        else:
+            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order-rvsecncl"
+            tr_id = "TTTT1004U"
         exchange = "AMEX" if ticker in (USA_LEV, USA_INV) else "NASD"
         data = {
             "CANO": CONFIG.get("CANO"),
@@ -15103,13 +15118,31 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     "ORD_UNPR": str(price),
                 }
         else:
-            url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order"
-            tr_id = "TTTT1002U" if side == "BUY" else "TTTT1006U"
+            _usa_order_session = get_usa_session()
+            _is_usa_day_order = _usa_order_session == "DAY"
+            _is_kis_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
+            if _is_usa_day_order:
+                # KIS has a dedicated U.S. daytime-order API and TR IDs.
+                # Do not silently fall back to the overnight endpoint in DAY session.
+                if _is_kis_mock:
+                    log_to_file(
+                        f"🛑 [USA_ORDER_ROUTE] DAY 주문은 모의 URL에서 지원 TR ID가 확인되지 않아 차단 "
+                        f"| ticker={ticker} side={side}"
+                    )
+                    return False
+                url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/daytime-order"
+                tr_id = "TTTS6036U" if side == "BUY" else "TTTS6037U"
+                _usa_order_endpoint = "daytime-order"
+            else:
+                url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order"
+                tr_id = "TTTT1002U" if side == "BUY" else "TTTT1006U"
+                _usa_order_endpoint = "order"
             exchange = "AMEX" if ticker in ("SOXL", "SOXS") else "NASD"
 
             log_to_file(
                 f"🇺🇸 [USA_ORDER_ROUTE] ticker={ticker} "
-                f"| side={side} | exchange={exchange} | tr_id={tr_id}"
+                f"| side={side} | session={_usa_order_session} | endpoint={_usa_order_endpoint} "
+                f"| exchange={exchange} | tr_id={tr_id}"
             )
 
             bid, ask = fetch_usa_bid_ask(ticker)
@@ -15924,52 +15957,195 @@ def stop_loss_thread():
                     continue
 
                 info = norm_holdings[ticker]
-                qty = float(info.get("qty", 0))
-                pprice = float(info.get("avg_price", 0))
-                cprice = float(info.get("current_price", 0))
+                qty = float(info.get("qty", 0) or 0)
+                kis_avg_price = float(info.get("avg_price", 0) or 0)
+                pprice = kis_avg_price
+                balance_cprice = float(info.get("current_price", 0) or 0)
+                cprice = balance_cprice
+                basis_source = "KIS_BALANCE"
+                price_source = "KIS_BALANCE"
+                quote_age_sec = None
 
-                if qty <= 0 or pprice <= 0:
+                if qty <= 0:
                     continue
 
-                if bal_mode == "USA" and usa_session == "AFTER":
+                # Use recorded real fills only when the journal's open quantity matches
+                # KIS holdings. Otherwise keep the account's average purchase price.
+                if bal_mode == "USA":
                     try:
-                        _after_live_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
-                    except Exception as _after_price_error:
-                        _after_live_price = 0.0
+                        _stop_journal = _trade_journal_load()
+                        _stop_positions = _stop_journal.get("open_positions") or {}
+                        _stop_pos = _stop_positions.get(f"USA:{ticker}")
+                        if isinstance(_stop_pos, dict):
+                            _journal_qty = float(_stop_pos.get("open_qty", 0) or 0)
+                            _journal_avg = float(_stop_pos.get("entry_avg_price", 0) or 0)
+                            _journal_known = bool(_stop_pos.get("cost_basis_known", False))
+                            _qty_match = abs(_journal_qty - qty) <= max(0.01, qty * 0.001)
+                            if _journal_known and _journal_avg > 0 and _qty_match:
+                                pprice = _journal_avg
+                                basis_source = "TRADE_JOURNAL_FILL"
+                                if kis_avg_price > 0 and abs(_journal_avg - kis_avg_price) / kis_avg_price > 0.005:
+                                    log_event_keepalive(
+                                        f"STOP_BASIS_DIFF_{ticker}",
+                                        f"⚠️ [STOP BASIS] {ticker} 실제체결 저널 평균가와 KIS 잔고 평균가 차이 "
+                                        f"| journal={_journal_avg:.4f} KIS={kis_avg_price:.4f} "
+                                        f"| 수량 일치({qty:g}주)로 실제체결 저널 기준 사용",
+                                        interval_sec=60,
+                                    )
+                            elif _journal_avg > 0 and _journal_qty > 0 and not _qty_match:
+                                log_event_keepalive(
+                                    f"STOP_BASIS_QTY_MISMATCH_{ticker}",
+                                    f"⚠️ [STOP BASIS] {ticker} 저널수량({_journal_qty:g})과 "
+                                    f"KIS 보유수량({qty:g}) 불일치 — KIS 평균가 기준",
+                                    interval_sec=60,
+                                )
+                    except Exception as _journal_basis_error:
                         log_event_keepalive(
-                            f"STOP_AFTER_PRICE_{ticker}",
-                            f"⚠️ [STOP AFTER PRICE] {ticker} 애프터 현재가 조회 실패: "
-                            f"{type(_after_price_error).__name__} — 시세 재확인 전 손절 판정 보류",
+                            f"STOP_BASIS_READ_{ticker}",
+                            f"⚠️ [STOP BASIS] {ticker} 실제체결 저널 확인 실패: "
+                            f"{type(_journal_basis_error).__name__}: {_journal_basis_error}",
                             interval_sec=60,
                         )
-                    if _after_live_price <= 0:
-                        log_event_keepalive(
-                            f"STOP_AFTER_PRICE_WAIT_{ticker}",
-                            f"⏳ [STOP AFTER PRICE] {ticker} 실시간 현재가 없음 — "
-                            "오래된 잔고 가격으로 손절 판단하지 않고 다음 주기에 재시도",
-                            interval_sec=60,
-                        )
-                        continue
-                    cprice = _after_live_price
-                elif cprice <= 0:
+
+                if pprice <= 0:
+                    log_event_keepalive(
+                        f"STOP_BASIS_MISSING_{ticker}",
+                        f"⏳ [STOP BASIS WAIT] {ticker} 유효한 매수 평균가 없음 — 손절 계산/주문 보류",
+                        interval_sec=60,
+                    )
+                    continue
+
+                if bal_mode == "USA":
+                    # The balance API can return a stale or nighttime current price in DAY.
+                    # Always use a live session-correct price; never fall back to cached balance.
                     try:
-                        cprice = float(fetch_current_price(ticker, mode=bal_mode))
-                    except Exception:
+                        _live_stop_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                    except Exception as _live_price_error:
+                        _live_stop_price = 0.0
+                        log_event_keepalive(
+                            f"STOP_LIVE_PRICE_ERROR_{ticker}",
+                            f"⚠️ [STOP PRICE] {ticker} 실시간 시세 조회 예외: "
+                            f"{type(_live_price_error).__name__}: {_live_price_error}",
+                            interval_sec=30,
+                        )
+                    if _live_stop_price <= 0:
+                        hold_timers.pop(ticker, None)
+                        log_event_keepalive(
+                            f"STOP_LIVE_PRICE_WAIT_{ticker}",
+                            f"⏳ [STOP PRICE WAIT] {ticker} 실시간 현재가 조회 실패 — "
+                            f"잔고 캐시 가격으로 손절하지 않고 다음 주기에 재시도",
+                            interval_sec=30,
+                        )
                         continue
 
+                    _quote_snapshot = USA_LIVE_QUOTE.get(ticker, {}) or {}
+                    _quote_ts = float(_quote_snapshot.get("ts", 0) or 0)
+                    quote_age_sec = max(0.0, time.time() - _quote_ts) if _quote_ts > 0 else 99999.0
+                    if _quote_ts <= 0 or quote_age_sec > 30:
+                        hold_timers.pop(ticker, None)
+                        log_event_keepalive(
+                            f"STOP_LIVE_PRICE_STALE_{ticker}",
+                            f"⏳ [STOP PRICE WAIT] {ticker} 실시간 시세가 없거나 오래됨 "
+                            f"(age={quote_age_sec:.1f}s) — 손절 판정/주문 보류",
+                            interval_sec=30,
+                        )
+                        continue
+
+                    cprice = _live_stop_price
+                    price_source = (
+                        "KIS_DAYTIME_BAA"
+                        if usa_session == "DAY" and ticker in ("SOXL", "SOXS")
+                        else "KIS_LIVE_QUOTE"
+                    )
+                else:
+                    if cprice <= 0:
+                        try:
+                            cprice = float(fetch_current_price(ticker, mode=bal_mode) or 0.0)
+                            price_source = "KIS_PRICE_API"
+                        except Exception:
+                            cprice = 0.0
+
                 if cprice <= 0 or cprice < (pprice * 0.1) or cprice > (pprice * 3.0):
-                    log_to_file(f"⚠️ [MONITOR] {ticker} 비정상 시세 감지 ({cprice}) → 스킵")
+                    log_to_file(
+                        f"⚠️ [STOP PRICE INVALID] {bal_mode}/{usa_session or '-'} {ticker} "
+                        f"avg={pprice:.4f} current={cprice:.4f} balance_current={balance_cprice:.4f} → 스킵"
+                    )
+                    hold_timers.pop(ticker, None)
                     continue
 
                 current_ret = ((cprice - pprice) / pprice) * 100.0
+                _quote_age_text = f"{quote_age_sec:.1f}s" if quote_age_sec is not None else "n/a"
+                log_event_keepalive(
+                    f"STOP_CALC_{bal_mode}_{ticker}",
+                    f"🧮 [STOP_CALC] {bal_mode}/{usa_session or '-'} {ticker} qty={qty:g} "
+                    f"| KIS_avg={kis_avg_price:.4f} basis={pprice:.4f}({basis_source}) "
+                    f"| current={cprice:.4f}({price_source}) balance_current={balance_cprice:.4f} "
+                    f"| return={current_ret:+.2f}% hard={hard_stop_pct:.2f}% soft={soft_stop_pct:.2f}% "
+                    f"| quote_age={_quote_age_text}",
+                    interval_sec=60,
+                )
 
                 def _stop_and_cool(why: str):
+                    _execution_ret = current_ret
+                    _execution_price = cprice
+                    if bal_mode == "USA":
+                        try:
+                            _execution_price = float(fetch_current_price(ticker, mode="USA") or 0.0)
+                        except Exception as _recheck_error:
+                            _execution_price = 0.0
+                            log_to_file(
+                                f"⚠️ [STOP ORDER RECHECK] {ticker} 시세 재조회 예외: "
+                                f"{type(_recheck_error).__name__}: {_recheck_error}"
+                            )
+                        _execution_quote = USA_LIVE_QUOTE.get(ticker, {}) or {}
+                        _execution_quote_ts = float(_execution_quote.get("ts", 0) or 0)
+                        _execution_quote_age = (
+                            max(0.0, time.time() - _execution_quote_ts)
+                            if _execution_quote_ts > 0 else 99999.0
+                        )
+                        if _execution_price <= 0 or _execution_quote_ts <= 0 or _execution_quote_age > 30:
+                            hold_timers.pop(ticker, None)
+                            log_event_keepalive(
+                                f"STOP_ORDER_RECHECK_WAIT_{ticker}",
+                                f"⏳ [STOP ORDER RECHECK] {ticker} 주문 직전 유효한 실시간 가격 없음 "
+                                f"(age={_execution_quote_age:.1f}s) — 매도 주문 보류",
+                                interval_sec=30,
+                            )
+                            return False
+
+                        _execution_ret = ((_execution_price - pprice) / pprice) * 100.0
+                        log_to_file(
+                            f"🔎 [STOP ORDER RECHECK] {bal_mode}/{usa_session} {ticker} "
+                            f"basis={pprice:.4f} current={_execution_price:.4f} "
+                            f"return={_execution_ret:+.2f}% hard={hard_stop_pct:.2f}% soft={soft_stop_pct:.2f}%"
+                        )
+                        if why == "hard" and _execution_ret > hard_stop_pct:
+                            hold_timers.pop(ticker, None)
+                            log_event_keepalive(
+                                f"STOP_HARD_RECHECK_CANCEL_{ticker}",
+                                f"🛡️ [STOP RECHECK CANCEL] {ticker} 최신 수익률 "
+                                f"{_execution_ret:+.2f}%가 하드스탑 {hard_stop_pct:.2f}%보다 양호해 "
+                                "오주문 방지를 위해 긴급매도 취소",
+                                interval_sec=30,
+                            )
+                            return False
+                        if why != "hard" and _execution_ret > soft_stop_pct:
+                            hold_timers.pop(ticker, None)
+                            log_event_keepalive(
+                                f"STOP_SOFT_RECHECK_CANCEL_{ticker}",
+                                f"🛡️ [STOP RECHECK CANCEL] {ticker} 최신 수익률 "
+                                f"{_execution_ret:+.2f}%가 소프트스탑 {soft_stop_pct:.2f}%보다 양호해 "
+                                "매도 주문 취소",
+                                interval_sec=30,
+                            )
+                            return False
+
                     ok = _execute_stop_loss_order(
                         ticker,
                         qty,
                         bal_mode,
                         max_daily_loss,
-                        current_ret=current_ret,
+                        current_ret=_execution_ret,
                     )
                     if ok:
                         order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
