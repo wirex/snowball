@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.11
+# Version: 10.29.12
+# 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
 # 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
 # 10.29.09: Distinguish raw EMA5/EMA20 crosses blocked by the EMA20 trend filter from valid Quant cross signals in Naver alerts.
@@ -241,9 +242,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.11"
-KOR_ENGINE_VERSION = "10.29.11"
-USA_ENGINE_VERSION = "10.29.11"
+VERSION = "10.29.12"
+KOR_ENGINE_VERSION = "10.29.12"
+USA_ENGINE_VERSION = "10.29.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2342,17 +2343,22 @@ def send_telegram_message(msg, manual_ai=False):
                 _title = _telegram_title_lines[0].strip()
                 # Avoid duplicating the tag if the alert already carries it.
                 _title = re.sub(
-                    r"\s*[—–-]\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
+                    r"\s*[—–-]\s*(?:🟢|🔴|⚪|⚫|❔)?\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
                     "",
                     _title,
                     flags=re.IGNORECASE,
                 )
                 _title = re.sub(
-                    r"\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
+                    r"\s*(?:🟢|🔴|⚪|⚫|❔)?\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
                     "",
                     _title,
                     flags=re.IGNORECASE,
                 )
+                _title_direction_icon = {
+                    "BULLISH": "🟢",
+                    "BEARISH": "🔴",
+                    "NEUTRAL": "⚪",
+                }.get(_title_direction, "❔")
                 _market_title_match = re.match(
                     r"^(📌\s*\[매매\]\s*(?:USA|KOR))\b(.*)$",
                     _title,
@@ -2362,14 +2368,14 @@ def send_telegram_message(msg, manual_ai=False):
                     _title_prefix = _market_title_match.group(1).strip()
                     _title_suffix = _market_title_match.group(2).strip()
                     _telegram_title_lines[0] = (
-                        f"{_title_prefix} — [{_title_direction}]"
+                        f"{_title_prefix} — {_title_direction_icon} [{_title_direction}]"
                     )
                     # Keep any session suffix visible after the standardized title.
                     if _title_suffix:
                         _telegram_title_lines.insert(1, _title_suffix)
                 else:
                     _telegram_title_lines[0] = (
-                        f"{_title.rstrip()} — [{_title_direction}]"
+                        f"{_title.rstrip()} — {_title_direction_icon} [{_title_direction}]"
                     )
                 telegram_msg = "\n".join(_telegram_title_lines)
     except Exception as _telegram_title_error:
