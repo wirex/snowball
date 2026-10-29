@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.17
+# Version: 10.29.18
+# 10.29.18: Re-fetch Naver AI market briefing on each fresh GainzAlgo BUY/SELL signal and report directional agreement without changing orders.
 # 10.29.17: Keep TRADING sheet MARKET_TYPE as signal-engine identifier; show GAINZALGO_PYTHON for the active default engine.
 # 10.29.15: Run GainzAlgo's core BUY/SELL rules locally in server.py; remove webhook dependency and retain Snowball order/risk/stop handling.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
@@ -244,9 +245,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.17"
-KOR_ENGINE_VERSION = "10.29.17"
-USA_ENGINE_VERSION = "10.29.17"
+VERSION = "10.29.18"
+KOR_ENGINE_VERSION = "10.29.18"
+USA_ENGINE_VERSION = "10.29.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -279,6 +280,9 @@ if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "EMA520"):
     MAIN_SIGNAL_SOURCE = "GAINZALGO"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
+_GAINZALGO_NAVER_RECHECK_QUEUE = []
+_GAINZALGO_NAVER_RECHECK_SEEN = {}
+_GAINZALGO_NAVER_RECHECK_LOCK = threading.Lock()
 
 # 10.01.14: keepalive / Google Sheets 보호 상태.
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
@@ -19178,6 +19182,58 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     return True
 
 
+def _queue_gainzalgo_naver_recheck(gainz_event, market, direction):
+    """Queue a Naver market-briefing recheck for a fresh GainzAlgo signal; observation only."""
+    if not isinstance(gainz_event, dict):
+        return False
+    market = str(market or "").upper().strip()
+    direction = str(direction or "").upper().strip()
+    if market not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
+        return False
+
+    event_key = str(gainz_event.get("event_key") or "").strip()
+    if not event_key:
+        return False
+
+    now_ts = time.time()
+    with _GAINZALGO_NAVER_RECHECK_LOCK:
+        if event_key in _GAINZALGO_NAVER_RECHECK_SEEN:
+            return False
+        _GAINZALGO_NAVER_RECHECK_SEEN[event_key] = now_ts
+        if len(_GAINZALGO_NAVER_RECHECK_SEEN) > 200:
+            _oldest = sorted(
+                _GAINZALGO_NAVER_RECHECK_SEEN.items(),
+                key=lambda item: item[1],
+            )[:100]
+            for _old_key, _old_ts in _oldest:
+                _GAINZALGO_NAVER_RECHECK_SEEN.pop(_old_key, None)
+
+        if len(_GAINZALGO_NAVER_RECHECK_QUEUE) >= 20:
+            _dropped = _GAINZALGO_NAVER_RECHECK_QUEUE.pop(0)
+            log_to_file(
+                "⚠️ [GAINZALGO NAVER RECHECK] queue full; dropped oldest queued event "
+                f"event={str(_dropped.get('event_key') or '')[:24]}"
+            )
+        _GAINZALGO_NAVER_RECHECK_QUEUE.append({
+            "event_key": event_key,
+            "market": market,
+            "direction": direction,
+            "signal": str(gainz_event.get("signal") or "").upper().strip(),
+            "symbol": str(gainz_event.get("symbol") or ""),
+            "interval": str(gainz_event.get("interval") or "1"),
+            "price": gainz_event.get("price"),
+            "bar_close_time_ms": gainz_event.get("bar_close_time_ms"),
+            "queued_ts": now_ts,
+        })
+
+    log_to_file(
+        f"🔎 [GAINZALGO NAVER RECHECK] queued | market={market} direction={direction} "
+        f"| symbol={gainz_event.get('symbol') or '-'} "
+        f"| event={event_key[:24]} | Naver refresh in observer thread"
+    )
+    return True
+
+
 def _google_ai_observer_active_session():
     """Return the current market/session eligible for Naver AI crossover briefings."""
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -19215,6 +19271,119 @@ def naver_ai_cross_briefing_thread():
     while True:
         try:
             _restore_naver_cross_briefing_state()
+
+            # 10.29.18: On every fresh GainzAlgo BUY/SELL event, refresh the latest Naver
+            # AI market briefing in this background thread. Never block or change orders.
+            _gainz_naver_recheck = None
+            with _GAINZALGO_NAVER_RECHECK_LOCK:
+                if _GAINZALGO_NAVER_RECHECK_QUEUE:
+                    _gainz_naver_recheck = _GAINZALGO_NAVER_RECHECK_QUEUE.pop(0)
+
+            if isinstance(_gainz_naver_recheck, dict):
+                _gainz_market = str(_gainz_naver_recheck.get("market") or "").upper().strip()
+                _gainz_direction = str(_gainz_naver_recheck.get("direction") or "NEUTRAL").upper().strip()
+                _gainz_event_key = str(_gainz_naver_recheck.get("event_key") or "")
+                try:
+                    _gainz_naver_cache = _refresh_naver_cross_briefing_cache(force=True)
+                    if not isinstance(_gainz_naver_cache, dict):
+                        _gainz_naver_cache = {}
+                    try:
+                        _gainz_cache_age = max(
+                            0.0,
+                            time.time() - float(_gainz_naver_cache.get("fetched_ts") or 0.0),
+                        )
+                    except (TypeError, ValueError):
+                        _gainz_cache_age = 999999.0
+
+                    _gainz_naver_direction = str(
+                        _gainz_naver_cache.get("direction") or "UNAVAILABLE"
+                    ).upper().strip()
+                    if (
+                        _gainz_cache_age > 1800.0
+                        or not bool(_gainz_naver_cache.get("published_today", False))
+                        or _gainz_naver_direction not in ("BULLISH", "BEARISH", "NEUTRAL")
+                    ):
+                        _gainz_naver_direction = "UNAVAILABLE"
+
+                    _gainz_direction_icons = {
+                        "BULLISH": "🟢", "BEARISH": "🔴",
+                        "NEUTRAL": "⚪", "UNAVAILABLE": "❔",
+                    }
+                    if _gainz_naver_direction == _gainz_direction:
+                        _gainz_verdict = "✅ 방향 일치"
+                    elif _gainz_naver_direction in ("BULLISH", "BEARISH"):
+                        _gainz_verdict = "⚠️ 방향 불일치 — 참고 경고"
+                    else:
+                        _gainz_verdict = "⚪ 네이버 방향 판정 보류"
+
+                    _gainz_summary = ""
+                    _gainz_briefing_text = str(_gainz_naver_cache.get("briefing") or "")
+                    _gainz_summary_match = re.search(
+                        r"• 요약:\\s*(.+)", _gainz_briefing_text
+                    )
+                    if _gainz_summary_match:
+                        _gainz_summary = _gainz_summary_match.group(1).strip()[:360]
+                    _gainz_published = str(
+                        _gainz_naver_cache.get("published_date") or "확인 불가"
+                    )
+                    _gainz_reason = str(
+                        _gainz_naver_cache.get("reason") or "분류 근거 없음"
+                    )
+                    _gainz_symbol = str(_gainz_naver_recheck.get("symbol") or "-")
+                    try:
+                        _gainz_price = float(_gainz_naver_recheck.get("price") or 0.0)
+                        _gainz_price_text = f"{_gainz_price:,.4f}" if _gainz_price else "확인 불가"
+                    except (TypeError, ValueError):
+                        _gainz_price_text = "확인 불가"
+                    if _gainz_market == "USA":
+                        try:
+                            _gainz_session = str(
+                                get_usa_session(datetime.now(ZoneInfo("America/New_York"))) or "UNKNOWN"
+                            ).upper()
+                        except Exception:
+                            _gainz_session = "UNKNOWN"
+                    else:
+                        _gainz_session = "REGULAR"
+
+                    _gainz_msg = (
+                        "🔎 [GAINZALGO 신호 — 네이버 재확인]\n"
+                        f"• 시장/세션: {_gainz_market} / {_gainz_session}\n"
+                        f"• GainzAlgo: {_gainz_direction_icons.get(_gainz_direction, '❔')} "
+                        f"{_gainz_direction} ({_gainz_naver_recheck.get('signal') or '-'})\n"
+                        f"• 신호 종목/가격: {_gainz_symbol} / {_gainz_price_text}\n"
+                        f"• 네이버 브리핑 방향(키워드 분류): "
+                        f"{_gainz_direction_icons.get(_gainz_naver_direction, '❔')} {_gainz_naver_direction}\n"
+                        f"• 재확인 결과: {_gainz_verdict}\n"
+                        f"• 네이버 발행일: {_gainz_published}\n"
+                        f"• 분류 근거: {_gainz_reason}\n"
+                        + (f"• 브리핑 요약: {_gainz_summary}\n" if _gainz_summary else "")
+                        + "ℹ️ 네이버 최신 시장 브리핑을 재조회한 참고 결과입니다. "
+                        "GainzAlgo의 방향 및 주문은 변경·차단하지 않습니다."
+                    )
+                    send_telegram_message(_gainz_msg)
+                    log_to_file(
+                        f"✅ [GAINZALGO NAVER RECHECK] completed | market={_gainz_market} "
+                        f"| GainzAlgo={_gainz_direction} | Naver={_gainz_naver_direction} "
+                        f"| verdict={_gainz_verdict} | event={_gainz_event_key[:24]}"
+                    )
+                except Exception as _gainz_naver_exc:
+                    log_to_file(
+                        f"⚠️ [GAINZALGO NAVER RECHECK] failed | event={_gainz_event_key[:24]} "
+                        f"| {type(_gainz_naver_exc).__name__}: {_gainz_naver_exc}"
+                    )
+                    try:
+                        send_telegram_message(
+                            "⚠️ [GAINZALGO 신호 — 네이버 재확인 실패]\n"
+                            f"• 시장: {_gainz_market}\n"
+                            f"• GainzAlgo 방향: {_gainz_direction}\n"
+                            "• 네이버 브리핑 조회/분류에 실패했습니다. "
+                            "기존 GainzAlgo 매매 신호와 주문은 그대로 유지됩니다."
+                        )
+                    except Exception:
+                        pass
+                time.sleep(2)
+                continue
+
             cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
             cache_age = 999999.0
             if isinstance(cache, dict):
@@ -29181,6 +29350,13 @@ def data_thread():
                         )
                     else:
                         _gainz_event = None
+
+                if _gainz_new_signal_event and isinstance(_gainz_event, dict):
+                    _queue_gainzalgo_naver_recheck(
+                        _gainz_event,
+                        market=mode,
+                        direction=new_signal,
+                    )
 
                 if not _gainz_new_signal_event:
                     new_signal = "NEUTRAL"
