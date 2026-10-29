@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.14
-# 10.29.14: Switch main trade-direction source from EMA5/EMA20 Quant to confirmed GainzAlgo webhook events; preserve Snowball order/risk/stop handling.
+# Version: 10.29.15
+# 10.29.15: Run GainzAlgo's core BUY/SELL rules locally in server.py; remove webhook dependency and retain Snowball order/risk/stop handling.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
 # 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
@@ -243,9 +243,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.14"
-KOR_ENGINE_VERSION = "10.29.14"
-USA_ENGINE_VERSION = "10.29.14"
+VERSION = "10.29.15"
+KOR_ENGINE_VERSION = "10.29.15"
+USA_ENGINE_VERSION = "10.29.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -269,26 +269,14 @@ import random
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
-try:
-    from gainzalgo_webhook import run_gainzalgo_webhook, consume_gainzalgo_signal
-except Exception as _gainzalgo_import_exc:
-    _GAINZALGO_IMPORT_ERROR = f"{type(_gainzalgo_import_exc).__name__}: {_gainzalgo_import_exc}"
-    def run_gainzalgo_webhook(log_fn=None, notify_fn=None):
-        msg = f"⚠️ [GAINZALGO WEBHOOK] optional module unavailable: {_GAINZALGO_IMPORT_ERROR}"
-        try:
-            if log_fn:
-                log_fn(msg)
-            else:
-                print(msg, flush=True)
-        except Exception:
-            pass
-    def consume_gainzalgo_signal(market, max_age_seconds=None):
-        return None
 
-# 10.29.14: GainzAlgo는 기본 메인 신호 공급원이다. EMA520은 환경변수로 명시한 경우에만 롤백용으로 사용.
+# 10.29.15: GainzAlgo의 핵심 BUY/SELL 규칙을 server.py 안에서 직접 계산한다.
+# Webhook이나 TradingView 외부 신호 수신 없이 기존 KIS 분봉 데이터로 동작한다.
 MAIN_SIGNAL_SOURCE = str(os.getenv("SNOWBALL_MAIN_SIGNAL_SOURCE", "GAINZALGO")).upper().strip()
 if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "EMA520"):
     MAIN_SIGNAL_SOURCE = "GAINZALGO"
+_GAINZALGO_LOCAL_STATE = {}
+_GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 
 # 10.01.14: keepalive / Google Sheets 보호 상태.
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
@@ -29102,7 +29090,8 @@ def data_thread():
             _gainz_new_signal_event = False
             if MAIN_SIGNAL_SOURCE == "GAINZALGO":
                 try:
-                    _gainz_event = consume_gainzalgo_signal(mode=mode)
+                    # server.py's existing KIS minute bars drive the local GainzAlgo calculation.
+                    _gainz_event = calculate_gainzalgo_python_signal(df_lev, market=mode)
                 except Exception as _gainz_read_error:
                     log_to_file(
                         f"⚠️ [GAINZALGO MAIN] queue read failed: "
@@ -29167,7 +29156,7 @@ def data_thread():
 
                 if not _gainz_new_signal_event:
                     new_signal = "NEUTRAL"
-                    reason = "GAINZALGO_MAIN_WAITING_FOR_FRESH_CONFIRMED_WEBHOOK"
+                    reason = "GAINZALGO_PYTHON_WAITING_FOR_FRESH_CONFIRMED_SIGNAL"
                     quant_result["TREND_DIRECTION"] = "NEUTRAL"
                     quant_result["SIGNAL"] = "NEUTRAL"
                     quant_result["REASON"] = reason
@@ -29249,7 +29238,7 @@ def data_thread():
             if MAIN_SIGNAL_SOURCE == "GAINZALGO" and not _gainz_new_signal_event:
                 log_event_keepalive(
                     "GAINZALGO_WAITING_FOR_SIGNAL",
-                    f"⏳ [GAINZALGO MAIN] {mode} 새 완료봉 BUY/SELL Webhook 대기 중 "
+                    f"⏳ [GAINZALGO MAIN] {mode} 완료봉/거래량/5분 추세 조건 대기 중 "
                     f"| 기존 포지션/손절 감시는 유지 | 엔진={VERSION}",
                     interval_sec=300,
                 )
@@ -29775,7 +29764,7 @@ def data_thread():
             # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
             # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
             # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
-            # 10.29.14: 장중 방향/알림/주문은 GainzAlgo 완료봉 Webhook이 결정한다. EMA5/EMA20은 기본 매매방향 공급원에서 제외한다.
+            # 10.29.15: 장중 방향/알림/주문은 server.py 내 GainzAlgo Python 계산 결과가 결정한다. Webhook은 사용하지 않는다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
@@ -30418,6 +30407,307 @@ def data_thread():
             time.sleep(10)
 
 # ==============================================================================
+# 10.29.15: GainzAlgo core signal rules implemented locally in Python
+# ==============================================================================
+def calculate_gainzalgo_python_signal(source_df, market="USA"):
+    """Return one new, confirmed 1-minute GainzAlgo-style BUY/SELL event.
+
+    Mirrors the provided Pine entry defaults:
+      - base momentum threshold 0.01%, ATR(14)-adjusted
+      - 5-minute EMA20 + session VWAP direction filter
+      - volume > SMA(volume, 50) and rising SMA(volume, 5)
+      - close breakout above/below the previous 5-bar high/low
+      - minimum 5-bar signal distance and repeated-direction restriction
+
+    Uses Snowball/KIS candles directly. No webhook, tunnel, or separate server
+    is required. Small differences from TradingView candles/volume can change
+    exact signal timestamps and should be expected.
+    """
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA") or source_df is None or getattr(source_df, "empty", True):
+        return None
+
+    tz_name = "America/New_York" if market == "USA" else "Asia/Seoul"
+    try:
+        raw = source_df.copy().reset_index(drop=False)
+        if raw.empty:
+            return None
+
+        def _pick_numeric(candidates, fallback=None):
+            for name in candidates:
+                if name in raw.columns:
+                    return pd.to_numeric(
+                        raw[name].astype(str).str.replace(",", "", regex=False),
+                        errors="coerce",
+                    )
+            if fallback is not None:
+                return pd.Series(fallback, index=raw.index, dtype="float64")
+            return pd.Series(float("nan"), index=raw.index, dtype="float64")
+
+        close = _pick_numeric(["close", "stck_prpr", "last", "Close"])
+        open_ = _pick_numeric(["open", "stck_oprc", "Open"], fallback=close)
+        high = _pick_numeric(["high", "stck_hgpr", "High"], fallback=close)
+        low = _pick_numeric(["low", "stck_lwpr", "Low"], fallback=close)
+        volume = _pick_numeric(["volume", "cntg_vol", "acml_vol", "tvol", "Volume"], fallback=0.0)
+
+        def _parse_timestamp(row, fallback_index):
+            minute_key = str(row.get("minute_key", "") or "").strip()
+            if minute_key and minute_key.lower() not in ("nan", "none", "nat"):
+                digits = re.sub(r"\D", "", minute_key)
+                if len(digits) >= 12:
+                    parsed = pd.to_datetime(digits[:12], format="%Y%m%d%H%M", errors="coerce")
+                    if not pd.isna(parsed):
+                        return parsed
+
+            date_text = re.sub(r"\D", "", str(row.get("stck_bsop_date", "") or ""))
+            time_text = re.sub(r"\D", "", str(row.get("stck_cntg_hour", "") or ""))
+            if date_text and date_text.lower() not in ("nan", "none") and time_text and time_text.lower() not in ("nan", "none"):
+                date_text = date_text[:8].zfill(8)
+                if len(time_text) <= 4:
+                    parsed = pd.to_datetime(
+                        date_text + time_text.zfill(4),
+                        format="%Y%m%d%H%M",
+                        errors="coerce",
+                    )
+                else:
+                    parsed = pd.to_datetime(
+                        date_text + time_text[:6].zfill(6),
+                        format="%Y%m%d%H%M%S",
+                        errors="coerce",
+                    )
+                if not pd.isna(parsed):
+                    return parsed
+
+            for name in ("datetime", "timestamp", "time", "index"):
+                value = row.get(name, None)
+                if value is not None and str(value).lower() not in ("nan", "none", "nat", ""):
+                    parsed = pd.to_datetime(value, errors="coerce")
+                    if not pd.isna(parsed):
+                        if getattr(parsed, "tzinfo", None) is not None:
+                            parsed = parsed.tz_convert(ZoneInfo(tz_name)).tz_localize(None)
+                        return parsed
+
+            try:
+                parsed = pd.to_datetime(fallback_index, errors="coerce")
+                if not pd.isna(parsed):
+                    if getattr(parsed, "tzinfo", None) is not None:
+                        parsed = parsed.tz_convert(ZoneInfo(tz_name)).tz_localize(None)
+                    return parsed
+            except Exception:
+                pass
+            return pd.NaT
+
+        timestamps = [
+            _parse_timestamp(row, raw.iloc[i, 0] if len(raw.columns) else None)
+            for i, (_, row) in enumerate(raw.iterrows())
+        ]
+        bars = pd.DataFrame({
+            "ts": pd.to_datetime(timestamps, errors="coerce"),
+            "open": open_.values,
+            "high": high.values,
+            "low": low.values,
+            "close": close.values,
+            "volume": volume.values,
+        })
+        bars = bars.dropna(subset=["ts", "close", "high", "low"]).copy()
+        if bars.empty:
+            return None
+        bars["ts"] = bars["ts"].dt.floor("min")
+        bars["volume"] = pd.to_numeric(bars["volume"], errors="coerce").fillna(0.0).clip(lower=0.0)
+        bars = bars.sort_values("ts").drop_duplicates(subset=["ts"], keep="last").reset_index(drop=True)
+
+        now_local = datetime.now(ZoneInfo(tz_name)).replace(second=0, microsecond=0).replace(tzinfo=None)
+        bars = bars[bars["ts"] < now_local].reset_index(drop=True)
+        # Pine barstate.isconfirmed equivalent: never evaluate a forming 1-minute bar.
+        if len(bars) < 55:
+            return None
+
+        signal_row = bars.iloc[-1]
+        signal_ts = signal_row["ts"]
+        signal_key = signal_ts.strftime("%Y%m%d%H%M")
+        state = _GAINZALGO_LOCAL_STATE.setdefault(
+            market,
+            {
+                "last_processed_bar_key": "",
+                "processed_bar_count": 0,
+                "last_signal": "Neutral",
+                "last_signal_bar_count": -6,
+                "last_trend": 0,
+            },
+        )
+
+        # Do not replay an old candle signal when Snowball starts/restarts.
+        if not state.get("last_processed_bar_key"):
+            state["last_processed_bar_key"] = signal_key
+            state["processed_bar_count"] = 0
+            state["last_signal"] = "Neutral"
+            state["last_signal_bar_count"] = -6
+            state["last_trend"] = 0
+            return None
+        if str(state.get("last_processed_bar_key")) == signal_key:
+            return None
+
+        previous_key = str(state.get("last_processed_bar_key") or "")
+        previous_positions = bars.index[
+            bars["ts"].dt.strftime("%Y%m%d%H%M") == previous_key
+        ].tolist()
+        steps = max(1, (len(bars) - 1) - previous_positions[-1]) if previous_positions else 1
+        state["processed_bar_count"] = int(state.get("processed_bar_count", 0) or 0) + steps
+        current_bar_count = int(state["processed_bar_count"])
+        state["last_processed_bar_key"] = signal_key
+
+        close_s = bars["close"].astype("float64")
+        high_s = bars["high"].astype("float64")
+        low_s = bars["low"].astype("float64")
+        volume_s = bars["volume"].astype("float64")
+        prev_close = close_s.shift(1).iloc[-1]
+        if pd.isna(prev_close) or float(prev_close) <= 0:
+            return None
+        price_change_pct = (float(close_s.iloc[-1]) / float(prev_close) - 1.0) * 100.0
+
+        true_range = pd.concat(
+            [
+                high_s - low_s,
+                (high_s - close_s.shift(1)).abs(),
+                (low_s - close_s.shift(1)).abs(),
+            ],
+            axis=1,
+        ).max(axis=1)
+        atr = true_range.ewm(alpha=1.0 / 14.0, adjust=False, min_periods=14).mean().iloc[-1]
+        current_close = float(close_s.iloc[-1])
+        if pd.isna(atr) or current_close <= 0:
+            return None
+        volatility_factor = float(atr) / current_close
+        momentum_threshold_pct = 0.01 * (1.0 + volatility_factor * 2.0)
+        early_buy = price_change_pct > momentum_threshold_pct
+        early_sell = price_change_pct < -momentum_threshold_pct
+
+        vol_sma50 = volume_s.rolling(50, min_periods=50).mean()
+        vol_sma5 = volume_s.rolling(5, min_periods=5).mean()
+        volume_condition = (
+            not pd.isna(vol_sma50.iloc[-1])
+            and not pd.isna(vol_sma5.iloc[-1])
+            and not pd.isna(vol_sma5.iloc[-2])
+            and float(volume_s.iloc[-1]) > float(vol_sma50.iloc[-1])
+            and float(vol_sma5.iloc[-1] - vol_sma5.iloc[-2]) > 0.0
+        )
+
+        previous_5bar_high = high_s.rolling(5, min_periods=5).max().shift(1).iloc[-1]
+        previous_5bar_low = low_s.rolling(5, min_periods=5).min().shift(1).iloc[-1]
+        breakout_buy = not pd.isna(previous_5bar_high) and current_close > float(previous_5bar_high)
+        breakout_sell = not pd.isna(previous_5bar_low) and current_close < float(previous_5bar_low)
+
+        # The supplied Pine defaults use 5M for both higher/lower trend filters.
+        # Emulate previous confirmed 5-minute values for request.security(...)[1].
+        five = (
+            bars.set_index("ts")
+            .resample("5min", label="left", closed="left")
+            .agg(
+                open=("open", "first"),
+                high=("high", "max"),
+                low=("low", "min"),
+                close=("close", "last"),
+                volume=("volume", "sum"),
+            )
+            .dropna(subset=["close", "high", "low"])
+        )
+        current_5m_bucket = signal_ts.floor("5min")
+        completed_five = five[five.index < current_5m_bucket].copy()
+        if len(completed_five) < 20:
+            return None
+
+        completed_five["ema20"] = completed_five["close"].ewm(
+            span=20, adjust=False, min_periods=20
+        ).mean()
+        typical_price = (
+            completed_five["high"] + completed_five["low"] + completed_five["close"]
+        ) / 3.0
+        session_labels = pd.Series(
+            completed_five.index.strftime("%Y%m%d"),
+            index=completed_five.index,
+        )
+        cum_pv = (typical_price * completed_five["volume"]).groupby(session_labels).cumsum()
+        cum_volume = completed_five["volume"].groupby(session_labels).cumsum()
+        completed_five["vwap"] = cum_pv / cum_volume.replace(0.0, float("nan"))
+        htf = completed_five.iloc[-1]
+        if pd.isna(htf["ema20"]) or pd.isna(htf["vwap"]):
+            return None
+
+        if current_close > float(htf["ema20"]) and current_close > float(htf["vwap"]):
+            trend_5m = 1
+        elif current_close < float(htf["ema20"]) and current_close < float(htf["vwap"]):
+            trend_5m = -1
+        else:
+            trend_5m = 0
+
+        min_signal_distance = 5
+        distance_ok = (
+            current_bar_count - int(state.get("last_signal_bar_count", -6) or -6)
+        ) >= min_signal_distance
+        previous_signal = str(state.get("last_signal") or "Neutral")
+        last_trend = int(state.get("last_trend", 0) or 0)
+        buy_allowed = (
+            previous_signal != "Buy"
+            or (previous_signal == "Buy" and trend_5m != last_trend and trend_5m != 1)
+        )
+        sell_allowed = (
+            previous_signal != "Sell"
+            or (previous_signal == "Sell" and trend_5m != last_trend and trend_5m != -1)
+        )
+
+        buy_condition = bool(
+            early_buy and distance_ok and trend_5m == 1
+            and volume_condition and breakout_buy and buy_allowed
+        )
+        sell_condition = bool(
+            early_sell and distance_ok and trend_5m == -1
+            and volume_condition and breakout_sell and sell_allowed
+        )
+        if not buy_condition and not sell_condition:
+            return None
+
+        signal = "BUY" if buy_condition else "SELL"
+        direction = "BULLISH" if signal == "BUY" else "BEARISH"
+        state["last_signal"] = "Buy" if signal == "BUY" else "Sell"
+        state["last_signal_bar_count"] = current_bar_count
+        state["last_trend"] = trend_5m
+
+        try:
+            bar_close_dt = signal_ts.to_pydatetime().replace(tzinfo=ZoneInfo(tz_name)) + timedelta(minutes=1)
+            bar_close_time_ms = int(bar_close_dt.timestamp() * 1000)
+        except Exception:
+            bar_close_time_ms = int(time.time() * 1000)
+
+        symbol = "SOXL" if market == "USA" else "069500"
+        event_key_raw = f"GAINZALGO_PYTHON|{market}|{symbol}|{signal}|1|{signal_key}"
+        event_key = hashlib.sha256(event_key_raw.encode("utf-8")).hexdigest()
+        return {
+            "market": market,
+            "symbol": symbol,
+            "signal": signal,
+            "direction": direction,
+            "interval": "1",
+            "price": current_close,
+            "bar_close_time_ms": bar_close_time_ms,
+            "event_key": event_key,
+            "source": "GAINZALGO_PYTHON",
+            "price_change_pct": price_change_pct,
+            "momentum_threshold_pct": momentum_threshold_pct,
+            "trend_5m": trend_5m,
+        }
+    except Exception as exc:
+        try:
+            log_event_keepalive(
+                f"GAINZALGO_PYTHON_ERROR_{market}",
+                f"⚠️ [GAINZALGO PYTHON] {market} 계산 실패: {type(exc).__name__}: {exc}",
+                interval_sec=120,
+            )
+        except Exception:
+            pass
+        return None
+
+
+# ==============================================================================
 # 9.23.01: 완료봉 식별 유틸리티
 # ==============================================================================
 def _get_completed_bar_key(df):
@@ -30446,13 +30736,7 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "GainzAlgo is authoritative by default; no fallback to EMA5/EMA20 when webhook is absent."
-    )
-    t_gainzalgo_webhook = threading.Thread(
-        target=run_gainzalgo_webhook,
-        kwargs={"log_fn": log_to_file, "notify_fn": None},
-        name="GainzAlgoWebhook",
-        daemon=True,
+        "GainzAlgo BUY/SELL conditions are calculated locally from Snowball KIS minute bars; no webhook required."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
@@ -30467,7 +30751,6 @@ if __name__ == "__main__":
     t_stop.start()
     t_tele.start()
     t_ai_observer.start()
-    t_gainzalgo_webhook.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
