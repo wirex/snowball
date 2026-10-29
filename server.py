@@ -19129,7 +19129,7 @@ def naver_ai_cross_briefing_thread():
                 float(LIVE_CONFIG.get("NAVER_CROSS_BRIEFING_REFRESH_SECONDS", 900) or 900)
             )
             if not isinstance(cache, dict) or cache_age >= refresh_seconds:
-                cache = _refresh_naver_cross_briefing_cache(force=True)
+                cache = _refresh_naver_cross_briefing_cache(force=False)
 
             pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
             if not isinstance(pending, dict) or not pending:
@@ -23681,7 +23681,7 @@ def _classify_naver_ai_briefing_details(briefing_text):
     negative_score = sum(value.count(term) for term in negative_terms)
     published_date = ""
     published_match = re.search(
-        r"게시 시각\(네이버 제공\):\s*(20\\d{2}-\\d{2}-\\d{2})",
+        r"게시 시각\(네이버 제공\):\s*(20\d{2}-\d{2}-\d{2})",
         value,
     )
     if published_match:
@@ -23724,6 +23724,8 @@ def _refresh_naver_cross_briefing_cache(force=False):
         300.0,
         float(LIVE_CONFIG.get("NAVER_CROSS_BRIEFING_REFRESH_SECONDS", 900) or 900)
     )
+    if not force and now_ts < float(LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_RETRY_AFTER_TS", 0) or 0):
+        return old
     if not force and old and last_fetch > 0 and now_ts - last_fetch < refresh_seconds:
         return old
 
@@ -23741,6 +23743,7 @@ def _refresh_naver_cross_briefing_cache(force=False):
             "fetched_ts": now_ts,
         }
         LIVE_CONFIG["_NAVER_CROSS_BRIEFING_CACHE"] = cache
+        LIVE_CONFIG["_NAVER_CROSS_BRIEFING_RETRY_AFTER_TS"] = 0.0
         log_to_file(
             f"📰 [NAVER BRIEFING CLASSIFY] direction={cache['direction']} "
             f"| positive={cache['positive_score']} negative={cache['negative_score']} "
@@ -23749,9 +23752,10 @@ def _refresh_naver_cross_briefing_cache(force=False):
         )
         return cache
     except Exception as exc:
+        LIVE_CONFIG["_NAVER_CROSS_BRIEFING_RETRY_AFTER_TS"] = now_ts + 60.0
         log_to_file(
             f"⚠️ [NAVER BRIEFING CLASSIFY] refresh failed: "
-            f"{type(exc).__name__}: {exc}"
+            f"{type(exc).__name__}: {exc} | retry in 60s"
         )
         return old
 
@@ -23775,10 +23779,25 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
     signal_engine = str(quant_result.get("SIGNAL_ENGINE") or "").upper().strip()
     if signal_engine != "EMA520_CROSS_1M":
         return direction, reason
+
+    gate_states = LIVE_CONFIG.setdefault("_NAVER_CROSS_CONFLICT_CONFIRM_STATE", {})
+    if not isinstance(gate_states, dict):
+        gate_states = {}
+        LIVE_CONFIG["_NAVER_CROSS_CONFLICT_CONFIRM_STATE"] = gate_states
+    state = gate_states.get(market)
+    if not isinstance(state, dict):
+        state = {}
+    session_date_now = str(_session_date(market) or "")
+    pending_same_reversal = bool(
+        state.get("active", False)
+        and str(state.get("direction") or "") == direction
+        and str(state.get("session_date") or "") == session_date_now
+    )
     is_ma_transition = bool(
         quant_result.get("EMA520_DIRECTION_CHANGED", False)
         or quant_result.get("EMA520_GOLDEN_CROSS", False)
         or quant_result.get("EMA520_DEAD_CROSS", False)
+        or pending_same_reversal
     )
     if not is_ma_transition:
         return direction, reason
@@ -23798,16 +23817,9 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
     if cache_age < 0 or cache_age > 1800.0:
         return direction, reason
 
-    gate_states = LIVE_CONFIG.setdefault("_NAVER_CROSS_CONFLICT_CONFIRM_STATE", {})
-    if not isinstance(gate_states, dict):
-        gate_states = {}
-        LIVE_CONFIG["_NAVER_CROSS_CONFLICT_CONFIRM_STATE"] = gate_states
-    state = gate_states.get(market)
-    if not isinstance(state, dict):
-        state = {}
-
     if naver_direction == direction:
         gate_states[market] = {
+            "active": False,
             "direction": direction,
             "count": 0,
             "last_bar_key": "",
@@ -23882,6 +23894,7 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
     )
     if long_trend_confirms or fast_reversal_confirms:
         gate_states[market] = {
+            "active": False,
             "direction": direction,
             "count": 0,
             "last_bar_key": bar_key,
@@ -23906,6 +23919,7 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
         or str(state.get("session_date") or "") != session_date
     ):
         state = {
+            "active": True,
             "direction": direction,
             "count": 0,
             "last_bar_key": "",
@@ -23917,6 +23931,7 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
         count = count + 1 if aligned else 0
         state["last_bar_key"] = bar_key
         state["count"] = count
+    state["active"] = True
     gate_states[market] = state
     required_bars = max(
         2, int(LIVE_CONFIG.get("NAVER_CROSS_CONFLICT_CONFIRM_BARS", 3) or 3)
@@ -23926,6 +23941,7 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
     quant_result["NAVER_CROSS_GATE_REQUIRED_BARS"] = required_bars
 
     if aligned and count >= required_bars:
+        state["active"] = False
         state["count"] = 0
         state["last_bar_key"] = bar_key
         gate_states[market] = state
