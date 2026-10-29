@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.01
+# Version: 10.30.02
+# 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
 # 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
 # 10.29.20: Append the running Snowball VERSION to USA PREMARKET session-entry Telegram/summary alerts.
@@ -249,9 +250,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.01"
-KOR_ENGINE_VERSION = "10.30.01"
-USA_ENGINE_VERSION = "10.30.01"
+VERSION = "10.30.02"
+KOR_ENGINE_VERSION = "10.30.02"
+USA_ENGINE_VERSION = "10.30.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -798,6 +799,22 @@ LIVE_CONFIG = {
     "PRICE_PATTERN_BASE_MIN_SAME_DIRECTION": 7,
     "PRICE_PATTERN_RAPID_MOVE_PCT_KOR": 0.30,
     "PRICE_PATTERN_RAPID_MOVE_PCT_USA": 0.60,
+    # 10.30.02: completed-bar shock thresholds for entry protection.
+    "RAPID_MOVE_GUARD_ENABLED": True,
+    "RAPID_MOVE_GUARD_PAUSE_SEC": 180.0,
+    "RAPID_MOVE_GUARD_STABLE_BARS": 2,
+    "RAPID_MOVE_GUARD_1M_PCT_KOR": 0.60,
+    "RAPID_MOVE_GUARD_3M_PCT_KOR": 1.00,
+    "RAPID_MOVE_GUARD_5M_PCT_KOR": 1.50,
+    "RAPID_MOVE_GUARD_RANGE_PCT_KOR": 0.90,
+    "RAPID_MOVE_GUARD_1M_PCT_USA": 1.50,
+    "RAPID_MOVE_GUARD_3M_PCT_USA": 2.50,
+    "RAPID_MOVE_GUARD_5M_PCT_USA": 3.50,
+    "RAPID_MOVE_GUARD_RANGE_PCT_USA": 2.00,
+    "_RAPID_MOVE_GUARD_STATE": {
+        "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0},
+        "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0},
+    },
     "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
     "PRICE_PATTERN_CONFIRM_STEP_BARS": 5,
     "PRICE_PATTERN_REVERSAL_MIN_MOVE_PCT_KOR": 0.05,
@@ -13831,6 +13848,130 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
     return not bool(state.get("paused", False))
 
 
+def update_rapid_move_guard(mode, source_df=None):
+    """Pause new automatic BUYs after a sharp completed-bar move; never block exits/stops."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return {"active": False}
+    states = LIVE_CONFIG.setdefault("_RAPID_MOVE_GUARD_STATE", {})
+    st = states.setdefault(mode, {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0})
+    now = time.time()
+    if not LIVE_CONFIG.get("RAPID_MOVE_GUARD_ENABLED", True):
+        st.update({"active": False, "until": 0.0, "stable": 0, "reason": ""})
+        return dict(st)
+    if source_df is None or getattr(source_df, "empty", True):
+        return dict(st)
+    try:
+        raw = source_df.copy()
+        def nums(names):
+            for name in names:
+                if name in raw.columns:
+                    v = pd.to_numeric(raw[name].astype(str).str.replace(",", "", regex=False), errors="coerce")
+                    if v.notna().any():
+                        return v.reset_index(drop=True)
+            return pd.Series([float("nan")] * len(raw))
+        c = nums(["stck_prpr", "close", "Close", "last"])
+        h = nums(["stck_hgpr", "high", "High"])
+        l = nums(["stck_lwpr", "low", "Low"])
+        h = h.fillna(c); l = l.fillna(c)
+        tz = "America/New_York" if mode == "USA" else "Asia/Seoul"
+        now_min = datetime.now(ZoneInfo(tz)).replace(second=0, microsecond=0).replace(tzinfo=None)
+        stamps = []
+        for i in range(len(raw)):
+            row = raw.iloc[i]; stamp = pd.NaT
+            digits = re.sub(r"\D", "", str(row.get("minute_key", "") or ""))
+            if len(digits) >= 12:
+                stamp = pd.to_datetime(digits[:12], format="%Y%m%d%H%M", errors="coerce")
+            if pd.isna(stamp):
+                d = re.sub(r"\D", "", str(row.get("stck_bsop_date", "") or ""))[:8]
+                t = re.sub(r"\D", "", str(row.get("stck_cntg_hour", "") or ""))
+                if len(d) == 8 and t:
+                    if len(t) <= 4:
+                        stamp = pd.to_datetime(d + t.zfill(4), format="%Y%m%d%H%M", errors="coerce")
+                    else:
+                        stamp = pd.to_datetime(d + t.zfill(6)[-6:], format="%Y%m%d%H%M%S", errors="coerce")
+            if pd.isna(stamp):
+                for col in ("datetime", "timestamp", "time"):
+                    v = row.get(col)
+                    if v is not None and not isinstance(v, (int, float)):
+                        stamp = pd.to_datetime(v, errors="coerce")
+                        if pd.notna(stamp):
+                            if getattr(stamp, "tzinfo", None) is not None:
+                                stamp = stamp.tz_convert(ZoneInfo(tz)).tz_localize(None)
+                            break
+            if pd.isna(stamp) and isinstance(source_df.index[i], (datetime, pd.Timestamp)):
+                stamp = pd.to_datetime(source_df.index[i], errors="coerce")
+                if pd.notna(stamp) and getattr(stamp, "tzinfo", None) is not None:
+                    stamp = stamp.tz_convert(ZoneInfo(tz)).tz_localize(None)
+            stamps.append(stamp)
+        w = pd.DataFrame({"ts": pd.to_datetime(stamps, errors="coerce"), "c": c, "h": h, "l": l})
+        w = w.dropna(subset=["ts", "c", "h", "l"])
+        if not w.empty:
+            w["ts"] = w["ts"].dt.floor("min")
+            w = w[w["ts"] < now_min].sort_values("ts").drop_duplicates("ts", keep="last").reset_index(drop=True)
+        if len(w) < 6:
+            return dict(st)
+        key = w["ts"].iloc[-1].strftime("%Y%m%d%H%M")
+        closes = w["c"].astype(float).reset_index(drop=True)
+        prev, cur, c3, c5 = map(float, (closes.iloc[-2], closes.iloc[-1], closes.iloc[-4], closes.iloc[-6]))
+        if min(prev, cur, c3, c5) <= 0:
+            return dict(st)
+        m1 = (cur / prev - 1) * 100
+        m3 = (cur / c3 - 1) * 100
+        m5 = (cur / c5 - 1) * 100
+        rng = max(0.0, (float(w["h"].iloc[-1]) - float(w["l"].iloc[-1])) / prev * 100)
+        suf = "USA" if mode == "USA" else "KOR"
+        dflt = (1.50, 2.50, 3.50, 2.00) if mode == "USA" else (0.60, 1.00, 1.50, 0.90)
+        t1, t3, t5, tr = [
+            max(0.01, float(LIVE_CONFIG.get(f"RAPID_MOVE_GUARD_{k}_PCT_{suf}", d) or d))
+            for k, d in zip(("1M", "3M", "5M", "RANGE"), dflt)
+        ]
+        ratios = [("1분 변화", abs(m1) / t1, abs(m1), t1), ("3분 변화", abs(m3) / t3, abs(m3), t3),
+                  ("5분 변화", abs(m5) / t5, abs(m5), t5), ("1분 고저폭", rng / tr, rng, tr)]
+        worst = max(ratios, key=lambda x: x[1])
+        shock = worst[1] >= 1
+        reason = f"{worst[0]} {worst[2]:.2f}% (기준 {worst[3]:.2f}%)" if shock else ""
+        prior_active = bool(st.get("active"))
+        if key != st.get("bar", ""):
+            st["bar"] = key
+            if shock:
+                pause = max(30.0, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0))
+                st.update({"active": True, "until": max(float(st.get("until", 0) or 0), now + pause), "stable": 0, "reason": reason})
+                if not prior_active or now - float(st.get("alert", 0) or 0) >= pause:
+                    st["alert"] = now
+                    log_to_file(f"🚨 [RAPID MOVE GUARD] {mode} ON | {reason} | 1m={m1:+.2f}% 3m={m3:+.2f}% 5m={m5:+.2f}% range={rng:.2f}%")
+                    try:
+                        send_telegram_message(
+                            f"🚨 [RAPID MOVE GUARD] {mode}\n"
+                            f"• 1분 {m1:+.2f}% / 3분 {m3:+.2f}% / 5분 {m5:+.2f}%\n"
+                            f"• 최근 1분 고저폭 {rng:.2f}% | 감지: {reason}\n"
+                            f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 완료봉 안정 확인\n"
+                            "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다."
+                        )
+                    except Exception as e:
+                        log_to_file(f"⚠️ [RAPID MOVE GUARD] Telegram 실패: {e}")
+            elif st.get("active"):
+                calm = abs(m1) < t1 * 0.5 and rng < tr * 0.6 and abs(m3) < t3 and abs(m5) < t5
+                st["stable"] = int(st.get("stable", 0) or 0) + 1 if calm else 0
+        required = max(1, int(LIVE_CONFIG.get("RAPID_MOVE_GUARD_STABLE_BARS", 2) or 2))
+        if st.get("active") and now >= float(st.get("until", 0) or 0) and int(st.get("stable", 0) or 0) >= required:
+            st.update({"active": False, "until": 0.0, "stable": 0, "reason": ""})
+            try:
+                send_telegram_message(
+                    f"✅ [RAPID MOVE GUARD] {mode} 정상화\n"
+                    f"• 완료봉 {required}개 안정 확인 → 신규 자동매수 차단 해제\n"
+                    "• 기존 추세·주문 필터는 그대로 적용됩니다."
+                )
+            except Exception as e:
+                log_to_file(f"⚠️ [RAPID MOVE GUARD] 복구 알림 실패: {e}")
+            log_to_file(f"✅ [RAPID MOVE GUARD] {mode} OFF | stable_bars={required}")
+        states[mode] = st
+        return {**st, "move_1m_pct": m1, "move_3m_pct": m3, "move_5m_pct": m5, "candle_range_pct": rng}
+    except Exception as exc:
+        log_event_keepalive(f"RAPID_MOVE_GUARD_ERROR_{mode}", f"⚠️ [RAPID MOVE GUARD] {mode} 계산 실패: {type(exc).__name__}: {exc}", interval_sec=120)
+        return dict(st)
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -13888,6 +14029,17 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
+    _rapid_state = update_rapid_move_guard(mode, df)
+    if _rapid_state.get("active") and entry_allowed:
+        entry_allowed = False
+        log_event_keepalive(
+            f"RAPID_MOVE_ENTRY_BLOCK_{mode}",
+            f"🛡️ [RAPID MOVE ENTRY BLOCK] {mode} 신규 자동매수 보류 "
+            f"| {str(_rapid_state.get('reason') or '급변 안정화 대기')} "
+            f"| 안정 완료봉={int(_rapid_state.get('stable', 0) or 0)} "
+            "| 보유 포지션 청산·손절 감시는 계속 허용",
+            interval_sec=30,
+        )
     # 10.13.09: 파라미터와 quant_result가 다를 때도 WAIT를 놓치지 않도록
     # 두 값 중 하나라도 False이면 신규진입 차단으로 취급한다.
     if isinstance(quant_result, dict):
@@ -15083,6 +15235,18 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 100))
 
     if side == "BUY":
+        if not is_manual:
+            _rapid_states = LIVE_CONFIG.get("_RAPID_MOVE_GUARD_STATE") or {}
+            _rapid_state = _rapid_states.get(mode) or {}
+            if _rapid_state.get("active"):
+                log_event_keepalive(
+                    f"RAPID_MOVE_ORDER_BLOCK_{mode}_{ticker}",
+                    f"🛡️ [RAPID MOVE ORDER BLOCK] {mode} 자동 BUY 차단: {ticker} "
+                    f"| {str(_rapid_state.get('reason') or '급변 안정화 대기')} "
+                    "| SELL/손절 주문은 차단하지 않음",
+                    interval_sec=15,
+                )
+                return False
         if BUY_DISABLED and not is_manual:
             log_to_file(f"🛑 [EXECUTE] 신규 자동 매수 차단 상태 — 자동 매수 취소: {ticker}")
             return False
@@ -27985,6 +28149,9 @@ def data_thread():
                 log_to_file(f"⚠️ [DATA] {mode} {CURRENT_LEV} 분봉 부족 (n={n})")
                 time.sleep(5)
                 continue
+
+            # 10.30.02: Detect rapid moves every data cycle, even without a fresh signal.
+            update_rapid_move_guard(mode, df_lev)
 
             # 10.13.03: 개장 워밍업에서는 AI 재분석을 제외하고 Quant/가격 데이터 계산만 수행한다.
             usa_open_warmup_active = (
