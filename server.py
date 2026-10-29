@@ -7567,11 +7567,14 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         )
         # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
         # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        max_len = (
-            max(180, configured_max_len)
-            if mode == "USA"
-            else configured_max_len
-        )
+        if mode == "USA" and MAIN_SIGNAL_SOURCE == "GAINZALGO" and ticker == USA_LEV:
+            # GainzAlgo's 5-minute VWAP should use as much of the current session as the
+            # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
+            max_len = max(1000, configured_max_len)
+        elif mode == "USA":
+            max_len = max(180, configured_max_len)
+        else:
+            max_len = configured_max_len
 
         if len(buf) > max_len:
             buf = buf[-max_len:]
