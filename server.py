@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.12
+# Version: 10.29.13
+# 10.29.13: Add optional observation-only GainzAlgo webhook receiver with authenticated, confirmed-bar signal validation and duplicate protection.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
 # 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
@@ -242,9 +243,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.12"
-KOR_ENGINE_VERSION = "10.29.12"
-USA_ENGINE_VERSION = "10.29.12"
+VERSION = "10.29.13"
+KOR_ENGINE_VERSION = "10.29.13"
+USA_ENGINE_VERSION = "10.29.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -268,6 +269,7 @@ import random
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from gainzalgo_webhook import run_gainzalgo_webhook
 
 # 10.01.14: keepalive / Google Sheets 보호 상태.
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
@@ -30314,6 +30316,12 @@ if __name__ == "__main__":
         f"🧠 [GEMINI MODEL] STARTUP | model={GEMINI_MODEL} "
         f"| source={_gemini_model_config_source()} | model_version_fallback=OFF"
     )
+    t_gainzalgo_webhook = threading.Thread(
+        target=run_gainzalgo_webhook,
+        kwargs={"log_fn": log_to_file, "notify_fn": send_telegram_message},
+        name="GainzAlgoWebhook",
+        daemon=True,
+    )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
@@ -30327,6 +30335,7 @@ if __name__ == "__main__":
     t_stop.start()
     t_tele.start()
     t_ai_observer.start()
+    t_gainzalgo_webhook.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
