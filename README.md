@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.02
+### Quant Core — Version 10.29.03
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -25,7 +25,7 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-### Google AI Crossover Observer — Version 10.29.02
+### Google AI Crossover Observer — Version 10.29.03
 
 - Automatic Google Gemini analysis runs only when a completed-bar **EMA5/EMA20 golden cross or dead cross** is detected.
 - A pending cross is handled with a persistent **300-second cooldown** between automatic calls. A new cross during the cooldown waits in the pending queue; the latest queued cross is analyzed after the cooldown.
