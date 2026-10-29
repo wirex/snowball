@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.11
+### Quant Core — Version 10.29.12
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -26,7 +26,7 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.11
+### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.12
 
 - Completed-bar EMA5/EMA20 golden/dead crosses do not call Gemini or Google APIs. The latest public Naver AI briefing is refreshed in a background worker and sent to Telegram on the next cross.
 - A local rule-based classifier reports `BULLISH`, `BEARISH`, `NEUTRAL`, or `UNAVAILABLE`, with keyword-count rationale and Naver publication date. No model API is used for this classification.
@@ -162,10 +162,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.29.11**
+**10.29.12**
 
 ### Recent Version History
 
+- **10.29.12** — Add directional circles to standard Telegram trade-alert title tags: 🟢 [BULLISH], 🔴 [BEARISH], ⚪ [NEUTRAL]. Presentation-only change; trading logic and order behavior unchanged.
 - **10.29.11** — Fix forming-bar removal using exchange-local time: America/New_York for USA buffers and Asia/Seoul for KOR. Pass the market explicitly into each consumer so incomplete USA candles do not create EMA cross events.
 - **10.29.10** — Show the actual EMA calculation ticker (SOXL for USA, KODEX 200 for KOR) and state that EMA cross values are calculated from completed-bar closes in crossover Telegram briefings.
 - **10.29.09** — Clarify the difference between a raw EMA5/EMA20 mathematical cross and a valid Quant cross after the EMA20 trend filter. Crossover briefings now explicitly label a raw cross blocked by the trend filter instead of presenting it as an accepted Quant crossover.
