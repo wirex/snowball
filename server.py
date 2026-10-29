@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.10
+# Version: 10.29.11
+# 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
 # 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
 # 10.29.09: Distinguish raw EMA5/EMA20 crosses blocked by the EMA20 trend filter from valid Quant cross signals in Naver alerts.
 # 10.29.08: Add colored circle indicators to MA5/MA20 crossover direction labels; display-only change.
@@ -240,9 +241,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.10"
-KOR_ENGINE_VERSION = "10.29.10"
-USA_ENGINE_VERSION = "10.29.10"
+VERSION = "10.29.11"
+KOR_ENGINE_VERSION = "10.29.11"
+USA_ENGINE_VERSION = "10.29.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1943,7 +1944,7 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
         low_series = pd.Series(dtype=float)
         if df is not None and len(df) > 1:
             try:
-                completed = drop_forming_bar(df)
+                completed = drop_forming_bar(df, mode=mode)
             except Exception:
                 completed = df.iloc[:-1].copy() if len(df) > 1 else df.copy()
             if completed is not None and not completed.empty:
@@ -7942,11 +7943,27 @@ def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
 # ==============================================================================
 # 10. Quant Engine
 # ==============================================================================
-def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
-    """현재 진행 중인 1분봉(미완성) 제거 → 직전 완성봉 기준으로 계산"""
+def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
+    """현재 진행 중인 1분봉을 해당 시장의 현지시간으로 식별해 제거한다."""
     if df is None or len(df) < 3:
         return df
-    now_hm = datetime.now().strftime("%H%M")
+
+    market = str(mode or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        # USA buffer rows carry their own session label; infer the timezone for legacy callers.
+        try:
+            session_values = (
+                set(df["session"].dropna().astype(str).str.upper().str.strip().tail(20))
+                if "session" in df.columns else set()
+            )
+        except Exception:
+            session_values = set()
+        market = "USA" if session_values.intersection(
+            {"DAY", "PRE", "PREMARKET", "REG", "REGULAR", "AFTER"}
+        ) else "KOR"
+
+    market_tz = ZoneInfo("America/New_York") if market == "USA" else ZoneInfo("Asia/Seoul")
+    now_hm = datetime.now(market_tz).strftime("%H%M")
     last = df.iloc[-1]
     last_hm = ""
     if "stck_cntg_hour" in df.columns:
@@ -7954,6 +7971,7 @@ def drop_forming_bar(df: pd.DataFrame) -> pd.DataFrame:
     elif "minute_key" in df.columns:
         last_hm = str(last.get("minute_key", ""))[-4:]
     if last_hm == now_hm or last_hm == "":
+        # USA minute_key/stck_cntg_hour are New York local time; KOR rows are Seoul local time.
         return df.iloc[:-1].copy()
     return df
 
@@ -8276,7 +8294,7 @@ def _calculate_price_pattern_signal(df: pd.DataFrame, mode: str) -> dict:
     if mode not in ("KOR","USA"):
         mode="KOR"
 
-    work=drop_forming_bar(df.copy()) if df is not None else None
+    work=drop_forming_bar(df.copy(), mode=mode) if df is not None else None
     if work is None or work.empty:
         return {
             "MARKET_STATE":"PRICE_PATTERN",
@@ -8673,7 +8691,7 @@ def _calculate_kor_market_structure(df):
                 "bull_score": 0, "bear_score": 0, "reason": "OFF"
             }
 
-        work = drop_forming_bar(df.copy()) if df is not None else None
+        work = drop_forming_bar(df.copy(), mode="KOR") if df is not None else None
         if work is None or work.empty:
             return {"direction": "NEUTRAL", "score": 0, "bull_score": 0,
                     "bear_score": 0, "reason": "DATA"}
@@ -8831,7 +8849,7 @@ def _calculate_kor_sideways_filter(df, st_line=None):
         if not bool(LIVE_CONFIG.get("KOR_SIDEWAYS_FILTER_ENABLED", True)):
             return {"active": False, "reason": "OFF"}
 
-        work = drop_forming_bar(df.copy()) if df is not None else None
+        work = drop_forming_bar(df.copy(), mode="KOR") if df is not None else None
         if work is None or work.empty:
             return {"active": False, "reason": "DATA"}
 
@@ -10313,7 +10331,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
     previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
 
     try:
-        frame = drop_forming_bar(df.copy()) if df is not None else None
+        frame = drop_forming_bar(df.copy(), mode=mode) if df is not None else None
         if frame is None or frame.empty:
             raise ValueError("no completed bars")
         close_col = next((x for x in ("stck_prpr","close") if x in frame.columns),None)
@@ -26549,7 +26567,7 @@ def _detect_early_reversal(df, mode, st_signal="NEUTRAL", quant_signal="NEUTRAL"
     try:
         if df is None or len(df) < 12:
             return None, ""
-        work=drop_forming_bar(df)
+        work=drop_forming_bar(df, mode=mode)
         if work is None or len(work)<12:
             return None, ""
 
@@ -26782,7 +26800,7 @@ def _detect_usa_deep_reversal(df: pd.DataFrame, current_signal: str):
         if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
             direction = "NEUTRAL"
 
-        raw = drop_forming_bar(df.copy()) if df is not None else None
+        raw = drop_forming_bar(df.copy(), mode="USA") if df is not None else None
         if raw is None or raw.empty or "close" not in raw.columns:
             return None, ""
 
@@ -26947,7 +26965,7 @@ def _detect_kor_early_structure_reversal(
         if current == previous and current in ("BULLISH", "BEARISH"):
             return None, ""
 
-        raw = drop_forming_bar(df.copy()) if df is not None else None
+        raw = drop_forming_bar(df.copy(), mode="KOR") if df is not None else None
         if raw is None or raw.empty:
             return None, ""
 
@@ -27171,7 +27189,7 @@ def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
         if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
             direction = "NEUTRAL"
 
-        raw = drop_forming_bar(df.copy()) if df is not None else None
+        raw = drop_forming_bar(df.copy(), mode="KOR") if df is not None else None
         if raw is None or len(raw) < 6:
             return None, ""
 
@@ -27782,7 +27800,7 @@ def data_thread():
                 _green_track_trigger = str(quant_result.get("POWER_COLOR_REGIME_TRIGGER") or "")
                 _green_track_direction = str(quant_result.get("POWER_COLOR_REGIME_DIRECTION") or new_signal or "NEUTRAL")
             else:
-                _kor_trace_frame = drop_forming_bar(df_lev.copy()) if df_lev is not None else None
+                _kor_trace_frame = drop_forming_bar(df_lev.copy(), mode="KOR") if df_lev is not None else None
                 _kor_trace_row = _kor_trace_frame.iloc[-1] if _kor_trace_frame is not None and not _kor_trace_frame.empty else None
                 _green_track_bar_key = ""
                 _green_track_close = None
