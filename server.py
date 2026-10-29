@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.20
+# Version: 10.29.21
+# 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
 # 10.29.20: Append the running Snowball VERSION to USA PREMARKET session-entry Telegram/summary alerts.
 # 10.29.19: Require a successful fresh Naver fetch for confirmation; fix summary extraction and clarify startup observer log.
 # 10.29.18: Re-fetch Naver AI market briefing on each fresh GainzAlgo BUY/SELL signal and report directional agreement without changing orders.
@@ -247,9 +248,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.20"
-KOR_ENGINE_VERSION = "10.29.20"
-USA_ENGINE_VERSION = "10.29.20"
+VERSION = "10.29.21"
+KOR_ENGINE_VERSION = "10.29.21"
+USA_ENGINE_VERSION = "10.29.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -21389,30 +21390,188 @@ def _format_ai_ema520_cross_report(market, quant_snapshot=None, trigger=""):
     return "\n".join(lines)
 
 
-def _format_ai_reason_explanation(reason, market="USA"):
-    """Keep the model's original reason and explain commonly used market terms when present."""
+def _format_ai_reason_explanation(reason, market="USA", context=None, ai_bias=None):
+    """Show the AI's original reason, then verify directional claims against actual fresh indicators."""
     reason_text = str(reason or "").strip() or "AI가 구체적인 근거를 반환하지 않았습니다."
     market = str(market or "").upper().strip()
     lines = [f"• 핵심 근거: {reason_text}"]
     if market != "USA":
         return "\n".join(lines)
 
-    lower = reason_text.lower()
-    explanations = []
-    has_vwap = "vwap" in lower
-    has_soxx = "soxx" in lower
-    has_breadth = "breadth" in lower or "시장 폭" in reason_text or "반도체 종목" in reason_text
-    if has_vwap:
-        explanations.append("  ① VWAP 하회: 현재가가 거래량 가중 평균가격보다 낮아 단기 매도 압력이 우세할 가능성을 시사합니다.")
-    if has_soxx:
-        explanations.append("  ② SOXX 약세: 반도체 ETF까지 약하면 개별 종목뿐 아니라 업종 전반의 약세일 가능성이 있습니다.")
-    if has_breadth:
-        explanations.append("  ③ 반도체 breadth 약세: 여러 반도체 종목에 약세가 퍼지는지를 보여주는 시장 폭 신호입니다.")
-    lines.extend(explanations)
-    if has_vwap and has_soxx and has_breadth:
-        lines.append("  ➡️ 종합 해석: 세 지표가 같은 방향이면 단기 하락 정렬 지속 가능성을 뒷받침하지만, 하락 확정이나 즉시 매도 지시를 뜻하지는 않습니다.")
-    return "\n".join(lines)
+    ctx = context if isinstance(context, dict) else {}
+    compact_reason = "".join(reason_text.lower().split())
+    warnings = []
+    confirmed_signals = []
 
+    def _num(value):
+        try:
+            number = float(value)
+            return number if number == number and abs(number) != float("inf") else None
+        except (TypeError, ValueError):
+            return None
+
+    def _trend(value, threshold=0.03):
+        number = _num(value)
+        if number is None:
+            return None
+        if number > threshold:
+            return "BULLISH"
+        if number < -threshold:
+            return "BEARISH"
+        return "NEUTRAL"
+
+    def _trend_ko(direction):
+        return {
+            "BULLISH": "상승",
+            "BEARISH": "하락",
+            "NEUTRAL": "보합·방향 약함",
+        }.get(direction, "판정 불가")
+
+    def _fmt_pct(value):
+        number = _num(value)
+        return f"{number:+.4f}%" if number is not None else "N/A"
+
+    alignment = ctx.get("momentum_alignment", {})
+    if not isinstance(alignment, dict):
+        alignment = {}
+    soxl = alignment.get("SOXL", {})
+    soxx = alignment.get("SOXX", {})
+    if not isinstance(soxl, dict):
+        soxl = {}
+    if not isinstance(soxx, dict):
+        soxx = {}
+
+    lines.append("• 실제 단기 지표 대조 (Yahoo Finance 완료봉 기준):")
+
+    # SOXL 5M / 15M momentum: only describe it when the latest 5-minute bar is fresh.
+    soxl_freshness = str(soxl.get("last_5m_freshness") or "UNKNOWN").upper()
+    soxl_5m = _num(soxl.get("5m"))
+    soxl_15m = _num(soxl.get("15m"))
+    if soxl.get("data_available") and soxl_freshness == "FRESH":
+        lines.append(
+            f"  ① SOXL 모멘텀: 5분 {_fmt_pct(soxl_5m)} ({_trend_ko(_trend(soxl_5m))}), "
+            f"15분 {_fmt_pct(soxl_15m)} ({_trend_ko(_trend(soxl_15m))})"
+        )
+        for label, value in (("SOXL 5분", soxl_5m), ("SOXL 15분", soxl_15m)):
+            direction = _trend(value)
+            if direction in ("BULLISH", "BEARISH"):
+                confirmed_signals.append((label, direction))
+    else:
+        lines.append(f"  ① SOXL 모멘텀: 최신 완료봉 데이터가 오래됐거나 없어 판정 불가 (신선도={soxl_freshness})")
+
+    # VWAP wording is derived from the actual gap, never from the AI's use of the word "VWAP".
+    vwap_group = ctx.get("vwap", {})
+    if not isinstance(vwap_group, dict):
+        vwap_group = {}
+    soxl_vwap = vwap_group.get("SOXL", {})
+    if not isinstance(soxl_vwap, dict):
+        soxl_vwap = {}
+    vwap_freshness = str(soxl_vwap.get("freshness") or "UNKNOWN").upper()
+    vwap_gap = _num(soxl_vwap.get("distance_to_vwap_pct"))
+    vwap_direction = None
+    if soxl_vwap.get("data_available") and vwap_freshness == "FRESH" and vwap_gap is not None:
+        current = _num(soxl_vwap.get("current"))
+        vwap_price = _num(soxl_vwap.get("vwap"))
+        if vwap_gap > 0.01:
+            vwap_status, vwap_direction = "VWAP 상회", "BULLISH"
+        elif vwap_gap < -0.01:
+            vwap_status, vwap_direction = "VWAP 하회", "BEARISH"
+        else:
+            vwap_status = "VWAP와 거의 일치"
+        if current is not None and vwap_price is not None:
+            lines.append(
+                f"  ② SOXL VWAP: 완료봉 종가 {chr(36)}{current:.2f} / VWAP {chr(36)}{vwap_price:.2f} "
+                f"/ 괴리 {_fmt_pct(vwap_gap)} → {vwap_status}"
+            )
+        else:
+            lines.append(f"  ② SOXL VWAP: 괴리 {_fmt_pct(vwap_gap)} → {vwap_status}")
+        if vwap_direction:
+            confirmed_signals.append(("SOXL VWAP", vwap_direction))
+    else:
+        lines.append(f"  ② SOXL VWAP: 최신 유효값이 없어 상회·하회 판정 불가 (신선도={vwap_freshness})")
+
+    # SOXX direction is based on its actual latest 15-minute completed-bar change.
+    soxx_freshness = str(soxx.get("last_5m_freshness") or "UNKNOWN").upper()
+    soxx_15m = _num(soxx.get("15m"))
+    soxx_direction = None
+    if soxx.get("data_available") and soxx_freshness == "FRESH" and soxx_15m is not None:
+        soxx_direction = _trend(soxx_15m)
+        lines.append(f"  ③ SOXX 15분 변화: {_fmt_pct(soxx_15m)} → {_trend_ko(soxx_direction)}")
+        if soxx_direction in ("BULLISH", "BEARISH"):
+            confirmed_signals.append(("SOXX 15분", soxx_direction))
+    else:
+        lines.append(f"  ③ SOXX 15분 변화: 최신 완료봉 데이터가 오래됐거나 없어 판정 불가 (신선도={soxx_freshness})")
+
+    # Recalculate a normalized weighted average from fresh constituent rows only.
+    breadth = ctx.get("semiconductor_breadth", {})
+    if not isinstance(breadth, dict):
+        breadth = {}
+    components = breadth.get("components", [])
+    if not isinstance(components, list):
+        components = []
+    fresh_components = []
+    for item in components:
+        if not isinstance(item, dict) or str(item.get("freshness") or "").upper() != "FRESH":
+            continue
+        change = _num(item.get("15m"))
+        weight = _num(item.get("weight"))
+        if change is not None and weight is not None and weight > 0:
+            fresh_components.append((weight, change))
+    breadth_direction = None
+    if len(fresh_components) >= 3:
+        total_weight = sum(weight for weight, _ in fresh_components)
+        breadth_15m = (
+            sum(weight * change for weight, change in fresh_components) / total_weight
+            if total_weight > 0 else None
+        )
+        breadth_direction = _trend(breadth_15m)
+        lines.append(
+            f"  ④ 반도체 breadth: 상위종목 중 최신 데이터 {len(fresh_components)}개 기준 "
+            f"지수비중 가중 15분 변화 {_fmt_pct(breadth_15m)} → {_trend_ko(breadth_direction)}"
+        )
+        if breadth_direction in ("BULLISH", "BEARISH"):
+            confirmed_signals.append(("반도체 breadth", breadth_direction))
+    else:
+        lines.append(
+            f"  ④ 반도체 breadth: 신선한 종목 데이터가 부족해 방향 판정 불가 "
+            f"(유효 종목 {len(fresh_components)}개)"
+        )
+
+    # Flag literal contradictions between the AI's reason and its source measurements.
+    explicit_vwap_above = "vwap상회" in compact_reason or "vwap위" in compact_reason or "vwapabove" in compact_reason
+    explicit_vwap_below = "vwap하회" in compact_reason or "vwap아래" in compact_reason or "vwapbelow" in compact_reason
+    if vwap_direction == "BEARISH" and explicit_vwap_above:
+        warnings.append("AI 핵심 근거는 VWAP 상회라고 했지만, 최신 유효 완료봉 수치는 VWAP 하회입니다.")
+    elif vwap_direction == "BULLISH" and explicit_vwap_below:
+        warnings.append("AI 핵심 근거는 VWAP 하회라고 했지만, 최신 유효 완료봉 수치는 VWAP 상회입니다.")
+
+    explicit_soxx_bull = any(term in compact_reason for term in ("soxx상승", "soxx강세", "soxx15m상승", "soxx15분상승"))
+    explicit_soxx_bear = any(term in compact_reason for term in ("soxx하락", "soxx약세", "soxx15m하락", "soxx15분하락"))
+    if soxx_direction == "BEARISH" and explicit_soxx_bull:
+        warnings.append("AI 근거는 SOXX 상승을 말하지만, 최신 SOXX 15분 수치는 하락입니다.")
+    elif soxx_direction == "BULLISH" and explicit_soxx_bear:
+        warnings.append("AI 근거는 SOXX 하락을 말하지만, 최신 SOXX 15분 수치는 상승입니다.")
+
+    explicit_breadth_bull = any(term in compact_reason for term in ("breadth강세", "breadth양수", "시장폭상승", "시장폭강세"))
+    explicit_breadth_bear = any(term in compact_reason for term in ("breadth약세", "breadth음수", "시장폭하락", "시장폭약세"))
+    if breadth_direction == "BEARISH" and explicit_breadth_bull:
+        warnings.append("AI 근거는 반도체 breadth 강세를 말하지만, 최신 가중평균은 하락입니다.")
+    elif breadth_direction == "BULLISH" and explicit_breadth_bear:
+        warnings.append("AI 근거는 반도체 breadth 약세를 말하지만, 최신 가중평균은 상승입니다.")
+
+    ai_direction = str(ai_bias or "").upper().strip()
+    if ai_direction in ("BULLISH", "BEARISH"):
+        opposing = [(label, direction) for label, direction in confirmed_signals if direction != ai_direction]
+        if opposing:
+            oppose_text = ", ".join(f"{label} {_trend_ko(direction)}" for label, direction in opposing)
+            warnings.append(
+                f"Gemini 전망({ai_direction})과 충돌하는 실제 단기 지표: {oppose_text}. "
+                "이 결과는 참고 분석이며 단독 매매 신호로 사용하지 마세요."
+            )
+
+    for warning in dict.fromkeys(warnings):
+        lines.append(f"  ⚠️ 지표 불일치: {warning}")
+    return "\n".join(lines)
 
 def _build_us10y_yield_context():
     """Yahoo Finance ^TNX의 미국 10년물 국채수익률과 변화폭을 반환한다."""
@@ -22504,7 +22663,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
             + f"• Google Gemini 판단(위 기준가 조회 시점 자료): {bias_label} → {target_label} ({confidence_text})\n"
             + f"• 기준가 (USD):\n  - SOXL {soxl_current_text}\n  - SOXS {soxs_current_text}\n"
             + f"• 목표가 ({horizon}):\n  - SOXL {soxl_target_text}\n  - SOXS {soxs_target_text}\n"
-            + f"{_format_ai_reason_explanation(reason, 'USA')}\n"
+            + f"{_format_ai_reason_explanation(reason, 'USA', usa_ai_context, bias)}\n"
             + ("• 분석 모드: 참고용 관찰만 수행; QUANT 방향·신호·주문·포지션에 반영하지 않습니다." if observation_only else "• 미장 추세: 수동 /ai 결과는 별도이며 자동매매 방향/포지션은 이 함수에서 변경하지 않습니다.")
         )
         if bool(LIVE_CONFIG.get("_MANUAL_NAVER_BRIEFING_ALLOWED", False)):
