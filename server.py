@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.15
+# Version: 10.29.16
+# 10.29.16: Write actual KOR/USA/NONE market mode to TRADING sheet MARKET_TYPE column; keep signal engine separate.
 # 10.29.15: Run GainzAlgo's core BUY/SELL rules locally in server.py; remove webhook dependency and retain Snowball order/risk/stop handling.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
@@ -243,9 +244,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.15"
-KOR_ENGINE_VERSION = "10.29.15"
-USA_ENGINE_VERSION = "10.29.15"
+VERSION = "10.29.16"
+KOR_ENGINE_VERSION = "10.29.16"
+USA_ENGINE_VERSION = "10.29.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5094,9 +5095,13 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         if _status_direction_match:
             sheet_trend_direction = _status_direction_match.group(1).upper()
 
+    # 10.29.16: TRADING 시트 C열 MARKET_TYPE은 전략/엔진명이 아니라
+    # 실제 거래시장 모드(KOR/USA/NONE)를 기록한다. 엔진명은 별도 진단 로그에서 관리.
     sheet_market_type = str(
-        LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE", "") or ""
-    )
+        LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
+    ).upper().strip()
+    if sheet_market_type not in ("KOR", "USA"):
+        sheet_market_type = "NONE"
 
     try:
         ttl = float(
