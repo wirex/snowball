@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.18
+# Version: 10.29.19
+# 10.29.19: Require a successful fresh Naver fetch for confirmation; fix summary extraction and clarify startup observer log.
 # 10.29.18: Re-fetch Naver AI market briefing on each fresh GainzAlgo BUY/SELL signal and report directional agreement without changing orders.
 # 10.29.17: Keep TRADING sheet MARKET_TYPE as signal-engine identifier; show GAINZALGO_PYTHON for the active default engine.
 # 10.29.15: Run GainzAlgo's core BUY/SELL rules locally in server.py; remove webhook dependency and retain Snowball order/risk/stop handling.
@@ -245,9 +246,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.18"
-KOR_ENGINE_VERSION = "10.29.18"
-USA_ENGINE_VERSION = "10.29.18"
+VERSION = "10.29.19"
+KOR_ENGINE_VERSION = "10.29.19"
+USA_ENGINE_VERSION = "10.29.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19266,7 +19267,8 @@ def naver_ai_cross_briefing_thread():
     """Refresh Naver briefing in background; on EMA5/EMA20 crosses, classify and send it without Gemini."""
     log_to_file(
         "📰 [NAVER CROSS BRIEFING] started | prefetch=900s "
-        "| EMA5/EMA20 cross sends classified Naver briefing | Gemini auto-call=OFF | manual /ai unchanged"
+        "| EMA5/EMA20 cross + fresh GainzAlgo BUY/SELL trigger Naver briefing recheck "
+        "| Gemini auto-call=OFF | GainzAlgo recheck is observation-only"
     )
     while True:
         try:
@@ -19284,22 +19286,31 @@ def naver_ai_cross_briefing_thread():
                 _gainz_direction = str(_gainz_naver_recheck.get("direction") or "NEUTRAL").upper().strip()
                 _gainz_event_key = str(_gainz_naver_recheck.get("event_key") or "")
                 try:
+                    _gainz_previous_cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+                    try:
+                        _gainz_previous_fetch_ts = float(
+                            _gainz_previous_cache.get("fetched_ts") or 0.0
+                        ) if isinstance(_gainz_previous_cache, dict) else 0.0
+                    except (TypeError, ValueError):
+                        _gainz_previous_fetch_ts = 0.0
+
                     _gainz_naver_cache = _refresh_naver_cross_briefing_cache(force=True)
                     if not isinstance(_gainz_naver_cache, dict):
                         _gainz_naver_cache = {}
                     try:
-                        _gainz_cache_age = max(
-                            0.0,
-                            time.time() - float(_gainz_naver_cache.get("fetched_ts") or 0.0),
-                        )
+                        _gainz_fetch_ts = float(_gainz_naver_cache.get("fetched_ts") or 0.0)
+                        _gainz_refresh_succeeded = _gainz_fetch_ts > _gainz_previous_fetch_ts
+                        _gainz_cache_age = max(0.0, time.time() - _gainz_fetch_ts)
                     except (TypeError, ValueError):
+                        _gainz_refresh_succeeded = False
                         _gainz_cache_age = 999999.0
 
                     _gainz_naver_direction = str(
                         _gainz_naver_cache.get("direction") or "UNAVAILABLE"
                     ).upper().strip()
                     if (
-                        _gainz_cache_age > 1800.0
+                        not _gainz_refresh_succeeded
+                        or _gainz_cache_age > 1800.0
                         or not bool(_gainz_naver_cache.get("published_today", False))
                         or _gainz_naver_direction not in ("BULLISH", "BEARISH", "NEUTRAL")
                     ):
@@ -19319,7 +19330,7 @@ def naver_ai_cross_briefing_thread():
                     _gainz_summary = ""
                     _gainz_briefing_text = str(_gainz_naver_cache.get("briefing") or "")
                     _gainz_summary_match = re.search(
-                        r"• 요약:\\s*(.+)", _gainz_briefing_text
+                        r"• 요약:\s*(.+)", _gainz_briefing_text
                     )
                     if _gainz_summary_match:
                         _gainz_summary = _gainz_summary_match.group(1).strip()[:360]
