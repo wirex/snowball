@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.08
+### Quant Core — Version 10.29.09
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -26,7 +26,7 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.08
+### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.09
 
 - Completed-bar EMA5/EMA20 golden/dead crosses do not call Gemini or Google APIs. The latest public Naver AI briefing is refreshed in a background worker and sent to Telegram on the next cross.
 - A local rule-based classifier reports `BULLISH`, `BEARISH`, `NEUTRAL`, or `UNAVAILABLE`, with keyword-count rationale and Naver publication date. No model API is used for this classification.
@@ -162,10 +162,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.29.08**
+**10.29.09**
 
 ### Recent Version History
 
+- **10.29.09** — Clarify the difference between a raw EMA5/EMA20 mathematical cross and a valid Quant cross after the EMA20 trend filter. Crossover briefings now explicitly label a raw cross blocked by the trend filter instead of presenting it as an accepted Quant crossover.
 - **10.29.08** — Add colored direction circles to EMA5/EMA20 crossover Telegram briefings: 🟢 BULLISH, 🔴 BEARISH, ⚪ NEUTRAL, and ❔ UNAVAILABLE. This is a display-only change; signal logic and order behavior are unchanged.
 - **10.29.07** — Classify the fresh Naver AI briefing locally, show its BULLISH/BEARISH/NEUTRAL result and rationale at EMA5/EMA20 crosses, and use fresh same-day disagreement as a cautious reversal confirmation gate. Automatic Gemini calls remain disabled on crosses; manual `/ai` remains unchanged.
 - **10.29.06** — Disable automatic Gemini/API calls on completed EMA5/EMA20 cross events; send a Naver AI briefing instead. Manual `/ai` remains unchanged.
