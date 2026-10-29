@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Secure, observation-only TradingView GainzAlgo webhook receiver for Snowball.
+"""Authenticated TradingView GainzAlgo webhook receiver and main-signal queue.
 
-Orders are intentionally NOT placed from this receiver. Incoming signals are
-validated, de-duplicated, logged, and forwarded to the existing Telegram
-notification function. This keeps the external indicator separate from the
-Snowball Quant/order state until its live signal semantics have been verified.
+Validated completed-bar signals are queued for Snowball data_thread. This
+module never places orders; Snowball consumes signals through its normal
+order/risk/position-management path.
 """
 from __future__ import annotations
 
@@ -22,11 +21,15 @@ from urllib.parse import urlsplit
 
 MAX_BODY_BYTES = 16 * 1024
 DEFAULT_MAX_AGE_SECONDS = 900
-DEFAULT_ALLOWED_SYMBOLS = {"SOXL", "SOXS"}
+SUPPORTED_SOURCE_SYMBOLS = {"SOXX", "069500"}
+DEFAULT_ALLOWED_SYMBOLS = SUPPORTED_SOURCE_SYMBOLS
 DEFAULT_ALLOWED_INTERVALS = {"1", "3", "5"}
 _STATE_LOCK = threading.Lock()
+_EVENT_LOCK = threading.Lock()
 _STATE_LIMIT = 1000
+_PENDING_LIMIT_PER_MARKET = 50
 _SEEN_KEYS: set[str] = set()
+_PENDING_EVENTS: dict[str, list[dict]] = {"KOR": [], "USA": []}
 
 
 def _enabled() -> bool:
@@ -86,6 +89,51 @@ def _json_response(handler: BaseHTTPRequestHandler, status: int, body: dict) -> 
     handler.wfile.write(encoded)
 
 
+
+def consume_gainzalgo_signal(market: str, max_age_seconds: Optional[int] = None) -> Optional[dict]:
+    """Consume the newest fresh GainzAlgo event for KOR/USA.
+
+    Older queued events are dropped in favour of the newest confirmed signal,
+    preventing delayed reversals from being executed in sequence.
+    """
+    market = str(market or "").upper().strip()
+    if market not in ("KOR", "USA"):
+        return None
+    try:
+        max_age = int(
+            max_age_seconds
+            if max_age_seconds is not None
+            else os.getenv("SNOWBALL_GAINZALGO_MAX_AGE_SECONDS", str(DEFAULT_MAX_AGE_SECONDS))
+        )
+    except (TypeError, ValueError):
+        max_age = DEFAULT_MAX_AGE_SECONDS
+    now = time.time()
+    with _EVENT_LOCK:
+        queue = _PENDING_EVENTS.setdefault(market, [])
+        queue[:] = [
+            item for item in queue
+            if isinstance(item, dict)
+            and 0 <= now - float(item.get("received_ts", 0) or 0) <= max_age
+        ]
+        if not queue:
+            return None
+        newest = queue[-1]
+        dropped = len(queue) - 1
+        queue.clear()
+    if dropped:
+        newest["dropped_older_pending_events"] = dropped
+    return newest
+
+
+def pending_gainzalgo_signal_count(market: Optional[str] = None) -> int:
+    """Return queued event count without consuming."""
+    with _EVENT_LOCK:
+        key = str(market or "").upper().strip()
+        if key in ("KOR", "USA"):
+            return len(_PENDING_EVENTS.get(key, []))
+        return sum(len(items) for items in _PENDING_EVENTS.values())
+
+
 def run_gainzalgo_webhook(
     log_fn: Optional[Callable[[str], object]] = None,
     notify_fn: Optional[Callable[[str], object]] = None,
@@ -131,7 +179,7 @@ def run_gainzalgo_webhook(
     host = str(os.getenv("SNOWBALL_GAINZALGO_WEBHOOK_HOST", "127.0.0.1")).strip() or "127.0.0.1"
     allowed_symbols = {
         x.strip().upper()
-        for x in os.getenv("SNOWBALL_GAINZALGO_ALLOWED_SYMBOLS", "SOXL,SOXS").split(",")
+        for x in os.getenv("SNOWBALL_GAINZALGO_ALLOWED_SYMBOLS", "SOXX,069500").split(",")
         if x.strip()
     } & DEFAULT_ALLOWED_SYMBOLS
     allowed_intervals = {
@@ -158,8 +206,8 @@ def run_gainzalgo_webhook(
                 _json_response(self, 200, {
                     "status": "ok",
                     "service": "snowball-gainzalgo-webhook",
-                    "mode": "observe-only",
-                    "orders_enabled": False,
+                    "mode": "main-signal",
+                    "orders_enabled": "through Snowball risk/order gates only",
                 })
             else:
                 _json_response(self, 404, {"error": "not_found"})
@@ -245,6 +293,24 @@ def run_gainzalgo_webhook(
                     _SEEN_KEYS.difference_update(list(_SEEN_KEYS)[:len(_SEEN_KEYS) - _STATE_LIMIT])
                 _save_seen_state()
 
+            market = "USA" if symbol == "SOXX" else "KOR"
+            event = {
+                "market": market,
+                "symbol": symbol,
+                "signal": signal,
+                "direction": "BULLISH" if signal == "BUY" else "BEARISH",
+                "interval": interval,
+                "price": price,
+                "bar_close_time_ms": bar_close_ms,
+                "event_key": key,
+                "received_ts": time.time(),
+            }
+            with _EVENT_LOCK:
+                queue = _PENDING_EVENTS.setdefault(market, [])
+                queue.append(event)
+                if len(queue) > _PENDING_LIMIT_PER_MARKET:
+                    del queue[:-_PENDING_LIMIT_PER_MARKET]
+
             when = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(bar_close_ms / 1000.0))
             alert_text = (
                 f"🔔 [GAINZALGO 외부신호 · 관찰 전용]\n"
@@ -257,7 +323,7 @@ def run_gainzalgo_webhook(
             log(f"📥 [GAINZALGO WEBHOOK] {symbol} {signal} {interval}m price={price} bar_close={bar_close_ms} age={age_seconds:.1f}s")
             # TradingView cancels webhooks if the receiver takes too long. Respond first;
             # Telegram delivery runs in a daemon thread and cannot block the HTTP ACK.
-            _json_response(self, 200, {"status": "received", "signal_id": key[:16], "mode": "observe-only"})
+            _json_response(self, 200, {"status": "received", "signal_id": key[:16], "mode": "main-signal-queue"})
             if notify_fn:
                 def _notify():
                     try:
@@ -271,7 +337,7 @@ def run_gainzalgo_webhook(
         server.daemon_threads = True
         log(
             f"✅ [GAINZALGO WEBHOOK] listening on {host}:{port} "
-            f"(observe-only; HTTPS reverse proxy required; orders disabled)"
+            f"(main signal source; Snowball order/risk gates retained; HTTPS reverse proxy required)"
         )
         server.serve_forever(poll_interval=0.5)
     except OSError as exc:
