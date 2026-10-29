@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.13
-# 10.29.13: Add optional observation-only GainzAlgo webhook receiver with authenticated, confirmed-bar signal validation and duplicate protection.
+# Version: 10.29.14
+# 10.29.14: Switch main trade-direction source from EMA5/EMA20 Quant to confirmed GainzAlgo webhook events; preserve Snowball order/risk/stop handling.
 # 10.29.12: Add directional colored-circle icons before BULLISH/BEARISH/NEUTRAL tags in Telegram trade-alert titles.
 # 10.29.11: Fix forming-bar removal to compare USA bars with New York time and KOR bars with Seoul time; pass market context to all consumers.
 # 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
@@ -243,9 +243,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.13"
-KOR_ENGINE_VERSION = "10.29.13"
-USA_ENGINE_VERSION = "10.29.13"
+VERSION = "10.29.14"
+KOR_ENGINE_VERSION = "10.29.14"
+USA_ENGINE_VERSION = "10.29.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -270,7 +270,7 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 try:
-    from gainzalgo_webhook import run_gainzalgo_webhook
+    from gainzalgo_webhook import run_gainzalgo_webhook, consume_gainzalgo_signal
 except Exception as _gainzalgo_import_exc:
     _GAINZALGO_IMPORT_ERROR = f"{type(_gainzalgo_import_exc).__name__}: {_gainzalgo_import_exc}"
     def run_gainzalgo_webhook(log_fn=None, notify_fn=None):
@@ -282,6 +282,13 @@ except Exception as _gainzalgo_import_exc:
                 print(msg, flush=True)
         except Exception:
             pass
+    def consume_gainzalgo_signal(market, max_age_seconds=None):
+        return None
+
+# 10.29.14: GainzAlgo는 기본 메인 신호 공급원이다. EMA520은 환경변수로 명시한 경우에만 롤백용으로 사용.
+MAIN_SIGNAL_SOURCE = str(os.getenv("SNOWBALL_MAIN_SIGNAL_SOURCE", "GAINZALGO")).upper().strip()
+if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "EMA520"):
+    MAIN_SIGNAL_SOURCE = "GAINZALGO"
 
 # 10.01.14: keepalive / Google Sheets 보호 상태.
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
@@ -27717,7 +27724,7 @@ def data_thread():
             reason = quant_result.get("REASON", "사유 없음")
             _kor_gap_open_entry_ctx = (
                 _claim_kor_preopen_gap_entry()
-                if mode == "KOR" else None
+                if mode == "KOR" and MAIN_SIGNAL_SOURCE != "GAINZALGO" else None
             )
 
             # 10.27.14: Do not let an unconfirmed/stale internal EMA direction overwrite FINAL KOR direction.
@@ -28703,7 +28710,8 @@ def data_thread():
             _kor_stage1_candidate_key = ""
             _kor_stage1_candidate_source = ""
             if (
-                mode == "KOR"
+                MAIN_SIGNAL_SOURCE != "GAINZALGO"
+                and mode == "KOR"
                 and prev_signal in ("BULLISH", "BEARISH")
                 and new_signal in ("BULLISH", "BEARISH")
                 and new_signal != prev_signal
@@ -29062,7 +29070,7 @@ def data_thread():
             # 10.29.07: Use only a fresh, same-day Naver briefing as an optional MA5/MA20 reversal confirmation.
             # Naver never creates a direction on its own; a conflict delays the reversal until
             # strong EMA20/fast-reversal confirmation or three distinct aligned completed bars.
-            if not kor_gap_open_entry_active:
+            if MAIN_SIGNAL_SOURCE != "GAINZALGO" and not kor_gap_open_entry_active:
                 _naver_gate_signal_before = str(new_signal or "").upper().strip()
                 new_signal, reason = _apply_naver_cross_direction_gate(
                     new_signal,
@@ -29087,18 +29095,110 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 10.03.04: 매 루프의 확정 신호를 JSONL로 보존해 사후 재생/백테스트 가능하게 한다.
-            try:
-                audit_close = float(df_lev["close"].iloc[-2] if len(df_lev) >= 2 else df_lev["close"].iloc[-1])
-                audit_bar_ts = str(df_lev.index[-2] if len(df_lev) >= 2 else df_lev.index[-1])
-            except Exception:
-                audit_close, audit_bar_ts = None, None
-            append_backtest_event(
-                "SIGNAL", market=mode, session=str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()) if mode == "USA" else "REGULAR",
-                prev_signal=str(prev_signal), signal=str(new_signal), price=audit_close, bar_ts=str(audit_bar_ts),
-                auto_trade=bool(LIVE_CONFIG.get("AUTO_TRADE", False)), observation_mode=bool(OBSERVATION_MODE),
-                reason=str(reason),
-            )
+            # 10.29.14: GainzAlgo is the sole direction source by default. Without a fresh
+            # completed-bar webhook event, suppress new direction/order decisions rather than
+            # silently falling back to MA5/MA20. Existing position/stop monitoring remains active.
+            _gainz_event = None
+            _gainz_new_signal_event = False
+            if MAIN_SIGNAL_SOURCE == "GAINZALGO":
+                try:
+                    _gainz_event = consume_gainzalgo_signal(mode=mode)
+                except Exception as _gainz_read_error:
+                    log_to_file(
+                        f"⚠️ [GAINZALGO MAIN] queue read failed: "
+                        f"{type(_gainz_read_error).__name__}: {_gainz_read_error}"
+                    )
+                    _gainz_event = None
+
+                if isinstance(_gainz_event, dict):
+                    _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
+                    if _gainz_direction in ("BULLISH", "BEARISH"):
+                        _gainz_new_signal_event = True
+                        new_signal = _gainz_direction
+                        _gainz_symbol = str(_gainz_event.get("symbol") or "")
+                        _gainz_interval = str(_gainz_event.get("interval") or "")
+                        _gainz_price = float(_gainz_event.get("price") or 0.0)
+                        _gainz_bar_ms = int(_gainz_event.get("bar_close_time_ms") or 0)
+                        _gainz_bar_time = datetime.fromtimestamp(
+                            _gainz_bar_ms / 1000.0, tz=timezone.utc
+                        ).isoformat() if _gainz_bar_ms > 0 else ""
+                        reason = (
+                            f"GAINZALGO confirmed {_gainz_event.get('signal')} "
+                            f"| source={_gainz_symbol} | interval={_gainz_interval}m "
+                            f"| close={_gainz_price:.4f} | bar_close_utc={_gainz_bar_time} "
+                            f"| event={str(_gainz_event.get('event_key') or '')[:16]}"
+                        )
+                        quant_result["TREND_DIRECTION"] = new_signal
+                        quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                        quant_result["SIGNAL"] = new_signal
+                        quant_result["REASON"] = reason
+                        quant_result["SIGNAL_ENGINE"] = "GAINZALGO_WEBHOOK"
+                        quant_result["ENGINE"] = "GAINZALGO_WEBHOOK"
+                        quant_result["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
+                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "GainzAlgo completed-bar signal accepted"
+                        quant_result["EMA520_WARMUP_ACTIVE"] = False
+                        quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
+                        quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
+                        quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
+                        quant_result["GAINZALGO_SOURCE_INTERVAL"] = _gainz_interval
+                        quant_result["GAINZALGO_SOURCE_PRICE"] = _gainz_price
+                        quant_result["GAINZALGO_BAR_CLOSE_TIME_MS"] = _gainz_bar_ms
+                        quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+                        quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED"] = False
+                        quant_result["KOR_VERTEX_VALIDATION_PENDING"] = False
+                        quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
+                        entry_filter_allowed = True
+                        ema520_warmup_active = False
+                        kor_gap_open_entry_active = False
+                        _gainz_dropped = int(_gainz_event.get("dropped_older_pending_events", 0) or 0)
+                        log_to_file(
+                            f"✅ [GAINZALGO MAIN] {mode} {prev_signal}→{new_signal} "
+                            f"| chart={_gainz_symbol} interval={_gainz_interval}m price={_gainz_price:.4f} "
+                            f"| older_pending_dropped={_gainz_dropped} | risk/order gates retained"
+                        )
+                    else:
+                        _gainz_event = None
+
+                if not _gainz_new_signal_event:
+                    new_signal = "NEUTRAL"
+                    reason = "GAINZALGO_MAIN_WAITING_FOR_FRESH_CONFIRMED_WEBHOOK"
+                    quant_result["TREND_DIRECTION"] = "NEUTRAL"
+                    quant_result["SIGNAL"] = "NEUTRAL"
+                    quant_result["REASON"] = reason
+                    quant_result["SIGNAL_ENGINE"] = "GAINZALGO_WEBHOOK"
+                    quant_result["ENGINE"] = "GAINZALGO_WEBHOOK"
+                    quant_result["RESOLVED_ENGINE"] = "GAINZALGO_WEBHOOK"
+                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_WEBHOOK"
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh confirmed GainzAlgo webhook"
+                    quant_result["EMA520_WARMUP_ACTIVE"] = False
+                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+                    entry_filter_allowed = False
+                    ema520_warmup_active = False
+                    kor_gap_open_entry_active = False
+
+            # 10.29.14: Persist actual external signal events only; don't flood the JSONL
+            # backtest file with repeated neutral polls while awaiting the next webhook.
+            if MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event:
+                try:
+                    if _gainz_new_signal_event and isinstance(_gainz_event, dict):
+                        audit_close = float(_gainz_event.get("price") or 0.0)
+                        audit_bar_ts = str(_gainz_event.get("bar_close_time_ms") or "")
+                    else:
+                        audit_close = float(df_lev["close"].iloc[-2] if len(df_lev) >= 2 else df_lev["close"].iloc[-1])
+                        audit_bar_ts = str(df_lev.index[-2] if len(df_lev) >= 2 else df_lev.index[-1])
+                except Exception:
+                    audit_close, audit_bar_ts = None, None
+                append_backtest_event(
+                    "SIGNAL", market=mode, session=str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()) if mode == "USA" else "REGULAR",
+                    prev_signal=str(prev_signal), signal=str(new_signal), price=audit_close, bar_ts=str(audit_bar_ts),
+                    auto_trade=bool(LIVE_CONFIG.get("AUTO_TRADE", False)), observation_mode=bool(OBSERVATION_MODE),
+                    reason=str(reason),
+                )
 
             # 10.08.08: 일시적인 NEUTRAL(구조 데이터 부족)은 마지막 확정 방향을 덮어쓰지 않는다.
             # 실제 방향 비교는 마지막 BULLISH/BEARISH를 유지해
@@ -29142,11 +29242,19 @@ def data_thread():
                     f"{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                     f"{'ALLOW' if entry_filter_allowed else 'WAIT'}"
                 )
-            log_to_file(
-                f"🔍 [QUANT] {prev_signal} → {new_signal} | "
-                f"bars={len(df_lev)} | mode={mode} | "
-                f"{_quant_entry_filter_text}\n{reason}"
-            )
+            if MAIN_SIGNAL_SOURCE == "GAINZALGO" and not _gainz_new_signal_event:
+                log_event_keepalive(
+                    "GAINZALGO_WAITING_FOR_SIGNAL",
+                    f"⏳ [GAINZALGO MAIN] {mode} 새 완료봉 BUY/SELL Webhook 대기 중 "
+                    f"| 기존 포지션/손절 감시는 유지 | 엔진={VERSION}",
+                    interval_sec=300,
+                )
+            else:
+                log_to_file(
+                    f"🔍 [{'GAINZALGO' if _gainz_new_signal_event else 'QUANT'}] "
+                    f"{prev_signal} → {new_signal} | bars={len(df_lev)} | mode={mode} | "
+                    f"{_quant_entry_filter_text}\n{reason}"
+                )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
             open_quiet = is_session_open_quiet(mode)
@@ -29455,6 +29563,7 @@ def data_thread():
             )
             usa_actionable_flip = bool(
                 usa_day_flip or usa_premarket_flip or usa_regular_flip or usa_after_flip
+                or (mode == "USA" and _gainz_new_signal_event)
             )
 
             # 10.14.05: 마지막 알림 방향은 시장별로 보관하며 날짜/세션이 바뀌어도 유지한다.
@@ -29586,6 +29695,7 @@ def data_thread():
                 and new_signal in ("BULLISH", "BEARISH")
                 and not _market_open_warmup_quiet
                 and startup_signal_sent_sessions.get(mode) != _startup_session_key
+                and not _gainz_new_signal_event
             )
             if _startup_restore_first_signal:
                 # 실제 새로운 전환/개장 유예 해제 알림은 기존 경로가 담당하므로 재생하지 않는다.
@@ -29641,6 +29751,7 @@ def data_thread():
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
+                    or _gainz_new_signal_event
                 )
             )
 
@@ -30283,11 +30394,12 @@ def data_thread():
 
             # 10.28.10: The Google AI observer is queued only from a completed EMA5/EMA20 cross.
             # Its result remains Telegram-only and never feeds back into Quant or orders.
-            _queue_naver_ai_cross_briefing(
-                quant_result,
-                mode=mode,
-                quant_direction=LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or new_signal,
-            )
+            if MAIN_SIGNAL_SOURCE != "GAINZALGO":
+                _queue_naver_ai_cross_briefing(
+                    quant_result,
+                    mode=mode,
+                    quant_direction=LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or new_signal,
+                )
 
             # 10.23.03: Opening-order time override must not leak into the following loop.
             if kor_gap_open_entry_active:
@@ -30328,9 +30440,13 @@ if __name__ == "__main__":
         f"🧠 [GEMINI MODEL] STARTUP | model={GEMINI_MODEL} "
         f"| source={_gemini_model_config_source()} | model_version_fallback=OFF"
     )
+    log_to_file(
+        f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
+        "GainzAlgo is authoritative by default; no fallback to EMA5/EMA20 when webhook is absent."
+    )
     t_gainzalgo_webhook = threading.Thread(
         target=run_gainzalgo_webhook,
-        kwargs={"log_fn": log_to_file, "notify_fn": send_telegram_message},
+        kwargs={"log_fn": log_to_file, "notify_fn": None},
         name="GainzAlgoWebhook",
         daemon=True,
     )
