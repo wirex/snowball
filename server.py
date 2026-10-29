@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.19
+# Version: 10.29.20
+# 10.29.20: Append the running Snowball VERSION to USA PREMARKET session-entry Telegram/summary alerts.
 # 10.29.19: Require a successful fresh Naver fetch for confirmation; fix summary extraction and clarify startup observer log.
 # 10.29.18: Re-fetch Naver AI market briefing on each fresh GainzAlgo BUY/SELL signal and report directional agreement without changing orders.
 # 10.29.17: Keep TRADING sheet MARKET_TYPE as signal-engine identifier; show GAINZALGO_PYTHON for the active default engine.
@@ -246,9 +247,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.19"
-KOR_ENGINE_VERSION = "10.29.19"
-USA_ENGINE_VERSION = "10.29.19"
+VERSION = "10.29.20"
+KOR_ENGINE_VERSION = "10.29.20"
+USA_ENGINE_VERSION = "10.29.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -20074,6 +20075,10 @@ def update_hybrid_market_mode():
                             f"{f' ({session_time_label})' if session_time_label else ''}"
                         )
 
+                    # 10.29.20: Include the source-code version on USA premarket entry alerts.
+                    if usa_session == "PREMARKET":
+                        msg += f"\n📌 Snowball 버전: {VERSION}"
+
                     log_to_all(COL_SUMM, msg)
                     send_telegram_message(msg)
 
@@ -20134,6 +20139,9 @@ def update_hybrid_market_mode():
                         )
                         if _session_range:
                             msg += f" ({_session_range})"
+                        # 10.29.20: Include the source-code version on USA premarket entry alerts.
+                        if usa_session == "PREMARKET":
+                            msg += f"\n📌 Snowball 버전: {VERSION}"
                         log_to_all(COL_SUMM, msg)
                         send_telegram_message(msg)
                     LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
