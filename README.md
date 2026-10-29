@@ -15,25 +15,19 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.12
+### GainzAlgo Local Python — Version 10.29.15
 
-The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
+The default main BUY/SELL signal source is the GainzAlgo entry logic implemented directly in server.py. It does **not** read TradingView alerts and does not require a webhook, public URL, tunnel, or separate Python service.
 
-- **EMA5/EMA10 cross:** records an early BULLISH/BEARISH candidate for up to 10 completed bars. This candidate alone never creates a trading event.
-- **EMA5/EMA20 cross:** remains the primary direction trigger; the close relative to EMA20 and EMA20 slope must also agree.
-- **USA neutral-start recovery:** after a session data reset, if a completed-bar EMA5/EMA20 crossover cannot be recovered, the engine can establish the first direction from the existing strong 3-bar bearish confirmation or 3 consecutive completed bars aligned with EMA5, close, EMA20 slope, and medium-term trend. The existing downtrend structure lock still blocks premature BULLISH starts.
-- **Confirmation:** normally 2 completed bars. If the EMA5/EMA10 candidate is missing or mismatched, 1 extra completed bar is required. The existing recent-reversal guard remains in place.
-- **Completed bars only:** forming bars are excluded from direction confirmation.
-- **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
-
-### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.12
-
-- Completed-bar EMA5/EMA20 golden/dead crosses do not call Gemini or Google APIs. The latest public Naver AI briefing is refreshed in a background worker and sent to Telegram on the next cross.
-- A local rule-based classifier reports `BULLISH`, `BEARISH`, `NEUTRAL`, or `UNAVAILABLE`, with keyword-count rationale and Naver publication date. No model API is used for this classification.
-- When a fresh, same-KST-day Naver briefing conflicts with a confirmed EMA5/EMA20 reversal, the reversal is held at the prior direction until EMA20 trend/fast-reversal confirmation or three distinct completed bars support the new direction. If the briefing is stale, undated, neutral, or unavailable, it does not gate the reversal.
-- Naver direction never independently creates the opposite direction and does not change the manual `/ai` paid API route. It is a secondary confirmation only.
-- Manual `/ai` remains unchanged and continues through the existing manual AI/API routing, including the configured paid API path.
-- The obsolete `GOOGLE_AI_OBSERVER_ENABLED` setting is no longer read by the application.
+- **USA source data:** Snowball's existing SOXL 1-minute KIS buffer.
+- **KOR source data:** KODEX 200 (069500) 1-minute KIS data.
+- **Direction filters:** completed 1-minute bar; ATR(14)-adjusted momentum threshold with a 0.01% base; previous completed 5-minute EMA20 and session VWAP; volume above SMA(50); rising SMA(5) volume; breakout above/below the previous five bars.
+- **Signal control:** at least five completed 1-minute bars between signals, plus the provided GainzAlgo repeated-direction restriction.
+- **No MA5/MA20 crossover is used as the main order-direction decision.** The legacy Quant calculation remains for compatibility/diagnostic fields, but the default final direction is replaced by the local GainzAlgo result.
+- **Data parity note:** local computation uses KIS/Snowball candles, including locally accumulated U.S. minute bars and reconstructed minute volume. TradingView's market-data feed can differ, so local BUY/SELL timestamps are not guaranteed to exactly match the indicator running on TradingView.
+- **Initial warm-up:** if the existing U.S. buffer has no retained SOXL history, the default volume SMA(50) and 5-minute EMA20 filters need roughly 100 minutes of completed 1-minute data before signals can be produced. Stored local bars can reduce this time.
+- **Risk/order handling:** once a signal is accepted, the existing Snowball order, /auto, market-session, preflight, risk, position, re-entry, stop-loss, and fill-verification paths remain responsible for execution.
+- **Rollback only:** setting SNOWBALL_MAIN_SIGNAL_SOURCE=EMA520 explicitly selects the old EMA/Quant path. The default is GAINZALGO.
 
 #### KIS Balance / Equity Baseline — Version 10.29.02
 
@@ -44,34 +38,10 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 
 ## Entry Filters
 
-**KOR**
-- New entries use **2 of 3** confirmation checks:
-  - Close versus EMA20 (BOS-style price check)
-  - EMA20 / EMA50 alignment
-  - RSI2 direction
-
-**USA**
-- The EMA510/EMA520 direction engine currently reports the USA Quant entry filter as disabled (0/0 ALLOW); that label does not determine the market direction.
-- The EMA5/EMA10 candidate is only an early warning. Final direction still comes from EMA5/EMA20 confirmation.
-- The separate USA regular-session Vertex entry gate may still apply when its configured time/session conditions are met.
-- Quant direction changes and final order authorization remain separate; order/session/risk gates still apply.
-
-### Entry Filters
-
-**KOR**
-- New entries use **2 of 3** confirmation checks:
-  - BOS
-  - EMA20 / EMA50
-  - RSI2
-
-**USA**
-- Uses a separate USA-specific entry strategy.
-- New entries require all of:
-  - EMA20 / EMA50 directional alignment
-  - EMA20 slope
-  - RSI2 direction / 50-line confirmation
-- The Major Swing direction determines the market direction; the USA Entry Filter only controls new entry.
-- An opposite confirmed direction can still trigger position exit even when the new-entry filter is not satisfied.
+- GainzAlgo's momentum, trend, volume, and breakout conditions define the main signal entry candidate.
+- Snowball's independent execution and risk gates still apply, including allowed market sessions, /auto status, preflight checks, portfolio/position validation, U.S. NQ and macro risk guards, stop-loss cooldown, re-entry protection, and order-fill verification.
+- The previous KOR EMA20/EMA50/RSI2 and USA EMA direction checks no longer supply the primary BULLISH/BEARISH direction in the default GainzAlgo mode.
+- A missing or invalid local signal does not fall back to MA5/MA20; new signal-driven entries wait for the next valid GainzAlgo condition.
 
 ### Position / Re-entry Behavior
 
