@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.01
+### Quant Core — Version 10.29.02
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -25,7 +25,7 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-### Google AI Crossover Observer — Version 10.29.01
+### Google AI Crossover Observer — Version 10.29.02
 
 - Automatic Google Gemini analysis runs only when a completed-bar **EMA5/EMA20 golden cross or dead cross** is detected.
 - A pending cross is handled with a persistent **300-second cooldown** between automatic calls. A new cross during the cooldown waits in the pending queue; the latest queued cross is analyzed after the cooldown.
@@ -34,7 +34,14 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - The report includes the actual cross direction, completed bar/session, EMA5 and EMA20 values, close, EMA gap, and EMA20 slope when those values are available. Manual `/ai` reports use the latest Quant snapshot and indicate when that snapshot is stale.
 - USA rationale preserves the original Gemini reason and adds plain-language explanations for VWAP, SOXX, and semiconductor breadth when mentioned by the model.
 
-### Entry Filters
+#### KIS Balance / Equity Baseline — Version 10.29.02
+
+- Forced balance refreshes are still subject to the account-ledger backoff and per-market minimum request interval. An EGW00215 rate-limit response blocks further balance requests for 60 seconds, even when called with force=True.
+- Empty all-zero balance replies are negatively cached for 30 seconds and do not create a zero-valued daily-equity baseline. Baseline retries are rate-limited to avoid repeated per-loop warnings.
+- If KIS omits the domestic balance total while cash or holdings are available, KOR total equity is reconstructed from cash and holding market value when possible.
+- The Samsung pre-open gap observer falls back to KIS daily-price history (FHKST01010400) to get the most recent prior trading day's close if the quote endpoint omits stck_prdy_clpr.
+
+## Entry Filters
 
 **KOR**
 - New entries use **2 of 3** confirmation checks:
