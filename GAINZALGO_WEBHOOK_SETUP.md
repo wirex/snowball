@@ -1,62 +1,67 @@
-# GainzAlgo → Snowball Webhook (10.29.13)
+# GainzAlgo → Snowball Main Signal Integration (10.29.14)
 
-## What this integration does
+## Main behavior
 
-- Receives GainzAlgo BUY/SELL alerts sent by TradingView.
-- Accepts only GAINZALGO, confirmed-bar signals for the configured SOXL / SOXS symbols and 1 / 3 / 5 minute intervals by default.
-- Checks a shared secret, signal timestamp, price, allowlist, and duplicate key.
-- Logs each accepted signal and sends a Telegram notification.
-- **Does not submit broker orders or change Snowball Quant direction.** Keep this observation-only until real signals have been reviewed.
+- Default signal source is **GAINZALGO** (environment setting SNOWBALL_MAIN_SIGNAL_SOURCE=GAINZALGO).
+- Snowball does not fall back to MA5/MA20 when a fresh GainzAlgo webhook signal is missing. New entries wait for a fresh, confirmed webhook.
+- BUY maps to BULLISH; SELL maps to BEARISH.
+- USA signal source chart: **SOXX**. Snowball chooses SOXL/SOXS.
+- KOR signal source chart: **KRX:069500 (KODEX 200)**. Snowball chooses KODEX 200 / KODEX Inverse.
+- The signal receiver does not place trades. The existing Snowball order flow handles signals, retaining /auto, session/time guards, risk/preflight checks, position confirmation, anti-duplicate behavior, stop-loss/exit monitoring, and order verification.
+- **SNOWBALL_MAIN_SIGNAL_SOURCE=EMA520** is an explicit emergency rollback option; it is not the default.
 
 ## 1. Configure the Snowball process
 
-Set these environment variables in the same environment/service that starts `server.py`:
+Set these in the same service/shell environment that starts server.py:
 
-```bash
+~~~bash
+SNOWBALL_MAIN_SIGNAL_SOURCE=GAINZALGO
 SNOWBALL_GAINZALGO_WEBHOOK_ENABLED=1
 SNOWBALL_GAINZALGO_WEBHOOK_SECRET=<same-random-secret-as-the-Pine-input>
 SNOWBALL_GAINZALGO_WEBHOOK_HOST=127.0.0.1
 SNOWBALL_GAINZALGO_WEBHOOK_PORT=8765
 SNOWBALL_GAINZALGO_MAX_AGE_SECONDS=900
-SNOWBALL_GAINZALGO_ALLOWED_SYMBOLS=SOXL,SOXS
+SNOWBALL_GAINZALGO_ALLOWED_SYMBOLS=SOXX,069500
 SNOWBALL_GAINZALGO_ALLOWED_INTERVALS=1,3,5
-```
+~~~
 
-Generate a random secret locally (example command; copy its output into both the environment and the Pine input):
+Generate a long random secret locally:
 
-```bash
+~~~bash
 python3 -c 'import secrets; print(secrets.token_hex(32))'
-```
+~~~
 
-The secret must be at least 24 characters. Do not commit it to GitHub or put it in a public script.
+Enter the same value into the environment and the Pine indicator's **Snowball Webhook Secret** setting. Do not put the secret in GitHub, a public code paste, or a public URL.
 
-The receiver is disabled by default. Restart Snowball after setting the environment variables. Its startup log should show `[GAINZALGO WEBHOOK] listening`.
+Restart Snowball and verify the log shows [MAIN SIGNAL SOURCE] GAINZALGO and [GAINZALGO WEBHOOK] listening. The listener is disabled unless SNOWBALL_GAINZALGO_WEBHOOK_ENABLED=1 is explicitly set. When GainzAlgo is the main source and no fresh webhook arrives, Snowball intentionally blocks new signal-driven trades instead of reverting to EMA5/EMA20; existing positions and stop/exit monitoring remain active.
 
-## 2. Expose the receiver over HTTPS
+## 2. Public HTTPS is required
 
-The Python receiver listens on localhost at port 8765 by default. **Do not expose this plain-HTTP listener directly to the public internet.** Configure an existing HTTPS reverse proxy on port 443 to forward the path `/webhook/gainzalgo` to `http://127.0.0.1:8765/webhook/gainzalgo`.
+The listener binds to 127.0.0.1:8765. TradingView cannot reach a local-only address on your computer. Configure an HTTPS reverse proxy/tunnel with a valid public domain on port 443, forwarding:
 
-TradingView accepts webhook URLs on ports 80 and 443, requires two-factor authentication, and can cancel a request if the receiver takes more than three seconds to respond. The endpoint acknowledges a valid signal before sending Telegram asynchronously. See TradingView's official [webhook setup requirements](https://www.tradingview.com/support/solutions/43000529348-how-to-configure-webhook-alerts/).
+- /webhook/gainzalgo → http://127.0.0.1:8765/webhook/gainzalgo
+- /health → http://127.0.0.1:8765/health
 
-After the proxy is configured, check `https://<your-domain>/health`. It should return JSON containing `"status":"ok"`. Do not use an unencrypted public HTTP URL.
+Do not expose this plain-HTTP listener directly to the public internet. TradingView requires webhook alerts to use port 80 or 443 and the account must have two-factor authentication enabled. See [TradingView webhook requirements](https://www.tradingview.com/support/solutions/43000529348-how-to-configure-webhook-alerts/).
 
-## 3. Install the Pine Script and create one alert
+## 3. TradingView setup
 
-1. Open the supplied `GainzAlgo_Snowball_Webhook.pine` in TradingView's Pine Editor, or copy its webhook additions into the exact GainzAlgo source you use.
-2. Save and add the indicator to the chart. In its settings, set **Snowball Webhook Secret** to the same secret configured above.
-3. Use a chart for `SOXL` or `SOXS` and a 1-, 3-, or 5-minute timeframe.
-4. Create an alert. In **Condition**, select this indicator and **Any alert() function call**.
-5. Enable **Webhook URL** and enter `https://<your-domain>/webhook/gainzalgo`.
-6. The Pine code sends JSON only when the signal bar is confirmed and includes the ticker, signal, price, interval, bar time and shared secret.
+1. Open GainzAlgo_Snowball_Webhook.pine in TradingView's Pine Editor and save/add the indicator.
+2. For USA, use the **SOXX** chart. For KOR, use **KRX:069500 (KODEX 200)**. Do not use SOXL/SOXS as the direction chart; they are execution targets.
+3. Use a 1-, 3-, or 5-minute chart. Only confirmed chart-bar BUY/SELL conditions are sent.
+4. Set the indicator's **Snowball Webhook Secret** to the same random secret.
+5. Create an alert with **Condition → this indicator → Any alert() function call**.
+6. Enable **Webhook URL** and enter https://<your-public-domain>/webhook/gainzalgo.
 
-You do not need to type a second message into TradingView's alert message box when using **Any alert() function call**; the Pine script generates it.
+The Pine script sends the JSON message itself. The webhook module accepts only SOXX/069500 sources, 1/3/5-minute intervals, confirmed bars, valid prices, fresh timestamps and an authenticated token. Duplicate events are ignored. The queue keeps the newest pending event per market to avoid executing delayed reversals in sequence.
 
-## 4. Validate before connecting orders
+## 4. First test and go-live checklist
 
-- Confirm the TradingView alert log shows a successful webhook delivery.
-- Confirm the Snowball log records `[GAINZALGO WEBHOOK]`.
-- Confirm Telegram labels it `GAINZALGO 외부신호 · 관찰 전용`.
-- Send the same payload twice in a test to confirm the second event is reported as a duplicate.
-- Leave `/auto` and the existing broker-order logic unchanged during this signal-validation phase.
+- Ensure the TradingView alert log shows successful webhook delivery.
+- Ensure Snowball logs [GAINZALGO WEBHOOK] and then [GAINZALGO MAIN].
+- Confirm the normal Snowball [매매] alert shows the signal direction and selected target ETF.
+- Confirm repeated delivery of the same bar event is ignored.
+- First run with /auto off to confirm the signal and logging path. Then enable /auto only after checking order/position behavior.
+- TradingView alerts and internet connectivity are external dependencies. If they stop, there is deliberately no MA5/MA20 fallback; monitor the webhook health/logs.
 
-A GainzAlgo SELL on the SOXS chart is not automatically equivalent to a BUY on SOXL: SELL can also mean closing the current chart instrument. This integration therefore preserves the literal signal and deliberately does not convert it into a reverse-ETF order. Automatic order mapping must be designed and tested separately against the strategy's position/exit rules.
+The receiver's BUY/SELL are interpreted as direction of the **source chart** (SOXX or KODEX 200), not as instructions to buy/sell that chart instrument. A SELL from SOXX means BEARISH and becomes a candidate to buy SOXS only through Snowball's existing guards; it does not immediately submit a broker order from the webhook thread.
