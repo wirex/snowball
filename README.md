@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.04
+### Quant Core — Version 10.29.05
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -162,9 +162,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.29.04**
+**10.29.05**
 
 ### Recent Version History
+
+- **10.29.05** — After a USA resistance breakout fails, release only the bullish hold override; block stale BEARISH direction until a confirmed bearish EMA reversal, sustained bearish trend, or three distinct completed bearish-aligned bars. Log the original active resistance and invalidation price.
 
 - **10.29.04** — Use fresh KIS session-correct quotes for every USA stop evaluation and immediately revalidate before a stop order; prefer actual-fill journal basis only when journal quantity matches KIS holdings; route USA DAY entries/exits and passive-order cancellations through the dedicated KIS daytime endpoints.
 
