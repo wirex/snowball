@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.09
+# Version: 10.29.10
+# 10.29.10: Show the actual indicator ticker and completed-close basis in EMA5/EMA20 crossover briefings.
 # 10.29.09: Distinguish raw EMA5/EMA20 crosses blocked by the EMA20 trend filter from valid Quant cross signals in Naver alerts.
 # 10.29.08: Add colored circle indicators to MA5/MA20 crossover direction labels; display-only change.
 # 10.29.07: Classify fresh Naver briefing without Google APIs and use it as a cautious confirmation gate on MA5/MA20 reversals; preserve manual /ai API routing.
@@ -239,9 +240,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.09"
-KOR_ENGINE_VERSION = "10.29.09"
-USA_ENGINE_VERSION = "10.29.09"
+VERSION = "10.29.10"
+KOR_ENGINE_VERSION = "10.29.10"
+USA_ENGINE_VERSION = "10.29.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19014,6 +19015,7 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     _restore_naver_cross_briefing_state()
     cross_direction = "BULLISH" if golden else "BEARISH"
     cross_type = "GOLDEN_CROSS" if golden else "DEAD_CROSS"
+    signal_ticker = str(USA_LEV if market == "USA" else KOR_LEV)
     # EMA520_GOLDEN_CROSS/DEAD_CROSS preserve the raw mathematical cross.
     # EMA520_CROSS_DIRECTION is post-filter and becomes NONE when the long EMA20 trend filter blocks it.
     raw_cross_direction = str(
@@ -19096,6 +19098,7 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
         "session_date": session_date,
         "bar_key": bar_key,
         "cross_direction": cross_direction,
+        "signal_ticker": signal_ticker,
         "trigger": trigger,
         "cross_snapshot": cross_snapshot,
         "quant_direction": reference_direction,
@@ -19240,6 +19243,7 @@ def naver_ai_cross_briefing_thread():
                 "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
                 f"• 시장: {market} / {session or '세션 미확인'}\n"
                 f"• 교차: {trigger}\n"
+                f"• EMA 계산 기준 종목: {pending.get('signal_ticker') or ('SOXL' if market == 'USA' else KOR_LEV)} (완료봉 종가 기준)\n"
                 f"• Quant 방향(참고): {_quant_direction_label}\n"
                 f"• 네이버 브리핑 판단: {_naver_direction_label}\n"
                 f"• 판단 근거: {details.get('reason') or cache.get('reason') or '분류 근거 없음'}\n"
