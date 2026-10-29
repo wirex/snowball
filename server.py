@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.05
-# 10.29.05: Prevent stale BEARISH state from firing when a USA resistance-breakout hold fails; require completed-bar bearish confirmation and log the exact failed resistance.
+# Version: 10.29.06
+# 10.29.06: Disable automatic Gemini calls on EMA5/EMA20 crosses; send Naver AI briefing on the cross instead while leaving manual /ai unchanged.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
@@ -237,9 +237,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.05"
-KOR_ENGINE_VERSION = "10.29.05"
-USA_ENGINE_VERSION = "10.29.05"
+VERSION = "10.29.06"
+KOR_ENGINE_VERSION = "10.29.06"
+USA_ENGINE_VERSION = "10.29.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18935,8 +18935,8 @@ def _schedule_kor_vertex_neutral_retry(kor_trade_day, now_kst=None):
 
 
 
-def _restore_google_ai_observer_state():
-    """Restore cooldown/event data persisted with the trading state."""
+def _restore_naver_cross_briefing_state():
+    """Restore cross-event deduplication data persisted with the trading state."""
     if bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_STATE_RESTORED", False)):
         return
     try:
@@ -18990,13 +18990,13 @@ def _restore_google_ai_observer_state():
                 LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = pending
     except Exception as exc:
         log_to_file(
-            f"⚠️ [GOOGLE AI OBSERVER] state restore failed: {type(exc).__name__}: {exc}"
+            f"⚠️ [NAVER CROSS BRIEFING] state restore failed: {type(exc).__name__}: {exc}"
         )
     finally:
         LIVE_CONFIG["_GOOGLE_AI_OBSERVER_STATE_RESTORED"] = True
 
 
-def _queue_google_ai_observer_cross(quant_result, mode, quant_direction=None):
+def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     """Queue only a new completed-bar EMA5/EMA20 golden/dead cross; never alters Quant."""
     if not isinstance(quant_result, dict):
         return False
@@ -19009,7 +19009,7 @@ def _queue_google_ai_observer_cross(quant_result, mode, quant_direction=None):
     if golden == dead:
         return False
 
-    _restore_google_ai_observer_state()
+    _restore_naver_cross_briefing_state()
     cross_direction = "BULLISH" if golden else "BEARISH"
     cross_type = "GOLDEN_CROSS" if golden else "DEAD_CROSS"
     session_date = str(quant_result.get("EMA520_SESSION_DATE") or "").strip()
@@ -19068,20 +19068,20 @@ def _queue_google_ai_observer_cross(quant_result, mode, quant_direction=None):
         "created_ts": time.time(),
     }
     log_to_file(
-        f"🔔 [GOOGLE AI OBSERVER] EMA5/EMA20 cross queued | {event_key} "
+        f"🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | {event_key} "
         f"| Quant(reference)={reference_direction} | cooldown=300s"
     )
     try:
         save_engine_state()
     except Exception as exc:
         log_to_file(
-            f"⚠️ [GOOGLE AI OBSERVER] cross queue persist failed: {type(exc).__name__}: {exc}"
+            f"⚠️ [NAVER CROSS BRIEFING] cross queue persist failed: {type(exc).__name__}: {exc}"
         )
     return True
 
 
 def _google_ai_observer_active_session():
-    """Return the current market/session eligible for observation-only Google Gemini reports."""
+    """Return the current market/session eligible for Naver AI crossover briefings."""
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
     try:
         kor_trade_day, _kor_reason = is_trading_day(mode="KOR")
@@ -19100,7 +19100,7 @@ def _google_ai_observer_active_session():
         usa_trade_day = bool(usa_trade_day)
         usa_session = str(get_usa_session(now_ny) or "CLOSED").upper().strip()
     except Exception as exc:
-        log_to_file(f"⚠️ [GOOGLE AI OBSERVER] USA session lookup failed: {type(exc).__name__}: {exc}")
+        log_to_file(f"⚠️ [NAVER CROSS BRIEFING] USA session lookup failed: {type(exc).__name__}: {exc}")
         return "", "CLOSED"
 
     if usa_trade_day and usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
@@ -19108,120 +19108,94 @@ def _google_ai_observer_active_session():
     return "", "CLOSED"
 
 
-def google_ai_observation_thread():
-    """Google Gemini observer: cross-triggered only, 5-minute minimum gap, Telegram-only."""
+def naver_ai_cross_briefing_thread():
+    """On each completed EMA5/EMA20 cross, send the Naver AI briefing without calling Gemini."""
     log_to_file(
-        "🔎 [GOOGLE AI OBSERVER] started | trigger=completed EMA5/EMA20 golden/dead cross only "
-        "| global automatic-call cooldown=300s | Quant/orders unchanged"
+        "📰 [NAVER CROSS BRIEFING] started | trigger=completed EMA5/EMA20 golden/dead cross "
+        "| Gemini auto-call=OFF | manual /ai unchanged"
     )
     while True:
         try:
-            enabled_value = CONFIG.get("GOOGLE_AI_OBSERVER_ENABLED", True)
-            if isinstance(enabled_value, str):
-                observer_enabled = enabled_value.strip().lower() not in ("0", "false", "off", "no", "disabled")
-            else:
-                observer_enabled = bool(enabled_value)
-            if not observer_enabled or not GEMINI_ENABLED:
-                time.sleep(5)
-                continue
-
-            _restore_google_ai_observer_state()
+            _restore_naver_cross_briefing_state()
             pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
             if not isinstance(pending, dict) or not pending:
-                time.sleep(3)
-                continue
-
-            now_ts = time.time()
-            try:
-                last_ts = float(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0.0) or 0.0)
-            except (TypeError, ValueError):
-                last_ts = 0.0
-            elapsed = max(0.0, now_ts - last_ts) if last_ts > 0 else float("inf")
-            if last_ts > 0 and elapsed < 300.0:
-                time.sleep(min(5.0, max(1.0, 300.0 - elapsed)))
-                continue
-
-            if bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_IN_FLIGHT", False)):
                 time.sleep(2)
                 continue
 
-            # Read latest pending event again in case a newer cross arrived while waiting.
-            pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
-            if not isinstance(pending, dict) or not pending:
-                continue
             market = str(pending.get("market") or "").upper().strip()
             if market not in ("KOR", "USA"):
                 LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
-                log_to_file("⏭️ [GOOGLE AI OBSERVER] invalid pending market; dropped")
+                log_to_file("⏭️ [NAVER CROSS BRIEFING] invalid pending market; dropped")
                 continue
+
             event_key = str(pending.get("event_key") or "")
+            current_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
+            if not isinstance(current_pending, dict) or not current_pending:
+                continue
+            if str(current_pending.get("event_key") or "") != event_key:
+                # A newer cross arrived while this item was being read; process the latest one.
+                pending = dict(current_pending)
+                event_key = str(pending.get("event_key") or "")
+                market = str(pending.get("market") or "").upper().strip()
+                if market not in ("KOR", "USA"):
+                    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
+                    continue
+
             trigger = str(pending.get("trigger") or "EMA5/EMA20 CROSS")
+            cross_direction = str(pending.get("cross_direction") or "NEUTRAL").upper().strip()
             quant_direction = str(
                 pending.get("quant_direction")
                 or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
                 or "NEUTRAL"
             ).upper().strip()
-            if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-                quant_direction = "NEUTRAL"
             session = str(pending.get("session") or "")
-            cross_snapshot = pending.get("cross_snapshot")
-            if not isinstance(cross_snapshot, dict):
-                cross_snapshot = {}
+            session_date = str(pending.get("session_date") or "")
+            bar_key = str(pending.get("bar_key") or "")
 
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = True
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = now_ts
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_MARKET"] = market
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_SESSION"] = session
             current_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
             if isinstance(current_pending, dict) and str(current_pending.get("event_key") or "") == event_key:
                 LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_MARKET"] = market
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_SESSION"] = session
+            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = time.time()
             try:
                 save_engine_state()
             except Exception as state_error:
                 log_to_file(
-                    f"⚠️ [GOOGLE AI OBSERVER] cooldown persist failed: "
+                    f"⚠️ [NAVER CROSS BRIEFING] state persist failed: "
                     f"{type(state_error).__name__}: {state_error}"
                 )
 
             log_to_file(
-                f"🔎 [GOOGLE AI OBSERVER] request | market={market} session={session} "
-                f"trigger={trigger} cooldown=300s model={GEMINI_MODEL} | event={event_key}"
+                f"📰 [NAVER CROSS BRIEFING] fetch | market={market} session={session} "
+                f"cross={cross_direction} bar={bar_key} | Gemini not called | event={event_key}"
             )
             try:
-                if market == "USA":
-                    ok = run_vertex_ai_brain(
-                        market="USA",
-                        ticker="SOXL",
-                        chat_id=None,
-                        manual_request=True,
-                        observation_only=True,
-                        observation_trigger=trigger,
-                        observation_quant_direction=quant_direction,
-                        observation_cross_snapshot=cross_snapshot,
-                    )
-                else:
-                    ok = run_vertex_kor_ai_brain(
-                        chat_id=None,
-                        observation_only=True,
-                        observation_quant_direction=quant_direction,
-                        observation_trigger=trigger,
-                        manual_request=True,
-                        observation_cross_snapshot=cross_snapshot,
-                    )
+                briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
+                message = (
+                    "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
+                    f"• 시장: {market} / {session or '세션 미확인'}\n"
+                    f"• 교차: {trigger}\n"
+                    f"• Quant 방향(참고): {quant_direction}\n"
+                    f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
+                    f"{briefing}\n\n"
+                    "ℹ️ 자동 Gemini/유료 API는 호출하지 않았습니다. "
+                    "이 브리핑은 참고용이며 Quant 방향과 주문을 변경하지 않습니다."
+                )
+                send_telegram_message(message)
                 log_to_file(
-                    f"{'✅' if ok else '⚠️'} [GOOGLE AI OBSERVER] market={market} "
-                    f"trigger={trigger} success={bool(ok)} | Quant/orders unchanged"
+                    f"✅ [NAVER CROSS BRIEFING] sent | market={market} "
+                    f"cross={cross_direction} | Gemini not called | event={event_key}"
                 )
             except Exception as exc:
                 log_to_file(
-                    f"⚠️ [GOOGLE AI OBSERVER] request failed | market={market} "
-                    f"trigger={trigger} {type(exc).__name__}: {exc}"
+                    f"⚠️ [NAVER CROSS BRIEFING] failed | market={market} "
+                    f"event={event_key} {type(exc).__name__}: {exc}"
                 )
-            finally:
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_IN_FLIGHT"] = False
         except Exception as exc:
-            log_to_file(f"⚠️ [GOOGLE AI OBSERVER] loop error: {type(exc).__name__}: {exc}")
+            log_to_file(f"⚠️ [NAVER CROSS BRIEFING] loop error: {type(exc).__name__}: {exc}")
         time.sleep(2)
+
 
 def _run_scheduled_preopen_ai(market, session_date, time_label):
     """Run one explicitly scheduled Vertex analysis five minutes before a market opens."""
@@ -23469,7 +23443,7 @@ def process_kor_timing_signal(direction, df_lev=None, real_flip=False):
 
 
 def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
-    """최신 네이버 AI 브리핑을 /ai 결과에 붙인다. 수동 호출 외에는 사용하지 않는다."""
+    """최신 네이버 AI 브리핑을 조회한다. 모델을 호출하지 않으며 수동 /ai와 EMA5/EMA20 전환 알림에서 사용한다."""
     base_url = "https://stock.naver.com/api/securityAi/v2/marketBriefing"
     headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
     tz = ZoneInfo("Asia/Seoul")
@@ -29862,7 +29836,7 @@ def data_thread():
 
             # 10.28.10: The Google AI observer is queued only from a completed EMA5/EMA20 cross.
             # Its result remains Telegram-only and never feeds back into Quant or orders.
-            _queue_google_ai_observer_cross(
+            _queue_naver_ai_cross_briefing(
                 quant_result,
                 mode=mode,
                 quant_direction=LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or new_signal,
@@ -29911,7 +29885,7 @@ if __name__ == "__main__":
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_ai_observer = threading.Thread(
-        target=google_ai_observation_thread,
+        target=naver_ai_cross_briefing_thread,
         name="GoogleAIMarketObserver",
         daemon=True,
     )

@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### Quant Core — Version 10.29.05
+### Quant Core — Version 10.29.06
 
 The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation**, using completed 1-minute bars for both markets.
 
@@ -26,14 +26,13 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
 
-### Google AI Crossover Observer — Version 10.29.03
+### EMA5/EMA20 Crossover Naver Briefing — Version 10.29.06
 
-- Automatic Google Gemini analysis runs only when a completed-bar **EMA5/EMA20 golden cross or dead cross** is detected.
-- A pending cross is handled with a persistent **300-second cooldown** between automatic calls. A new cross during the cooldown waits in the pending queue; the latest queued cross is analyzed after the cooldown.
-- Periodic, session-transition, NQ-risk-transition, and scheduled pre-open automatic AI calls are disabled. Manual `/ai` remains available.
-- Results are sent to Telegram for reference only and do not update Quant direction/state/signals or authorize/block orders. Quant reference labels use `🟢 BULLISH`, `🔴 BEARISH`, and `⚪ NEUTRAL`.
-- The report includes the actual cross direction, completed bar/session, EMA5 and EMA20 values, close, EMA gap, and EMA20 slope when those values are available. Manual `/ai` reports use the latest Quant snapshot and indicate when that snapshot is stale.
-- USA rationale preserves the original Gemini reason and adds plain-language explanations for VWAP, SOXX, and semiconductor breadth when mentioned by the model.
+- Completed-bar EMA5/EMA20 golden/dead crosses no longer trigger Gemini or paid-model API calls.
+- On a new cross, the system fetches the latest Naver AI market briefing and sends it to Telegram with the cross direction, session, and completed-bar key.
+- The Naver briefing is reference-only. It does not change Quant direction, signal state, or authorize/block orders.
+- Manual `/ai` remains unchanged and continues through the existing manual AI/API routing, including the configured paid API path.
+- The obsolete `GOOGLE_AI_OBSERVER_ENABLED` setting is no longer read by the application.
 
 #### KIS Balance / Equity Baseline — Version 10.29.02
 
@@ -162,10 +161,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.29.05**
+**10.29.06**
 
 ### Recent Version History
 
+- **10.29.06** — Disable automatic Gemini/API calls on completed EMA5/EMA20 cross events; send a Naver AI briefing instead. Manual `/ai` remains unchanged.
 - **10.29.05** — After a USA resistance breakout fails, release only the bullish hold override; block stale BEARISH direction until a confirmed bearish EMA reversal, sustained bearish trend, or three distinct completed bearish-aligned bars. Log the original active resistance and invalidation price.
 
 - **10.29.04** — Use fresh KIS session-correct quotes for every USA stop evaluation and immediately revalidate before a stop order; prefer actual-fill journal basis only when journal quantity matches KIS holdings; route USA DAY entries/exits and passive-order cancellations through the dedicated KIS daytime endpoints.
