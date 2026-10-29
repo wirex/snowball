@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.04
-# 10.29.04: Use fresh session-correct USA quotes and trade-journal fill basis for stop checks; route USA DAY orders/cancellations through KIS daytime APIs.
+# Version: 10.29.05
+# 10.29.05: Prevent stale BEARISH state from firing when a USA resistance-breakout hold fails; require completed-bar bearish confirmation and log the exact failed resistance.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
@@ -237,9 +237,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.04"
-KOR_ENGINE_VERSION = "10.29.04"
-USA_ENGINE_VERSION = "10.29.04"
+VERSION = "10.29.05"
+KOR_ENGINE_VERSION = "10.29.05"
+USA_ENGINE_VERSION = "10.29.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -11876,6 +11876,8 @@ def _evaluate_usa_resistance_breakout_1m(df):
         old_status = str(state.get("status") or "WAIT")
         newly_confirmed = False
         failed_breakout = False
+        failed_resistance = None
+        failed_invalidation_line = None
 
         if is_new_bar:
             if was_active:
@@ -11887,6 +11889,8 @@ def _evaluate_usa_resistance_breakout_1m(df):
                     state["failure_count"] = 0
 
                 if int(state.get("failure_count", 0) or 0) >= confirm_bars:
+                    failed_resistance = active_resistance
+                    failed_invalidation_line = invalidate_line
                     # A confirmed failed breakout may be attempted again after a genuinely
                     # fresh cross from below; ordinary EMA bearish reversals do not clear this.
                     failed_level_key = f"{active_resistance:.2f}"
@@ -12035,6 +12039,8 @@ def _evaluate_usa_resistance_breakout_1m(df):
             "buffer_pct": buffer_pct,
             "max_overshoot_pct": max_overshoot_pct,
             "one_shot_level_key": f"{line:.2f}" if confirmed else None,
+            "failed_resistance": failed_resistance,
+            "failed_invalidation_line": failed_invalidation_line,
             "reason": (
                 f"완료 1분봉 {confirm_bars}회 저항 돌파 확인"
                 if confirmed else
@@ -12060,10 +12066,14 @@ def _evaluate_usa_resistance_breakout_1m(df):
                     f"| break={breakout_pct:+.3f}% | completed bars={confirm_bars}"
                 )
             elif failed_breakout:
+                _failed_line_text = f"{float(failed_resistance):.4f}" if failed_resistance else line_text
+                _failed_invalidation_text = (
+                    f"{float(failed_invalidation_line):.4f}" if failed_invalidation_line else "NA"
+                )
                 log_to_file(
-                    f"🧯 [USA RESISTANCE BREAKOUT FAILED] "
-                    f"bar={bar_key} close={close_text} resistance={line_text} "
-                    f"| {confirm_bars}개 완료봉에서 저항선 -{invalidation_pct:.3f}% 이탈"
+                    f"🧯 [USA RESISTANCE BREAKOUT FAILED] bar={bar_key} close={close_text} "
+                    f"active_resistance={_failed_line_text} invalidation_line={_failed_invalidation_text} "
+                    f"| {confirm_bars}개 완료봉에서 무효화 가격 이탈 확인"
                 )
 
         state_map["USA"] = state
@@ -27658,10 +27668,176 @@ def data_thread():
                 quant_result["USA_RESISTANCE_BREAKOUT_BAR_KEY"] = usa_resistance_breakout.get("bar_key")
 
                 if _rb_failed:
-                    log_to_file(
-                        "↘️ [USA RESISTANCE BREAKOUT RELEASE] "
-                        "가격이 무효화 기준 아래에서 설정된 완료봉 수만큼 확정되어 BULLISH 유지 해제"
+                    _failed_line = usa_resistance_breakout.get("failed_resistance")
+                    _failed_invalidation = usa_resistance_breakout.get("failed_invalidation_line")
+                    if _failed_line and _failed_invalidation:
+                        log_to_file(
+                            "↘️ [USA RESISTANCE BREAKOUT RELEASE] BULLISH 예외 해제; "
+                            "별도의 하락 확인 전에는 BEARISH 전환 불허 "
+                            f"| active_resistance={float(_failed_line):.4f} "
+                            f"invalidation_line={float(_failed_invalidation):.4f}"
+                        )
+                    else:
+                        log_to_file(
+                            "↘️ [USA RESISTANCE BREAKOUT RELEASE] BULLISH 예외 해제; "
+                            "별도의 하락 확인 전에는 BEARISH 전환 불허"
+                        )
+
+                # A failed breakout only removes the special BULLISH hold. It is not
+                # itself proof of a bearish trend. Keep this guard active until the
+                # completed EMA/close structure confirms downside, even if the EMA
+                # engine's stored direction was already BEARISH before the breakout.
+                _rb_guard_key = "_USA_RESISTANCE_FAILURE_BEARISH_GUARD"
+                _rb_guard_session = str(_session_date("USA") or "")
+                _rb_guard = LIVE_CONFIG.get(_rb_guard_key)
+                if not isinstance(_rb_guard, dict):
+                    _rb_guard = {}
+                if str(_rb_guard.get("session_date") or "") != _rb_guard_session:
+                    _rb_guard = {
+                        "active": False,
+                        "session_date": _rb_guard_session,
+                        "hold_direction": "BULLISH",
+                        "last_alignment_bar_key": "",
+                        "bearish_alignment_count": 0,
+                    }
+                if _rb_failed:
+                    _rb_guard.update({
+                        "active": True,
+                        "session_date": _rb_guard_session,
+                        "hold_direction": "BULLISH",
+                        "failed_bar_key": str(usa_resistance_breakout.get("bar_key") or ""),
+                        "failed_resistance": _failed_line,
+                        "failed_invalidation_line": _failed_invalidation,
+                        "last_alignment_bar_key": "",
+                        "bearish_alignment_count": 0,
+                    })
+                    LIVE_CONFIG[_rb_guard_key] = _rb_guard
+                    if _failed_line and _failed_invalidation:
+                        log_to_file(
+                            f"🛡️ [USA RESISTANCE FAILURE GUARD] activated "
+                            f"| resistance={float(_failed_line):.4f} invalidation={float(_failed_invalidation):.4f} "
+                            "| wait for a separate confirmed bearish condition"
+                        )
+                    else:
+                        log_to_file(
+                            "🛡️ [USA RESISTANCE FAILURE GUARD] activated "
+                            "| wait for a separate confirmed bearish condition"
+                        )
+
+                _rb_guard_active = bool(_rb_guard.get("active", False))
+                quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_ACTIVE"] = _rb_guard_active
+                quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_BLOCKED"] = False
+                if _rb_guard_active:
+                    try:
+                        _guard_e5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+                        _guard_e20 = float(quant_result.get("EMA20_VALUE") or 0.0)
+                        _guard_close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _guard_short_slope = float(quant_result.get("EMA20_SLOPE_PCT") or 0.0)
+                        _guard_long_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0)
+                    except (TypeError, ValueError):
+                        _guard_e5 = _guard_e20 = _guard_close = 0.0
+                        _guard_short_slope = _guard_long_slope = 0.0
+                    _guard_trend = str(quant_result.get("EMA20_TREND_DIRECTION") or "").upper().strip()
+                    _guard_trigger = str(quant_result.get("EMA520_TRIGGER") or "").upper().strip()
+                    _guard_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "").strip()
+                    _guard_bearish_alignment = bool(
+                        _guard_e5 > 0 and _guard_e20 > 0 and _guard_close > 0
+                        and _guard_e5 < _guard_e20 and _guard_close < _guard_e20
+                        and _guard_short_slope < 0
                     )
+
+                    # Count only distinct completed bars. Repeated polling of one bar
+                    # cannot satisfy the confirmation requirement.
+                    _last_alignment_bar_key = str(_rb_guard.get("last_alignment_bar_key") or "")
+                    _alignment_count = max(0, int(_rb_guard.get("bearish_alignment_count", 0) or 0))
+                    if _guard_bar_key and _guard_bar_key != _last_alignment_bar_key:
+                        _alignment_count = _alignment_count + 1 if _guard_bearish_alignment else 0
+                        _rb_guard["last_alignment_bar_key"] = _guard_bar_key
+                        _rb_guard["bearish_alignment_count"] = _alignment_count
+                    _required_bearish_bars = max(
+                        2, int(LIVE_CONFIG.get("USA_RESISTANCE_FAIL_BEARISH_CONFIRM_BARS", 3) or 3)
+                    )
+                    try:
+                        _guard_trend_min_slope = max(
+                            0.01, float(LIVE_CONFIG.get("USA_EMA20_TREND_MIN_SLOPE_PCT", 0.05) or 0.05)
+                        )
+                    except (TypeError, ValueError):
+                        _guard_trend_min_slope = 0.05
+                    _guard_confirmed_cross = bool(
+                        quant_result.get("EMA520_DIRECTION_CHANGED", False)
+                        and _guard_bearish_alignment
+                    )
+                    _guard_fast_confirmed = bool(
+                        quant_result.get("USA_EMA520_BEARISH_FAST_CONFIRMED", False)
+                        and _guard_bearish_alignment
+                    )
+                    _guard_sustained_downtrend = bool(
+                        _guard_bearish_alignment
+                        and _guard_trend == "BEARISH"
+                        and _guard_long_slope <= -_guard_trend_min_slope
+                    )
+                    _guard_three_bar_alignment = bool(
+                        _guard_bearish_alignment and _alignment_count >= _required_bearish_bars
+                    )
+                    _guard_allow_bearish = bool(
+                        _guard_confirmed_cross
+                        or _guard_fast_confirmed
+                        or _guard_sustained_downtrend
+                        or _guard_three_bar_alignment
+                    )
+                    quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_BEARISH_BARS"] = _alignment_count
+                    quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_REQUIRED_BARS"] = _required_bearish_bars
+
+                    if new_signal == "BEARISH" and _guard_allow_bearish:
+                        _rb_guard["active"] = False
+                        _rb_guard["confirmed_bearish_bar_key"] = _guard_bar_key
+                        _rb_guard["confirmation_reason"] = (
+                            "EMA520_DIRECTION_CHANGED" if _guard_confirmed_cross else
+                            "USA_EMA520_BEARISH_FAST_CONFIRMED" if _guard_fast_confirmed else
+                            "EMA20_SUSTAINED_DOWNTREND" if _guard_sustained_downtrend else
+                            f"EMA5_BELOW_EMA20_{_alignment_count}_COMPLETED_BARS"
+                        )
+                        LIVE_CONFIG[_rb_guard_key] = _rb_guard
+                        quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_ACTIVE"] = False
+                        log_to_file(
+                            f"✅ [USA RESISTANCE FAILURE GUARD] BEARISH confirmed "
+                            f"| reason={_rb_guard['confirmation_reason']} bar={_guard_bar_key} "
+                            f"| close={_guard_close:.4f} EMA5={_guard_e5:.4f} EMA20={_guard_e20:.4f} "
+                            f"| EMA20_slope={_guard_short_slope:+.3f}% "
+                            f"| long_trend={_guard_trend} long_slope={_guard_long_slope:+.3f}%"
+                        )
+                    elif new_signal == "BEARISH":
+                        _raw_bearish_trigger = _guard_trigger or "UNKNOWN"
+                        _hold_direction = str(_rb_guard.get("hold_direction") or "BULLISH").upper().strip()
+                        if _hold_direction not in ("BULLISH", "BEARISH"):
+                            _hold_direction = "BULLISH"
+                        new_signal = _hold_direction
+                        quant_result["TREND_DIRECTION"] = _hold_direction
+                        quant_result["FINAL_SIGNAL_DIRECTION"] = _hold_direction
+                        quant_result["SIGNAL"] = _hold_direction
+                        quant_result["SCORE"] = 1 if _hold_direction == "BULLISH" else -1
+                        quant_result["SIGNAL_ENGINE"] = "USA_RESISTANCE_FAILURE_GUARD"
+                        quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = False
+                        quant_result["MAJOR_SWING_3M_TRIGGER"] = "USA_RESISTANCE_FAILURE_BEARISH_GUARD"
+                        quant_result["USA_RESISTANCE_FAILURE_BEARISH_GUARD_BLOCKED"] = True
+                        reason = (
+                            f"{reason} | USA RESISTANCE FAILURE BEARISH GUARD: "
+                            f"raw={_raw_bearish_trigger} blocked; require "
+                            f"{_required_bearish_bars} completed bearish-aligned bars or a confirmed bearish reversal"
+                        )
+                        quant_result["REASON"] = reason
+                        _guard_log_key = f"{_guard_bar_key}:{_raw_bearish_trigger}:{_alignment_count}"
+                        if LIVE_CONFIG.get("_USA_RESISTANCE_FAILURE_GUARD_LOG_KEY") != _guard_log_key:
+                            LIVE_CONFIG["_USA_RESISTANCE_FAILURE_GUARD_LOG_KEY"] = _guard_log_key
+                            log_to_file(
+                                f"🛡️ [USA RESISTANCE FAILURE BEARISH GUARD] "
+                                f"raw=BEARISH held={_hold_direction} bar={_guard_bar_key} "
+                                f"| close={_guard_close:.4f} EMA5={_guard_e5:.4f} EMA20={_guard_e20:.4f} "
+                                f"| EMA20_slope={_guard_short_slope:+.3f}% long_trend={_guard_trend} "
+                                f"long_slope={_guard_long_slope:+.3f}% aligned_bars={_alignment_count}/"
+                                f"{_required_bearish_bars} trigger={_raw_bearish_trigger}"
+                            )
+                    LIVE_CONFIG[_rb_guard_key] = _rb_guard
 
                 if _rb_active:
                     _rb_resistance = usa_resistance_breakout.get("resistance")
