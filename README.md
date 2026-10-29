@@ -21,6 +21,7 @@ The current direction engine is **EMA5/EMA10 candidate + EMA5/EMA20 confirmation
 
 - **EMA5/EMA10 cross:** records an early BULLISH/BEARISH candidate for up to 10 completed bars. This candidate alone never creates a trading event.
 - **EMA5/EMA20 cross:** remains the primary direction trigger; the close relative to EMA20 and EMA20 slope must also agree.
+- **USA neutral-start recovery:** after a session data reset, if a completed-bar EMA5/EMA20 crossover cannot be recovered, the engine can establish the first direction from the existing strong 3-bar bearish confirmation or 3 consecutive completed bars aligned with EMA5, close, EMA20 slope, and medium-term trend. The existing downtrend structure lock still blocks premature BULLISH starts.
 - **Confirmation:** normally 2 completed bars. If the EMA5/EMA10 candidate is missing or mismatched, 1 extra completed bar is required. The existing recent-reversal guard remains in place.
 - **Completed bars only:** forming bars are excluded from direction confirmation.
 - **No standalone trade on an early candidate:** the final Quant direction must be confirmed before the normal trading-event path can use it.
