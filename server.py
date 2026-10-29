@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.08
+# Version: 10.29.09
+# 10.29.09: Distinguish raw EMA5/EMA20 crosses blocked by the EMA20 trend filter from valid Quant cross signals in Naver alerts.
 # 10.29.08: Add colored circle indicators to MA5/MA20 crossover direction labels; display-only change.
 # 10.29.07: Classify fresh Naver briefing without Google APIs and use it as a cautious confirmation gate on MA5/MA20 reversals; preserve manual /ai API routing.
 # 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
@@ -238,9 +239,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.08"
-KOR_ENGINE_VERSION = "10.29.08"
-USA_ENGINE_VERSION = "10.29.08"
+VERSION = "10.29.09"
+KOR_ENGINE_VERSION = "10.29.09"
+USA_ENGINE_VERSION = "10.29.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19013,6 +19014,32 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     _restore_naver_cross_briefing_state()
     cross_direction = "BULLISH" if golden else "BEARISH"
     cross_type = "GOLDEN_CROSS" if golden else "DEAD_CROSS"
+    # EMA520_GOLDEN_CROSS/DEAD_CROSS preserve the raw mathematical cross.
+    # EMA520_CROSS_DIRECTION is post-filter and becomes NONE when the long EMA20 trend filter blocks it.
+    raw_cross_direction = str(
+        quant_result.get("EMA520_RAW_CROSS_DIRECTION") or cross_direction
+    ).upper().strip()
+    accepted_cross_direction = str(
+        quant_result.get("EMA520_CROSS_DIRECTION") or "NONE"
+    ).upper().strip()
+    trend_blocked_cross = str(
+        quant_result.get("EMA20_TREND_BLOCKED_CROSS") or "NONE"
+    ).upper().strip()
+    cross_filtered = bool(
+        raw_cross_direction == cross_direction
+        and (
+            trend_blocked_cross == cross_direction
+            or accepted_cross_direction != cross_direction
+        )
+    )
+    if cross_filtered:
+        cross_label = (
+            f"⚠️ 원시 {cross_type} 감지 ({cross_direction} 후보) — "
+            f"EMA20 장기추세 필터 차단 (장기추세={quant_result.get('EMA20_TREND_DIRECTION') or 'UNKNOWN'})"
+        )
+    else:
+        cross_icon = "🟢" if cross_direction == "BULLISH" else "🔴"
+        cross_label = f"{cross_icon} {cross_type} ({cross_direction})"
     session_date = str(quant_result.get("EMA520_SESSION_DATE") or "").strip()
     bar_key = str(
         quant_result.get("EMA520_BAR_KEY")
@@ -19041,14 +19068,14 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     if reference_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
         reference_direction = "NEUTRAL"
     trigger = (
-        f"EMA5/EMA20 {cross_type} ({cross_direction}) | "
-        f"completed_bar={bar_key} | session={session_date}"
+        f"{cross_label} | completed_bar={bar_key} | session={session_date}"
     )
     cross_fields = (
         "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY",
         "EMA520_CLOSE", "EMA5_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
         "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
-        "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS", "EMA520_CROSS_DIRECTION",
+        "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS", "EMA520_RAW_CROSS_DIRECTION",
+        "EMA520_CROSS_DIRECTION", "EMA20_TREND_DIRECTION", "EMA20_TREND_BLOCKED_CROSS",
         "EMA520_ALIGNED_DIRECTION", "EMA520_DIRECTION_CHANGED",
         "NAVER_CROSS_DIRECTION", "NAVER_CROSS_GATE_BLOCKED",
         "NAVER_CROSS_GATE_REASON", "NAVER_CROSS_GATE_BEARISH_ALIGNED_BARS",
@@ -19059,6 +19086,9 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     }
     cross_snapshot["EVENT_CROSS_TYPE"] = cross_type
     cross_snapshot["EVENT_CROSS_DIRECTION"] = cross_direction
+    cross_snapshot["EVENT_CROSS_FILTERED"] = cross_filtered
+    cross_snapshot["EVENT_RAW_CROSS_DIRECTION"] = raw_cross_direction
+    cross_snapshot["EVENT_ACCEPTED_CROSS_DIRECTION"] = accepted_cross_direction
     LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {
         "event_key": event_key,
         "market": market,
@@ -19073,7 +19103,8 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
     }
     log_to_file(
         f"🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | {event_key} "
-        f"| Quant(reference)={reference_direction} | cooldown=300s"
+        f"| raw_cross={raw_cross_direction} accepted_cross={accepted_cross_direction} "
+        f"filtered={cross_filtered} | Quant(reference)={reference_direction} | cooldown=300s"
     )
     try:
         save_engine_state()
