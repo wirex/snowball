@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.29.02
+# Version: 10.29.03
+# 10.29.03: Resolve USA NEUTRAL starts from confirmed completed-bar direction after session data reset.
 # 10.29.02: Respect balance-query backoff even when forced, throttle repeated balance requests, retry empty balance responses slowly, and add Samsung prior-close daily-price fallback.
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
 # 10.28.10: Restrict automatic Google AI observation to EMA5/EMA20 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
@@ -235,9 +236,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.29.02"
-KOR_ENGINE_VERSION = "10.29.02"
-USA_ENGINE_VERSION = "10.29.02"
+VERSION = "10.29.03"
+KOR_ENGINE_VERSION = "10.29.03"
+USA_ENGINE_VERSION = "10.29.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -11312,6 +11313,92 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         direction=_dir(state.get("direction"))
         pending=_dir(state.get("pending_direction"))
         count=max(0,int(state.get("pending_count",0) or 0))
+
+        # 10.29.03: A new USA DAY session may begin with only a few fresh bars and no
+        # recoverable in-session EMA5/EMA20 crossover. Do not leave a strong, confirmed
+        # direction NEUTRAL simply because the history-recovery path cannot find a cross.
+        usa_initial_direction = ""
+        usa_initial_direction_source = ""
+        if mode == "USA" and direction == "NEUTRAL":
+            usa_initial_confirm_bars = max(
+                2, int(LIVE_CONFIG.get("USA_EMA520_INITIAL_DIRECTION_CONFIRM_BARS", 3) or 3)
+            )
+
+            # Strong downside is already validated over consecutive completed bars and
+            # may establish the first direction even when no earlier bullish position exists.
+            if usa_bearish_fast_confirmed:
+                usa_initial_direction = "BEARISH"
+                usa_initial_direction_source = (
+                    f"FAST_{usa_bearish_fast_confirm_count}/{usa_bearish_fast_confirm_bars}"
+                )
+            elif (
+                aligned in ("BULLISH", "BEARISH")
+                and ema20_trend_direction in (aligned, "FLAT")
+                and not (
+                    (aligned == "BULLISH" and bullish_structure_blocked)
+                    or (aligned == "BEARISH" and bearish_structure_blocked)
+                )
+                and len(closes) >= usa_initial_confirm_bars + slope_n
+            ):
+                # Symmetric initial-direction recovery: all of the latest N completed bars
+                # must have EMA5, close and short EMA20 slope aligned in the same direction.
+                _initial_aligned_count = 0
+                for _initial_i in range(len(closes) - usa_initial_confirm_bars, len(closes)):
+                    _initial_e5 = float(ema5.iloc[_initial_i])
+                    _initial_e20 = float(ema20.iloc[_initial_i])
+                    _initial_close = float(closes.iloc[_initial_i])
+                    _initial_base_i = _initial_i - slope_n
+                    if _initial_base_i < 0:
+                        break
+                    _initial_base_e20 = float(ema20.iloc[_initial_base_i])
+                    if _initial_base_e20 <= 0 or _initial_e20 <= 0:
+                        break
+                    _initial_slope_pct = ((_initial_e20 / _initial_base_e20) - 1.0) * 100.0
+                    if aligned == "BULLISH":
+                        _initial_bar_aligned = bool(
+                            _initial_e5 > _initial_e20
+                            and _initial_close > _initial_e20
+                            and _initial_slope_pct >= min_slope
+                        )
+                    else:
+                        _initial_bar_aligned = bool(
+                            _initial_e5 < _initial_e20
+                            and _initial_close < _initial_e20
+                            and _initial_slope_pct <= -min_slope
+                        )
+                    if not _initial_bar_aligned:
+                        break
+                    _initial_aligned_count += 1
+
+                if _initial_aligned_count >= usa_initial_confirm_bars:
+                    usa_initial_direction = aligned
+                    usa_initial_direction_source = (
+                        f"ALIGNED_{_initial_aligned_count}/{usa_initial_confirm_bars}"
+                    )
+
+            if usa_initial_direction in ("BULLISH", "BEARISH"):
+                state["direction"] = usa_initial_direction
+                state["pending_direction"] = ""
+                state["pending_count"] = 0
+                state["pending_bar_key"] = ""
+                state.pop("pending_required_count", None)
+                state["last_signal_bar_key"] = bar_key
+                if _dir(state.get("ema510_candidate_direction")) == usa_initial_direction:
+                    state["ema510_candidate_direction"] = "NEUTRAL"
+                    state["ema510_candidate_age_bars"] = 0
+                    state["ema510_candidate_bar_key"] = ""
+                    candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
+                direction, pending, count = usa_initial_direction, "NEUTRAL", 0
+                changed = previous_direction != usa_initial_direction
+                trigger = f"USA_INITIAL_DIRECTION_{usa_initial_direction}_{usa_initial_direction_source}"
+                state["last_trigger"] = trigger
+                log_to_file(
+                    f"🧭 [USA INITIAL DIRECTION] bar={bar_key} previous={previous_direction} "
+                    f"direction={usa_initial_direction} source={usa_initial_direction_source} "
+                    f"close={close_now:.4f} EMA5={e5:.4f} EMA20={e20:.4f} "
+                    f"EMA20_slope({slope_n})={slope_pct:+.3f}% "
+                    f"trend={ema20_trend_direction}"
+                )
 
         # Three completed strong-downside bars can trigger BEARISH without a second wait cycle.
         if mode == "USA" and usa_bearish_fast_confirmed and direction == "BULLISH":
