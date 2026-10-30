@@ -233,7 +233,7 @@ Credentials are read from `ALPACA_API_KEY` and `ALPACA_API_SECRET` environment v
 
 If `kis_csv_data/DAYMARKET_1MIN.csv` exists, the script uses that actual KIS CSV. Otherwise, it uses the collected `ALPACA_BOATS_DAYMARKET_1MIN.csv` as a Blue Ocean ATS proxy. The proxy is not a full reproduction of KIS fills because KIS may route orders through Blue Ocean, Bruce, and Moon; treat its results as an initial estimate, not exact KIS execution P&L.
 
-The strategy uses the completed SOXL after-hours move relative to the regular-session close: positive selects SOXL, negative selects SOXS. Entry is the first complete Day Market bar open and exit is the final Day Market bar close. Partial sessions and incomplete after-hours closes are excluded. Output includes per-trade results, win rate, average return, compounded return, maximum drawdown, and 0/10/20/30 bps round-trip cost scenarios.
+The strategy uses the completed SOXL after-hours move relative to the regular-session close: positive selects SOXL, negative selects SOXS. Entry is the first executable Day Market bar after the signal is known. During US standard time, the 20:00 ET after-hours close coincides with the 10:00 KST Day Market open, so entry is delayed to the 10:01 KST bar to avoid look-ahead; during US daylight time, entry can use 10:00 KST. Exit is the final Day Market bar close. Partial sessions and incomplete after-hours closes are excluded. Output includes per-trade results, win rate, average return, compounded return, maximum drawdown, and 0/10/20/30 bps round-trip cost scenarios.
 
 Output files are saved under `kis_csv_data/afterhours_daymarket/`:
 - `ALPACA_AFTERHOURS_1MIN.csv`
