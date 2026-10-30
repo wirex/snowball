@@ -132,9 +132,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.29.12**
+**10.30.09**
 
 ### Recent Version History
+
+- **10.30.09** — Route all Gemini requests through the paid API key only; remove free-key routing and session limits.
 
 - **10.29.12** — Add directional circles to standard Telegram trade-alert title tags: 🟢 [BULLISH], 🔴 [BEARISH], ⚪ [NEUTRAL]. Presentation-only change; trading logic and order behavior unchanged.
 - **10.29.11** — Fix forming-bar removal using exchange-local time: America/New_York for USA buffers and Asia/Seoul for KOR. Pass the market explicitly into each consumer so incomplete USA candles do not create EMA cross events.
