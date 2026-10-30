@@ -196,10 +196,12 @@ def collect_afterhours(cfg: dict, days: int) -> pd.DataFrame:
     soxl = out[out["ticker"] == "SOXL"].copy()
     last_by_day = soxl.groupby(soxl["datetime_ny"].dt.date)["datetime_ny"].max()
     completed = [ts for ts in last_by_day if ts.hour == 19 and ts.minute >= 55]
-    if len(completed) < min(10, max(1, days // 5)):
+    min_completed = max(5, int(days * 0.7))
+    if len(completed) < min_completed:
         raise RuntimeError(
-            f"20:00까지 확인되는 SOXL 애프터마켓 일수가 너무 적습니다: {len(completed)}. "
-            "이 자료로는 방향 신호를 만들지 않습니다."
+            f"20:00까지 확인되는 SOXL 애프터마켓 일수가 부족합니다: "
+            f"{len(completed)}일 (최소 {min_completed}일 필요). "
+            "불완전한 IEX 대체자료로 수익률을 계산하지 않습니다."
         )
     return out
 
@@ -400,15 +402,22 @@ def run_backtest(ah: pd.DataFrame, day: pd.DataFrame, cfg: dict,
 
     trades = pd.DataFrame(rows)
     if trades.empty:
-        return signals, trades
+        return pd.DataFrame(), trades
 
+    data_source = "KIS_DAYMARKET_CSV"
+    if "data_source" in day.columns:
+        sources = day["data_source"].dropna().astype(str).unique().tolist()
+        if sources:
+            data_source = ",".join(sources)
+
+    trades["data_source"] = data_source
     cost_results = []
     for bps in cfg["cost_bps"]:
         net = trades["gross_return_pct"] - float(bps) / 100.0
         trades[f"net_return_{int(bps)}bps_pct"] = net
         metrics = calc_metrics(net.tolist())
         cost_results.append({
-            "data_source": "ALPACA_BOATS_BLUE_OCEAN_PROXY_OR_KIS_CSV",
+            "data_source": data_source,
             "round_trip_cost_bps": int(bps),
             "SOXL_trades": int((trades["ticker"] == "SOXL").sum()),
             "SOXS_trades": int((trades["ticker"] == "SOXS").sum()),
@@ -456,14 +465,17 @@ def main() -> int:
 
     if args.collect_afterhours:
         ah = collect_afterhours(cfg, days)
-        boats_df = collect_daymarket_boats(cfg, days)
-        day_path = kis_csv if args.daymarket_csv and kis_csv.exists() else (
-            Path(cfg["daymarket_csv"]) if Path(cfg["daymarket_csv"]).exists() else boats_cache
-        )
-        # The collector writes the BOATS CSV itself; use the path, not its in-memory frame.
-        if day_path == boats_cache:
-            log("ℹ️ Day Market 가격은 Alpaca BOATS(Blue Ocean) 대용 자료로 계산합니다. KIS의 Bruce/Moon 체결은 포함되지 않습니다.")
+        if args.daymarket_csv:
+            if not kis_csv.exists():
+                raise FileNotFoundError(f"지정한 KIS Day Market CSV가 없습니다: {kis_csv}")
+            day_path = kis_csv
+        elif Path(cfg["daymarket_csv"]).exists():
+            day_path = Path(cfg["daymarket_csv"])
         else:
+            collect_daymarket_boats(cfg, days)
+            day_path = boats_cache
+            log("ℹ️ Day Market 가격은 Alpaca BOATS(Blue Ocean) 대용 자료로 계산합니다. KIS의 Bruce/Moon 체결은 포함되지 않습니다.")
+        if day_path != boats_cache:
             log(f"✅ 실제 KIS CSV 사용: {day_path}")
     else:
         if not ah_cache.exists():
