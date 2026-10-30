@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.30
-# 10.30.30: Fix Yahoo intraday minimum-bar guard so macro monitor can use valid completed 5m bars; observation-only.
+# Version: 10.30.31
+# 10.30.31: Append the USA macro mood monitor snapshot to manual USA /ai Telegram results; observation-only.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.30"
-KOR_ENGINE_VERSION = "10.30.30"
-USA_ENGINE_VERSION = "10.30.30"
+VERSION = "10.30.31"
+KOR_ENGINE_VERSION = "10.30.31"
+USA_ENGINE_VERSION = "10.30.31"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24844,10 +24844,10 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
 
 
 def _send_ai_result_with_naver_briefing(message, manual_ai=False):
-    """Send a visible AI API result together with the latest free Naver AI briefing.
+    """Send a visible AI result with Naver briefing and, for manual USA /ai, macro context.
 
-    Only runs on user-visible result/error messages; it does not initiate a model call.
-    Existing messages that already contain the briefing are left unchanged.
+    This only formats a user-requested result; it does not start another AI model call.
+    Macro context remains informational and never changes QUANT or order decisions.
     """
     result_text = str(message or "").strip()
     if "📰 [네이버 AI 브리핑]" not in result_text:
@@ -24859,6 +24859,32 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
             log_to_file(
                 f"⚠️ [NAVER AI BRIEFING] 결과 메시지 결합 실패: "
                 f"{type(exc).__name__}: {str(exc)[:200]}"
+            )
+
+    # Append the live macro monitor only to a manually requested USA /ai result.
+    # Keep /ai KOR and automated/observation messages unchanged.
+    if manual_ai and re.search(r"(?i)(?:\\bUSA\\b|\\bSOXL\\b|\\bSOXS\\b|미장)", result_text):
+        try:
+            macro_snapshot = _build_usa_macro_mood_snapshot()
+            macro_regime = str(macro_snapshot.get("regime") or "INSUFFICIENT")
+            if macro_regime == "INSUFFICIENT":
+                macro_text = (
+                    "🌎 [USA MACRO MONITOR]\n"
+                    "• 시장 분위기: ⚪ 판단 보류 — 최신 유효 지표/방향 근거 부족\n"
+                    "• QUANT 방향·주문에는 영향 없음"
+                )
+            else:
+                macro_text = _format_usa_macro_mood_message(macro_snapshot)
+            if "🌎 [USA MACRO MONITOR]" not in result_text:
+                result_text = f"{result_text}\n\n{macro_text}".strip()
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [USA MACRO MONITOR] /ai 결과 결합 실패: "
+                f"{type(exc).__name__}: {str(exc)[:200]}"
+            )
+            result_text = (
+                f"{result_text}\n\n🌎 [USA MACRO MONITOR]\n"
+                "• 현재 매크로 지표를 가져오지 못했습니다. 기존 AI/QUANT 판단과는 별개입니다."
             )
     send_telegram_message(result_text, manual_ai=manual_ai)
 
