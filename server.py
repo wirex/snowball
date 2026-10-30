@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.31
-# 10.30.31: Append the USA macro mood monitor snapshot to manual USA /ai Telegram results; observation-only.
+# Version: 10.30.32
+# 10.30.32: Correct USA /ai macro-section matching for ticker and market labels.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.31"
-KOR_ENGINE_VERSION = "10.30.31"
-USA_ENGINE_VERSION = "10.30.31"
+VERSION = "10.30.32"
+KOR_ENGINE_VERSION = "10.30.32"
+USA_ENGINE_VERSION = "10.30.32"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24863,7 +24863,7 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
 
     # Append the live macro monitor only to a manually requested USA /ai result.
     # Keep /ai KOR and automated/observation messages unchanged.
-    if manual_ai and re.search(r"(?i)(?:\\bUSA\\b|\\bSOXL\\b|\\bSOXS\\b|미장)", result_text):
+    if manual_ai and re.search(r"(?i)(?:\bUSA\b|\bSOXL\b|\bSOXS\b|미장)", result_text):
         try:
             macro_snapshot = _build_usa_macro_mood_snapshot()
             macro_regime = str(macro_snapshot.get("regime") or "INSUFFICIENT")
