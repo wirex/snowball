@@ -373,14 +373,26 @@ def run_backtest(ah: pd.DataFrame, day: pd.DataFrame, cfg: dict,
         if g.empty or len(g) < 30:
             continue
 
+        # During US standard time, KIS Day Market opens at 10:00 KST,
+        # exactly when the US 20:00 ET overnight session begins and the
+        # 16:00-20:00 ET after-hours signal becomes final. Avoid look-ahead:
+        # enter no earlier than the 10:01 KST bar in standard time.
+        first_market_ts = g.iloc[0]["datetime"]
+        ny_local = first_market_ts.tz_convert(NY)
+        is_us_dst = bool(ny_local.dst())
+        entry_minute = 10 * 60 if is_us_dst else 10 * 60 + 1
+        day_minutes = g["datetime"].dt.hour * 60 + g["datetime"].dt.minute
+        g = g.loc[day_minutes >= entry_minute].copy()
+        if g.empty or len(g) < 30:
+            continue
+
         first_ts = g.iloc[0]["datetime"]
         last_ts = g.iloc[-1]["datetime"]
         first_min = first_ts.hour * 60 + first_ts.minute
         last_min = last_ts.hour * 60 + last_ts.minute
-        ny_local = first_ts.tz_convert(NY)
-        expected_end = 17 * 60 if ny_local.dst() else 18 * 60
+        expected_end = 17 * 60 if is_us_dst else 18 * 60
         # Reject partial Day Market sessions so the exit is not accidentally early.
-        if first_min > 10 * 60 + 5 or last_min < expected_end - 5:
+        if first_min > entry_minute + 5 or last_min < expected_end - 5:
             continue
 
         entry = float(g.iloc[0]["open"])
