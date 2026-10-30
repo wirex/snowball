@@ -54,7 +54,7 @@ import requests
 
 NY = ZoneInfo("America/New_York")
 KST = ZoneInfo("Asia/Seoul")
-ALPACA_URL = "https://data.alpaca.markets/v2/stocks/bars"
+ALPACA_URL = "https://data.alpaca.markets/v2/stocks"
 
 DEFAULTS = {
     "data_dir": "kis_csv_data/afterhours_daymarket",
@@ -120,7 +120,7 @@ def fetch_bars(symbol: str, start: datetime, end: datetime, cfg: dict, feed: str
         last_error = None
         for attempt in range(1, int(cfg["retry_count"]) + 1):
             try:
-                r = requests.get(f"{ALPACA_URL}/{symbol}", params=params,
+                r = requests.get(f"{ALPACA_URL}/{symbol}/bars", params=params,
                                  headers=auth_headers(cfg), timeout=45)
                 if r.status_code == 429:
                     time.sleep(min(30, attempt * 3))
