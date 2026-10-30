@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.10
-# 10.30.10: Add observation-only USA macro mood monitoring for NQ=F, ^VIX, ^TNX and CL=F; alert on confirmed regime changes.
+# Version: 10.30.30
+# 10.30.30: Fix Yahoo intraday minimum-bar guard so macro monitor can use valid completed 5m bars; observation-only.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.10"
-KOR_ENGINE_VERSION = "10.30.10"
-USA_ENGINE_VERSION = "10.30.10"
+VERSION = "10.30.30"
+KOR_ENGINE_VERSION = "10.30.30"
+USA_ENGINE_VERSION = "10.30.30"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -21178,30 +21178,74 @@ def _build_vertex_soxl_features(df):
 
 
 def _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prepost=True):
-    """AI 수동분석용 Yahoo OHLCV. 마지막 진행봉은 사용하지 않는다."""
+    """Fetch Yahoo intraday OHLCV and remove the currently-forming candle.
+
+    Macro-monitor requests need only a few recent bars, so the minimum-row guard
+    must not silently discard valid short-history responses.
+    """
+    symbol = str(symbol or "").strip()
     try:
-        symbol=str(symbol or "").strip()
         from urllib.parse import quote as _urlquote
-        url="https://query1.finance.yahoo.com/v8/finance/chart/"+_urlquote(symbol,safe="")
-        res=requests.get(url,params={"interval":interval,"range":range_,"includePrePost":"true" if include_prepost else "false","events":"div,splits"},timeout=10,headers={"User-Agent":"Mozilla/5.0"})
-        if res.status_code!=200:return pd.DataFrame()
-        result_list=(res.json().get("chart") or {}).get("result") or []
-        if not result_list:return pd.DataFrame()
-        data=result_list[0] or {}; timestamps=data.get("timestamp") or []; qlist=(data.get("indicators") or {}).get("quote") or []
-        if not qlist:return pd.DataFrame()
-        q=qlist[0] or {}; rows=[]
-        for i,ts in enumerate(timestamps):
-            row={"Timestamp":pd.to_datetime(int(ts),unit="s",utc=True)}
-            for src,dst in (("open","Open"),("high","High"),("low","Low"),("close","Close"),("volume","Volume")):
-                vals=q.get(src) or []; row[dst]=vals[i] if i<len(vals) else None
+        url = "https://query1.finance.yahoo.com/v8/finance/chart/" + _urlquote(symbol, safe="")
+        res = requests.get(
+            url,
+            params={
+                "interval": interval,
+                "range": range_,
+                "includePrePost": "true" if include_prepost else "false",
+                "events": "div,splits",
+            },
+            timeout=10,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        if res.status_code != 200:
+            return pd.DataFrame()
+        result_list = (res.json().get("chart") or {}).get("result") or []
+        if not result_list:
+            return pd.DataFrame()
+        data = result_list[0] or {}
+        timestamps = data.get("timestamp") or []
+        quote_list = (data.get("indicators") or {}).get("quote") or []
+        if not quote_list:
+            return pd.DataFrame()
+
+        quote = quote_list[0] or {}
+        rows = []
+        for i, ts in enumerate(timestamps):
+            row = {"Timestamp": pd.to_datetime(int(ts), unit="s", utc=True)}
+            for source, target in (
+                ("open", "Open"), ("high", "High"), ("low", "Low"),
+                ("close", "Close"), ("volume", "Volume"),
+            ):
+                values = quote.get(source) or []
+                row[target] = values[i] if i < len(values) else None
             rows.append(row)
-        df=pd.DataFrame(rows)
-        if df.empty:return df
-        for col in ("Open","High","Low","Close","Volume"):df[col]=pd.to_numeric(df[col],errors="coerce")
-        df=df.dropna(subset=["Timestamp","Close"]).sort_values("Timestamp").reset_index(drop=True)
-        return df.iloc[:-1].reset_index(drop=True) if len(df)>=25 else pd.DataFrame()
-    except Exception as e:
-        log_to_file(f"⚠️ [AI INTRADAY] {symbol} 수집 실패: {type(e).__name__}: {e}")
+
+        frame = pd.DataFrame(rows)
+        if frame.empty:
+            return frame
+        for column in ("Open", "High", "Low", "Close", "Volume"):
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        frame = (
+            frame.dropna(subset=["Timestamp", "Close"])
+            .sort_values("Timestamp")
+            .drop_duplicates(subset=["Timestamp"], keep="last")
+            .reset_index(drop=True)
+        )
+
+        # Always drop the most recent bar: Yahoo may still be updating it.
+        # Keep the remaining history even when it contains fewer than 25 bars;
+        # individual callers enforce their own required warm-up length.
+        if len(frame) >= 2:
+            frame = frame.iloc[:-1].reset_index(drop=True)
+        else:
+            return pd.DataFrame()
+        return frame
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [YAHOO INTRADAY] {symbol} 수집 실패: "
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
         return pd.DataFrame()
 
 
