@@ -6234,7 +6234,7 @@ def _usa_archive_number(value):
 
 
 def _usa_archive_timestamp_kst(bar):
-    """Return the sampled minute timestamp in KST; legacy rows fall back to NY minute_key."""
+    """Return KST timestamp; convert NY-labelled minute keys and preserve DAY KST dates."""
     kst_tz = ZoneInfo("Asia/Seoul")
     ny_tz = ZoneInfo("America/New_York")
     raw = str((bar or {}).get("ts_kst") or "").strip()
@@ -6247,7 +6247,14 @@ def _usa_archive_timestamp_kst(bar):
         except Exception:
             pass
     minute_key = str((bar or {}).get("minute_key") or "").strip()
+    session = str((bar or {}).get("session") or "").upper().strip()
+    session_date = str((bar or {}).get("session_date") or "").strip()
     try:
+        if session == "DAY" and len(session_date) == 8 and session_date.isdigit():
+            parsed_time = datetime.strptime(minute_key[-4:], "%H%M").time()
+            return datetime.strptime(session_date, "%Y%m%d").replace(
+                hour=parsed_time.hour, minute=parsed_time.minute, tzinfo=kst_tz
+            )
         parsed = datetime.strptime(minute_key, "%Y%m%d%H%M").replace(tzinfo=ny_tz)
         return parsed.astimezone(kst_tz)
     except Exception:
@@ -26534,6 +26541,7 @@ def build_usa_after_to_day_backtest(thresholds=None):
         f"• 표본 기간: {first_date} ~ {last_date} | 연결 완료: {len(day_samples)}일",
         "• 신호: SOXL AFTER 종가 ÷ 같은 NY 거래일 REGULAR 종가 - 1",
         "• 진입/청산: 다음 DAY 첫 1분봉 시가 → 마지막 1분봉 종가",
+        "• 날짜 연결: DAY는 KST session_date, REG/AFTER는 NY 거래일 종료 이후 KST 타임스탬프로 연결",
         "• 대상: 상승이면 SOXL, 하락이면 SOXS | 수수료·슬리피지 제외",
         "",
         "기준 | 거래일 | 승률 | 평균손익 | 누적복리 | SOXL 방향일치",
