@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.06
+# Version: 10.30.07
+# 10.30.07: Gate USA DAY auto-buys on complete AFTER drop <= -1.50% plus BEARISH Quant; keep exits/stops active and send a distinct Telegram alert.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
@@ -254,9 +255,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.06"
-KOR_ENGINE_VERSION = "10.30.06"
-USA_ENGINE_VERSION = "10.30.06"
+VERSION = "10.30.07"
+KOR_ENGINE_VERSION = "10.30.07"
+USA_ENGINE_VERSION = "10.30.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -722,6 +723,14 @@ LIVE_CONFIG = {
     "USA_EMA520_BEARISH_STRUCTURE_TREND_LOOKBACK_BARS": 60,
     "USA_EMA520_BEARISH_STRUCTURE_UPTREND_SLOPE_PCT": 0.15,
     "USA_EMA520_BEARISH_STRUCTURE_BREAKDOWN_BUFFER_PCT": 0.10,
+    # 10.30.07: USA DAY buy filter; based on completed NY REGULAR close -> AFTER close.
+    # Only strong AFTER declines permit a DAY SOXS entry when Quant is also BEARISH.
+    # This blocks new DAY buys only; exits, stop-loss, and other USA sessions are unaffected.
+    "USA_DAYMARKET_AFTER_FILTER_ENABLED": True,
+    "USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT": 1.50,
+    "USA_DAYMARKET_AFTER_FILTER_MAX_GAP_HOURS": 72.0,
+    "USA_DAYMARKET_AFTER_FILTER_CACHE_TTL_SEC": 5.0,
+    "_USA_DAYMARKET_AFTER_FILTER_CACHE": {},
     # 10.24.01: Macro risk watch. ZN=F is 10Y Treasury-note futures (bond price), ^TNX is yield, CL=F is WTI crude.
     "USA_MACRO_STALL_FILTER_ENABLED": True,
     "USA_MACRO_STALL_CACHE_TTL_SEC": 60.0,
@@ -14224,6 +14233,8 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
+    usa_day_after_filter_status = None
+    usa_day_after_filter_approved = False
     _rapid_state = update_rapid_move_guard(mode, df)
     if _rapid_state.get("active") and entry_allowed:
         entry_allowed = False
@@ -14270,6 +14281,63 @@ def execute_decision(
     # 매수 가능 시간이 아니면 신규진입만 보류한다.
     if not auto_buy_allowed:
         entry_allowed = False
+
+    # 10.30.07: USA DAY 신규 자동매수는 완성된 전일 AFTER 하락 + Quant BEARISH일 때만 허용.
+    # 이 필터는 /auto ON 실주문 신규진입만 제한하고, 보유 포지션 매도·손절 경로는 건드리지 않는다.
+    if (
+        mode == "USA"
+        and not is_observation_mode()
+        and get_usa_session() == "DAY"
+        and bool(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_FILTER_ENABLED", True))
+        and entry_allowed
+        and entry_signal in ("BULLISH", "BEARISH")
+    ):
+        usa_day_after_filter_status = _get_usa_daymarket_after_filter_status()
+        _after_ready = bool(usa_day_after_filter_status.get("ready", False))
+        _after_pct = usa_day_after_filter_status.get("after_move_pct")
+        _after_threshold = float(
+            usa_day_after_filter_status.get(
+                "threshold_pct",
+                LIVE_CONFIG.get("USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT", 1.50),
+            )
+            or 1.50
+        )
+        _after_drop_ok = (
+            _after_ready
+            and _after_pct is not None
+            and float(_after_pct) <= -abs(_after_threshold)
+        )
+        _quant_bearish = (
+            entry_signal == "BEARISH"
+            and trigger_signal == "BEARISH"
+        )
+
+        if _after_drop_ok and _quant_bearish:
+            usa_day_after_filter_approved = True
+            log_event_keepalive(
+                "USA_DAYMARKET_AFTER_FILTER_PASS",
+                f"🟢 [USA DAY AFTER FILTER PASS] AFTER={float(_after_pct):+.2f}% "
+                f"≤ -{abs(_after_threshold):.2f}% | QUANT=BEARISH "
+                "| DAY SOXS 신규매수 허용",
+                interval_sec=120,
+            )
+        else:
+            entry_allowed = False
+            if not _after_ready:
+                _after_reason = str(usa_day_after_filter_status.get("reason") or "AFTER 데이터 미확보")
+                _after_detail = str(usa_day_after_filter_status.get("detail") or "")
+                _after_text = f"데이터={_after_reason}" + (f" ({_after_detail})" if _after_detail else "")
+            elif not _after_drop_ok:
+                _after_text = f"AFTER={float(_after_pct):+.2f}% (기준 ≤ -{abs(_after_threshold):.2f}%)"
+            else:
+                _after_text = f"AFTER={float(_after_pct):+.2f}% 충족"
+            log_event_keepalive(
+                "USA_DAYMARKET_AFTER_FILTER_BLOCK",
+                f"⏸️ [USA DAY AFTER FILTER BLOCK] 신규 DAY 매수 보류 "
+                f"| {_after_text} | QUANT={entry_signal}/{trigger_signal} "
+                "| 기존 포지션 매도·손절은 계속 허용",
+                interval_sec=120,
+            )
 
     # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
     # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
@@ -14746,6 +14814,12 @@ def execute_decision(
             )
 
             if buy_ok:
+                if usa_day_after_filter_approved and buy_ticker == USA_INV:
+                    _send_usa_daymarket_after_filter_entry_alert(
+                        buy_ticker,
+                        usa_day_after_filter_status,
+                        entry_path="DAY 최초 진입",
+                    )
                 LIVE_CONFIG["LAST_AI_SWITCH_TS"] = time.time()
                 LIVE_CONFIG["LAST_EXECUTED_SIGNAL"] = entry_signal
                 _set_ai_final_direction(entry_signal)
@@ -15079,11 +15153,18 @@ def execute_decision(
                 LIVE_CONFIG["USA_LAST_EXECUTED_FLIP_DIRECTION"] = trigger_signal
             _set_ai_final_direction(trigger_signal)
 
-            send_telegram_message(
-                f"✅ [SWITCH COMPLETE] {mode}\n"
-                f"🎯 Gemini FINAL={trigger_signal}\n"
-                f"→ {buy_ticker} 매수 완료"
-            )
+            if usa_day_after_filter_approved and buy_ticker == USA_INV:
+                _send_usa_daymarket_after_filter_entry_alert(
+                    buy_ticker,
+                    usa_day_after_filter_status,
+                    entry_path="DAY 방향 전환",
+                )
+            else:
+                send_telegram_message(
+                    f"✅ [SWITCH COMPLETE] {mode}\n"
+                    f"🎯 Gemini FINAL={trigger_signal}\n"
+                    f"→ {buy_ticker} 매수 완료"
+                )
             return True
 
         log_to_all(
@@ -26385,6 +26466,237 @@ def _usa_day_session_is_complete(summary, day_date):
         close_gap = (expected_close - end).total_seconds()
         return 0.0 <= open_delay <= 150.0 and 0.0 <= close_gap <= 180.0
     except Exception:
+        return False
+
+
+
+def _get_usa_daymarket_after_filter_status(force=False):
+    """
+    Return the latest complete SOXL REGULAR-close -> AFTER-close direction
+    for the current KIS DAY session. Read only the existing live JSONL archive;
+    do not issue additional market-data API requests.
+    """
+    try:
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
+        threshold = max(
+            0.0,
+            float(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT", 1.50) or 1.50),
+        )
+
+        if get_usa_session(now_ny) != "DAY":
+            return {
+                "ready": False,
+                "reason": "NOT_DAY_SESSION",
+                "threshold_pct": threshold,
+            }
+
+        # NY 20:00 equals KST 09:00 in US DST and KST 10:00 in standard time.
+        # In standard time this is exactly the KIS DAY open, so wait until 10:01
+        # to use the completed AFTER close without same-minute look-ahead.
+        earliest_kst_hm = "1000" if bool(now_ny.dst()) else "1001"
+        if now_kst.strftime("%H%M") < earliest_kst_hm:
+            return {
+                "ready": False,
+                "reason": "AFTER_CLOSE_FINALIZATION_WAIT",
+                "threshold_pct": threshold,
+                "earliest_entry_kst": earliest_kst_hm,
+            }
+
+        cache_ttl = max(
+            0.0,
+            float(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_FILTER_CACHE_TTL_SEC", 5.0) or 0.0),
+        )
+        cache = LIVE_CONFIG.get("_USA_DAYMARKET_AFTER_FILTER_CACHE") or {}
+        cache_date = str(cache.get("kst_date") or "")
+        cache_ts = float(cache.get("cached_at") or 0.0)
+        cached_result = cache.get("result")
+        if (
+            not force
+            and cache_date == now_kst.strftime("%Y%m%d")
+            and isinstance(cached_result, dict)
+            and cache_ttl > 0
+            and time.time() - cache_ts < cache_ttl
+        ):
+            return dict(cached_result)
+
+        day_open_kst = now_kst.replace(
+            hour=10, minute=0, second=0, microsecond=0
+        )
+        max_gap_hours = max(
+            1.0,
+            float(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_FILTER_MAX_GAP_HOURS", 72.0) or 72.0),
+        )
+        archive_floor = (now_kst.date() - timedelta(days=4)).strftime("%Y%m%d")
+        archive_ceiling = now_kst.strftime("%Y%m%d")
+
+        try:
+            names = sorted(
+                name for name in os.listdir(LOG_DIR)
+                if name.startswith("usa_session_bars_")
+                and name.endswith(".jsonl")
+                and archive_floor <= name[len("usa_session_bars_"):-len(".jsonl")] <= archive_ceiling
+            )
+        except Exception as exc:
+            names = []
+            log_to_file(
+                f"⚠️ [USA DAY AFTER FILTER] 아카이브 목록 조회 실패: "
+                f"{type(exc).__name__}: {exc}"
+            )
+
+        raw_rows = []
+        seen = set()
+        for name in names:
+            path = os.path.join(LOG_DIR, name)
+            try:
+                with open(path, "r", encoding="utf-8") as archive:
+                    for line in archive:
+                        try:
+                            row = json.loads(line)
+                            if not isinstance(row, dict):
+                                continue
+                            if str(row.get("ticker") or "").upper().strip() != USA_LEV:
+                                continue
+                            session = str(row.get("session") or "").upper().strip()
+                            if session not in ("REG", "AFTER"):
+                                continue
+                            if _usa_session_archive_timestamp(row) is None:
+                                continue
+                            key = _usa_archive_record_key(row)
+                            if key in seen:
+                                continue
+                            seen.add(key)
+                            raw_rows.append(row)
+                        except Exception:
+                            continue
+            except Exception as exc:
+                log_to_file(
+                    f"⚠️ [USA DAY AFTER FILTER] 파일 읽기 실패 {name}: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+
+        grouped = {}
+        for row in raw_rows:
+            session_date = str(row.get("session_date") or "").strip()
+            session = str(row.get("session") or "").upper().strip()
+            if not session_date:
+                continue
+            grouped.setdefault((session_date, session), []).append(row)
+
+        candidates = []
+        for (session_date, session), rows in grouped.items():
+            if session != "AFTER":
+                continue
+            reg_rows = grouped.get((session_date, "REG")) or []
+            if not reg_rows:
+                continue
+            reg_summary = _usa_session_group_summary(reg_rows)
+            after_summary = _usa_session_group_summary(rows)
+            if not reg_summary or not after_summary:
+                continue
+            if (
+                reg_summary.get("close") is None
+                or after_summary.get("close") is None
+                or float(reg_summary["close"]) <= 0
+            ):
+                continue
+            if not _usa_market_session_close_is_complete(reg_summary, "REG"):
+                continue
+            if not _usa_market_session_close_is_complete(after_summary, "AFTER"):
+                continue
+
+            after_end = after_summary["end"]
+            if after_end > now_kst:
+                continue
+            gap_seconds = (day_open_kst - after_end).total_seconds()
+            if gap_seconds < 0 or gap_seconds > max_gap_hours * 3600.0:
+                continue
+
+            after_pct = (
+                float(after_summary["close"]) / float(reg_summary["close"]) - 1.0
+            ) * 100.0
+            candidates.append({
+                "session_date": session_date,
+                "after_end_kst": after_end.isoformat(timespec="seconds"),
+                "regular_close": float(reg_summary["close"]),
+                "after_close": float(after_summary["close"]),
+                "after_move_pct": after_pct,
+                "gap_hours": gap_seconds / 3600.0,
+            })
+
+        if not candidates:
+            result = {
+                "ready": False,
+                "reason": "NO_COMPLETE_REG_AFTER_PAIR",
+                "threshold_pct": threshold,
+                "archive_rows": len(raw_rows),
+                "archive_files": len(names),
+            }
+        else:
+            latest = max(candidates, key=lambda item: item["after_end_kst"])
+            move = float(latest["after_move_pct"])
+            result = {
+                "ready": True,
+                "reason": "AFTER_SIGNAL_READY",
+                "threshold_pct": threshold,
+                "drop_confirmed": move <= -threshold,
+                **latest,
+            }
+
+        LIVE_CONFIG["_USA_DAYMARKET_AFTER_FILTER_CACHE"] = {
+            "kst_date": now_kst.strftime("%Y%m%d"),
+            "cached_at": time.time(),
+            "result": dict(result),
+        }
+        return result
+    except Exception as exc:
+        return {
+            "ready": False,
+            "reason": f"FILTER_ERROR:{type(exc).__name__}",
+            "detail": str(exc)[:180],
+            "threshold_pct": max(
+                0.0,
+                float(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT", 1.50) or 1.50),
+            ),
+        }
+
+
+def _send_usa_daymarket_after_filter_entry_alert(ticker, status, entry_path="DAY ENTRY"):
+    """Send a high-visibility Telegram alert for a SOXS entry approved by the DAY AFTER filter."""
+    try:
+        ticker = str(ticker or "").upper().strip()
+        if ticker != USA_INV or not isinstance(status, dict) or not status.get("ready"):
+            return False
+
+        after_pct = float(status.get("after_move_pct"))
+        threshold = float(status.get("threshold_pct", 1.50))
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        message = (
+            "🚨🚨🚨 🇺🇸 [DAY MARKET 특별 진입] 🚨🚨🚨\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "🌙 애프터마켓 강한 하락 확인 → SOXS 매수\n"
+            f"• AFTER 변동률: {after_pct:+.2f}%\n"
+            f"• 매수 기준: {threshold:.2f}% 이상 하락\n"
+            "• QUANT 최종 방향: 🔴 BEARISH\n"
+            f"• 매수 종목: {ticker}\n"
+            f"• 실행 경로: {entry_path}\n"
+            "• 자동매매: /auto ON\n"
+            f"• 진입 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+            "━━━━━━━━━━━━━━━━━━━━\n"
+            "⚡ 일반 QUANT 매수와 구분되는 AFTER 하락 확인 매수입니다."
+        )
+        send_telegram_message(message)
+        log_to_file(
+            f"🚨 [USA DAY AFTER SPECIAL ENTRY] {ticker} "
+            f"| AFTER={after_pct:+.2f}% threshold=-{threshold:.2f}% "
+            f"| path={entry_path}"
+        )
+        return True
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [USA DAY AFTER SPECIAL ENTRY] 텔레그램 알림 실패: "
+            f"{type(exc).__name__}: {exc}"
+        )
         return False
 
 
