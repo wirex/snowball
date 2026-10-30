@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.33
-# 10.30.33: Send an initial USA macro report even when directional evidence is insufficient; retain mood-transition alerts.
+# Version: 10.30.34
+# 10.30.34: Send USA macro status every 5 minutes and a separate alert after a confirmed regime transition.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.33"
-KOR_ENGINE_VERSION = "10.30.33"
-USA_ENGINE_VERSION = "10.30.33"
+VERSION = "10.30.34"
+KOR_ENGINE_VERSION = "10.30.34"
+USA_ENGINE_VERSION = "10.30.34"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -22286,7 +22286,7 @@ def _build_usa_macro_mood_snapshot():
     }
 
 
-def _format_usa_macro_mood_message(snapshot):
+def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
     regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
     score = float(snapshot.get("score") or 0)
     if regime == "RISK_ON":
@@ -22308,6 +22308,7 @@ def _format_usa_macro_mood_message(snapshot):
 
     rows = [
         "🌎 [USA MACRO MONITOR]",
+        f"• 알림 구분: {report_label}",
         f"• 시장 분위기: {title}",
         f"• 판단 근거: {summary}",
         f"• 매크로 점수: {score:+.2f} | 유효 데이터 {snapshot.get('fresh_count', 0)}/4",
@@ -22326,15 +22327,23 @@ def _format_usa_macro_mood_message(snapshot):
 
 
 def usa_macro_mood_monitor_thread():
-    """Poll four macro indicators and report the initial state plus confirmed mood transitions."""
+    """Poll macro indicators every minute; send a 5-minute report and confirmed transition alerts."""
+    poll_interval_sec = 60
+    periodic_report_interval_sec = 300
+    last_periodic_report_ts = time.monotonic()
+
     log_to_file(
         "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F "
-        "| interval=5m completed bars | poll=60s | observation-only"
+        "| data_poll=60s | periodic_telegram=300s | transition_confirmation=2 polls "
+        "| completed 5m bars | observation-only"
     )
     while True:
         try:
             snapshot = _build_usa_macro_mood_snapshot()
             regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
+            now_monotonic = time.monotonic()
+            transition_alert_sent = False
+
             if regime == "INSUFFICIENT":
                 log_event_keepalive(
                     "USA_MACRO_MONITOR_INSUFFICIENT",
@@ -22351,12 +22360,14 @@ def usa_macro_mood_monitor_thread():
 
             if not sent_state:
                 # Always send one startup snapshot, including an explicit INSUFFICIENT report.
-                # This makes the monitor visible even when markets are quiet or data is delayed.
-                message = _format_usa_macro_mood_message(snapshot)
-                if send_telegram_message(message) is not False:
+                message = _format_usa_macro_mood_message(
+                    snapshot, report_label="서버 시작 최초 현황"
+                )
+                if send_telegram_message(message) is True:
                     LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
                     LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
                     LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                    last_periodic_report_ts = now_monotonic
                     log_to_file(
                         f"✅ [USA MACRO MONITOR] initial report sent | regime={regime} "
                         f"| score={snapshot.get('score')}"
@@ -22373,25 +22384,48 @@ def usa_macro_mood_monitor_thread():
                 LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = candidate_state
                 LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = candidate_count
 
-                # Require the new regime in two consecutive polls to reduce noisy flip-flops.
-                # INSUFFICIENT is also treated as a state so a persistent data outage is visible.
+                # Require two consecutive 60-second polls to reduce one-poll whipsaws.
+                # Once confirmed, send a separate transition alert without waiting for the
+                # next 5-minute scheduled report.
                 if candidate_count >= 2:
-                    message = _format_usa_macro_mood_message(snapshot)
-                    if send_telegram_message(message) is not False:
+                    message = _format_usa_macro_mood_message(
+                        snapshot, report_label="🚨 시장 분위기 전환 확인"
+                    )
+                    if send_telegram_message(message) is True:
                         LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
                         LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
                         LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                        last_periodic_report_ts = now_monotonic
+                        transition_alert_sent = True
                         log_to_file(
                             f"🔔 [USA MACRO MONITOR] regime changed | "
                             f"{sent_state} -> {regime} | score={snapshot.get('score')}"
                         )
+
+            # Send the periodic status even when the regime has not changed.
+            # A transition alert already contains the latest snapshot, so restart the
+            # 5-minute timer there to avoid sending two nearly identical messages.
+            if (
+                not transition_alert_sent
+                and last_periodic_report_ts > 0
+                and now_monotonic - last_periodic_report_ts >= periodic_report_interval_sec
+            ):
+                periodic_message = _format_usa_macro_mood_message(
+                    snapshot, report_label="🕔 5분 정기 현황"
+                )
+                if send_telegram_message(periodic_message) is True:
+                    last_periodic_report_ts = now_monotonic
+                    log_to_file(
+                        f"✅ [USA MACRO MONITOR] 5-minute report sent | regime={regime} "
+                        f"| score={snapshot.get('score')}"
+                    )
         except Exception as exc:
             log_event_keepalive(
                 "USA_MACRO_MONITOR_ERROR",
                 f"⚠️ [USA MACRO MONITOR] 오류: {type(exc).__name__}: {str(exc)[:240]}",
                 interval_sec=300,
             )
-        time.sleep(60)
+        time.sleep(poll_interval_sec)
 
 
 def _build_ai_usa_session_context():
