@@ -206,3 +206,32 @@ git pull --ff-only origin main
 python3 -m py_compile server.py
 python3 -u server.py
 ```
+
+## After-hours → KIS US Day Market Backtest
+
+A separate research utility is included at `daymarket_afterhours_backtest.py`. It does not change live trading logic.
+
+```bash
+git pull --ff-only origin main
+python3 -m pip install pandas requests
+python3 daymarket_afterhours_backtest.py --verify-data
+```
+
+The analysis requires two independent data sets:
+
+1. Alpaca 1-minute historical bars for SOXL/SOXS covering US regular close and after-hours. Collect with:
+   ```bash
+   python3 daymarket_afterhours_backtest.py --collect-afterhours --days 100
+   ```
+   Credentials are read from `ALPACA_API_KEY` and `ALPACA_API_SECRET` environment variables, or the equivalent keys in `config.json`.
+2. Historical KIS US Day Market 1-minute bars, saved as `kis_csv_data/DAYMARKET_1MIN.csv` by default. Required columns: `datetime,ticker,open,high,low,close`; timestamps must be Korea Standard Time, and tickers must be SOXL or SOXS.
+
+Run the backtest after providing the KIS Day Market CSV:
+
+```bash
+python3 daymarket_afterhours_backtest.py --daymarket-csv kis_csv_data/DAYMARKET_1MIN.csv --days 100
+```
+
+The strategy uses the completed SOXL after-hours move relative to the regular-session close: positive selects SOXL, negative selects SOXS. Entry is the first available Day Market bar open and exit is the last available Day Market bar close. Output includes per-trade results and net return summaries at 0/10/20/30 bps round-trip cost assumptions.
+
+**Important:** the script does not pretend US regular-session bars are KIS Day Market bars. Historical KIS DAY data must actually be present in the input CSV; without it, no Day Market profitability conclusion can be drawn. API feed entitlements can also limit which Alpaca extended-hours bars are returned; the script logs the selected feed and observed coverage.
