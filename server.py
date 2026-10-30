@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.07
-# 10.30.07: Gate USA DAY auto-buys on complete AFTER drop <= -1.50% plus BEARISH Quant; keep exits/stops active and send a distinct Telegram alert.
+# Version: 10.30.08
+# 10.30.08: USA DAY AFTER bearish setup alert sends with AUTO ON/OFF; real-order entry gating remains unchanged.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
@@ -255,9 +255,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.07"
-KOR_ENGINE_VERSION = "10.30.07"
-USA_ENGINE_VERSION = "10.30.07"
+VERSION = "10.30.08"
+KOR_ENGINE_VERSION = "10.30.08"
+USA_ENGINE_VERSION = "10.30.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14235,6 +14235,7 @@ def execute_decision(
     entry_filter_allowed = bool(entry_filter_allowed)
     usa_day_after_filter_status = None
     usa_day_after_filter_approved = False
+    usa_day_after_filter_signal_alerted = False
     _rapid_state = update_rapid_move_guard(mode, df)
     if _rapid_state.get("active") and entry_allowed:
         entry_allowed = False
@@ -14282,14 +14283,12 @@ def execute_decision(
     if not auto_buy_allowed:
         entry_allowed = False
 
-    # 10.30.07: USA DAY 신규 자동매수는 완성된 전일 AFTER 하락 + Quant BEARISH일 때만 허용.
-    # 이 필터는 /auto ON 실주문 신규진입만 제한하고, 보유 포지션 매도·손절 경로는 건드리지 않는다.
+    # 10.30.08: USA DAY AFTER signal detection/Telegram is independent of AUTO state.
+    # AUTO OFF still reports the setup; AUTO ON alone may use it for real BUY orders.
     if (
         mode == "USA"
-        and not is_observation_mode()
         and get_usa_session() == "DAY"
         and bool(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_FILTER_ENABLED", True))
-        and entry_allowed
         and entry_signal in ("BULLISH", "BEARISH")
     ):
         usa_day_after_filter_status = _get_usa_daymarket_after_filter_status()
@@ -14311,18 +14310,60 @@ def execute_decision(
             entry_signal == "BEARISH"
             and trigger_signal == "BEARISH"
         )
+        usa_day_after_filter_approved = bool(_after_drop_ok and _quant_bearish)
 
-        if _after_drop_ok and _quant_bearish:
-            usa_day_after_filter_approved = True
+        if usa_day_after_filter_approved:
             log_event_keepalive(
                 "USA_DAYMARKET_AFTER_FILTER_PASS",
                 f"🟢 [USA DAY AFTER FILTER PASS] AFTER={float(_after_pct):+.2f}% "
                 f"≤ -{abs(_after_threshold):.2f}% | QUANT=BEARISH "
-                "| DAY SOXS 신규매수 허용",
+                "| DAY SOXS 진입 후보 확인",
                 interval_sec=120,
             )
+            # Exactly once per session/date key; retry if Telegram delivery fails.
+            _day_alert_key = (
+                f"{datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d')}:"
+                f"{usa_day_after_filter_status.get('session_date') or 'AFTER'}:BEARISH"
+            )
+            _day_alert_state = LIVE_CONFIG.setdefault(
+                "_USA_DAYMARKET_AFTER_SPECIAL_ALERTS", {}
+            )
+            _day_auto_label = "/auto ON" if not is_observation_mode() else "/auto OFF"
+            _day_alert_text = (
+                "🚨🚨🚨 🇺🇸 [USA DAY 특별 진입 신호] 🚨🚨🚨\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                "🌙 전일 애프터마켓 강한 하락 + QUANT BEARISH 확인\n"
+                f"• AFTER 변동률: {float(_after_pct):+.2f}%\n"
+                f"• 기준: -{abs(_after_threshold):.2f}% 이하\n"
+                "• 방향: 🔴 BEARISH\n"
+                "• 대상 종목: SOXS\n"
+                f"• 자동매매: {_day_auto_label}\n"
+                + (
+                    "• 주문 상태: 🔔 신호만 감지 — 실제 주문 미실행\n"
+                    if is_observation_mode()
+                    else "• 주문 상태: 자동매매 경로에서 실행 여부 별도 판정\n"
+                )
+                + f"• 감지 시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                "⚡ 일반 QUANT 알림과 구분되는 DAY 전용 AFTER 하락 신호입니다."
+            )
+            if _day_alert_state.get(_day_alert_key) != "SENT":
+                if send_telegram_message(_day_alert_text):
+                    _day_alert_state[_day_alert_key] = "SENT"
+                    usa_day_after_filter_signal_alerted = True
+                    log_to_file(
+                        f"🚨 [USA DAY AFTER SIGNAL ALERT] sent | "
+                        f"AUTO={'OFF' if is_observation_mode() else 'ON'} "
+                        f"AFTER={float(_after_pct):+.2f}% | key={_day_alert_key}"
+                    )
+                else:
+                    log_to_file(
+                        f"⚠️ [USA DAY AFTER SIGNAL ALERT] Telegram delivery failed "
+                        f"| key={_day_alert_key}"
+                    )
+            else:
+                usa_day_after_filter_signal_alerted = True
         else:
-            entry_allowed = False
             if not _after_ready:
                 _after_reason = str(usa_day_after_filter_status.get("reason") or "AFTER 데이터 미확보")
                 _after_detail = str(usa_day_after_filter_status.get("detail") or "")
@@ -14338,6 +14379,10 @@ def execute_decision(
                 "| 기존 포지션 매도·손절은 계속 허용",
                 interval_sec=120,
             )
+
+        # Keep all existing order/risk gates. This only applies this extra DAY entry restriction while AUTO is ON.
+        if not is_observation_mode() and not usa_day_after_filter_approved:
+            entry_allowed = False
 
     # 관망 모드에서는 자동 주문뿐 아니라 불필요한 KIS 잔고조회/PRE-FLIGHT도 수행하지 않는다.
     # 반복적인 account_balance(force=True)는 KIS EGW00215 유량 제한을 유발할 수 있다.
