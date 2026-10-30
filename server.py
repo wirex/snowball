@@ -2,6 +2,7 @@
 """
 server.py - KOR / USA Unified Trading System
 # Version: 10.30.05
+# 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
 # 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
@@ -253,9 +254,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.05"
-KOR_ENGINE_VERSION = "10.30.05"
-USA_ENGINE_VERSION = "10.30.05"
+VERSION = "10.30.06"
+KOR_ENGINE_VERSION = "10.30.06"
+USA_ENGINE_VERSION = "10.30.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
