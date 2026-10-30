@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.08
-# 10.30.08: USA DAY AFTER bearish setup alert sends with AUTO ON/OFF; real-order entry gating remains unchanged.
+# Version: 10.30.09
+# 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
@@ -255,9 +255,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.08"
-KOR_ENGINE_VERSION = "10.30.08"
-USA_ENGINE_VERSION = "10.30.08"
+VERSION = "10.30.09"
+KOR_ENGINE_VERSION = "10.30.09"
+USA_ENGINE_VERSION = "10.30.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1464,8 +1464,6 @@ _VERTEX_AI_AVAILABLE = None
 GEMINI_ENABLED = bool(CONFIG.get("GEMINI_ENABLED", True))
 # 기본 AI 게이트는 유지하되 관찰 전용 스케줄러는 manual_request 경로로 호출한다.
 AI_MANUAL_ONLY = True
-GEMINI_API_KEY = str(CONFIG.get("GEMINI_API_KEY") or "").strip()
-GEMINI_API_KEY2 = str(CONFIG.get("GEMINI_API_KEY2") or "").strip()
 GEMINI_API_KEY_PAYED = str(CONFIG.get("GEMINI_API_KEY_PAYED") or "").strip()
 # One configured model is shared by Gemini API and Vertex-backed analysis.
 # GEMINI_MODEL is canonical; VERTEX_MODEL is accepted for older config files.
@@ -1600,15 +1598,17 @@ def refresh_gemini_model_config(reason="AI request", force=False):
         )
         return GEMINI_MODEL
 
-# Gemini API 키 라우팅:
-# - KOR: GEMINI_API_KEY를 먼저 사용, KOR 정규장 중 무료 키 호출 실패 시에만 PAYED fallback
-# - USA: GEMINI_API_KEY2를 먼저 사용, USA 정규장/프리마켓/애프터마켓 중 무료 키 호출 실패 시에만 PAYED fallback
-# - USA DAY 등 허용 세션 밖은 무료 키만 사용한다.
-# - 서로 다른 시장의 무료 키를 서로 섞어 쓰지 않는다.
-GEMINI_API_KEY_CANDIDATES = []  # 하위 호환/상태 표시용
+# Gemini API 공급자 정책:
+# - 모든 시장과 세션에서 유료 API 키 하나만 사용한다.
+# - 기존 무료 API 키 설정은 읽거나 호출하지 않는다.
+# - 유료 API 실패 시 무료 키로 fallback하지 않고 실패를 그대로 보고한다.
+GEMINI_API_KEY_CANDIDATES = (
+    [("PAYED", GEMINI_API_KEY_PAYED)] if GEMINI_API_KEY_PAYED else []
+)
+
 
 def _market_regular_session_open(market):
-    """해당 시장의 실제 정규장 시간에만 유료 Gemini fallback을 허용한다."""
+    """기존 세션 판정 호환 함수. Gemini 유료 API 사용 제한에는 더 이상 사용하지 않는다."""
     market = str(market or "").strip().upper()
     try:
         if market == "USA":
@@ -1627,7 +1627,7 @@ def _market_regular_session_open(market):
     except Exception as exc:
         try:
             log_to_file(
-                f"🔒 [AI PROVIDER GUARD] {market} 정규장 판정 실패 → 유료 fallback 금지: "
+                f"⚠️ [AI SESSION CHECK] {market} 정규장 판정 실패: "
                 f"{type(exc).__name__}"
             )
         except Exception:
@@ -1636,58 +1636,15 @@ def _market_regular_session_open(market):
 
 
 def _market_paid_fallback_session_open(market):
-    """유료 Gemini API fallback 허용: USA 정규장/프리마켓/애프터마켓, KOR 정규장."""
-    market = str(market or "").strip().upper()
-    try:
-        if market == "USA":
-            now_ny = datetime.now(ZoneInfo("America/New_York"))
-            if get_usa_session(now_ny) not in ("REGULAR", "PREMARKET", "AFTER"):
-                return False
-            is_open, _reason = is_trading_day("USA")
-            return bool(is_open)
-        if market == "KOR":
-            return bool(_market_regular_session_open("KOR"))
-    except Exception as exc:
-        try:
-            log_to_file(
-                f"🔒 [AI PROVIDER GUARD] {market} 유료 fallback 시간대 판정 실패 → fallback 금지: "
-                f"{type(exc).__name__}"
-            )
-        except Exception:
-            pass
-    return False
+    """유료 API는 세션 제한 없이 사용한다. 기존 호출부 호환 함수다."""
+    return bool(GEMINI_API_KEY_PAYED)
 
 
 def _gemini_key_candidates_for_market(market_type):
-    """시장별 무료 키를 먼저 사용하고, 허용 세션에만 유료 fallback 키를 뒤에 반환한다."""
-    market_type = str(market_type or "").strip().upper()
-
-    if market_type == "KOR":
-        free_label, free_key = "FREE-KOR", GEMINI_API_KEY
-    elif market_type == "USA":
-        free_label, free_key = "FREE-USA", GEMINI_API_KEY2
-    else:
-        free_label, free_key = "FREE", GEMINI_API_KEY
-
-    candidates = []
-    if free_key:
-        candidates.append((free_label, free_key))
-    if (
-        _market_paid_fallback_session_open(market_type)
-        and GEMINI_API_KEY_PAYED
-        and GEMINI_API_KEY_PAYED not in [k for _, k in candidates]
-    ):
-        candidates.append(("PAYED", GEMINI_API_KEY_PAYED))
-    return candidates
-
-# 로드 로그용: 두 무료 키와 유료 fallback의 존재 여부만 표시
-for _label, _key in (
-    ("FREE-KOR", GEMINI_API_KEY),
-    ("FREE-USA", GEMINI_API_KEY2),
-    ("PAYED", GEMINI_API_KEY_PAYED),
-):
-    if _key and _key not in [k for _, k in GEMINI_API_KEY_CANDIDATES]:
-        GEMINI_API_KEY_CANDIDATES.append((_label, _key))
+    """모든 시장에서 유료 Gemini API 키 하나만 반환한다."""
+    if not GEMINI_API_KEY_PAYED:
+        return []
+    return [("PAYED", GEMINI_API_KEY_PAYED)]
 
 
 # 터미널 실시간 모니터: 파일에는 전체 로그를 남기고, 화면에는 상태 전환/매매 전환 중심만 출력
@@ -2229,7 +2186,7 @@ if GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK:
         f"| CONFIG_GEMINI_MODEL={_raw_config_gemini_model} "
         f"| CONFIG_VERTEX_MODEL={_raw_config_vertex_model} "
         f"| MODEL={GEMINI_MODEL} SOURCE={_gemini_model_config_source()} "
-        f"| KEYS={key_labels} | KOR=FREE-KOR USA=FREE-USA FALLBACK=PAYED"
+        f"| KEYS={key_labels} | PROVIDER=PAYED_ONLY (FREE_DISABLED)"
     )
 else:
     log_to_file("⚠️ [GEMINI] 키/모듈 없음 → 장전 AI 생략")
@@ -4072,8 +4029,6 @@ JSON:
 
         for model_name in (GEMINI_MODEL,):
             for key_label, api_key in key_candidates:
-                if key_label == "PAYED" and not _market_paid_fallback_session_open(market_type):
-                    continue
                 try:
                     gemini_call_no = _gemini_call_counter(
                         "POST_REVIEW", market_type
@@ -18332,8 +18287,6 @@ def ask_gemini_premarket(market, name, stat_bias, detail):
     # 실패 시 모델 버전은 바꾸지 않고, 허용된 시간대에 한해 API 키만 fallback한다.
     for model_name in (GEMINI_MODEL,):
         for key_label, api_key in key_candidates:
-            if key_label == "PAYED" and not _market_paid_fallback_session_open(market):
-                continue
             tried.append(f"{key_label}/{model_name}")
             try:
                 client = _new_gemini_client(api_key)
@@ -21023,93 +20976,75 @@ def _usa_regular_vertex_window_open():
         return False
 
 
-def _free_gemini_key_for_market(market):
-    """Return the market-specific free Gemini Developer API key."""
-    market = str(market or "").strip().upper()
-    if market == "USA":
-        return "FREE-USA", GEMINI_API_KEY2
-    if market == "KOR":
-        return "FREE-KOR", GEMINI_API_KEY
-    return "FREE", GEMINI_API_KEY
+def _paid_gemini_key_for_market(market):
+    """Return the single configured Gemini Developer API key."""
+    if not GEMINI_API_KEY_PAYED:
+        return "PAYED", ""
+    return "PAYED", GEMINI_API_KEY_PAYED
 
 
 def _create_vertex_or_paid_client(cfg, credentials=None, market="USA", allow_vertex=None):
-    """Always create a free-key Gemini client first; paid-key use is deferred until request failure."""
+    """Create a paid-key Gemini client; free keys and Vertex fallback are disabled."""
     market = str(market or "USA").upper().strip()
-    key_label, api_key = _free_gemini_key_for_market(market)
+    key_label, api_key = _paid_gemini_key_for_market(market)
     if not api_key:
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "PAYED_MISSING"
+        LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = "config.json의 GEMINI_API_KEY_PAYED가 비어 있습니다."
         raise RuntimeError(
-            f"{market} 무료 Gemini API 키가 없습니다. 유료 키를 기본 공급자로 사용하지 않습니다."
+            "유료 Gemini API 키가 없습니다. config.json의 GEMINI_API_KEY_PAYED를 설정하세요. "
+            "무료 API 키는 사용하지 않습니다."
         )
-    if market == "USA":
-        try:
-            session_label = get_usa_session(datetime.now(ZoneInfo("America/New_York")))
-        except Exception:
-            session_label = "UNKNOWN"
-    else:
-        session_label = "REGULAR" if _market_regular_session_open(market) else "NON_REGULAR"
-    paid_window = (
-        "USA REGULAR/PREMARKET/AFTER"
-        if market == "USA"
-        else "KOR REGULAR"
-    )
+    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "PAYED"
+    LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
     log_to_file(
-        f"🔒 [AI PROVIDER ROUTE] market={market} session={session_label} "
-        f"→ {key_label} 무료 API 먼저 사용; 요청 실패 시 {paid_window}에 PAYED fallback"
+        f"🔒 [AI PROVIDER ROUTE] market={market} "
+        "→ PAYED 유료 Gemini API 단독 사용 (무료 API 비활성화, 세션 제한 없음)"
     )
     return _new_gemini_client(api_key), key_label
 
 
-def _enforce_free_provider_offhours(client, provider, ticker, model, market="USA"):
-    """Allow paid key only in USA REGULAR/PREMARKET/AFTER or KOR REGULAR sessions."""
-    provider = str(provider or "").strip()
-    market = str(market or "USA").strip().upper()
-    if provider in ("FREE-KOR", "FREE-USA", "FREE"):
-        return client, provider, model
-    if provider == "GEMINI_API_KEY_PAYED":
-        if not _market_paid_fallback_session_open(market):
-            allowed = "USA regular/premarket/aftermarket" if market == "USA" else "KOR regular"
-            raise RuntimeError(
-                f"AI provider policy violation: GEMINI_API_KEY_PAYED is prohibited outside {allowed} hours."
-            )
-        return client, provider, model
-    # This key-first route intentionally does not initialize Vertex service-account clients.
-    raise RuntimeError(
-        f"AI provider policy violation: unsupported provider {provider!r}; free API key must be tried first."
-    )
+def _enforce_paid_provider(client, provider, ticker, model, market="USA"):
+    """Reject any provider other than the configured paid Gemini API key."""
+    provider = str(provider or "").strip().upper()
+    if provider not in ("PAYED", "GEMINI_API_KEY_PAYED"):
+        raise RuntimeError(
+            f"AI provider policy violation: {provider or 'UNKNOWN'}; "
+            "유료 Gemini API만 허용됩니다."
+        )
+    if not GEMINI_API_KEY_PAYED:
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "PAYED_MISSING"
+        raise RuntimeError("config.json의 GEMINI_API_KEY_PAYED가 설정되지 않았습니다.")
+    return client, "PAYED", model
 
 
 def _gemini_provider_display_label(provider):
-    """Return a safe user-facing label for the actual Gemini API route; never expose keys."""
+    """Show only paid API status; never expose API key values."""
     provider = str(provider or "").strip().upper()
-    if provider in ("FREE-KOR", "FREE-USA", "FREE"):
-        return "무료 Gemini API"
     if provider in ("GEMINI_API_KEY_PAYED", "PAYED"):
         return "유료 Gemini API"
-    if provider == "FREE_PENDING":
-        return "무료 Gemini API 호출 중"
-    if provider == "FREE_FAILED":
-        return "무료 API 실패 (유료 API 미사용)"
-    if provider == "FREE_FAILED_PAID_PENDING":
-        return "무료 API 실패 → 유료 API 재시도 중"
-    if provider == "FREE_FAILED_PAID_FAILED":
-        return "무료·유료 API 모두 실패"
+    if provider in ("PAYED_PENDING", "PAID_PENDING"):
+        return "유료 Gemini API 호출 중"
+    if provider in ("PAYED_FAILED", "PAID_FAILED"):
+        return "유료 API 실패"
+    if provider in ("PAYED_MISSING", "PAID_MISSING"):
+        return "유료 API 키 미설정"
     if provider == "NOT_STARTED":
         return "API 호출 전"
-    return "사용 API 확인 불가"
+    return "유료 API 상태 확인 불가"
 
 
-def _generate_content_with_paid_key_fallback(client, provider, ticker, model, contents, config, market="USA"):
-    """Try the market's free API first; use paid fallback after errors in allowed sessions."""
+def _generate_content_paid_only(client, provider, ticker, model, contents, config, market="USA"):
+    """Generate content with the paid API key only; never fall back to another key."""
     market = str(market or "USA").strip().upper()
-    client, provider, model = _enforce_free_provider_offhours(
+    client, provider, model = _enforce_paid_provider(
         client, provider, ticker, model, market=market
     )
-    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_PENDING"
-    free_request_started = time.monotonic()
+    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "PAYED_PENDING"
+    LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
+    started = time.monotonic()
     log_to_file(
         f"⏳ [GEMINI REQUEST] START market={market} ticker={ticker} "
-        f"provider={provider} model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s sdk_attempts=1"
+        f"provider=PAYED model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s sdk_attempts=1"
     )
     try:
         response = client.models.generate_content(
@@ -21117,75 +21052,25 @@ def _generate_content_with_paid_key_fallback(client, provider, ticker, model, co
             contents=contents,
             config=config,
         )
-        elapsed = time.monotonic() - free_request_started
-        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = provider
-        log_to_file(
-            f"✅ [AI FREE API OK] market={market} provider={provider} model={model} "
-            f"elapsed={elapsed:.1f}s"
+    except Exception as error:
+        elapsed = time.monotonic() - started
+        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "PAYED_FAILED"
+        LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = (
+            f"{type(error).__name__}: {str(error)[:500]}"
         )
-        return response, client, provider
-    except Exception as free_error:
-        elapsed = time.monotonic() - free_request_started
-        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED"
         log_to_file(
-            f"⚠️ [FREE GEMINI ERROR] market={market} provider={provider} ticker={ticker} "
+            f"❌ [AI PAID API FAILED] market={market} ticker={ticker} "
             f"model={model} elapsed={elapsed:.1f}s "
-            f"error={type(free_error).__name__}: {str(free_error)[:240]}"
+            f"error={type(error).__name__}: {str(error)[:300]}"
         )
-        if provider not in ("FREE-KOR", "FREE-USA", "FREE"):
-            raise
-        if not _market_paid_fallback_session_open(market):
-            allowed = "정규장/프리마켓/애프터마켓" if market == "USA" else "정규장"
-            log_to_file(
-                f"⏭️ [AI PAID FALLBACK SKIP] {market} 허용 세션({allowed}) 외 무료 키 오류; "
-                "유료 키 사용 금지"
-            )
-            raise
-        if not GEMINI_API_KEY_PAYED:
-            allowed = "정규장/프리마켓/애프터마켓" if market == "USA" else "정규장"
-            log_to_file(
-                f"⚠️ [AI PAID FALLBACK UNAVAILABLE] {market} 허용 세션={allowed}, "
-                "그러나 GEMINI_API_KEY_PAYED 미설정"
-            )
-            raise
-
-        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED_PAID_PENDING"
-        log_to_file(
-            f"🔁 [AI PAID FALLBACK] market={market} 무료 키 {provider} 요청 실패 "
-            f"→ GEMINI_API_KEY_PAYED(유료 API)로 1회 재시도 "
-            f"| model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s"
-        )
-        paid_client = _new_gemini_client(GEMINI_API_KEY_PAYED)
-        paid_request_started = time.monotonic()
-        log_to_file(
-            f"⏳ [GEMINI REQUEST] START market={market} ticker={ticker} "
-            f"provider=PAYED model={model} timeout={GEMINI_API_TIMEOUT_MS // 1000}s sdk_attempts=1"
-        )
-        try:
-            response = paid_client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=config,
-            )
-        except Exception as paid_error:
-            paid_elapsed = time.monotonic() - paid_request_started
-            LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "FREE_FAILED_PAID_FAILED"
-            log_to_file(
-                f"❌ [AI PAID FALLBACK FAILED] market={market} elapsed={paid_elapsed:.1f}s "
-                f"free_error={type(free_error).__name__}: {str(free_error)[:160]} | "
-                f"paid_error={type(paid_error).__name__}: {str(paid_error)[:200]}"
-            )
-            raise RuntimeError(
-                "GEMINI_API_KEY_PAYED fallback failed after free-key error: "
-                f"{type(paid_error).__name__}: {str(paid_error)[:240]}"
-            ) from paid_error
-        paid_elapsed = time.monotonic() - paid_request_started
-        LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "GEMINI_API_KEY_PAYED"
-        log_to_file(
-            f"✅ [AI PAID FALLBACK OK] market={market} provider=GEMINI_API_KEY_PAYED "
-            f"[유료 Gemini API] model={model} elapsed={paid_elapsed:.1f}s"
-        )
-        return response, paid_client, "GEMINI_API_KEY_PAYED"
+        raise
+    elapsed = time.monotonic() - started
+    LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "PAYED"
+    log_to_file(
+        f"✅ [AI PAID API OK] market={market} provider=PAYED "
+        f"[유료 Gemini API] model={model} elapsed={elapsed:.1f}s"
+    )
+    return response, client, "PAYED"
 
 
 
@@ -22513,8 +22398,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
     if AI_MANUAL_ONLY and not (manual_request or observation_only or bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))):
         log_to_file("⏭️ [GEMINI API] 허용된 호출 경로가 아님 — /ai, 장전 1회 또는 관찰 전용 호출만 허용")
         return False
-    # 키 라우팅 요구사항: 무료 시장별 API 키부터 시도한다.
-    # USA 정규장/애프터마켓, KOR 정규장 중 무료 요청이 실패한 경우에만 유료 키를 fallback으로 사용한다.
+    # 모든 시장/시간대에서 유료 API 키만 사용하며 다른 키로 fallback하지 않는다.
     _use_vertex_provider = False
     cfg = {
         "enabled": True,
@@ -22533,7 +22417,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         _paid_window_label = "KOR REGULAR"
     log_to_file(
         f"🔒 [AI PROVIDER ROUTE] market={market} session={_regular_label} "
-        f"→ FREE API primary; {_paid_window_label} paid fallback after free-key request error"
+        "→ PAYED 유료 Gemini API only; other keys disabled; no session restriction"
     )
     LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
     LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "NOT_STARTED"
@@ -22795,7 +22679,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                 # 응답 형식은 response_schema로 계속 제한한다.
                 max_output_tokens=4096,
         )
-        response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+        response, client, _ai_provider = _generate_content_paid_only(
             client, _ai_provider, ticker, cfg["model"], prompt, _generation_config, market=market
         )
         log_to_file(f"🧠 [AI PROVIDER] {ticker} provider={_ai_provider}")
@@ -22859,7 +22743,7 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
                     },
                     max_output_tokens=1024,
                 )
-                retry_response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+                retry_response, client, _ai_provider = _generate_content_paid_only(
                     client, _ai_provider, ticker, cfg["model"], retry_prompt, _retry_config, market=market
                 )
                 retry_raw_text = _vertex_response_text(retry_response)
@@ -23247,7 +23131,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
 
     ticker = "KOSPI200"
     LIVE_CONFIG["AI_LAST_PROVIDER_USED"] = "NOT_STARTED"
-    # KOR uses FREE-KOR first; GEMINI_API_KEY_PAYED is permitted only after request failure during KOR regular hours.
+    # KOR uses the paid Gemini API key only, regardless of session.
     _use_vertex_provider = False
     try:
         if _use_vertex_provider:
@@ -23314,7 +23198,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
             credentials = None
             project_id = ""
             log_to_file(
-                "🔒 [AI PROVIDER ROUTE] KOR → FREE-KOR primary; PAYED fallback only after error during KOR regular hours"
+                "🔒 [AI PROVIDER ROUTE] KOR → PAYED 유료 Gemini API only; no session restriction"
             )
 
         k200f = fetch_k200_futures_quote()
@@ -23576,7 +23460,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         },
                         max_output_tokens=4096,
                 )
-                response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+                response, client, _ai_provider = _generate_content_paid_only(
                     client, _ai_provider, ticker, cfg["model"], prompt, _kor_generation_config, market="KOR"
                 )
                 log_to_file(f"🧠 [AI PROVIDER] {ticker} provider={_ai_provider}")
@@ -23584,8 +23468,6 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                 break
             except Exception as vertex_error:
                 error_text = str(vertex_error)
-                if "GEMINI_API_KEY_PAYED fallback failed after free-key error" in error_text:
-                    raise
                 is_429 = (
                     "429" in error_text
                     or "RESOURCE_EXHAUSTED" in error_text.upper()
@@ -23600,8 +23482,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                     raise
                 if is_429:
                     log_to_file(
-                        f"⏸️ [FREE GEMINI] {ticker} 429 rate limit → "
-                        "정규장이면 유료 fallback을 이미 시도했으므로 추가 재시도 중단"
+                        f"⏸️ [PAID GEMINI] {ticker} 429 rate limit → 유료 API 요청 실패; 다른 키 fallback 없음"
                     )
                     raise
                 if vertex_attempt >= vertex_attempts - 1:
@@ -23674,7 +23555,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
                         },
                         max_output_tokens=1024,
                     )
-                    retry_response, client, _ai_provider = _generate_content_with_paid_key_fallback(
+                    retry_response, client, _ai_provider = _generate_content_paid_only(
                         client, _ai_provider, ticker, cfg["model"], retry_prompt, _retry_config, market="KOR"
                     )
                     retry_raw_text = _vertex_response_text(retry_response)
