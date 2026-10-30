@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.32
-# 10.30.32: Correct USA /ai macro-section matching for ticker and market labels.
+# Version: 10.30.33
+# 10.30.33: Send an initial USA macro report even when directional evidence is insufficient; retain mood-transition alerts.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.32"
-KOR_ENGINE_VERSION = "10.30.32"
-USA_ENGINE_VERSION = "10.30.32"
+VERSION = "10.30.33"
+KOR_ENGINE_VERSION = "10.30.33"
+USA_ENGINE_VERSION = "10.30.33"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -22287,7 +22287,7 @@ def _build_usa_macro_mood_snapshot():
 
 
 def _format_usa_macro_mood_message(snapshot):
-    regime = str(snapshot.get("regime") or "MIXED")
+    regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
     score = float(snapshot.get("score") or 0)
     if regime == "RISK_ON":
         title = "🟢 상승 우호 분위기 — RISK ON"
@@ -22297,6 +22297,10 @@ def _format_usa_macro_mood_message(snapshot):
         title = "🔴 하락 경계 분위기 — RISK OFF"
         summary = "나스닥 선물 약세와 변동성·금리·유가 부담이 우세합니다."
         stance = "SOXL: 주의 / SOXS: 상대적으로 우호적"
+    elif regime == "INSUFFICIENT":
+        title = "⚪ 판단 보류 — 최신 데이터 또는 방향 근거 부족"
+        summary = "유효한 최신 지표가 부족하거나 여러 지표에서 뚜렷한 방향이 확인되지 않았습니다."
+        stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
     else:
         title = "🟡 방향 혼조 — MIXED"
         summary = "4개 지표의 방향이 엇갈리거나 상승·하락 근거가 충분히 모이지 않았습니다."
@@ -22305,6 +22309,7 @@ def _format_usa_macro_mood_message(snapshot):
     rows = [
         "🌎 [USA MACRO MONITOR]",
         f"• 시장 분위기: {title}",
+        f"• 판단 근거: {summary}",
         f"• 매크로 점수: {score:+.2f} | 유효 데이터 {snapshot.get('fresh_count', 0)}/4",
         f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
     ]
@@ -22321,7 +22326,7 @@ def _format_usa_macro_mood_message(snapshot):
 
 
 def usa_macro_mood_monitor_thread():
-    """Poll four macro indicators and notify only on a confirmed mood transition."""
+    """Poll four macro indicators and report the initial state plus confirmed mood transitions."""
     log_to_file(
         "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F "
         "| interval=5m completed bars | poll=60s | observation-only"
@@ -22329,55 +22334,57 @@ def usa_macro_mood_monitor_thread():
     while True:
         try:
             snapshot = _build_usa_macro_mood_snapshot()
-            regime = str(snapshot.get("regime") or "INSUFFICIENT")
+            regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
             if regime == "INSUFFICIENT":
                 log_event_keepalive(
                     "USA_MACRO_MONITOR_INSUFFICIENT",
-                    "⏳ [USA MACRO MONITOR] 유효한 최신 지표가 2개 미만이거나 방향 근거가 부족하여 판정을 보류합니다.",
+                    "⏳ [USA MACRO MONITOR] 유효한 최신 지표가 2개 미만이거나 방향 근거가 부족하여 판단을 보류합니다.",
                     interval_sec=300,
                 )
-            else:
-                sent_state = LIVE_CONFIG.get("_USA_MACRO_MONITOR_LAST_SENT")
-                candidate_state = LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE")
-                try:
-                    candidate_count = int(LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE_COUNT") or 0)
-                except (TypeError, ValueError):
-                    candidate_count = 0
 
-                if not sent_state:
-                    # Send one initial read so the user knows the current backdrop after startup.
+            sent_state = LIVE_CONFIG.get("_USA_MACRO_MONITOR_LAST_SENT")
+            candidate_state = LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE")
+            try:
+                candidate_count = int(LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE_COUNT") or 0)
+            except (TypeError, ValueError):
+                candidate_count = 0
+
+            if not sent_state:
+                # Always send one startup snapshot, including an explicit INSUFFICIENT report.
+                # This makes the monitor visible even when markets are quiet or data is delayed.
+                message = _format_usa_macro_mood_message(snapshot)
+                if send_telegram_message(message) is not False:
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                    log_to_file(
+                        f"✅ [USA MACRO MONITOR] initial report sent | regime={regime} "
+                        f"| score={snapshot.get('score')}"
+                    )
+            elif regime == sent_state:
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+            else:
+                if regime == candidate_state:
+                    candidate_count += 1
+                else:
+                    candidate_state = regime
+                    candidate_count = 1
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = candidate_state
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = candidate_count
+
+                # Require the new regime in two consecutive polls to reduce noisy flip-flops.
+                # INSUFFICIENT is also treated as a state so a persistent data outage is visible.
+                if candidate_count >= 2:
                     message = _format_usa_macro_mood_message(snapshot)
                     if send_telegram_message(message) is not False:
                         LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
                         LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
                         LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
                         log_to_file(
-                            f"✅ [USA MACRO MONITOR] initial report sent | regime={regime} "
-                            f"| score={snapshot.get('score')}"
+                            f"🔔 [USA MACRO MONITOR] regime changed | "
+                            f"{sent_state} -> {regime} | score={snapshot.get('score')}"
                         )
-                elif regime == sent_state:
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
-                else:
-                    if regime == candidate_state:
-                        candidate_count += 1
-                    else:
-                        candidate_state = regime
-                        candidate_count = 1
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = candidate_state
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = candidate_count
-
-                    # Require the new regime in two consecutive polls to reduce noisy flip-flops.
-                    if candidate_count >= 2:
-                        message = _format_usa_macro_mood_message(snapshot)
-                        if send_telegram_message(message) is not False:
-                            LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
-                            LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
-                            LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
-                            log_to_file(
-                                f"🔔 [USA MACRO MONITOR] regime changed | "
-                                f"{sent_state} -> {regime} | score={snapshot.get('score')}"
-                            )
         except Exception as exc:
             log_event_keepalive(
                 "USA_MACRO_MONITOR_ERROR",
