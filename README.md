@@ -213,8 +213,11 @@ A separate research utility is included at `daymarket_afterhours_backtest.py`. I
 
 ```bash
 git pull --ff-only origin main
-python3 -m pip install pandas requests
-python3 daymarket_afterhours_backtest.py --verify-data
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-daymarket.txt
+python daymarket_afterhours_backtest.py --verify-data
 ```
 
 The analysis requires two independent data sets:
