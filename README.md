@@ -132,9 +132,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.30.09**
+**10.30.10**
 
 ### Recent Version History
+
+- **10.30.10** — Add observation-only USA macro mood monitor for NQ=F, ^VIX, ^TNX and CL=F using completed 5-minute bars and 5/15-minute momentum; notify only on initial state and confirmed two-poll regime transitions. No QUANT or order changes.
 
 - **10.30.09** — Route all Gemini requests through the paid API key only; remove free-key routing and session limits.
 
