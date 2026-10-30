@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.02
+# Version: 10.30.03
+# 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
 # 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
@@ -250,9 +251,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.02"
-KOR_ENGINE_VERSION = "10.30.02"
-USA_ENGINE_VERSION = "10.30.02"
+VERSION = "10.30.03"
+KOR_ENGINE_VERSION = "10.30.03"
+USA_ENGINE_VERSION = "10.30.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24277,35 +24278,72 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
 
 
 def _classify_naver_ai_briefing_direction(briefing_text):
-    """Classify existing Naver briefing text as a cautious secondary signal; no model call."""
-    value = str(briefing_text or "").strip()
-    if not value or any(x in value for x in ("조회 실패", "찾지 못했습니다", "브리핑 본문을 가져오지 못했습니다")):
-        return "UNAVAILABLE"
-    positive_terms = ("강세", "상승", "매수 유입", "매수세", "반등", "상향", "돌파", "호실적", "실적 개선", "수요 증가", "상승세", "오름세")
-    negative_terms = ("약세", "하락", "매도 유입", "매도세", "급락", "하향", "이탈", "실적 악화", "수요 감소", "하락세", "위험회피")
-    positive = sum(value.count(term) for term in positive_terms)
-    negative = sum(value.count(term) for term in negative_terms)
-    if positive > negative and positive >= 2:
-        return "BULLISH"
-    if negative > positive and negative >= 2:
-        return "BEARISH"
-    return "NEUTRAL"
+    """Classify Naver market briefing text using contextual Korean market phrases."""
+    return _classify_naver_ai_briefing_details(briefing_text).get("direction", "UNAVAILABLE")
 
 
 def _classify_naver_ai_briefing_details(briefing_text):
-    """Return rule-based Naver briefing direction/score/date details without calling any model API."""
+    """Rule-based directional evidence scoring; observation only and no model/API call."""
     value = str(briefing_text or "").strip()
-    direction = _classify_naver_ai_briefing_direction(value)
-    positive_terms = (
-        "강세", "상승", "매수 유입", "매수세", "반등", "상향", "돌파", "호실적",
-        "실적 개선", "수요 증가", "상승세", "오름세"
+    if not value or any(
+        marker in value
+        for marker in ("조회 실패", "찾지 못했습니다", "브리핑 본문을 가져오지 못했습니다")
+    ):
+        return {
+            "direction": "UNAVAILABLE",
+            "positive_score": 0,
+            "negative_score": 0,
+            "positive_points": 0,
+            "negative_points": 0,
+            "published_date": "",
+            "published_today": False,
+            "reason": "브리핑 자료를 사용할 수 없음",
+        }
+
+    # Each pattern captures market language the previous literal-keyword counter missed,
+    # including percentage moves and contextual phrases such as 밀리다/낙폭 확대/실적 부진.
+    # Count each phrase category once per occurrence, then apply severity weights.
+    positive_patterns = (
+        (r"강세|상승세|오름세|상승|오르(?:며|고|는|한|했다|했다가)?", 2),
+        (r"매수\s*유입|매수세", 2),
+        (r"반등|회복|상향|돌파", 2),
+        (r"호실적|실적\s*개선|수요\s*증가", 2),
+        (r"\+\s*\d+(?:\.\d+)?\s*%", 1),
     )
-    negative_terms = (
-        "약세", "하락", "매도 유입", "매도세", "급락", "하향", "이탈", "실적 악화",
-        "수요 감소", "하락세", "위험회피"
+    negative_patterns = (
+        (r"급락|폭락|급격한\s*하락|큰\s*폭의\s*하락", 3),
+        (r"약세|하락세|하락|밀리(?:며|면서|고|는|린|렸다)?", 2),
+        (r"낙폭\s*(?:확대|키우|커지)|낙폭을\s*키우", 2),
+        (r"매도\s*유입|매도세|위험\s*회피|위험회피", 2),
+        (r"실적\s*부진|실적\s*악화|수요\s*감소|투자심리\s*악화", 2),
+        (r"흔들리(?:며|고|는|ㄴ|었다)?|불안\s*확산", 1),
+        (r"하향|이탈", 1),
+        (r"-\s*\d+(?:\.\d+)?\s*%", 1),
     )
-    positive_score = sum(value.count(term) for term in positive_terms)
-    negative_score = sum(value.count(term) for term in negative_terms)
+
+    def _score_patterns(patterns):
+        count = 0
+        points = 0
+        for pattern, weight in patterns:
+            matches = re.findall(pattern, value, flags=re.IGNORECASE)
+            matched_count = len(matches)
+            count += matched_count
+            points += matched_count * weight
+        return count, points
+
+    positive_score, positive_points = _score_patterns(positive_patterns)
+    negative_score, negative_points = _score_patterns(negative_patterns)
+
+    # Require meaningful directional separation. A lone positive defensive-stock
+    # mention should not cancel several broad-market/sector downside signals.
+    score_gap = positive_points - negative_points
+    if positive_points >= 2 and score_gap >= 2:
+        direction = "BULLISH"
+    elif negative_points >= 2 and score_gap <= -2:
+        direction = "BEARISH"
+    else:
+        direction = "NEUTRAL"
+
     published_date = ""
     published_match = re.search(
         r"게시 시각\(네이버 제공\):\s*(20\d{2}-\d{2}-\d{2})",
@@ -24315,27 +24353,40 @@ def _classify_naver_ai_briefing_details(briefing_text):
         published_date = published_match.group(1)
     today_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
     published_today = bool(published_date and published_date == today_kst)
+
     if direction == "BULLISH":
-        reason = f"상승 키워드 {positive_score}개 > 하락 키워드 {negative_score}개"
+        reason = (
+            f"상승 근거 우세 (상승 {positive_score}, 하락 {negative_score}; "
+            f"가중점수 +{positive_points}/-{negative_points})"
+        )
     elif direction == "BEARISH":
-        reason = f"하락 키워드 {negative_score}개 > 상승 키워드 {positive_score}개"
+        reason = (
+            f"하락 근거 우세 (상승 {positive_score}, 하락 {negative_score}; "
+            f"가중점수 +{positive_points}/-{negative_points})"
+        )
     elif direction == "UNAVAILABLE":
         reason = "브리핑 자료를 사용할 수 없음"
     else:
-        reason = f"방향 근거 불충분/혼재 (상승 {positive_score}, 하락 {negative_score})"
+        reason = (
+            f"방향 근거 불충분/혼재 (상승 {positive_score}, 하락 {negative_score}; "
+            f"가중점수 +{positive_points}/-{negative_points})"
+        )
+
     if not published_date:
         reason += " | 발행일 확인 불가"
     elif not published_today:
         reason += f" | 오늘 발행 아님({published_date})"
+
     return {
         "direction": direction,
         "positive_score": int(positive_score),
         "negative_score": int(negative_score),
+        "positive_points": int(positive_points),
+        "negative_points": int(negative_points),
         "published_date": published_date,
         "published_today": published_today,
         "reason": reason,
     }
-
 
 def _refresh_naver_cross_briefing_cache(force=False):
     """Refresh the public Naver briefing cache; no Gemini/Google API is used."""
