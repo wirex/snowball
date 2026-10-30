@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.03
+# Version: 10.30.04
+# 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
 # 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
@@ -251,9 +252,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.03"
-KOR_ENGINE_VERSION = "10.30.03"
-USA_ENGINE_VERSION = "10.30.03"
+VERSION = "10.30.04"
+KOR_ENGINE_VERSION = "10.30.04"
+USA_ENGINE_VERSION = "10.30.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6213,7 +6214,181 @@ def save_usa_buffer():
         log_to_file(f"⚠️ [USA_BUFFER] 저장 실패: {e}")
 
 
+# ==============================================================================
+# 10.30.04: Persistent USA session history for AFTER -> DAY research
+# ==============================================================================
+USA_SESSION_ARCHIVE_INDEX = {}
+USA_SESSION_ARCHIVE_INDEX_LOADED = set()
+
+
+def _usa_archive_number(value):
+    try:
+        number = float(value)
+        if number != number or number in (float("inf"), float("-inf")):
+            return None
+        return number
+    except (TypeError, ValueError):
+        return None
+
+
+def _usa_archive_timestamp_kst(bar):
+    """Return the sampled minute timestamp in KST; legacy rows fall back to NY minute_key."""
+    kst_tz = ZoneInfo("Asia/Seoul")
+    ny_tz = ZoneInfo("America/New_York")
+    raw = str((bar or {}).get("ts_kst") or "").strip()
+    if raw:
+        try:
+            parsed = datetime.fromisoformat(raw)
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=kst_tz)
+            return parsed.astimezone(kst_tz)
+        except Exception:
+            pass
+    minute_key = str((bar or {}).get("minute_key") or "").strip()
+    try:
+        parsed = datetime.strptime(minute_key, "%Y%m%d%H%M").replace(tzinfo=ny_tz)
+        return parsed.astimezone(kst_tz)
+    except Exception:
+        return None
+
+
+def _usa_archive_record_key(record):
+    return "|".join(
+        str(record.get(key) or "")
+        for key in ("ticker", "session_date", "session", "minute_key")
+    )
+
+
+def _archive_usa_session_bar(ticker, bar):
+    """Append one completed DAY/REG/AFTER minute bar; duplicate-safe across restarts."""
+    try:
+        ticker = str(ticker or "").upper().strip()
+        if ticker not in (USA_LEV, USA_INV) or not isinstance(bar, dict):
+            return False
+        session = str(bar.get("session") or "").upper().strip()
+        if session not in ("DAY", "REG", "AFTER"):
+            return False
+
+        minute_key = str(bar.get("minute_key") or "").strip()
+        session_date = str(bar.get("session_date") or "").strip()
+        if not minute_key or not session_date:
+            return False
+
+        timestamp_kst = _usa_archive_timestamp_kst(bar)
+        if timestamp_kst is None:
+            return False
+        collection_date = timestamp_kst.strftime("%Y%m%d")
+        os.makedirs(LOG_DIR, exist_ok=True)
+        path = os.path.join(LOG_DIR, f"usa_session_bars_{collection_date}.jsonl")
+
+        if collection_date not in USA_SESSION_ARCHIVE_INDEX_LOADED:
+            known = set()
+            if os.path.exists(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as existing:
+                        for line in existing:
+                            try:
+                                old_record = json.loads(line)
+                                known.add(_usa_archive_record_key(old_record))
+                            except Exception:
+                                continue
+                except Exception:
+                    pass
+            USA_SESSION_ARCHIVE_INDEX[collection_date] = known
+            USA_SESSION_ARCHIVE_INDEX_LOADED.add(collection_date)
+
+        record = {
+            "archive_version": 1,
+            "ticker": ticker,
+            "session": session,
+            "session_date": session_date,
+            "minute_key": minute_key,
+            "ts_kst": timestamp_kst.isoformat(timespec="seconds"),
+            "ts_ny": str(bar.get("ts_ny") or ""),
+            "open": _usa_archive_number(bar.get("stck_oprc")),
+            "high": _usa_archive_number(bar.get("stck_hgpr")),
+            "low": _usa_archive_number(bar.get("stck_lwpr")),
+            "close": _usa_archive_number(bar.get("stck_prpr")),
+            "volume": _usa_archive_number(bar.get("volume")),
+        }
+        record_key = _usa_archive_record_key(record)
+        known = USA_SESSION_ARCHIVE_INDEX.setdefault(collection_date, set())
+        if record_key in known:
+            return False
+
+        with open(path, "a", encoding="utf-8") as archive:
+            archive.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+            archive.flush()
+        known.add(record_key)
+        return True
+    except Exception as e:
+        try:
+            log_to_file(
+                f"⚠️ [USA SESSION ARCHIVE] 저장 실패 | {ticker}: "
+                f"{type(e).__name__}: {e}"
+            )
+        except Exception:
+            pass
+        return False
+
+
+def collect_usa_session_history(force=False):
+    """Sample both leveraged ETFs at least once per minute in DAY/REGULAR/AFTER sessions."""
+    try:
+        session = get_usa_session()
+        if session not in ("DAY", "REGULAR", "AFTER"):
+            return False
+
+        now_ts = time.time()
+        last_ts = float(LIVE_CONFIG.get("_USA_SESSION_HISTORY_COLLECT_TS", 0.0) or 0.0)
+        if not force and now_ts - last_ts < 55.0:
+            return False
+        LIVE_CONFIG["_USA_SESSION_HISTORY_COLLECT_TS"] = now_ts
+
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        current_minute_key = now_ny.strftime("%Y%m%d%H%M")
+        current_mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+        ).upper().strip()
+        active_ticker = str(CURRENT_LEV or "").upper().strip() if current_mode == "USA" else ""
+
+        collected = []
+        for ticker in (USA_LEV, USA_INV):
+            # In USA mode the primary engine fetches CURRENT_LEV immediately after this
+            # collector; collect only the opposite ETF here to avoid a duplicate quote call.
+            if ticker == active_ticker:
+                continue
+            ticker_buffer = USA_PRICE_BUFFER.get(ticker) or []
+            if ticker_buffer and str(ticker_buffer[-1].get("minute_key") or "") == current_minute_key:
+                continue
+            frame = fetch_market_dataframe(ticker, mode="USA")
+            bars = 0 if frame is None else len(frame)
+            collected.append(f"{ticker}:{bars}")
+
+        log_event_keepalive(
+            "USA_SESSION_HISTORY_COLLECT",
+            f"🗃️ [USA SESSION HISTORY] session={session} | "
+            f"sampled={','.join(collected) if collected else 'primary ticker supplied by engine'}",
+            interval_sec=300,
+        )
+        return True
+    except Exception as e:
+        log_event_keepalive(
+            "USA_SESSION_HISTORY_COLLECT_ERROR",
+            f"⚠️ [USA SESSION HISTORY] 수집 예외: {type(e).__name__}: {e}",
+            interval_sec=120,
+        )
+        return False
+
+
 USA_PRICE_BUFFER = load_usa_buffer()
+
+# On restart, import already-buffered completed rows into the permanent archive.
+# The final row is still forming and is archived when the next minute/session begins.
+for _archive_ticker, _archive_rows in list(USA_PRICE_BUFFER.items()):
+    if isinstance(_archive_rows, list):
+        for _archive_row in _archive_rows[:-1]:
+            _archive_usa_session_bar(_archive_ticker, _archive_row)
 
 
 def _session_date(mode: str) -> str:
@@ -7485,6 +7660,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             # 2개로 줄어 BULLISH/BEARISH가 NEUTRAL로 바뀌는 문제를 막는다.
             # 실제 거래일이 바뀌었을 때만 기존 가격 버퍼를 초기화한다.
             if last_date != current_date:
+                # Preserve the final completed bar from the session being closed.
+                _archive_usa_session_bar(ticker, last)
                 log_to_file(
                     f"🔄 [USA BUFFER] 새 거래일 시작 → "
                     f"{ticker} 기존 버퍼 초기화 | "
@@ -7508,6 +7685,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             # 같은 1분봉이면 OHLC 갱신
             if last_min_key == current_min_key:
 
+                last.setdefault("ts_ny", now.isoformat(timespec="seconds"))
+                last.setdefault("ts_kst", now_kst.isoformat(timespec="seconds"))
                 last["stck_prpr"] = price
 
                 try:
@@ -7556,9 +7735,13 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
             # 새로운 1분봉
             else:
+                # Archive the just-completed minute before opening the next one.
+                _archive_usa_session_bar(ticker, last)
                 buf.append(
                     {
                         "minute_key": current_min_key,
+                        "ts_ny": now.isoformat(timespec="seconds"),
+                        "ts_kst": now_kst.isoformat(timespec="seconds"),
                         "session_date": current_date,
                         "session": current_session,
                         "stck_bsop_date": current_date,
@@ -7582,6 +7765,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             buf.append(
                 {
                     "minute_key": current_min_key,
+                    "ts_ny": now.isoformat(timespec="seconds"),
+                    "ts_kst": now_kst.isoformat(timespec="seconds"),
                     "session_date": current_date,
                     "session": current_session,
                     "stck_bsop_date": current_date,
@@ -26112,6 +26297,263 @@ def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
         return False
 
 
+# ==============================================================================
+# 10.30.04: AFTER close direction -> next DAY session paper-backtest
+# ==============================================================================
+def _usa_session_archive_timestamp(row):
+    return _usa_archive_timestamp_kst(row)
+
+
+def _usa_session_group_summary(rows):
+    rows = sorted(
+        rows,
+        key=lambda row: (
+            _usa_session_archive_timestamp(row)
+            or datetime.min.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+        ),
+    )
+    if not rows:
+        return None
+    first = rows[0]
+    last = rows[-1]
+    timestamps = [
+        value for value in (_usa_session_archive_timestamp(row) for row in rows)
+        if value is not None
+    ]
+    if not timestamps:
+        return None
+    highs = [
+        value for value in (_usa_archive_number(row.get("high")) for row in rows)
+        if value is not None
+    ]
+    lows = [
+        value for value in (_usa_archive_number(row.get("low")) for row in rows)
+        if value is not None
+    ]
+    return {
+        "rows": rows,
+        "start": min(timestamps),
+        "end": max(timestamps),
+        "open": _usa_archive_number(first.get("open")),
+        "close": _usa_archive_number(last.get("close")),
+        "high": max(highs) if highs else None,
+        "low": min(lows) if lows else None,
+    }
+
+
+def build_usa_after_to_day_backtest(thresholds=None):
+    """Use SOXL REG close -> AFTER close for signal, then actual SOXL/SOXS DAY prices."""
+    if thresholds is None:
+        thresholds = (0.0, 0.2, 0.5, 1.0)
+
+    try:
+        names = sorted(
+            name for name in os.listdir(LOG_DIR)
+            if name.startswith("usa_session_bars_") and name.endswith(".jsonl")
+        )
+    except Exception:
+        names = []
+
+    if not names:
+        return (
+            "📊 [AFTER → DAY 백테스트]\n"
+            "• 아직 영구 저장된 세션 데이터가 없습니다.\n"
+            "• 10.30.04 실행 후 DAY / REGULAR / AFTER 세션의 1분봉이 자동 축적됩니다.\n"
+            "• 과거 버퍼에 남아 있는 일부 분봉은 시작 시 가져오지만, 이미 사라진 과거 데이터는 복원할 수 없습니다."
+        )
+
+    raw_rows = []
+    seen = set()
+    for name in names:
+        path = os.path.join(LOG_DIR, name)
+        try:
+            with open(path, "r", encoding="utf-8") as archive:
+                for line in archive:
+                    try:
+                        row = json.loads(line)
+                        ticker = str(row.get("ticker") or "").upper().strip()
+                        session = str(row.get("session") or "").upper().strip()
+                        if ticker not in (USA_LEV, USA_INV) or session not in ("DAY", "REG", "AFTER"):
+                            continue
+                        key = _usa_archive_record_key(row)
+                        if key in seen:
+                            continue
+                        if _usa_session_archive_timestamp(row) is None:
+                            continue
+                        seen.add(key)
+                        raw_rows.append(row)
+                    except Exception:
+                        continue
+        except Exception as e:
+            log_to_file(f"⚠️ [USA AFTER-DAY BT] 파일 읽기 실패 {name}: {e}")
+
+    if not raw_rows:
+        return (
+            "📊 [AFTER → DAY 백테스트]\n"
+            "• 아카이브 파일은 있지만 유효한 1분봉이 없습니다.\n"
+            "• DAY / REGULAR / AFTER 각 세션에서 SOXL·SOXS 시세가 수집되는지 로그를 확인해 주세요."
+        )
+
+    grouped = {}
+    for row in raw_rows:
+        key = (
+            str(row.get("ticker") or "").upper(),
+            str(row.get("session") or "").upper(),
+            str(row.get("session_date") or ""),
+        )
+        grouped.setdefault(key, []).append(row)
+
+    sessions = {}
+    for key, rows in grouped.items():
+        summary = _usa_session_group_summary(rows)
+        if summary:
+            sessions[key] = summary
+
+    day_dates = sorted({
+        key[2] for key in sessions
+        if key[1] == "DAY" and key[0] in (USA_LEV, USA_INV)
+    })
+    after_candidates = []
+    for key, after_summary in sessions.items():
+        ticker, session, session_date = key
+        if ticker != USA_LEV or session != "AFTER":
+            continue
+        reg_summary = sessions.get((USA_LEV, "REG", session_date))
+        if not reg_summary or reg_summary["close"] is None or after_summary["close"] is None:
+            continue
+        if reg_summary["close"] <= 0:
+            continue
+        after_pct = (after_summary["close"] / reg_summary["close"] - 1.0) * 100.0
+        after_candidates.append({
+            "session_date": session_date,
+            "start": after_summary["start"],
+            "end": after_summary["end"],
+            "after_close": after_summary["close"],
+            "regular_close": reg_summary["close"],
+            "after_pct": after_pct,
+        })
+    after_candidates.sort(key=lambda item: item["end"])
+
+    day_samples = []
+    for day_date in day_dates:
+        day_lev = sessions.get((USA_LEV, "DAY", day_date))
+        day_inv = sessions.get((USA_INV, "DAY", day_date))
+        if not day_lev or not day_inv:
+            continue
+        day_start = min(day_lev["start"], day_inv["start"])
+        day_end = max(day_lev["end"], day_inv["end"])
+        eligible_after = [
+            item for item in after_candidates
+            if item["end"] <= day_start
+            and 0.0 <= (day_start - item["end"]).total_seconds() <= 72.0 * 3600.0
+        ]
+        if not eligible_after:
+            continue
+        after = max(eligible_after, key=lambda item: item["end"])
+        if day_lev["open"] is None or day_lev["open"] <= 0 or day_lev["close"] is None:
+            continue
+        if day_inv["open"] is None or day_inv["open"] <= 0 or day_inv["close"] is None:
+            continue
+        soxl_day_pct = (day_lev["close"] / day_lev["open"] - 1.0) * 100.0
+        soxs_day_pct = (day_inv["close"] / day_inv["open"] - 1.0) * 100.0
+        day_samples.append({
+            "date": day_date,
+            "day_start": day_start,
+            "day_end": day_end,
+            "after_date": after["session_date"],
+            "after_pct": after["after_pct"],
+            "after_gap_hours": (day_start - after["end"]).total_seconds() / 3600.0,
+            "soxl_day_pct": soxl_day_pct,
+            "soxs_day_pct": soxs_day_pct,
+            "soxl": day_lev,
+            "soxs": day_inv,
+        })
+
+    if not day_samples:
+        return (
+            "📊 [AFTER → DAY 백테스트]\n"
+            f"• 저장된 1분봉: {len(raw_rows):,}개\n"
+            "• 아직 AFTER 종료 → 다음 DAY 종료까지 연결되는 완전한 표본이 없습니다.\n"
+            "• 정규장 종가, AFTER 종료가, 다음 DAY의 SOXL·SOXS 시작/종료 가격이 모두 있어야 한 표본으로 계산합니다."
+        )
+
+    day_samples.sort(key=lambda item: item["day_start"])
+    first_date = day_samples[0]["date"]
+    last_date = day_samples[-1]["date"]
+    lines = [
+        "📊 [AFTER 방향 → 다음 DAY 성과 백테스트]",
+        f"• 표본 기간: {first_date} ~ {last_date} | 연결 완료: {len(day_samples)}일",
+        "• 신호: SOXL AFTER 종가 ÷ 같은 NY 거래일 REGULAR 종가 - 1",
+        "• 진입/청산: 다음 DAY 첫 1분봉 시가 → 마지막 1분봉 종가",
+        "• 대상: 상승이면 SOXL, 하락이면 SOXS | 수수료·슬리피지 제외",
+        "",
+        "기준 | 거래일 | 승률 | 평균손익 | 누적복리 | SOXL 방향일치",
+    ]
+
+    for threshold in thresholds:
+        trades = []
+        alignment = []
+        for sample in day_samples:
+            after_pct = sample["after_pct"]
+            if after_pct > threshold:
+                ticker = USA_LEV
+                trade_pct = sample["soxl_day_pct"]
+            elif after_pct < -threshold:
+                ticker = USA_INV
+                trade_pct = sample["soxs_day_pct"]
+            else:
+                continue
+
+            if trade_pct is None:
+                continue
+            is_aligned = (
+                (after_pct > 0 and sample["soxl_day_pct"] > 0)
+                or (after_pct < 0 and sample["soxl_day_pct"] < 0)
+            )
+            trades.append({
+                "date": sample["date"],
+                "ticker": ticker,
+                "return_pct": trade_pct,
+                "after_pct": after_pct,
+            })
+            alignment.append(bool(is_aligned))
+
+        count = len(trades)
+        if count:
+            wins = sum(1 for trade in trades if trade["return_pct"] > 0)
+            win_rate = wins / count * 100.0
+            avg_return = sum(trade["return_pct"] for trade in trades) / count
+            equity = 1.0
+            peak = 1.0
+            max_drawdown = 0.0
+            for trade in trades:
+                equity *= 1.0 + trade["return_pct"] / 100.0
+                peak = max(peak, equity)
+                if peak > 0:
+                    max_drawdown = min(max_drawdown, (equity / peak - 1.0) * 100.0)
+            aligned_pct = sum(1 for value in alignment if value) / count * 100.0
+            best = max(trade["return_pct"] for trade in trades)
+            worst = min(trade["return_pct"] for trade in trades)
+            lines.append(
+                f"±{threshold:.1f}% | {count:>3} | {win_rate:>5.1f}% | "
+                f"{avg_return:>+6.2f}% | {(equity - 1.0) * 100.0:>+7.2f}% | "
+                f"{aligned_pct:>5.1f}%"
+            )
+            lines.append(
+                f"  └ 최고 {best:+.2f}% / 최저 {worst:+.2f}% / "
+                f"전략 MDD {max_drawdown:.2f}%"
+            )
+        else:
+            lines.append(f"±{threshold:.1f}% | 거래 없음")
+
+    lines.extend([
+        "",
+        "※ 방향일치율은 SOXL DAY 등락 방향 기준이며, 승률·손익은 실제 매수 대상(SOXL 또는 SOXS)의 자체 가격으로 계산합니다.",
+        "※ DAY 첫/마지막 관측 1분봉 기준의 모의 결과입니다. 실제 체결가·수수료·환전비용과 다를 수 있습니다.",
+    ])
+    return "\n".join(lines)
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -26183,6 +26625,9 @@ def handle_telegram_command(text, chat_id):
             "• /sw lev 또는 /switch lev : 전량 정리 후 레버리지 방향으로 전환/진입\n"
             "• /sw inv 또는 /switch inv : 전량 정리 후 인버스 방향으로 전환/진입\n"
             "※ 레버리지와 인버스를 모두 보유한 경우 /sw lev 또는 /sw inv 로 대상을 지정하세요.\n\n"
+            "📈 DAY / AFTER 연구\n"
+            "• /daybt 또는 /afterbt : 애프터마켓 방향에 따른 다음 DAY SOXL/SOXS 매매 성과 비교\n"
+            "• /daybt 0.5 : 애프터마켓 ±0.5% 이상일 때만 진입하는 기준으로 분석\n\n"
             "🤖 AI 분석\n"
             "• /ai : 현재 실제 적용 시장 수동 AI 재평가\n"
             "• /ai usa, /ai us, /ai 미장, /ai soxl : USA 분석\n"
@@ -26193,6 +26638,23 @@ def handle_telegram_command(text, chat_id):
             "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
         )
         send_telegram_message(msg)
+
+    elif cmd in ("/daybt", "/afterbt"):
+        if len(parts) >= 2:
+            try:
+                _daybt_threshold = max(0.0, min(5.0, float(parts[1].replace("%", ""))))
+                _daybt_thresholds = (_daybt_threshold,)
+            except (TypeError, ValueError):
+                send_telegram_message("사용법: /daybt 또는 /daybt 0.5  (단위: %)")
+                return
+        else:
+            _daybt_thresholds = (0.0, 0.2, 0.5, 1.0)
+        _daybt_report = build_usa_after_to_day_backtest(_daybt_thresholds)
+        log_to_file(
+            f"📊 [AFTER→DAY BACKTEST] command={cmd} "
+            f"| thresholds={_daybt_thresholds} | report_chars={len(_daybt_report)}"
+        )
+        send_telegram_message(_daybt_report)
 
     elif cmd in ("/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be"):
         # Direction commands define the signal baseline only; they never place orders.
@@ -28161,35 +28623,17 @@ def data_thread():
                 time.sleep(5)
                 continue
 
-            # 10.21.17: KOR 모드 중에도 USA 세션의 SOXL 분봉 버퍼를 분당 1회 준비한다.
-            # 모드 전환 직후 USA 완료봉이 5개뿐인 cold-start 상황을 줄인다.
-            if mode == "KOR":
-                try:
-                    _usa_collect_session = get_usa_session()
-                    _usa_collect_now = time.time()
-                    _usa_collect_last = float(
-                        LIVE_CONFIG.get("_USA_EMA_WARMUP_LAST_COLLECT_TS", 0.0) or 0.0
-                    )
-                    if (
-                        _usa_collect_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
-                        and _usa_collect_now - _usa_collect_last >= 55.0
-                    ):
-                        LIVE_CONFIG["_USA_EMA_WARMUP_LAST_COLLECT_TS"] = _usa_collect_now
-                        _usa_warmup_df = fetch_market_dataframe(USA_LEV, mode="USA")
-                        _usa_warmup_bars = 0 if _usa_warmup_df is None else int(len(_usa_warmup_df))
-                        log_event_keepalive(
-                            "USA_EMA_WARMUP_COLLECT",
-                            f"🧱 [USA BUFFER] background collect session={_usa_collect_session} "
-                            f"bars={_usa_warmup_bars} ticker={USA_LEV}",
-                            interval_sec=300,
-                        )
-                except Exception as _usa_collect_error:
-                    log_event_keepalive(
-                        "USA_EMA_WARMUP_COLLECT_ERROR",
-                        f"⚠️ [USA BUFFER] background collect failed: "
-                        f"{type(_usa_collect_error).__name__}: {_usa_collect_error}",
-                        interval_sec=120,
-                    )
+            # 10.30.04: Keep SOXL and SOXS historical DAY/REG/AFTER samples independent
+            # from the currently selected trading direction. This is data collection only.
+            try:
+                collect_usa_session_history()
+            except Exception as _usa_collect_error:
+                log_event_keepalive(
+                    "USA_SESSION_HISTORY_COLLECT_ERROR",
+                    f"⚠️ [USA SESSION HISTORY] 호출 실패: "
+                    f"{type(_usa_collect_error).__name__}: {_usa_collect_error}",
+                    interval_sec=120,
+                )
 
             # 시세 수신 및 퀀트 분석
             fetch_mode = mode if mode in ("KOR", "USA") else "USA"
