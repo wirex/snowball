@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.09
+# Version: 10.30.10
+# 10.30.10: Add observation-only USA macro mood monitoring for NQ=F, ^VIX, ^TNX and CL=F; alert on confirmed regime changes.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -255,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.09"
-KOR_ENGINE_VERSION = "10.30.09"
-USA_ENGINE_VERSION = "10.30.09"
+VERSION = "10.30.10"
+KOR_ENGINE_VERSION = "10.30.10"
+USA_ENGINE_VERSION = "10.30.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2285,6 +2286,7 @@ def send_telegram_message(msg, manual_ai=False):
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
         and not _manual_ai_output
+        and "[USA MACRO MONITOR]" not in str(msg)
     ):
         _opening_warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if _opening_warmup_mode == "USA"
@@ -22002,6 +22004,345 @@ def _build_us10y_yield_context():
     return out
 
 
+
+# ==============================================================================
+# USA Macro Mood Monitor — observation only; never changes QUANT or orders
+# ==============================================================================
+_USA_MACRO_MONITOR_SPECS = (
+    {
+        "symbol": "NQ=F", "label": "나스닥 선물", "kind": "pct",
+        "weight": 2.2, "polarity": 1,
+        "threshold_5m": 0.04, "threshold_15m": 0.10,
+    },
+    {
+        "symbol": "^VIX", "label": "VIX 변동성", "kind": "pct",
+        "weight": 1.5, "polarity": -1,
+        "threshold_5m": 0.60, "threshold_15m": 1.20,
+    },
+    {
+        "symbol": "^TNX", "label": "미국 10년물 금리", "kind": "yield",
+        "weight": 0.85, "polarity": -1,
+        "threshold_5m": 0.6, "threshold_15m": 1.2,
+    },
+    {
+        "symbol": "CL=F", "label": "WTI 원유", "kind": "pct",
+        "weight": 0.35, "polarity": -1,
+        "threshold_5m": 0.25, "threshold_15m": 0.50,
+    },
+)
+
+
+def _usa_macro_direction(change_5m, change_15m, threshold_5m, threshold_15m):
+    """Return completed-bar direction and confidence; opposing windows are treated as mixed."""
+    def _sign(value, threshold):
+        if value is None:
+            return 0
+        if value >= threshold:
+            return 1
+        if value <= -threshold:
+            return -1
+        return 0
+
+    direction_5m = _sign(change_5m, threshold_5m)
+    direction_15m = _sign(change_15m, threshold_15m)
+    if direction_5m and direction_15m:
+        if direction_5m == direction_15m:
+            return direction_5m, 1.0, "5·15분 동반"
+        return 0, 0.0, "5·15분 엇갈림"
+    if direction_15m:
+        return direction_15m, 0.75, "15분 우세"
+    if direction_5m:
+        return direction_5m, 0.55, "5분 단기"
+    return 0, 0.0, "뚜렷한 변화 없음"
+
+
+def _fetch_usa_macro_monitor_metric(spec):
+    """Fetch one indicator using completed 5-minute Yahoo bars and expose 5/15-minute movement."""
+    symbol = str(spec.get("symbol") or "")
+    kind = str(spec.get("kind") or "pct")
+    frame = _fetch_yahoo_ohlcv_intraday(
+        symbol,
+        interval="5m",
+        range_="5d",
+        include_prepost=True,
+    )
+    if frame is None or frame.empty or "Close" not in frame.columns or "Timestamp" not in frame.columns:
+        return {
+            "symbol": symbol, "label": spec.get("label", symbol),
+            "available": False, "fresh": False, "reason": "완료 5분봉 부족",
+        }
+
+    close = pd.to_numeric(frame["Close"], errors="coerce").dropna().reset_index(drop=True)
+    if len(close) < 4:
+        return {
+            "symbol": symbol, "label": spec.get("label", symbol),
+            "available": False, "fresh": False, "reason": f"완료봉 부족({len(close)}/4)",
+        }
+
+    try:
+        stamp = pd.Timestamp(frame["Timestamp"].iloc[-1])
+        if pd.isna(stamp):
+            raise ValueError("invalid completed-bar timestamp")
+        if stamp.tzinfo is None:
+            stamp = stamp.tz_localize("UTC")
+        else:
+            stamp = stamp.tz_convert("UTC")
+        age_minutes = max(
+            0.0,
+            (pd.Timestamp.now(tz="UTC") - stamp).total_seconds() / 60.0,
+        )
+    except Exception as exc:
+        return {
+            "symbol": symbol, "label": spec.get("label", symbol),
+            "available": False, "fresh": False,
+            "reason": f"시각 확인 실패({type(exc).__name__})",
+        }
+
+    current = float(close.iloc[-1])
+    base_5m = float(close.iloc[-2])
+    base_15m = float(close.iloc[-4])
+    if current <= 0 or base_5m <= 0 or base_15m <= 0:
+        return {
+            "symbol": symbol, "label": spec.get("label", symbol),
+            "available": False, "fresh": False, "reason": "가격 데이터 오류",
+        }
+
+    if kind == "yield":
+        # ^TNX is quoted in percentage points; multiply the difference by 100 to get basis points.
+        change_5m = (current - base_5m) * 100.0
+        change_15m = (current - base_15m) * 100.0
+        change_unit = "bp"
+    else:
+        change_5m = (current / base_5m - 1.0) * 100.0
+        change_15m = (current / base_15m - 1.0) * 100.0
+        change_unit = "%"
+
+    direction, strength, direction_label = _usa_macro_direction(
+        change_5m,
+        change_15m,
+        float(spec.get("threshold_5m") or 0),
+        float(spec.get("threshold_15m") or 0),
+    )
+    sentiment_direction = direction * int(spec.get("polarity") or 1)
+    contribution = (
+        sentiment_direction * float(spec.get("weight") or 0) * strength
+    )
+    fresh = age_minutes <= 20.0
+
+    return {
+        "symbol": symbol,
+        "label": spec.get("label", symbol),
+        "kind": kind,
+        "available": True,
+        "fresh": fresh,
+        "age_minutes": round(age_minutes, 1),
+        "timestamp_utc": stamp.isoformat(),
+        "current": current,
+        "change_5m": change_5m,
+        "change_15m": change_15m,
+        "change_unit": change_unit,
+        "raw_direction": direction,
+        "sentiment_direction": sentiment_direction,
+        "direction_label": direction_label,
+        "contribution": contribution if fresh else 0.0,
+        "reason": "FRESH" if fresh else f"지연({age_minutes:.1f}분)",
+    }
+
+
+def _format_usa_macro_metric(item):
+    symbol = str(item.get("symbol") or "")
+    if not item.get("available"):
+        return f"• {symbol}: 데이터 확인 불가 ({item.get('reason', 'N/A')})"
+
+    current = float(item.get("current") or 0)
+    if item.get("kind") == "yield":
+        price_text = f"{current:.3f}%"
+        change_5m_text = f"{float(item.get('change_5m') or 0):+.1f}bp"
+        change_15m_text = f"{float(item.get('change_15m') or 0):+.1f}bp"
+    elif symbol == "NQ=F":
+        price_text = f"{current:,.2f}"
+        change_5m_text = f"{float(item.get('change_5m') or 0):+.2f}%"
+        change_15m_text = f"{float(item.get('change_15m') or 0):+.2f}%"
+    elif symbol == "^VIX":
+        price_text = f"{current:.2f}"
+        change_5m_text = f"{float(item.get('change_5m') or 0):+.2f}%"
+        change_15m_text = f"{float(item.get('change_15m') or 0):+.2f}%"
+    else:
+        price_text = f"${current:.2f}"
+        change_5m_text = f"{float(item.get('change_5m') or 0):+.2f}%"
+        change_15m_text = f"{float(item.get('change_15m') or 0):+.2f}%"
+
+    if not item.get("fresh"):
+        movement = "⚪ 데이터 지연 — 판정 점수 제외"
+    else:
+        raw_direction = int(item.get("raw_direction") or 0)
+        sentiment_direction = int(item.get("sentiment_direction") or 0)
+        if symbol == "^VIX":
+            movement = "🔴 변동성 확대" if raw_direction > 0 else ("🟢 공포 완화" if raw_direction < 0 else "⚪ 변동성 중립")
+        elif symbol == "^TNX":
+            movement = "🔴 금리 상승" if raw_direction > 0 else ("🟢 금리 하락" if raw_direction < 0 else "⚪ 금리 중립")
+        elif symbol == "CL=F":
+            movement = "🟠 유가 상승 압력" if raw_direction > 0 else ("🟢 유가 하락" if raw_direction < 0 else "⚪ 유가 중립")
+        else:
+            movement = "🟢 선물 상승" if raw_direction > 0 else ("🔴 선물 하락" if raw_direction < 0 else "⚪ 방향 중립")
+        if item.get("direction_label") == "5·15분 엇갈림":
+            movement += " · 단기/중기 엇갈림"
+
+    return (
+        f"• {symbol} {item.get('label', '')}: {price_text} "
+        f"| 5분 {change_5m_text} / 15분 {change_15m_text} "
+        f"| {movement} ({item.get('age_minutes', '?')}분 전 봉)"
+    )
+
+
+def _build_usa_macro_mood_snapshot():
+    """Combine NQ, VIX, US 10Y yield and WTI; the result is observation-only."""
+    results = {}
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        future_map = {
+            executor.submit(_fetch_usa_macro_monitor_metric, spec): spec
+            for spec in _USA_MACRO_MONITOR_SPECS
+        }
+        for future in as_completed(future_map):
+            spec = future_map[future]
+            symbol = str(spec.get("symbol") or "")
+            try:
+                results[symbol] = future.result()
+            except Exception as exc:
+                results[symbol] = {
+                    "symbol": symbol, "label": spec.get("label", symbol),
+                    "available": False, "fresh": False,
+                    "reason": f"{type(exc).__name__}: {str(exc)[:100]}",
+                }
+
+    fresh_items = [item for item in results.values() if item.get("available") and item.get("fresh")]
+    directional_items = [item for item in fresh_items if abs(float(item.get("contribution") or 0)) > 1e-8]
+    score = sum(float(item.get("contribution") or 0) for item in fresh_items)
+    bullish_count = sum(1 for item in directional_items if float(item.get("contribution") or 0) > 0)
+    bearish_count = sum(1 for item in directional_items if float(item.get("contribution") or 0) < 0)
+
+    if len(fresh_items) < 2 or len(directional_items) < 2:
+        regime = "INSUFFICIENT"
+    elif score >= 2.2 and bullish_count >= 2:
+        regime = "RISK_ON"
+    elif score <= -2.2 and bearish_count >= 2:
+        regime = "RISK_OFF"
+    else:
+        regime = "MIXED"
+
+    return {
+        "regime": regime,
+        "score": round(score, 2),
+        "fresh_count": len(fresh_items),
+        "directional_count": len(directional_items),
+        "bullish_count": bullish_count,
+        "bearish_count": bearish_count,
+        "metrics": results,
+        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+def _format_usa_macro_mood_message(snapshot):
+    regime = str(snapshot.get("regime") or "MIXED")
+    score = float(snapshot.get("score") or 0)
+    if regime == "RISK_ON":
+        title = "🟢 상승 우호 분위기 — RISK ON"
+        summary = "나스닥 선물 강세와 위험회피 지표 완화가 우세합니다."
+        stance = "SOXL: 상대적으로 우호적 / SOXS: 상대적으로 불리"
+    elif regime == "RISK_OFF":
+        title = "🔴 하락 경계 분위기 — RISK OFF"
+        summary = "나스닥 선물 약세와 변동성·금리·유가 부담이 우세합니다."
+        stance = "SOXL: 주의 / SOXS: 상대적으로 우호적"
+    else:
+        title = "🟡 방향 혼조 — MIXED"
+        summary = "4개 지표의 방향이 엇갈리거나 상승·하락 근거가 충분히 모이지 않았습니다."
+        stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
+
+    rows = [
+        "🌎 [USA MACRO MONITOR]",
+        f"• 시장 분위기: {title}",
+        f"• 매크로 점수: {score:+.2f} | 유효 데이터 {snapshot.get('fresh_count', 0)}/4",
+        f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
+    ]
+    for symbol in ("NQ=F", "^VIX", "^TNX", "CL=F"):
+        item = (snapshot.get("metrics") or {}).get(symbol)
+        if isinstance(item, dict):
+            rows.append(_format_usa_macro_metric(item))
+    rows.extend([
+        f"• SOXL/SOXS 관점: {stance}",
+        "ℹ️ 완료 5분봉의 5분·15분 변화를 종합한 참고 알림입니다. "
+        "Snowball QUANT 방향·매수/매도·손절 주문에는 영향을 주지 않습니다.",
+    ])
+    return "\n".join(rows)
+
+
+def usa_macro_mood_monitor_thread():
+    """Poll four macro indicators and notify only on a confirmed mood transition."""
+    log_to_file(
+        "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F "
+        "| interval=5m completed bars | poll=60s | observation-only"
+    )
+    while True:
+        try:
+            snapshot = _build_usa_macro_mood_snapshot()
+            regime = str(snapshot.get("regime") or "INSUFFICIENT")
+            if regime == "INSUFFICIENT":
+                log_event_keepalive(
+                    "USA_MACRO_MONITOR_INSUFFICIENT",
+                    "⏳ [USA MACRO MONITOR] 유효한 최신 지표가 2개 미만이거나 방향 근거가 부족하여 판정을 보류합니다.",
+                    interval_sec=300,
+                )
+            else:
+                sent_state = LIVE_CONFIG.get("_USA_MACRO_MONITOR_LAST_SENT")
+                candidate_state = LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE")
+                try:
+                    candidate_count = int(LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE_COUNT") or 0)
+                except (TypeError, ValueError):
+                    candidate_count = 0
+
+                if not sent_state:
+                    # Send one initial read so the user knows the current backdrop after startup.
+                    message = _format_usa_macro_mood_message(snapshot)
+                    if send_telegram_message(message) is not False:
+                        LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
+                        LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                        LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                        log_to_file(
+                            f"✅ [USA MACRO MONITOR] initial report sent | regime={regime} "
+                            f"| score={snapshot.get('score')}"
+                        )
+                elif regime == sent_state:
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                else:
+                    if regime == candidate_state:
+                        candidate_count += 1
+                    else:
+                        candidate_state = regime
+                        candidate_count = 1
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = candidate_state
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = candidate_count
+
+                    # Require the new regime in two consecutive polls to reduce noisy flip-flops.
+                    if candidate_count >= 2:
+                        message = _format_usa_macro_mood_message(snapshot)
+                        if send_telegram_message(message) is not False:
+                            LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
+                            LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                            LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                            log_to_file(
+                                f"🔔 [USA MACRO MONITOR] regime changed | "
+                                f"{sent_state} -> {regime} | score={snapshot.get('score')}"
+                            )
+        except Exception as exc:
+            log_event_keepalive(
+                "USA_MACRO_MONITOR_ERROR",
+                f"⚠️ [USA MACRO MONITOR] 오류: {type(exc).__name__}: {str(exc)[:240]}",
+                interval_sec=300,
+            )
+        time.sleep(60)
+
+
 def _build_ai_usa_session_context():
     """Provide explicit New York/KST session context so Vertex can distinguish regular and extended hours."""
     now_ny = datetime.now(ZoneInfo("America/New_York"))
@@ -32096,11 +32437,17 @@ if __name__ == "__main__":
         name="NaverCrossBriefing",
         daemon=True,
     )
+    t_macro_monitor = threading.Thread(
+        target=usa_macro_mood_monitor_thread,
+        name="USAMacroMoodMonitor",
+        daemon=True,
+    )
 
     t_data.start()
     t_stop.start()
     t_tele.start()
     t_ai_observer.start()
+    t_macro_monitor.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
