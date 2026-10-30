@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.30.04
+# Version: 10.30.05
+# 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
 # 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
@@ -252,9 +253,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.30.04"
-KOR_ENGINE_VERSION = "10.30.04"
-USA_ENGINE_VERSION = "10.30.04"
+VERSION = "10.30.05"
+KOR_ENGINE_VERSION = "10.30.05"
+USA_ENGINE_VERSION = "10.30.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -26341,6 +26342,44 @@ def _usa_session_group_summary(rows):
     }
 
 
+def _usa_market_session_close_is_complete(summary, session):
+    """Require an observed final minute close near the official NY session boundary."""
+    try:
+        ny_tz = ZoneInfo("America/New_York")
+        end_ny = summary["end"].astimezone(ny_tz)
+        expected_hour = 16 if session == "REG" else 20
+        expected_close = end_ny.replace(
+            hour=expected_hour, minute=0, second=0, microsecond=0
+        )
+        gap_seconds = (expected_close - end_ny).total_seconds()
+        return 0.0 <= gap_seconds <= 180.0
+    except Exception:
+        return False
+
+
+def _usa_day_session_is_complete(summary, day_date):
+    """Require DAY data to begin at 10:00 KST and reach the scheduled 17/18 close."""
+    try:
+        kst_tz = ZoneInfo("Asia/Seoul")
+        ny_tz = ZoneInfo("America/New_York")
+        date_base = datetime.strptime(str(day_date), "%Y%m%d")
+        expected_open = date_base.replace(
+            hour=10, minute=0, second=0, microsecond=0, tzinfo=kst_tz
+        )
+        start = summary["start"].astimezone(kst_tz)
+        end = summary["end"].astimezone(kst_tz)
+        ny_start = start.astimezone(ny_tz)
+        expected_close_hour = 17 if bool(ny_start.dst()) else 18
+        expected_close = date_base.replace(
+            hour=expected_close_hour, minute=0, second=0, microsecond=0, tzinfo=kst_tz
+        )
+        open_delay = (start - expected_open).total_seconds()
+        close_gap = (expected_close - end).total_seconds()
+        return 0.0 <= open_delay <= 150.0 and 0.0 <= close_gap <= 180.0
+    except Exception:
+        return False
+
+
 def build_usa_after_to_day_backtest(thresholds=None):
     """Use SOXL REG close -> AFTER close for signal, then actual SOXL/SOXS DAY prices."""
     if thresholds is None:
@@ -26421,6 +26460,10 @@ def build_usa_after_to_day_backtest(thresholds=None):
         reg_summary = sessions.get((USA_LEV, "REG", session_date))
         if not reg_summary or reg_summary["close"] is None or after_summary["close"] is None:
             continue
+        if not _usa_market_session_close_is_complete(reg_summary, "REG"):
+            continue
+        if not _usa_market_session_close_is_complete(after_summary, "AFTER"):
+            continue
         if reg_summary["close"] <= 0:
             continue
         after_pct = (after_summary["close"] / reg_summary["close"] - 1.0) * 100.0
@@ -26439,6 +26482,11 @@ def build_usa_after_to_day_backtest(thresholds=None):
         day_lev = sessions.get((USA_LEV, "DAY", day_date))
         day_inv = sessions.get((USA_INV, "DAY", day_date))
         if not day_lev or not day_inv:
+            continue
+        # Do not treat a late server start or an early data stop as a full-session trade.
+        if not _usa_day_session_is_complete(day_lev, day_date):
+            continue
+        if not _usa_day_session_is_complete(day_inv, day_date):
             continue
         day_start = min(day_lev["start"], day_inv["start"])
         day_end = max(day_lev["end"], day_inv["end"])
