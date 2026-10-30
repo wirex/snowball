@@ -511,3 +511,9 @@ def main() -> int:
     log(f"결과 저장: {cache_dir.resolve()}")
     return 0
 
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        log(f"❌ {exc}")
+        raise SystemExit(1)
