@@ -147,37 +147,118 @@ def fetch_bars(symbol: str, start: datetime, end: datetime, cfg: dict, feed: str
         time.sleep(float(cfg["pause_sec"]))
     return pd.DataFrame(rows)
 
+
 def collect_afterhours(cfg: dict, days: int) -> pd.DataFrame:
-    end = datetime.now(NY).replace(second=0, microsecond=0)
+    # Alpaca's free plan can query historical SIP only when the request end
+    # is at least 15 minutes old. Keep a 20-minute safety margin.
+    end = datetime.now(NY).replace(second=0, microsecond=0) - timedelta(minutes=20)
     start = end - timedelta(days=int(days * 1.7) + 14)
     all_frames = []
-    # Fetch SOXL/SOXS; keep only the regular-close and after-hours intervals.
+
     for symbol in ("SOXL", "SOXS"):
-        frame = None
-        used_feed = None
-        for feed in [cfg["feed"], cfg["fallback_feed"]]:
-            try:
-                candidate = fetch_bars(symbol, start, end, cfg, feed)
-                if not candidate.empty:
-                    frame, used_feed = candidate, feed
-                    break
-            except Exception as e:
-                log(f"⚠️ {symbol} feed={feed}: {e}")
-        if frame is None or frame.empty:
-            raise RuntimeError(f"{symbol} 데이터를 받지 못했습니다.")
+        try:
+            frame = fetch_bars(symbol, start, end, cfg, "sip")
+        except Exception as exc:
+            raise RuntimeError(
+                f"{symbol} SIP 과거 데이터 조회 실패: {exc}. "
+                "종료시각을 20분 이전으로 설정했는데도 실패하면 Alpaca 구독/데이터 접근 권한을 확인하세요. "
+                "IEX로 대체하면 애프터마켓 20:00 종가가 누락될 수 있어 백테스트를 중단합니다."
+            ) from exc
+
+        if frame.empty:
+            raise RuntimeError(f"{symbol} SIP 데이터가 비어 있습니다.")
+
         frame["datetime_ny"] = frame["datetime"].dt.tz_convert(NY)
         mins = frame["datetime_ny"].dt.hour * 60 + frame["datetime_ny"].dt.minute
-        # Regular close bar provides previous close reference; include 16:00-19:59 AH.
+        # Retain the final regular-session minutes and the full 16:00-19:59
+        # after-hours window. SIP is needed because IEX alone is too sparse.
         frame = frame[(mins >= 15 * 60 + 55) & (mins < 20 * 60)].copy()
-        frame["feed"] = used_feed
+        frame["feed"] = "sip"
+        if frame.empty:
+            raise RuntimeError(f"{symbol} SIP에서 15:55~20:00 데이터가 없습니다.")
         all_frames.append(frame)
-        log(f"✅ {symbol} feed={used_feed} rows={len(frame)} "
-            f"| {frame['datetime_ny'].min()} ~ {frame['datetime_ny'].max()}")
+
+        by_day = frame.groupby(frame["datetime_ny"].dt.date)["datetime_ny"].max()
+        full_days = sum(ts.hour == 19 and ts.minute >= 55 for ts in by_day)
+        log(
+            f"✅ {symbol} feed=SIP rows={len(frame)} "
+            f"| 20:00 마감 근접 일수={full_days}/{len(by_day)} "
+            f"| {frame['datetime_ny'].min()} ~ {frame['datetime_ny'].max()}"
+        )
+
     out = pd.concat(all_frames, ignore_index=True)
     out["datetime_ny"] = out["datetime"].dt.tz_convert(NY)
     path = Path(cfg["data_dir"])
     path.mkdir(parents=True, exist_ok=True)
     out.to_csv(path / "ALPACA_AFTERHOURS_1MIN.csv", index=False)
+
+    # Do not silently carry an IEX-only data set into the backtest.
+    soxl = out[out["ticker"] == "SOXL"].copy()
+    last_by_day = soxl.groupby(soxl["datetime_ny"].dt.date)["datetime_ny"].max()
+    completed = [ts for ts in last_by_day if ts.hour == 19 and ts.minute >= 55]
+    if len(completed) < min(10, max(1, days // 5)):
+        raise RuntimeError(
+            f"20:00까지 확인되는 SOXL 애프터마켓 일수가 너무 적습니다: {len(completed)}. "
+            "이 자료로는 방향 신호를 만들지 않습니다."
+        )
+    return out
+
+
+def collect_daymarket_boats(cfg: dict, days: int) -> pd.DataFrame:
+    """Collect Blue Ocean (BOATS) overnight bars and isolate KIS Day Market hours.
+
+    This is a historical proxy, not a full KIS smart-order-routing composite:
+    KIS may route orders across multiple ATS venues.
+    """
+    end = datetime.now(NY).replace(second=0, microsecond=0) - timedelta(minutes=20)
+    start = end - timedelta(days=int(days * 1.7) + 14)
+    frames = []
+
+    for symbol in ("SOXL", "SOXS"):
+        try:
+            frame = fetch_bars(symbol, start, end, cfg, "boats")
+        except Exception as exc:
+            raise RuntimeError(
+                f"{symbol} BOATS 야간 과거 데이터 조회 실패: {exc}. "
+                "Alpaca의 historical BOATS 권한과 심볼 지원 여부를 확인하세요."
+            ) from exc
+
+        if frame.empty:
+            raise RuntimeError(
+                f"{symbol} BOATS 데이터가 없습니다. 해당 종목의 야간거래 데이터 제공 여부를 확인하세요."
+            )
+
+        frame["datetime_ny"] = frame["datetime"].dt.tz_convert(NY)
+        frame["datetime_kst"] = frame["datetime"].dt.tz_convert(KST)
+
+        kst_minutes = frame["datetime_kst"].dt.hour * 60 + frame["datetime_kst"].dt.minute
+        # KIS US Day Market: 10:00-17:00 KST during US daylight time,
+        # 10:00-18:00 KST during US standard time.
+        is_dst = frame["datetime_ny"].map(lambda x: bool(x.dst()))
+        end_minutes = is_dst.map(lambda active: 17 * 60 if active else 18 * 60)
+        keep = (kst_minutes >= 10 * 60) & (kst_minutes < end_minutes)
+        frame = frame.loc[keep].copy()
+
+        if frame.empty:
+            raise RuntimeError(
+                f"{symbol} BOATS에서 KIS Day Market 시간대(한국시간 10시 이후) 데이터가 없습니다."
+            )
+
+        frame["datetime"] = frame["datetime_kst"].dt.strftime("%Y-%m-%d %H:%M:%S%z")
+        frame["data_source"] = "ALPACA_BOATS_BLUE_OCEAN_PROXY"
+        frames.append(frame[["datetime", "ticker", "open", "high", "low", "close", "volume", "data_source"]])
+
+        dates = sorted(frame["datetime_kst"].dt.date.unique())
+        log(
+            f"✅ {symbol} feed=BOATS rows={len(frame)} "
+            f"| Day Market 날짜={len(dates)} "
+            f"| {dates[0] if dates else '-'} ~ {dates[-1] if dates else '-'}"
+        )
+
+    out = pd.concat(frames, ignore_index=True)
+    path = Path(cfg["data_dir"])
+    path.mkdir(parents=True, exist_ok=True)
+    out.to_csv(path / "ALPACA_BOATS_DAYMARKET_1MIN.csv", index=False)
     return out
 
 def make_after_signal(bars: pd.DataFrame, threshold_pct: float) -> pd.DataFrame:
@@ -216,12 +297,14 @@ def make_after_signal(bars: pd.DataFrame, threshold_pct: float) -> pd.DataFrame:
     sig = sig[sig["after_symbol"] == "SOXL"].copy()
     return sig.sort_values("date_ny").reset_index(drop=True)
 
+
 def load_daymarket_csv(path: str, cfg: dict) -> pd.DataFrame:
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(
             f"Day Market CSV 파일이 없습니다: {p}\n"
-            "KIS API로 과거 DAY 세션을 조회해 CSV로 준비해야 합니다.")
+            "실제 KIS CSV가 없다면 --collect-afterhours로 BOATS 대용 데이터를 먼저 수집하세요."
+        )
     df = pd.read_csv(p)
     required = {"datetime", "ticker", "open", "high", "low", "close"}
     missing = required - set(df.columns)
@@ -235,10 +318,13 @@ def load_daymarket_csv(path: str, cfg: dict) -> pd.DataFrame:
     df = df.dropna(subset=["datetime"])
     df["ticker"] = df["ticker"].astype(str).str.upper()
     df = df[df["ticker"].isin(["SOXL", "SOXS"])].copy()
+
+    ny_times = df["datetime"].dt.tz_convert(NY)
+    is_dst = ny_times.map(lambda x: bool(x.dst()))
     start = hm_minutes(cfg["daymarket_start_kst"])
-    end = hm_minutes(cfg["daymarket_end_kst"])
+    end_minutes = is_dst.map(lambda active: 17 * 60 if active else 18 * 60)
     minutes = df["datetime"].dt.hour * 60 + df["datetime"].dt.minute
-    df = df[(minutes >= start) & (minutes < end)].copy()
+    df = df[(minutes >= start) & (minutes < end_minutes)].copy()
     df["date_kst"] = df["datetime"].dt.date
     return df.sort_values(["date_kst", "ticker", "datetime"])
 
@@ -254,100 +340,162 @@ def calc_metrics(values: list[float]) -> dict:
             "compound_return_pct": float((equity.iloc[-1] - 1) * 100),
             "max_drawdown_pct": float(dd.min() * 100)}
 
+
 def run_backtest(ah: pd.DataFrame, day: pd.DataFrame, cfg: dict,
                  days: int, threshold_pct: float) -> tuple[pd.DataFrame, pd.DataFrame]:
     signals = make_after_signal(ah, threshold_pct)
     if signals.empty or day.empty:
         return signals, pd.DataFrame()
+
+    # Limit the test to the latest requested completed after-hours sessions.
+    signals = signals.tail(int(days)).reset_index(drop=True)
     day["date_kst"] = pd.to_datetime(day["date_kst"]).dt.date
-    # Pair an after-hours session to the next KST Day Market session.
     day_dates = sorted(day["date_kst"].unique())
     rows = []
+
     for _, sig in signals.iterrows():
         ny_date = date.fromisoformat(sig["date_ny"])
-        # NY close date rolls to the following KST calendar date.
         candidate_dates = [d for d in day_dates if d > ny_date]
         if not candidate_dates:
             continue
         kst_date = candidate_dates[0]
         if (kst_date - ny_date).days > 3:
             continue
+
         chosen = sig["signal"]
         if chosen == "SKIP":
             continue
+
         g = day[day["date_kst"] == kst_date]
         g = g[g["ticker"] == chosen].sort_values("datetime")
         if g.empty or len(g) < 30:
             continue
+
+        first_ts = g.iloc[0]["datetime"]
+        last_ts = g.iloc[-1]["datetime"]
+        first_min = first_ts.hour * 60 + first_ts.minute
+        last_min = last_ts.hour * 60 + last_ts.minute
+        ny_local = first_ts.tz_convert(NY)
+        expected_end = 17 * 60 if ny_local.dst() else 18 * 60
+        # Reject partial Day Market sessions so the exit is not accidentally early.
+        if first_min > 10 * 60 + 5 or last_min < expected_end - 5:
+            continue
+
         entry = float(g.iloc[0]["open"])
         exit_price = float(g.iloc[-1]["close"])
         if entry <= 0:
             continue
         gross = (exit_price / entry - 1.0) * 100.0
-        rows.append({"after_ny_date": ny_date.isoformat(), "daymarket_kst_date": kst_date.isoformat(),
-                     "after_move_pct": float(sig["after_move_pct"]), "ticker": chosen,
-                     "entry_time_kst": g.iloc[0]["datetime"].isoformat(),
-                     "exit_time_kst": g.iloc[-1]["datetime"].isoformat(),
-                     "entry_price": entry, "exit_price": exit_price,
-                     "gross_return_pct": gross})
+        rows.append({
+            "after_ny_date": ny_date.isoformat(),
+            "daymarket_kst_date": kst_date.isoformat(),
+            "after_move_pct": float(sig["after_move_pct"]),
+            "ticker": chosen,
+            "entry_time_kst": first_ts.isoformat(),
+            "exit_time_kst": last_ts.isoformat(),
+            "entry_price": entry,
+            "exit_price": exit_price,
+            "gross_return_pct": gross,
+        })
+
     trades = pd.DataFrame(rows)
     if trades.empty:
         return signals, trades
+
     cost_results = []
     for bps in cfg["cost_bps"]:
         net = trades["gross_return_pct"] - float(bps) / 100.0
         trades[f"net_return_{int(bps)}bps_pct"] = net
-        m = calc_metrics(net.tolist())
-        cost_results.append({"round_trip_cost_bps": int(bps), **m})
+        metrics = calc_metrics(net.tolist())
+        cost_results.append({
+            "data_source": "ALPACA_BOATS_BLUE_OCEAN_PROXY_OR_KIS_CSV",
+            "round_trip_cost_bps": int(bps),
+            "SOXL_trades": int((trades["ticker"] == "SOXL").sum()),
+            "SOXS_trades": int((trades["ticker"] == "SOXS").sum()),
+            **metrics,
+        })
+
     summary = pd.DataFrame(cost_results)
-    # Keep separate trades file and a summary file.
     out = Path(cfg["data_dir"])
     out.mkdir(parents=True, exist_ok=True)
     trades.to_csv(out / "AFTERHOURS_TO_DAYMARKET_TRADES.csv", index=False)
     summary.to_csv(out / "AFTERHOURS_TO_DAYMARKET_SUMMARY.csv", index=False)
     return summary, trades
 
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="After-hours direction -> KIS US Day Market backtest")
+    parser = argparse.ArgumentParser(
+        description="After-hours direction -> KIS US Day Market backtest"
+    )
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--days", type=int, default=None)
-    parser.add_argument("--collect-afterhours", action="store_true")
-    parser.add_argument("--daymarket-csv", default=None)
+    parser.add_argument(
+        "--collect-afterhours", action="store_true",
+        help="Collect historical SIP after-hours plus BOATS Day Market proxy bars"
+    )
+    parser.add_argument("--daymarket-csv", default=None,
+                        help="Optional actual KIS Day Market CSV; otherwise use collected BOATS proxy")
     parser.add_argument("--threshold-pct", type=float, default=None)
     parser.add_argument("--verify-data", action="store_true")
     args = parser.parse_args()
+
     cfg = load_config(args.config)
     days = int(args.days or cfg["days"])
     threshold = float(cfg["threshold_pct"] if args.threshold_pct is None else args.threshold_pct)
+    cache_dir = Path(cfg["data_dir"])
+    ah_cache = cache_dir / "ALPACA_AFTERHOURS_1MIN.csv"
+    boats_cache = cache_dir / "ALPACA_BOATS_DAYMARKET_1MIN.csv"
+    kis_csv = Path(args.daymarket_csv or cfg["daymarket_csv"])
+
     if args.verify_data:
         log(f"Alpaca key={'OK' if cfg['api_key'] else 'MISSING'} | secret={'OK' if cfg['api_secret'] else 'MISSING'}")
-        p = Path(args.daymarket_csv or cfg["daymarket_csv"])
-        log(f"Day Market CSV={'FOUND' if p.exists() else 'MISSING'} | {p}")
+        log(f"Actual KIS Day Market CSV={'FOUND' if kis_csv.exists() else 'MISSING'} | {kis_csv}")
+        log(f"Alpaca BOATS Day Market proxy={'FOUND' if boats_cache.exists() else 'MISSING'} | {boats_cache}")
+        log(f"After-hours SIP cache={'FOUND' if ah_cache.exists() else 'MISSING'} | {ah_cache}")
         return 0
+
     if args.collect_afterhours:
         ah = collect_afterhours(cfg, days)
+        boats_df = collect_daymarket_boats(cfg, days)
+        day_path = kis_csv if args.daymarket_csv and kis_csv.exists() else (
+            Path(cfg["daymarket_csv"]) if Path(cfg["daymarket_csv"]).exists() else boats_cache
+        )
+        # The collector writes the BOATS CSV itself; use the path, not its in-memory frame.
+        if day_path == boats_cache:
+            log("ℹ️ Day Market 가격은 Alpaca BOATS(Blue Ocean) 대용 자료로 계산합니다. KIS의 Bruce/Moon 체결은 포함되지 않습니다.")
+        else:
+            log(f"✅ 실제 KIS CSV 사용: {day_path}")
     else:
-        cached = Path(cfg["data_dir"]) / "ALPACA_AFTERHOURS_1MIN.csv"
-        if not cached.exists():
-            raise FileNotFoundError(f"{cached} 없음. --collect-afterhours로 먼저 수집하세요.")
-        ah = pd.read_csv(cached)
+        if not ah_cache.exists():
+            raise FileNotFoundError(f"{ah_cache} 없음. --collect-afterhours로 먼저 수집하세요.")
+        ah = pd.read_csv(ah_cache)
         ah["datetime"] = pd.to_datetime(ah["datetime"], utc=True)
         ah["datetime_ny"] = ah["datetime"].dt.tz_convert(NY)
-    day_path = args.daymarket_csv or cfg["daymarket_csv"]
-    day = load_daymarket_csv(day_path, cfg)
+        if args.daymarket_csv:
+            day_path = Path(args.daymarket_csv)
+        elif kis_csv.exists():
+            day_path = kis_csv
+        else:
+            day_path = boats_cache
+        if not day_path.exists():
+            raise FileNotFoundError(
+                f"Day Market CSV가 없습니다: {day_path}. "
+                "--collect-afterhours로 SIP + BOATS 과거 데이터를 먼저 수집하세요."
+            )
+
+    day = load_daymarket_csv(str(day_path), cfg)
     summary, trades = run_backtest(ah, day, cfg, days, threshold)
     if summary.empty:
-        log("⚠️ 매칭 가능한 거래가 없습니다. AH 100일과 KIS DAY CSV의 기간/시간대/데이터 수를 확인하세요.")
+        log(
+            "⚠️ 매칭 가능한 완전한 거래가 없습니다. "
+            "SIP 20:00 마감 데이터와 BOATS/KIS Day Market 세션의 기간·시간대·커버리지를 확인하세요."
+        )
         return 2
+
     log("===== AFTER-HOURS -> DAY MARKET BACKTEST =====")
     log(f"거래 수={len(trades)} | 거래일={trades['daymarket_kst_date'].min()}~{trades['daymarket_kst_date'].max()}")
+    log(f"가격 데이터 파일={day_path}")
     print(summary.to_string(index=False))
-    log(f"결과 저장: {Path(cfg['data_dir']).resolve()}")
+    log(f"결과 저장: {cache_dir.resolve()}")
     return 0
 
-if __name__ == "__main__":
-    try:
-        raise SystemExit(main())
-    except Exception as exc:
-        log(f"❌ {exc}")
-        raise SystemExit(1)
