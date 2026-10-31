@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.31.02
-# 10.31.02: Keep USA macro startup and confirmed regime-transition alerts; remove only 5-minute periodic reports.
+# Version: 10.31.03
+# 10.31.03: Make daily market moves the primary USA macro regime; add SOXX and keep stale intraday data informational only.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,7 +256,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.31.02"
+VERSION = "10.31.03"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "10.30.34"
 
@@ -22057,24 +22057,33 @@ _USA_MACRO_MONITOR_SPECS = (
         "symbol": "NQ=F", "label": "나스닥 선물", "kind": "pct",
         "weight": 2.2, "polarity": 1,
         "threshold_5m": 0.04, "threshold_15m": 0.10,
+        "daily_threshold": 0.35, "daily_strong_threshold": 1.00,
     },
     {
         "symbol": "^VIX", "label": "VIX 변동성", "kind": "pct",
-        "weight": 1.5, "polarity": -1,
+        "weight": 1.6, "polarity": -1,
         "threshold_5m": 0.60, "threshold_15m": 1.20,
+        "daily_threshold": 3.00, "daily_strong_threshold": 7.00,
     },
     {
         "symbol": "^TNX", "label": "미국 10년물 금리", "kind": "yield",
-        "weight": 0.85, "polarity": -1,
+        "weight": 0.55, "polarity": -1,
         "threshold_5m": 0.6, "threshold_15m": 1.2,
+        "daily_threshold": 3.0, "daily_strong_threshold": 8.0,
     },
     {
         "symbol": "CL=F", "label": "WTI 원유", "kind": "pct",
-        "weight": 0.35, "polarity": -1,
+        "weight": 0.40, "polarity": -1,
         "threshold_5m": 0.25, "threshold_15m": 0.50,
+        "daily_threshold": 0.80, "daily_strong_threshold": 1.80,
+    },
+    {
+        "symbol": "SOXX", "label": "반도체 ETF", "kind": "pct",
+        "weight": 2.0, "polarity": 1,
+        "threshold_5m": 0.10, "threshold_15m": 0.25,
+        "daily_threshold": 0.70, "daily_strong_threshold": 2.00,
     },
 )
-
 
 def _usa_macro_direction(change_5m, change_15m, threshold_5m, threshold_15m):
     """Return completed-bar direction and confidence; opposing windows are treated as mixed."""
@@ -22100,10 +22109,143 @@ def _usa_macro_direction(change_5m, change_15m, threshold_5m, threshold_15m):
     return 0, 0.0, "뚜렷한 변화 없음"
 
 
+def _usa_macro_daily_direction(change, threshold, strong_threshold):
+    """Map a completed-session daily move to a cautious directional strength."""
+    try:
+        value = float(change)
+        threshold = abs(float(threshold))
+        strong_threshold = max(threshold, abs(float(strong_threshold)))
+    except (TypeError, ValueError):
+        return 0, 0.0, "일간 변화율 확인 불가"
+    if value >= strong_threshold:
+        return 1, 1.0, "일간 강한 상승"
+    if value <= -strong_threshold:
+        return -1, 1.0, "일간 강한 하락"
+    if value >= threshold:
+        return 1, 0.60, "일간 상승"
+    if value <= -threshold:
+        return -1, 0.60, "일간 하락"
+    return 0, 0.0, "일간 방향 중립"
+
+
+def _fetch_usa_macro_daily_metric(spec):
+    """Fetch the latest daily bar versus the previous daily close; cached for five minutes."""
+    symbol = str(spec.get("symbol") or "").strip()
+    kind = str(spec.get("kind") or "pct")
+    cache_key = f"_USA_MACRO_DAILY_CACHE_{symbol}"
+    now_ts = time.time()
+    cached = LIVE_CONFIG.get(cache_key)
+    if isinstance(cached, dict):
+        try:
+            if now_ts - float(cached.get("cached_at") or 0) <= 300:
+                value = cached.get("value")
+                if isinstance(value, dict):
+                    return dict(value)
+        except (TypeError, ValueError):
+            pass
+
+    result = {
+        "daily_available": False,
+        "daily_fresh": False,
+        "daily_reason": "일간 데이터 확인 불가",
+    }
+    try:
+        from urllib.parse import quote as _urlquote
+        url = (
+            "https://query1.finance.yahoo.com/v8/finance/chart/"
+            + _urlquote(symbol, safe="")
+        )
+        response = requests.get(
+            url,
+            params={
+                "interval": "1d",
+                "range": "10d",
+                "includePrePost": "false",
+                "events": "div,splits",
+            },
+            timeout=8,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        if response.status_code != 200:
+            result["daily_reason"] = f"Yahoo 일간 HTTP {response.status_code}"
+        else:
+            result_list = (response.json().get("chart") or {}).get("result") or []
+            if not result_list:
+                result["daily_reason"] = "Yahoo 일간 데이터 없음"
+            else:
+                data = result_list[0] or {}
+                timestamps = data.get("timestamp") or []
+                quote_list = (data.get("indicators") or {}).get("quote") or []
+                closes = (quote_list[0] or {}).get("close") or [] if quote_list else []
+                valid = []
+                for stamp, close_value in zip(timestamps, closes):
+                    try:
+                        px = float(close_value)
+                        stamp = int(stamp)
+                    except (TypeError, ValueError):
+                        continue
+                    if px > 0:
+                        valid.append((stamp, px))
+
+                if len(valid) < 2:
+                    result["daily_reason"] = f"유효 일봉 부족({len(valid)}/2)"
+                else:
+                    previous_ts, previous_close = valid[-2]
+                    latest_ts, latest_close = valid[-1]
+                    gap_days = abs(latest_ts - previous_ts) / 86400.0
+                    if gap_days > 5.5 or latest_close <= 0 or previous_close <= 0:
+                        result["daily_reason"] = f"일봉 간격/가격 오류({gap_days:.1f}일)"
+                    else:
+                        change_pct = (latest_close / previous_close - 1.0) * 100.0
+                        change_bp = (
+                            (latest_close - previous_close) * 100.0
+                            if kind == "yield" else None
+                        )
+                        daily_value = change_bp if kind == "yield" else change_pct
+                        direction, strength, direction_label = _usa_macro_daily_direction(
+                            daily_value,
+                            float(spec.get("daily_threshold") or 0),
+                            float(spec.get("daily_strong_threshold") or 0),
+                        )
+                        sentiment_direction = direction * int(spec.get("polarity") or 1)
+                        contribution = (
+                            sentiment_direction * float(spec.get("weight") or 0) * strength
+                        )
+                        age_hours = max(0.0, (now_ts - latest_ts) / 3600.0)
+                        daily_fresh = age_hours <= 96.0
+                        trade_date = datetime.fromtimestamp(
+                            latest_ts, tz=timezone.utc
+                        ).strftime("%Y-%m-%d")
+                        result = {
+                            "daily_available": True,
+                            "daily_fresh": daily_fresh,
+                            "daily_current": latest_close,
+                            "daily_previous_close": previous_close,
+                            "daily_change_pct": change_pct,
+                            "daily_change_bp": change_bp,
+                            "daily_value": daily_value,
+                            "daily_trade_date": trade_date,
+                            "daily_age_hours": round(age_hours, 1),
+                            "daily_raw_direction": direction,
+                            "daily_sentiment_direction": sentiment_direction,
+                            "daily_direction_label": direction_label,
+                            "daily_contribution": contribution if daily_fresh else 0.0,
+                            "daily_reason": "FRESH" if daily_fresh else f"일간 데이터 지연({age_hours:.1f}시간)",
+                        }
+    except Exception as exc:
+        result["daily_reason"] = f"{type(exc).__name__}: {str(exc)[:100]}"
+
+    LIVE_CONFIG[cache_key] = {"cached_at": now_ts, "value": dict(result)}
+    return result
+
+
 def _fetch_usa_macro_monitor_metric(spec):
-    """Fetch one indicator using completed 5-minute Yahoo bars and expose 5/15-minute movement."""
+    """Fetch daily direction plus optional fresh completed 5/15-minute context."""
     symbol = str(spec.get("symbol") or "")
     kind = str(spec.get("kind") or "pct")
+    daily = _fetch_usa_macro_daily_metric(spec)
+    daily_fields = dict(daily)
+
     frame = _fetch_yahoo_ohlcv_intraday(
         symbol,
         interval="5m",
@@ -22112,15 +22254,19 @@ def _fetch_usa_macro_monitor_metric(spec):
     )
     if frame is None or frame.empty or "Close" not in frame.columns or "Timestamp" not in frame.columns:
         return {
-            "symbol": symbol, "label": spec.get("label", symbol),
-            "available": False, "fresh": False, "reason": "완료 5분봉 부족",
+            "symbol": symbol, "label": spec.get("label", symbol), "kind": kind,
+            "available": bool(daily.get("daily_available")),
+            "fresh": False, "reason": "완료 5분봉 없음",
+            **daily_fields,
         }
 
     close = pd.to_numeric(frame["Close"], errors="coerce").dropna().reset_index(drop=True)
     if len(close) < 4:
         return {
-            "symbol": symbol, "label": spec.get("label", symbol),
-            "available": False, "fresh": False, "reason": f"완료봉 부족({len(close)}/4)",
+            "symbol": symbol, "label": spec.get("label", symbol), "kind": kind,
+            "available": bool(daily.get("daily_available")),
+            "fresh": False, "reason": f"완료봉 부족({len(close)}/4)",
+            **daily_fields,
         }
 
     try:
@@ -22137,9 +22283,10 @@ def _fetch_usa_macro_monitor_metric(spec):
         )
     except Exception as exc:
         return {
-            "symbol": symbol, "label": spec.get("label", symbol),
-            "available": False, "fresh": False,
-            "reason": f"시각 확인 실패({type(exc).__name__})",
+            "symbol": symbol, "label": spec.get("label", symbol), "kind": kind,
+            "available": bool(daily.get("daily_available")),
+            "fresh": False, "reason": f"시각 확인 실패({type(exc).__name__})",
+            **daily_fields,
         }
 
     current = float(close.iloc[-1])
@@ -22147,12 +22294,13 @@ def _fetch_usa_macro_monitor_metric(spec):
     base_15m = float(close.iloc[-4])
     if current <= 0 or base_5m <= 0 or base_15m <= 0:
         return {
-            "symbol": symbol, "label": spec.get("label", symbol),
-            "available": False, "fresh": False, "reason": "가격 데이터 오류",
+            "symbol": symbol, "label": spec.get("label", symbol), "kind": kind,
+            "available": bool(daily.get("daily_available")),
+            "fresh": False, "reason": "가격 데이터 오류",
+            **daily_fields,
         }
 
     if kind == "yield":
-        # ^TNX is quoted in percentage points; multiply the difference by 100 to get basis points.
         change_5m = (current - base_5m) * 100.0
         change_15m = (current - base_15m) * 100.0
         change_unit = "bp"
@@ -22168,9 +22316,7 @@ def _fetch_usa_macro_monitor_metric(spec):
         float(spec.get("threshold_15m") or 0),
     )
     sentiment_direction = direction * int(spec.get("polarity") or 1)
-    contribution = (
-        sentiment_direction * float(spec.get("weight") or 0) * strength
-    )
+    contribution = sentiment_direction * float(spec.get("weight") or 0) * strength
     fresh = age_minutes <= 20.0
 
     return {
@@ -22190,59 +22336,73 @@ def _fetch_usa_macro_monitor_metric(spec):
         "direction_label": direction_label,
         "contribution": contribution if fresh else 0.0,
         "reason": "FRESH" if fresh else f"지연({age_minutes:.1f}분)",
+        **daily_fields,
     }
 
 
 def _format_usa_macro_metric(item):
     symbol = str(item.get("symbol") or "")
-    if not item.get("available"):
-        return f"• {symbol}: 데이터 확인 불가 ({item.get('reason', 'N/A')})"
+    label = str(item.get("label") or symbol)
+    parts = [f"• {symbol} {label}:"]
 
-    current = float(item.get("current") or 0)
-    if item.get("kind") == "yield":
-        price_text = f"{current:.3f}%"
-        change_5m_text = f"{float(item.get('change_5m') or 0):+.1f}bp"
-        change_15m_text = f"{float(item.get('change_15m') or 0):+.1f}bp"
-    elif symbol == "NQ=F":
-        price_text = f"{current:,.2f}"
-        change_5m_text = f"{float(item.get('change_5m') or 0):+.2f}%"
-        change_15m_text = f"{float(item.get('change_15m') or 0):+.2f}%"
-    elif symbol == "^VIX":
-        price_text = f"{current:.2f}"
-        change_5m_text = f"{float(item.get('change_5m') or 0):+.2f}%"
-        change_15m_text = f"{float(item.get('change_15m') or 0):+.2f}%"
-    else:
-        price_text = f"${current:.2f}"
-        change_5m_text = f"{float(item.get('change_5m') or 0):+.2f}%"
-        change_15m_text = f"{float(item.get('change_15m') or 0):+.2f}%"
-
-    if not item.get("fresh"):
-        movement = "⚪ 데이터 지연 — 판정 점수 제외"
-    else:
-        raw_direction = int(item.get("raw_direction") or 0)
-        sentiment_direction = int(item.get("sentiment_direction") or 0)
-        if symbol == "^VIX":
-            movement = "🔴 변동성 확대" if raw_direction > 0 else ("🟢 공포 완화" if raw_direction < 0 else "⚪ 변동성 중립")
-        elif symbol == "^TNX":
-            movement = "🔴 금리 상승" if raw_direction > 0 else ("🟢 금리 하락" if raw_direction < 0 else "⚪ 금리 중립")
-        elif symbol == "CL=F":
-            movement = "🟠 유가 상승 압력" if raw_direction > 0 else ("🟢 유가 하락" if raw_direction < 0 else "⚪ 유가 중립")
+    if item.get("daily_available"):
+        current = float(item.get("daily_current") or 0)
+        if item.get("kind") == "yield":
+            price_text = f"{current:.3f}%"
+            daily_move = f"{float(item.get('daily_change_bp') or 0):+.1f}bp"
         else:
-            movement = "🟢 선물 상승" if raw_direction > 0 else ("🔴 선물 하락" if raw_direction < 0 else "⚪ 방향 중립")
+            price_text = (
+                f"{current:,.2f}" if symbol == "NQ=F"
+                else f"{current:.2f}" if symbol == "^VIX"
+                else f"${current:.2f}" if symbol in ("CL=F", "SOXX")
+                else f"{current:.2f}"
+            )
+            daily_move = f"{float(item.get('daily_change_pct') or 0):+.2f}%"
+        daily_status = "일간" if item.get("daily_fresh") else "일간(지연·점수 제외)"
+        trade_date = str(item.get("daily_trade_date") or "날짜 확인 불가")
+        parts.append(f"{price_text} | {daily_status} {daily_move} | 거래일 {trade_date}")
+    elif item.get("available"):
+        parts.append("일간 등락률 확인 불가")
+
+    if item.get("fresh"):
+        change_5m = float(item.get("change_5m") or 0)
+        change_15m = float(item.get("change_15m") or 0)
+        if item.get("kind") == "yield":
+            short_text = f"5분 {change_5m:+.1f}bp / 15분 {change_15m:+.1f}bp"
+        else:
+            short_text = f"5분 {change_5m:+.2f}% / 15분 {change_15m:+.2f}%"
+        raw_direction = int(item.get("raw_direction") or 0)
+        if symbol == "^VIX":
+            movement = "변동성 확대" if raw_direction > 0 else ("공포 완화" if raw_direction < 0 else "변동성 중립")
+        elif symbol == "^TNX":
+            movement = "금리 상승" if raw_direction > 0 else ("금리 하락" if raw_direction < 0 else "금리 중립")
+        elif symbol == "CL=F":
+            movement = "유가 상승 압력" if raw_direction > 0 else ("유가 하락 압력" if raw_direction < 0 else "유가 중립")
+        elif symbol == "SOXX":
+            movement = "반도체 상승" if raw_direction > 0 else ("반도체 하락" if raw_direction < 0 else "반도체 중립")
+        else:
+            movement = "선물 상승" if raw_direction > 0 else ("선물 하락" if raw_direction < 0 else "방향 중립")
         if item.get("direction_label") == "5·15분 엇갈림":
             movement += " · 단기/중기 엇갈림"
+        parts.append(f"단기 {short_text} · {movement}")
+    else:
+        age = item.get("age_minutes")
+        if age is not None:
+            parts.append(f"단기 데이터 지연({age}분) — 5/15분 변화율 점수 제외")
+        elif not item.get("daily_available"):
+            parts.append(f"데이터 확인 불가 ({item.get('reason') or item.get('daily_reason') or 'N/A'})")
 
-    return (
-        f"• {symbol} {item.get('label', '')}: {price_text} "
-        f"| 5분 {change_5m_text} / 15분 {change_15m_text} "
-        f"| {movement} ({item.get('age_minutes', '?')}분 전 봉)"
-    )
+    if item.get("daily_available") and not item.get("daily_fresh"):
+        parts.append("일간 데이터도 오래되어 점수 제외")
+    return " | ".join(parts)
+
+
 
 
 def _build_usa_macro_mood_snapshot():
-    """Combine NQ, VIX, US 10Y yield and WTI; the result is observation-only."""
+    """Daily moves are primary; fresh 5/15-minute signals are a separate short-term layer."""
     results = {}
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=5) as executor:
         future_map = {
             executor.submit(_fetch_usa_macro_monitor_metric, spec): spec
             for spec in _USA_MACRO_MONITOR_SPECS
@@ -22256,17 +22416,61 @@ def _build_usa_macro_mood_snapshot():
                 results[symbol] = {
                     "symbol": symbol, "label": spec.get("label", symbol),
                     "available": False, "fresh": False,
+                    "daily_available": False, "daily_fresh": False,
                     "reason": f"{type(exc).__name__}: {str(exc)[:100]}",
                 }
 
-    fresh_items = [item for item in results.values() if item.get("available") and item.get("fresh")]
-    directional_items = [item for item in fresh_items if abs(float(item.get("contribution") or 0)) > 1e-8]
-    score = sum(float(item.get("contribution") or 0) for item in fresh_items)
-    bullish_count = sum(1 for item in directional_items if float(item.get("contribution") or 0) > 0)
-    bearish_count = sum(1 for item in directional_items if float(item.get("contribution") or 0) < 0)
+    daily_items = [
+        item for item in results.values()
+        if item.get("daily_available") and item.get("daily_fresh")
+    ]
+    daily_directional = [
+        item for item in daily_items
+        if abs(float(item.get("daily_contribution") or 0)) > 1e-8
+    ]
+    daily_score = sum(float(item.get("daily_contribution") or 0) for item in daily_items)
+    daily_bullish = sum(1 for item in daily_directional if float(item.get("daily_contribution") or 0) > 0)
+    daily_bearish = sum(1 for item in daily_directional if float(item.get("daily_contribution") or 0) < 0)
 
-    if len(fresh_items) < 2 or len(directional_items) < 2:
+    intraday_items = [
+        item for item in results.values()
+        if item.get("available") and item.get("fresh")
+    ]
+    intraday_directional = [
+        item for item in intraday_items
+        if abs(float(item.get("contribution") or 0)) > 1e-8
+    ]
+    intraday_score = sum(float(item.get("contribution") or 0) for item in intraday_items)
+    intraday_bullish = sum(1 for item in intraday_directional if float(item.get("contribution") or 0) > 0)
+    intraday_bearish = sum(1 for item in intraday_directional if float(item.get("contribution") or 0) < 0)
+
+    # Use daily data first whenever at least two instruments have valid daily values.
+    if len(daily_items) >= 2:
+        basis = "DAILY"
+        score = daily_score
+        fresh_count = len(daily_items)
+        directional_count = len(daily_directional)
+        bullish_count = daily_bullish
+        bearish_count = daily_bearish
+    elif len(intraday_items) >= 2:
+        basis = "INTRADAY_FALLBACK"
+        score = intraday_score
+        fresh_count = len(intraday_items)
+        directional_count = len(intraday_directional)
+        bullish_count = intraday_bullish
+        bearish_count = intraday_bearish
+    else:
+        basis = "INSUFFICIENT"
+        score = 0.0
+        fresh_count = max(len(daily_items), len(intraday_items))
+        directional_count = 0
+        bullish_count = 0
+        bearish_count = 0
+
+    if basis == "INSUFFICIENT":
         regime = "INSUFFICIENT"
+    elif directional_count < 2:
+        regime = "MIXED"
     elif score >= 2.2 and bullish_count >= 2:
         regime = "RISK_ON"
     elif score <= -2.2 and bearish_count >= 2:
@@ -22277,33 +22481,55 @@ def _build_usa_macro_mood_snapshot():
     return {
         "regime": regime,
         "score": round(score, 2),
-        "fresh_count": len(fresh_items),
-        "directional_count": len(directional_items),
+        "basis": basis,
+        "fresh_count": fresh_count,
+        "total_count": len(results),
+        "directional_count": directional_count,
         "bullish_count": bullish_count,
         "bearish_count": bearish_count,
+        "daily_score": round(daily_score, 2),
+        "daily_fresh_count": len(daily_items),
+        "daily_directional_count": len(daily_directional),
+        "daily_bullish_count": daily_bullish,
+        "daily_bearish_count": daily_bearish,
+        "intraday_score": round(intraday_score, 2),
+        "intraday_fresh_count": len(intraday_items),
+        "intraday_directional_count": len(intraday_directional),
+        "intraday_bullish_count": intraday_bullish,
+        "intraday_bearish_count": intraday_bearish,
         "metrics": results,
         "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
     }
 
 
+
+
 def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
     regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
     score = float(snapshot.get("score") or 0)
+    basis = str(snapshot.get("basis") or "INSUFFICIENT").upper()
+    if basis == "DAILY":
+        basis_text = "최근 거래일 일간 등락률 우선"
+    elif basis == "INTRADAY_FALLBACK":
+        basis_text = "일간 데이터 부족 — 최신 완료 5/15분봉으로 임시 판단"
+    else:
+        basis_text = "유효한 일간/단기 데이터 부족"
+
     if regime == "RISK_ON":
         title = "🟢 상승 우호 분위기 — RISK ON"
-        summary = "나스닥 선물 강세와 위험회피 지표 완화가 우세합니다."
+        summary = "일간 기준 상승 신호가 우세합니다."
         stance = "SOXL: 상대적으로 우호적 / SOXS: 상대적으로 불리"
     elif regime == "RISK_OFF":
         title = "🔴 하락 경계 분위기 — RISK OFF"
-        summary = "나스닥 선물 약세와 변동성·금리·유가 부담이 우세합니다."
+        summary = "일간 기준 하락 신호가 우세합니다. 단기 반등이 있어도 일간 위험 신호를 우선 확인합니다."
         stance = "SOXL: 주의 / SOXS: 상대적으로 우호적"
     elif regime == "INSUFFICIENT":
-        title = "⚪ 판단 보류 — 최신 데이터 또는 방향 근거 부족"
-        summary = "유효한 최신 지표가 부족하거나 여러 지표에서 뚜렷한 방향이 확인되지 않았습니다."
+        title = "⚪ 판단 보류 — 유효한 시장 데이터 부족"
+        summary = "일간 또는 최신 단기 지표가 충분하지 않아 방향 판단을 보류합니다."
         stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
     else:
         title = "🟡 방향 혼조 — MIXED"
-        summary = "4개 지표의 방향이 엇갈리거나 상승·하락 근거가 충분히 모이지 않았습니다."
+        summary = "일간 상승·하락 근거가 엇갈리거나 기준 변화폭에 미달합니다."
         stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
 
     rows = [
@@ -22311,19 +22537,24 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
         f"• 알림 구분: {report_label}",
         f"• 시장 분위기: {title}",
         f"• 판단 근거: {summary}",
-        f"• 매크로 점수: {score:+.2f} | 유효 데이터 {snapshot.get('fresh_count', 0)}/4",
+        f"• 판단 기준: {basis_text}",
+        f"• 매크로 점수: {score:+.2f} | 방향 근거 {snapshot.get('directional_count', 0)}개",
+        f"• 일간 유효 데이터: {snapshot.get('daily_fresh_count', 0)}/{snapshot.get('total_count', 0)}",
+        f"• 단기 유효 데이터: {snapshot.get('intraday_fresh_count', 0)}/{snapshot.get('total_count', 0)}",
         f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
     ]
-    for symbol in ("NQ=F", "^VIX", "^TNX", "CL=F"):
+    for symbol in ("NQ=F", "^VIX", "^TNX", "CL=F", "SOXX"):
         item = (snapshot.get("metrics") or {}).get(symbol)
         if isinstance(item, dict):
             rows.append(_format_usa_macro_metric(item))
     rows.extend([
         f"• SOXL/SOXS 관점: {stance}",
-        "ℹ️ 완료 5분봉의 5분·15분 변화를 종합한 참고 알림입니다. "
-        "Snowball QUANT 방향·매수/매도·손절 주문에는 영향을 주지 않습니다.",
+        "ℹ️ 일간 등락률이 주 판단 기준이며 5/15분 변화율은 최신 데이터일 때만 단기 참고합니다. "
+        "이 모니터는 Snowball QUANT 방향·매수/매도·손절 주문을 변경하지 않습니다.",
     ])
     return "\n".join(rows)
+
+
 
 
 def usa_macro_mood_monitor_thread():
