@@ -24885,7 +24885,7 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
             "미국 시장" in result_text
             or "SOXL" in result_text
             or "SOXS" in result_text
-            or re.search(r"(?i)\\bUSA\\b", result_text)
+            or re.search(r"(?i)\bUSA\b", result_text)
         )
     )
     if _manual_usa_ai:
