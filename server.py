@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.31.03
-# 10.31.03: Make daily market moves the primary USA macro regime; add SOXX and keep stale intraday data informational only.
+# Version: 10.31.04
+# 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,9 +256,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.31.03"
+VERSION = "10.31.04"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "10.30.34"
+USA_ENGINE_VERSION = "10.31.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -31099,6 +31099,112 @@ def data_thread():
                     )
                     _gainz_event = None
 
+                # 10.31.04: USA early BULLISH order.
+                # Two completed aligned pending bars are required, plus the existing
+                # USA EMA20 early condition and release of the 60-bar breakout lock.
+                # This creates an actionable 100%-allocation entry event only; it does
+                # not weaken execute_decision's session, NQ, macro, rapid-move, preflight,
+                # stop-loss, re-entry, balance, spread, or available-quantity controls.
+                if _gainz_event is None and mode == "USA" and not ema520_warmup_active:
+                    try:
+                        _early_pending_direction = str(
+                            quant_result.get("EMA520_PENDING_DIRECTION") or ""
+                        ).upper().strip()
+                        _early_pending_count = int(
+                            quant_result.get("EMA520_PENDING_COUNT") or 0
+                        )
+                        _early_aligned_direction = str(
+                            quant_result.get("EMA520_ALIGNED_DIRECTION") or ""
+                        ).upper().strip()
+                        _early_ema20_trend = str(
+                            quant_result.get("EMA20_TREND_DIRECTION") or ""
+                        ).upper().strip()
+                        _early_bullish_active = bool(
+                            quant_result.get("USA_EMA20_BULLISH_EARLY_ACTIVE", False)
+                        )
+                        _early_structure_blocked = bool(
+                            quant_result.get("USA_BULLISH_STRUCTURE_BLOCKED", False)
+                        )
+                        _early_breakout_lock = bool(
+                            quant_result.get("USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK", False)
+                        )
+                        _early_trigger = str(
+                            quant_result.get("EMA520_TRIGGER") or ""
+                        ).upper().strip()
+                        _early_bar_key = str(
+                            quant_result.get("EMA520_BAR_KEY") or ""
+                        ).strip()
+                        _early_last_key = str(
+                            LIVE_CONFIG.get("_USA_EARLY_BULLISH_ORDER_LAST_BAR_KEY") or ""
+                        ).strip()
+                        _early_candidate_ok = bool(
+                            LIVE_CONFIG.get("USA_EMA520_EARLY_BULLISH_ORDER_ENABLED", True)
+                            and str(prev_signal or "").upper().strip() != "BULLISH"
+                            and _early_pending_direction == "BULLISH"
+                            and _early_pending_count >= 2
+                            and _early_aligned_direction == "BULLISH"
+                            and _early_ema20_trend == "BULLISH"
+                            and _early_bullish_active
+                            and not _early_structure_blocked
+                            and not _early_breakout_lock
+                            and "STRUCTURE_WAIT" not in _early_trigger
+                            and "DOWNTREND_LOCK" not in _early_trigger
+                            and bool(re.fullmatch(r"\\d{12}", _early_bar_key))
+                            and _early_bar_key != _early_last_key
+                        )
+                        if _early_candidate_ok:
+                            _early_bar_dt = datetime.strptime(
+                                _early_bar_key, "%Y%m%d%H%M"
+                            ).replace(tzinfo=ZoneInfo("America/New_York"))
+                            _early_bar_close_dt = _early_bar_dt + timedelta(minutes=1)
+                            _early_bar_close_ms = int(
+                                _early_bar_close_dt.timestamp() * 1000
+                            )
+                            _early_price = float(
+                                quant_result.get("EMA520_CLOSE") or 0.0
+                            )
+                            if _early_price > 0:
+                                _early_event_raw = (
+                                    f"EMA520_EARLY_BULLISH|USA|{_session_date('USA')}|"
+                                    f"{_early_bar_key}"
+                                )
+                                _early_event_key = hashlib.sha256(
+                                    _early_event_raw.encode("utf-8")
+                                ).hexdigest()
+                                _gainz_event = {
+                                    "market": "USA",
+                                    "symbol": "SOXL",
+                                    "signal": "BUY",
+                                    "direction": "BULLISH",
+                                    "interval": "1",
+                                    "price": _early_price,
+                                    "bar_close_time_ms": _early_bar_close_ms,
+                                    "event_key": _early_event_key,
+                                    "source": "EMA520_EARLY_BULLISH",
+                                    "early_entry": True,
+                                    "allocation_pct": 100.0,
+                                    "pending_count": _early_pending_count,
+                                    "trigger": _early_trigger,
+                                }
+                                LIVE_CONFIG[
+                                    "_USA_EARLY_BULLISH_ORDER_LAST_BAR_KEY"
+                                ] = _early_bar_key
+                                log_to_file(
+                                    f"🚀 [USA EARLY BULLISH ORDER] bar={_early_bar_key} "
+                                    f"| SOXL={_early_price:.4f} "
+                                    f"| pending={_early_pending_count} "
+                                    f"| EMA20 trend={_early_ema20_trend} "
+                                    f"| aligned={_early_aligned_direction} "
+                                    f"| allocation=100% of available order quantity "
+                                    f"| trigger={_early_trigger} "
+                                    "| final EMA520 confirmation remains independent"
+                                )
+                    except Exception as _early_bullish_error:
+                        log_to_file(
+                            f"⚠️ [USA EARLY BULLISH ORDER] candidate check failed: "
+                            f"{type(_early_bullish_error).__name__}: {_early_bullish_error}"
+                        )
+
                 if isinstance(_gainz_event, dict):
                     _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
                     if _gainz_direction in ("BULLISH", "BEARISH"):
@@ -31111,28 +31217,54 @@ def data_thread():
                         _gainz_bar_time = datetime.fromtimestamp(
                             _gainz_bar_ms / 1000.0, tz=timezone.utc
                         ).isoformat() if _gainz_bar_ms > 0 else ""
-                        reason = (
-                            f"GAINZALGO confirmed {_gainz_event.get('signal')} "
-                            f"| source={_gainz_symbol} | interval={_gainz_interval}m "
-                            f"| close={_gainz_price:.4f} | bar_close_utc={_gainz_bar_time} "
-                            f"| event={str(_gainz_event.get('event_key') or '')[:16]}"
+                        _is_usa_early_bullish_event = bool(
+                            mode == "USA"
+                            and str(_gainz_event.get("source") or "") == "EMA520_EARLY_BULLISH"
+                            and bool(_gainz_event.get("early_entry", False))
                         )
+                        if _is_usa_early_bullish_event:
+                            reason = (
+                                "USA EMA520 EARLY BULLISH order event "
+                                f"| pending={int(_gainz_event.get('pending_count') or 0)}/"
+                                f"{int(quant_result.get('EMA520_REQUIRED_CONFIRM_BARS') or 3)} "
+                                f"| source=SOXL | close={_gainz_price:.4f} "
+                                "| allocation=100% of available order quantity "
+                                "| EMA520 final direction confirmation remains separate"
+                            )
+                        else:
+                            reason = (
+                                f"GAINZALGO confirmed {_gainz_event.get('signal')} "
+                                f"| source={_gainz_symbol} | interval={_gainz_interval}m "
+                                f"| close={_gainz_price:.4f} | bar_close_utc={_gainz_bar_time} "
+                                f"| event={str(_gainz_event.get('event_key') or '')[:16]}"
+                            )
                         quant_result["TREND_DIRECTION"] = new_signal
                         quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                         quant_result["SIGNAL"] = new_signal
                         quant_result["REASON"] = reason
-                        quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
-                        quant_result["ENGINE"] = "GAINZALGO_PYTHON"
-                        quant_result["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
-                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
-                        LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
-                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
+                        _event_engine_name = (
+                            "EMA520_EARLY_BULLISH"
+                            if _is_usa_early_bullish_event else "GAINZALGO_PYTHON"
+                        )
+                        quant_result["SIGNAL_ENGINE"] = _event_engine_name
+                        quant_result["ENGINE"] = _event_engine_name
+                        quant_result["RESOLVED_ENGINE"] = _event_engine_name
+                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _event_engine_name
+                        LIVE_CONFIG["RESOLVED_ENGINE"] = _event_engine_name
+                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _event_engine_name
+                        if _is_usa_early_bullish_event:
+                            quant_result["USA_EARLY_BULLISH_AUTO_ENTRY"] = True
+                            quant_result["USA_EARLY_BULLISH_ORDER_ALLOCATION_PCT"] = 100.0
+                            quant_result["USA_EARLY_BULLISH_ORDER_EVENT_KEY"] = str(
+                                _gainz_event.get("event_key") or ""
+                            )
                         quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                         quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                         quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
                         quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "GainzAlgo completed-bar signal accepted"
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
-                        quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
+                        if not _is_usa_early_bullish_event:
+                            quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
                         quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
                         quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
                         quant_result["GAINZALGO_SOURCE_INTERVAL"] = _gainz_interval
@@ -31146,15 +31278,26 @@ def data_thread():
                         ema520_warmup_active = False
                         kor_gap_open_entry_active = False
                         _gainz_dropped = int(_gainz_event.get("dropped_older_pending_events", 0) or 0)
-                        log_to_file(
-                            f"✅ [GAINZALGO MAIN] {mode} {prev_signal}→{new_signal} "
-                            f"| chart={_gainz_symbol} interval={_gainz_interval}m price={_gainz_price:.4f} "
-                            f"| older_pending_dropped={_gainz_dropped} | risk/order gates retained"
-                        )
+                        if _is_usa_early_bullish_event:
+                            log_to_file(
+                                f"🚀 [USA EARLY BULLISH ORDER] {prev_signal}→{new_signal} "
+                                f"| SOXL={_gainz_price:.4f} | allocation=100% "
+                                "| execute_decision handles available quantity and all existing risk gates"
+                            )
+                        else:
+                            log_to_file(
+                                f"✅ [GAINZALGO MAIN] {mode} {prev_signal}→{new_signal} "
+                                f"| chart={_gainz_symbol} interval={_gainz_interval}m price={_gainz_price:.4f} "
+                                f"| older_pending_dropped={_gainz_dropped} | risk/order gates retained"
+                            )
                     else:
                         _gainz_event = None
 
-                if _gainz_new_signal_event and isinstance(_gainz_event, dict):
+                if (
+                    _gainz_new_signal_event
+                    and isinstance(_gainz_event, dict)
+                    and str(_gainz_event.get("source") or "") == "GAINZALGO_PYTHON"
+                ):
                     _queue_gainzalgo_naver_recheck(
                         _gainz_event,
                         market=mode,
@@ -32098,7 +32241,9 @@ def data_thread():
                     # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
                     # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
-                    if mode in ("KOR", "USA") and not entry_filter_allowed:
+                    if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
+                        target_word = "SOXL 조기 매수 — 매수가능수량 100% 주문"
+                    elif mode in ("KOR", "USA") and not entry_filter_allowed:
                         target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
                     else:
                         target_word = (
@@ -32161,6 +32306,11 @@ def data_thread():
                         f"📌 [매매] {mode} | {_session_display}\n"
                         f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
                         f"• 방향: {_timing_from_signal} → {signal_display}\n"
+                        + (
+                            "• 조기 진입: SOXL 매수가능수량 100% 주문 시도\n"
+                            if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False))
+                            else ""
+                        )
                         + f"• 판단: {target_word}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
                         + (f" | {_entry_reason}" if _entry_reason else "")
