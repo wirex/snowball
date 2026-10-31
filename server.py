@@ -31149,7 +31149,7 @@ def data_thread():
                             and not _early_breakout_lock
                             and "STRUCTURE_WAIT" not in _early_trigger
                             and "DOWNTREND_LOCK" not in _early_trigger
-                            and bool(re.fullmatch(r"\\d{12}", _early_bar_key))
+                            and bool(re.fullmatch(r"\d{12}", _early_bar_key))
                             and _early_bar_key != _early_last_key
                         )
                         if _early_candidate_ok:
