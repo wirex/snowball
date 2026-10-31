@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.31.01
-# 10.31.01: Disable automatic USA macro Telegram reports; include live macro snapshot in manual USA /ai.
+# Version: 10.31.02
+# 10.31.02: Keep USA macro startup and confirmed regime-transition alerts; remove only 5-minute periodic reports.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
@@ -256,7 +256,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.31.01"
+VERSION = "10.31.02"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "10.30.34"
 
@@ -22327,27 +22327,73 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
 
 
 def usa_macro_mood_monitor_thread():
-    """Refresh USA macro indicators silently; Telegram output is reserved for manual /ai."""
+    """Poll USA macro indicators silently; alert only at startup and confirmed regime changes."""
     poll_interval_sec = 60
 
     log_to_file(
         "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F "
-        "| data_poll=60s | telegram=MANUAL_/ai_ONLY "
-        "| no startup/periodic/transition Telegram reports | observation-only"
+        "| data_poll=60s | startup_alert=ON | transition_alert=ON "
+        "| periodic_telegram=OFF | transition_confirmation=2 polls "
+        "| completed 5m bars | observation-only"
     )
     while True:
         try:
             snapshot = _build_usa_macro_mood_snapshot()
             regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
-            LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SNAPSHOT"] = snapshot
-            LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_REGIME"] = regime
-            log_event_keepalive(
-                "USA_MACRO_MONITOR_SNAPSHOT",
-                f"🌎 [USA MACRO MONITOR] snapshot refreshed silently "
-                f"| regime={regime} | score={snapshot.get('score')} "
-                f"| fresh={snapshot.get('fresh_count', 0)}/4",
-                interval_sec=300,
-            )
+            sent_state = str(
+                LIVE_CONFIG.get("_USA_MACRO_MONITOR_LAST_SENT") or ""
+            ).upper().strip()
+            candidate_state = str(
+                LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE") or ""
+            ).upper().strip()
+            try:
+                candidate_count = int(
+                    LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE_COUNT") or 0
+                )
+            except (TypeError, ValueError):
+                candidate_count = 0
+
+            # Send one initial snapshot at server startup. This is not a periodic report.
+            if not sent_state:
+                message = _format_usa_macro_mood_message(
+                    snapshot, report_label="서버 시작 최초 현황"
+                )
+                if send_telegram_message(message) is True:
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                    log_to_file(
+                        f"✅ [USA MACRO MONITOR] startup report sent "
+                        f"| regime={regime} | score={snapshot.get('score')}"
+                    )
+            elif regime == sent_state:
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+            else:
+                if regime == candidate_state:
+                    candidate_count += 1
+                else:
+                    candidate_state = regime
+                    candidate_count = 1
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = candidate_state
+                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = candidate_count
+
+                # Confirm a regime change on two consecutive 60-second polls.
+                if candidate_count >= 2:
+                    message = _format_usa_macro_mood_message(
+                        snapshot, report_label="🚨 시장 분위기 전환 확인"
+                    )
+                    if send_telegram_message(message) is True:
+                        LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
+                        LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
+                        LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                        log_to_file(
+                            f"🔔 [USA MACRO MONITOR] confirmed regime change "
+                            f"| {sent_state} -> {regime} "
+                            f"| score={snapshot.get('score')}"
+                        )
+
+            # Deliberately no 5-minute periodic Telegram report.
         except Exception as exc:
             log_event_keepalive(
                 "USA_MACRO_MONITOR_ERROR",
