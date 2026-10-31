@@ -22211,7 +22211,7 @@ def _fetch_usa_macro_daily_metric(spec):
                         contribution = (
                             sentiment_direction * float(spec.get("weight") or 0) * strength
                         )
-                        age_hours = max(0.0, (now_ts - latest_ts) / 3600.0)
+                        age_hours = max(0.0, (now_ts - (latest_ts + 86400.0)) / 3600.0)
                         daily_fresh = age_hours <= 96.0
                         trade_date = datetime.fromtimestamp(
                             latest_ts, tz=timezone.utc
@@ -22562,7 +22562,7 @@ def usa_macro_mood_monitor_thread():
     poll_interval_sec = 60
 
     log_to_file(
-        "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F "
+        "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F,SOXX "
         "| data_poll=60s | startup_alert=ON | transition_alert=ON "
         "| periodic_telegram=OFF | transition_confirmation=2 polls "
         "| completed 5m bars | observation-only"
