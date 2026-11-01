@@ -7,6 +7,7 @@ server.py - KOR / USA Unified Trading System
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
+# 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
 # 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
@@ -256,9 +257,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "10.31.04"
+VERSION = "11.01.01"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "10.31.04"
+USA_ENGINE_VERSION = "11.01.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19716,6 +19717,44 @@ def naver_ai_cross_briefing_thread():
     while True:
         try:
             _restore_naver_cross_briefing_state()
+
+            # 11.01.01: Send Naver-only briefing every hour at HH:01 KST.
+            # No Gemini/Vertex request; informational only and never changes QUANT/orders.
+            _naver_now = datetime.now(ZoneInfo("Asia/Seoul"))
+            _naver_hour_key = _naver_now.strftime("%Y-%m-%d %H")
+            if (
+                _naver_now.minute == 1
+                and LIVE_CONFIG.get("_NAVER_HOURLY_LAST_SENT_KEY") != _naver_hour_key
+            ):
+                LIVE_CONFIG["_NAVER_HOURLY_LAST_SENT_KEY"] = _naver_hour_key
+                try:
+                    _hourly_briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
+                    _hourly_details = _classify_naver_ai_briefing_details(_hourly_briefing)
+                    _hourly_direction = str(_hourly_details.get("direction") or "UNAVAILABLE").upper().strip()
+                    _hourly_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪", "UNAVAILABLE": "❔"}
+                    _hourly_message = (
+                        "🕐 [정시 네이버 브리핑 자동 알림] "
+                        + _naver_now.strftime("%Y-%m-%d %H:01 KST")
+                        + "\n"
+                        + f"• 네이버 방향 분류: {_hourly_icons.get(_hourly_direction, '❔')} {_hourly_direction}\n"
+                        + f"• 분류 근거: {_hourly_details.get('reason') or '근거 없음'}\n"
+                        + f"• 발행일: {_hourly_details.get('published_date') or '확인 불가'}\n\n"
+                        + str(_hourly_briefing or "📰 [네이버 AI 브리핑] 조회 결과 없음")
+                        + "\n\nℹ️ 네이버 브리핑 참고 알림이며 QUANT 방향·매매 신호·주문에는 영향을 주지 않습니다."
+                    )
+                    send_telegram_message(_hourly_message)
+                    log_to_file(f"✅ [NAVER HOURLY BRIEFING] sent | key={_naver_hour_key} | direction={_hourly_direction} | Gemini/Vertex not called")
+                except Exception as _hourly_naver_exc:
+                    log_to_file(f"⚠️ [NAVER HOURLY BRIEFING] failed | key={_naver_hour_key} | {type(_hourly_naver_exc).__name__}: {_hourly_naver_exc}")
+                    try:
+                        send_telegram_message(
+                            "⚠️ [정시 네이버 브리핑 조회 실패] "
+                            + _naver_now.strftime("%Y-%m-%d %H:01 KST")
+                            + f"\n• 오류: {type(_hourly_naver_exc).__name__}\n"
+                            + "• 기존 /ai 및 QUANT/매매 기능은 독립적으로 유지됩니다."
+                        )
+                    except Exception:
+                        pass
 
             # 10.29.18: On every fresh GainzAlgo BUY/SELL event, refresh the latest Naver
             # AI market briefing in this background thread. Never block or change orders.
