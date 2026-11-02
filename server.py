@@ -9,7 +9,7 @@ server.py - KOR / USA Unified Trading System
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
 # 11.02.01: Add separate per-indicator green/red/neutral dots for daily and fresh intraday USA macro directions.
 # 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
-# 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
+# 11.03.01: Give any explicitly bearish SOX/Philadelphia Semiconductor Index mention priority over broad-market bullish evidence in Naver briefing classification; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
 # 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
@@ -258,7 +258,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "11.02.01"
+VERSION = "11.03.01"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
@@ -25261,10 +25261,24 @@ def _classify_naver_ai_briefing_details(briefing_text):
     positive_score, positive_points = _score_patterns(positive_patterns)
     negative_score, negative_points = _score_patterns(negative_patterns)
 
-    # Require meaningful directional separation. A lone positive defensive-stock
-    # mention should not cancel several broad-market/sector downside signals.
+    # SOX/Philadelphia Semiconductor Index is a priority market-direction signal.
+    # When the briefing explicitly says this index is down, broad-market positives
+    # (for example, Dow gains) must not flip the overall classification to BULLISH.
+    # This remains a Naver-only observation rule; it does not alter QUANT or orders.
+    sox_down_patterns = (
+        r"(?:\\bSOX\\b|필라델피아\\s*(?:반도체\\s*)?지수|반도체\\s*지수).{0,55}(?:급락|폭락|하락|약세|밀리|내려|감소|-​?\\s*\\d+(?:\\.\\d+)?\\s*%)",
+        r"(?:급락|폭락|하락|약세|밀리|내려|-​?\\s*\\d+(?:\\.\\d+)?\\s*%).{0,55}(?:\\bSOX\\b|필라델피아\\s*(?:반도체\\s*)?지수|반도체\\s*지수)",
+    )
+    sox_bearish_override = any(
+        re.search(pattern, value, flags=re.IGNORECASE)
+        for pattern in sox_down_patterns
+    )
+
+    # Require meaningful directional separation unless the priority SOX rule applies.
     score_gap = positive_points - negative_points
-    if positive_points >= 2 and score_gap >= 2:
+    if sox_bearish_override:
+        direction = "BEARISH"
+    elif positive_points >= 2 and score_gap >= 2:
         direction = "BULLISH"
     elif negative_points >= 2 and score_gap <= -2:
         direction = "BEARISH"
@@ -25287,10 +25301,18 @@ def _classify_naver_ai_briefing_details(briefing_text):
             f"가중점수 +{positive_points}/-{negative_points})"
         )
     elif direction == "BEARISH":
-        reason = (
-            f"하락 근거 우세 (상승 {positive_score}, 하락 {negative_score}; "
-            f"가중점수 +{positive_points}/-{negative_points})"
-        )
+        if sox_bearish_override:
+            reason = (
+                f"SOX/필라델피아 반도체지수 하락 우선 판정 — "
+                f"상승 근거가 있어도 전체 방향은 BEARISH "
+                f"(상승 {positive_score}, 하락 {negative_score}; "
+                f"가중점수 +{positive_points}/-{negative_points})"
+            )
+        else:
+            reason = (
+                f"하락 근거 우세 (상승 {positive_score}, 하락 {negative_score}; "
+                f"가중점수 +{positive_points}/-{negative_points})"
+            )
     elif direction == "UNAVAILABLE":
         reason = "브리핑 자료를 사용할 수 없음"
     else:
@@ -25312,6 +25334,7 @@ def _classify_naver_ai_briefing_details(briefing_text):
         "negative_points": int(negative_points),
         "published_date": published_date,
         "published_today": published_today,
+        "sox_bearish_override": bool(sox_bearish_override),
         "reason": reason,
     }
 
