@@ -25266,8 +25266,8 @@ def _classify_naver_ai_briefing_details(briefing_text):
     # (for example, Dow gains) must not flip the overall classification to BULLISH.
     # This remains a Naver-only observation rule; it does not alter QUANT or orders.
     sox_down_patterns = (
-        r"(?:\\bSOX\\b|필라델피아\\s*(?:반도체\\s*)?지수|반도체\\s*지수).{0,55}(?:급락|폭락|하락|약세|밀리|내려|감소|-​?\\s*\\d+(?:\\.\\d+)?\\s*%)",
-        r"(?:급락|폭락|하락|약세|밀리|내려|-​?\\s*\\d+(?:\\.\\d+)?\\s*%).{0,55}(?:\\bSOX\\b|필라델피아\\s*(?:반도체\\s*)?지수|반도체\\s*지수)",
+        r"(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,55}(?:급락|폭락|하락|약세|밀리|내려|감소|-\s*\d+(?:\.\d+)?\s*%)",
+        r"(?:급락|폭락|하락|약세|밀리|내려|-\s*\d+(?:\.\d+)?\s*%).{0,55}(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수)",
     )
     sox_bearish_override = any(
         re.search(pattern, value, flags=re.IGNORECASE)
