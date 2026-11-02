@@ -7,6 +7,7 @@ server.py - KOR / USA Unified Trading System
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
+# 11.02.01: Add separate per-indicator green/red/neutral dots for daily and fresh intraday USA macro directions.
 # 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
 # 10.30.03: Improve Naver briefing direction classification with contextual Korean market phrases and weighted directional evidence; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
@@ -257,9 +258,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "11.01.01"
+VERSION = "11.02.01"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.01.01"
+USA_ENGINE_VERSION = "11.02.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -22382,8 +22383,22 @@ def _fetch_usa_macro_monitor_metric(spec):
 def _format_usa_macro_metric(item):
     symbol = str(item.get("symbol") or "")
     label = str(item.get("label") or symbol)
+
+    def _mood_dot(direction):
+        """Green means supportive for US equities; red means risk-off."""
+        try:
+            direction = int(direction or 0)
+        except (TypeError, ValueError):
+            direction = 0
+        if direction > 0:
+            return "🟢"
+        if direction < 0:
+            return "🔴"
+        return "⚪"
+
     parts = [f"• {symbol} {label}:"]
 
+    # Daily dot uses sentiment_direction (polarity-adjusted), not raw price direction.
     if item.get("daily_available"):
         current = float(item.get("daily_current") or 0)
         if item.get("kind") == "yield":
@@ -22397,12 +22412,19 @@ def _format_usa_macro_metric(item):
                 else f"{current:.2f}"
             )
             daily_move = f"{float(item.get('daily_change_pct') or 0):+.2f}%"
-        daily_status = "일간" if item.get("daily_fresh") else "일간(지연·점수 제외)"
+        daily_fresh = bool(item.get("daily_fresh"))
+        daily_direction = int(item.get("daily_sentiment_direction") or 0) if daily_fresh else 0
+        daily_dot = _mood_dot(daily_direction)
+        daily_status = "일간" if daily_fresh else "일간 지연"
         trade_date = str(item.get("daily_trade_date") or "날짜 확인 불가")
-        parts.append(f"{price_text} | {daily_status} {daily_move} | 거래일 {trade_date}")
-    elif item.get("available"):
-        parts.append("일간 등락률 확인 불가")
+        parts.append(
+            f"가격 {price_text} | {daily_dot} {daily_status} {daily_move} | 거래일 {trade_date}"
+        )
+    else:
+        reason = item.get("daily_reason") or "데이터 확인 불가"
+        parts.append(f"⚪ 일간 데이터 확인 불가 ({reason})")
 
+    # Intraday dot is independently calculated from the fresh completed 5/15m bars.
     if item.get("fresh"):
         change_5m = float(item.get("change_5m") or 0)
         change_15m = float(item.get("change_15m") or 0)
@@ -22411,6 +22433,7 @@ def _format_usa_macro_metric(item):
         else:
             short_text = f"5분 {change_5m:+.2f}% / 15분 {change_15m:+.2f}%"
         raw_direction = int(item.get("raw_direction") or 0)
+        sentiment_direction = int(item.get("sentiment_direction") or 0)
         if symbol == "^VIX":
             movement = "변동성 확대" if raw_direction > 0 else ("공포 완화" if raw_direction < 0 else "변동성 중립")
         elif symbol == "^TNX":
@@ -22423,19 +22446,16 @@ def _format_usa_macro_metric(item):
             movement = "선물 상승" if raw_direction > 0 else ("선물 하락" if raw_direction < 0 else "방향 중립")
         if item.get("direction_label") == "5·15분 엇갈림":
             movement += " · 단기/중기 엇갈림"
-        parts.append(f"단기 {short_text} · {movement}")
+        parts.append(f"{_mood_dot(sentiment_direction)} 단기 {short_text} · {movement}")
     else:
         age = item.get("age_minutes")
         if age is not None:
-            parts.append(f"단기 데이터 지연({age}분) — 5/15분 변화율 점수 제외")
-        elif not item.get("daily_available"):
-            parts.append(f"데이터 확인 불가 ({item.get('reason') or item.get('daily_reason') or 'N/A'})")
+            parts.append(f"⚪ 단기 데이터 지연({age}분) — 5/15분 변화율 점수 제외")
+        else:
+            reason = item.get("reason") or "데이터 확인 불가"
+            parts.append(f"⚪ 단기 데이터 확인 불가 ({reason})")
 
-    if item.get("daily_available") and not item.get("daily_fresh"):
-        parts.append("일간 데이터도 오래되어 점수 제외")
     return " | ".join(parts)
-
-
 
 
 def _build_usa_macro_mood_snapshot():
