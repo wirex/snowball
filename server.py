@@ -26104,12 +26104,40 @@ def global_news_local_sentiment_thread():
     )
     while True:
         try:
+            # A previously detected local direction change is delivered even if no new RSS item arrives.
+            pending_message = str(state.get("pending_message") or "").strip()
+            if pending_message:
+                if send_telegram_message(pending_message):
+                    state["direction"] = str(state.get("pending_direction") or state.get("direction") or "")
+                    state["last_alert_direction"] = state["direction"]
+                    state["last_alert_ts"] = time.time()
+                    state["pending_direction"] = ""
+                    state["pending_message"] = ""
+                    _save_global_news_local_state(state)
+                    log_to_file(
+                        f"✅ [GLOBAL LOCAL AI] pending alert delivered | direction={state['direction']}"
+                    )
+                else:
+                    time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                    continue
+
             if not _global_news_gemini_is_unavailable():
                 state["fallback_active"] = False
                 time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
                 continue
 
             state["fallback_active"] = True
+            google_state = _load_global_news_monitor_state()
+            google_success_ts = float(google_state.get("gemini_last_success_ts") or 0.0)
+            rebased_success_ts = float(state.get("last_google_success_ts_at_fallback") or 0.0)
+            if (
+                google_success_ts > rebased_success_ts
+                and str(google_state.get("direction") or "").upper() in ("BULLISH", "BEARISH")
+            ):
+                state["direction"] = str(google_state.get("direction")).upper()
+                state["last_google_success_ts_at_fallback"] = google_success_ts
+                _save_global_news_local_state(state)
+
             articles = _fetch_global_market_rss_articles()
             if not articles:
                 time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
@@ -26209,16 +26237,6 @@ def global_news_local_sentiment_thread():
                         f"| {previous}->{direction}"
                     )
 
-            # Retry failed local fallback alert on the next cycle, without rescoring old stories.
-            pending_message = str(state.get("pending_message") or "").strip()
-            if pending_message:
-                if send_telegram_message(pending_message):
-                    state["direction"] = str(state.get("pending_direction") or state.get("direction") or "")
-                    state["last_alert_direction"] = state["direction"]
-                    state["last_alert_ts"] = time.time()
-                    state["pending_direction"] = ""
-                    state["pending_message"] = ""
-                    _save_global_news_local_state(state)
         except Exception as exc:
             log_to_file(
                 f"⚠️ [GLOBAL LOCAL AI] loop error: "
