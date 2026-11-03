@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, Telegram control, and AI-assisted trade decisions.
+The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, Telegram control, and a local Korean/English weighted-context analysis engine. Google Gemini API and Vertex AI are not used.
 
 ## Supported Markets
 
@@ -81,32 +81,21 @@ Manual Telegram commands use a separate path; market-session rules and execution
 - Access-token cooldown protection
 - Market-close liquidation safety
 
-## AI BRAIN
+## Local AI Context Engine — Version 11.03.06
 
-AI BRAIN is used as a verification and risk-control layer around the quantitative decision.
+SnowBall no longer calls Google Gemini API or Vertex AI. Production analysis is performed directly by the local weighted-context engine in `server.py`.
 
-- Quant direction and AI direction are evaluated together
-- Opposing AI / Quant directions can block a trade
-- Confidence and entry-quality checks are applied
-- AI-only entry is disabled by default
-- Gemini is used for configured AI analysis
-- Trade Journal and AI Trade Review provide historical execution context
+- **Manual `/ai` (USA/KOR):** runs the local scoring engine immediately; no Gemini/Vertex request, API key, quota, or retry is involved.
+- **USA context:** SOXL/SOXX/Nasdaq futures completed-bar momentum, VWAP, semiconductor breadth and leaders, VIX, U.S. 10-year yield, WTI, current Quant snapshot, and available news context.
+- **KOR context:** fresh KOSPI 200 futures 5/15/30/60-minute momentum, KODEX 200 completed-bar context, Nasdaq futures, U.S. 10-year yield, and current Quant snapshot.
+- **Korean text context:** the existing Naver market-briefing phrase scorer is retained. Only a briefing explicitly marked as published today contributes to the combined local direction.
+- **English text context:** Reuters/CNBC RSS headlines and summaries are scored using contextual English phrase patterns, negation handling, recency weighting, and per-article score caps.
+- **Output:** BULLISH / BEARISH / NEUTRAL, positive/negative evidence points, score-derived confidence, and the main evidence. Confidence is a rule-score indicator, not a language-model probability.
+- **Trading safety:** local `/ai` output is informational and does not override QUANT, create/approve an entry, or submit an order. USA entry confirmation no longer waits for Vertex; existing Quant, session, risk, position, stop-loss, and order checks remain authoritative.
+- **Global news monitor:** the local English-context thread runs directly. The old Gemini monitor is disabled.
+- **Post-close AI narrative review:** disabled because the former Gemini-written narrative has not been replaced with a separate local narrative generator. Existing realized P&L and trade statistics remain available through their normal reporting paths.
 
-### Manual `/ai` Direction Outlook — Version 10.28.08
-
-- `/ai` follows the currently resolved market mode. USA analysis targets **SOXL**; KOR analysis targets **KODEX 200 (069500)**. Bearish results can reference SOXS or KODEX Inverse as the opposite-direction instrument.
-- Direction outlook period depends on the session: USA regular session = remaining session (with the next 30–60 minutes emphasized); premarket = today's regular session; after-hours/closed = the next regular session. KOR regular hours = the remainder of today's session; outside regular hours = the next domestic session.
-- AI inputs include latest completed-bar data and timestamps/freshness for SOXL, SOXX, Nasdaq futures, NVDA and semiconductor leaders, VIX, VXN, WTI crude oil (CL=F), U.S. 10-year yield, VWAP, and Snowball Quant context. Missing or stale data must be treated as unavailable or down-weighted, not guessed.
-- The direction outlook window and target-price horizon are separate fields: existing target-price horizon compatibility is retained. The analysis is informational and does not guarantee a particular prediction accuracy or directly authorize orders.
-
-### Scheduled Google Gemini Observation — Version 10.28.09
-
-- The observation thread uses the existing Google Gemini API/key routing only; no OpenAI API or OpenAI SDK is added. It is controlled by GOOGLE_AI_OBSERVER_ENABLED, which defaults to enabled when absent.
-- KOR regular session: every 10 minutes. USA regular session: every 10 minutes. USA DAY, PREMARKET, and AFTER sessions: every 15 minutes. Closed/holiday sessions are skipped.
-- A new USA NQ/SOXL risk-off block or a market-session transition can trigger one additional observation, subject to a minimum five-minute gap.
-- Observer results are delivered to Telegram as reference-only reports. USA results are stored under GOOGLE_AI_OBSERVATION_USA_*; KOR uses existing KOR_VERTEX_OBSERVATION_* audit fields. They do not update active Quant direction, approved signal, order, or position fields.
-- The existing manual /ai path is unchanged; the periodic observer calls the analysis functions in observation-only mode and does not call the trading-direction synchronization dispatcher.
-
+Google Sheets continues to use Google service-account authentication for spreadsheet read/write. This is not Google Gemini or Vertex AI and remains enabled.
 ## Integrations
 
 - Korea Investment Securities (KIS) Open API
@@ -114,7 +103,6 @@ AI BRAIN is used as a verification and risk-control layer around the quantitativ
   - `SETTING` for live configuration
   - `TRADING` for trading logs
 - Telegram Bot
-- Gemini API
 
 ## Repository Structure
 
