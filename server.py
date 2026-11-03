@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.03.04
+# Version: 11.03.05
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
@@ -11,6 +11,7 @@ server.py - KOR / USA Unified Trading System
 # 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
 # 11.03.01: Give any explicitly bearish SOX/Philadelphia Semiconductor Index mention priority over broad-market bullish evidence in Naver briefing classification; observation only.
 # 11.03.02: Interpret KOSPI downside/upside drag phrases as KOSPI 200/KODEX 200 direction in Naver briefing; observation only.
+# 11.03.05: Add independent English-context local sentiment engine; use weighted phrase scoring as a fallback when free Google Gemini is unavailable.
 # 11.03.04: Add event-driven Reuters/CNBC global market briefing; analyze new RSS stories with free Gemini and alert only on confirmed direction changes.
 # 11.03.03: Disable paid Gemini API entirely; use GEMINI_API_KEY and GEMINI_API_KEY2 free keys with free-only fallback.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
@@ -261,7 +262,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "11.03.04"
+VERSION = "11.03.05"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
@@ -418,6 +419,7 @@ print(f"🧪 [TEST] FORCE_TEST_MARKET={FORCE_TEST_MARKET} (기본 OFF)")
 # ==============================================================================
 SYS_DIR = "/Users/wirex/src/trading"
 GLOBAL_NEWS_STATE_PATH = os.path.join(SYS_DIR, "global_news_market_state.json")
+GLOBAL_NEWS_LOCAL_STATE_PATH = os.path.join(SYS_DIR, "global_news_local_state.json")
 GLOBAL_NEWS_MONITOR_POLL_SECONDS = 180
 GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE = 70.0
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
@@ -2302,6 +2304,7 @@ def send_telegram_message(msg, manual_ai=False):
         and not _manual_ai_output
         and "[USA MACRO MONITOR]" not in str(msg)
         and "[GLOBAL AI MARKET SHIFT]" not in str(msg)
+        and "[GLOBAL LOCAL MARKET SHIFT]" not in str(msg)
     ):
         _opening_warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if _opening_warmup_mode == "USA"
@@ -25482,6 +25485,9 @@ GLOBAL_NEWS_MONITOR_STATE_DEFAULT = {
     "pending_direction": "",
     "pending_confidence": 0.0,
     "retry_after_ts": 0.0,
+    "gemini_unavailable": False,
+    "gemini_last_success_ts": 0.0,
+    "gemini_last_error_ts": 0.0,
 }
 
 
@@ -25789,9 +25795,446 @@ def _build_global_market_shift_message(previous_direction, analysis, articles):
     return "\n".join(lines)[:3900]
 
 
+
+# ==============================================================================
+# 11.03.05: Independent English-context local market sentiment engine
+# ==============================================================================
+GLOBAL_LOCAL_SENTIMENT_STATE_DEFAULT = {
+    "initialized": False,
+    "seen_ids": [],
+    "direction": "",
+    "confidence": 0.0,
+    "positive_points": 0.0,
+    "negative_points": 0.0,
+    "last_analysis_ts": 0.0,
+    "last_alert_ts": 0.0,
+    "last_alert_direction": "",
+}
+
+# These are context phrases, not isolated sentiment words. Each phrase category
+# contributes at most once per article; explicit negation reverses a reduced score.
+GLOBAL_LOCAL_BULLISH_PATTERNS = (
+    (3, "미국 지수·선물 상승", r"\b(?:stocks?|equities|markets?|futures|nasdaq|s\s*&\s*p\s*500|dow|wall street)\b.{0,65}\b(?:rally|rallies|rallied|rise|rises|rose|gain|gains|gained|climb|climbs|climbed|advance|advances|advanced|jump|jumps|surge|surges|surged|higher)\b"),
+    (3, "지수·선물 상승", r"\b(?:rally|rallies|rallied|rise|rises|rose|gain|gains|gained|climb|climbs|climbed|advance|advances|advanced|jump|jumps|surge|surges|surged|higher)\b.{0,65}\b(?:stocks?|equities|markets?|futures|nasdaq|s\s*&\s*p\s*500|dow|wall street)\b"),
+    (3, "반도체·기술주 강세", r"\b(?:chip|chips|semiconductor|semiconductors|technology|tech)\b.{0,65}\b(?:rally|rallies|rallied|rise|rises|rose|gain|gains|gained|climb|climbs|advanced|jump|surge|surges|higher|outperform)\b"),
+    (3, "기술주·반도체 강세", r"\b(?:rally|rallies|rallied|rise|rises|rose|gain|gains|gained|climb|climbs|advanced|jump|surge|surges|higher|outperform)\b.{0,65}\b(?:chip|chips|semiconductor|semiconductors|technology|tech)\b"),
+    (2, "기업 실적·전망 상회", r"\b(?:beats?|beating|topped|tops|exceeds?|exceeded)\b.{0,35}\b(?:estimates?|expectations?|forecasts?|wall street)\b|\b(?:earnings|revenue|profits?)\b.{0,30}\b(?:beat|beats|above expectations|topped estimates)\b"),
+    (2, "실적 전망 상향", r"\b(?:raises?|raised|lifts?|lifted|boosts?|boosted)\b.{0,35}\b(?:guidance|outlook|forecast|full[- ]year target|price target)\b|\b(?:strong|record|robust)\b.{0,25}\b(?:demand|orders?|revenue|earnings|backlog)\b"),
+    (2, "물가 둔화", r"\b(?:inflation|consumer prices?|cpi|pce|price pressures?)\b.{0,45}\b(?:cools?|cooled|eases?|eased|slows?|slowed|moderates?|moderated|softens?|softened|below expectations|lower than expected)\b|\b(?:cooler|softer|lower|below[- ]forecast)\b.{0,35}\b(?:inflation|cpi|pce|price data)\b"),
+    (2, "국채 금리 하락", r"\b(?:treasury|bond|10[- ]year|10yr|10[- ]year note)\b.{0,45}\b(?:yields?|rates?)\b.{0,35}\b(?:fall|falls|fell|drop|drops|dropped|decline|declines|declined|ease|eased|lower)\b|\b(?:yields?|rates?)\b.{0,25}\b(?:fall|fell|drop|dropped|decline|declined|ease|eased)\b"),
+    (2, "연준 완화적 신호", r"\b(?:fed|federal reserve|central bank)\b.{0,45}\b(?:dovish|rate cuts?|cut rates?|easing|monetary easing)\b|\b(?:dovish|rate cuts?|monetary easing)\b.{0,45}\b(?:fed|federal reserve|central bank)\b"),
+    (2, "위험 선호 회복", r"\b(?:risk appetite|risk sentiment|investor sentiment)\b.{0,40}\b(?:improves?|improved|rebounds?|recovered|strengthens?|returns?)\b|\brisk[- ]on\b"),
+    (2, "시장 반등·회복", r"\b(?:market|stocks?|equities|nasdaq|s\s*&\s*p\s*500)\b.{0,45}\b(?:rebound|rebounds|rebounded|recover|recovers|recovered|recoup|recoups|recouped)\b"),
+    (2, "공포지수 하락", r"\b(?:vix|fear gauge|volatility index)\b.{0,40}\b(?:falls?|fell|drops?|dropped|slides?|slid|retreats?|retreated|eases?|eased)\b"),
+)
+
+GLOBAL_LOCAL_BEARISH_PATTERNS = (
+    (4, "미국 지수·선물 급락", r"\b(?:stocks?|equities|markets?|futures|nasdaq|s\s*&\s*p\s*500|dow|wall street)\b.{0,65}\b(?:selloff|sell-off|plunge|plunges|plunged|tumble|tumbles|tumbled|sink|sinks|sank|slump|slumps|slumped|crash|crashes|crashed|slide|slides|slid|fall|falls|fell|drop|drops|dropped|lower)\b"),
+    (4, "지수·선물 급락", r"\b(?:selloff|sell-off|plunge|plunges|plunged|tumble|tumbles|tumbled|sink|sinks|sank|slump|slumps|slumped|crash|crashes|crashed|slide|slides|slid|fall|falls|fell|drop|drops|dropped|lower)\b.{0,65}\b(?:stocks?|equities|markets?|futures|nasdaq|s\s*&\s*p\s*500|dow|wall street)\b"),
+    (3, "반도체·기술주 약세", r"\b(?:chip|chips|semiconductor|semiconductors|technology|tech)\b.{0,65}\b(?:selloff|sell-off|plunge|plunges|plunged|tumble|tumbles|slump|slumps|slumped|slide|slides|slid|fall|falls|fell|drop|drops|dropped|underperform|lower)\b"),
+    (3, "기술주·반도체 약세", r"\b(?:selloff|sell-off|plunge|plunges|plunged|tumble|tumbles|slump|slumps|slumped|slide|slides|slid|fall|falls|fell|drop|drops|dropped|underperform|lower)\b.{0,65}\b(?:chip|chips|semiconductor|semiconductors|technology|tech)\b"),
+    (2, "실적·전망 하회", r"\b(?:misses?|missed|miss|fell short of|falls short of)\b.{0,35}\b(?:estimates?|expectations?|forecasts?|wall street)\b|\b(?:earnings|revenue|profits?)\b.{0,30}\b(?:miss|misses|missed|below expectations|disappoint)\b"),
+    (3, "기업 전망 하향·수요 약화", r"\b(?:cuts?|cut|slashes?|slashed|lowers?|lowered|reduces?|reduced)\b.{0,35}\b(?:guidance|outlook|forecast|full[- ]year target)\b|\b(?:weak|soft|slowing|falling|declining)\b.{0,25}\b(?:demand|orders?|revenue|earnings|backlog)\b"),
+    (3, "물가 재상승·인플레이션 부담", r"\b(?:inflation|consumer prices?|cpi|pce|price pressures?)\b.{0,45}\b(?:hotter|sticky|accelerates?|accelerated|reaccelerates?|reaccelerated|rises?|rose|jumps?|jumped|above expectations|higher than expected)\b|\b(?:hotter|sticky|higher[- ]than[- ]expected|above[- ]forecast)\b.{0,35}\b(?:inflation|cpi|pce|price data)\b"),
+    (3, "국채 금리 급등", r"\b(?:treasury|bond|10[- ]year|10yr|10[- ]year note)\b.{0,45}\b(?:yields?|rates?)\b.{0,35}\b(?:jump|jumps|jumped|surge|surges|surged|spike|spikes|spiked|rise|rises|rose|climb|climbs|climbed|higher)\b|\b(?:yields?|rates?)\b.{0,25}\b(?:jump|jumped|surge|surged|spike|spiked|rise|rose|climb|climbed)\b"),
+    (3, "연준 긴축·매파 발언", r"\b(?:fed|federal reserve|central bank)\b.{0,50}\b(?:hawkish|rate hikes?|higher for longer|tightening|tight monetary policy)\b|\b(?:hawkish|rate hikes?|higher for longer|monetary tightening)\b.{0,45}\b(?:fed|federal reserve|central bank)\b"),
+    (3, "위험 회피·시장 불안", r"\b(?:risk appetite|risk sentiment|investor sentiment)\b.{0,40}\b(?:deteriorates?|deteriorated|weakens?|weakened|sours?|soured|fades?|faded)\b|\brisk[- ]off\b|\bflight to safety\b"),
+    (3, "침체·경기 둔화 우려", r"\b(?:recession fears?|recession risk|economic slowdown|growth scare|hard landing|credit stress|banking stress)\b"),
+    (2, "공포지수 상승", r"\b(?:vix|fear gauge|volatility index)\b.{0,40}\b(?:jumps?|jumped|surges?|surged|spikes?|spiked|rises?|rose|climbs?|climbed|higher)\b"),
+    (2, "유가 급등·인플레이션 부담", r"\b(?:crude|oil prices?|brent|wti)\b.{0,40}\b(?:spike|spikes|spiked|surge|surges|surged|jump|jumps|jumped)\b"),
+    (2, "상승폭 반납·랠리 약화", r"\b(?:gains?|rally|rallies)\b.{0,35}\b(?:fade|fades|faded|evaporate|evaporates|evaporated|erase|erases|erased)\b|\b(?:give back|gives back|gave back)\b.{0,30}\b(?:gains?|rally|advance)\b"),
+)
+
+GLOBAL_LOCAL_NEGATION_PATTERN = re.compile(
+    r"\b(?:not|never|no longer|failed? to|fails? to|did not|does not|do not|"
+    r"is not|are not|was not|were not|unable to|without)\b(?:\s+\w+){0,3}\s*$",
+    flags=re.I,
+)
+
+
+def _global_local_match_negated(text_value, match_start):
+    prefix = str(text_value or "")[:match_start]
+    window = prefix[-80:]
+    if re.search(r"\bnot only\b", window, flags=re.I):
+        return False
+    return bool(GLOBAL_LOCAL_NEGATION_PATTERN.search(window))
+
+
+def _score_global_news_article_local(article):
+    """Return contextual English phrase scores for one RSS story."""
+    title = str(article.get("title") or "")
+    summary = str(article.get("summary") or "")
+    text_value = (title + ". " + summary).lower()
+    result = {
+        "bull_points": 0.0,
+        "bear_points": 0.0,
+        "bull_reasons": [],
+        "bear_reasons": [],
+    }
+    seen_labels = set()
+
+    for polarity, patterns in (
+        ("bull", GLOBAL_LOCAL_BULLISH_PATTERNS),
+        ("bear", GLOBAL_LOCAL_BEARISH_PATTERNS),
+    ):
+        for weight, label, pattern in patterns:
+            match = re.search(pattern, text_value, flags=re.I)
+            if not match:
+                continue
+            unique_key = (polarity, label)
+            if unique_key in seen_labels:
+                continue
+            seen_labels.add(unique_key)
+
+            adjusted_polarity = polarity
+            adjusted_weight = float(weight)
+            if _global_local_match_negated(text_value, match.start()):
+                adjusted_polarity = "bear" if polarity == "bull" else "bull"
+                adjusted_weight = max(1.0, round(adjusted_weight * 0.6, 1))
+                label = label + " (부정·반전 문맥 보정)"
+
+            key = "bull_points" if adjusted_polarity == "bull" else "bear_points"
+            reason_key = "bull_reasons" if adjusted_polarity == "bull" else "bear_reasons"
+            result[key] += adjusted_weight
+            result[reason_key].append(label)
+
+    # One article may contain several related phrases. Cap per-story influence
+    # so a long RSS description cannot dominate the whole market assessment.
+    result["bull_points"] = min(7.0, result["bull_points"])
+    result["bear_points"] = min(7.0, result["bear_points"])
+    return result
+
+
+def _classify_global_news_local_context(articles):
+    """Aggregate contextual English phrase scores; no Google, Gemini, or network AI call."""
+    if not articles:
+        return {
+            "direction": "NEUTRAL",
+            "confidence": 0.0,
+            "positive_score": 0,
+            "negative_score": 0,
+            "positive_points": 0.0,
+            "negative_points": 0.0,
+            "reason": "분석 가능한 해외 뉴스 없음",
+            "bull_articles": 0,
+            "bear_articles": 0,
+        }
+
+    total_bull = 0.0
+    total_bear = 0.0
+    bull_articles = 0
+    bear_articles = 0
+    bull_reasons = []
+    bear_reasons = []
+    used_titles = set()
+    scored_articles = 0
+    now_ts = time.time()
+
+    for article in articles[:30]:
+        normalized_title = re.sub(
+            r"[^a-z0-9]+", " ", str(article.get("title") or "").lower()
+        ).strip()
+        if normalized_title and normalized_title in used_titles:
+            continue
+        if normalized_title:
+            used_titles.add(normalized_title)
+
+        row = _score_global_news_article_local(article)
+        bull = float(row.get("bull_points") or 0.0)
+        bear = float(row.get("bear_points") or 0.0)
+        if bull <= 0 and bear <= 0:
+            continue
+        scored_articles += 1
+
+        age_seconds = max(0.0, now_ts - float(article.get("published_ts") or now_ts))
+        if age_seconds <= 6 * 3600:
+            recency_weight = 1.0
+        elif age_seconds <= 12 * 3600:
+            recency_weight = 0.85
+        else:
+            recency_weight = 0.65
+
+        total_bull += bull * recency_weight
+        total_bear += bear * recency_weight
+        if bull >= 2.0:
+            bull_articles += 1
+            bull_reasons.extend(row.get("bull_reasons") or [])
+        if bear >= 2.0:
+            bear_articles += 1
+            bear_reasons.extend(row.get("bear_reasons") or [])
+
+    gap = total_bull - total_bear
+    strong_bull = (
+        total_bull >= 4.0 and gap >= 3.0 and bull_articles >= 2
+    ) or (total_bull >= 7.0 and gap >= 5.0)
+    strong_bear = (
+        total_bear >= 4.0 and gap <= -3.0 and bear_articles >= 2
+    ) or (total_bear >= 7.0 and gap <= -5.0)
+
+    if strong_bull and not strong_bear:
+        direction = "BULLISH"
+    elif strong_bear and not strong_bull:
+        direction = "BEARISH"
+    else:
+        direction = "NEUTRAL"
+
+    dominant_articles = bull_articles if direction == "BULLISH" else (
+        bear_articles if direction == "BEARISH" else 0
+    )
+    confidence = 0.0
+    if direction in ("BULLISH", "BEARISH"):
+        confidence = min(
+            95.0,
+            50.0 + abs(gap) * 4.0 + min(dominant_articles, 5) * 3.0,
+        )
+
+    if direction == "BULLISH":
+        reasons = list(dict.fromkeys(bull_reasons))[:5]
+        reason_text = (
+            f"영문 상승 문맥 우세: 상승 {bull_articles}개 기사, "
+            f"하락 {bear_articles}개 기사 | 점수 +{total_bull:.1f}/-{total_bear:.1f}"
+        )
+    elif direction == "BEARISH":
+        reasons = list(dict.fromkeys(bear_reasons))[:5]
+        reason_text = (
+            f"영문 하락 문맥 우세: 하락 {bear_articles}개 기사, "
+            f"상승 {bull_articles}개 기사 | 점수 +{total_bull:.1f}/-{total_bear:.1f}"
+        )
+    else:
+        reasons = []
+        reason_text = (
+            f"상승·하락 근거 혼재 또는 부족 | 점수 +{total_bull:.1f}/-{total_bear:.1f}"
+        )
+
+    return {
+        "direction": direction,
+        "confidence": round(confidence, 1),
+        "positive_score": bull_articles,
+        "negative_score": bear_articles,
+        "positive_points": round(total_bull, 2),
+        "negative_points": round(total_bear, 2),
+        "bull_articles": bull_articles,
+        "bear_articles": bear_articles,
+        "scored_articles": scored_articles,
+        "reason": reason_text,
+        "reasons": reasons,
+    }
+
+
+def _load_global_news_local_state():
+    state = dict(GLOBAL_LOCAL_SENTIMENT_STATE_DEFAULT)
+    try:
+        with open(GLOBAL_NEWS_LOCAL_STATE_PATH, "r", encoding="utf-8") as state_file:
+            stored = json.load(state_file)
+        if isinstance(stored, dict):
+            state.update(stored)
+    except FileNotFoundError:
+        pass
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [GLOBAL LOCAL AI] state load failed: {type(exc).__name__}: {exc}"
+        )
+    if not isinstance(state.get("seen_ids"), list):
+        state["seen_ids"] = []
+    state["seen_ids"] = [str(item) for item in state["seen_ids"] if item]
+    return state
+
+
+def _save_global_news_local_state(state):
+    try:
+        os.makedirs(SYS_DIR, exist_ok=True)
+        temp_path = GLOBAL_NEWS_LOCAL_STATE_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as state_file:
+            json.dump(state, state_file, ensure_ascii=False, indent=2)
+            state_file.flush()
+            os.fsync(state_file.fileno())
+        os.replace(temp_path, GLOBAL_NEWS_LOCAL_STATE_PATH)
+        return True
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [GLOBAL LOCAL AI] state save failed: {type(exc).__name__}: {exc}"
+        )
+        return False
+
+
+def _global_news_gemini_is_unavailable():
+    """The local engine is active only when Google AI is disabled, unconfigured, or failing."""
+    if not GEMINI_ENABLED or not _GENAI_OK or not GEMINI_API_KEY_CANDIDATES:
+        return True
+    google_state = _load_global_news_monitor_state()
+    return bool(google_state.get("gemini_unavailable", False))
+
+
+def _build_global_local_shift_message(previous_direction, analysis, articles, fallback_reason):
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴"}
+    direction = str(analysis.get("direction") or "NEUTRAL").upper()
+    previous = str(previous_direction or "UNKNOWN").upper()
+    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    lines = [
+        f"🌐 [GLOBAL LOCAL MARKET SHIFT] {icons.get(direction, '⚪')} {previous} → {direction}",
+        f"• 감지 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}",
+        f"• 판정 엔진: 로컬 영문 문맥 점수 엔진 (Google AI 미사용)",
+        f"• 확신도: {float(analysis.get('confidence') or 0):.1f}%",
+        f"• 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
+        f"• 문맥 판단: {analysis.get('reason') or '점수 근거 없음'}",
+        f"• 주요 상승·하락 표현: {', '.join(analysis.get('reasons') or []) or '없음'}",
+        f"• Google AI 상태: {fallback_reason or '호출 실패/사용 불가'}",
+        "• 주요 기사:",
+    ]
+    for article in articles[:4]:
+        lines.append(
+            f"  - [{article.get('source')}] "
+            f"{_global_news_clean_text(article.get('title'), 160)}"
+        )
+        if article.get("url"):
+            lines.append(f"    {article['url']}")
+    lines.append(
+        "ℹ️ 영문 뉴스의 문맥별 가중 점수로 산출한 보조 방향입니다. "
+        "네이버·QUANT·매수/매도·주문에는 영향을 주지 않습니다."
+    )
+    return "\n".join(lines)[:3900]
+
+
+def global_news_local_sentiment_thread():
+    """Independent local fallback thread; no model/API request, only English context scoring."""
+    state = _load_global_news_local_state()
+    log_to_file(
+        f"🧩 [GLOBAL LOCAL AI] started | poll={GLOBAL_NEWS_MONITOR_POLL_SECONDS}s "
+        "| English contextual weighted scoring | Google AI fallback only | observation-only"
+    )
+    while True:
+        try:
+            if not _global_news_gemini_is_unavailable():
+                state["fallback_active"] = False
+                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                continue
+
+            state["fallback_active"] = True
+            articles = _fetch_global_market_rss_articles()
+            if not articles:
+                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                continue
+
+            seen_ids = set(state.get("seen_ids") or [])
+            new_articles = [
+                item for item in articles if str(item.get("id") or "") not in seen_ids
+            ]
+            if not new_articles:
+                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                continue
+
+            analysis = _classify_global_news_local_context(articles[:30])
+            state["seen_ids"] = [
+                str(item.get("id") or "") for item in articles if item.get("id")
+            ][:180]
+            state["last_analysis_ts"] = time.time()
+            state["last_analysis_direction"] = analysis.get("direction")
+            state["last_analysis_confidence"] = analysis.get("confidence")
+            state["positive_points"] = analysis.get("positive_points")
+            state["negative_points"] = analysis.get("negative_points")
+
+            direction = str(analysis.get("direction") or "NEUTRAL").upper()
+            confidence = float(analysis.get("confidence") or 0.0)
+            previous = str(state.get("direction") or "").upper()
+
+            if direction not in ("BULLISH", "BEARISH"):
+                _save_global_news_local_state(state)
+                log_to_file(
+                    f"🧩 [GLOBAL LOCAL AI] no clear direction "
+                    f"| {analysis.get('reason')} | new_articles={len(new_articles)}"
+                )
+            elif confidence < GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE:
+                _save_global_news_local_state(state)
+                log_to_file(
+                    f"⏭️ [GLOBAL LOCAL AI] confidence below threshold "
+                    f"| {direction} {confidence:.1f}%"
+                )
+            elif not previous:
+                # On first fallback run, compare with the last known Google direction.
+                google_state = _load_global_news_monitor_state()
+                previous = str(google_state.get("direction") or "").upper()
+                if previous in ("BULLISH", "BEARISH") and previous != direction:
+                    message = _build_global_local_shift_message(
+                        previous, analysis, articles[:4],
+                        "최근 Google AI 분석 실패 또는 무료 키 사용 불가",
+                    )
+                    sent = send_telegram_message(message)
+                    if sent:
+                        state["direction"] = direction
+                        state["last_alert_direction"] = direction
+                        state["last_alert_ts"] = time.time()
+                    else:
+                        state["pending_direction"] = direction
+                        state["pending_message"] = message
+                else:
+                    state["direction"] = direction
+                    log_to_file(
+                        f"🧭 [GLOBAL LOCAL AI] baseline established "
+                        f"| direction={direction} confidence={confidence:.1f}%"
+                    )
+                state["initialized"] = True
+                _save_global_news_local_state(state)
+            elif direction == previous:
+                state["confidence"] = confidence
+                state["initialized"] = True
+                _save_global_news_local_state(state)
+                log_to_file(
+                    f"🧩 [GLOBAL LOCAL AI] no direction change "
+                    f"| {direction} confidence={confidence:.1f}%"
+                )
+            else:
+                message = _build_global_local_shift_message(
+                    previous, analysis, articles[:4],
+                    "Google AI 비활성 또는 최근 분석 호출 실패",
+                )
+                sent = send_telegram_message(message)
+                if sent:
+                    state["direction"] = direction
+                    state["confidence"] = confidence
+                    state["last_alert_direction"] = direction
+                    state["last_alert_ts"] = time.time()
+                    state["pending_direction"] = ""
+                    state["pending_message"] = ""
+                    _save_global_news_local_state(state)
+                    log_to_file(
+                        f"🚨 [GLOBAL LOCAL AI] direction changed and sent "
+                        f"| {previous}->{direction} confidence={confidence:.1f}%"
+                    )
+                else:
+                    state["pending_direction"] = direction
+                    state["pending_message"] = message
+                    _save_global_news_local_state(state)
+                    log_to_file(
+                        f"⚠️ [GLOBAL LOCAL AI] Telegram delivery failed; pending "
+                        f"| {previous}->{direction}"
+                    )
+
+            # Retry failed local fallback alert on the next cycle, without rescoring old stories.
+            pending_message = str(state.get("pending_message") or "").strip()
+            if pending_message:
+                if send_telegram_message(pending_message):
+                    state["direction"] = str(state.get("pending_direction") or state.get("direction") or "")
+                    state["last_alert_direction"] = state["direction"]
+                    state["last_alert_ts"] = time.time()
+                    state["pending_direction"] = ""
+                    state["pending_message"] = ""
+                    _save_global_news_local_state(state)
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [GLOBAL LOCAL AI] loop error: "
+                f"{type(exc).__name__}: {str(exc)[:300]}"
+            )
+        time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+
+
+
 def global_news_market_monitor_thread():
     """Poll every 3 minutes; analyze only new RSS stories; notify only on confirmed direction changes."""
     state = _load_global_news_monitor_state()
+    if not GEMINI_ENABLED or not _GENAI_OK or not GEMINI_API_KEY_CANDIDATES:
+        state["gemini_unavailable"] = True
+        state["gemini_last_error_ts"] = time.time()
+        _save_global_news_monitor_state(state)
     log_to_file(
         f"🌐 [GLOBAL NEWS MONITOR] started | poll={GLOBAL_NEWS_MONITOR_POLL_SECONDS}s "
         "| Reuters(Google News RSS proxy) + CNBC Markets | free Gemini only "
@@ -25840,13 +26283,32 @@ def global_news_market_monitor_thread():
             try:
                 analysis = _analyze_global_market_news_with_free_gemini(context_articles)
             except Exception:
+                state["gemini_unavailable"] = True
+                state["gemini_last_error_ts"] = time.time()
                 state["retry_after_ts"] = time.time() + 600.0
                 _save_global_news_monitor_state(state)
                 raise
+            _previous_gemini_success_ts = float(state.get("gemini_last_success_ts") or 0.0)
+            _previous_gemini_error_ts = float(state.get("gemini_last_error_ts") or 0.0)
+            state["gemini_unavailable"] = False
+            state["gemini_last_success_ts"] = time.time()
+            state["gemini_last_error_ts"] = 0.0
             state["retry_after_ts"] = 0.0
             direction = str(analysis.get("direction") or "NEUTRAL").upper()
             confidence = float(analysis.get("confidence") or 0)
             previous = str(state.get("direction") or "").upper()
+            try:
+                local_state = _load_global_news_local_state()
+                local_alert_ts = float(local_state.get("last_alert_ts") or 0.0)
+                if (
+                    local_alert_ts > _previous_gemini_success_ts
+                    and local_alert_ts >= _previous_gemini_error_ts
+                    and str(local_state.get("last_alert_direction") or "").upper()
+                    in ("BULLISH", "BEARISH")
+                ):
+                    previous = str(local_state.get("last_alert_direction")).upper()
+            except Exception:
+                pass
 
             state["seen_ids"] = [
                 str(item.get("id") or "") for item in articles if item.get("id")
@@ -33535,6 +33997,11 @@ if __name__ == "__main__":
         name="GlobalNewsMarketMonitor",
         daemon=True,
     )
+    t_global_local_sentiment = threading.Thread(
+        target=global_news_local_sentiment_thread,
+        name="GlobalNewsLocalSentiment",
+        daemon=True,
+    )
 
     t_data.start()
     t_stop.start()
@@ -33542,6 +34009,7 @@ if __name__ == "__main__":
     t_ai_observer.start()
     t_macro_monitor.start()
     t_global_news_monitor.start()
+    t_global_local_sentiment.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
