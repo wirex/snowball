@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.03.06
+# Version: 11.03.07
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
@@ -11,7 +11,7 @@ server.py - KOR / USA Unified Trading System
 # 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
 # 11.03.01: Give any explicitly bearish SOX/Philadelphia Semiconductor Index mention priority over broad-market bullish evidence in Naver briefing classification; observation only.
 # 11.03.02: Interpret KOSPI downside/upside drag phrases as KOSPI 200/KODEX 200 direction in Naver briefing; observation only.
-# 11.03.06: Remove all live Gemini/Vertex API calls; run local Korean/English contextual weighted scoring directly for /ai and global news; keep Quant/order gates independent.
+# 11.03.07: Remove archived server backups containing live Gemini API code; keep all production AI analysis local-only.
 # 11.03.04: Add Reuters/CNBC global market briefing; current runtime analyzes RSS stories locally without any Google AI call.
 # 11.03.03: Historical note: Gemini paid API disabled before the complete Google AI removal in 11.03.06.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
@@ -262,7 +262,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "11.03.06"
+VERSION = "11.03.07"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
