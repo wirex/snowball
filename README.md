@@ -120,9 +120,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**10.30.10**
+**11.03.08**
 
 ### Recent Version History
+
+- **11.03.08** — Display the Naver AI briefing publication date and publication time separately using Naver's `briefingDate` and `briefingHour` metadata; hour-only values explicitly indicate that minutes were not provided.
 
 - **10.30.10** — Add observation-only USA macro mood monitor for NQ=F, ^VIX, ^TNX and CL=F using completed 5-minute bars and 5/15-minute momentum; notify only on initial state and confirmed two-poll regime transitions. No QUANT or order changes.
 
