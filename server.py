@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 10.31.04
+# Version: 11.03.04
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
@@ -25481,6 +25481,7 @@ GLOBAL_NEWS_MONITOR_STATE_DEFAULT = {
     "pending_alert_message": "",
     "pending_direction": "",
     "pending_confidence": 0.0,
+    "retry_after_ts": 0.0,
 }
 
 
@@ -25798,6 +25799,11 @@ def global_news_market_monitor_thread():
     )
     while True:
         try:
+            retry_after_ts = float(state.get("retry_after_ts") or 0.0)
+            if time.time() < retry_after_ts:
+                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                continue
+
             pending_message = str(state.get("pending_alert_message") or "").strip()
             if pending_message:
                 if send_telegram_message(pending_message):
@@ -25831,7 +25837,13 @@ def global_news_market_monitor_thread():
 
             # Include both the new headlines and recent context, capped at 12 articles.
             context_articles = articles[:12]
-            analysis = _analyze_global_market_news_with_free_gemini(context_articles)
+            try:
+                analysis = _analyze_global_market_news_with_free_gemini(context_articles)
+            except Exception:
+                state["retry_after_ts"] = time.time() + 600.0
+                _save_global_news_monitor_state(state)
+                raise
+            state["retry_after_ts"] = 0.0
             direction = str(analysis.get("direction") or "NEUTRAL").upper()
             confidence = float(analysis.get("confidence") or 0)
             previous = str(state.get("direction") or "").upper()
