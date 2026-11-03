@@ -10,6 +10,7 @@ server.py - KOR / USA Unified Trading System
 # 11.02.01: Add separate per-indicator green/red/neutral dots for daily and fresh intraday USA macro directions.
 # 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
 # 11.03.01: Give any explicitly bearish SOX/Philadelphia Semiconductor Index mention priority over broad-market bullish evidence in Naver briefing classification; observation only.
+# 11.03.02: Interpret KOSPI downside/upside drag phrases as KOSPI 200/KODEX 200 direction in Naver briefing; observation only.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
 # 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
@@ -258,7 +259,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "11.03.01"
+VERSION = "11.03.02"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
@@ -25261,6 +25262,30 @@ def _classify_naver_ai_briefing_details(briefing_text):
     positive_score, positive_points = _score_patterns(positive_patterns)
     negative_score, negative_points = _score_patterns(negative_patterns)
 
+    # KOSPI index-impact language is a priority domestic-market signal.
+    # Expressions such as "코스피를 아래로 끌어내리다/쓸어내리다" mean
+    # heavyweight constituents are dragging the index down. Interpret this as
+    # KOSPI 200 / KODEX 200 bearish context, not merely a generic negative word.
+    # The mirrored upward expressions are treated as bullish. Observation only.
+    kospi_down_patterns = (
+        r"(?:코스피|코스닥|국내\s*증시|한국\s*증시).{0,45}(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르|끌어\s*내리|하방\s*압박)",
+        r"(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르|끌어\s*내리|하방\s*압박).{0,45}(?:코스피|코스닥|국내\s*증시|한국\s*증시)",
+        r"(?:삼성전자|SK\s*하이닉스|반도체\s*대형주).{0,55}(?:코스피|국내\s*증시).{0,25}(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르)",
+    )
+    kospi_up_patterns = (
+        r"(?:코스피|코스닥|국내\s*증시|한국\s*증시).{0,45}(?:위로\s*)?(?:끌어올리|밀어올리|받쳐|상방\s*견인)",
+        r"(?:위로\s*)?(?:끌어올리|밀어올리|받쳐|상방\s*견인).{0,45}(?:코스피|코스닥|국내\s*증시|한국\s*증시)",
+        r"(?:삼성전자|SK\s*하이닉스|반도체\s*대형주).{0,55}(?:코스피|국내\s*증시).{0,25}(?:위로\s*)?(?:끌어올리|밀어올리)",
+    )
+    kospi_bearish_override = any(
+        re.search(pattern, value, flags=re.IGNORECASE)
+        for pattern in kospi_down_patterns
+    )
+    kospi_bullish_override = any(
+        re.search(pattern, value, flags=re.IGNORECASE)
+        for pattern in kospi_up_patterns
+    ) and not kospi_bearish_override
+
     # SOX/Philadelphia Semiconductor Index is a priority market-direction signal.
     # When the briefing explicitly says this index is down, broad-market positives
     # (for example, Dow gains) must not flip the overall classification to BULLISH.
@@ -25276,8 +25301,12 @@ def _classify_naver_ai_briefing_details(briefing_text):
 
     # Require meaningful directional separation unless the priority SOX rule applies.
     score_gap = positive_points - negative_points
-    if sox_bearish_override:
+    if kospi_bearish_override:
         direction = "BEARISH"
+    elif sox_bearish_override:
+        direction = "BEARISH"
+    elif kospi_bullish_override:
+        direction = "BULLISH"
     elif positive_points >= 2 and score_gap >= 2:
         direction = "BULLISH"
     elif negative_points >= 2 and score_gap <= -2:
@@ -25301,7 +25330,13 @@ def _classify_naver_ai_briefing_details(briefing_text):
             f"가중점수 +{positive_points}/-{negative_points})"
         )
     elif direction == "BEARISH":
-        if sox_bearish_override:
+        if kospi_bearish_override:
+            reason = (
+                f"KOSPI 지수 하방 견인 표현 감지 — KOSPI 200/KODEX 200 하락 우선 해석 "
+                f"(상승 {positive_score}, 하락 {negative_score}; "
+                f"가중점수 +{positive_points}/-{negative_points})"
+            )
+        elif sox_bearish_override:
             reason = (
                 f"SOX/필라델피아 반도체지수 하락 우선 판정 — "
                 f"상승 근거가 있어도 전체 방향은 BEARISH "
@@ -25335,6 +25370,8 @@ def _classify_naver_ai_briefing_details(briefing_text):
         "published_date": published_date,
         "published_today": published_today,
         "sox_bearish_override": bool(sox_bearish_override),
+        "kospi_bearish_override": bool(kospi_bearish_override),
+        "kospi_bullish_override": bool(kospi_bullish_override),
         "reason": reason,
     }
 
