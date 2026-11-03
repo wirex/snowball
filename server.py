@@ -262,8 +262,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
+# 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
-VERSION = "11.03.08"
+VERSION = "11.03.09"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
@@ -2143,6 +2144,18 @@ def send_telegram_message(msg, manual_ai=False):
     # 9.28.18: Telegram 전송 시에만 구분자 "|"를 줄바꿈으로 표시한다.
     # 파일/콘솔 로그의 "|"는 그대로 유지하고, Telegram 가독성만 개선한다.
     telegram_msg = str(msg).replace("|", "\n")
+
+    # 11.03.09: Keep Telegram-facing wording provider-neutral and omit raw article URLs.
+    telegram_msg = re.sub(
+        r"(?i)(?:Google\\s+)?Gemini(?:\\s*/\\s*Vertex(?:\\s+AI)?)?",
+        "외부 AI",
+        telegram_msg,
+    )
+    telegram_msg = re.sub(r"(?i)Vertex\\s*/\\s*Gemini", "외부 AI", telegram_msg)
+    telegram_msg = re.sub(r"제미나이", "외부 AI", telegram_msg)
+    telegram_msg = re.sub(r"(?m)^[ \\t]*https?://\\S+[ \\t]*$", "", telegram_msg)
+    telegram_msg = re.sub(r"[ \\t]{2,}", " ", telegram_msg)
+    telegram_msg = re.sub(r"\\n{3,}", "\\n\\n", telegram_msg).strip()
 
     # 10.28.05: Make the current direction immediately visible in standard trade-alert titles.
     # Prefer the current Quant direction on restart recovery; otherwise use the final
@@ -23609,10 +23622,8 @@ def _build_global_market_shift_message(previous_direction, analysis, articles):
             f"  - [{article.get('source')}] "
             f"{_global_news_clean_text(article.get('title'), 160)}"
         )
-        if article.get("url"):
-            lines.append(f"    {article['url']}")
     lines.append(
-        "ℹ️ Reuters/CNBC 뉴스 기반 무료 Gemini 참고 분석입니다. "
+        "ℹ️ Reuters/CNBC 뉴스 문맥 기반 참고 방향입니다. "
         "네이버 브리핑과 별도이며 QUANT·매매 신호·주문에는 영향을 주지 않습니다."
     )
     return "\n".join(lines)[:3900]
@@ -23885,33 +23896,10 @@ def _global_news_gemini_is_unavailable():
     """Always true: Google Gemini/Vertex calls have been removed from production."""
     return True
 def _build_global_local_shift_message(previous_direction, analysis, articles, fallback_reason):
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴"}
-    direction = str(analysis.get("direction") or "NEUTRAL").upper()
-    previous = str(previous_direction or "UNKNOWN").upper()
-    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-    lines = [
-        f"🌐 [GLOBAL LOCAL MARKET SHIFT] {icons.get(direction, '⚪')} {previous} → {direction}",
-        f"• 감지 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}",
-        f"• 판정 엔진: 로컬 영문 문맥 점수 엔진 (Google AI 미사용)",
-        f"• 확신도: {float(analysis.get('confidence') or 0):.1f}%",
-        f"• 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
-        f"• 문맥 판단: {analysis.get('reason') or '점수 근거 없음'}",
-        f"• 주요 상승·하락 표현: {', '.join(analysis.get('reasons') or []) or '없음'}",
-        f"• Google AI 상태: {fallback_reason or '호출 실패/사용 불가'}",
-        "• 주요 기사:",
-    ]
-    for article in articles[:4]:
-        lines.append(
-            f"  - [{article.get('source')}] "
-            f"{_global_news_clean_text(article.get('title'), 160)}"
-        )
-        if article.get("url"):
-            lines.append(f"    {article['url']}")
-    lines.append(
-        "ℹ️ 영문 뉴스의 문맥별 가중 점수로 산출한 보조 방향입니다. "
-        "네이버·QUANT·매수/매도·주문에는 영향을 주지 않습니다."
-    )
-    return "\n".join(lines)[:3900]
+    """Send only the current local market direction; omit the previous state and details."""
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+    direction = str(analysis.get("direction") or "NEUTRAL").upper().strip()
+    return f"🌐 [GLOBAL LOCAL MARKET SHIFT] {icons.get(direction, '⚪')} {direction}"
 
 
 def global_news_local_sentiment_thread():
