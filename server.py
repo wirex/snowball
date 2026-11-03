@@ -262,9 +262,10 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
+# 11.03.10: Fix provider-name and URL-line sanitization in Telegram output.
 # 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
-VERSION = "11.03.09"
+VERSION = "11.03.10"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
@@ -2145,17 +2146,21 @@ def send_telegram_message(msg, manual_ai=False):
     # 파일/콘솔 로그의 "|"는 그대로 유지하고, Telegram 가독성만 개선한다.
     telegram_msg = str(msg).replace("|", "\n")
 
-    # 11.03.09: Keep Telegram-facing wording provider-neutral and omit raw article URLs.
+    # 11.03.10: Correct Telegram cleanup regexes for provider names and standalone links.
     telegram_msg = re.sub(
-        r"(?i)(?:Google\\s+)?Gemini(?:\\s*/\\s*Vertex(?:\\s+AI)?)?",
+        r"(?i)Vertex\s*/\s*Gemini",
         "외부 AI",
         telegram_msg,
     )
-    telegram_msg = re.sub(r"(?i)Vertex\\s*/\\s*Gemini", "외부 AI", telegram_msg)
+    telegram_msg = re.sub(
+        r"(?i)(?:Google\s+)?Gemini(?:\s*/\s*Vertex(?:\s+AI)?)?",
+        "외부 AI",
+        telegram_msg,
+    )
     telegram_msg = re.sub(r"제미나이", "외부 AI", telegram_msg)
-    telegram_msg = re.sub(r"(?m)^[ \\t]*https?://\\S+[ \\t]*$", "", telegram_msg)
-    telegram_msg = re.sub(r"[ \\t]{2,}", " ", telegram_msg)
-    telegram_msg = re.sub(r"\\n{3,}", "\\n\\n", telegram_msg).strip()
+    telegram_msg = re.sub(r"(?m)^[ \t]*https?://\S+[ \t]*$", "", telegram_msg)
+    telegram_msg = re.sub(r"[ \t]{2,}", " ", telegram_msg)
+    telegram_msg = re.sub(r"\n{3,}", "\n\n", telegram_msg).strip()
 
     # 10.28.05: Make the current direction immediately visible in standard trade-alert titles.
     # Prefer the current Quant direction on restart recovery; otherwise use the final
