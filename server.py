@@ -262,7 +262,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
-VERSION = "11.03.07"
+# 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
+VERSION = "11.03.08"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.02.01"
 
@@ -18912,7 +18913,8 @@ def naver_ai_cross_briefing_thread():
                         + "\n"
                         + f"• 네이버 방향 분류: {_hourly_icons.get(_hourly_direction, '❔')} {_hourly_direction}\n"
                         + f"• 분류 근거: {_hourly_details.get('reason') or '근거 없음'}\n"
-                        + f"• 발행일: {_hourly_details.get('published_date') or '확인 불가'}\n\n"
+                        + f"• 네이버 발행일: {_hourly_details.get('published_date') or '확인 불가'}\n"
+                        + f"• 네이버 발행 시간: {_hourly_details.get('published_time') or '확인 불가'}\n\n"
                         + str(_hourly_briefing or "📰 [네이버 AI 브리핑] 조회 결과 없음")
                         + "\n\nℹ️ 네이버 브리핑 참고 알림이며 QUANT 방향·매매 신호·주문에는 영향을 주지 않습니다."
                     )
@@ -18993,6 +18995,9 @@ def naver_ai_cross_briefing_thread():
                     _gainz_published = str(
                         _gainz_naver_cache.get("published_date") or "확인 불가"
                     )
+                    _gainz_published_time = str(
+                        _gainz_naver_cache.get("published_time") or "확인 불가"
+                    )
                     _gainz_reason = str(
                         _gainz_naver_cache.get("reason") or "분류 근거 없음"
                     )
@@ -19022,6 +19027,7 @@ def naver_ai_cross_briefing_thread():
                         f"{_gainz_direction_icons.get(_gainz_naver_direction, '❔')} {_gainz_naver_direction}\n"
                         f"• 재확인 결과: {_gainz_verdict}\n"
                         f"• 네이버 발행일: {_gainz_published}\n"
+                        f"• 네이버 발행 시간: {_gainz_published_time}\n"
                         f"• 분류 근거: {_gainz_reason}\n"
                         + (f"• 브리핑 요약: {_gainz_summary}\n" if _gainz_summary else "")
                         + "ℹ️ 네이버 최신 시장 브리핑을 재조회한 참고 결과입니다. "
@@ -19143,7 +19149,8 @@ def naver_ai_cross_briefing_thread():
                 f"• Quant 방향(참고): {_quant_direction_label}\n"
                 f"• 네이버 브리핑 판단: {_naver_direction_label}\n"
                 f"• 판단 근거: {details.get('reason') or cache.get('reason') or '분류 근거 없음'}\n"
-                f"• 브리핑 발행일: {details.get('published_date') or '확인 불가'}\n"
+                f"• 네이버 발행일: {details.get('published_date') or '확인 불가'}\n"
+                f"• 네이버 발행 시간: {details.get('published_time') or '확인 불가'}\n"
                 f"• 전환 반영: {_gate_status_text}\n"
                 + (f"• 확인 사유: {_gate_reason}\n" if _gate_reason else "")
                 + f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
@@ -22855,6 +22862,76 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         value = re.sub(r"\s+", " ", value).strip()
         return value
 
+    def _find_metadata_value(node, keys):
+        """Find the first non-empty scalar for one of the requested metadata keys."""
+        if isinstance(node, dict):
+            for key in keys:
+                candidate = node.get(key)
+                if candidate is not None and str(candidate).strip():
+                    return candidate
+            for child in node.values():
+                if isinstance(child, (dict, list)):
+                    candidate = _find_metadata_value(child, keys)
+                    if candidate is not None:
+                        return candidate
+        elif isinstance(node, list):
+            for child in node:
+                candidate = _find_metadata_value(child, keys)
+                if candidate is not None:
+                    return candidate
+        return None
+
+    def _format_published_date(raw_value):
+        raw = _clean_text(raw_value)
+        if not raw:
+            return ""
+        match = re.search(r"(20\d{2})[-./](\d{1,2})[-./](\d{1,2})", raw)
+        if not match:
+            match = re.search(r"(?<!\d)(20\d{2})(\d{2})(\d{2})(?!\d)", raw)
+        if not match:
+            return ""
+        try:
+            year, month, day = (int(part) for part in match.groups())
+            return datetime(year, month, day).strftime("%Y-%m-%d")
+        except (TypeError, ValueError):
+            return ""
+
+    def _format_published_time(raw_value):
+        raw = _clean_text(raw_value)
+        if not raw:
+            return ""
+
+        # Full ISO/date-time values are converted to Korea time when an offset exists.
+        try:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone(tz)
+            if parsed.strftime("%H:%M") != "00:00" or re.search(r"[T ]\d{1,2}:\d{2}", raw):
+                return parsed.strftime("%H:%M KST")
+        except (TypeError, ValueError, OverflowError):
+            pass
+
+        # Explicit AM/PM labels.
+        ampm = re.search(r"(오전|오후)\s*(\d{1,2})(?:\s*[:시]\s*(\d{2}))?", raw)
+        if ampm:
+            hour = int(ampm.group(2)) % 12
+            if ampm.group(1) == "오후":
+                hour += 12
+            if ampm.group(3):
+                return f"{hour:02d}:{int(ampm.group(3)):02d} KST"
+            return f"{hour:02d}시 (분 미제공) KST"
+
+        # 24-hour values with minutes.
+        clock = re.search(r"(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?!\d)", raw)
+        if clock:
+            return f"{int(clock.group(1)):02d}:{clock.group(2)} KST"
+
+        # Naver can provide only an hour (e.g. briefingHour='14' or createdAtLabel='14').
+        hour_only = re.fullmatch(r"\s*(\d{1,2})\s*(?:시)?\s*", raw)
+        if hour_only and 0 <= int(hour_only.group(1)) <= 23:
+            return f"{int(hour_only.group(1)):02d}시 (분 미제공) KST"
+        return ""
+
     def _collect_text(node):
         preferred = (
             "summary", "summaryText", "briefingContent", "content",
@@ -22908,13 +22985,18 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             )
 
         def _record_time(record):
-            # 실제 날짜/타임스탬프를 먼저 비교한다. createdAtLabel은 "14" 같은
-            # 시각 라벨일 수 있으므로 최신 항목 정렬 기준으로 우선 사용하지 않는다.
-            return str(
+            # Prefer a true timestamp; otherwise combine Naver's date + hour fields.
+            timestamp = (
                 record.get("createdAt") or record.get("publishedAt")
-                or record.get("publishDateTime") or record.get("briefingDate")
-                or record.get("briefingHour") or record.get("createdAtLabel") or ""
+                or record.get("publishDateTime")
             )
+            if timestamp:
+                return str(timestamp)
+            briefing_date = str(record.get("briefingDate") or "")
+            briefing_hour = str(record.get("briefingHour") or "")
+            if briefing_date or briefing_hour:
+                return f"{briefing_date} {briefing_hour}".strip()
+            return str(record.get("createdAtLabel") or "")
 
         record = max(records, key=_record_time)
         title = _clean_text(
@@ -22925,13 +23007,6 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             record.get("id") or record.get("briefingId")
             or record.get("securityAiId") or record.get("contentId")
         )
-        # createdAtLabel은 "14"처럼 시(hour)만 올 때가 있어 게시시각으로 단독 표시하지 않는다.
-        published = _clean_text(
-            record.get("createdAt") or record.get("publishedAt")
-            or record.get("publishDateTime") or record.get("briefingDate") or ""
-        )
-        if published and re.fullmatch(r"\d{1,2}", published):
-            published = ""
         detail = {}
         try:
             detail_response = requests.get(
@@ -22969,11 +23044,29 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         if len(summary) > max_chars:
             summary = summary[:max_chars].rstrip() + "…"
 
+        # Use Naver's native briefingDate / briefingHour fields first.
+        # createdAt/createdAtLabel are fallbacks only; hour-only labels stay hour-only.
+        datetime_value = (
+            record.get("createdAt") or record.get("publishedAt")
+            or record.get("publishDateTime")
+            or _find_metadata_value(detail, ("createdAt", "publishedAt", "publishDateTime"))
+        )
+        date_value = (
+            record.get("briefingDate")
+            or _find_metadata_value(detail, ("briefingDate",))
+            or datetime_value
+        )
+        time_value = (
+            record.get("briefingHour")
+            or _find_metadata_value(detail, ("briefingHour", "createdAtLabel"))
+            or datetime_value
+        )
+        published_date = _format_published_date(date_value)
+        published_time = _format_published_time(time_value)
+
         lines = ["📰 [네이버 AI 브리핑]", f"• 제목: {title}"]
-        if published:
-            lines.append(f"• 게시 시각(네이버 제공): {published}")
-        else:
-            lines.append("• 게시 시각: 네이버 응답에 정확한 날짜·시각이 없어 생략")
+        lines.append(f"• 네이버 발행일: {published_date or '확인 불가'}")
+        lines.append(f"• 네이버 발행 시간: {published_time or '확인 불가'}")
         lines.append(f"• 요약: {summary}")
         return "\n".join(lines)
     except Exception as exc:
@@ -23061,6 +23154,7 @@ def _classify_naver_ai_briefing_details(briefing_text):
             "positive_points": 0,
             "negative_points": 0,
             "published_date": "",
+            "published_time": "",
             "published_today": False,
             "reason": "브리핑 자료를 사용할 수 없음",
         }
@@ -23153,11 +23247,41 @@ def _classify_naver_ai_briefing_details(briefing_text):
 
     published_date = ""
     published_match = re.search(
-        r"게시 시각\(네이버 제공\):\s*(20\d{2}-\d{2}-\d{2})",
+        r"(?:네이버\s*)?발행일(?:\(네이버 제공\))?:\s*(20\d{2}[-./]\d{1,2}[-./]\d{1,2})",
         value,
     )
+    if not published_match:
+        # Backward compatibility for older cached briefing text.
+        published_match = re.search(
+            r"게시 시각\(네이버 제공\):\s*(20\d{2}[-./]\d{1,2}[-./]\d{1,2})",
+            value,
+        )
     if published_match:
-        published_date = published_match.group(1)
+        date_parts = re.search(r"(20\d{2})[-./](\d{1,2})[-./](\d{1,2})", published_match.group(1))
+        if date_parts:
+            try:
+                published_date = datetime(*(int(part) for part in date_parts.groups())).strftime("%Y-%m-%d")
+            except ValueError:
+                published_date = ""
+
+    published_time = ""
+    time_match = re.search(
+        r"(?:네이버\s*)?발행\s*시간(?:\(네이버 제공\))?:\s*([^\r\n]+)",
+        value,
+    )
+    if time_match:
+        candidate_time = time_match.group(1).strip()
+        if candidate_time not in ("확인 불가", "조회 불가", "-"):
+            published_time = candidate_time
+    else:
+        # Old cached messages may contain an ISO timestamp on the legacy line.
+        legacy_time_match = re.search(
+            r"게시 시각\(네이버 제공\):\s*20\d{2}[-./]\d{1,2}[-./]\d{1,2}[T ](\d{1,2}:\d{2})",
+            value,
+        )
+        if legacy_time_match:
+            published_time = f"{legacy_time_match.group(1)} KST"
+
     today_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
     published_today = bool(published_date and published_date == today_kst)
 
@@ -23205,6 +23329,7 @@ def _classify_naver_ai_briefing_details(briefing_text):
         "positive_points": int(positive_points),
         "negative_points": int(negative_points),
         "published_date": published_date,
+        "published_time": published_time,
         "published_today": published_today,
         "sox_bearish_override": bool(sox_bearish_override),
         "kospi_bearish_override": bool(kospi_bearish_override),
@@ -23240,6 +23365,7 @@ def _refresh_naver_cross_briefing_cache(force=False):
             "positive_score": int(details.get("positive_score", 0) or 0),
             "negative_score": int(details.get("negative_score", 0) or 0),
             "published_date": str(details.get("published_date") or ""),
+            "published_time": str(details.get("published_time") or ""),
             "published_today": bool(details.get("published_today", False)),
             "reason": str(details.get("reason") or ""),
             "fetched_ts": now_ts,
