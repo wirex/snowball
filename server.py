@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.03.05
+# Version: 11.03.06
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
@@ -1462,27 +1462,9 @@ def load_config():
 
 CONFIG = load_config()
 
-# Google AI is intentionally removed. All analysis is performed by Snowball local context scoring.
-_GENAI_OK = False
-genai = None
-genai_types = None
-GEMINI_ENABLED = False
+# AI provider policy: local contextual scoring only. No external LLM SDK or API keys.
 AI_MANUAL_ONLY = True
-GEMINI_API_KEY = ""
-GEMINI_API_KEY2 = ""
-GEMINI_API_KEY_PAYED = ""
-GEMINI_MODEL = "LOCAL_CONTEXT_ENGINE"
-GEMINI_API_KEY_CANDIDATES = []
-
-
-def _gemini_model_config_source():
-    return "DISABLED"
-
-
-def refresh_gemini_model_config(reason=""):
-    return "LOCAL_CONTEXT_ENGINE"
-
-
+LOCAL_AI_ENGINE_NAME = "LOCAL_CONTEXT_ENGINE"
 
 
 def _market_regular_session_open(market):
@@ -2035,20 +2017,7 @@ def log_to_file(msg):
         pass
 
 
-if GEMINI_ENABLED and GEMINI_API_KEY_CANDIDATES and _GENAI_OK:
-    key_labels = ",".join(label for label, _ in GEMINI_API_KEY_CANDIDATES)
-    _raw_config_gemini_model = str(CONFIG.get("GEMINI_MODEL") or "").strip() or "<미설정>"
-    _raw_config_vertex_model = str(CONFIG.get("VERTEX_MODEL") or "").strip() or "<미설정>"
-    log_to_file(
-        f"🧠 [GEMINI MODEL] LOADED | VERSION={VERSION} "
-        f"| CONFIG_PATH={CONFIG_PATH} "
-        f"| CONFIG_GEMINI_MODEL={_raw_config_gemini_model} "
-        f"| CONFIG_VERTEX_MODEL={_raw_config_vertex_model} "
-        f"| MODEL={GEMINI_MODEL} SOURCE={_gemini_model_config_source()} "
-        f"| KEYS={key_labels} | PROVIDER=FREE_ONLY (PAYED_DISABLED)"
-    )
-else:
-    log_to_file("🧩 [LOCAL AI] Google Gemini/Vertex 제거 완료 — 로컬 문맥 점수 엔진만 사용")
+log_to_file("🧩 [LOCAL AI] Google Gemini/Vertex 호출 제거 — 로컬 문맥 점수 엔진만 사용")
 
 
 def _is_neutral_ai_telegram_message(msg):
@@ -20142,44 +20111,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         f"• KIS 주문가능수량/주문 결과를 확인하세요."
     )
     return False
+
 def _get_vertex_ai_config():
-    """Vertex AI 설정을 CONFIG/env에서 읽는다."""
-    refresh_gemini_model_config(reason="Vertex config read")
-    enabled_raw = CONFIG.get("VERTEX_AI_ENABLED")
-    if enabled_raw is None:
-        enabled_raw = os.getenv("VERTEX_AI_ENABLED", "true")
-
-    enabled = str(enabled_raw).strip().lower() not in ("0", "false", "off", "no")
-    project_id = str(
-        CONFIG.get("VERTEX_PROJECT_ID")
-        or CONFIG.get("GCP_PROJECT_ID")
-        or os.getenv("VERTEX_PROJECT_ID")
-        or os.getenv("GCP_PROJECT_ID")
-        or ""
-    ).strip()
-    location = str(
-        CONFIG.get("VERTEX_LOCATION")
-        or CONFIG.get("GCP_LOCATION")
-        or os.getenv("VERTEX_LOCATION")
-        or os.getenv("GCP_LOCATION")
-        or "global"
-    ).strip()
-    model = GEMINI_MODEL
-
-    # Gemini 3.5 Flash는 현재 사용 중인 글로벌 모델 리소스와
-    # 일치하도록 Gemini Enterprise Agent Platform의 global location을 사용한다.
-    # 로컬 config에 us-central1이 남아 있어도 이 모델에서는 global로 보정한다.
-    if model == "gemini-3.5-flash":
-        location = "global"
-
-    return {
-        "enabled": enabled,
-        "project_id": project_id,
-        "location": location,
-        "model": model,
-    }
-
-
+    raise RuntimeError("Vertex AI has been removed. Use the local context engine.")
 def _is_vertex_quota_error(error):
     """Return True only for model API quota/rate-limit errors that should try paid API key."""
     error_text = str(error or "")
@@ -22138,36 +22072,10 @@ def _vertex_json_text(text_value):
     return {}
 
 
+
 def _vertex_response_text(response):
-    """
-    google-genai 응답에서 실제 모델 텍스트를 복구한다.
-    response.text가 비어 있어도 candidates[].content.parts[].text를 순회한다.
-    thoughtSignature/reasoning-only part는 text가 없으므로 자연스럽게 제외된다.
-    """
-    try:
-        text_value = str(getattr(response, "text", "") or "").strip()
-        if text_value:
-            return text_value
-
-        candidates = getattr(response, "candidates", None) or []
-        chunks = []
-        for candidate in candidates:
-            content = getattr(candidate, "content", None)
-            parts = getattr(content, "parts", None) if content is not None else None
-            for part in (parts or []):
-                part_text = getattr(part, "text", None)
-                if part_text:
-                    chunks.append(str(part_text).strip())
-
-        return "\n".join(x for x in chunks if x).strip()
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [VERTEX RESPONSE PARSE] 응답 텍스트 추출 실패: "
-            f"{type(e).__name__}: {e}"
-        )
-        return ""
-
-
+    """Legacy compatibility stub; no Google AI response objects are used."""
+    return ""
 def _ai_target_instrument_info(market, bias):
     """AI 방향에 따라 실제 목표 매매종목을 결정한다. BEARISH면 인버스 종목을 사용한다."""
     market = str(market or "").upper().strip()
@@ -31576,8 +31484,8 @@ def _get_completed_bar_key(df):
 # ==============================================================================
 if __name__ == "__main__":
     log_to_file(
-        f"🧠 [GEMINI MODEL] STARTUP | model={GEMINI_MODEL} "
-        f"| source={_gemini_model_config_source()} | model_version_fallback=OFF"
+        f"🧠 [LOCAL AI] STARTUP | engine={LOCAL_AI_ENGINE_NAME} "
+        "| external_llm=DISABLED"
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
