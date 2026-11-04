@@ -273,7 +273,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.07: Combine fresh Naver, Reuters, and CNBC sentiment in GainzAlgo alerts; observation-only, orders unchanged.
 # 11.04.08: Show SOXL/SOXS live 60-second move alongside KIS daily change vs prior close in early-reversal alerts.
 # 11.04.09: Put green/red direction markers on short-term, daily, and completed-bar directions; clarify countertrend rebound wording.
-VERSION = "11.04.09"
+# 11.04.10: Suppress repeated early-warning alerts until the 60-second move has reset and stayed calm for 30 seconds.
+VERSION = "11.04.10"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -498,10 +499,11 @@ KIS_MIN_REQUEST_INTERVAL = 0.5
 
 # 11.04.01: USA data loop target cadence (quotes are separately throttled/cached).
 USA_DATA_LOOP_INTERVAL_SEC = 2.0
-USA_EARLY_WARNING_MIN_INTERVAL_SEC = 15.0
 USA_EARLY_WARNING_MIN_MOVE_PCT = 0.20
 USA_EARLY_WARNING_LOOKBACK_SEC = 60.0
 USA_EARLY_WARNING_PRICE_STALE_SEC = 8.0
+USA_EARLY_WARNING_REARM_RATIO = 0.50
+USA_EARLY_WARNING_REARM_HOLD_SEC = 30.0
 USA_EARLY_WARNING_STATE = {}
 
 # 손절 후 기본 쿨다운 (초)
@@ -13555,8 +13557,28 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
             "USA_EARLY_WARNING_MIN_MOVE_PCT", USA_EARLY_WARNING_MIN_MOVE_PCT
         ) or USA_EARLY_WARNING_MIN_MOVE_PCT))
 
-        # Warning direction is contrarian to the current confirmed baseline:
-        # a sharp live downtick warns of bearish risk; uptick warns of bullish risk.
+        # Re-arm only after the rolling 60-second move has returned near flat
+        # and stayed there for 30 seconds. This prevents repeat alerts during
+        # one continuous selloff/rally while still allowing a later new event.
+        rearm_threshold = max(
+            0.05,
+            threshold * float(USA_EARLY_WARNING_REARM_RATIO),
+        )
+        if abs(change_pct) <= rearm_threshold:
+            below_threshold_since = float(
+                history.get("below_threshold_since", 0.0) or 0.0
+            )
+            if below_threshold_since <= 0:
+                history["below_threshold_since"] = now
+            elif now - below_threshold_since >= USA_EARLY_WARNING_REARM_HOLD_SEC:
+                history["last_direction"] = ""
+                history["last_alert_ts"] = 0.0
+                history["last_change_pct"] = None
+        else:
+            history["below_threshold_since"] = 0.0
+
+        # Warning direction: a sharp live downtick warns of bearish risk;
+        # a sharp uptick warns of bullish risk.
         if change_pct <= -threshold:
             warning_direction = "BEARISH"
             icon = "🔴"
@@ -13579,14 +13601,16 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         if current_confirmed in ("BULLISH", "BEARISH") and warning_direction == current_confirmed:
             return None
 
-        last_alert_ts = float(history.get("last_alert_ts", 0.0) or 0.0)
         last_direction = str(history.get("last_direction") or "")
-        if warning_direction == last_direction and now - last_alert_ts < USA_EARLY_WARNING_MIN_INTERVAL_SEC:
+        # One alert per continuous directional episode. A same-direction alert
+        # is suppressed until the reset condition above has been satisfied.
+        if warning_direction == last_direction:
             return None
 
         history["last_alert_ts"] = now
         history["last_direction"] = warning_direction
         history["last_change_pct"] = change_pct
+        history["below_threshold_since"] = 0.0
         history["last_reference_ts"] = reference_ts
         day_change_pct = None
         prior_close = None
@@ -13649,6 +13673,7 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         }.get(current_confirmed, "중립/미확정")
         current_display = f"{current_icon} {current_confirmed} ({current_korean})"
         short_display = f"{short_icon} {warning_direction} ({short_korean})"
+        detected_at = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
 
         LIVE_CONFIG["USA_EARLY_WARNING_LAST"] = {
             "direction": warning_direction,
@@ -13669,6 +13694,7 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
             f"• 전일 종가: {prior_close_text}\n"
             f"• 완료봉 확정 추세: {current_display}\n"
             f"• 해석: {interpretation} (완료봉 추세 전환은 아직 별도 확인 필요)\n"
+            f"• 감지 시각: {detected_at} KST\n"
             "• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음"
         )
         log_to_file(message.replace("\\n", " | "))
