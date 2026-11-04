@@ -30156,12 +30156,12 @@ def data_thread():
                                     f"| aligned={_early_aligned_direction} "
                                     f"| allocation=100% of available order quantity "
                                     f"| path={_early_entry_type} "
-                                    f"| 20bar_peak={_early_recovery_prior_peak:.4f} "
-                                    if _early_entry_type == "20BAR_RECOVERY" else
-                                    f"| allocation=100% of available order quantity "
-                                    f"| path={_early_entry_type} "
-                                    f"| trigger={_early_trigger} "
-                                    "| final EMA520 confirmation remains independent"
+                                    + (
+                                        f"| 20bar_peak={_early_recovery_prior_peak:.4f} "
+                                        if _early_entry_type == "20BAR_RECOVERY" else
+                                        f"| trigger={_early_trigger} "
+                                    )
+                                    + "| final EMA520 confirmation remains independent"
                                 )
                     except Exception as _early_bullish_error:
                         log_to_file(
