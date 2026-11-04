@@ -267,7 +267,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
 # 11.04.03: Add a guarded 20-completed-bar USA bullish recovery path to reduce late reversals; preserve all downstream order/risk gates.
-VERSION = "11.04.03"
+# 11.04.04: Notify Telegram once when local-news direction is first established; keep same-direction repeats quiet.
+VERSION = "11.04.04"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -24043,6 +24044,13 @@ def _build_global_local_shift_message(previous_direction, analysis, articles, fa
     return f"🌐 [GLOBAL LOCAL MARKET SHIFT] {icons.get(direction, '⚪')} {direction}"
 
 
+def _build_global_local_baseline_message(direction):
+    """One-time notification for the first established local-news direction."""
+    direction = str(direction or "NEUTRAL").upper().strip()
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴"}
+    return f"🌐 [GLOBAL LOCAL MARKET] {icons.get(direction, '⚪')} {direction}"
+
+
 def global_news_local_sentiment_thread():
     """Independent local fallback thread; no model/API request, only English context scoring."""
     state = _load_global_news_local_state()
@@ -24144,20 +24152,60 @@ def global_news_local_sentiment_thread():
                         state["pending_message"] = message
                 else:
                     state["direction"] = direction
-                    log_to_file(
-                        f"🧭 [GLOBAL LOCAL AI] baseline established "
-                        f"| direction={direction} confidence={confidence:.1f}%"
-                    )
+                    state["confidence"] = confidence
+                    baseline_message = _build_global_local_baseline_message(direction)
+                    sent = send_telegram_message(baseline_message)
+                    if sent:
+                        state["last_alert_direction"] = direction
+                        state["last_alert_ts"] = time.time()
+                        state["pending_direction"] = ""
+                        state["pending_message"] = ""
+                        log_to_file(
+                            f"📨 [GLOBAL LOCAL AI] initial baseline alert sent "
+                            f"| direction={direction} confidence={confidence:.1f}%"
+                        )
+                    else:
+                        state["pending_direction"] = direction
+                        state["pending_message"] = baseline_message
+                        log_to_file(
+                            f"⚠️ [GLOBAL LOCAL AI] initial baseline alert pending "
+                            f"| direction={direction}"
+                        )
                 state["initialized"] = True
                 _save_global_news_local_state(state)
             elif direction == previous:
                 state["confidence"] = confidence
                 state["initialized"] = True
+
+                # The original baseline path could set direction without ever alerting.
+                # Send one catch-up notification when this direction has no successful
+                # Telegram alert on record; repeated same-direction polling stays silent.
+                last_alert_direction = str(state.get("last_alert_direction") or "").upper()
+                if last_alert_direction != direction:
+                    baseline_message = _build_global_local_baseline_message(direction)
+                    sent = send_telegram_message(baseline_message)
+                    if sent:
+                        state["last_alert_direction"] = direction
+                        state["last_alert_ts"] = time.time()
+                        state["pending_direction"] = ""
+                        state["pending_message"] = ""
+                        log_to_file(
+                            f"📨 [GLOBAL LOCAL AI] missing baseline alert delivered "
+                            f"| direction={direction} confidence={confidence:.1f}%"
+                        )
+                    else:
+                        state["pending_direction"] = direction
+                        state["pending_message"] = baseline_message
+                        log_to_file(
+                            f"⚠️ [GLOBAL LOCAL AI] missing baseline alert pending "
+                            f"| direction={direction}"
+                        )
+                else:
+                    log_to_file(
+                        f"🧩 [GLOBAL LOCAL AI] no direction change "
+                        f"| {direction} confidence={confidence:.1f}%"
+                    )
                 _save_global_news_local_state(state)
-                log_to_file(
-                    f"🧩 [GLOBAL LOCAL AI] no direction change "
-                    f"| {direction} confidence={confidence:.1f}%"
-                )
             else:
                 message = _build_global_local_shift_message(
                     previous, analysis, articles[:4],
