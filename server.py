@@ -270,7 +270,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.04: Notify Telegram once when local-news direction is first established; keep same-direction repeats quiet.
 # 11.04.05: On monitor startup, send one catch-up direction alert when a persisted local baseline has never been notified.
 # 11.04.06: Deliver important Reuters/CNBC headlines independently of direction changes, omit article URLs, and remove Gemini names from Telegram text.
-VERSION = "11.04.06"
+# 11.04.07: Combine fresh Naver, Reuters, and CNBC sentiment in GainzAlgo alerts; observation-only, orders unchanged.
+VERSION = "11.04.07"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -19125,17 +19126,53 @@ def naver_ai_cross_briefing_thread():
                     ):
                         _gainz_naver_direction = "UNAVAILABLE"
 
+                    _gainz_news_analysis = _build_gainz_integrated_news_signal(_gainz_naver_cache)
+                    _gainz_news_direction = str(
+                        _gainz_news_analysis.get("direction") or "UNAVAILABLE"
+                    ).upper().strip()
                     _gainz_direction_icons = {
                         "BULLISH": "🟢", "BEARISH": "🔴",
-                        "NEUTRAL": "⚪", "UNAVAILABLE": "❔",
+                        "MIXED": "🟡", "NEUTRAL": "⚪",
+                        "UNAVAILABLE": "❔",
                     }
-                    if _gainz_naver_direction == _gainz_direction:
-                        _gainz_verdict = "✅ 방향 일치"
-                    elif _gainz_naver_direction in ("BULLISH", "BEARISH"):
-                        _gainz_verdict = "⚠️ 방향 불일치 — 참고 경고"
+                    if _gainz_news_direction == _gainz_direction:
+                        _gainz_verdict = "✅ 통합 뉴스와 같은 방향"
+                    elif _gainz_news_direction in ("BULLISH", "BEARISH"):
+                        _gainz_verdict = "⚠️ 통합 뉴스와 방향 불일치 — 참고"
+                    elif _gainz_news_direction == "MIXED":
+                        _gainz_verdict = "🟡 뉴스 출처별 방향 혼조"
+                    elif _gainz_news_direction == "NEUTRAL":
+                        _gainz_verdict = "⚪ 뉴스 방향 중립"
                     else:
-                        _gainz_verdict = "⚪ 네이버 방향 판정 보류"
+                        _gainz_verdict = "⚪ 통합 뉴스 자료 부족"
 
+                    _gainz_source_lines = []
+                    for _gainz_source_row in (_gainz_news_analysis.get("sources") or []):
+                        _gainz_source_name = str(_gainz_source_row.get("source") or "뉴스")
+                        _gainz_source_direction = str(
+                            _gainz_source_row.get("direction") or "UNAVAILABLE"
+                        ).upper().strip()
+                        _gainz_source_icon = _gainz_direction_icons.get(
+                            _gainz_source_direction, "❔"
+                        )
+                        _gainz_source_count = int(_gainz_source_row.get("article_count") or 0)
+                        _gainz_source_count_text = (
+                            f" ({_gainz_source_count}건)" if _gainz_source_count else ""
+                        )
+                        _gainz_source_reason = str(_gainz_source_row.get("reason") or "")
+                        _gainz_source_lines.append(
+                            f"• {_gainz_source_name}: {_gainz_source_icon} "
+                            f"{_gainz_source_direction}{_gainz_source_count_text}"
+                            + (f" — {_gainz_source_reason}" if _gainz_source_reason else "")
+                        )
+                    _gainz_source_text = "\n".join(_gainz_source_lines)
+                    _gainz_headline_lines = [
+                        f"  - [{row.get('source') or '해외 뉴스'}] "
+                        f"{_global_news_clean_text(row.get('title'), 180)} "
+                        f"({row.get('published') or '시각 미확인'})"
+                        for row in (_gainz_news_analysis.get("headlines") or [])[:3]
+                    ]
+                    _gainz_headline_text = "\n".join(_gainz_headline_lines)
                     _gainz_summary = ""
                     _gainz_briefing_text = str(_gainz_naver_cache.get("briefing") or "")
                     _gainz_summary_match = re.search(
@@ -19169,20 +19206,23 @@ def naver_ai_cross_briefing_thread():
                         _gainz_session = "REGULAR"
 
                     _gainz_msg = (
-                        "🔎 [GAINZALGO 신호 — 네이버 재확인]\n"
+                        "🔎 [GAINZALGO 신호 + 통합 뉴스 분석]\n"
                         f"• 시장/세션: {_gainz_market} / {_gainz_session}\n"
-                        f"• GainzAlgo: {_gainz_direction_icons.get(_gainz_direction, '❔')} "
+                        f"• GainzAlgo 차트 신호: {_gainz_direction_icons.get(_gainz_direction, '❔')} "
                         f"{_gainz_direction} ({_gainz_naver_recheck.get('signal') or '-'})\n"
                         f"• 신호 종목/가격: {_gainz_symbol} / {_gainz_price_text}\n"
-                        f"• 네이버 브리핑 방향(키워드 분류): "
-                        f"{_gainz_direction_icons.get(_gainz_naver_direction, '❔')} {_gainz_naver_direction}\n"
-                        f"• 재확인 결과: {_gainz_verdict}\n"
-                        f"• 네이버 발행일: {_gainz_published}\n"
-                        f"• 네이버 발행 시간: {_gainz_published_time}\n"
-                        f"• 분류 근거: {_gainz_reason}\n"
-                        + (f"• 브리핑 요약: {_gainz_summary}\n" if _gainz_summary else "")
-                        + "ℹ️ 네이버 최신 시장 브리핑을 재조회한 참고 결과입니다. "
-                        "GainzAlgo의 방향 및 주문은 변경·차단하지 않습니다."
+                        f"• 통합 뉴스 방향: {_gainz_direction_icons.get(_gainz_news_direction, '❔')} "
+                        f"{_gainz_news_direction} — {_gainz_news_analysis.get('reason') or '근거 없음'}\n"
+                        f"• GainzAlgo 대비: {_gainz_verdict}\n"
+                        + "• 출처별 뉴스 판단:\n"
+                        + (_gainz_source_text + "\n" if _gainz_source_text else "• 출처별 자료 없음\n")
+                        + f"• 네이버 발행일: {_gainz_published}\n"
+                        + f"• 네이버 발행 시간: {_gainz_published_time}\n"
+                        + (f"• 네이버 브리핑 요약: {_gainz_summary}\n" if _gainz_summary else "")
+                        + "• 방향성 관련 해외 기사:\n"
+                        + (_gainz_headline_text + "\n" if _gainz_headline_text else "  - 최근 분류 가능한 해외 기사 없음\n")
+                        + "ℹ️ 네이버·Reuters·CNBC의 최신 문맥을 통합한 참고 정보입니다. "
+                        "GainzAlgo 신호·자동매매·주문에는 영향을 주지 않습니다."
                     )
                     send_telegram_message(_gainz_msg)
                     log_to_file(
@@ -19197,10 +19237,10 @@ def naver_ai_cross_briefing_thread():
                     )
                     try:
                         send_telegram_message(
-                            "⚠️ [GAINZALGO 신호 — 네이버 재확인 실패]\n"
+                            "⚠️ [GAINZALGO 신호 — 통합 뉴스 분석 실패]\n"
                             f"• 시장: {_gainz_market}\n"
                             f"• GainzAlgo 방향: {_gainz_direction}\n"
-                            "• 네이버 브리핑 조회/분류에 실패했습니다. "
+                            "• 네이버 또는 해외 뉴스 조회/분류에 실패했습니다. "
                             "기존 GainzAlgo 매매 신호와 주문은 그대로 유지됩니다."
                         )
                     except Exception:
@@ -24096,6 +24136,221 @@ def _classify_global_news_local_context(articles):
         "scored_articles": scored_articles,
         "reason": reason_text,
         "reasons": reasons,
+    }
+
+
+
+def _classify_gainz_news_source_articles(articles):
+    """Classify one publisher's recent RSS headlines with the local English context scorer."""
+    if not articles:
+        return {
+            "direction": "UNAVAILABLE",
+            "article_count": 0,
+            "scored_articles": 0,
+            "positive_points": 0.0,
+            "negative_points": 0.0,
+            "reason": "최근 기사 자료 없음",
+            "headlines": [],
+        }
+
+    total_bull = 0.0
+    total_bear = 0.0
+    bullish_articles = 0
+    bearish_articles = 0
+    scored_articles = 0
+    used_titles = set()
+    headline_rows = []
+    now_ts = time.time()
+
+    for article in articles[:30]:
+        title = str(article.get("title") or "").strip()
+        normalized_title = re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
+        if normalized_title and normalized_title in used_titles:
+            continue
+        if normalized_title:
+            used_titles.add(normalized_title)
+
+        row = _score_global_news_article_local(article)
+        bull = float(row.get("bull_points") or 0.0)
+        bear = float(row.get("bear_points") or 0.0)
+        if bull <= 0 and bear <= 0:
+            continue
+
+        scored_articles += 1
+        age_seconds = max(
+            0.0,
+            now_ts - float(article.get("published_ts") or now_ts),
+        )
+        if age_seconds <= 6 * 3600:
+            recency_weight = 1.0
+        elif age_seconds <= 12 * 3600:
+            recency_weight = 0.85
+        else:
+            recency_weight = 0.65
+
+        total_bull += bull * recency_weight
+        total_bear += bear * recency_weight
+        if bull >= 2.0 and bull > bear:
+            bullish_articles += 1
+        elif bear >= 2.0 and bear > bull:
+            bearish_articles += 1
+
+        headline_rows.append({
+            "source": str(article.get("source") or "해외 뉴스"),
+            "title": title,
+            "published": str(article.get("published") or "시각 미확인"),
+            "published_ts": float(article.get("published_ts") or 0.0),
+        })
+
+    gap = total_bull - total_bear
+    if total_bull >= 2.0 and gap >= 1.5:
+        direction = "BULLISH"
+    elif total_bear >= 2.0 and gap <= -1.5:
+        direction = "BEARISH"
+    else:
+        direction = "NEUTRAL" if articles else "UNAVAILABLE"
+
+    reason = (
+        f"상승 문맥 {bullish_articles}건 / 하락 문맥 {bearish_articles}건 "
+        f"(점수 +{total_bull:.1f}/-{total_bear:.1f})"
+        if scored_articles
+        else "분류 가능한 방향성 문맥 없음"
+    )
+    return {
+        "direction": direction,
+        "article_count": len(articles),
+        "scored_articles": scored_articles,
+        "positive_points": round(total_bull, 2),
+        "negative_points": round(total_bear, 2),
+        "bullish_articles": bullish_articles,
+        "bearish_articles": bearish_articles,
+        "reason": reason,
+        "headlines": headline_rows,
+    }
+
+
+def _build_gainz_integrated_news_signal(naver_cache=None):
+    """Combine current Naver briefing with Reuters/CNBC RSS context; observation only."""
+    now_ts = time.time()
+    source_rows = []
+    naver = naver_cache if isinstance(naver_cache, dict) else {}
+
+    try:
+        naver_age = max(0.0, now_ts - float(naver.get("fetched_ts") or 0.0))
+    except (TypeError, ValueError):
+        naver_age = 999999.0
+
+    naver_direction = str(naver.get("direction") or "UNAVAILABLE").upper().strip()
+    naver_is_current = (
+        naver_age <= 1800.0
+        and bool(naver.get("published_today", False))
+        and naver_direction in ("BULLISH", "BEARISH", "NEUTRAL")
+    )
+    if not naver_is_current:
+        naver_direction = "UNAVAILABLE"
+    source_rows.append({
+        "source": "네이버",
+        "direction": naver_direction,
+        "article_count": 0,
+        "reason": (
+            str(naver.get("reason") or "당일 브리핑 문맥 분류")
+            if naver_is_current
+            else "당일 발행 또는 최신 조회 자료 확인 불가"
+        ),
+        "published_date": str(naver.get("published_date") or ""),
+        "published_time": str(naver.get("published_time") or ""),
+    })
+
+    try:
+        articles = _fetch_global_market_rss_articles(
+            max_age_hours=18,
+            max_items=30,
+        )
+        if not isinstance(articles, list):
+            articles = []
+    except Exception as exc:
+        articles = []
+        log_to_file(
+            f"⚠️ [GAINZALGO NEWS] RSS fetch failed: "
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        )
+
+    grouped = {"Reuters": [], "CNBC": []}
+    for article in articles:
+        raw_source = str(article.get("source") or "해외 뉴스").strip()
+        source_lower = raw_source.lower()
+        if "reuters" in source_lower:
+            source_name = "Reuters"
+        elif "cnbc" in source_lower:
+            source_name = "CNBC"
+        else:
+            source_name = raw_source or "해외 뉴스"
+        grouped.setdefault(source_name, []).append(article)
+
+    headline_rows = []
+    for source_name, source_articles in grouped.items():
+        classified = _classify_gainz_news_source_articles(source_articles)
+        source_rows.append({
+            "source": source_name,
+            "direction": str(classified.get("direction") or "UNAVAILABLE"),
+            "article_count": int(classified.get("article_count") or 0),
+            "reason": str(classified.get("reason") or ""),
+        })
+        headline_rows.extend(classified.get("headlines") or [])
+
+    bullish_votes = sum(
+        1 for row in source_rows if row.get("direction") == "BULLISH"
+    )
+    bearish_votes = sum(
+        1 for row in source_rows if row.get("direction") == "BEARISH"
+    )
+    available_sources = sum(
+        1 for row in source_rows
+        if row.get("direction") in ("BULLISH", "BEARISH", "NEUTRAL")
+    )
+
+    if bullish_votes and bearish_votes:
+        if bullish_votes > bearish_votes:
+            direction = "BULLISH"
+        elif bearish_votes > bullish_votes:
+            direction = "BEARISH"
+        else:
+            direction = "MIXED"
+    elif bullish_votes:
+        direction = "BULLISH"
+    elif bearish_votes:
+        direction = "BEARISH"
+    elif available_sources:
+        direction = "NEUTRAL"
+    else:
+        direction = "UNAVAILABLE"
+
+    if direction == "MIXED":
+        reason = f"뉴스 출처 간 방향 상충 (상승 {bullish_votes} / 하락 {bearish_votes})"
+    elif direction in ("BULLISH", "BEARISH"):
+        reason = (
+            f"{'상승' if direction == 'BULLISH' else '하락'} 방향 출처 우세 "
+            f"(상승 {bullish_votes} / 하락 {bearish_votes})"
+        )
+        if bullish_votes + bearish_votes == 1:
+            reason += " — 단일 출처 판단"
+    elif direction == "NEUTRAL":
+        reason = "확인 가능한 뉴스 문맥에서 뚜렷한 방향 없음"
+    else:
+        reason = "분석 가능한 최신 뉴스 자료 없음"
+
+    headline_rows.sort(
+        key=lambda row: float(row.get("published_ts") or 0.0),
+        reverse=True,
+    )
+    return {
+        "direction": direction,
+        "reason": reason,
+        "bullish_sources": bullish_votes,
+        "bearish_sources": bearish_votes,
+        "sources": source_rows,
+        "headlines": headline_rows[:3],
+        "article_count": len(articles),
     }
 
 
