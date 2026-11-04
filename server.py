@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.04.15
+# Version: 11.04.16
+# 11.04.16: Cap USA buys by KIS orderable amount and quantity; refresh buying power and retry once with a smaller size after an insufficient-funds rejection; do not report unknown fill prices as $0.00.
 # 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
@@ -279,7 +280,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.04.15"
+VERSION = "11.04.16"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -7677,26 +7678,65 @@ def get_buy_possible_qty(ticker, current_price, mode="KOR", reserve_cash=0):
             )
             return max(0, final_qty)
 
-        # USA
-        if LIVE_CONFIG.get("INTEGRATED_MARGIN", True):
-            original_qty = int(float(out.get("ovrs_max_ord_psbl_qty") or 0))
+        # USA: max order quantity alone does not guarantee that the orderable cash amount is sufficient.
+        integrated_margin = bool(LIVE_CONFIG.get("INTEGRATED_MARGIN", True))
+        if integrated_margin:
+            original_qty = _safe_int(out.get("ovrs_max_ord_psbl_qty"))
             qty_field = "ovrs_max_ord_psbl_qty"
+            amount_field = "frcr_ord_psbl_amt1"  # App's integrated-currency orderable amount
+            amount_raw = out.get(amount_field)
         else:
-            original_qty = int(float(out.get("max_ord_psbl_qty") or 0))
+            original_qty = _safe_int(out.get("max_ord_psbl_qty"))
             qty_field = "max_ord_psbl_qty"
+            amount_field = "ovrs_ord_psbl_amt"
+            amount_raw = out.get(amount_field)
+            if amount_raw in (None, ""):
+                amount_field = "ord_psbl_frcr_amt"
+                amount_raw = out.get(amount_field)
 
-        reserve_usd = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH_USD", 0) or 0))
+        # Unknown buying power must not be treated as unlimited buying power.
+        if amount_raw in (None, ""):
+            log_to_file(
+                f"🛑 [ORDER_QTY][USA] {ticker} 주문가능금액 필드 누락 "
+                f"| qty_field={qty_field} qty={original_qty} → 안전을 위해 매수 차단"
+            )
+            return 0
+
+        orderable_amount = max(0.0, _safe_float(amount_raw))
+        reserve_base = (
+            LIVE_CONFIG.get("RESERVE_CASH_USD", 0)
+            if reserve_cash is None else reserve_cash
+        )
+        reserve_usd = max(0.0, float(reserve_base or 0))
         fx = float(LIVE_CONFIG.get("EXCHANGE_RATE", 1420) or 1420)
         if fx <= 0:
             fx = 1420.0
         reserve_krw = max(0.0, float(LIVE_CONFIG.get("RESERVE_CASH", 0) or 0))
         reserve_usd += reserve_krw / fx
-        usable = max(0.0, original_qty * float(current_price) - reserve_usd)
-        final_qty = int(usable // current_price) if current_price > 0 else 0
+
+        # Leave a small cushion for fees/rounding so an order at the exact API
+        # limit is not rejected by KIS as exceeding the orderable amount.
+        try:
+            buffer_pct = float(LIVE_CONFIG.get("USA_BUY_AMOUNT_BUFFER_PCT", 0.5))
+        except (TypeError, ValueError):
+            buffer_pct = 0.5
+        buffer_pct = min(5.0, max(0.0, buffer_pct))
+        try:
+            buffer_usd = max(0.0, float(LIVE_CONFIG.get("USA_BUY_AMOUNT_BUFFER_USD", 1.0)))
+        except (TypeError, ValueError):
+            buffer_usd = 1.0
+        amount_buffer = max(buffer_usd, orderable_amount * buffer_pct / 100.0)
+
+        usable_amount = max(0.0, orderable_amount - reserve_usd - amount_buffer)
+        amount_qty = int((usable_amount / float(current_price)) + 1e-8)
+        qty_cap = max(0, int(original_qty))
+        final_qty = min(qty_cap, max(0, amount_qty))
 
         log_to_file(
-            f"🔎 [ORDER_QTY][USA] {ticker} | {qty_field}={original_qty} | "
-            f"reserve_usd=${reserve_usd:,.2f} | final={final_qty}"
+            f"🔎 [ORDER_QTY][USA] {ticker} | {qty_field}={qty_cap} | "
+            f"{amount_field}=${orderable_amount:,.2f} | amount_qty={amount_qty} | "
+            f"reserve_usd=${reserve_usd:,.2f} | buffer=${amount_buffer:,.2f} | "
+            f"final={final_qty}"
         )
         return max(0, final_qty)
 
@@ -15508,6 +15548,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 return False
 
         max_retries = 3
+        usa_funds_retry_done = False
 
         for attempt in range(1, max_retries + 1):
             try:
@@ -15720,7 +15761,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     side_kor=("🟢▶️ [수동] 매수" if side=="BUY" else "🔴◀️ [수동] 매도") if is_manual else ("🟢▶️ 매수" if side=="BUY" else "🔴◀️ 매도")
                     status_text="전량체결" if fully_filled else "부분체결"
                     currency_symbol = "₩" if not is_usa else "$"
-                    fill_price_text = f" @ {currency_symbol}{avg_fill_price:,.2f}" if avg_fill_price > 0 else ""
+                    fill_price_text = f" @ {currency_symbol}{avg_fill_price:,.2f}" if avg_fill_price > 0 else " (체결가 미확인)"
 
                     # 9.29.30: 실제 매수 체결을 매도 판단의 기준으로 바로 볼 수 있게 한다.
                     fill_now_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
@@ -15744,7 +15785,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                             fill_msg = (
                                 f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
                                 f"• 매수 체결시각: {fill_now_kst} KST\n"
-                                f"• 이번 체결: {filled_qty:g}주 @ {currency_symbol}{avg_fill_price:,.2f}\n"
+                                f"• 이번 체결: {filled_qty:g}주{fill_price_text}\n"
                                 f"• 현재 누적 보유: {open_qty:g}주\n"
                                 f"• 현재 매수 평단: {currency_symbol}{entry_avg:,.2f}\n"
                                 f"• 최초 매수시각: {entry_time}"
@@ -15753,7 +15794,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                             fill_msg = (
                                 f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
                                 f"• 매수 체결시각: {fill_now_kst} KST\n"
-                                f"• 체결: {filled_qty:g}주 @ {currency_symbol}{avg_fill_price:,.2f}"
+                                f"• 체결: {filled_qty:g}주{fill_price_text}"
                             )
                     else:
                         entry_avg = float((entry_before or {}).get("entry_avg_price", 0) or 0)
@@ -15775,7 +15816,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                         fill_msg = (
                             f"{side_kor} {status_text}: {ticker} [{asset_type}]\n"
                             f"• 매도 체결시각: {fill_now_kst} KST\n"
-                            f"• 이번 체결: {filled_qty:g}주 @ {currency_symbol}{avg_fill_price:,.2f}\n"
+                            f"• 이번 체결: {filled_qty:g}주{fill_price_text}\n"
                             f"{entry_lines}"
                             f"{pnl_line}"
                             f"• 매도 후 잔여: {remain_qty:g}주"
@@ -15795,7 +15836,10 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                                         f"{_trade_currency_amount(mode, _current_open_qty * _current_entry_avg)}"
                                     )
                         else:
-                            fill_msg += f"\n• 이번 청산금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
+                            if _fill_gross_amount > 0:
+                                fill_msg += f"\n• 이번 청산금액: {_trade_currency_amount(mode, _fill_gross_amount)}"
+                            else:
+                                fill_msg += "\n• 이번 청산금액: 체결가 확인 불가 (금액 집계 보류)"
                             # 10.26.03: Do not repeat daily percentage on each SELL fill; aggregate at market close.
                     except Exception as _daily_report_error:
                         log_to_file(
@@ -15847,6 +15891,54 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                             log_to_file(f"⚠️ [EXECUTE] 수량초과 잔고재조회 실패: {qe}")
                             return False
                     log_to_all(COL_SUMM, f"❌ [ORDER_FAIL] 주문 전송 실패 ({ticker}) ({attempt}/{max_retries}차): {msg}")
+
+                    # KIS may reject a BUY even when the quantity field looks sufficient.
+                    # Re-query the amount/quantity endpoint and retry once at a smaller size.
+                    funds_error = side == "BUY" and is_usa and any(
+                        key in str(msg)
+                        for key in (
+                            "주문가능금액", "주문가능 금액", "매수가능금액",
+                            "가능금액을 초과", "증거금", "외화주문가능금액",
+                        )
+                    )
+                    if funds_error and attempt < max_retries and not usa_funds_retry_done:
+                        usa_funds_retry_done = True
+                        try:
+                            time.sleep(0.5)
+                            refreshed_qty = int(
+                                get_buy_possible_qty(
+                                    ticker, float(price), mode="USA", reserve_cash=None
+                                ) or 0
+                            )
+                            # Even if KIS returns the same stale quantity, reduce the
+                            # retry size by 10%; never resend the original rejected size.
+                            retry_qty = min(refreshed_qty, int(qty * 0.90))
+                            if 0 < retry_qty < qty:
+                                old_qty = qty
+                                qty = retry_qty
+                                data["ORD_QTY"] = str(qty)
+                                log_to_all(
+                                    COL_SUMM,
+                                    f"🔁 [USA BUY AMOUNT RETRY] {ticker} "
+                                    f"{old_qty}주 → {qty}주 "
+                                    f"| fresh_orderable_qty={refreshed_qty} "
+                                    "| KIS 금액초과 응답 후 재조회·감량 재시도"
+                                )
+                                time.sleep(0.3)
+                                continue
+                            log_to_all(
+                                COL_SUMM,
+                                f"🛑 [USA BUY AMOUNT RETRY] {ticker} 재조회 후 안전한 매수수량 없음 "
+                                f"| fresh_orderable_qty={refreshed_qty} | 기존 {qty}주 "
+                                "→ 재주문 중단"
+                            )
+                        except Exception as funds_retry_error:
+                            log_to_file(
+                                f"❌ [USA BUY AMOUNT RETRY] {ticker} 주문가능금액 재조회 실패: "
+                                f"{funds_retry_error} → 재주문 중단"
+                            )
+                        break
+
                     if any(k in msg for k in ("초당", "유량", "건수")) and attempt < max_retries:
                         time.sleep(0.5)
                         continue
