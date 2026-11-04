@@ -268,7 +268,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
 # 11.04.03: Add a guarded 20-completed-bar USA bullish recovery path to reduce late reversals; preserve all downstream order/risk gates.
 # 11.04.04: Notify Telegram once when local-news direction is first established; keep same-direction repeats quiet.
-VERSION = "11.04.04"
+# 11.04.05: On monitor startup, send one catch-up direction alert when a persisted local baseline has never been notified.
+VERSION = "11.04.05"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -24054,6 +24055,42 @@ def _build_global_local_baseline_message(direction):
 def global_news_local_sentiment_thread():
     """Independent local fallback thread; no model/API request, only English context scoring."""
     state = _load_global_news_local_state()
+
+    # Catch up the current persisted direction once after deployment/restart.
+    # The previous baseline path stored direction without sending a Telegram alert.
+    _startup_direction = str(state.get("direction") or "").upper().strip()
+    if (
+        _startup_direction in ("BULLISH", "BEARISH")
+        and not bool(state.get("baseline_notification_sent", False))
+    ):
+        _startup_message = _build_global_local_baseline_message(_startup_direction)
+        try:
+            _startup_sent = send_telegram_message(_startup_message)
+        except Exception as _startup_notify_error:
+            _startup_sent = False
+            log_to_file(
+                f"⚠️ [GLOBAL LOCAL AI] startup baseline alert error: "
+                f"{type(_startup_notify_error).__name__}: {_startup_notify_error}"
+            )
+        if _startup_sent:
+            state["baseline_notification_sent"] = True
+            state["last_alert_direction"] = _startup_direction
+            state["last_alert_ts"] = time.time()
+            state["pending_direction"] = ""
+            state["pending_message"] = ""
+            log_to_file(
+                f"📨 [GLOBAL LOCAL AI] startup baseline alert sent "
+                f"| direction={_startup_direction}"
+            )
+        else:
+            state["pending_direction"] = _startup_direction
+            state["pending_message"] = _startup_message
+            log_to_file(
+                f"⚠️ [GLOBAL LOCAL AI] startup baseline alert pending "
+                f"| direction={_startup_direction}"
+            )
+        _save_global_news_local_state(state)
+
     log_to_file(
         f"🧩 [GLOBAL LOCAL AI] started | poll={GLOBAL_NEWS_MONITOR_POLL_SECONDS}s "
         "| English contextual weighted scoring | always active | Google AI removed | observation-only"
@@ -24067,6 +24104,7 @@ def global_news_local_sentiment_thread():
                     state["direction"] = str(state.get("pending_direction") or state.get("direction") or "")
                     state["last_alert_direction"] = state["direction"]
                     state["last_alert_ts"] = time.time()
+                    state["baseline_notification_sent"] = True
                     state["pending_direction"] = ""
                     state["pending_message"] = ""
                     _save_global_news_local_state(state)
@@ -24147,6 +24185,7 @@ def global_news_local_sentiment_thread():
                         state["direction"] = direction
                         state["last_alert_direction"] = direction
                         state["last_alert_ts"] = time.time()
+                        state["baseline_notification_sent"] = True
                     else:
                         state["pending_direction"] = direction
                         state["pending_message"] = message
@@ -24158,6 +24197,7 @@ def global_news_local_sentiment_thread():
                     if sent:
                         state["last_alert_direction"] = direction
                         state["last_alert_ts"] = time.time()
+                        state["baseline_notification_sent"] = True
                         state["pending_direction"] = ""
                         state["pending_message"] = ""
                         log_to_file(
@@ -24187,6 +24227,7 @@ def global_news_local_sentiment_thread():
                     if sent:
                         state["last_alert_direction"] = direction
                         state["last_alert_ts"] = time.time()
+                        state["baseline_notification_sent"] = True
                         state["pending_direction"] = ""
                         state["pending_message"] = ""
                         log_to_file(
@@ -24217,6 +24258,7 @@ def global_news_local_sentiment_thread():
                     state["confidence"] = confidence
                     state["last_alert_direction"] = direction
                     state["last_alert_ts"] = time.time()
+                    state["baseline_notification_sent"] = True
                     state["pending_direction"] = ""
                     state["pending_message"] = ""
                     _save_global_news_local_state(state)
