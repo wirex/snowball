@@ -266,9 +266,10 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.03.10: Fix provider-name and URL-line sanitization in Telegram output.
 # 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
-VERSION = "11.04.02"
+# 11.04.03: Add a guarded 20-completed-bar USA bullish recovery path to reduce late reversals; preserve all downstream order/risk gates.
+VERSION = "11.04.03"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.04.01"
+USA_ENGINE_VERSION = "11.04.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -693,6 +694,11 @@ LIVE_CONFIG = {
     "USA_EMA20_BULLISH_EARLY_LOOKBACK_BARS": 5,
     "USA_EMA20_BULLISH_EARLY_MIN_SLOPE_PCT": 0.01,
     "USA_EMA20_BULLISH_EARLY_CONFIRM_BARS": 2,
+    # 11.04.03: Alternative early recovery confirmation can release the 60-bar bullish lock only after a fresh shorter-structure breakout.
+    "USA_EARLY_BULLISH_RECOVERY_ENABLED": True,
+    "USA_EARLY_BULLISH_RECOVERY_LOOKBACK_BARS": 20,
+    "USA_EARLY_BULLISH_RECOVERY_BREAKOUT_BUFFER_PCT": 0.05,
+    "USA_EARLY_BULLISH_RECOVERY_MIN_EMA20_TREND_SLOPE_PCT": 0.05,
     "USA_EMA20_BEARISH_EARLY_ENABLED": True,
     "USA_EMA20_BEARISH_EARLY_LOOKBACK_BARS": 5,
     "USA_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT": 0.05,
@@ -29986,7 +29992,9 @@ def data_thread():
                         _early_last_key = str(
                             LIVE_CONFIG.get("_USA_EARLY_BULLISH_ORDER_LAST_BAR_KEY") or ""
                         ).strip()
-                        _early_candidate_ok = bool(
+
+                        # Normal path: wait for the original 60-bar structure lock to release.
+                        _early_standard_ok = bool(
                             LIVE_CONFIG.get("USA_EMA520_EARLY_BULLISH_ORDER_ENABLED", True)
                             and str(prev_signal or "").upper().strip() != "BULLISH"
                             and _early_pending_direction == "BULLISH"
@@ -30000,6 +30008,105 @@ def data_thread():
                             and "DOWNTREND_LOCK" not in _early_trigger
                             and bool(re.fullmatch(r"\d{12}", _early_bar_key))
                             and _early_bar_key != _early_last_key
+                        )
+
+                        # Accelerated recovery path: do not wait for the 60-bar peak if
+                        # 20 completed bars have already formed a higher-high breakout and
+                        # the full short/medium EMA structure confirms recovery.
+                        _early_recovery_ok = False
+                        _early_recovery_lookback = max(
+                            10,
+                            int(LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_LOOKBACK_BARS", 20) or 20),
+                        )
+                        _early_recovery_buffer = max(
+                            0.0,
+                            float(LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_BREAKOUT_BUFFER_PCT", 0.05) or 0.05),
+                        )
+                        _early_recovery_min_slope = max(
+                            0.0,
+                            float(LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_MIN_EMA20_TREND_SLOPE_PCT", 0.05) or 0.05),
+                        )
+                        _early_recovery_ema5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+                        _early_recovery_ema10 = float(quant_result.get("EMA10_VALUE") or 0.0)
+                        _early_recovery_ema20 = float(quant_result.get("EMA20_VALUE") or 0.0)
+                        _early_recovery_trend_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0)
+                        _early_recovery_close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _early_recovery_prior_peak = 0.0
+                        _early_recovery_breakout = False
+                        try:
+                            if (
+                                bool(LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_ENABLED", True))
+                                and bool(re.fullmatch(r"\d{12}", _early_bar_key))
+                                and "minute_key" in df_lev.columns
+                            ):
+                                _early_recovery_frame = df_lev.copy()
+                                _early_recovery_keys = _early_recovery_frame["minute_key"].astype(str).str.strip()
+                                _early_recovery_frame = _early_recovery_frame.loc[
+                                    _early_recovery_keys <= _early_bar_key
+                                ].copy()
+                                if (
+                                    not _early_recovery_frame.empty
+                                    and str(_early_recovery_frame["minute_key"].iloc[-1]).strip() == _early_bar_key
+                                ):
+                                    _early_recovery_close_col = next(
+                                        (
+                                            col for col in ("stck_prpr", "close", "Close")
+                                            if col in _early_recovery_frame.columns
+                                        ),
+                                        None,
+                                    )
+                                    if _early_recovery_close_col:
+                                        _early_recovery_closes = pd.to_numeric(
+                                            _early_recovery_frame[_early_recovery_close_col]
+                                            .astype(str).str.replace(",", "", regex=False),
+                                            errors="coerce",
+                                        ).dropna()
+                                        if len(_early_recovery_closes) >= _early_recovery_lookback + 1:
+                                            _early_recovery_close = float(_early_recovery_closes.iloc[-1])
+                                            _early_recovery_prior_peak = float(
+                                                _early_recovery_closes.iloc[-_early_recovery_lookback-1:-1].max()
+                                            )
+                                            _early_recovery_breakout = bool(
+                                                _early_recovery_prior_peak > 0
+                                                and _early_recovery_close
+                                                > _early_recovery_prior_peak * (1.0 + _early_recovery_buffer / 100.0)
+                                            )
+                        except Exception as _early_recovery_data_error:
+                            log_event_keepalive(
+                                "USA_EARLY_BULLISH_RECOVERY_DATA_ERROR",
+                                f"⚠️ [USA EARLY BULLISH RECOVERY] 데이터 계산 실패: {_early_recovery_data_error}",
+                                interval_sec=120,
+                            )
+
+                        _early_recovery_ema_stack = bool(
+                            _early_recovery_ema5 > _early_recovery_ema10 > _early_recovery_ema20 > 0
+                            and _early_recovery_close > _early_recovery_ema20
+                        )
+                        _early_recovery_context_ok = bool(
+                            _early_pending_direction == "BULLISH"
+                            and _early_pending_count >= 2
+                            and _early_aligned_direction == "BULLISH"
+                            and _early_ema20_trend == "BULLISH"
+                            and _early_bullish_active
+                            and _early_recovery_trend_slope >= _early_recovery_min_slope
+                            and _early_recovery_ema_stack
+                            and _early_recovery_breakout
+                            and bool(re.fullmatch(r"\d{12}", _early_bar_key))
+                            and _early_bar_key != _early_last_key
+                            and str(prev_signal or "").upper().strip() != "BULLISH"
+                        )
+                        _early_recovery_candidate_ok = bool(
+                            LIVE_CONFIG.get("USA_EMA520_EARLY_BULLISH_ORDER_ENABLED", True)
+                            and LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_ENABLED", True)
+                            and _early_recovery_context_ok
+                        )
+                        _early_candidate_ok = bool(
+                            _early_standard_ok or _early_recovery_candidate_ok
+                        )
+                        _early_entry_type = (
+                            "20BAR_RECOVERY"
+                            if _early_recovery_candidate_ok and not _early_standard_ok
+                            else "STANDARD_60BAR_RELEASE"
                         )
                         if _early_candidate_ok:
                             _early_bar_dt = datetime.strptime(
@@ -30031,6 +30138,9 @@ def data_thread():
                                     "event_key": _early_event_key,
                                     "source": "EMA520_EARLY_BULLISH",
                                     "early_entry": True,
+                                    "early_entry_type": _early_entry_type,
+                                    "recovery_lookback_bars": _early_recovery_lookback if _early_entry_type == "20BAR_RECOVERY" else None,
+                                    "recovery_prior_peak": _early_recovery_prior_peak if _early_entry_type == "20BAR_RECOVERY" else None,
                                     "allocation_pct": 100.0,
                                     "pending_count": _early_pending_count,
                                     "trigger": _early_trigger,
@@ -30045,6 +30155,11 @@ def data_thread():
                                     f"| EMA20 trend={_early_ema20_trend} "
                                     f"| aligned={_early_aligned_direction} "
                                     f"| allocation=100% of available order quantity "
+                                    f"| path={_early_entry_type} "
+                                    f"| 20bar_peak={_early_recovery_prior_peak:.4f} "
+                                    if _early_entry_type == "20BAR_RECOVERY" else
+                                    f"| allocation=100% of available order quantity "
+                                    f"| path={_early_entry_type} "
                                     f"| trigger={_early_trigger} "
                                     "| final EMA520 confirmation remains independent"
                                 )
@@ -30077,6 +30192,7 @@ def data_thread():
                                 f"| pending={int(_gainz_event.get('pending_count') or 0)}/"
                                 f"{int(quant_result.get('EMA520_REQUIRED_CONFIRM_BARS') or 3)} "
                                 f"| source=SOXL | close={_gainz_price:.4f} "
+                                f"| path={_gainz_event.get('early_entry_type') or 'STANDARD_60BAR_RELEASE'} "
                                 "| allocation=100% of available order quantity "
                                 "| EMA520 final direction confirmation remains separate"
                             )
