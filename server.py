@@ -269,7 +269,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.03: Add a guarded 20-completed-bar USA bullish recovery path to reduce late reversals; preserve all downstream order/risk gates.
 # 11.04.04: Notify Telegram once when local-news direction is first established; keep same-direction repeats quiet.
 # 11.04.05: On monitor startup, send one catch-up direction alert when a persisted local baseline has never been notified.
-VERSION = "11.04.05"
+# 11.04.06: Deliver important Reuters/CNBC headlines independently of direction changes, omit article URLs, and remove Gemini names from Telegram text.
+VERSION = "11.04.06"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -2136,6 +2137,7 @@ def send_telegram_message(msg, manual_ai=False):
         and "[USA MACRO MONITOR]" not in str(msg)
         and "[GLOBAL AI MARKET SHIFT]" not in str(msg)
         and "[GLOBAL LOCAL MARKET SHIFT]" not in str(msg)
+        and "[GLOBAL NEWS ALERT]" not in str(msg)
     ):
         _opening_warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if _opening_warmup_mode == "USA"
@@ -2163,20 +2165,13 @@ def send_telegram_message(msg, manual_ai=False):
     # 파일/콘솔 로그의 "|"는 그대로 유지하고, Telegram 가독성만 개선한다.
     telegram_msg = str(msg).replace("|", "\n")
 
-    # 11.03.10: Correct Telegram cleanup regexes for provider names and standalone links.
-    telegram_msg = re.sub(
-        r"(?i)Vertex\s*/\s*Gemini",
-        "외부 AI",
-        telegram_msg,
-    )
-    telegram_msg = re.sub(
-        r"(?i)(?:Google\s+)?Gemini(?:\s*/\s*Vertex(?:\s+AI)?)?",
-        "외부 AI",
-        telegram_msg,
-    )
-    telegram_msg = re.sub(r"제미나이", "외부 AI", telegram_msg)
+    # 11.04.06: Remove Gemini provider names entirely from outgoing Telegram messages.
+    telegram_msg = re.sub(r"(?i)Vertex\s*/\s*Gemini(?:\s+API)?", "", telegram_msg)
+    telegram_msg = re.sub(r"(?i)(?:Google\s+)?Gemini(?:\s*/\s*Vertex(?:\s+AI)?)?(?:\s+API)?", "", telegram_msg)
+    telegram_msg = re.sub(r"제미나이(?:\s*API)?", "", telegram_msg)
     telegram_msg = re.sub(r"(?m)^[ \t]*https?://\S+[ \t]*$", "", telegram_msg)
     telegram_msg = re.sub(r"[ \t]{2,}", " ", telegram_msg)
+    telegram_msg = re.sub(r"(?m)^[ \t]*[-•·:]?[ \t]*$", "", telegram_msg)
     telegram_msg = re.sub(r"\n{3,}", "\n\n", telegram_msg).strip()
 
     # 10.28.05: Make the current direction immediately visible in standard trade-alert titles.
@@ -23551,7 +23546,7 @@ def _refresh_naver_cross_briefing_cache(force=False):
 GLOBAL_NEWS_RSS_FEEDS = (
     (
         "Reuters",
-        "https://news.google.com/rss/search?q=when%3A12h+site%3Areuters.com%2Fmarkets+OR+site%3Areuters.com%2Ftechnology+OR+site%3Areuters.com%2Fbusiness&hl=en-US&gl=US&ceid=US%3Aen",
+        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com&hl=en-US&gl=US&ceid=US%3Aen",
     ),
     (
         "CNBC Markets",
@@ -23616,7 +23611,7 @@ def _save_global_news_monitor_state(state):
         return False
 
 
-def _fetch_global_market_rss_articles(max_age_hours=18, max_items=30):
+def _fetch_global_market_rss_articles(max_age_hours=18, max_items=50):
     """Reuters is collected through a Google News RSS query; CNBC uses its Markets RSS."""
     now_ts = time.time()
     articles = []
@@ -23786,6 +23781,10 @@ GLOBAL_LOCAL_SENTIMENT_STATE_DEFAULT = {
     "last_analysis_ts": 0.0,
     "last_alert_ts": 0.0,
     "last_alert_direction": "",
+    "important_news_seen_ids": [],
+    "pending_important_news_message": "",
+    "pending_important_news_ids": [],
+    "last_important_news_alert_ts": 0.0,
 }
 
 # These are context phrases, not isolated sentiment words. Each phrase category
@@ -23820,6 +23819,8 @@ GLOBAL_LOCAL_BEARISH_PATTERNS = (
     (2, "공포지수 상승", r"\b(?:vix|fear gauge|volatility index)\b.{0,40}\b(?:jumps?|jumped|surges?|surged|spikes?|spiked|rises?|rose|climbs?|climbed|higher)\b"),
     (2, "유가 급등·인플레이션 부담", r"\b(?:crude|oil prices?|brent|wti)\b.{0,40}\b(?:spike|spikes|spiked|surge|surges|surged|jump|jumps|jumped)\b"),
     (2, "상승폭 반납·랠리 약화", r"\b(?:gains?|rally|rallies)\b.{0,35}\b(?:fade|fades|faded|evaporate|evaporates|evaporated|erase|erases|erased)\b|\b(?:give back|gives back|gave back)\b.{0,30}\b(?:gains?|rally|advance)\b"),
+    (3, "매출·판매 실적 예상 하회", r"\b(?:sales|same[- ]store sales|comparable sales|revenue|earnings|profits?)\b.{0,65}\b(?:miss(?:es|ed)?|fall(?:s|ing)?|fell|drop(?:s|ped|ping)?|declin(?:e|es|ed|ing)|slump(?:s|ed)?|below|weaker|more than expected|less than expected)\b|\b(?:miss(?:es|ed)?|fell short of|below expectations)\b.{0,65}\b(?:sales|revenue|earnings|profits?)\b"),
+    (2, "질병·오염·리콜로 인한 영업 차질", r"\b(?:outbreak|contamination|food safety|recall|foodborne|disease)\b.{0,75}\b(?:sales|revenue|restaurant|stores?|customers?|demand|business)\b|\b(?:sales|revenue|restaurant|stores?|customers?|demand|business)\b.{0,75}\b(?:outbreak|contamination|food safety|recall|foodborne|disease)\b"),
 )
 
 GLOBAL_LOCAL_NEGATION_PATTERN = re.compile(
@@ -23880,6 +23881,106 @@ def _score_global_news_article_local(article):
     result["bull_points"] = min(7.0, result["bull_points"])
     result["bear_points"] = min(7.0, result["bear_points"])
     return result
+
+
+def _score_global_news_importance(article):
+    """Score market/business impact of one Reuters/CNBC story without a model API."""
+    title = str(article.get("title") or "")
+    summary = str(article.get("summary") or "")
+    text_value = f"{title}. {summary}".lower()
+    checks = (
+        (
+            4.0,
+            "거시경제·통화정책",
+            r"\b(?:federal reserve|fed|fomc|cpi|pce|inflation|nonfarm payrolls|payrolls|unemployment|gdp|treasury yields?|bond yields?|interest rates?|rate cuts?|rate hikes?|tariffs?|sanctions|central banks?|government shutdown)\b",
+        ),
+        (
+            3.5,
+            "주요 지수·시장 급변",
+            r"\b(?:nasdaq|s\s*&\s*p\s*500|dow jones|wall street|stock market|equity markets?)\b.{0,90}\b(?:selloff|sell-off|plunge|plunges|plunged|crash|crashes|crashed|tumble|tumbles|tumbled|rally|rallies|surge|surges|surged|record high|record low)\b|\b(?:selloff|sell-off|plunge|plunges|plunged|crash|crashes|crashed|tumble|tumbles|tumbled|rally|rallies|surge|surges|surged)\b.{0,90}\b(?:nasdaq|s\s*&\s*p\s*500|dow jones|wall street|stock market|equity markets?)\b",
+        ),
+        (
+            3.2,
+            "반도체·AI 업종 핵심 이슈",
+            r"\b(?:semiconductors?|chips?|nvidia|nvda|amd|advanced micro devices|broadcom|avgo|micron|mu|tsmc|taiwan semiconductor|asml|arm holdings|artificial intelligence|ai infrastructure)\b.{0,100}\b(?:earnings|revenue|sales|demand|guidance|outlook|forecast|export|ban|restriction|production|supply|capacity|shortage|orders?)\b|\b(?:earnings|revenue|sales|demand|guidance|outlook|forecast|export|ban|restriction|production|supply|capacity|shortage|orders?)\b.{0,100}\b(?:semiconductors?|chips?|nvidia|nvda|amd|broadcom|avgo|micron|mu|tsmc|asml|arm holdings|artificial intelligence|ai infrastructure)\b",
+        ),
+        (
+            3.0,
+            "주요 기술기업 사업·실적",
+            r"\b(?:apple|microsoft|amazon|alphabet|google|meta|tesla|oracle|salesforce|netflix|walmart|berkshire hathaway)\b.{0,100}\b(?:earnings|revenue|sales|profits?|guidance|outlook|forecast|layoffs?|recall|investigation|regulatory|data breach|outage|production|demand)\b|\b(?:earnings|revenue|sales|profits?|guidance|outlook|forecast|layoffs?|recall|investigation|regulatory|data breach|outage|production|demand)\b.{0,100}\b(?:apple|microsoft|amazon|alphabet|google|meta|tesla|oracle|salesforce|netflix|walmart|berkshire hathaway)\b",
+        ),
+        (
+            3.2,
+            "실적·매출·전망의 큰 변동",
+            r"\b(?:sales|same[- ]store sales|comparable sales|revenue|earnings|profits?|margins?|guidance|outlook|forecast)\b.{0,90}\b(?:miss(?:es|ed)?|fall(?:s|ing)?|fell|drop(?:s|ped|ping)?|declin(?:e|es|ed|ing)|slump(?:s|ed)?|cut(?:s|ting)?|lower(?:s|ed|ing)?|weaker|below|more than expected|less than expected|warning|warns?|warned)\b|\b(?:miss(?:es|ed)?|fell short of|below expectations|profit warning)\b.{0,80}\b(?:sales|same[- ]store sales|comparable sales|revenue|earnings|profits?|margins?|guidance|outlook|forecast)\b",
+        ),
+        (
+            2.5,
+            "기업 영업 차질·리콜·사고",
+            r"\b(?:outbreak|contamination|food safety|recall|foodborne|cyberattack|ransomware|plant closure|production halt|labor strike|bankruptcy|default|major lawsuit|regulatory probe|supply chain disruption)\b.{0,90}\b(?:sales|revenue|company|business|restaurant|stores?|customers?|demand|production|workers?|operations?)\b|\b(?:sales|revenue|company|business|restaurant|stores?|customers?|demand|production|workers?|operations?)\b.{0,90}\b(?:outbreak|contamination|food safety|recall|foodborne|cyberattack|ransomware|plant closure|production halt|labor strike|bankruptcy|default|major lawsuit|regulatory probe|supply chain disruption)\b",
+        ),
+    )
+    score = 0.0
+    reasons = []
+    for weight, label, pattern in checks:
+        if re.search(pattern, text_value, flags=re.I):
+            score += weight
+            reasons.append(label)
+
+    sentiment = _score_global_news_article_local(article)
+    bull = float(sentiment.get("bull_points") or 0.0)
+    bear = float(sentiment.get("bear_points") or 0.0)
+    if bear >= 2.0 and bear > bull:
+        direction = "BEARISH"
+    elif bull >= 2.0 and bull > bear:
+        direction = "BULLISH"
+    else:
+        direction = "NEUTRAL"
+
+    return {
+        "important": score >= 3.0,
+        "score": round(score, 1),
+        "reasons": reasons,
+        "direction": direction,
+    }
+
+
+def _build_global_local_important_news_message(articles, analysis):
+    """Build a short important-news alert; never include the RSS article URL."""
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+    lines = ["📰 [GLOBAL NEWS ALERT] 중요 해외 뉴스"]
+    for article in articles[:3]:
+        source = _global_news_clean_text(article.get("source") or "해외 매체", 40)
+        title = _global_news_clean_text(article.get("title"), 220)
+        title = re.sub(r"https?://\S+", "", title).strip()
+        if not title:
+            continue
+        lines.append(f"[{source}] {title}")
+
+        summary = _global_news_clean_text(article.get("summary"), 240)
+        summary = re.sub(r"https?://\S+", "", summary).strip()
+        if summary and summary.lower() not in title.lower():
+            lines.append(f"• 요약: {summary[:190]}")
+
+        published = str(article.get("published") or "").strip()
+        if published and published != "시각 미확인":
+            lines.append(f"• 발행: {published}")
+
+        impact = _score_global_news_importance(article)
+        article_direction = str(impact.get("direction") or "NEUTRAL").upper()
+        if article_direction in ("BULLISH", "BEARISH"):
+            lines.append(
+                f"• 기사 영향: {icons[article_direction]} {article_direction} "
+                "(개별 기업·업종 기준)"
+            )
+        if impact.get("reasons"):
+            lines.append(f"• 이슈: {', '.join(impact['reasons'][:2])}")
+
+    market_direction = str(analysis.get("direction") or "NEUTRAL").upper()
+    lines.append(
+        f"🌐 시장 종합 결론: {icons.get(market_direction, '⚪')} {market_direction}"
+    )
+    return "\n".join(lines)[:3500]
 
 
 def _classify_global_news_local_context(articles):
@@ -24014,6 +24115,13 @@ def _load_global_news_local_state():
     if not isinstance(state.get("seen_ids"), list):
         state["seen_ids"] = []
     state["seen_ids"] = [str(item) for item in state["seen_ids"] if item]
+    if not isinstance(state.get("important_news_seen_ids"), list):
+        state["important_news_seen_ids"] = []
+    state["important_news_seen_ids"] = [
+        str(item) for item in state["important_news_seen_ids"] if item
+    ]
+    if not isinstance(state.get("pending_important_news_ids"), list):
+        state["pending_important_news_ids"] = []
     return state
 
 
@@ -24115,6 +24223,31 @@ def global_news_local_sentiment_thread():
                     time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
                     continue
 
+            pending_news_message = str(
+                state.get("pending_important_news_message") or ""
+            ).strip()
+            if pending_news_message:
+                if send_telegram_message(pending_news_message):
+                    completed_ids = state.get("pending_important_news_ids") or []
+                    completed_ids = completed_ids if isinstance(completed_ids, list) else []
+                    saved_ids = list(state.get("important_news_seen_ids") or [])
+                    for article_id in completed_ids:
+                        article_id = str(article_id or "")
+                        if article_id and article_id not in saved_ids:
+                            saved_ids.append(article_id)
+                    state["important_news_seen_ids"] = saved_ids[-300:]
+                    state["pending_important_news_message"] = ""
+                    state["pending_important_news_ids"] = []
+                    state["last_important_news_alert_ts"] = time.time()
+                    _save_global_news_local_state(state)
+                    log_to_file(
+                        f"✅ [GLOBAL NEWS] pending important-news alert delivered "
+                        f"| count={len(completed_ids)}"
+                    )
+                else:
+                    time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                    continue
+
             if not _global_news_gemini_is_unavailable():
                 state["fallback_active"] = False
                 time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
@@ -24141,11 +24274,85 @@ def global_news_local_sentiment_thread():
             new_articles = [
                 item for item in articles if str(item.get("id") or "") not in seen_ids
             ]
-            if not new_articles:
+            alert_seen_ids = set(state.get("important_news_seen_ids") or [])
+            unprocessed_news = [
+                item for item in articles
+                if str(item.get("id") or "") and str(item.get("id") or "") not in alert_seen_ids
+            ]
+            if not new_articles and not unprocessed_news:
                 time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
                 continue
 
             analysis = _classify_global_news_local_context(articles[:30])
+
+            # Important headlines are notified independently of BULLISH/BEARISH changes.
+            # A story already seen by the direction monitor can still be delivered once
+            # because this alert stream has its own persistent ID ledger.
+            if unprocessed_news:
+                important_rows = []
+                ordinary_ids = []
+                for article in unprocessed_news:
+                    article_id = str(article.get("id") or "")
+                    importance = _score_global_news_importance(article)
+                    if importance.get("important"):
+                        important_rows.append((article, importance))
+                    elif article_id:
+                        ordinary_ids.append(article_id)
+
+                important_rows.sort(
+                    key=lambda row: (
+                        float(row[1].get("score") or 0.0),
+                        float(row[0].get("published_ts") or 0.0),
+                    ),
+                    reverse=True,
+                )
+                selected_rows = important_rows[:3]
+                checked_ids = list(ordinary_ids)
+
+                if selected_rows:
+                    selected_articles = [row[0] for row in selected_rows]
+                    selected_ids = [
+                        str(row[0].get("id") or "") for row in selected_rows
+                        if row[0].get("id")
+                    ]
+                    news_message = _build_global_local_important_news_message(
+                        selected_articles, analysis
+                    )
+                    try:
+                        news_sent = send_telegram_message(news_message)
+                    except Exception as news_send_error:
+                        news_sent = False
+                        log_to_file(
+                            f"⚠️ [GLOBAL NEWS] important-news send error: "
+                            f"{type(news_send_error).__name__}: {str(news_send_error)[:180]}"
+                        )
+
+                    if news_sent:
+                        checked_ids.extend(selected_ids)
+                        state["last_important_news_alert_ts"] = time.time()
+                        log_to_file(
+                            f"📨 [GLOBAL NEWS] important-news alert sent "
+                            f"| count={len(selected_articles)} "
+                            f"| sources={','.join(str(row[0].get('source') or '') for row in selected_rows)}"
+                        )
+                    else:
+                        state["pending_important_news_message"] = news_message
+                        state["pending_important_news_ids"] = selected_ids
+                        log_to_file(
+                            f"⚠️ [GLOBAL NEWS] important-news alert pending "
+                            f"| count={len(selected_articles)}"
+                        )
+
+                for article_id in checked_ids:
+                    if article_id and article_id not in alert_seen_ids:
+                        alert_seen_ids.add(article_id)
+                state["important_news_seen_ids"] = list(alert_seen_ids)[-300:]
+                _save_global_news_local_state(state)
+
+            if not new_articles:
+                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
+                continue
+
             state["seen_ids"] = [
                 str(item.get("id") or "") for item in articles if item.get("id")
             ][:180]
