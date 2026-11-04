@@ -276,7 +276,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.10: Suppress repeated early-warning alerts until the 60-second move has reset and stayed calm for 30 seconds.
 # 11.04.11: Keep a fixed server_current.log symlink following the daily server_YYYYMMDD.log archive for uninterrupted tailing.
 # 11.04.12: Rename the stable log symlink to server.log and safely remove the legacy server_current.log symlink.
-VERSION = "11.04.12"
+# 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
+VERSION = "11.04.13"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -443,6 +444,8 @@ LOG_DIR = os.path.join(SYS_DIR, "logs")
 # 고정 이름은 현재 날짜별 로그를 가리키는 상대 심볼릭 링크로 유지한다.
 LOG_STABLE_LINK = os.path.join(LOG_DIR, "server.log")
 LOG_LEGACY_LINK = os.path.join(LOG_DIR, "server_current.log")
+LOG_RETENTION_DAYS = 2
+_LOG_LAST_RETENTION_CLEANUP_DATE = None
 _LOG_FILE_LOCK = threading.Lock()
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
@@ -2020,13 +2023,15 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
 
 
 def log_to_file(msg):
-    """Write to the dated archive and keep server.log pointed at today's file.
+    """Write dated logs, keep server.log stable, and retain only two calendar days.
 
-    - Daily server_YYYYMMDD.log archives remain unchanged.
+    - Keep today's and yesterday's server_YYYYMMDD.log files only.
     - server.log is atomically updated at the first log event of a new day.
+    - Retention cleanup runs once per local date, including after server startup.
     - Use: tail -F logs/server.log
     - Existing log_to_file() call sites and terminal output remain unchanged.
     """
+    global _LOG_LAST_RETENTION_CLEANUP_DATE
     now = datetime.now()
     ts = now.strftime("%Y-%m-%d %H:%M:%S")
     formatted_msg = f"[{ts}] {msg}"
@@ -2066,6 +2071,37 @@ def log_to_file(msg):
             except Exception:
                 # Logging must never disrupt the trading/data loop.
                 pass
+
+            # Retain only the configured number of calendar dates, including today.
+            # Run once per date so frequent log messages do not repeatedly scan the folder.
+            today_key = now.strftime("%Y%m%d")
+            if _LOG_LAST_RETENTION_CLEANUP_DATE != today_key:
+                try:
+                    keep_date_keys = {
+                        datetime.fromordinal(now.date().toordinal() - day_offset).strftime("%Y%m%d")
+                        for day_offset in range(LOG_RETENTION_DAYS)
+                    }
+                    for filename in os.listdir(LOG_DIR):
+                        if not filename.startswith("server_") or not filename.endswith(".log"):
+                            continue
+                        archive_date_key = filename[len("server_"):-len(".log")]
+                        if len(archive_date_key) != 8 or not archive_date_key.isdigit():
+                            continue
+                        if archive_date_key in keep_date_keys:
+                            continue
+
+                        archive_path = os.path.join(LOG_DIR, filename)
+                        # Delete only regular dated archive files, never symlinks.
+                        if os.path.isfile(archive_path) and not os.path.islink(archive_path):
+                            try:
+                                os.remove(archive_path)
+                            except OSError:
+                                pass
+
+                    _LOG_LAST_RETENTION_CLEANUP_DATE = today_key
+                except Exception:
+                    # Retention cleanup must never interrupt the trading/data loop.
+                    pass
     except Exception:
         pass
 
