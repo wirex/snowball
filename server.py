@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.04.01
+# Version: 11.04.15
 # 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
@@ -278,7 +278,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.12: Rename the stable log symlink to server.log and safely remove the legacy server_current.log symlink.
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
-VERSION = "11.04.14"
+# 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
+VERSION = "11.04.15"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -19284,33 +19285,54 @@ def naver_ai_cross_briefing_thread():
                 LIVE_CONFIG["_NAVER_HOURLY_LAST_SENT_KEY"] = _naver_hour_key
                 try:
                     _hourly_briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
-                    _hourly_details = _classify_naver_ai_briefing_details(_hourly_briefing)
-                    _hourly_direction = str(_hourly_details.get("direction") or "UNAVAILABLE").upper().strip()
-                    _hourly_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪", "UNAVAILABLE": "❔"}
-                    _hourly_message = (
-                        "🕐 [정시 네이버 브리핑 자동 알림] "
-                        + _naver_now.strftime("%Y-%m-%d %H:01 KST")
-                        + "\n"
-                        + f"• 네이버 방향 분류: {_hourly_icons.get(_hourly_direction, '❔')} {_hourly_direction}\n"
-                        + f"• 분류 근거: {_hourly_details.get('reason') or '근거 없음'}\n"
-                        + f"• 네이버 발행일: {_hourly_details.get('published_date') or '확인 불가'}\n"
-                        + f"• 네이버 발행 시간: {_hourly_details.get('published_time') or '확인 불가'}\n\n"
-                        + str(_hourly_briefing or "📰 [네이버 AI 브리핑] 조회 결과 없음")
-                        + "\n\nℹ️ 네이버 브리핑 참고 알림이며 QUANT 방향·매매 신호·주문에는 영향을 주지 않습니다."
-                    )
-                    send_telegram_message(_hourly_message)
-                    log_to_file(f"✅ [NAVER HOURLY BRIEFING] sent | key={_naver_hour_key} | direction={_hourly_direction} | Gemini/Vertex not called")
-                except Exception as _hourly_naver_exc:
-                    log_to_file(f"⚠️ [NAVER HOURLY BRIEFING] failed | key={_naver_hour_key} | {type(_hourly_naver_exc).__name__}: {_hourly_naver_exc}")
-                    try:
-                        send_telegram_message(
-                            "⚠️ [정시 네이버 브리핑 조회 실패] "
-                            + _naver_now.strftime("%Y-%m-%d %H:01 KST")
-                            + f"\n• 오류: {type(_hourly_naver_exc).__name__}\n"
-                            + "• 기존 /ai 및 QUANT/매매 기능은 독립적으로 유지됩니다."
+                    if not _hourly_briefing:
+                        log_to_file(
+                            f"⏭️ [NAVER HOURLY BRIEFING] skipped | key={_naver_hour_key} "
+                            "| no briefing published within 60 minutes or publication time unavailable"
                         )
-                    except Exception:
-                        pass
+                    else:
+                        _hourly_details = _classify_naver_ai_briefing_details(_hourly_briefing)
+                        _hourly_direction = str(_hourly_details.get("direction") or "UNAVAILABLE").upper().strip()
+                        _hourly_freshness = _naver_briefing_publication_status(
+                            _hourly_details.get("published_date"),
+                            _hourly_details.get("published_time"),
+                        )
+                        if (
+                            not bool(_hourly_freshness.get("published_fresh"))
+                            or _hourly_direction == "UNAVAILABLE"
+                        ):
+                            log_to_file(
+                                f"⏭️ [NAVER HOURLY BRIEFING] skipped | key={_naver_hour_key} "
+                                f"| status={_hourly_freshness.get('publication_status')} "
+                                f"| published={_hourly_details.get('published_date') or 'UNKNOWN'} "
+                                f"{_hourly_details.get('published_time') or 'UNKNOWN'}"
+                            )
+                        else:
+                            _hourly_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪", "UNAVAILABLE": "❔"}
+                            _hourly_message = (
+                                "🕐 [정시 네이버 브리핑 자동 알림] "
+                                + _naver_now.strftime("%Y-%m-%d %H:01 KST")
+                                + "\n"
+                                + f"• 네이버 방향 분류: {_hourly_icons.get(_hourly_direction, '❔')} {_hourly_direction}\n"
+                                + f"• 분류 근거: {_hourly_details.get('reason') or '근거 없음'}\n"
+                                + f"• 네이버 발행일: {_hourly_details.get('published_date') or '확인 불가'}\n"
+                                + f"• 네이버 발행 시간: {_hourly_details.get('published_time') or '확인 불가'}\n\n"
+                                + str(_hourly_briefing)
+                                + "\n\nℹ️ 네이버 브리핑 참고 알림이며 QUANT 방향·매매 신호·주문에는 영향을 주지 않습니다."
+                            )
+                            send_telegram_message(_hourly_message)
+                            log_to_file(
+                                f"✅ [NAVER HOURLY BRIEFING] sent | key={_naver_hour_key} "
+                                f"| direction={_hourly_direction} "
+                                f"| published={_hourly_details.get('published_date')} "
+                                f"{_hourly_details.get('published_time')} | Gemini/Vertex not called"
+                            )
+                except Exception as _hourly_naver_exc:
+                    # No fallback Telegram alert: an unavailable Naver briefing is silently skipped.
+                    log_to_file(
+                        f"⚠️ [NAVER HOURLY BRIEFING] skipped after lookup error | key={_naver_hour_key} "
+                        f"| {type(_hourly_naver_exc).__name__}: {_hourly_naver_exc}"
+                    )
 
             # 10.29.18: On every fresh GainzAlgo BUY/SELL event, refresh the latest Naver
             # AI market briefing in this background thread. Never block or change orders.
@@ -19348,8 +19370,11 @@ def naver_ai_cross_briefing_thread():
                     ).upper().strip()
                     if (
                         not _gainz_refresh_succeeded
-                        or _gainz_cache_age > 1800.0
-                        or not bool(_gainz_naver_cache.get("published_today", False))
+                        or _gainz_cache_age > 3600.0
+                        or not bool(_naver_briefing_publication_status(
+                            _gainz_naver_cache.get("published_date"),
+                            _gainz_naver_cache.get("published_time"),
+                        ).get("published_fresh"))
                         or _gainz_naver_direction not in ("BULLISH", "BEARISH", "NEUTRAL")
                     ):
                         _gainz_naver_direction = "UNAVAILABLE"
@@ -19548,6 +19573,12 @@ def naver_ai_cross_briefing_thread():
             if not isinstance(cache, dict):
                 cache = {}
             details = _classify_naver_ai_briefing_details(str(cache.get("briefing") or ""))
+            if not bool(details.get("published_fresh", False)):
+                log_to_file(
+                    "⏭️ [NAVER CROSS BRIEFING] skipped — no timestamped briefing within 60 minutes "
+                    f"| status={details.get('publication_status')}"
+                )
+                continue
             cache_direction = str(details.get("direction") or cache.get("direction") or "UNAVAILABLE")
             _direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
             _quant_direction_normalized = str(quant_direction or "UNAVAILABLE").upper().strip()
@@ -22719,7 +22750,7 @@ def run_local_ai_market_assessment(market):
             elif tnx_bp <= -5.0:
                 add("BULLISH", 0.35, f"미국 10년물 금리 하락 {tnx_bp:+.1f}bp")
 
-    if bool(naver.get("published_today")) and naver.get("direction") in ("BULLISH", "BEARISH"):
+    if bool(naver.get("published_fresh")) and naver.get("direction") in ("BULLISH", "BEARISH"):
         add(naver["direction"], 2.0, f"네이버 당일 브리핑: {naver.get('reason') or naver['direction']}")
 
     news_bull = _local_ai_safe_float(news.get("positive_points")) or 0.0
@@ -23487,7 +23518,20 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
         lines.append(f"• 네이버 발행일: {published_date or '확인 불가'}")
         lines.append(f"• 네이버 발행 시간: {published_time or '확인 불가'}")
         lines.append(f"• 요약: {summary}")
-        return "\n".join(lines)
+        briefing_text = "\n".join(lines)
+        publication_status = _naver_briefing_publication_status(
+            published_date,
+            published_time,
+        )
+        if not bool(publication_status.get("published_fresh")):
+            log_to_file(
+                "⏭️ [NAVER AI] stale/unverified briefing skipped "
+                f"| status={publication_status.get('publication_status')} "
+                f"| published={published_date or 'UNKNOWN'} {published_time or 'UNKNOWN'} "
+                f"| age_sec={publication_status.get('publication_age_seconds')}"
+            )
+            return ""
+        return briefing_text
     except Exception as exc:
         log_to_file(
             f"⚠️ [NAVER AI] 수동 /ai 브리핑 조회 실패: "
@@ -23554,6 +23598,65 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
     send_telegram_message(result_text, manual_ai=manual_ai)
 
 
+def _naver_briefing_publication_status(published_date, published_time, now=None):
+    """A Naver briefing is usable only during the 60 minutes after its KST publication time."""
+    tz = ZoneInfo("Asia/Seoul")
+    now_kst = now or datetime.now(tz)
+    if now_kst.tzinfo is None:
+        now_kst = now_kst.replace(tzinfo=tz)
+    else:
+        now_kst = now_kst.astimezone(tz)
+
+    date_text = str(published_date or "").strip()
+    time_text = str(published_time or "").strip()
+    result = {
+        "published_fresh": False,
+        "publication_status": "PUBLICATION_TIME_UNAVAILABLE",
+        "publication_age_seconds": None,
+        "published_at_kst": "",
+    }
+    date_match = re.fullmatch(r"(20\\d{2})-(\\d{2})-(\\d{2})", date_text)
+    if not date_match:
+        result["publication_status"] = "PUBLICATION_DATE_UNAVAILABLE"
+        return result
+
+    hour = minute = None
+    clock_match = re.fullmatch(r"(\\d{1,2}):(\\d{2})(?:\\s*KST)?", time_text, flags=re.IGNORECASE)
+    if clock_match:
+        hour, minute = int(clock_match.group(1)), int(clock_match.group(2))
+    else:
+        hour_match = re.fullmatch(
+            r"(\\d{1,2})시(?:\\s*\\(분 미제공\\))?(?:\\s*KST)?",
+            time_text,
+            flags=re.IGNORECASE,
+        )
+        if hour_match:
+            # Naver's hour-only publication label represents the start of that hour.
+            hour, minute = int(hour_match.group(1)), 0
+
+    if hour is None or minute is None or not (0 <= hour <= 23 and 0 <= minute <= 59):
+        return result
+
+    try:
+        year, month, day = (int(part) for part in date_match.groups())
+        published_at = datetime(year, month, day, hour, minute, tzinfo=tz)
+    except (TypeError, ValueError):
+        result["publication_status"] = "PUBLICATION_TIMESTAMP_INVALID"
+        return result
+
+    age_seconds = (now_kst - published_at).total_seconds()
+    result["publication_age_seconds"] = round(age_seconds, 1)
+    result["published_at_kst"] = published_at.strftime("%Y-%m-%d %H:%M KST")
+    if age_seconds < 0:
+        result["publication_status"] = "PUBLICATION_TIME_IN_FUTURE"
+    elif age_seconds > 3600.0:
+        result["publication_status"] = "EXPIRED_OVER_60_MINUTES"
+    else:
+        result["published_fresh"] = True
+        result["publication_status"] = "FRESH_WITHIN_60_MINUTES"
+    return result
+
+
 def _classify_naver_ai_briefing_direction(briefing_text):
     """Classify Naver market briefing text using contextual Korean market phrases."""
     return _classify_naver_ai_briefing_details(briefing_text).get("direction", "UNAVAILABLE")
@@ -23575,6 +23678,9 @@ def _classify_naver_ai_briefing_details(briefing_text):
             "published_date": "",
             "published_time": "",
             "published_today": False,
+            "published_fresh": False,
+            "publication_status": "BRIEFING_UNAVAILABLE",
+            "publication_age_seconds": None,
             "reason": "브리핑 자료를 사용할 수 없음",
         }
 
@@ -23703,6 +23809,10 @@ def _classify_naver_ai_briefing_details(briefing_text):
 
     today_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
     published_today = bool(published_date and published_date == today_kst)
+    publication_status = _naver_briefing_publication_status(
+        published_date,
+        published_time,
+    )
 
     if direction == "BULLISH":
         reason = (
@@ -23736,10 +23846,15 @@ def _classify_naver_ai_briefing_details(briefing_text):
             f"가중점수 +{positive_points}/-{negative_points})"
         )
 
-    if not published_date:
-        reason += " | 발행일 확인 불가"
-    elif not published_today:
-        reason += f" | 오늘 발행 아님({published_date})"
+    if not bool(publication_status.get("published_fresh")):
+        direction = "UNAVAILABLE"
+        publication_state = str(publication_status.get("publication_status") or "")
+        if publication_state == "EXPIRED_OVER_60_MINUTES":
+            reason += " | 네이버 발행 후 60분 초과 — 브리핑 사용 중단"
+        elif publication_state == "PUBLICATION_TIME_IN_FUTURE":
+            reason += " | 네이버 발행 시각이 현재보다 미래 — 브리핑 사용 중단"
+        else:
+            reason += " | 네이버 발행일/시각 확인 불가 — 브리핑 사용 중단"
 
     return {
         "direction": direction,
@@ -23750,6 +23865,9 @@ def _classify_naver_ai_briefing_details(briefing_text):
         "published_date": published_date,
         "published_time": published_time,
         "published_today": published_today,
+        "published_fresh": bool(publication_status.get("published_fresh")),
+        "publication_status": str(publication_status.get("publication_status") or ""),
+        "publication_age_seconds": publication_status.get("publication_age_seconds"),
         "sox_bearish_override": bool(sox_bearish_override),
         "kospi_bearish_override": bool(kospi_bearish_override),
         "kospi_bullish_override": bool(kospi_bullish_override),
@@ -23786,6 +23904,9 @@ def _refresh_naver_cross_briefing_cache(force=False):
             "published_date": str(details.get("published_date") or ""),
             "published_time": str(details.get("published_time") or ""),
             "published_today": bool(details.get("published_today", False)),
+            "published_fresh": bool(details.get("published_fresh", False)),
+            "publication_status": str(details.get("publication_status") or ""),
+            "publication_age_seconds": details.get("publication_age_seconds"),
             "reason": str(details.get("reason") or ""),
             "fetched_ts": now_ts,
         }
@@ -24469,9 +24590,13 @@ def _build_gainz_integrated_news_signal(naver_cache=None):
         naver_age = 999999.0
 
     naver_direction = str(naver.get("direction") or "UNAVAILABLE").upper().strip()
+    naver_publication_status = _naver_briefing_publication_status(
+        naver.get("published_date"),
+        naver.get("published_time"),
+    )
     naver_is_current = (
-        naver_age <= 1800.0
-        and bool(naver.get("published_today", False))
+        naver_age <= 3600.0
+        and bool(naver_publication_status.get("published_fresh"))
         and naver_direction in ("BULLISH", "BEARISH", "NEUTRAL")
     )
     if not naver_is_current:
@@ -25027,7 +25152,10 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
     naver_direction = str(cache.get("direction") or "UNAVAILABLE").upper().strip()
     if naver_direction not in ("BULLISH", "BEARISH"):
         return direction, reason
-    if not bool(cache.get("published_today", False)):
+    if not bool(_naver_briefing_publication_status(
+        cache.get("published_date"),
+        cache.get("published_time"),
+    ).get("published_fresh")):
         return direction, reason
     try:
         cache_age = time.time() - float(cache.get("fetched_ts") or 0.0)
