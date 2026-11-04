@@ -60,10 +60,11 @@ The default main BUY/SELL signal source is the GainzAlgo entry logic implemented
 
 ### USA
 
-- **DAY**: KST 10:00~17:00 during U.S. daylight-saving time / 10:00~18:00 during standard time. New BUY orders are allowed before **16:00 KST**; SELL orders before **17:00 KST**.
-- **PREMARKET**: NY 04:00~09:30; KST 17:00~22:30 during daylight-saving time / 18:00~23:30 during standard time. SELL is allowed during the session; new BUY orders are allowed from **17:10 KST** when the session gate is open.
-- **REGULAR**: NY 09:30~16:00; KST 22:30~05:00 next day during daylight-saving time / 23:30~06:00 next day during standard time. The configured automatic start time and order guards still apply; new orders are blocked during NY 15:50~16:00.
-- **AFTER**: NY 16:00~20:00; KST 05:00~09:00 next day during daylight-saving time / 06:00~10:00 next day during standard time. The final NY 10 minutes block normal automatic orders and are handled by the close-out routine.
+- **DAY**: KST 10:00~17:00 during U.S. daylight-saving time / 10:00~18:00 during standard time. With `/auto on`, BUY/SELL are allowed from 10:00 until 10 minutes before close; all SOXL/SOXS holdings are liquidated in the final 10-minute window (KST 16:50 during daylight time / 17:50 during standard time).
+- **PREMARKET**: NY 04:00~09:30; KST 17:00~22:30 during daylight-saving time / 18:00~23:30 during standard time. `/auto on` allows BUY/SELL throughout the session from its start.
+- **REGULAR**: NY 09:30~16:00; KST 22:30~05:00 next day during daylight-saving time / 23:30~06:00 next day during standard time. `/auto on` allows BUY/SELL throughout the session, subject to the configured earliest start and existing signal/risk controls.
+- **AFTER**: KST 05:00~08:00 next day during daylight-saving time / 06:00~08:00 next day during standard time. `/auto on` allows BUY/SELL through the KIS AFTER session close.
+- **GAP**: KST 08:00~10:00, between AFTER close and DAY open. No automatic orders are sent; USA mode and direction state remain active without a session reset.
 - **CLOSED**: automatic orders are blocked.
 
 Manual Telegram commands use a separate path; market-session rules and execution checks still apply to actual orders.
@@ -120,9 +121,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.03.08**
+**11.04.14**
 
 ### Recent Version History
+
+- **11.04.14** — Enable USA automatic BUY/SELL across DAY, PREMARKET, REGULAR and AFTER; block only the KST 08:00~10:00 AFTER-to-DAY gap; remove the DAY-specific AFTER-context entry block; liquidate SOXL/SOXS holdings 10 minutes before KIS DAY market close (16:50 KST during DST / 17:50 KST during standard time). Keep the regular signal, Quant, rapid-move, stop-loss and macro risk controls.
 
 - **11.03.08** — Display the Naver AI briefing publication date and publication time separately using Naver's `briefingDate` and `briefingHour` metadata; hour-only values explicitly indicate that minutes were not provided.
 
