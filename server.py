@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.03.07
+# Version: 11.04.01
+# 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
 # 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
@@ -265,9 +266,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.03.10: Fix provider-name and URL-line sanitization in Telegram output.
 # 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
-VERSION = "11.03.10"
+VERSION = "11.04.01"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.02.01"
+USA_ENGINE_VERSION = "11.04.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -487,6 +488,14 @@ COL_DECI, COL_SUMM = 13, 14
 
 # KIS API 호출 간격 (초)
 KIS_MIN_REQUEST_INTERVAL = 0.5
+
+# 11.04.01: USA data loop target cadence (quotes are separately throttled/cached).
+USA_DATA_LOOP_INTERVAL_SEC = 2.0
+USA_EARLY_WARNING_MIN_INTERVAL_SEC = 15.0
+USA_EARLY_WARNING_MIN_MOVE_PCT = 0.20
+USA_EARLY_WARNING_LOOKBACK_SEC = 60.0
+USA_EARLY_WARNING_PRICE_STALE_SEC = 8.0
+USA_EARLY_WARNING_STATE = {}
 
 # 손절 후 기본 쿨다운 (초)
 STOP_LOSS_COOLDOWN_SEC = 30
@@ -5555,6 +5564,16 @@ def fetch_current_price(ticker, mode="KOR"):
             excd = "NAS"
         params = {"AUTH": "", "EXCD": excd, "SYMB": ticker_clean}
 
+        # Data-thread polls every 2s, but multiple consumers may ask the same
+        # ticker within one cycle. Reuse a very fresh quote to avoid duplicate REST calls.
+        cache_key = (ticker_clean, excd)
+        cached_quote = USA_LIVE_QUOTE.get(f"_QUOTE_CACHE_{cache_key}")
+        cache_ttl = 1.6 if ticker_clean in (USA_LEV, USA_INV) else 2.0
+        if isinstance(cached_quote, dict):
+            cache_age = time.time() - float(cached_quote.get("ts", 0.0) or 0.0)
+            if 0.0 <= cache_age <= cache_ttl and float(cached_quote.get("price", 0.0) or 0.0) > 0:
+                return float(cached_quote["price"])
+
     try:
         res = kis_request("GET", url, headers=headers, params=params, timeout=5).json()
         if res.get("rt_cd") == "0":
@@ -5573,10 +5592,17 @@ def fetch_current_price(ticker, mode="KOR"):
                             tvol = float(str(raw_tvol).replace(",", "").strip()) if raw_tvol is not None else None
                         except Exception:
                             tvol = None
+                        quote_ts = time.time()
                         USA_LIVE_QUOTE[ticker_clean] = {
                             "price": price_value,
                             "tvol": tvol,
-                            "ts": time.time(),
+                            "ts": quote_ts,
+                        }
+                        USA_LIVE_QUOTE[f"_QUOTE_CACHE_{(ticker_clean, excd)}"] = {
+                            "price": price_value,
+                            "tvol": tvol,
+                            "ts": quote_ts,
+                            "excd": excd,
                         }
 
                     return price_value
@@ -13448,6 +13474,104 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
         LIVE_CONFIG["_CHOP_BREAKER_STATE"] = state_map
 
     return not bool(state.get("paused", False))
+
+
+def update_usa_early_reversal_warning(ticker, current_price=None):
+    """Observe intraminute reversal risk from live price; never changes direction or orders."""
+    try:
+        ticker = str(ticker or USA_LEV).upper().strip()
+        if current_price is None:
+            current_price = USA_LIVE_QUOTE.get(ticker, {}).get("price")
+        price = float(current_price or 0.0)
+        if price <= 0:
+            return None
+
+        now = time.time()
+        quote = USA_LIVE_QUOTE.get(ticker, {}) or {}
+        quote_ts = float(quote.get("ts", 0.0) or 0.0)
+        if quote_ts <= 0 or now - quote_ts > USA_EARLY_WARNING_PRICE_STALE_SEC:
+            return None
+
+        history = USA_EARLY_WARNING_STATE.setdefault(
+            ticker,
+            {"samples": [], "last_alert_ts": 0.0, "last_direction": ""},
+        )
+        samples = history.setdefault("samples", [])
+        samples.append((now, price))
+        cutoff = now - USA_EARLY_WARNING_LOOKBACK_SEC
+        samples[:] = [(ts, px) for ts, px in samples if ts >= cutoff and px > 0]
+        if len(samples) < 2:
+            return None
+
+        reference_ts, reference_price = samples[0]
+        if reference_price <= 0:
+            return None
+        change_pct = (price / reference_price - 1.0) * 100.0
+        threshold = max(0.05, float(LIVE_CONFIG.get(
+            "USA_EARLY_WARNING_MIN_MOVE_PCT", USA_EARLY_WARNING_MIN_MOVE_PCT
+        ) or USA_EARLY_WARNING_MIN_MOVE_PCT))
+
+        # Warning direction is contrarian to the current confirmed baseline:
+        # a sharp live downtick warns of bearish risk; uptick warns of bullish risk.
+        if change_pct <= -threshold:
+            warning_direction = "BEARISH"
+            icon = "🔴"
+            label = "하락 경고"
+        elif change_pct >= threshold:
+            warning_direction = "BULLISH"
+            icon = "🟢"
+            label = "상승 경고"
+        else:
+            return None
+
+        current_confirmed = str(
+            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or LIVE_CONFIG.get("TREND_DIRECTION") or "NEUTRAL"
+        ).upper().strip()
+        if current_confirmed not in ("BULLISH", "BEARISH"):
+            current_confirmed = "NEUTRAL"
+
+        # Alert only when warning opposes the current confirmed trend. This is a risk heads-up,
+        # not an early signal and never a substitute for completed-bar confirmation.
+        if current_confirmed in ("BULLISH", "BEARISH") and warning_direction == current_confirmed:
+            return None
+
+        last_alert_ts = float(history.get("last_alert_ts", 0.0) or 0.0)
+        last_direction = str(history.get("last_direction") or "")
+        if warning_direction == last_direction and now - last_alert_ts < USA_EARLY_WARNING_MIN_INTERVAL_SEC:
+            return None
+
+        history["last_alert_ts"] = now
+        history["last_direction"] = warning_direction
+        history["last_change_pct"] = change_pct
+        history["last_reference_ts"] = reference_ts
+        LIVE_CONFIG["USA_EARLY_WARNING_LAST"] = {
+            "direction": warning_direction,
+            "change_pct": change_pct,
+            "reference_price": reference_price,
+            "price": price,
+            "ts": now,
+            "confirmed_direction": current_confirmed,
+            "observation_only": True,
+        }
+        message = (
+            f"{icon} [USA 조기 반전 경고] {label}\n"
+            f"• {ticker} 실시간 변화: {change_pct:+.3f}% / 약 60초\n"
+            f"• 현재 확정 방향: {current_confirmed}\n"
+            "• 관찰 전용: 완료 1분봉 확정 전 자동매수·매도 없음"
+        )
+        log_to_file(message.replace("\\n", " | "))
+        try:
+            send_telegram_message(message)
+        except Exception as notify_error:
+            log_to_file(f"⚠️ [USA EARLY WARNING] Telegram 실패: {notify_error}")
+        return dict(LIVE_CONFIG["USA_EARLY_WARNING_LAST"])
+    except Exception as exc:
+        log_event_keepalive(
+            "USA_EARLY_WARNING_ERROR",
+            f"⚠️ [USA EARLY WARNING] {type(exc).__name__}: {exc}",
+            interval_sec=120,
+        )
+        return None
 
 
 def update_rapid_move_guard(mode, source_df=None):
@@ -28315,6 +28439,20 @@ def data_thread():
             # 10.30.02: Detect rapid moves every data cycle, even without a fresh signal.
             update_rapid_move_guard(mode, df_lev)
 
+            # 11.04.01: Intraminute early warning is observational only; no entry/exit path consumes it.
+            if mode == "USA":
+                try:
+                    update_usa_early_reversal_warning(
+                        CURRENT_LEV,
+                        current_price=USA_LIVE_QUOTE.get(str(CURRENT_LEV).upper(), {}).get("price"),
+                    )
+                except Exception as _early_warning_error:
+                    log_event_keepalive(
+                        "USA_EARLY_WARNING_CALL_ERROR",
+                        f"⚠️ [USA EARLY WARNING] {_early_warning_error}",
+                        interval_sec=120,
+                    )
+
             # 10.13.03: 개장 워밍업에서는 AI 재분석을 제외하고 Quant/가격 데이터 계산만 수행한다.
             usa_open_warmup_active = (
                 mode == "USA" and is_usa_open_warmup_active()
@@ -31262,11 +31400,13 @@ def data_thread():
             # 상태 저장
             save_engine_state()
             update_trading_status(force=False)
-            time.sleep(10)
+            # USA polls every 2s during supported sessions; KOR cadence is unchanged.
+            loop_interval = USA_DATA_LOOP_INTERVAL_SEC if mode == "USA" else 10.0
+            time.sleep(loop_interval)
 
         except Exception as e:
             log_to_file(f"❌ [DATA_THREAD] 메인 루프 예외: {e}\n{traceback.format_exc()}")
-            time.sleep(10)
+            time.sleep(2.0 if str(CURRENT_MODE).upper() == "USA" else 10.0)
 
 # ==============================================================================
 # 10.29.15: GainzAlgo core signal rules implemented locally in Python
