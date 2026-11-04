@@ -266,7 +266,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.03.10: Fix provider-name and URL-line sanitization in Telegram output.
 # 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
-VERSION = "11.04.01"
+VERSION = "11.04.02"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.01"
 
