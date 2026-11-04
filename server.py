@@ -4116,8 +4116,8 @@ def process_market_session_boundaries(mode: str):
     """
     10.08.01:
     - KOR은 기존대로 정규장 시작/종료를 상태 경계로 사용한다.
-    - USA는 정규장 시작/종료에서 신호 상태를 리셋하지 않는다.
-      KIS DAY 마켓 종료(KST 17:00)에서만 다음 거래일을 시작한다.
+    - USA는 정규장 시작/종료와 KST 08:00~10:00 공백에서 신호 상태를 리셋하지 않는다.
+      KIS DAY 마켓 종료(KST 17:00 DST / 18:00 표준시)에서만 다음 거래일을 시작한다.
       따라서 USA PREMARKET → REGULAR → AFTER 동안 QUANT 방향/구조 상태를 연속 유지한다.
     """
     mode = str(mode or "").upper().strip()
@@ -4205,7 +4205,7 @@ def process_market_session_boundaries(mode: str):
             # USA는 09:30 ET 정규장 시작/16:00 ET 정규장 종료에서
             # QUANT 신호를 NEUTRAL로 되돌리지 않는다.
             # 거래일 리셋은 main loop → maybe_rollover_engine_session()
-            # 을 통해 KST 17:00 DAY 마켓 종료 후 한 번만 수행한다.
+            # 을 통해 KST 17:00(DST) / 18:00(표준시) DAY 마켓 종료 후 한 번만 수행한다.
             return
 
     except Exception as e:
@@ -19901,7 +19901,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO: 국장 08:50~15:30 KST → NONE → USA 프리마켓/정규장. 시트 KOR/USA/NONE은 고정."""
+    """AUTO: KOR 우선, USA는 DAY/PREMARKET/REGULAR/AFTER 및 08~10 KST GAP 모드로 유지."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -20070,6 +20070,7 @@ def update_hybrid_market_mode():
                 # 실제로 어떤 미국 세션이 시작/전환되었는지만 표시한다.
                 session_label_short = {
                     "DAY": "USA 주간거래",
+                    "GAP": "USA 세션 공백",
                     "PREMARKET": "USA 프리마켓",
                     "REGULAR": "USA 정규장",
                     "AFTER": "USA 애프터마켓",
@@ -20102,9 +20103,10 @@ def update_hybrid_market_mode():
                     LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
                 else:
-                    if prev_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
+                    if prev_usa_session in ("DAY", "GAP", "PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
                         prev_label = {
                             "DAY": "USA 주간거래",
+                            "GAP": "USA 세션 공백",
                             "PREMARKET": "USA 프리마켓",
                             "REGULAR": "USA 정규장",
                             "AFTER": "USA 애프터마켓",
@@ -20151,6 +20153,7 @@ def update_hybrid_market_mode():
                 if usa_session != prev_usa_session:
                     session_label = {
                         "DAY": "USA 주간거래",
+                        "GAP": "USA 세션 공백",
                         "PREMARKET": "USA 프리마켓",
                         "REGULAR": "USA 정규장",
                         "AFTER": "USA 애프터마켓",
@@ -20158,6 +20161,7 @@ def update_hybrid_market_mode():
                     }.get(usa_session, "USA 장외/휴장")
                     prev_label = {
                         "DAY": "USA 주간거래",
+                        "GAP": "USA 세션 공백",
                         "PREMARKET": "USA 프리마켓",
                         "REGULAR": "USA 정규장",
                         "AFTER": "USA 애프터마켓",
