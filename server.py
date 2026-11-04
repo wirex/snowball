@@ -15941,12 +15941,44 @@ def close_all_positions_at_market_close():
     try:
         # -------------------------------------------------------------
         # 1. 최초 잔고를 한 번만 읽는다.
+        #    잔고 응답이 오래된 캐시이면 "보유 없음"으로 오판하지 않는다.
         # -------------------------------------------------------------
         _, _, holdings = account_balance(mode=mode, force=True)
+        balance_snapshot = BALANCE_CACHE.get(mode, {}) or {}
+        balance_ts = float(balance_snapshot.get("timestamp", 0) or 0)
+        balance_age = time.time() - balance_ts if balance_ts > 0 else float("inf")
+        if balance_age > 45.0:
+            log_event_keepalive(
+                f"MARKET_CLOSE_BALANCE_STALE_{mode}",
+                f"⚠️ [MARKET_CLOSE] {mode} 잔고 최신 확인 실패(age={balance_age:.1f}s) "
+                "| 보유 여부를 확인할 수 없어 청산 완료로 처리하지 않음",
+                interval_sec=30,
+            )
+            return False
+
         norm_holdings = {
             str(k).strip().upper(): v
             for k, v in (holdings or {}).items()
         }
+        initial_target_positions = {}
+        for ticker in targets:
+            info = norm_holdings.get(ticker, {}) or {}
+            qty = float(info.get("qty", 0) or 0)
+            if mode == "KOR":
+                qty = int(qty)
+            if qty > 0:
+                initial_target_positions[ticker] = qty
+
+        if not initial_target_positions:
+            no_position_msg = (
+                f"✅ [MARKET_CLOSE] {mode} 청산 대상 없음 — "
+                f"{target_lev}/{target_inv} 미보유, 당일 청산 처리 완료"
+            )
+            log_to_all(COL_SUMM, no_position_msg)
+            send_telegram_message(no_position_msg)
+            LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+            LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
+            return True
 
         for ticker in targets:
             info = norm_holdings.get(ticker, {}) or {}
