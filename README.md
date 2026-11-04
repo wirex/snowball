@@ -121,9 +121,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.04.14**
+**11.04.15**
 
 ### Recent Version History
+
+- **11.04.15** — Accept Naver AI briefings only when the verified KST publication date/time is within 60 minutes; an hour-only publication label is treated as HH:00, missing timestamps and expired briefings are suppressed, and no Telegram fallback is sent when Naver has no fresh briefing.
 
 - **11.04.14** — Enable USA automatic BUY/SELL across DAY, PREMARKET, REGULAR and AFTER; block only the KST 08:00~10:00 AFTER-to-DAY gap; remove the DAY-specific AFTER-context entry block; liquidate SOXL/SOXS holdings 10 minutes before KIS DAY market close (16:50 KST during DST / 17:50 KST during standard time). Keep the regular signal, Quant, rapid-move, stop-loss and macro risk controls.
 
