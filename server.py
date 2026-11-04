@@ -23429,10 +23429,8 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
                 continue
 
         if not records:
-            return (
-                "📰 [네이버 AI 브리핑]\n"
-                "• 최신 브리핑을 찾지 못했습니다. 네이버 응답을 확인해 주세요."
-            )
+            log_to_file("⏭️ [NAVER AI] no briefing record found — suppress Naver briefing output")
+            return ""
 
         def _record_time(record):
             # Prefer a true timestamp; otherwise combine Naver's date + hour fields.
@@ -23537,10 +23535,7 @@ def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
             f"⚠️ [NAVER AI] 수동 /ai 브리핑 조회 실패: "
             f"{type(exc).__name__}: {exc}"
         )
-        return (
-            "📰 [네이버 AI 브리핑]\n"
-            f"• 조회 실패: {type(exc).__name__}"
-        )
+        return ""
 
 
 def _send_ai_result_with_naver_briefing(message, manual_ai=False):
@@ -25161,7 +25156,7 @@ def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_r
         cache_age = time.time() - float(cache.get("fetched_ts") or 0.0)
     except (TypeError, ValueError):
         cache_age = 999999.0
-    if cache_age < 0 or cache_age > 1800.0:
+    if cache_age < 0 or cache_age > 3600.0:
         return direction, reason
 
     if naver_direction == direction:
