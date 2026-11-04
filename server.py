@@ -272,7 +272,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.06: Deliver important Reuters/CNBC headlines independently of direction changes, omit article URLs, and remove Gemini names from Telegram text.
 # 11.04.07: Combine fresh Naver, Reuters, and CNBC sentiment in GainzAlgo alerts; observation-only, orders unchanged.
 # 11.04.08: Show SOXL/SOXS live 60-second move alongside KIS daily change vs prior close in early-reversal alerts.
-VERSION = "11.04.08"
+# 11.04.09: Put green/red direction markers on short-term, daily, and completed-bar directions; clarify countertrend rebound wording.
+VERSION = "11.04.09"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -13559,11 +13560,11 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         if change_pct <= -threshold:
             warning_direction = "BEARISH"
             icon = "🔴"
-            label = "하락 경고"
+            label = "단기 하락 감지"
         elif change_pct >= threshold:
             warning_direction = "BULLISH"
             icon = "🟢"
-            label = "상승 경고"
+            label = "단기 상승 감지"
         else:
             return None
 
@@ -13611,18 +13612,43 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         prior_close_text = (
             f"{prior_close:,.4f}" if prior_close is not None else "확인 불가"
         )
+
+        # Keep the three time horizons visually distinct:
+        # live 60-second movement, day move vs prior close, and completed-bar trend.
+        direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+        short_icon = direction_icons.get(warning_direction, "⚪")
+        short_korean = "단기 상승" if warning_direction == "BULLISH" else "단기 하락"
         if day_change_pct is None:
+            day_direction = "UNAVAILABLE"
+            day_display = "⚪ 확인 불가"
             interpretation = "당일 변화율 자료 확인 불가"
-        elif change_pct > 0 and day_change_pct < -0.05:
-            interpretation = "당일 하락 중 단기 반등"
-        elif change_pct < 0 and day_change_pct > 0.05:
-            interpretation = "당일 상승 중 단기 조정"
-        elif change_pct > 0 and day_change_pct > 0.05:
-            interpretation = "당일·단기 동반 상승"
-        elif change_pct < 0 and day_change_pct < -0.05:
-            interpretation = "당일·단기 동반 하락"
+        elif day_change_pct > 0.05:
+            day_direction = "BULLISH"
+            day_display = f"🟢 BULLISH (당일 상승) {day_change_text}"
+            if change_pct < 0:
+                interpretation = "🟢 당일 상승 중 🔴 BEARISH 단기 조정"
+            else:
+                interpretation = "🟢 당일·단기 동반 상승"
+        elif day_change_pct < -0.05:
+            day_direction = "BEARISH"
+            day_display = f"🔴 BEARISH (당일 하락) {day_change_text}"
+            if change_pct > 0:
+                interpretation = "🔴 당일 하락 중 🟢 BULLISH 단기 반등"
+            else:
+                interpretation = "🔴 당일·단기 동반 하락"
         else:
-            interpretation = "당일 보합권 또는 방향 혼재"
+            day_direction = "NEUTRAL"
+            day_display = f"⚪ NEUTRAL (당일 보합) {day_change_text}"
+            interpretation = "당일 보합권 또는 단기 방향 혼재"
+
+        current_icon = direction_icons.get(current_confirmed, "⚪")
+        current_korean = {
+            "BULLISH": "상승 추세",
+            "BEARISH": "하락 추세",
+            "NEUTRAL": "중립/미확정",
+        }.get(current_confirmed, "중립/미확정")
+        current_display = f"{current_icon} {current_confirmed} ({current_korean})"
+        short_display = f"{short_icon} {warning_direction} ({short_korean})"
 
         LIVE_CONFIG["USA_EARLY_WARNING_LAST"] = {
             "direction": warning_direction,
@@ -13636,14 +13662,14 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
             "observation_only": True,
         }
         message = (
-            f"{icon} [USA 조기 반전 경고] {label}\n"
+            f"{icon} [USA 조기 반전 관찰] {label}\n"
             f"• {ticker} 현재가: {price:,.4f}\n"
-            f"• 60초 변화율: {change_pct:+.3f}%\n"
-            f"• 당일 변화율(전일 종가 기준): {day_change_text}\n"
+            f"• 60초 방향: {short_display} / 변화율: {change_pct:+.3f}%\n"
+            f"• 당일 방향: {day_display}\n"
             f"• 전일 종가: {prior_close_text}\n"
-            f"• 해석: {interpretation}\n"
-            f"• 현재 확정 방향: {current_confirmed}\n"
-            "• 관찰 전용: 완료 1분봉 확정 전 자동매수·매도 없음"
+            f"• 완료봉 확정 추세: {current_display}\n"
+            f"• 해석: {interpretation} (완료봉 추세 전환은 아직 별도 확인 필요)\n"
+            "• 관찰 전용: 이 알림만으로 자동매수·매도하지 않음"
         )
         log_to_file(message.replace("\\n", " | "))
         try:
