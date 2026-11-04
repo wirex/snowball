@@ -31628,9 +31628,8 @@ def data_thread():
             # Google Sheets에는 더 이상 기록하지 않는다.
             _set_ai_final_direction(new_signal)
 
-            # 10.01.31: /auto on은 USA 매수/매도 시간대 정책을 따른다.
-            # DAY 매수는 KST 16:00까지, DAY 매도는 17:00까지.
-            # PREMARKET 매수는 KST 17:10 이후에만 허용한다.
+            # 11.04.14: /auto on은 USA DAY/PREMARKET/REGULAR/AFTER 모든 거래 가능 세션에서 BUY/SELL 허용.
+            # 예외는 KST 08:00~10:00 AFTER→DAY 공백과 DAY 종료 직전 10분 청산 구간뿐이다.
             # 10.29.15: 장중 방향/알림/주문은 server.py 내 GainzAlgo Python 계산 결과가 결정한다. Webhook은 사용하지 않는다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
