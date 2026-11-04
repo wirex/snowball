@@ -5568,10 +5568,16 @@ def fetch_current_price(ticker, mode="KOR"):
         # ticker within one cycle. Reuse a very fresh quote to avoid duplicate REST calls.
         cache_key = (ticker_clean, excd)
         cached_quote = USA_LIVE_QUOTE.get(f"_QUOTE_CACHE_{cache_key}")
-        cache_ttl = 1.6 if ticker_clean in (USA_LEV, USA_INV) else 2.0
+        cache_ttl = 0.8 if ticker_clean in (USA_LEV, USA_INV) else 1.0
         if isinstance(cached_quote, dict):
             cache_age = time.time() - float(cached_quote.get("ts", 0.0) or 0.0)
             if 0.0 <= cache_age <= cache_ttl and float(cached_quote.get("price", 0.0) or 0.0) > 0:
+                # Keep the latest quote timestamp fresh for the observation-only early-warning loop.
+                USA_LIVE_QUOTE[ticker_clean] = {
+                    "price": float(cached_quote["price"]),
+                    "tvol": cached_quote.get("tvol"),
+                    "ts": time.time(),
+                }
                 return float(cached_quote["price"])
 
     try:
