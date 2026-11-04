@@ -23615,18 +23615,18 @@ def _naver_briefing_publication_status(published_date, published_time, now=None)
         "publication_age_seconds": None,
         "published_at_kst": "",
     }
-    date_match = re.fullmatch(r"(20\\d{2})-(\\d{2})-(\\d{2})", date_text)
+    date_match = re.fullmatch(r"(20\d{2})-(\d{2})-(\d{2})", date_text)
     if not date_match:
         result["publication_status"] = "PUBLICATION_DATE_UNAVAILABLE"
         return result
 
     hour = minute = None
-    clock_match = re.fullmatch(r"(\\d{1,2}):(\\d{2})(?:\\s*KST)?", time_text, flags=re.IGNORECASE)
+    clock_match = re.fullmatch(r"(\d{1,2}):(\d{2})(?:\s*KST)?", time_text, flags=re.IGNORECASE)
     if clock_match:
         hour, minute = int(clock_match.group(1)), int(clock_match.group(2))
     else:
         hour_match = re.fullmatch(
-            r"(\\d{1,2})시(?:\\s*\\(분 미제공\\))?(?:\\s*KST)?",
+            r"(\d{1,2})시(?:\s*\(분 미제공\))?(?:\s*KST)?",
             time_text,
             flags=re.IGNORECASE,
         )
