@@ -274,7 +274,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.08: Show SOXL/SOXS live 60-second move alongside KIS daily change vs prior close in early-reversal alerts.
 # 11.04.09: Put green/red direction markers on short-term, daily, and completed-bar directions; clarify countertrend rebound wording.
 # 11.04.10: Suppress repeated early-warning alerts until the 60-second move has reset and stayed calm for 30 seconds.
-VERSION = "11.04.10"
+# 11.04.11: Keep a fixed server_current.log symlink following the daily server_YYYYMMDD.log archive for uninterrupted tailing.
+VERSION = "11.04.11"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -438,6 +439,9 @@ CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
 # 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
 LOG_DIR = os.path.join(SYS_DIR, "logs")
+# 고정 이름은 현재 날짜별 로그를 가리키는 상대 심볼릭 링크로 유지한다.
+LOG_CURRENT_LINK = os.path.join(LOG_DIR, "server_current.log")
+_LOG_FILE_LOCK = threading.Lock()
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
 TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "trade_journal.json")
 OBSERVATION_TRADE_JOURNAL_PATH = os.path.join(SYS_DIR, "observation_trade_journal.json")
@@ -2014,25 +2018,49 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
 
 
 def log_to_file(msg):
-    """로그를 ~/src/trading/logs/server_YYYYMMDD.log 에 기록한다.
+    """Write to the dated archive and keep server_current.log pointed at today's file.
 
-    - 날짜가 바뀌면 자동으로 새 로그 파일 생성
-    - 기존 호출부는 모두 log_to_file() 그대로 사용 가능
-    - kis_csv_data 는 가격/수집 데이터 전용으로 유지
-    - 터미널 실행일 때만 print
+    - Daily server_YYYYMMDD.log archives remain unchanged.
+    - server_current.log is atomically updated at the first log event of a new day.
+    - Use: tail -F logs/server_current.log
+    - Existing log_to_file() call sites and terminal output remain unchanged.
     """
     now = datetime.now()
     ts = now.strftime("%Y-%m-%d %H:%M:%S")
     formatted_msg = f"[{ts}] {msg}"
-    daily_log_file = os.path.join(
-        LOG_DIR,
-        f"server_{now.strftime('%Y%m%d')}.log",
-    )
+    daily_name = f"server_{now.strftime('%Y%m%d')}.log"
+    daily_log_file = os.path.join(LOG_DIR, daily_name)
 
     try:
         os.makedirs(LOG_DIR, exist_ok=True)
-        with open(daily_log_file, "a", encoding="utf-8") as f:
-            f.write(f"{formatted_msg}\n")
+        with _LOG_FILE_LOCK:
+            # Preserve the original per-day archive exactly as before.
+            with open(daily_log_file, "a", encoding="utf-8") as f:
+                f.write(f"{formatted_msg}\n")
+
+            # Atomically repoint the stable tail target when the date changes.
+            # Relative symlink target keeps the logs directory portable.
+            try:
+                current_target = (
+                    os.readlink(LOG_CURRENT_LINK)
+                    if os.path.islink(LOG_CURRENT_LINK)
+                    else None
+                )
+                if current_target != daily_name:
+                    temp_link = (
+                        f"{LOG_CURRENT_LINK}.{os.getpid()}.tmp"
+                    )
+                    try:
+                        if os.path.lexists(temp_link):
+                            os.remove(temp_link)
+                        os.symlink(daily_name, temp_link)
+                        os.replace(temp_link, LOG_CURRENT_LINK)
+                    finally:
+                        if os.path.lexists(temp_link):
+                            os.remove(temp_link)
+            except Exception:
+                # Logging must never disrupt the trading/data loop.
+                pass
     except Exception:
         pass
 
