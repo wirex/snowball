@@ -19126,7 +19126,11 @@ def naver_ai_cross_briefing_thread():
                     ):
                         _gainz_naver_direction = "UNAVAILABLE"
 
-                    _gainz_news_analysis = _build_gainz_integrated_news_signal(_gainz_naver_cache)
+                    _gainz_naver_analysis_cache = dict(_gainz_naver_cache)
+                    _gainz_naver_analysis_cache["direction"] = _gainz_naver_direction
+                    _gainz_news_analysis = _build_gainz_integrated_news_signal(
+                        _gainz_naver_analysis_cache
+                    )
                     _gainz_news_direction = str(
                         _gainz_news_analysis.get("direction") or "UNAVAILABLE"
                     ).upper().strip()
