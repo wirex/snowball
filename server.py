@@ -271,7 +271,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.05: On monitor startup, send one catch-up direction alert when a persisted local baseline has never been notified.
 # 11.04.06: Deliver important Reuters/CNBC headlines independently of direction changes, omit article URLs, and remove Gemini names from Telegram text.
 # 11.04.07: Combine fresh Naver, Reuters, and CNBC sentiment in GainzAlgo alerts; observation-only, orders unchanged.
-VERSION = "11.04.07"
+# 11.04.08: Show SOXL/SOXS live 60-second move alongside KIS daily change vs prior close in early-reversal alerts.
+VERSION = "11.04.08"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -5580,6 +5581,9 @@ def fetch_current_price(ticker, mode="KOR"):
                 USA_LIVE_QUOTE[ticker_clean] = {
                     "price": float(cached_quote["price"]),
                     "tvol": cached_quote.get("tvol"),
+                    "prior_close": cached_quote.get("prior_close"),
+                    "day_change_pct": cached_quote.get("day_change_pct"),
+                    "day_change_source": cached_quote.get("day_change_source"),
                     "ts": time.time(),
                 }
                 return float(cached_quote["price"])
@@ -5602,15 +5606,44 @@ def fetch_current_price(ticker, mode="KOR"):
                             tvol = float(str(raw_tvol).replace(",", "").strip()) if raw_tvol is not None else None
                         except Exception:
                             tvol = None
+                        # KIS overseas quote: base=prior close, rate=daily change percentage.
+                        # Prefer the API's daily rate; calculate from last/base only as fallback.
+                        prior_close = 0.0
+                        try:
+                            prior_close = float(
+                                str(out.get("base") or "").replace(",", "").strip() or 0.0
+                            )
+                        except (TypeError, ValueError):
+                            prior_close = 0.0
+                        day_change_pct = None
+                        day_change_source = ""
+                        raw_day_rate = out.get("rate")
+                        if raw_day_rate not in (None, ""):
+                            try:
+                                day_change_pct = float(
+                                    str(raw_day_rate).replace(",", "").replace("%", "").strip()
+                                )
+                                day_change_source = "KIS rate"
+                            except (TypeError, ValueError):
+                                day_change_pct = None
+                        if day_change_pct is None and prior_close > 0:
+                            day_change_pct = ((price_value / prior_close) - 1.0) * 100.0
+                            day_change_source = "last/base 계산"
                         quote_ts = time.time()
                         USA_LIVE_QUOTE[ticker_clean] = {
                             "price": price_value,
                             "tvol": tvol,
+                            "prior_close": prior_close if prior_close > 0 else None,
+                            "day_change_pct": day_change_pct,
+                            "day_change_source": day_change_source,
                             "ts": quote_ts,
                         }
                         USA_LIVE_QUOTE[f"_QUOTE_CACHE_{(ticker_clean, excd)}"] = {
                             "price": price_value,
                             "tvol": tvol,
+                            "prior_close": prior_close if prior_close > 0 else None,
+                            "day_change_pct": day_change_pct,
+                            "day_change_source": day_change_source,
                             "ts": quote_ts,
                             "excd": excd,
                         }
@@ -13554,9 +13587,48 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         history["last_direction"] = warning_direction
         history["last_change_pct"] = change_pct
         history["last_reference_ts"] = reference_ts
+        day_change_pct = None
+        prior_close = None
+        try:
+            raw_day_change = quote.get("day_change_pct")
+            if raw_day_change not in (None, ""):
+                day_change_pct = float(raw_day_change)
+        except (TypeError, ValueError):
+            day_change_pct = None
+        try:
+            raw_prior_close = quote.get("prior_close")
+            if raw_prior_close not in (None, "") and float(raw_prior_close) > 0:
+                prior_close = float(raw_prior_close)
+        except (TypeError, ValueError):
+            prior_close = None
+        if day_change_pct is None and prior_close and prior_close > 0:
+            day_change_pct = ((price / prior_close) - 1.0) * 100.0
+
+        day_change_text = (
+            f"{day_change_pct:+.2f}%"
+            if day_change_pct is not None else "확인 불가"
+        )
+        prior_close_text = (
+            f"{prior_close:,.4f}" if prior_close is not None else "확인 불가"
+        )
+        if day_change_pct is None:
+            interpretation = "당일 변화율 자료 확인 불가"
+        elif change_pct > 0 and day_change_pct < -0.05:
+            interpretation = "당일 하락 중 단기 반등"
+        elif change_pct < 0 and day_change_pct > 0.05:
+            interpretation = "당일 상승 중 단기 조정"
+        elif change_pct > 0 and day_change_pct > 0.05:
+            interpretation = "당일·단기 동반 상승"
+        elif change_pct < 0 and day_change_pct < -0.05:
+            interpretation = "당일·단기 동반 하락"
+        else:
+            interpretation = "당일 보합권 또는 방향 혼재"
+
         LIVE_CONFIG["USA_EARLY_WARNING_LAST"] = {
             "direction": warning_direction,
             "change_pct": change_pct,
+            "day_change_pct": day_change_pct,
+            "prior_close": prior_close,
             "reference_price": reference_price,
             "price": price,
             "ts": now,
@@ -13565,7 +13637,11 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         }
         message = (
             f"{icon} [USA 조기 반전 경고] {label}\n"
-            f"• {ticker} 실시간 변화: {change_pct:+.3f}% / 약 60초\n"
+            f"• {ticker} 현재가: {price:,.4f}\n"
+            f"• 60초 변화율: {change_pct:+.3f}%\n"
+            f"• 당일 변화율(전일 종가 기준): {day_change_text}\n"
+            f"• 전일 종가: {prior_close_text}\n"
+            f"• 해석: {interpretation}\n"
             f"• 현재 확정 방향: {current_confirmed}\n"
             "• 관찰 전용: 완료 1분봉 확정 전 자동매수·매도 없음"
         )
