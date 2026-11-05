@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.01
+# Version: 11.06.02
+# 11.06.02: Resolve USA forecast with SOX direct-index/news priority; neutral SOX can use only strong semiconductor direct news.
 # 11.06.01: SOX-only objective — no SOXX proxy fallback; SOX-first /ai evidence and targeted semiconductor news feeds.
 # 11.05.28: Cross-check PHLX SOX direction against SOXL/SOXS ICESEMIT benchmark via SOXX; warn on divergence.
 # 11.05.27: Route USA local AI final direction through fresh PHLX SOX index data; macro signals remain secondary.
@@ -304,9 +305,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.01"
+VERSION = "11.06.02"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.01"
+USA_ENGINE_VERSION = "11.06.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1727,6 +1728,7 @@ from snowball_slm import (
     _classify_news_scopes,
     _asset_move_score,
     summarize_sox_macro_snapshot,
+    resolve_sox_final_direction,
     run_snowball_slm_thread,
 )
 
@@ -23218,9 +23220,11 @@ def run_local_ai_market_assessment(market):
     )
     direction = weighted_direction
     direction_source = "한국 지수/수급·선물 참고 점수" if market == "KOR" else "SOX 직접 지표 확인 전"
+    sox_snapshot_view = {}
+    context_positive_points = round(positive, 2)
+    context_negative_points = round(negative, 2)
 
     if market == "USA":
-        # USA local analysis has one final objective: PHLX SOX.
         monitor_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
         monitor_ts = _local_ai_safe_float(
             LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS")
@@ -23228,117 +23232,71 @@ def run_local_ai_market_assessment(market):
         monitor_age = max(0.0, time.time() - monitor_ts) if monitor_ts is not None else 999999.0
         monitor_fresh = isinstance(monitor_snapshot, dict) and monitor_age <= 180.0
         sox_news = ((news.get("market_directions") or {}).get("SOX") or {})
-        sox_news_direction = str(sox_news.get("direction") or "NEUTRAL").upper()
-        sox_news_evidence = str(sox_news.get("evidence_level") or "MIXED_OR_INSUFFICIENT").upper()
-
-        if monitor_fresh and str(monitor_snapshot.get("direction") or "INSUFFICIENT").upper() in (
-            "BULLISH", "BEARISH", "NEUTRAL"
-        ):
-            direction = str(monitor_snapshot.get("direction")).upper()
-            basis = str(monitor_snapshot.get("basis") or "UNKNOWN")
-            direction_source = f"실시간 PHLX SOX 직접 지수 ({basis}, age={monitor_age:.0f}s)"
-            confidence = (
-                80.0 if basis == "DAILY" and direction in ("BULLISH", "BEARISH")
-                else 70.0 if direction in ("BULLISH", "BEARISH")
-                else 50.0
-            )
-            macro_alignment = str(monitor_snapshot.get("macro_alignment") or "NO_DATA")
-            benchmark_warning = str(monitor_snapshot.get("execution_warning") or "")
-            reason = (
-                f"SOX 최종 방향 {direction} — {direction_source} | "
-                f"거시 보조 정합={macro_alignment} | SOXL/SOXS 기초지수 대조={benchmark_warning}"
-            )
-            if bool(monitor_snapshot.get("soxx_divergence")):
-                confidence = min(confidence, 60.0)
-                evidence.insert(1, "PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX)가 반대 방향 — 확신도 하향")
-            evidence.insert(0, f"SOX 최종 방향은 ^SOX 직접 지수로 판정: {direction}")
-            if bool(monitor_snapshot.get("sox_intraday_conflict")):
-                evidence.insert(1, "SOX 일간 추세와 단기 완료봉이 엇갈림 — 일간 추세를 우선 표시")
-        elif sox_news_direction in ("BULLISH", "BEARISH") and sox_news_evidence in (
-            "DIRECT", "MACRO_ONLY"
-        ):
-            direction = sox_news_direction
-            direction_source = f"SOX 관련 최신 뉴스 ({sox_news_evidence}) — 실시간 ^SOX 직접 데이터 없음"
-            confidence = min(
-                68.0 if sox_news_evidence == "DIRECT" else 58.0,
-                float(sox_news.get("confidence") or 50.0),
-            )
-            reason = (
-                f"SOX 뉴스 기준 임시 방향 {direction} — {direction_source} | "
-                f"실시간 PHLX SOX 데이터 수신 시 해당 데이터가 우선"
-            )
-            evidence.insert(0, f"SOX 뉴스 방향 임시 적용: {direction} ({sox_news_evidence})")
-        else:
-            direction = "NEUTRAL"
-            direction_source = "실시간 ^SOX 직접 데이터/직접 뉴스 근거 부족"
-            confidence = 50.0
-            reason = "SOX 방향 판단 보류 — 나스닥·VIX·금리·유가만으로 반도체 방향을 추정하지 않음"
-            evidence.insert(0, "SOX 직접 방향 근거 부족: 일반 거시 지표는 최종 방향을 결정하지 않음")
-    else:
-        reason = (
-            f"상승 근거 +{positive:.1f}점 / 하락 근거 -{negative:.1f}점 "
-            f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
+        resolved = resolve_sox_final_direction(
+            monitor_snapshot if isinstance(monitor_snapshot, dict) else {},
+            sox_news,
+            monitor_fresh=monitor_fresh,
         )
+        direction = str(resolved.get("direction") or "NEUTRAL").upper()
+        confidence = float(resolved.get("confidence") or 50.0)
+        direction_source = str(resolved.get("source") or "SOX 직접 방향 근거 부족")
+        reason = str(resolved.get("reason") or "SOX 방향 근거 부족")
 
-    sox_snapshot_view = {}
-    context_positive_points = round(positive, 2)
-    context_negative_points = round(negative, 2)
-    if market == "USA":
-        # The old SOXL/NQ/VIX weighted score is diagnostic context only.
-        # The displayed score/evidence must describe SOX news and actual SOX quotes.
-        sox_news_points = news_market if isinstance(news_market, dict) else {}
-        positive = float(sox_news_points.get("positive_points") or 0.0)
-        negative = float(sox_news_points.get("negative_points") or 0.0)
-        positive_votes = int(sox_news_points.get("bullish_articles") or 0)
-        negative_votes = int(sox_news_points.get("bearish_articles") or 0)
-        sox_evidence = []
+        # Replace broad USA context totals/evidence with SOX-specific news points and
+        # direct index/proxy/macro evidence. SOXL/NQ/market-wide legacy weights remain
+        # internal diagnostics and are not presented as the SOX forecast.
+        positive = float(sox_news.get("positive_points") or 0.0)
+        negative = float(sox_news.get("negative_points") or 0.0)
+        positive_votes = int(sox_news.get("bullish_articles") or 0)
+        negative_votes = int(sox_news.get("bearish_articles") or 0)
+        evidence = []
 
         if monitor_fresh:
             sox_daily_change = monitor_snapshot.get("sox_daily_change_pct")
             sox_5m = monitor_snapshot.get("sox_intraday_change_5m")
             sox_15m = monitor_snapshot.get("sox_intraday_change_15m")
             if sox_daily_change is not None:
-                sox_evidence.append(
-                    f"PHLX SOX 일간 등락 {float(sox_daily_change):+.2f}% "
+                evidence.append(
+                    f"PHLX SOX 일간 {float(sox_daily_change):+.2f}% "
                     f"({monitor_snapshot.get('sox_daily_direction', 'UNAVAILABLE')})"
                 )
             if sox_5m is not None or sox_15m is not None:
-                sox_evidence.append(
-                    f"PHLX SOX 단기 완료봉 5분={float(sox_5m):+.2f}% / "
-                    f"15분={float(sox_15m):+.2f}%"
+                evidence.append(
+                    f"PHLX SOX 단기 완료봉 5분={float(sox_5m):+.2f}% / 15분={float(sox_15m):+.2f}%"
                     if sox_5m is not None and sox_15m is not None
                     else f"PHLX SOX 단기 완료봉 5분={float(sox_5m):+.2f}%"
                     if sox_5m is not None
                     else f"PHLX SOX 단기 완료봉 15분={float(sox_15m):+.2f}%"
                 )
             if bool(monitor_snapshot.get("sox_intraday_conflict")):
-                sox_evidence.append("일간 SOX 추세와 단기 SOX 완료봉 방향이 엇갈림")
+                evidence.append("SOX 일간 추세와 단기 완료봉 방향 불일치")
             if bool(monitor_snapshot.get("soxx_divergence")):
-                sox_evidence.append("SOXX(ICESEMIT 대리 ETF)가 PHLX SOX와 반대 방향 — SOXL/SOXS 추적 차이 경고")
+                evidence.append("SOXX(ICESEMIT 대리 ETF)가 PHLX SOX와 반대 — SOXL/SOXS 추적 차이 경고")
             for detail in (monitor_snapshot.get("macro_details") or [])[:4]:
                 if isinstance(detail, dict):
-                    sox_evidence.append(
-                        f"{detail.get('symbol')}: {detail.get('stance')} (보조 기여 {float(detail.get('contribution') or 0):+.2f})"
+                    evidence.append(
+                        f"{detail.get('symbol')}: {detail.get('stance')} "
+                        f"(SOX 보조 기여 {float(detail.get('contribution') or 0):+.2f})"
                     )
         else:
-            sox_evidence.append("실시간 PHLX SOX 직접 데이터가 신선하지 않음")
-        
-        sox_evidence.extend(
+            evidence.append("실시간 PHLX SOX 직접 데이터가 신선하지 않음")
+
+        evidence.extend(
             f"SOX 직접 뉴스: {item}"
-            for item in (sox_news_points.get("direct_reasons") or [])[:4]
+            for item in (sox_news.get("direct_reasons") or [])[:4]
         )
-        sox_evidence.extend(
+        evidence.extend(
             f"SOX 거시 뉴스: {item}"
-            for item in (sox_news_points.get("macro_reasons") or [])[:3]
+            for item in (sox_news.get("macro_reasons") or [])[:3]
         )
-        if not sox_evidence:
-            sox_evidence.append("현재 SOX 방향을 뒷받침하는 신선한 직접 데이터·뉴스 근거 부족")
-        evidence = sox_evidence[:8]
+        evidence.extend(str(item) for item in (resolved.get("warnings") or [])[:3])
+        if not evidence:
+            evidence.append("SOX 방향을 확인할 수 있는 직접 데이터·뉴스 근거 부족")
 
         sox_snapshot_view = {
             "direction": direction,
             "direction_source": direction_source,
-            "basis": str(monitor_snapshot.get("basis") or "") if monitor_fresh else "NEWS_ONLY_OR_INSUFFICIENT",
+            "basis": str(resolved.get("basis") or ""),
             "sox_daily_direction": monitor_snapshot.get("sox_daily_direction") if monitor_fresh else None,
             "sox_daily_change_pct": monitor_snapshot.get("sox_daily_change_pct") if monitor_fresh else None,
             "sox_intraday_direction": monitor_snapshot.get("sox_intraday_direction") if monitor_fresh else None,
@@ -23346,10 +23304,15 @@ def run_local_ai_market_assessment(market):
             "sox_intraday_change_15m": monitor_snapshot.get("sox_intraday_change_15m") if monitor_fresh else None,
             "soxx_direction": monitor_snapshot.get("soxx_direction") if monitor_fresh else None,
             "soxx_divergence": bool(monitor_snapshot.get("soxx_divergence")) if monitor_fresh else False,
-            "soxx_fallback_used": False,
             "macro_alignment": monitor_snapshot.get("macro_alignment") if monitor_fresh else "NO_DATA",
             "execution_warning": monitor_snapshot.get("execution_warning") if monitor_fresh else "",
         }
+    else:
+        reason = (
+            f"상승 근거 +{positive:.1f}점 / 하락 -{negative:.1f}점 "
+            f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
+        )
+
 
     return {
         "market": market,
