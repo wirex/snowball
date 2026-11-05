@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.27"
+SNOWBALL_SLM_VERSION = "11.06.01"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -568,14 +568,9 @@ def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
         if direction != "INSUFFICIENT"
         else "PHLX SOX 직접 데이터 부족"
     )
+    # SOXX is the SOXL/SOXS benchmark proxy, not PHLX SOX.
+    # Never let SOXX replace the requested ^SOX direction when PHLX data is missing.
     soxx_fallback_used = False
-    if direction == "INSUFFICIENT" and soxx_read["direction"] in ("BULLISH", "BEARISH"):
-        # Fallback is explicit and lower-confidence: SOXX follows NYSE Semiconductor,
-        # which is the benchmark used by SOXL/SOXS, not the PHLX SOX index.
-        direction = soxx_read["direction"]
-        basis = "SOXX_PROXY_FALLBACK"
-        primary_source = "SOXX 대리 데이터 — SOXL/SOXS 기초지수(ICESEMIT), PHLX SOX 직접 데이터 없음"
-        soxx_fallback_used = True
 
     soxx_divergence = bool(
         sox_read["direction"] in ("BULLISH", "BEARISH")
