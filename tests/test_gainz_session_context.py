@@ -59,6 +59,36 @@ class TestGainzSessionContext(unittest.TestCase):
 
         self.assertTrue(result.empty)
 
+    def test_first_premarket_direction_is_released_once_even_when_same_as_previous_session(self):
+        from snowball_gainz_context import should_release_first_session_direction
+
+        previous_session_record = {
+            "session_date": "2026-11-04",
+            "session": "AFTER",
+            "direction": "BULLISH",
+        }
+        self.assertTrue(
+            should_release_first_session_direction(
+                "2026-11-05", "PREMARKET", "BULLISH", previous_session_record
+            )
+        )
+
+        current_session_record = {
+            "session_date": "2026-11-05",
+            "session": "PREMARKET",
+            "direction": "BULLISH",
+        }
+        self.assertFalse(
+            should_release_first_session_direction(
+                "2026-11-05", "PREMARKET", "BULLISH", current_session_record
+            )
+        )
+        self.assertFalse(
+            should_release_first_session_direction(
+                "2026-11-05", "PREMARKET", "NEUTRAL", previous_session_record
+            )
+        )
+
     def test_premarket_vwap_resets_and_uses_only_current_session_volume(self):
         bars = self._bars()
         result = build_completed_5m_context(
