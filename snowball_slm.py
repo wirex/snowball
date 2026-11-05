@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.18"
+SNOWBALL_SLM_VERSION = "11.05.23"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -58,6 +58,8 @@ BULL_KO = (
 BEAR_KO = (
     (6, "코스피 지수 하방 견인", r"(?:코스피|코스닥|국내\s*증시|한국\s*증시).{0,45}(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르|끌어\s*내리|하방\s*압박)|(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르|끌어\s*내리|하방\s*압박).{0,45}(?:코스피|코스닥|국내\s*증시|한국\s*증시)"),
     (6, "시장 폭락·패닉셀·투매", r"(?:코스피|코스닥|국내\s*증시|한국\s*증시|미국\s*증시|나스닥|다우|증시|시장).{0,55}(?:폭락|패닉셀|투매|붕괴|패닉\s*매도)"),
+    # 11.05.23: Recognize common Korean index-close and foreign-flow language.
+    (6, "주요 지수 급락·하락 마감", r"(?:코스피|코스닥|국내\s*증시|한국\s*증시|미국\s*증시|나스닥|다우|증시|시장|지수).{0,65}(?:[0-9]+(?:\.[0-9]+)?\s*%대?\s*(?:하락|급락)|하락\s*마감|급락\s*마감|약세\s*마감)"),
     (5, "반도체·AI 업종 급락", r"(?:반도체|반도체주|AI\s*업종|기술주|빅테크|엔비디아|삼성전자|SK\s*하이닉스).{0,55}(?:급락|폭락|매도세|약세|급격한\s*하락|투매)"),
     (5, "SOX·필라델피아 반도체 지수 하락", r"(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,60}(?:급락|폭락|하락|약세|밀리|내려|[-−]\s*\d+(?:\.\d+)?\s*%)"),
     (5, "실적 쇼크·예상 하회", r"(?:실적|영업이익|순이익|매출|EPS).{0,40}(?:실적\s*쇼크|어닝\s*쇼크|어닝\s*미스|예상치\s*하회|컨센서스\s*하회|실망스러운\s*실적)"),
@@ -67,6 +69,9 @@ BEAR_KO = (
     (4, "반도체 수출 규제·생산 차질", r"(?:반도체|칩|AI|엔비디아|메모리).{0,65}(?:수출\s*규제|수출\s*금지|제재|생산\s*중단|공급\s*차질|수요\s*둔화)"),
     (4, "경기침체·신용·금융위기 우려", r"(?:경기\s*침체|침체\s*우려|신용\s*위기|금융\s*위기|은행\s*위기|유동성\s*위기|디폴트)"),
     (3, "매도세·자금 이탈", r"(?:기관|외국인|투자자|자금|시장).{0,40}(?:대규모\s*매도|순매도|자금\s*이탈|자금\s*유출|매도세\s*확대)"),
+    (4, "외국인·기관 매도 집중", r"(?:외국인|기관|투자자|시장|증시|주식|자금).{0,55}(?:매도\s*집중|매도가?\s*(?:쏟아지|집중되|이어지|확대되)|대량\s*매도|매도세가?\s*거세|순매도\s*확대)"),
+    (5, "반도체 대형주 급락·붕괴", r"(?:반도체\s*(?:대형주|주요주|업종|주)|반도체|엔비디아|삼성전자|SK\s*하이닉스).{0,55}(?:무너지|급락|폭락|붕괴|5%대\s*하락|매도\s*집중)"),
+    (4, "AI 데이터센터 규제 우려", r"(?:AI|인공지능).{0,45}(?:데이터\s*센터|인프라).{0,50}(?:규제\s*(?:우려|강화)|정책\s*불확실성|제한\s*우려)"),
     (3, "미국 국채 금리 급등", r"(?:국채|채권|10년물|10년\s*금리|금리).{0,40}(?:급등|급상승|폭등|상승|치솟)"),
     (3, "인플레이션 재상승", r"(?:물가|인플레이션|CPI|PCE).{0,45}(?:재상승|재가속|급등|예상치\s*상회|상승폭\s*확대)"),
     (3, "연준 긴축·매파 발언", r"(?:연준|Fed|FOMC|중앙은행).{0,45}(?:매파적|긴축|금리\s*인상|고금리\s*장기화)"),
@@ -239,14 +244,15 @@ def _classify_news_scopes(text: str, source: str = "") -> List[str]:
                 continue
         scopes.append(scope)
 
-    # Naver's native Korean stock briefing is treated as KOR only when no
-    # explicit non-equity asset scope was found in the briefing.
+    # Naver is a Korean-market briefing. Other asset mentions may add scopes,
+    # but must not suppress the Korean equity scope.
     if (
         str(source or "").upper() == "NAVER"
-        and not scopes
-        and re.search(r"(?:증시|주식|종목|시장|지수|코스피|코스닥)", value)
+        and re.search(r"(?:증시|주식|종목|시장|지수|코스피|코스닥|한국\\s*시장)", value)
+        and "KOR" not in scopes
     ):
         scopes.append("KOR")
+
     return scopes or ["GENERAL"]
 
 
@@ -352,7 +358,9 @@ def analyze_snowball_slm(
         items.append({
             "id": "NAVER:" + str(int(now // 300)),
             "source": "NAVER",
-            "title": "네이버 시장 브리핑",
+            "title": (
+                (re.search(r"(?m)^•\\s*제목:\\s*(.+?)\\s*$", str(naver_briefing)) or [None, "네이버 시장 브리핑"])[1]
+            ),
             "summary": str(naver_briefing),
             "published": "최근 발행 브리핑",
             "published_ts": now,
