@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.13
+# Version: 11.05.14
+# 11.05.14: Unify Naver and all RSS news under one SNOWBALL SLM scorer/thread; disable duplicate English/Naver direction alerts.
 # 11.05.13: Add dedicated bilingual SNOWBALL SLM news-scoring thread; observation-only, no QUANT/order coupling.
 # 11.05.12: Prevent USA DAY GainzAlgo BUY signals from bypassing the 60-bar bearish-structure lock; permit only the existing confirmed 20-bar recovery breakout exception. Preserve SELL and execution risk gates.
 # 11.05.11: Add USA DAY-only early BULLISH entry after 2/3 completed-bar reversal confirmation; keep KOR and non-DAY sessions unchanged and retain every execution risk gate.
@@ -292,7 +293,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.13"
+VERSION = "11.05.14"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.05.12"
 
@@ -1704,7 +1705,9 @@ CONFIG = load_config()
 
 # AI provider policy: local contextual scoring only. No external LLM SDK or API keys.
 AI_MANUAL_ONLY = True
-LOCAL_AI_ENGINE_NAME = "LOCAL_CONTEXT_ENGINE"
+from snowball_slm import analyze_snowball_slm, _score_story, run_snowball_slm_thread
+
+LOCAL_AI_ENGINE_NAME = "SNOWBALL_SLM"
 
 
 def _market_regular_session_open(market):
@@ -19635,65 +19638,8 @@ def naver_ai_cross_briefing_thread():
         try:
             _restore_naver_cross_briefing_state()
 
-            # 11.01.01: Send Naver-only briefing every hour at HH:01 KST.
-            # No Gemini/Vertex request; informational only and never changes QUANT/orders.
-            _naver_now = datetime.now(ZoneInfo("Asia/Seoul"))
-            _naver_hour_key = _naver_now.strftime("%Y-%m-%d %H")
-            if (
-                _naver_now.minute == 1
-                and LIVE_CONFIG.get("_NAVER_HOURLY_LAST_SENT_KEY") != _naver_hour_key
-            ):
-                LIVE_CONFIG["_NAVER_HOURLY_LAST_SENT_KEY"] = _naver_hour_key
-                try:
-                    _hourly_briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
-                    if not _hourly_briefing:
-                        log_to_file(
-                            f"⏭️ [NAVER HOURLY BRIEFING] skipped | key={_naver_hour_key} "
-                            "| no briefing published within 60 minutes or publication time unavailable"
-                        )
-                    else:
-                        _hourly_details = _classify_naver_ai_briefing_details(_hourly_briefing)
-                        _hourly_direction = str(_hourly_details.get("direction") or "UNAVAILABLE").upper().strip()
-                        _hourly_freshness = _naver_briefing_publication_status(
-                            _hourly_details.get("published_date"),
-                            _hourly_details.get("published_time"),
-                        )
-                        if (
-                            not bool(_hourly_freshness.get("published_fresh"))
-                            or _hourly_direction == "UNAVAILABLE"
-                        ):
-                            log_to_file(
-                                f"⏭️ [NAVER HOURLY BRIEFING] skipped | key={_naver_hour_key} "
-                                f"| status={_hourly_freshness.get('publication_status')} "
-                                f"| published={_hourly_details.get('published_date') or 'UNKNOWN'} "
-                                f"{_hourly_details.get('published_time') or 'UNKNOWN'}"
-                            )
-                        else:
-                            _hourly_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "UNAVAILABLE": "❔"}
-                            _hourly_message = (
-                                "🕐 [정시 네이버 브리핑 자동 알림] "
-                                + _naver_now.strftime("%Y-%m-%d %H:01 KST")
-                                + "\n"
-                                + f"• 네이버 방향 분류: {_hourly_icons.get(_hourly_direction, '❔')} {_hourly_direction}\n"
-                                + f"• 분류 근거: {_hourly_details.get('reason') or '근거 없음'}\n"
-                                + f"• 네이버 발행일: {_hourly_details.get('published_date') or '확인 불가'}\n"
-                                + f"• 네이버 발행 시간: {_hourly_details.get('published_time') or '확인 불가'}\n\n"
-                                + str(_hourly_briefing)
-                                + "\n\nℹ️ 네이버 브리핑 참고 알림이며 QUANT 방향·매매 신호·주문에는 영향을 주지 않습니다."
-                            )
-                            send_telegram_message(_hourly_message)
-                            log_to_file(
-                                f"✅ [NAVER HOURLY BRIEFING] sent | key={_naver_hour_key} "
-                                f"| direction={_hourly_direction} "
-                                f"| published={_hourly_details.get('published_date')} "
-                                f"{_hourly_details.get('published_time')} | Gemini/Vertex not called"
-                            )
-                except Exception as _hourly_naver_exc:
-                    # No fallback Telegram alert: an unavailable Naver briefing is silently skipped.
-                    log_to_file(
-                        f"⚠️ [NAVER HOURLY BRIEFING] skipped after lookup error | key={_naver_hour_key} "
-                        f"| {type(_hourly_naver_exc).__name__}: {_hourly_naver_exc}"
-                    )
+            # 11.05.14: Naver is a source for the combined SLM; no standalone hourly Naver direction alert.
+            # Retain the shared Naver cache below for the existing EMA5/EMA20 confirmation gate.
 
             # 10.29.18: On every fresh GainzAlgo BUY/SELL event, refresh the latest Naver
             # AI market briefing in this background thread. Never block or change orders.
@@ -22941,20 +22887,25 @@ def run_local_ai_market_assessment(market):
             f"{type(exc).__name__}: {str(exc)[:180]}"
         )
 
+    naver_text = ""
     try:
-        naver_text = _fetch_naver_ai_briefing_for_manual_ai(max_chars=1200)
+        naver_text = _fetch_naver_ai_briefing_for_manual_ai(max_chars=2000)
         naver = _classify_naver_ai_briefing_details(naver_text)
     except Exception as exc:
         naver = {"direction": "UNAVAILABLE", "reason": f"Naver unavailable: {type(exc).__name__}"}
 
     try:
-        articles = _fetch_global_market_rss_articles(max_age_hours=18, max_items=30)
-        news = _classify_global_news_local_context(articles[:30])
+        articles = _fetch_global_market_rss_articles(max_age_hours=18, max_items=50)
+        news = analyze_snowball_slm(
+            articles[:50] if isinstance(articles, list) else [],
+            naver_briefing=naver_text,
+            naver_fresh=bool(naver.get("published_fresh")),
+        )
     except Exception as exc:
         news = {
             "direction": "NEUTRAL", "confidence": 0.0,
             "positive_points": 0.0, "negative_points": 0.0,
-            "reason": f"Global news unavailable: {type(exc).__name__}",
+            "reason": f"SNOWBALL SLM news unavailable: {type(exc).__name__}",
         }
 
     if market == "USA":
@@ -23066,16 +23017,14 @@ def run_local_ai_market_assessment(market):
             elif tnx_bp <= -5.0:
                 add("BULLISH", 0.35, f"미국 10년물 금리 하락 {tnx_bp:+.1f}bp")
 
-    if bool(naver.get("published_fresh")) and naver.get("direction") in ("BULLISH", "BEARISH"):
-        add(naver["direction"], 2.0, f"네이버 당일 브리핑: {naver.get('reason') or naver['direction']}")
-
-    news_bull = _local_ai_safe_float(news.get("positive_points")) or 0.0
-    news_bear = _local_ai_safe_float(news.get("negative_points")) or 0.0
-    news_gap = news_bull - news_bear
-    if abs(news_gap) >= 2.0:
-        news_weight = min(1.6 if market == "USA" else 1.2, abs(news_gap) * 0.14)
-        add("BULLISH" if news_gap > 0 else "BEARISH", news_weight,
-            f"Reuters/CNBC 영문 문맥 +{news_bull:.1f}/-{news_bear:.1f}")
+    # All Naver + Reuters/CNBC headlines contribute as one SNOWBALL SLM direction vote.
+    slm_direction = str(news.get("direction") or "NEUTRAL").upper().strip()
+    if slm_direction in ("BULLISH", "BEARISH"):
+        add(
+            slm_direction,
+            2.4,
+            f"SNOWBALL SLM 통합 뉴스: {news.get('reason') or slm_direction}",
+        )
 
     quant = context.get("quant_state") or {}
     if not bool(quant.get("snapshot_stale", True)):
@@ -23126,9 +23075,10 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
     lines = [
         f"🧠 [LOCAL AI 분석] {market} — {icon} {direction}",
         f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
-        "• 엔진: 로컬 시장수치 + 한글/영문 문맥 가중치 (Google Gemini/Vertex 미사용)",
+        "• 뉴스 엔진: SNOWBALL SLM — 네이버 한글 + Reuters/CNBC 영문 통합",
+        "• 시장 수치와 통합 뉴스 점수를 함께 참고 (Google Gemini/Vertex 미사용)",
         f"• 점수 기반 확신도: {float(analysis.get('confidence') or 0):.1f}% (언어모델 확률이 아님)",
-        f"• 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
+        f"• 전체 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
         f"• 핵심 판단: {analysis.get('reason') or '근거 부족'}",
         f"• 목표 참고 종목: {target_text}",
     ]
@@ -23136,15 +23086,24 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
         lines.append(f"• QUANT 현재 방향(비교용): {quant_direction}")
     for item in (analysis.get("evidence") or [])[:6]:
         lines.append(f"  - {item}")
-    naver = analysis.get("naver") or {}
-    if naver.get("direction") not in (None, "", "UNAVAILABLE"):
-        lines.append(f"• 네이버 브리핑: {naver.get('direction')} — {naver.get('reason') or ''}")
-    news = analysis.get("news") or {}
-    if news.get("reason"):
-        lines.append(f"• 영문 뉴스: {news.get('direction', 'NEUTRAL')} — {news.get('reason')}")
+    slm = analysis.get("news") or {}
+    if slm:
+        lines.append(
+            "• SNOWBALL SLM 통합 방향: "
+            f"{slm.get('direction', 'NEUTRAL')} | 확신도 {float(slm.get('confidence') or 0):.1f}%"
+        )
+        lines.append(
+            "• 언어별 점수: "
+            f"한글 +{float(slm.get('positive_ko') or 0):.1f}/-{float(slm.get('negative_ko') or 0):.1f} | "
+            f"영문 +{float(slm.get('positive_en') or 0):.1f}/-{float(slm.get('negative_en') or 0):.1f}"
+        )
+        lines.append(f"• 통합 뉴스 판단: {slm.get('reason') or '근거 부족'}")
+        for item in (slm.get("reasons") or [])[:4]:
+            lines.append(f"  - SLM: {item}")
     lines.append("• 안전 규칙: 이 결과는 참고 분석이며 QUANT 신호·자동매매 승인·주문·손절을 변경하지 않습니다.")
     if observation_only:
         lines.append("• 구분: 관찰 전용 분석")
+    return "\n".join(lines)[:3900]
     return "\n".join(lines)[:3900]
 
 
@@ -23995,88 +23954,29 @@ def _classify_naver_ai_briefing_details(briefing_text):
             "reason": "브리핑 자료를 사용할 수 없음",
         }
 
-    # Each pattern captures market language the previous literal-keyword counter missed,
-    # including percentage moves and contextual phrases such as 밀리다/낙폭 확대/실적 부진.
-    # Count each phrase category once per occurrence, then apply severity weights.
-    positive_patterns = (
-        (r"강세|상승세|오름세|상승|오르(?:며|고|는|한|했다|했다가)?", 2),
-        (r"매수\s*유입|매수세", 2),
-        (r"반등|회복|상향|돌파", 2),
-        (r"호실적|실적\s*개선|수요\s*증가", 2),
-        (r"\+\s*\d+(?:\.\d+)?\s*%", 1),
-    )
-    negative_patterns = (
-        (r"급락|폭락|급격한\s*하락|큰\s*폭의\s*하락", 3),
-        (r"약세|하락세|하락|밀리(?:며|면서|고|는|린|렸다)?", 2),
-        (r"낙폭\s*(?:확대|키우|커지)|낙폭을\s*키우", 2),
-        (r"매도\s*유입|매도세|위험\s*회피|위험회피", 2),
-        (r"실적\s*부진|실적\s*악화|수요\s*감소|투자심리\s*악화", 2),
-        (r"흔들리(?:며|고|는|ㄴ|었다)?|불안\s*확산", 1),
-        (r"하향|이탈", 1),
-        (r"-\s*\d+(?:\.\d+)?\s*%", 1),
-    )
+    # All Korean and English sentiment phrases now come from the same SNOWBALL SLM lexicon.
+    slm_row = _score_story(value, "")
+    positive_points = float(slm_row.get("bull") or 0.0)
+    negative_points = float(slm_row.get("bear") or 0.0)
+    positive_score = len(slm_row.get("bull_reasons") or [])
+    negative_score = len(slm_row.get("bear_reasons") or [])
+    score_gap = positive_points - negative_points
 
-    def _score_patterns(patterns):
-        count = 0
-        points = 0
-        for pattern, weight in patterns:
-            matches = re.findall(pattern, value, flags=re.IGNORECASE)
-            matched_count = len(matches)
-            count += matched_count
-            points += matched_count * weight
-        return count, points
-
-    positive_score, positive_points = _score_patterns(positive_patterns)
-    negative_score, negative_points = _score_patterns(negative_patterns)
-
-    # KOSPI index-impact language is a priority domestic-market signal.
-    # Expressions such as "코스피를 아래로 끌어내리다/쓸어내리다" mean
-    # heavyweight constituents are dragging the index down. Interpret this as
-    # KOSPI 200 / KODEX 200 bearish context, not merely a generic negative word.
-    # The mirrored upward expressions are treated as bullish. Observation only.
-    kospi_down_patterns = (
-        r"(?:코스피|코스닥|국내\s*증시|한국\s*증시).{0,45}(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르|끌어\s*내리|하방\s*압박)",
-        r"(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르|끌어\s*내리|하방\s*압박).{0,45}(?:코스피|코스닥|국내\s*증시|한국\s*증시)",
-        r"(?:삼성전자|SK\s*하이닉스|반도체\s*대형주).{0,55}(?:코스피|국내\s*증시).{0,25}(?:아래로\s*)?(?:끌어내리|쓸어내리|짓누르)",
-    )
-    kospi_up_patterns = (
-        r"(?:코스피|코스닥|국내\s*증시|한국\s*증시).{0,45}(?:위로\s*)?(?:끌어올리|밀어올리|받쳐|상방\s*견인)",
-        r"(?:위로\s*)?(?:끌어올리|밀어올리|받쳐|상방\s*견인).{0,45}(?:코스피|코스닥|국내\s*증시|한국\s*증시)",
-        r"(?:삼성전자|SK\s*하이닉스|반도체\s*대형주).{0,55}(?:코스피|국내\s*증시).{0,25}(?:위로\s*)?(?:끌어올리|밀어올리)",
-    )
     kospi_bearish_override = any(
-        re.search(pattern, value, flags=re.IGNORECASE)
-        for pattern in kospi_down_patterns
+        "코스피 지수 하방 견인" in item for item in (slm_row.get("bear_reasons") or [])
     )
     kospi_bullish_override = any(
-        re.search(pattern, value, flags=re.IGNORECASE)
-        for pattern in kospi_up_patterns
+        "코스피 지수 상방 견인" in item for item in (slm_row.get("bull_reasons") or [])
     ) and not kospi_bearish_override
+    sox_bearish_override = bool(slm_row.get("sox_down"))
 
-    # SOX/Philadelphia Semiconductor Index is a priority market-direction signal.
-    # When the briefing explicitly says this index is down, broad-market positives
-    # (for example, Dow gains) must not flip the overall classification to BULLISH.
-    # This remains a Naver-only observation rule; it does not alter QUANT or orders.
-    sox_down_patterns = (
-        r"(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,55}(?:급락|폭락|하락|약세|밀리|내려|감소|-\s*\d+(?:\.\d+)?\s*%)",
-        r"(?:급락|폭락|하락|약세|밀리|내려|-\s*\d+(?:\.\d+)?\s*%).{0,55}(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수)",
-    )
-    sox_bearish_override = any(
-        re.search(pattern, value, flags=re.IGNORECASE)
-        for pattern in sox_down_patterns
-    )
-
-    # Require meaningful directional separation unless the priority SOX rule applies.
-    score_gap = positive_points - negative_points
-    if kospi_bearish_override:
-        direction = "BEARISH"
-    elif sox_bearish_override:
+    if kospi_bearish_override or sox_bearish_override:
         direction = "BEARISH"
     elif kospi_bullish_override:
         direction = "BULLISH"
-    elif positive_points >= 2 and score_gap >= 2:
+    elif positive_points >= 2.0 and score_gap >= 2.0:
         direction = "BULLISH"
-    elif negative_points >= 2 and score_gap <= -2:
+    elif negative_points >= 2.0 and score_gap <= -2.0:
         direction = "BEARISH"
     else:
         direction = "NEUTRAL"
@@ -24238,6 +24138,29 @@ def _refresh_naver_cross_briefing_cache(force=False):
         )
         return old
 
+
+
+
+def _fetch_naver_briefing_for_slm(max_chars=2000):
+    """Share the Naver cache with the single SLM collector to avoid duplicate polling."""
+    now_ts = time.time()
+    cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+    cache_age = 999999.0
+    if isinstance(cache, dict):
+        try:
+            cache_age = max(0.0, now_ts - float(cache.get("fetched_ts") or 0.0))
+        except (TypeError, ValueError):
+            cache_age = 999999.0
+    if not isinstance(cache, dict) or cache_age >= 240.0:
+        cache = _refresh_naver_cross_briefing_cache(force=True)
+    if not isinstance(cache, dict):
+        return ""
+    publication = _naver_briefing_publication_status(
+        cache.get("published_date"), cache.get("published_time")
+    )
+    if not bool(publication.get("published_fresh")):
+        return ""
+    return str(cache.get("briefing") or "")[:max(200, int(max_chars or 2000))]
 
 
 # ==============================================================================
@@ -24539,48 +24462,17 @@ def _global_local_match_negated(text_value, match_start):
 
 
 def _score_global_news_article_local(article):
-    """Return contextual English phrase scores for one RSS story."""
-    title = str(article.get("title") or "")
-    summary = str(article.get("summary") or "")
-    text_value = (title + ". " + summary).lower()
-    result = {
-        "bull_points": 0.0,
-        "bear_points": 0.0,
-        "bull_reasons": [],
-        "bear_reasons": [],
+    """Compatibility adapter: legacy callers now use the shared SNOWBALL SLM scorer."""
+    row = _score_story(
+        str(article.get("title") or ""),
+        str(article.get("summary") or ""),
+    )
+    return {
+        "bull_points": float(row.get("bull") or 0.0),
+        "bear_points": float(row.get("bear") or 0.0),
+        "bull_reasons": list(row.get("bull_reasons") or []),
+        "bear_reasons": list(row.get("bear_reasons") or []),
     }
-    seen_labels = set()
-
-    for polarity, patterns in (
-        ("bull", GLOBAL_LOCAL_BULLISH_PATTERNS),
-        ("bear", GLOBAL_LOCAL_BEARISH_PATTERNS),
-    ):
-        for weight, label, pattern in patterns:
-            match = re.search(pattern, text_value, flags=re.I)
-            if not match:
-                continue
-            unique_key = (polarity, label)
-            if unique_key in seen_labels:
-                continue
-            seen_labels.add(unique_key)
-
-            adjusted_polarity = polarity
-            adjusted_weight = float(weight)
-            if _global_local_match_negated(text_value, match.start()):
-                adjusted_polarity = "bear" if polarity == "bull" else "bull"
-                adjusted_weight = max(1.0, round(adjusted_weight * 0.6, 1))
-                label = label + " (부정·반전 문맥 보정)"
-
-            key = "bull_points" if adjusted_polarity == "bull" else "bear_points"
-            reason_key = "bull_reasons" if adjusted_polarity == "bull" else "bear_reasons"
-            result[key] += adjusted_weight
-            result[reason_key].append(label)
-
-    # One article may contain several related phrases. Cap per-story influence
-    # so a long RSS description cannot dominate the whole market assessment.
-    result["bull_points"] = min(7.0, result["bull_points"])
-    result["bear_points"] = min(7.0, result["bear_points"])
-    return result
 
 
 def _score_global_news_importance(article):
@@ -24684,337 +24576,110 @@ def _build_global_local_important_news_message(articles, analysis):
 
 
 def _classify_global_news_local_context(articles):
-    """Aggregate contextual English phrase scores; no Google, Gemini, or network AI call."""
-    if not articles:
-        return {
-            "direction": "NEUTRAL",
-            "confidence": 0.0,
-            "positive_score": 0,
-            "negative_score": 0,
-            "positive_points": 0.0,
-            "negative_points": 0.0,
-            "reason": "분석 가능한 해외 뉴스 없음",
-            "bull_articles": 0,
-            "bear_articles": 0,
-        }
-
-    total_bull = 0.0
-    total_bear = 0.0
-    bull_articles = 0
-    bear_articles = 0
-    bull_reasons = []
-    bear_reasons = []
-    used_titles = set()
-    scored_articles = 0
-    now_ts = time.time()
-
-    for article in articles[:30]:
-        normalized_title = re.sub(
-            r"[^a-z0-9]+", " ", str(article.get("title") or "").lower()
-        ).strip()
-        if normalized_title and normalized_title in used_titles:
-            continue
-        if normalized_title:
-            used_titles.add(normalized_title)
-
-        row = _score_global_news_article_local(article)
-        bull = float(row.get("bull_points") or 0.0)
-        bear = float(row.get("bear_points") or 0.0)
-        if bull <= 0 and bear <= 0:
-            continue
-        scored_articles += 1
-
-        age_seconds = max(0.0, now_ts - float(article.get("published_ts") or now_ts))
-        if age_seconds <= 6 * 3600:
-            recency_weight = 1.0
-        elif age_seconds <= 12 * 3600:
-            recency_weight = 0.85
-        else:
-            recency_weight = 0.65
-
-        total_bull += bull * recency_weight
-        total_bear += bear * recency_weight
-        if bull >= 2.0:
-            bull_articles += 1
-            bull_reasons.extend(row.get("bull_reasons") or [])
-        if bear >= 2.0:
-            bear_articles += 1
-            bear_reasons.extend(row.get("bear_reasons") or [])
-
-    gap = total_bull - total_bear
-    strong_bull = (
-        total_bull >= 4.0 and gap >= 3.0 and bull_articles >= 2
-    ) or (total_bull >= 7.0 and gap >= 5.0)
-    strong_bear = (
-        total_bear >= 4.0 and gap <= -3.0 and bear_articles >= 2
-    ) or (total_bear >= 7.0 and gap <= -5.0)
-
-    if strong_bull and not strong_bear:
-        direction = "BULLISH"
-    elif strong_bear and not strong_bull:
-        direction = "BEARISH"
-    else:
-        direction = "NEUTRAL"
-
-    dominant_articles = bull_articles if direction == "BULLISH" else (
-        bear_articles if direction == "BEARISH" else 0
-    )
-    confidence = 0.0
-    if direction in ("BULLISH", "BEARISH"):
-        confidence = min(
-            95.0,
-            50.0 + abs(gap) * 4.0 + min(dominant_articles, 5) * 3.0,
-        )
-
-    if direction == "BULLISH":
-        reasons = list(dict.fromkeys(bull_reasons))[:5]
-        reason_text = (
-            f"영문 상승 문맥 우세: 상승 {bull_articles}개 기사, "
-            f"하락 {bear_articles}개 기사 | 점수 +{total_bull:.1f}/-{total_bear:.1f}"
-        )
-    elif direction == "BEARISH":
-        reasons = list(dict.fromkeys(bear_reasons))[:5]
-        reason_text = (
-            f"영문 하락 문맥 우세: 하락 {bear_articles}개 기사, "
-            f"상승 {bull_articles}개 기사 | 점수 +{total_bull:.1f}/-{total_bear:.1f}"
-        )
-    else:
-        reasons = []
-        reason_text = (
-            f"상승·하락 근거 혼재 또는 부족 | 점수 +{total_bull:.1f}/-{total_bear:.1f}"
-        )
-
+    """Compatibility adapter to the unified SNOWBALL SLM; English-only input."""
+    result = analyze_snowball_slm(list(articles or [])[:50])
     return {
-        "direction": direction,
-        "confidence": round(confidence, 1),
-        "positive_score": bull_articles,
-        "negative_score": bear_articles,
-        "positive_points": round(total_bull, 2),
-        "negative_points": round(total_bear, 2),
-        "bull_articles": bull_articles,
-        "bear_articles": bear_articles,
-        "scored_articles": scored_articles,
-        "reason": reason_text,
-        "reasons": reasons,
+        "direction": result.get("direction", "NEUTRAL"),
+        "confidence": result.get("confidence", 50.0),
+        "positive_score": result.get("bullish_articles", 0),
+        "negative_score": result.get("bearish_articles", 0),
+        "positive_points": result.get("positive_points", 0.0),
+        "negative_points": result.get("negative_points", 0.0),
+        "bull_articles": result.get("bullish_articles", 0),
+        "bear_articles": result.get("bearish_articles", 0),
+        "scored_articles": result.get("scored_articles", 0),
+        "reason": result.get("reason", ""),
+        "reasons": result.get("reasons", []),
+        "slm": result,
     }
 
 
-
 def _classify_gainz_news_source_articles(articles):
-    """Classify one publisher's recent RSS headlines with the local English context scorer."""
-    if not articles:
-        return {
-            "direction": "UNAVAILABLE",
-            "article_count": 0,
-            "scored_articles": 0,
-            "positive_points": 0.0,
-            "negative_points": 0.0,
-            "reason": "최근 기사 자료 없음",
-            "headlines": [],
-        }
-
-    total_bull = 0.0
-    total_bear = 0.0
-    bullish_articles = 0
-    bearish_articles = 0
-    scored_articles = 0
-    used_titles = set()
-    headline_rows = []
-    now_ts = time.time()
-
-    for article in articles[:30]:
+    """Classify one publisher's items with the same SLM rules (diagnostic only)."""
+    result = analyze_snowball_slm(list(articles or [])[:50])
+    headlines = []
+    for article in list(articles or [])[:30]:
         title = str(article.get("title") or "").strip()
-        normalized_title = re.sub(r"[^a-z0-9]+", " ", title.lower()).strip()
-        if normalized_title and normalized_title in used_titles:
-            continue
-        if normalized_title:
-            used_titles.add(normalized_title)
-
-        row = _score_global_news_article_local(article)
-        bull = float(row.get("bull_points") or 0.0)
-        bear = float(row.get("bear_points") or 0.0)
-        if bull <= 0 and bear <= 0:
-            continue
-
-        scored_articles += 1
-        age_seconds = max(
-            0.0,
-            now_ts - float(article.get("published_ts") or now_ts),
-        )
-        if age_seconds <= 6 * 3600:
-            recency_weight = 1.0
-        elif age_seconds <= 12 * 3600:
-            recency_weight = 0.85
-        else:
-            recency_weight = 0.65
-
-        total_bull += bull * recency_weight
-        total_bear += bear * recency_weight
-        if bull >= 2.0 and bull > bear:
-            bullish_articles += 1
-        elif bear >= 2.0 and bear > bull:
-            bearish_articles += 1
-
-        headline_rows.append({
-            "source": str(article.get("source") or "해외 뉴스"),
-            "title": title,
-            "published": str(article.get("published") or "시각 미확인"),
-            "published_ts": float(article.get("published_ts") or 0.0),
-        })
-
-    gap = total_bull - total_bear
-    if total_bull >= 2.0 and gap >= 1.5:
-        direction = "BULLISH"
-    elif total_bear >= 2.0 and gap <= -1.5:
-        direction = "BEARISH"
-    else:
-        direction = "NEUTRAL" if articles else "UNAVAILABLE"
-
-    reason = (
-        f"상승 문맥 {bullish_articles}건 / 하락 문맥 {bearish_articles}건 "
-        f"(점수 +{total_bull:.1f}/-{total_bear:.1f})"
-        if scored_articles
-        else "분류 가능한 방향성 문맥 없음"
-    )
+        if title:
+            headlines.append({
+                "source": str(article.get("source") or "해외 뉴스"),
+                "title": title,
+                "published": str(article.get("published") or "시각 미확인"),
+                "published_ts": float(article.get("published_ts") or 0.0),
+            })
     return {
-        "direction": direction,
-        "article_count": len(articles),
-        "scored_articles": scored_articles,
-        "positive_points": round(total_bull, 2),
-        "negative_points": round(total_bear, 2),
-        "bullish_articles": bullish_articles,
-        "bearish_articles": bearish_articles,
-        "reason": reason,
-        "headlines": headline_rows,
+        "direction": result.get("direction", "UNAVAILABLE"),
+        "article_count": len(articles or []),
+        "scored_articles": result.get("scored_articles", 0),
+        "positive_points": result.get("positive_points", 0.0),
+        "negative_points": result.get("negative_points", 0.0),
+        "bullish_articles": result.get("bullish_articles", 0),
+        "bearish_articles": result.get("bearish_articles", 0),
+        "reason": result.get("reason", ""),
+        "headlines": headlines,
+        "slm": result,
     }
 
 
 def _build_gainz_integrated_news_signal(naver_cache=None):
-    """Combine current Naver briefing with Reuters/CNBC RSS context; observation only."""
+    """Run exactly one shared SLM analysis over current Naver + Reuters/CNBC news."""
     now_ts = time.time()
-    source_rows = []
     naver = naver_cache if isinstance(naver_cache, dict) else {}
-
     try:
         naver_age = max(0.0, now_ts - float(naver.get("fetched_ts") or 0.0))
     except (TypeError, ValueError):
         naver_age = 999999.0
-
-    naver_direction = str(naver.get("direction") or "UNAVAILABLE").upper().strip()
-    naver_publication_status = _naver_briefing_publication_status(
-        naver.get("published_date"),
-        naver.get("published_time"),
+    naver_freshness = _naver_briefing_publication_status(
+        naver.get("published_date"), naver.get("published_time")
     )
-    naver_is_current = (
+    naver_is_current = bool(
         naver_age <= 3600.0
-        and bool(naver_publication_status.get("published_fresh"))
-        and naver_direction in ("BULLISH", "BEARISH", "NEUTRAL")
+        and naver_freshness.get("published_fresh")
+        and str(naver.get("briefing") or "").strip()
     )
-    if not naver_is_current:
-        naver_direction = "UNAVAILABLE"
-    source_rows.append({
-        "source": "네이버",
-        "direction": naver_direction,
-        "article_count": 0,
-        "reason": (
-            str(naver.get("reason") or "당일 브리핑 문맥 분류")
-            if naver_is_current
-            else "당일 발행 또는 최신 조회 자료 확인 불가"
-        ),
-        "published_date": str(naver.get("published_date") or ""),
-        "published_time": str(naver.get("published_time") or ""),
-    })
-
     try:
-        articles = _fetch_global_market_rss_articles(
-            max_age_hours=18,
-            max_items=30,
-        )
+        articles = _fetch_global_market_rss_articles(max_age_hours=18, max_items=50)
         if not isinstance(articles, list):
             articles = []
     except Exception as exc:
         articles = []
         log_to_file(
-            f"⚠️ [GAINZALGO NEWS] RSS fetch failed: "
+            f"⚠️ [SNOWBALL SLM] Gainz RSS fetch failed: "
             f"{type(exc).__name__}: {str(exc)[:180]}"
         )
 
-    grouped = {"Reuters": [], "CNBC": []}
-    for article in articles:
-        raw_source = str(article.get("source") or "해외 뉴스").strip()
-        source_lower = raw_source.lower()
-        if "reuters" in source_lower:
-            source_name = "Reuters"
-        elif "cnbc" in source_lower:
-            source_name = "CNBC"
-        else:
-            source_name = raw_source or "해외 뉴스"
-        grouped.setdefault(source_name, []).append(article)
-
+    slm = analyze_snowball_slm(
+        articles[:50],
+        naver_briefing=str(naver.get("briefing") or "") if naver_is_current else "",
+        naver_fresh=naver_is_current,
+    )
+    source_rows = [{
+        "source": "SNOWBALL SLM 통합",
+        "direction": str(slm.get("direction") or "NEUTRAL"),
+        "article_count": int(slm.get("scored_articles") or 0),
+        "reason": str(slm.get("reason") or ""),
+    }]
     headline_rows = []
-    for source_name, source_articles in grouped.items():
-        classified = _classify_gainz_news_source_articles(source_articles)
-        source_rows.append({
-            "source": source_name,
-            "direction": str(classified.get("direction") or "UNAVAILABLE"),
-            "article_count": int(classified.get("article_count") or 0),
-            "reason": str(classified.get("reason") or ""),
-        })
-        headline_rows.extend(classified.get("headlines") or [])
-
-    bullish_votes = sum(
-        1 for row in source_rows if row.get("direction") == "BULLISH"
-    )
-    bearish_votes = sum(
-        1 for row in source_rows if row.get("direction") == "BEARISH"
-    )
-    available_sources = sum(
-        1 for row in source_rows
-        if row.get("direction") in ("BULLISH", "BEARISH", "NEUTRAL")
-    )
-
-    if bullish_votes and bearish_votes:
-        if bullish_votes > bearish_votes:
-            direction = "BULLISH"
-        elif bearish_votes > bullish_votes:
-            direction = "BEARISH"
-        else:
-            direction = "MIXED"
-    elif bullish_votes:
-        direction = "BULLISH"
-    elif bearish_votes:
-        direction = "BEARISH"
-    elif available_sources:
-        direction = "NEUTRAL"
-    else:
-        direction = "UNAVAILABLE"
-
-    if direction == "MIXED":
-        reason = f"뉴스 출처 간 방향 상충 (상승 {bullish_votes} / 하락 {bearish_votes})"
-    elif direction in ("BULLISH", "BEARISH"):
-        reason = (
-            f"{'상승' if direction == 'BULLISH' else '하락'} 방향 출처 우세 "
-            f"(상승 {bullish_votes} / 하락 {bearish_votes})"
-        )
-        if bullish_votes + bearish_votes == 1:
-            reason += " — 단일 출처 판단"
-    elif direction == "NEUTRAL":
-        reason = "확인 가능한 뉴스 문맥에서 뚜렷한 방향 없음"
-    else:
-        reason = "분석 가능한 최신 뉴스 자료 없음"
-
-    headline_rows.sort(
+    for article in sorted(
+        articles,
         key=lambda row: float(row.get("published_ts") or 0.0),
         reverse=True,
-    )
+    )[:3]:
+        headline_rows.append({
+            "source": str(article.get("source") or "해외 뉴스"),
+            "title": str(article.get("title") or ""),
+            "published": str(article.get("published") or "시각 미확인"),
+            "published_ts": float(article.get("published_ts") or 0.0),
+        })
     return {
-        "direction": direction,
-        "reason": reason,
-        "bullish_sources": bullish_votes,
-        "bearish_sources": bearish_votes,
+        "direction": str(slm.get("direction") or "NEUTRAL"),
+        "reason": str(slm.get("reason") or ""),
+        "bullish_sources": int(slm.get("bullish_articles") or 0),
+        "bearish_sources": int(slm.get("bearish_articles") or 0),
         "sources": source_rows,
-        "headlines": headline_rows[:3],
+        "headlines": headline_rows,
         "article_count": len(articles),
+        "slm": slm,
     }
 
 
@@ -25080,335 +24745,12 @@ def _build_global_local_baseline_message(direction):
 
 
 def global_news_local_sentiment_thread():
-    """Independent local fallback thread; no model/API request, only English context scoring."""
-    state = _load_global_news_local_state()
-
-    # Catch up the current persisted direction once after deployment/restart.
-    # The previous baseline path stored direction without sending a Telegram alert.
-    _startup_direction = str(state.get("direction") or "").upper().strip()
-    if (
-        _startup_direction in ("BULLISH", "BEARISH")
-        and not bool(state.get("baseline_notification_sent", False))
-    ):
-        _startup_message = _build_global_local_baseline_message(_startup_direction)
-        try:
-            _startup_sent = send_telegram_message(_startup_message)
-        except Exception as _startup_notify_error:
-            _startup_sent = False
-            log_to_file(
-                f"⚠️ [GLOBAL LOCAL AI] startup baseline alert error: "
-                f"{type(_startup_notify_error).__name__}: {_startup_notify_error}"
-            )
-        if _startup_sent:
-            state["baseline_notification_sent"] = True
-            state["last_alert_direction"] = _startup_direction
-            state["last_alert_ts"] = time.time()
-            state["pending_direction"] = ""
-            state["pending_message"] = ""
-            log_to_file(
-                f"📨 [GLOBAL LOCAL AI] startup baseline alert sent "
-                f"| direction={_startup_direction}"
-            )
-        else:
-            state["pending_direction"] = _startup_direction
-            state["pending_message"] = _startup_message
-            log_to_file(
-                f"⚠️ [GLOBAL LOCAL AI] startup baseline alert pending "
-                f"| direction={_startup_direction}"
-            )
-        _save_global_news_local_state(state)
-
+    """Disabled legacy English-only news direction thread; SNOWBALL SLM owns all news."""
     log_to_file(
-        f"🧩 [GLOBAL LOCAL AI] started | poll={GLOBAL_NEWS_MONITOR_POLL_SECONDS}s "
-        "| English contextual weighted scoring | always active | Google AI removed | observation-only"
+        "⏭️ [GLOBAL LOCAL AI] disabled — all Korean/English news direction and important-headline alerts "
+        "are handled by the single SNOWBALL SLM thread"
     )
-    while True:
-        try:
-            # A previously detected local direction change is delivered even if no new RSS item arrives.
-            pending_message = str(state.get("pending_message") or "").strip()
-            if pending_message:
-                if send_telegram_message(pending_message):
-                    state["direction"] = str(state.get("pending_direction") or state.get("direction") or "")
-                    state["last_alert_direction"] = state["direction"]
-                    state["last_alert_ts"] = time.time()
-                    state["baseline_notification_sent"] = True
-                    state["pending_direction"] = ""
-                    state["pending_message"] = ""
-                    _save_global_news_local_state(state)
-                    log_to_file(
-                        f"✅ [GLOBAL LOCAL AI] pending alert delivered | direction={state['direction']}"
-                    )
-                else:
-                    time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-                    continue
-
-            pending_news_message = str(
-                state.get("pending_important_news_message") or ""
-            ).strip()
-            if pending_news_message:
-                if send_telegram_message(pending_news_message):
-                    completed_ids = state.get("pending_important_news_ids") or []
-                    completed_ids = completed_ids if isinstance(completed_ids, list) else []
-                    saved_ids = list(state.get("important_news_seen_ids") or [])
-                    for article_id in completed_ids:
-                        article_id = str(article_id or "")
-                        if article_id and article_id not in saved_ids:
-                            saved_ids.append(article_id)
-                    state["important_news_seen_ids"] = saved_ids[-300:]
-                    state["pending_important_news_message"] = ""
-                    state["pending_important_news_ids"] = []
-                    state["last_important_news_alert_ts"] = time.time()
-                    _save_global_news_local_state(state)
-                    log_to_file(
-                        f"✅ [GLOBAL NEWS] pending important-news alert delivered "
-                        f"| count={len(completed_ids)}"
-                    )
-                else:
-                    time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-                    continue
-
-            if not _global_news_gemini_is_unavailable():
-                state["fallback_active"] = False
-                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-                continue
-
-            state["fallback_active"] = True
-            google_state = _load_global_news_monitor_state()
-            google_success_ts = float(google_state.get("gemini_last_success_ts") or 0.0)
-            rebased_success_ts = float(state.get("last_google_success_ts_at_fallback") or 0.0)
-            if (
-                google_success_ts > rebased_success_ts
-                and str(google_state.get("direction") or "").upper() in ("BULLISH", "BEARISH")
-            ):
-                state["direction"] = str(google_state.get("direction")).upper()
-                state["last_google_success_ts_at_fallback"] = google_success_ts
-                _save_global_news_local_state(state)
-
-            articles = _fetch_global_market_rss_articles()
-            if not articles:
-                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-                continue
-
-            seen_ids = set(state.get("seen_ids") or [])
-            new_articles = [
-                item for item in articles if str(item.get("id") or "") not in seen_ids
-            ]
-            alert_seen_ids = set(state.get("important_news_seen_ids") or [])
-            unprocessed_news = [
-                item for item in articles
-                if str(item.get("id") or "") and str(item.get("id") or "") not in alert_seen_ids
-            ]
-            if not new_articles and not unprocessed_news:
-                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-                continue
-
-            analysis = _classify_global_news_local_context(articles[:30])
-
-            # Important headlines are notified independently of BULLISH/BEARISH changes.
-            # A story already seen by the direction monitor can still be delivered once
-            # because this alert stream has its own persistent ID ledger.
-            if unprocessed_news:
-                important_rows = []
-                ordinary_ids = []
-                for article in unprocessed_news:
-                    article_id = str(article.get("id") or "")
-                    importance = _score_global_news_importance(article)
-                    if importance.get("important"):
-                        important_rows.append((article, importance))
-                    elif article_id:
-                        ordinary_ids.append(article_id)
-
-                important_rows.sort(
-                    key=lambda row: (
-                        float(row[1].get("score") or 0.0),
-                        float(row[0].get("published_ts") or 0.0),
-                    ),
-                    reverse=True,
-                )
-                selected_rows = important_rows[:3]
-                checked_ids = list(ordinary_ids)
-
-                if selected_rows:
-                    selected_articles = [row[0] for row in selected_rows]
-                    selected_ids = [
-                        str(row[0].get("id") or "") for row in selected_rows
-                        if row[0].get("id")
-                    ]
-                    news_message = _build_global_local_important_news_message(
-                        selected_articles, analysis
-                    )
-                    try:
-                        news_sent = send_telegram_message(news_message)
-                    except Exception as news_send_error:
-                        news_sent = False
-                        log_to_file(
-                            f"⚠️ [GLOBAL NEWS] important-news send error: "
-                            f"{type(news_send_error).__name__}: {str(news_send_error)[:180]}"
-                        )
-
-                    if news_sent:
-                        checked_ids.extend(selected_ids)
-                        state["last_important_news_alert_ts"] = time.time()
-                        log_to_file(
-                            f"📨 [GLOBAL NEWS] important-news alert sent "
-                            f"| count={len(selected_articles)} "
-                            f"| sources={','.join(str(row[0].get('source') or '') for row in selected_rows)}"
-                        )
-                    else:
-                        state["pending_important_news_message"] = news_message
-                        state["pending_important_news_ids"] = selected_ids
-                        log_to_file(
-                            f"⚠️ [GLOBAL NEWS] important-news alert pending "
-                            f"| count={len(selected_articles)}"
-                        )
-
-                for article_id in checked_ids:
-                    if article_id and article_id not in alert_seen_ids:
-                        alert_seen_ids.add(article_id)
-                state["important_news_seen_ids"] = list(alert_seen_ids)[-300:]
-                _save_global_news_local_state(state)
-
-            if not new_articles:
-                time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-                continue
-
-            state["seen_ids"] = [
-                str(item.get("id") or "") for item in articles if item.get("id")
-            ][:180]
-            state["last_analysis_ts"] = time.time()
-            state["last_analysis_direction"] = analysis.get("direction")
-            state["last_analysis_confidence"] = analysis.get("confidence")
-            state["positive_points"] = analysis.get("positive_points")
-            state["negative_points"] = analysis.get("negative_points")
-
-            direction = str(analysis.get("direction") or "NEUTRAL").upper()
-            confidence = float(analysis.get("confidence") or 0.0)
-            previous = str(state.get("direction") or "").upper()
-
-            if direction not in ("BULLISH", "BEARISH"):
-                _save_global_news_local_state(state)
-                log_to_file(
-                    f"🧩 [GLOBAL LOCAL AI] no clear direction "
-                    f"| {analysis.get('reason')} | new_articles={len(new_articles)}"
-                )
-            elif confidence < GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE:
-                _save_global_news_local_state(state)
-                log_to_file(
-                    f"⏭️ [GLOBAL LOCAL AI] confidence below threshold "
-                    f"| {direction} {confidence:.1f}%"
-                )
-            elif not previous:
-                # On first fallback run, compare with the last known Google direction.
-                google_state = _load_global_news_monitor_state()
-                previous = str(google_state.get("direction") or "").upper()
-                if previous in ("BULLISH", "BEARISH") and previous != direction:
-                    message = _build_global_local_shift_message(
-                        previous, analysis, articles[:4],
-                        "최근 Google AI 분석 실패 또는 무료 키 사용 불가",
-                    )
-                    sent = send_telegram_message(message)
-                    if sent:
-                        state["direction"] = direction
-                        state["last_alert_direction"] = direction
-                        state["last_alert_ts"] = time.time()
-                        state["baseline_notification_sent"] = True
-                    else:
-                        state["pending_direction"] = direction
-                        state["pending_message"] = message
-                else:
-                    state["direction"] = direction
-                    state["confidence"] = confidence
-                    baseline_message = _build_global_local_baseline_message(direction)
-                    sent = send_telegram_message(baseline_message)
-                    if sent:
-                        state["last_alert_direction"] = direction
-                        state["last_alert_ts"] = time.time()
-                        state["baseline_notification_sent"] = True
-                        state["pending_direction"] = ""
-                        state["pending_message"] = ""
-                        log_to_file(
-                            f"📨 [GLOBAL LOCAL AI] initial baseline alert sent "
-                            f"| direction={direction} confidence={confidence:.1f}%"
-                        )
-                    else:
-                        state["pending_direction"] = direction
-                        state["pending_message"] = baseline_message
-                        log_to_file(
-                            f"⚠️ [GLOBAL LOCAL AI] initial baseline alert pending "
-                            f"| direction={direction}"
-                        )
-                state["initialized"] = True
-                _save_global_news_local_state(state)
-            elif direction == previous:
-                state["confidence"] = confidence
-                state["initialized"] = True
-
-                # The original baseline path could set direction without ever alerting.
-                # Send one catch-up notification when this direction has no successful
-                # Telegram alert on record; repeated same-direction polling stays silent.
-                last_alert_direction = str(state.get("last_alert_direction") or "").upper()
-                if last_alert_direction != direction:
-                    baseline_message = _build_global_local_baseline_message(direction)
-                    sent = send_telegram_message(baseline_message)
-                    if sent:
-                        state["last_alert_direction"] = direction
-                        state["last_alert_ts"] = time.time()
-                        state["baseline_notification_sent"] = True
-                        state["pending_direction"] = ""
-                        state["pending_message"] = ""
-                        log_to_file(
-                            f"📨 [GLOBAL LOCAL AI] missing baseline alert delivered "
-                            f"| direction={direction} confidence={confidence:.1f}%"
-                        )
-                    else:
-                        state["pending_direction"] = direction
-                        state["pending_message"] = baseline_message
-                        log_to_file(
-                            f"⚠️ [GLOBAL LOCAL AI] missing baseline alert pending "
-                            f"| direction={direction}"
-                        )
-                else:
-                    log_to_file(
-                        f"🧩 [GLOBAL LOCAL AI] no direction change "
-                        f"| {direction} confidence={confidence:.1f}%"
-                    )
-                _save_global_news_local_state(state)
-            else:
-                message = _build_global_local_shift_message(
-                    previous, analysis, articles[:4],
-                    "Google AI 비활성 또는 최근 분석 호출 실패",
-                )
-                sent = send_telegram_message(message)
-                if sent:
-                    state["direction"] = direction
-                    state["confidence"] = confidence
-                    state["last_alert_direction"] = direction
-                    state["last_alert_ts"] = time.time()
-                    state["baseline_notification_sent"] = True
-                    state["pending_direction"] = ""
-                    state["pending_message"] = ""
-                    _save_global_news_local_state(state)
-                    log_to_file(
-                        f"🚨 [GLOBAL LOCAL AI] direction changed and sent "
-                        f"| {previous}->{direction} confidence={confidence:.1f}%"
-                    )
-                else:
-                    state["pending_direction"] = direction
-                    state["pending_message"] = message
-                    _save_global_news_local_state(state)
-                    log_to_file(
-                        f"⚠️ [GLOBAL LOCAL AI] Telegram delivery failed; pending "
-                        f"| {previous}->{direction}"
-                    )
-
-        except Exception as exc:
-            log_to_file(
-                f"⚠️ [GLOBAL LOCAL AI] loop error: "
-                f"{type(exc).__name__}: {str(exc)[:300]}"
-            )
-        time.sleep(GLOBAL_NEWS_MONITOR_POLL_SECONDS)
-
-
+    return
 
 
 def global_news_market_monitor_thread():
@@ -33182,8 +32524,6 @@ def _get_completed_bar_key(df):
 # 16. Main Entry Point
 # ==============================================================================
 if __name__ == "__main__":
-    from snowball_slm import run_snowball_slm_thread
-
     log_to_file(
         f"🧠 [LOCAL AI] STARTUP | engine={LOCAL_AI_ENGINE_NAME} "
         "| external_llm=DISABLED"
@@ -33205,16 +32545,11 @@ if __name__ == "__main__":
         name="USAMacroMoodMonitor",
         daemon=True,
     )
-    t_global_local_sentiment = threading.Thread(
-        target=global_news_local_sentiment_thread,
-        name="GlobalNewsLocalSentiment",
-        daemon=True,
-    )
     t_snowball_slm = threading.Thread(
         target=run_snowball_slm_thread,
         kwargs={
             "fetch_articles": _fetch_global_market_rss_articles,
-            "fetch_naver_briefing": _fetch_naver_ai_briefing_for_manual_ai,
+            "fetch_naver_briefing": _fetch_naver_briefing_for_slm,
             "classify_naver_briefing": _classify_naver_ai_briefing_details,
             "send_telegram": send_telegram_message,
             "logger": log_to_file,
@@ -33231,7 +32566,6 @@ if __name__ == "__main__":
     t_tele.start()
     t_ai_observer.start()
     t_macro_monitor.start()
-    t_global_local_sentiment.start()
     t_snowball_slm.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
