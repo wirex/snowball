@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.11
+# Version: 11.05.12
+# 11.05.12: Prevent USA DAY GainzAlgo BUY signals from bypassing the 60-bar bearish-structure lock; permit only the existing confirmed 20-bar recovery breakout exception. Preserve SELL and execution risk gates.
 # 11.05.11: Add USA DAY-only early BULLISH entry after 2/3 completed-bar reversal confirmation; keep KOR and non-DAY sessions unchanged and retain every execution risk gate.
 # 11.05.10: Migrate legacy DAY buffer dates to the prior USA trade date without discarding existing bars.
 # 11.05.09: Treat USA PREMARKET as the new trading-day boundary; retain prior data through DAY and remove midnight resets.
@@ -290,9 +291,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.11"
+VERSION = "11.05.12"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.11"
+USA_ENGINE_VERSION = "11.05.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -31174,6 +31175,40 @@ def data_thread():
                     )
                     _gainz_event = None
 
+                # 11.05.12: Do not let a short 3-bar GainzAlgo breakout buy bypass
+                # the USA DAY 60-bar bearish-structure lock. A locked countertrend BUY
+                # is deferred to the separate, stricter 20-bar recovery-breakout path below.
+                # This guard is BUY-only; bearish signals and all order/exit risk controls remain intact.
+                if (
+                    isinstance(_gainz_event, dict)
+                    and mode == "USA"
+                    and get_usa_session() == "DAY"
+                    and str(_gainz_event.get("direction") or "").upper().strip() == "BULLISH"
+                    and bool(LIVE_CONFIG.get("USA_DAY_GAINZ_BULLISH_STRUCTURE_GUARD_ENABLED", True))
+                ):
+                    _gainz_structure_blocked = bool(
+                        quant_result.get("USA_BULLISH_STRUCTURE_BLOCKED", False)
+                    )
+                    _gainz_breakout_lock = bool(
+                        quant_result.get("USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK", False)
+                    )
+                    if _gainz_structure_blocked or _gainz_breakout_lock:
+                        _gainz_trigger = str(quant_result.get("EMA520_TRIGGER") or "NA")
+                        _gainz_pending_count = int(quant_result.get("EMA520_PENDING_COUNT") or 0)
+                        _gainz_prior_peak = quant_result.get("USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE")
+                        log_event_keepalive(
+                            "USA_DAY_GAINZ_BULLISH_STRUCTURE_BLOCK",
+                            f"🛡️ [USA DAY GAINZ BULLISH BLOCK] short-breakout BUY rejected "
+                            f"| structure_blocked={_gainz_structure_blocked} "
+                            f"| 60bar_lock={_gainz_breakout_lock} "
+                            f"| QUANT={quant_result.get('TREND_DIRECTION', 'NA')} "
+                            f"| pending={_gainz_pending_count} trigger={_gainz_trigger} "
+                            f"| prior_peak={_gainz_prior_peak if _gainz_prior_peak is not None else 'NA'} "
+                            f"| 20-bar recovery breakout required",
+                            interval_sec=60,
+                        )
+                        _gainz_event = None
+
                 # 10.31.04: USA early BULLISH order.
                 # Two completed aligned pending bars are required, plus the existing
                 # USA EMA20 early condition and release of the 60-bar breakout lock.
@@ -31256,6 +31291,8 @@ def data_thread():
                             and _early_aligned_direction == "BULLISH"
                             and _early_ema20_trend == "BULLISH"
                             and _early_bullish_active
+                            and not _early_structure_blocked
+                            and not _early_breakout_lock
                             and _early_day_ema5 > _early_day_ema10 > _early_day_ema20 > 0
                             and _early_day_close > _early_day_ema20
                             and _early_day_close_gap_pct >= _early_day_min_close_gap_pct
