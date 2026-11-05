@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.22
+# Version: 11.05.23
+# 11.05.23: Align server release version with the updated SNOWBALL SLM 11.05.23 module.
 # 11.05.22: Record session-scoped confirmed Direction changes in Google Sheets even without a trade alert; send a direction-only Telegram when the trade-alert path is not active.
 # 11.05.21: Release the first confirmed USA PREMARKET direction once per new session, even when it matches the prior session direction.
 # 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
@@ -297,9 +298,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.22"
+VERSION = "11.05.23"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.22"
+USA_ENGINE_VERSION = "11.05.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
