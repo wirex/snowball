@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.18
-# 11.05.18: Fix SLM alert dedupe to compare/store the full market alert key, preventing identical 5-minute repeats.
+# Version: 11.05.19
+# 11.05.19: Preserve prior completed USA bars as EMA context across DAY→PREMARKET, while resetting GainzAlgo breakout/volume/VWAP to the new session.
 # 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
 # 11.05.16: Use yellow circles for NEUTRAL in SLM reports; preserve scoring and trading behavior.
 # 11.05.15: Separate SLM news impact by USA equities, SOX, KOR, GOLD, USD, Treasuries and OIL; keep unrelated asset moves out of stock-market direction.
@@ -296,9 +296,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.18"
+VERSION = "11.05.19"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.12"
+USA_ENGINE_VERSION = "11.05.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -434,6 +434,8 @@ SEMICON_REVERSAL_CACHE = {
 
 import numpy as np
 import pandas as pd
+
+from snowball_gainz_context import build_completed_5m_context
 import requests
 import pytz
 import gspread
@@ -6163,7 +6165,7 @@ def _archive_usa_session_bar(ticker, bar):
         if ticker not in (USA_LEV, USA_INV) or not isinstance(bar, dict):
             return False
         session = str(bar.get("session") or "").upper().strip()
-        if session not in ("DAY", "REG", "AFTER"):
+        if session not in ("DAY", "PRE", "REG", "AFTER"):
             return False
 
         minute_key = str(bar.get("minute_key") or "").strip()
@@ -6229,11 +6231,99 @@ def _archive_usa_session_bar(ticker, bar):
         return False
 
 
+
+def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, max_rows=1000):
+    """Restore recent completed USA candles after a legacy session rollover cleared the live buffer."""
+    try:
+        ticker = str(ticker or "").upper().strip()
+        if ticker not in (USA_LEV, USA_INV):
+            return []
+        now_ny = datetime.now(ZoneInfo("America/New_York")).replace(second=0, microsecond=0)
+        before_minute_key = str(before_minute_key or now_ny.strftime("%Y%m%d%H%M"))
+        try:
+            max_rows = max(60, min(1500, int(max_rows or 1000)))
+        except (TypeError, ValueError):
+            max_rows = 1000
+
+        if not os.path.isdir(LOG_DIR):
+            return []
+        archive_names = sorted(
+            name for name in os.listdir(LOG_DIR)
+            if name.startswith("usa_session_bars_")
+            and name.endswith(".jsonl")
+        )[-7:]
+        recovered = {}
+        ny_tz = ZoneInfo("America/New_York")
+        kst_tz = ZoneInfo("Asia/Seoul")
+
+        for name in archive_names:
+            path = os.path.join(LOG_DIR, name)
+            try:
+                with open(path, "r", encoding="utf-8") as archive:
+                    for line in archive:
+                        try:
+                            row = json.loads(line)
+                            if not isinstance(row, dict):
+                                continue
+                            if str(row.get("ticker") or "").upper().strip() != ticker:
+                                continue
+                            session = str(row.get("session") or "").upper().strip()
+                            if session not in ("DAY", "PRE", "REG", "AFTER"):
+                                continue
+                            minute_key = str(row.get("minute_key") or "").strip()
+                            if not re.fullmatch(r"\d{12}", minute_key):
+                                continue
+                            if minute_key >= before_minute_key or minute_key in recovered:
+                                continue
+                            stamp = datetime.strptime(minute_key, "%Y%m%d%H%M").replace(tzinfo=ny_tz)
+                            if stamp >= now_ny:
+                                continue
+
+                            close = _usa_archive_number(row.get("close"))
+                            if close is None or close <= 0:
+                                continue
+                            open_price = _usa_archive_number(row.get("open"))
+                            high = _usa_archive_number(row.get("high"))
+                            low = _usa_archive_number(row.get("low"))
+                            volume = _usa_archive_number(row.get("volume"))
+                            session_date = str(row.get("session_date") or stamp.strftime("%Y%m%d"))
+                            recovered[minute_key] = {
+                                "minute_key": minute_key,
+                                "ts_ny": str(row.get("ts_ny") or stamp.isoformat(timespec="seconds")),
+                                "ts_kst": str(row.get("ts_kst") or stamp.astimezone(kst_tz).isoformat(timespec="seconds")),
+                                "session_date": session_date,
+                                "session": session,
+                                "stck_bsop_date": session_date,
+                                "stck_cntg_hour": stamp.strftime("%H%M00"),
+                                "stck_oprc": open_price if open_price is not None else close,
+                                "stck_hgpr": high if high is not None else close,
+                                "stck_lwpr": low if low is not None else close,
+                                "stck_prpr": close,
+                                "volume": volume if volume is not None else 0.0,
+                            }
+                        except Exception:
+                            continue
+            except Exception as exc:
+                log_to_file(
+                    f"⚠️ [USA GAINZ CONTEXT] archive read failed {name}: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+
+        return [recovered[key] for key in sorted(recovered)[-max_rows:]]
+    except Exception as exc:
+        log_event_keepalive(
+            "USA_GAINZ_CONTEXT_ARCHIVE_ERROR",
+            f"⚠️ [USA GAINZ CONTEXT] 과거 완료봉 복구 실패: {type(exc).__name__}: {exc}",
+            interval_sec=120,
+        )
+        return []
+
+
 def collect_usa_session_history(force=False):
-    """Sample both leveraged ETFs at least once per minute in DAY/REGULAR/AFTER sessions."""
+    """Sample both leveraged ETFs at least once per minute in DAY/PREMARKET/REGULAR/AFTER sessions."""
     try:
         session = get_usa_session()
-        if session not in ("DAY", "REGULAR", "AFTER"):
+        if session not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
             return False
 
         now_ts = time.time()
@@ -7365,8 +7455,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
     KOR : KIS API 기반
     USA : 현재가 기반 1분봉 버퍼
 
-    USA 버퍼는 세션/날짜가 바뀌면 이전 세션 데이터를 제거하여
-    전일 애프터마켓 → 당일 프리마켓 데이터가 섞이지 않도록 한다.
+    USA 버퍼는 GainzAlgo의 EMA 문맥을 위해 완료봉 이력을 보존한다.
+    세션별 VWAP/거래량/돌파 조건은 각 봉의 session/session_date로 분리한다.
     """
     global USA_PRICE_BUFFER
 
@@ -7559,6 +7649,53 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
         buf = USA_PRICE_BUFFER[ticker]
 
+        # 11.05.19: If an older running build already cleared the DAY buffer at 18:00,
+        # recover completed candles from the persistent archive so PREMARKET can still
+        # use prior history for EMA20 without reusing it for current-session VWAP/breakouts.
+        if mode == "USA" and MAIN_SIGNAL_SOURCE == "GAINZALGO":
+            _has_prior_gainz_context = any(
+                isinstance(_row, dict)
+                and (
+                    str(_row.get("session_date") or "").strip() != current_date
+                    or str(_row.get("session") or "").upper().strip() != current_session
+                )
+                for _row in buf
+            )
+            _recovery_state = LIVE_CONFIG.setdefault("_USA_GAINZ_CONTEXT_RECOVERY_TS", {})
+            _recovery_key = f"{ticker}:{current_date}"
+            _last_recovery_ts = float(_recovery_state.get(_recovery_key, 0.0) or 0.0)
+            if not _has_prior_gainz_context and time.time() - _last_recovery_ts >= 60.0:
+                _recovery_state[_recovery_key] = time.time()
+                _archived_context = _load_usa_recent_context_bars_from_archive(
+                    ticker,
+                    before_minute_key=current_min_key,
+                    max_rows=1000,
+                )
+                if _archived_context:
+                    _merged_by_minute = {
+                        str(_row.get("minute_key") or ""): _row
+                        for _row in _archived_context
+                        if isinstance(_row, dict) and _row.get("minute_key")
+                    }
+                    _merged_by_minute.update({
+                        str(_row.get("minute_key") or ""): _row
+                        for _row in buf
+                        if isinstance(_row, dict) and _row.get("minute_key")
+                    })
+                    buf = [
+                        _merged_by_minute[_key]
+                        for _key in sorted(_merged_by_minute)
+                    ][-1000:]
+                    USA_PRICE_BUFFER[ticker] = buf
+                    log_event_keepalive(
+                        "USA_GAINZ_CONTEXT_RECOVERED",
+                        f"🧩 [USA GAINZ CONTEXT] {ticker} 이전 세션 완료봉 복구 "
+                        f"| restored={len(_archived_context)} | buffer={len(buf)} "
+                        f"| EMA 과거 문맥만 사용 / 현재 세션 VWAP·돌파는 새 데이터",
+                        interval_sec=300,
+                    )
+                    save_usa_buffer()
+
         # -----------------------------------------------------
         # 9.24.07: KIS 누적거래량(tvol) → 현재 1분 거래량 복원
         # -----------------------------------------------------
@@ -7653,23 +7790,34 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     )
                     save_usa_buffer()
 
-            # 세션(DAY/PRE/REG/AFTER) 전환만으로 가격 버퍼를 초기화하지 않는다.
-            # 같은 미국 거래일 안에서는 DAY → PRE → REG → AFTER가 하나의 연속
-            # 추세 데이터로 이어져야 하며, 세션 전환 때문에 레거시 추세엔진 bars가
-            # 2개로 줄어 BULLISH/BEARISH가 NEUTRAL로 바뀌는 문제를 막는다.
-            # 실제 거래일이 바뀌었을 때만 기존 가격 버퍼를 초기화한다.
+            # 새 미국 거래일 경계(DAY 종료→PREMARKET 시작)에서는 신호 기준일을
+            # 바꾸되, GainzAlgo EMA20 계산에 필요한 완료봉 문맥은 보존한다.
+            # 실제 신호의 VWAP/거래량/3봉 돌파는 calculate_gainzalgo_python_signal()
+            # 에서 현재 session_key만 사용하므로 이전 세션 가격으로 신규 신호를 만들지 않는다.
             if last_date != current_date:
-                # Preserve the final completed bar from the session being closed.
                 _archive_usa_session_bar(ticker, last)
-                log_to_file(
-                    f"🔄 [USA BUFFER] 새 거래일 시작 → "
-                    f"{ticker} 기존 버퍼 초기화 | "
-                    f"이전={last_date}/{last_session} "
-                    f"현재={current_date}/{current_session}"
+                _preserve_gainz_context = bool(
+                    mode == "USA"
+                    and MAIN_SIGNAL_SOURCE == "GAINZALGO"
+                    and last_session in ("DAY", "PRE", "REG", "AFTER")
+                    and current_session in ("DAY", "PRE", "REG", "AFTER")
                 )
-
-                buf = []
-                USA_PRICE_BUFFER[ticker] = buf
+                if _preserve_gainz_context:
+                    log_to_file(
+                        f"🧩 [USA GAINZ CONTEXT] 거래일 전환 "
+                        f"| {ticker} 이전={last_date}/{last_session} "
+                        f"현재={current_date}/{current_session} "
+                        "| 완료 과거봉 유지 / 세션 지표는 새 세션 기준"
+                    )
+                else:
+                    log_to_file(
+                        f"🔄 [USA BUFFER] 새 거래일 시작 → "
+                        f"{ticker} 기존 버퍼 초기화 | "
+                        f"이전={last_date}/{last_session} "
+                        f"현재={current_date}/{current_session}"
+                    )
+                    buf = []
+                    USA_PRICE_BUFFER[ticker] = buf
 
         # -----------------------------------------------------
         # 현재 분봉 업데이트 / 신규 분봉 생성
@@ -29017,7 +29165,7 @@ def data_thread():
                 time.sleep(5)
                 continue
 
-            # 10.30.04: Keep SOXL and SOXS historical DAY/REG/AFTER samples independent
+            # 10.30.04/11.05.19: Keep SOXL and SOXS historical DAY/PRE/REG/AFTER samples independent
             # from the currently selected trading direction. This is data collection only.
             try:
                 collect_usa_session_history()
@@ -32310,6 +32458,14 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
             _parse_timestamp(row, raw.iloc[i, 0] if len(raw.columns) else None)
             for i, (_, row) in enumerate(raw.iterrows())
         ]
+        session_values = (
+            raw["session"].astype(str).values
+            if "session" in raw.columns else [""] * len(raw)
+        )
+        session_date_values = (
+            raw["session_date"].astype(str).values
+            if "session_date" in raw.columns else [""] * len(raw)
+        )
         bars = pd.DataFrame({
             "ts": pd.to_datetime(timestamps, errors="coerce"),
             "open": open_.values,
@@ -32317,6 +32473,8 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
             "low": low.values,
             "close": close.values,
             "volume": volume.values,
+            "session": session_values,
+            "session_date": session_date_values,
         })
         bars = bars.dropna(subset=["ts", "close", "high", "low"]).copy()
         if bars.empty:
@@ -32325,13 +32483,34 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         bars["volume"] = pd.to_numeric(bars["volume"], errors="coerce").fillna(0.0).clip(lower=0.0)
         bars = bars.sort_values("ts").drop_duplicates(subset=["ts"], keep="last").reset_index(drop=True)
 
+        def _session_key_for_row(row):
+            _session = str(row.get("session") or "").upper().strip()
+            _session_date = str(row.get("session_date") or "").strip()
+            if _session.lower() in ("nan", "none", "nat"):
+                _session = ""
+            if _session_date.lower() in ("nan", "none", "nat"):
+                _session_date = ""
+            if _session in ("DAY", "PRE", "REG", "AFTER") and _session_date:
+                return f"{_session_date}|{_session}"
+            return f"LEGACY|{row['ts'].strftime('%Y%m%d')}"
+
+        bars["session_key"] = bars.apply(_session_key_for_row, axis=1)
+
         now_local = datetime.now(ZoneInfo(tz_name)).replace(second=0, microsecond=0).replace(tzinfo=None)
         bars = bars[bars["ts"] < now_local].reset_index(drop=True)
         # Pine barstate.isconfirmed equivalent: never evaluate a forming 1-minute bar.
+        # Prior sessions remain in bars only for ATR/EMA history; current-session
+        # volume and breakout comparisons are isolated below.
         if len(bars) < 55:
             return None
 
         signal_row = bars.iloc[-1]
+        current_session_key = str(signal_row.get("session_key") or "")
+        session_bars = bars[bars["session_key"] == current_session_key].reset_index(drop=True)
+        # Require enough new-session 1-minute bars to build a genuine 3-bar crossover
+        # and a rising 5-bar volume average; this is minutes, not a fresh 100-minute EMA warmup.
+        if len(session_bars) < 5:
+            return None
         signal_ts = signal_row["ts"]
         signal_key = signal_ts.strftime("%Y%m%d%H%M")
         state = _GAINZALGO_LOCAL_STATE.setdefault(
@@ -32365,15 +32544,10 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         current_bar_count = int(state["processed_bar_count"])
         state["last_processed_bar_key"] = signal_key
 
+        # ATR uses prior completed history for a stable volatility estimate.
         close_s = bars["close"].astype("float64")
         high_s = bars["high"].astype("float64")
         low_s = bars["low"].astype("float64")
-        volume_s = bars["volume"].astype("float64")
-        prev_close = close_s.shift(1).iloc[-1]
-        if pd.isna(prev_close) or float(prev_close) <= 0:
-            return None
-        price_change_pct = (float(close_s.iloc[-1]) / float(prev_close) - 1.0) * 100.0
-
         true_range = pd.concat(
             [
                 high_s - low_s,
@@ -32383,7 +32557,18 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
             axis=1,
         ).max(axis=1)
         atr = true_range.ewm(alpha=1.0 / 14.0, adjust=False, min_periods=14).mean().iloc[-1]
-        current_close = float(close_s.iloc[-1])
+
+        # Momentum comparisons must be made against the prior bar in this session,
+        # not against the DAY/AFTER close that preceded the PREMARKET open.
+        session_close_s = session_bars["close"].astype("float64")
+        session_high_s = session_bars["high"].astype("float64")
+        session_low_s = session_bars["low"].astype("float64")
+        volume_s = session_bars["volume"].astype("float64")
+        prev_close = session_close_s.shift(1).iloc[-1]
+        if pd.isna(prev_close) or float(prev_close) <= 0:
+            return None
+        current_close = float(session_close_s.iloc[-1])
+        price_change_pct = (current_close / float(prev_close) - 1.0) * 100.0
         if pd.isna(atr) or current_close <= 0:
             return None
         volatility_factor = float(atr) / current_close
@@ -32405,10 +32590,10 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         # Ease the AND gate: relative volume OR a rising short-term volume average.
         volume_condition = volume_above_sma50 or volume_sma5_rising
 
-        previous_3bar_high = high_s.rolling(3, min_periods=3).max().shift(1).iloc[-1]
-        previous_3bar_low = low_s.rolling(3, min_periods=3).min().shift(1).iloc[-1]
-        prior_3bar_high = high_s.rolling(3, min_periods=3).max().shift(2).iloc[-1]
-        prior_3bar_low = low_s.rolling(3, min_periods=3).min().shift(2).iloc[-1]
+        previous_3bar_high = session_high_s.rolling(3, min_periods=3).max().shift(1).iloc[-1]
+        previous_3bar_low = session_low_s.rolling(3, min_periods=3).min().shift(1).iloc[-1]
+        prior_3bar_high = session_high_s.rolling(3, min_periods=3).max().shift(2).iloc[-1]
+        prior_3bar_low = session_low_s.rolling(3, min_periods=3).min().shift(2).iloc[-1]
         # Signal only on a fresh crossover, not on every candle that stays beyond the level.
         breakout_buy = (
             not pd.isna(previous_3bar_high)
@@ -32423,38 +32608,15 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
             and float(prev_close) >= float(prior_3bar_low)
         )
 
-        # The supplied Pine defaults use 5M for both higher/lower trend filters.
-        # Emulate previous confirmed 5-minute values for request.security(...)[1].
-        five = (
-            bars.set_index("ts")
-            .resample("5min", label="left", closed="left")
-            .agg(
-                open=("open", "first"),
-                high=("high", "max"),
-                low=("low", "min"),
-                close=("close", "last"),
-                volume=("volume", "sum"),
-            )
-            .dropna(subset=["close", "high", "low"])
+        # 5-minute EMA20 is continuous across the DAY→PREMARKET boundary, but VWAP
+        # resets by the explicit trading session (DAY/PRE/REG/AFTER), not midnight.
+        completed_five = build_completed_5m_context(
+            bars,
+            signal_ts=signal_ts,
+            current_session_key=current_session_key,
         )
-        current_5m_bucket = signal_ts.floor("5min")
-        completed_five = five[five.index < current_5m_bucket].copy()
-        if len(completed_five) < 20:
+        if len(completed_five) < 20 or completed_five.empty:
             return None
-
-        completed_five["ema20"] = completed_five["close"].ewm(
-            span=20, adjust=False, min_periods=20
-        ).mean()
-        typical_price = (
-            completed_five["high"] + completed_five["low"] + completed_five["close"]
-        ) / 3.0
-        session_labels = pd.Series(
-            completed_five.index.strftime("%Y%m%d"),
-            index=completed_five.index,
-        )
-        cum_pv = (typical_price * completed_five["volume"]).groupby(session_labels).cumsum()
-        cum_volume = completed_five["volume"].groupby(session_labels).cumsum()
-        completed_five["vwap"] = cum_pv / cum_volume.replace(0.0, float("nan"))
         htf = completed_five.iloc[-1]
         if pd.isna(htf["ema20"]) or pd.isna(htf["vwap"]):
             return None
