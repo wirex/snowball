@@ -849,6 +849,29 @@ def _market_label(scope: str) -> str:
     }.get(scope, scope)
 
 
+def _is_new_direction_alert(
+    alert_key: str,
+    alert_confidence: float,
+    min_alert_confidence: float,
+    last_alert_key: str,
+) -> bool:
+    """Only alert when the primary SOX direction changes with sufficient confidence."""
+    key = str(alert_key or "").strip()
+    previous = str(last_alert_key or "").strip()
+    try:
+        confidence = float(alert_confidence or 0.0)
+        minimum = float(min_alert_confidence or 0.0)
+    except (TypeError, ValueError):
+        return False
+    return bool(
+        key.startswith("SOX:")
+        and key != "SOX:NEUTRAL"
+        and key != "NO_DIRECTION"
+        and key != previous
+        and confidence >= minimum
+    )
+
+
 def _sox_impact_direction(impact: Dict[str, Any]) -> str:
     direct_bull = float(impact.get("direct_bull") or 0.0)
     direct_bear = float(impact.get("direct_bear") or 0.0)
