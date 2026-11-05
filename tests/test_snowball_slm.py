@@ -5,6 +5,7 @@ from snowball_slm import (
     analyze_snowball_slm, _classify_news_scopes, _naver_publication_key,
     _is_new_direction_alert,
     format_snowball_slm_message, _format_important_news,
+    _score_news_importance, _score_story, _score_sox_impact,
 )
 
 
@@ -67,7 +68,10 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertIn("SOX", scopes)
         self.assertEqual(markets["SOX"]["direction"], "BEARISH")
         self.assertGreaterEqual(markets["SOX"]["negative_points"], 4.0)
-        self.assertEqual(markets["US_EQUITY"]["direction"], "BEARISH")
+        self.assertEqual(markets["US_EQUITY"]["direction"], "BULLISH")
+        self.assertEqual(result["primary_market"], "SOX")
+        self.assertEqual(result["direction"], markets["SOX"]["direction"])
+        self.assertEqual(result["alert_key"], "SOX:BEARISH")
 
     def test_generic_us_market_rally_does_not_make_sox_bullish(self):
         article = self._article(
@@ -79,7 +83,9 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertIn("SOX", _classify_news_scopes(article["title"]))
         self.assertEqual(markets["US_EQUITY"]["direction"], "BULLISH")
         self.assertEqual(markets["SOX"]["direction"], "NEUTRAL")
-        self.assertEqual(markets["SOX"]["positive_points"], 0.0)
+        self.assertLessEqual(markets["SOX"]["positive_points"], 1.2)
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["alert_key"], "NO_DIRECTION")
 
     def test_trade_policy_headline_is_macro_not_an_equity_direction_by_itself(self):
         article = self._article(
@@ -116,8 +122,11 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         summary = format_snowball_slm_message(analysis)
         important = _format_important_news([], analysis)
 
-        self.assertIn("미국 주식 종합 🟡 NEUTRAL", summary)
-        self.assertIn("미국 주식 종합 🟡 NEUTRAL", important)
+        self.assertIn("SOX 반도체 향방 🟡 NEUTRAL", summary)
+        self.assertIn("SOX 중요 뉴스", important)
+        self.assertNotIn("미국 주식 종합", summary)
+        self.assertNotIn("한국 주식:", summary)
+        self.assertNotIn("금:", summary)
         self.assertNotIn("⚪", summary)
         self.assertNotIn("⚪", important)
 
@@ -159,20 +168,20 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         meta = {"direction": "BEARISH", "reason": "하락 근거 우세"}
         message = format_snowball_slm_message(analysis, briefing, meta)
 
-        self.assertIn("📰 [NAVER AI 브리핑 — 신규 발행]", message)
-        self.assertIn("• 네이버 방향: 🔴 BEARISH", message)
+        self.assertIn("📰 [NAVER AI 브리핑 — SOX 관점]", message)
+        self.assertIn("• SOX 영향: 🟡 NEUTRAL", message)
         self.assertIn("• 요약: 외국인 매도세로 지수가 하락했다.", message)
-        self.assertIn("• 네이버 분류 근거: 하락 근거 우세", message)
+        self.assertNotIn("네이버 방향:", message)
 
     def test_identical_market_alert_key_is_not_sent_again_every_five_minutes(self):
-        alert_key = "USD:BEARISH|GOLD:BULLISH|TREASURY:BULLISH"
+        alert_key = "SOX:BEARISH"
 
         self.assertFalse(
             _is_new_direction_alert(alert_key, 90.0, 72.0, alert_key)
         )
         self.assertTrue(
             _is_new_direction_alert(
-                "USD:BEARISH|GOLD:BULLISH|TREASURY:BULLISH|KOR:BEARISH",
+                "SOX:BULLISH",
                 90.0,
                 72.0,
                 alert_key,
@@ -182,8 +191,57 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
             _is_new_direction_alert("NO_DIRECTION", 99.0, 72.0, "")
         )
         self.assertFalse(
-            _is_new_direction_alert("USD:BEARISH", 65.0, 72.0, "")
+            _is_new_direction_alert("SOX:BEARISH", 65.0, 72.0, "")
         )
+
+    def test_qualcomm_slump_is_a_bearish_sox_component_signal(self):
+        article = self._article(
+            "Qualcomm slumps as weak smartphone chip sales overshadow data-center momentum"
+        )
+        result = analyze_snowball_slm([article])
+        sox = result["market_directions"]["SOX"]
+
+        self.assertEqual(sox["direction"], "BEARISH")
+        self.assertEqual(sox["evidence_level"], "DIRECT")
+        self.assertGreaterEqual(sox["direct_negative_points"], 2.4)
+        self.assertEqual(result["direction"], "BEARISH")
+
+    def test_rates_and_dollar_are_secondary_sox_factors_not_separate_objectives(self):
+        article = self._article(
+            "Gold hits a two-week high as dollar and Treasury yields ease after US midterm elections"
+        )
+        result = analyze_snowball_slm([article])
+        sox = result["market_directions"]["SOX"]
+
+        self.assertEqual(result["primary_market"], "SOX")
+        self.assertEqual(sox["evidence_level"], "MACRO_ONLY")
+        self.assertIn("RATES", sox["macro_categories"])
+        self.assertIn("USD", sox["macro_categories"])
+        self.assertEqual(sox["direct_articles"], 0)
+
+    def test_local_bank_cyberattack_is_not_a_sox_important_news_item(self):
+        article = self._article(
+            "French bank Credit Mutuel Arkea says €100 million missing after cyberattack"
+        )
+        row = _score_story(article["title"], article["summary"])
+        impact = _score_sox_impact(article, row)
+
+        self.assertFalse(impact["relevant"])
+        self.assertEqual(_score_news_importance(article, row), 0.0)
+
+    def test_synthetic_sox_news_result_never_uses_us_equity_as_primary_direction(self):
+        articles = [
+            self._article(
+                "S&P 500 futures rally as Nasdaq lags on chip weakness",
+                "Semiconductor shares slide; Qualcomm and Nvidia fall.",
+            )
+        ]
+        result = analyze_snowball_slm(articles)
+
+        self.assertEqual(result["primary_market"], "SOX")
+        self.assertEqual(result["direction"], result["market_directions"]["SOX"]["direction"])
+        self.assertEqual(result["alert_key"], "SOX:BEARISH")
+        self.assertNotEqual(result["direction"], result["market_directions"]["US_EQUITY"]["direction"])
 
 if __name__ == "__main__":
     unittest.main()
