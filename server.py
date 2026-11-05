@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.25
+# Version: 11.05.26
+# 11.05.26: Make live USA direction SOX-first using Yahoo ^SOX PHLX index; NQ/VIX/TNX/oil are secondary context only.
 # 11.05.25: Make USA news summaries and Gainz integrated-news direction SOX-first; retain KOR-specific path for KOR mode.
 # 11.05.24: Separate SOX semiconductor scoring from broad US-equity sentiment; explicit index/sector weakness outranks generic market tone.
 # 11.05.23: Align server release version with the updated SNOWBALL SLM 11.05.23 module.
@@ -300,9 +301,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.25"
+VERSION = "11.05.26"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.25"
+USA_ENGINE_VERSION = "11.05.26"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1722,6 +1723,7 @@ from snowball_slm import (
     _score_story,
     _classify_news_scopes,
     _asset_move_score,
+    summarize_sox_macro_snapshot,
     run_snowball_slm_thread,
 )
 
@@ -22045,34 +22047,34 @@ def _build_us10y_yield_context():
 # ==============================================================================
 _USA_MACRO_MONITOR_SPECS = (
     {
-        "symbol": "NQ=F", "label": "나스닥 선물", "kind": "pct",
-        "weight": 2.2, "polarity": 1,
+        "symbol": "^SOX", "label": "PHLX SOX 반도체 지수", "kind": "pct",
+        "weight": 1.0, "polarity": 1,
+        "threshold_5m": 0.08, "threshold_15m": 0.20,
+        "daily_threshold": 0.50, "daily_strong_threshold": 1.50,
+    },
+    {
+        "symbol": "NQ=F", "label": "나스닥 선물 (SOX 보조)", "kind": "pct",
+        "weight": 0.80, "polarity": 1,
         "threshold_5m": 0.04, "threshold_15m": 0.10,
         "daily_threshold": 0.35, "daily_strong_threshold": 1.00,
     },
     {
-        "symbol": "^VIX", "label": "VIX 변동성", "kind": "pct",
-        "weight": 1.6, "polarity": -1,
+        "symbol": "^VIX", "label": "VIX 변동성 (SOX 보조)", "kind": "pct",
+        "weight": 0.60, "polarity": -1,
         "threshold_5m": 0.60, "threshold_15m": 1.20,
         "daily_threshold": 3.00, "daily_strong_threshold": 7.00,
     },
     {
-        "symbol": "^TNX", "label": "미국 10년물 금리", "kind": "yield",
-        "weight": 0.55, "polarity": -1,
+        "symbol": "^TNX", "label": "미국 10년물 금리 (SOX 보조)", "kind": "yield",
+        "weight": 0.35, "polarity": -1,
         "threshold_5m": 0.6, "threshold_15m": 1.2,
         "daily_threshold": 3.0, "daily_strong_threshold": 8.0,
     },
     {
-        "symbol": "CL=F", "label": "WTI 원유", "kind": "pct",
-        "weight": 0.40, "polarity": -1,
+        "symbol": "CL=F", "label": "WTI 원유 (SOX 보조)", "kind": "pct",
+        "weight": 0.20, "polarity": -1,
         "threshold_5m": 0.25, "threshold_15m": 0.50,
         "daily_threshold": 0.80, "daily_strong_threshold": 1.80,
-    },
-    {
-        "symbol": "SOXX", "label": "반도체 ETF", "kind": "pct",
-        "weight": 2.0, "polarity": 1,
-        "threshold_5m": 0.10, "threshold_15m": 0.25,
-        "daily_threshold": 0.70, "daily_strong_threshold": 2.00,
     },
 )
 
@@ -22336,7 +22338,7 @@ def _format_usa_macro_metric(item):
     label = str(item.get("label") or symbol)
 
     def _mood_dot(direction):
-        """Green means supportive for US equities; red means risk-off."""
+        """Green means supportive for the SOX semiconductor index; red means pressure on SOX."""
         try:
             direction = int(direction or 0)
         except (TypeError, ValueError):
@@ -22391,8 +22393,8 @@ def _format_usa_macro_metric(item):
             movement = "금리 상승" if raw_direction > 0 else ("금리 하락" if raw_direction < 0 else "금리 중립")
         elif symbol == "CL=F":
             movement = "유가 상승 압력" if raw_direction > 0 else ("유가 하락 압력" if raw_direction < 0 else "유가 중립")
-        elif symbol == "SOXX":
-            movement = "반도체 상승" if raw_direction > 0 else ("반도체 하락" if raw_direction < 0 else "반도체 중립")
+        elif symbol == "^SOX":
+            movement = "PHLX SOX 지수 상승" if raw_direction > 0 else ("PHLX SOX 지수 하락" if raw_direction < 0 else "PHLX SOX 지수 중립")
         else:
             movement = "선물 상승" if raw_direction > 0 else ("선물 하락" if raw_direction < 0 else "방향 중립")
         if item.get("direction_label") == "5·15분 엇갈림":
@@ -22410,7 +22412,7 @@ def _format_usa_macro_metric(item):
 
 
 def _build_usa_macro_mood_snapshot():
-    """Daily moves are primary; fresh 5/15-minute signals are a separate short-term layer."""
+    """SOX index is the sole primary direction; NQ/VIX/TNX/oil are context only."""
     results = {}
     with ThreadPoolExecutor(max_workers=5) as executor:
         future_map = {
@@ -22430,215 +22432,155 @@ def _build_usa_macro_mood_snapshot():
                     "reason": f"{type(exc).__name__}: {str(exc)[:100]}",
                 }
 
-    daily_items = [
-        item for item in results.values()
-        if item.get("daily_available") and item.get("daily_fresh")
-    ]
-    daily_directional = [
-        item for item in daily_items
-        if abs(float(item.get("daily_contribution") or 0)) > 1e-8
-    ]
-    daily_score = sum(float(item.get("daily_contribution") or 0) for item in daily_items)
-    daily_bullish = sum(1 for item in daily_directional if float(item.get("daily_contribution") or 0) > 0)
-    daily_bearish = sum(1 for item in daily_directional if float(item.get("daily_contribution") or 0) < 0)
-
-    intraday_items = [
-        item for item in results.values()
-        if item.get("available") and item.get("fresh")
-    ]
-    intraday_directional = [
-        item for item in intraday_items
-        if abs(float(item.get("contribution") or 0)) > 1e-8
-    ]
-    intraday_score = sum(float(item.get("contribution") or 0) for item in intraday_items)
-    intraday_bullish = sum(1 for item in intraday_directional if float(item.get("contribution") or 0) > 0)
-    intraday_bearish = sum(1 for item in intraday_directional if float(item.get("contribution") or 0) < 0)
-
-    # Use daily data first whenever at least two instruments have valid daily values.
-    if len(daily_items) >= 2:
-        basis = "DAILY"
-        score = daily_score
-        fresh_count = len(daily_items)
-        directional_count = len(daily_directional)
-        bullish_count = daily_bullish
-        bearish_count = daily_bearish
-    elif len(intraday_items) >= 2:
-        basis = "INTRADAY_FALLBACK"
-        score = intraday_score
-        fresh_count = len(intraday_items)
-        directional_count = len(intraday_directional)
-        bullish_count = intraday_bullish
-        bearish_count = intraday_bearish
-    else:
-        basis = "INSUFFICIENT"
-        score = 0.0
-        fresh_count = max(len(daily_items), len(intraday_items))
-        directional_count = 0
-        bullish_count = 0
-        bearish_count = 0
-
-    if basis == "INSUFFICIENT":
-        regime = "INSUFFICIENT"
-    elif directional_count < 2:
-        regime = "MIXED"
-    elif score >= 2.2 and bullish_count >= 2:
-        regime = "RISK_ON"
-    elif score <= -2.2 and bearish_count >= 2:
-        regime = "RISK_OFF"
-    else:
-        regime = "MIXED"
-
-    return {
-        "regime": regime,
-        "score": round(score, 2),
-        "basis": basis,
-        "fresh_count": fresh_count,
-        "total_count": len(results),
-        "directional_count": directional_count,
-        "bullish_count": bullish_count,
-        "bearish_count": bearish_count,
-        "daily_score": round(daily_score, 2),
-        "daily_fresh_count": len(daily_items),
-        "daily_directional_count": len(daily_directional),
-        "daily_bullish_count": daily_bullish,
-        "daily_bearish_count": daily_bearish,
-        "intraday_score": round(intraday_score, 2),
-        "intraday_fresh_count": len(intraday_items),
-        "intraday_directional_count": len(intraday_directional),
-        "intraday_bullish_count": intraday_bullish,
-        "intraday_bearish_count": intraday_bearish,
-        "metrics": results,
-        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
-    }
-
-
+    snapshot = summarize_sox_macro_snapshot(results)
+    snapshot["metrics"] = results
+    snapshot["total_count"] = len(results)
+    return snapshot
 
 
 def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
-    regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
-    score = float(snapshot.get("score") or 0)
+    direction = str(snapshot.get("direction") or "INSUFFICIENT").upper().strip()
     basis = str(snapshot.get("basis") or "INSUFFICIENT").upper()
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "INSUFFICIENT": "⚪"}
     if basis == "DAILY":
-        basis_text = "최근 거래일 일간 등락률 우선"
+        basis_text = "PHLX SOX 실제 지수의 최근 유효 일간 종가 기준"
+    elif basis == "DAILY_NEUTRAL_INTRADAY":
+        basis_text = "일간 SOX 방향은 기준 미달 — 최신 완료 5/15분 SOX로 보완"
     elif basis == "INTRADAY_FALLBACK":
-        basis_text = "일간 데이터 부족 — 최신 완료 5/15분봉으로 임시 판단"
+        basis_text = "일간 SOX 데이터 부족 — 최신 완료 5/15분 SOX 임시 기준"
+    elif basis == "DAILY_NEUTRAL":
+        basis_text = "유효한 SOX 일간 데이터는 있으나 설정 변화폭 미달"
+    elif basis == "INTRADAY_MIXED":
+        basis_text = "SOX 5/15분 완료봉 신호 혼조 또는 기준 변화폭 미달"
     else:
-        basis_text = "유효한 일간/단기 데이터 부족"
+        basis_text = "PHLX SOX 직접 데이터 부족 — 나스닥 등으로 방향을 대신 추정하지 않음"
 
-    if regime == "RISK_ON":
-        title = "🟢 상승 우호 분위기 — RISK ON"
-        summary = "일간 기준 상승 신호가 우세합니다."
-        stance = "SOXL: 상대적으로 우호적 / SOXS: 상대적으로 불리"
-    elif regime == "RISK_OFF":
-        title = "🔴 하락 경계 분위기 — RISK OFF"
-        summary = "일간 기준 하락 신호가 우세합니다. 단기 반등이 있어도 일간 위험 신호를 우선 확인합니다."
-        stance = "SOXL: 주의 / SOXS: 상대적으로 우호적"
-    elif regime == "INSUFFICIENT":
-        title = "🟡 판단 보류 — 유효한 시장 데이터 부족"
-        summary = "일간 또는 최신 단기 지표가 충분하지 않아 방향 판단을 보류합니다."
-        stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
+    if direction == "BULLISH":
+        title = "상승 우세 — SOX BULLISH"
+        stance = "SOXL 우호 / SOXS 불리 (참고 방향)"
+    elif direction == "BEARISH":
+        title = "하락 우세 — SOX BEARISH"
+        stance = "SOXL 주의 / SOXS 우호 (참고 방향)"
+    elif direction == "NEUTRAL":
+        title = "중립 — SOX 방향 근거 부족 또는 단기 혼조"
+        stance = "SOXL·SOXS 방향을 단정하지 않음"
     else:
-        title = "🟡 방향 혼조 — MIXED"
-        summary = "일간 상승·하락 근거가 엇갈리거나 기준 변화폭에 미달합니다."
-        stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
+        title = "판단 보류 — SOX 직접 데이터 부족"
+        stance = "SOXL·SOXS 방향을 단정하지 않음"
+
+    macro_alignment = str(snapshot.get("macro_alignment") or "NO_DATA").upper()
+    macro_labels = {
+        "SUPPORTIVE": "SOX 방향을 보조 확인",
+        "OPPOSING": "SOX 방향과 반대되는 부담 요인",
+        "MIXED": "SOX 보조 요인 혼조",
+        "UPWARD_BACKDROP": "거시 환경은 우호적이나 SOX 방향 근거는 별도",
+        "DOWNWARD_BACKDROP": "거시 환경은 비우호적이나 SOX 방향 근거는 별도",
+        "MIXED_BACKDROP": "거시 환경 혼조",
+        "NO_DATA": "보조 거시 데이터 부족",
+    }.get(macro_alignment, "보조 거시 데이터 확인 중")
 
     rows = [
-        "🌎 [USA MACRO MONITOR]",
+        "🌎 [SOX DIRECTION MONITOR]",
         f"• 알림 구분: {report_label}",
-        f"• 시장 분위기: {title}",
-        f"• 판단 근거: {summary}",
+        f"• SOX 최종 방향: {icons.get(direction, '⚪')} {direction}",
         f"• 판단 기준: {basis_text}",
-        f"• 매크로 점수: {score:+.2f} | 방향 근거 {snapshot.get('directional_count', 0)}개",
-        f"• 일간 유효 데이터: {snapshot.get('daily_fresh_count', 0)}/{snapshot.get('total_count', 0)}",
-        f"• 단기 유효 데이터: {snapshot.get('intraday_fresh_count', 0)}/{snapshot.get('total_count', 0)}",
+        f"• 직접 지수 출처: ^SOX — PHLX Semiconductor Index",
+        f"• SOX 일간 방향: {snapshot.get('sox_daily_direction', 'UNAVAILABLE')} | 거래일 {snapshot.get('sox_daily_trade_date') or '확인 불가'}",
+        f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | 5분 {snapshot.get('sox_intraday_change_5m') if snapshot.get('sox_intraday_change_5m') is not None else 'N/A'} / 15분 {snapshot.get('sox_intraday_change_15m') if snapshot.get('sox_intraday_change_15m') is not None else 'N/A'}",
+        f"• SOX 일간 등락률: {snapshot.get('sox_daily_change_pct') if snapshot.get('sox_daily_change_pct') is not None else 'N/A'}%",
+        f"• 거시 보조 점수: {float(snapshot.get('macro_score') or 0):+.2f} | {macro_labels}",
+        f"• SOX 방향과 일치한 보조지표: {snapshot.get('macro_supporting_count', 0)}개 / 반대: {snapshot.get('macro_opposing_count', 0)}개",
         f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
     ]
-    for symbol in ("NQ=F", "^VIX", "^TNX", "CL=F", "SOXX"):
-        item = (snapshot.get("metrics") or {}).get(symbol)
+    if bool(snapshot.get("sox_intraday_conflict")):
+        rows.append("⚠️ SOX 일간 방향과 단기 완료봉 방향이 반대입니다. 일간 방향을 주 추세로 표시하고 단기 반등/반락을 별도 경고합니다.")
+
+    metrics = snapshot.get("metrics") or {}
+    for symbol in ("^SOX", "NQ=F", "^VIX", "^TNX", "CL=F"):
+        item = metrics.get(symbol)
         if isinstance(item, dict):
             rows.append(_format_usa_macro_metric(item))
     rows.extend([
-        f"• SOXL/SOXS 관점: {stance}",
-        "ℹ️ 일간 등락률이 주 판단 기준이며 5/15분 변화율은 최신 데이터일 때만 단기 참고합니다. "
-        "이 모니터는 Snowball QUANT 방향·매수/매도·손절 주문을 변경하지 않습니다.",
+        f"• SOXL/SOXS 참고: {stance}",
+        "ℹ️ 최종 방향은 PHLX SOX 지수 데이터로만 결정합니다. 나스닥·VIX·금리·원유는 SOX에 대한 보조 요인으로만 표시하며 최종 방향을 뒤집지 않습니다.",
+        "• 이 모니터는 관찰 전용이며 Snowball QUANT·매수/매도·손절 주문을 변경하지 않습니다.",
     ])
     return "\n".join(rows)
 
 
-
-
 def usa_macro_mood_monitor_thread():
-    """Poll USA macro indicators silently; alert only at startup and confirmed regime changes."""
+    """Poll the direct PHLX SOX index; macro symbols only explain its backdrop."""
     poll_interval_sec = 60
-
     log_to_file(
-        "🌎 [USA MACRO MONITOR] started | symbols=NQ=F,^VIX,^TNX,CL=F,SOXX "
-        "| data_poll=60s | startup_alert=ON | transition_alert=ON "
-        "| periodic_telegram=OFF | transition_confirmation=2 polls "
-        "| completed 5m bars | observation-only"
+        "🌎 [SOX DIRECTION MONITOR] started | primary=^SOX | secondary=NQ=F,^VIX,^TNX,CL=F "
+        "| data_poll=60s | startup_alert=ON | direction_transition_alert=ON "
+        "| periodic_telegram=OFF | transition_confirmation=2 polls | observation-only"
     )
     while True:
         try:
             snapshot = _build_usa_macro_mood_snapshot()
-            regime = str(snapshot.get("regime") or "INSUFFICIENT").upper().strip()
+            LIVE_CONFIG["_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT"] = dict(snapshot)
+            LIVE_CONFIG["_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS"] = time.time()
+            direction = str(snapshot.get("direction") or "INSUFFICIENT").upper().strip()
             sent_state = str(
-                LIVE_CONFIG.get("_USA_MACRO_MONITOR_LAST_SENT") or ""
+                LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SENT") or ""
             ).upper().strip()
+            # Migrate prior broad USA macro regimes to the closest SOX-neutral baseline.
+            sent_state = {
+                "RISK_ON": "BULLISH",
+                "RISK_OFF": "BEARISH",
+                "MIXED": "NEUTRAL",
+            }.get(sent_state, sent_state)
             candidate_state = str(
-                LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE") or ""
+                LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_CANDIDATE") or ""
             ).upper().strip()
             try:
                 candidate_count = int(
-                    LIVE_CONFIG.get("_USA_MACRO_MONITOR_CANDIDATE_COUNT") or 0
+                    LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT") or 0
                 )
             except (TypeError, ValueError):
                 candidate_count = 0
 
-            # Send one initial snapshot at server startup. This is not a periodic report.
             if not sent_state:
                 message = _format_usa_macro_mood_message(
-                    snapshot, report_label="서버 시작 최초 현황"
+                    snapshot, report_label="서버 시작 최초 SOX 현황"
                 )
                 if send_telegram_message(message) is True:
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
-                    LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                    LIVE_CONFIG["_SOX_DIRECTION_MONITOR_LAST_SENT"] = direction
+                    LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = ""
+                    LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = 0
                     log_to_file(
-                        f"✅ [USA MACRO MONITOR] startup report sent "
-                        f"| regime={regime} | score={snapshot.get('score')}"
+                        f"✅ [SOX DIRECTION MONITOR] startup report sent "
+                        f"| direction={direction} | basis={snapshot.get('basis')}"
                     )
-            elif regime == sent_state:
-                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
-                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+            elif direction == sent_state:
+                LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = ""
+                LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = 0
             else:
-                if regime == candidate_state:
+                if direction == candidate_state:
                     candidate_count += 1
                 else:
-                    candidate_state = regime
+                    candidate_state = direction
                     candidate_count = 1
-                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = candidate_state
-                LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = candidate_count
+                LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = candidate_state
+                LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = candidate_count
 
-                # Confirm a regime change on two consecutive 60-second polls.
                 if candidate_count >= 2:
                     message = _format_usa_macro_mood_message(
-                        snapshot, report_label="🚨 시장 분위기 전환 확인"
+                        snapshot, report_label="🚨 SOX 방향 전환 확인"
                     )
                     if send_telegram_message(message) is True:
-                        LIVE_CONFIG["_USA_MACRO_MONITOR_LAST_SENT"] = regime
-                        LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE"] = ""
-                        LIVE_CONFIG["_USA_MACRO_MONITOR_CANDIDATE_COUNT"] = 0
+                        LIVE_CONFIG["_SOX_DIRECTION_MONITOR_LAST_SENT"] = direction
+                        LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = ""
+                        LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = 0
                         log_to_file(
-                            f"🔔 [USA MACRO MONITOR] confirmed regime change "
-                            f"| {sent_state} -> {regime} "
-                            f"| score={snapshot.get('score')}"
+                            f"🔔 [SOX DIRECTION MONITOR] confirmed direction change "
+                            f"| {sent_state} -> {direction} | basis={snapshot.get('basis')}"
                         )
-
-            # Deliberately no 5-minute periodic Telegram report.
         except Exception as exc:
             log_event_keepalive(
-                "USA_MACRO_MONITOR_ERROR",
-                f"⚠️ [USA MACRO MONITOR] 오류: {type(exc).__name__}: {str(exc)[:240]}",
+                "SOX_DIRECTION_MONITOR_ERROR",
+                f"⚠️ [SOX DIRECTION MONITOR] 오류: {type(exc).__name__}: {str(exc)[:240]}",
                 interval_sec=300,
             )
         time.sleep(poll_interval_sec)
