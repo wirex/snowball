@@ -54,6 +54,33 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertEqual(markets["US_EQUITY"]["direction"], "BEARISH")
         self.assertEqual(markets["GOLD"]["direction"], "NEUTRAL")
 
+    def test_chip_weakness_overrides_sp500_rally_for_sox_direction(self):
+        article = self._article(
+            "S&P 500 futures steady after midterm rally; Nasdaq lags on chip weakness",
+            "Semiconductor and AI-infrastructure shares weakened. Qualcomm sank 9.6%, while Nvidia, Marvell and Intel also declined.",
+        )
+        result = analyze_snowball_slm([article])
+        markets = result["market_directions"]
+        scopes = _classify_news_scopes(article["title"] + " " + article["summary"])
+
+        self.assertIn("USA", scopes)
+        self.assertIn("SOX", scopes)
+        self.assertEqual(markets["SOX"]["direction"], "BEARISH")
+        self.assertGreaterEqual(markets["SOX"]["negative_points"], 4.0)
+        self.assertEqual(markets["US_EQUITY"]["direction"], "BEARISH")
+
+    def test_generic_us_market_rally_does_not_make_sox_bullish(self):
+        article = self._article(
+            "S&P 500 and Nasdaq rally after election; chipmakers remain in focus"
+        )
+        result = analyze_snowball_slm([article])
+        markets = result["market_directions"]
+
+        self.assertIn("SOX", _classify_news_scopes(article["title"]))
+        self.assertEqual(markets["US_EQUITY"]["direction"], "BULLISH")
+        self.assertEqual(markets["SOX"]["direction"], "NEUTRAL")
+        self.assertEqual(markets["SOX"]["positive_points"], 0.0)
+
     def test_trade_policy_headline_is_macro_not_an_equity_direction_by_itself(self):
         article = self._article(
             "Democrats gain influence over trade agenda, but tariff repeals to hit Trump veto wall"
