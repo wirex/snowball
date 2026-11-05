@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.25"
+SNOWBALL_SLM_VERSION = "11.05.26"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -519,6 +519,157 @@ def _score_sox_impact(article: Dict[str, Any], fallback: Dict[str, Any] = None) 
     ))[:8]
     return result
 
+
+
+def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
+    """Derive the final direction from the actual PHLX SOX index only.
+
+    NQ, VIX, Treasury yields and crude oil are reported as supporting/opposing
+    context, but they are never allowed to create or reverse the SOX direction.
+    """
+    metrics = metrics if isinstance(metrics, dict) else {}
+    sox = metrics.get("^SOX") if isinstance(metrics.get("^SOX"), dict) else {}
+
+    daily_fresh = bool(sox.get("daily_available") and sox.get("daily_fresh"))
+    intraday_fresh = bool(sox.get("available") and sox.get("fresh"))
+    try:
+        daily_sign = int(sox.get("daily_sentiment_direction") or 0) if daily_fresh else 0
+    except (TypeError, ValueError):
+        daily_sign = 0
+    try:
+        intraday_sign = int(sox.get("sentiment_direction") or 0) if intraday_fresh else 0
+    except (TypeError, ValueError):
+        intraday_sign = 0
+
+    def _direction(sign: int) -> str:
+        return "BULLISH" if sign > 0 else ("BEARISH" if sign < 0 else "NEUTRAL")
+
+    intraday_conflict = bool(daily_sign and intraday_sign and daily_sign != intraday_sign)
+    if daily_fresh and daily_sign:
+        direction = _direction(daily_sign)
+        basis = "DAILY"
+        primary_source = "PHLX SOX 일간 종가"
+    elif intraday_fresh and intraday_sign:
+        direction = _direction(intraday_sign)
+        basis = "DAILY_NEUTRAL_INTRADAY" if daily_fresh else "INTRADAY_FALLBACK"
+        primary_source = "PHLX SOX 최신 완료 5/15분봉"
+    elif daily_fresh:
+        direction = "NEUTRAL"
+        basis = "DAILY_NEUTRAL"
+        primary_source = "PHLX SOX 일간 변화 기준 미달"
+    elif intraday_fresh:
+        direction = "NEUTRAL"
+        basis = "INTRADAY_MIXED"
+        primary_source = "PHLX SOX 단기 5/15분 신호 혼조 또는 기준 미달"
+    else:
+        direction = "INSUFFICIENT"
+        basis = "INSUFFICIENT"
+        primary_source = str(sox.get("reason") or sox.get("daily_reason") or "PHLX SOX 직접 데이터 없음")
+
+    macro_symbols = ("NQ=F", "^VIX", "^TNX", "CL=F")
+    macro_score = 0.0
+    macro_fresh_count = 0
+    macro_supporting = 0
+    macro_opposing = 0
+    macro_neutral = 0
+    macro_details = []
+    for symbol in macro_symbols:
+        item = metrics.get(symbol)
+        if not isinstance(item, dict):
+            continue
+        contribution = None
+        source_basis = ""
+        if item.get("daily_available") and item.get("daily_fresh"):
+            try:
+                contribution = float(item.get("daily_contribution") or 0.0)
+                source_basis = "DAILY"
+            except (TypeError, ValueError):
+                contribution = None
+        elif item.get("available") and item.get("fresh"):
+            try:
+                contribution = float(item.get("contribution") or 0.0)
+                source_basis = "INTRADAY"
+            except (TypeError, ValueError):
+                contribution = None
+        if contribution is None:
+            continue
+
+        macro_fresh_count += 1
+        macro_score += contribution
+        if direction == "BULLISH":
+            aligned = contribution > 1e-8
+            opposed = contribution < -1e-8
+        elif direction == "BEARISH":
+            aligned = contribution < -1e-8
+            opposed = contribution > 1e-8
+        else:
+            aligned = False
+            opposed = False
+
+        if aligned:
+            macro_supporting += 1
+            stance = "SOX 우호"
+        elif opposed:
+            macro_opposing += 1
+            stance = "SOX 부담"
+        else:
+            macro_neutral += 1
+            stance = "중립"
+
+        macro_details.append({
+            "symbol": symbol,
+            "contribution": round(contribution, 2),
+            "basis": source_basis,
+            "stance": stance,
+        })
+
+    if direction in ("BULLISH", "BEARISH"):
+        if macro_supporting > macro_opposing:
+            macro_alignment = "SUPPORTIVE"
+        elif macro_opposing > macro_supporting:
+            macro_alignment = "OPPOSING"
+        elif macro_fresh_count:
+            macro_alignment = "MIXED"
+        else:
+            macro_alignment = "NO_DATA"
+    elif macro_fresh_count:
+        macro_alignment = "UPWARD_BACKDROP" if macro_score > 0.05 else (
+            "DOWNWARD_BACKDROP" if macro_score < -0.05 else "MIXED_BACKDROP"
+        )
+    else:
+        macro_alignment = "NO_DATA"
+
+    return {
+        "direction": direction,
+        # Backward-compatible regime alias; it is now mapped from SOX, never from NQ/VIX.
+        "regime": {
+            "BULLISH": "RISK_ON",
+            "BEARISH": "RISK_OFF",
+            "NEUTRAL": "MIXED",
+            "INSUFFICIENT": "INSUFFICIENT",
+        }.get(direction, "INSUFFICIENT"),
+        "basis": basis,
+        "primary_source": primary_source,
+        "sox_daily_direction": _direction(daily_sign) if daily_fresh else "UNAVAILABLE",
+        "sox_intraday_direction": _direction(intraday_sign) if intraday_fresh else "UNAVAILABLE",
+        "sox_daily_fresh": daily_fresh,
+        "sox_intraday_fresh": intraday_fresh,
+        "sox_intraday_conflict": intraday_conflict,
+        "sox_daily_change_pct": sox.get("daily_change_pct") if daily_fresh else None,
+        "sox_intraday_change_5m": sox.get("change_5m") if intraday_fresh else None,
+        "sox_intraday_change_15m": sox.get("change_15m") if intraday_fresh else None,
+        "sox_daily_trade_date": sox.get("daily_trade_date"),
+        "macro_score": round(macro_score, 2),
+        "macro_alignment": macro_alignment,
+        "macro_fresh_count": macro_fresh_count,
+        "macro_supporting_count": macro_supporting,
+        "macro_opposing_count": macro_opposing,
+        "macro_neutral_count": macro_neutral,
+        "macro_details": macro_details,
+        "total_count": len(metrics),
+        "metrics": metrics,
+        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
+    }
 
 
 def _summarize_market_bucket(bucket: Dict[str, Any], scope: str) -> Dict[str, Any]:
