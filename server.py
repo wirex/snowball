@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.14
-# 11.05.14: Unify Naver and all RSS news under one SNOWBALL SLM scorer/thread; disable duplicate English/Naver direction alerts.
+# Version: 11.05.15
+# 11.05.15: Separate SLM news impact by USA equities, SOX, KOR, GOLD, USD, Treasuries and OIL; keep unrelated asset moves out of stock-market direction.
 # 11.05.13: Add dedicated bilingual SNOWBALL SLM news-scoring thread; observation-only, no QUANT/order coupling.
 # 11.05.12: Prevent USA DAY GainzAlgo BUY signals from bypassing the 60-bar bearish-structure lock; permit only the existing confirmed 20-bar recovery breakout exception. Preserve SELL and execution risk gates.
 # 11.05.11: Add USA DAY-only early BULLISH entry after 2/3 completed-bar reversal confirmation; keep KOR and non-DAY sessions unchanged and retain every execution risk gate.
@@ -293,7 +293,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.14"
+VERSION = "11.05.15"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.05.12"
 
@@ -1705,7 +1705,13 @@ CONFIG = load_config()
 
 # AI provider policy: local contextual scoring only. No external LLM SDK or API keys.
 AI_MANUAL_ONLY = True
-from snowball_slm import analyze_snowball_slm, _score_story, run_snowball_slm_thread
+from snowball_slm import (
+    analyze_snowball_slm,
+    _score_story,
+    _classify_news_scopes,
+    _asset_move_score,
+    run_snowball_slm_thread,
+)
 
 LOCAL_AI_ENGINE_NAME = "SNOWBALL_SLM"
 
@@ -19689,7 +19695,8 @@ def naver_ai_cross_briefing_thread():
                     _gainz_naver_analysis_cache = dict(_gainz_naver_cache)
                     _gainz_naver_analysis_cache["direction"] = _gainz_naver_direction
                     _gainz_news_analysis = _build_gainz_integrated_news_signal(
-                        _gainz_naver_analysis_cache
+                        _gainz_naver_analysis_cache,
+                        market=_gainz_market,
                     )
                     _gainz_news_direction = str(
                         _gainz_news_analysis.get("direction") or "UNAVAILABLE"
@@ -23017,13 +23024,16 @@ def run_local_ai_market_assessment(market):
             elif tnx_bp <= -5.0:
                 add("BULLISH", 0.35, f"미국 10년물 금리 하락 {tnx_bp:+.1f}bp")
 
-    # All Naver + Reuters/CNBC headlines contribute as one SNOWBALL SLM direction vote.
-    slm_direction = str(news.get("direction") or "NEUTRAL").upper().strip()
+    # Use the market-matched SLM bucket. Unrelated asset news cannot vote on equities.
+    news_buckets = news.get("market_directions") or {}
+    news_market_key = "KOR" if market == "KOR" else "US_EQUITY"
+    news_market = news_buckets.get(news_market_key) or {}
+    slm_direction = str(news_market.get("direction") or "NEUTRAL").upper().strip()
     if slm_direction in ("BULLISH", "BEARISH"):
         add(
             slm_direction,
             2.4,
-            f"SNOWBALL SLM 통합 뉴스: {news.get('reason') or slm_direction}",
+            f"SNOWBALL SLM {news_market_key}: {news_market.get('reason') or slm_direction}",
         )
 
     quant = context.get("quant_state") or {}
@@ -23088,18 +23098,26 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
         lines.append(f"  - {item}")
     slm = analysis.get("news") or {}
     if slm:
+        market_key = "KOR" if str(market or "").upper() == "KOR" else "US_EQUITY"
+        market_result = (slm.get("market_directions") or {}).get(market_key) or {}
+        market_label = "한국 주식" if market_key == "KOR" else "미국 주식"
         lines.append(
-            "• SNOWBALL SLM 통합 방향: "
-            f"{slm.get('direction', 'NEUTRAL')} | 확신도 {float(slm.get('confidence') or 0):.1f}%"
+            f"• SNOWBALL SLM {market_label} 방향: "
+            f"{market_result.get('direction', 'NEUTRAL')} | "
+            f"점수 기반 확신도 {float(market_result.get('confidence') or 50):.1f}%"
         )
         lines.append(
-            "• 언어별 점수: "
+            f"• {market_label} 뉴스 점수: "
+            f"상승 +{float(market_result.get('positive_points') or 0):.1f} / "
+            f"하락 -{float(market_result.get('negative_points') or 0):.1f}"
+        )
+        lines.append(
+            "• 언어별 전체 뉴스 점수(참고): "
             f"한글 +{float(slm.get('positive_ko') or 0):.1f}/-{float(slm.get('negative_ko') or 0):.1f} | "
             f"영문 +{float(slm.get('positive_en') or 0):.1f}/-{float(slm.get('negative_en') or 0):.1f}"
         )
-        lines.append(f"• 통합 뉴스 판단: {slm.get('reason') or '근거 부족'}")
-        for item in (slm.get("reasons") or [])[:4]:
-            lines.append(f"  - SLM: {item}")
+        for item in (market_result.get("reasons") or [])[:4]:
+            lines.append(f"  - SLM {market_label}: {item}")
     lines.append("• 안전 규칙: 이 결과는 참고 분석이며 QUANT 신호·자동매매 승인·주문·손절을 변경하지 않습니다.")
     if observation_only:
         lines.append("• 구분: 관찰 전용 분석")
@@ -23954,23 +23972,36 @@ def _classify_naver_ai_briefing_details(briefing_text):
             "reason": "브리핑 자료를 사용할 수 없음",
         }
 
-    # All Korean and English sentiment phrases now come from the same SNOWBALL SLM lexicon.
+    # Use the shared SLM lexicon, but only KOR-scoped content can vote on
+    # the Naver/KOSPI cross-confirmation gate. Gold/USD/Treasury-only stories
+    # must not change a Korean equity direction.
     slm_row = _score_story(value, "")
-    positive_points = float(slm_row.get("bull") or 0.0)
-    negative_points = float(slm_row.get("bear") or 0.0)
-    positive_score = len(slm_row.get("bull_reasons") or [])
-    negative_score = len(slm_row.get("bear_reasons") or [])
+    scopes = _classify_news_scopes(value, source="NAVER")
+    kor_row = _asset_move_score("KOR", value, slm_row)
+    if "KOR" in scopes:
+        positive_points = float(kor_row.get("bull") or 0.0)
+        negative_points = float(kor_row.get("bear") or 0.0)
+        positive_score = len(slm_row.get("bull_reasons") or []) if positive_points else 0
+        negative_score = len(slm_row.get("bear_reasons") or []) if negative_points else 0
+    else:
+        positive_points = negative_points = 0.0
+        positive_score = negative_score = 0
+
     score_gap = positive_points - negative_points
-
-    kospi_bearish_override = any(
-        "코스피 지수 하방 견인" in item for item in (slm_row.get("bear_reasons") or [])
+    kospi_bearish_override = (
+        "KOR" in scopes
+        and any("코스피 지수 하방 견인" in item for item in (slm_row.get("bear_reasons") or []))
     )
-    kospi_bullish_override = any(
-        "코스피 지수 상방 견인" in item for item in (slm_row.get("bull_reasons") or [])
-    ) and not kospi_bearish_override
-    sox_bearish_override = bool(slm_row.get("sox_down"))
+    kospi_bullish_override = (
+        "KOR" in scopes
+        and any("코스피 지수 상방 견인" in item for item in (slm_row.get("bull_reasons") or []))
+        and not kospi_bearish_override
+    )
+    # SOX remains a separate US semiconductor scope; it does not directly
+    # replace the Korean Naver direction used by this cross-confirmation gate.
+    sox_bearish_override = False
 
-    if kospi_bearish_override or sox_bearish_override:
+    if kospi_bearish_override:
         direction = "BEARISH"
     elif kospi_bullish_override:
         direction = "BULLISH"
@@ -24621,8 +24652,8 @@ def _classify_gainz_news_source_articles(articles):
     }
 
 
-def _build_gainz_integrated_news_signal(naver_cache=None):
-    """Run exactly one shared SLM analysis over current Naver + Reuters/CNBC news."""
+def _build_gainz_integrated_news_signal(naver_cache=None, market="USA"):
+    """Run the shared SLM and return the direction for the current signal market."""
     now_ts = time.time()
     naver = naver_cache if isinstance(naver_cache, dict) else {}
     try:
@@ -24653,11 +24684,13 @@ def _build_gainz_integrated_news_signal(naver_cache=None):
         naver_briefing=str(naver.get("briefing") or "") if naver_is_current else "",
         naver_fresh=naver_is_current,
     )
+    market_key = "KOR" if str(market or "USA").upper() == "KOR" else "US_EQUITY"
+    market_result = (slm.get("market_directions") or {}).get(market_key) or {}
     source_rows = [{
-        "source": "SNOWBALL SLM 통합",
-        "direction": str(slm.get("direction") or "NEUTRAL"),
-        "article_count": int(slm.get("scored_articles") or 0),
-        "reason": str(slm.get("reason") or ""),
+        "source": f"SNOWBALL SLM {market_key}",
+        "direction": str(market_result.get("direction") or "NEUTRAL"),
+        "article_count": int(market_result.get("article_count") or 0),
+        "reason": str(market_result.get("reason") or ""),
     }]
     headline_rows = []
     for article in sorted(
@@ -24672,8 +24705,9 @@ def _build_gainz_integrated_news_signal(naver_cache=None):
             "published_ts": float(article.get("published_ts") or 0.0),
         })
     return {
-        "direction": str(slm.get("direction") or "NEUTRAL"),
-        "reason": str(slm.get("reason") or ""),
+        "direction": str(market_result.get("direction") or "NEUTRAL"),
+        "reason": str(market_result.get("reason") or ""),
+        "market_directions": slm.get("market_directions") or {},
         "bullish_sources": int(slm.get("bullish_articles") or 0),
         "bearish_sources": int(slm.get("bearish_articles") or 0),
         "sources": source_rows,
