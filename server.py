@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.21
+# Version: 11.05.22
+# 11.05.22: Record session-scoped confirmed Direction changes in Google Sheets even without a trade alert; send a direction-only Telegram when the trade-alert path is not active.
 # 11.05.21: Release the first confirmed USA PREMARKET direction once per new session, even when it matches the prior session direction.
 # 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
 # 11.05.16: Use yellow circles for NEUTRAL in SLM reports; preserve scoring and trading behavior.
@@ -296,9 +297,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.21"
+VERSION = "11.05.22"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.15"
+USA_ENGINE_VERSION = "11.05.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2428,7 +2429,7 @@ def send_telegram_message(msg, manual_ai=False):
     _telegram_trade_or_execution = any(
         marker in str(msg)
         for marker in (
-            "[매매]", "[매매 타이밍]", "[체결]", "[주문 완료]", "[매수 완료]",
+            "[매매]", "[매매 타이밍]", "[DIRECTION]", "[체결]", "[주문 완료]", "[매수 완료]",
             "[매도 완료]", "[청산 완료]", "[손절 체결]", "[실제 체결]",
         )
     )
@@ -4909,12 +4910,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     # to the existing trade/fill/session state rows; general AI analysis stays excluded.
     is_ai_api_error_row = bool(re.search(r"\[AI API 오류\]", log_msg, flags=re.IGNORECASE))
     is_quant_fallback_row = bool(re.search(r"\[USA QUANT FALLBACK\]", log_msg, flags=re.IGNORECASE))
+    # 11.05.22: Confirmed direction state updates are first-class TRADING rows,
+    # independent from whether a BUY/SELL timing alert or order was generated.
+    is_direction_row = bool(
+        re.search(r"(?m)^\s*🧭\s*\[DIRECTION\]\s", log_msg, flags=re.IGNORECASE)
+    )
     if not (
         is_trade_signal_row
         or is_confirmed_fill_row
         or is_operational_state_row
         or is_ai_api_error_row
         or is_quant_fallback_row
+        or is_direction_row
     ):
         return False
 
@@ -4933,7 +4940,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         log_msg,
         flags=re.IGNORECASE,
     )
-    if _obs_direction_match:
+    _direction_row_match = re.search(
+        r"(?m)^\s*•\s*최종 방향\s*:\s*(BULLISH|BEARISH|NEUTRAL)\b",
+        log_msg,
+        flags=re.IGNORECASE,
+    )
+    if is_direction_row and _direction_row_match:
+        sheet_trend_direction = _direction_row_match.group(1).upper()
+    elif _obs_direction_match:
         sheet_trend_direction = _obs_direction_match.group(1).upper()
     elif "[BUY SIGNAL]" in log_msg:
         # BUY SIGNAL은 메시지에 적힌 Quant 방향을 사용한다.
@@ -6762,6 +6776,11 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD"), dict) else {}
                 ),
+                # 11.05.22: Persist the last Direction notice per market/session to prevent restart duplicates.
+                "LAST_DIRECTION_STATUS_NOTICE": (
+                    dict((LIVE_CONFIG.get("_LAST_DIRECTION_STATUS_NOTICE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_LAST_DIRECTION_STATUS_NOTICE"), dict) else {}
+                ),
                 "TIMING_ALERT_LAST_TS": float(
                     LIVE_CONFIG.get("_TIMING_ALERT_LAST_TS", 0) or 0
                 ),
@@ -7157,6 +7176,11 @@ def apply_saved_engine_state(current_mode: str) -> str:
         LIVE_CONFIG["_LAST_TIMING_ALERT_DIRECTION"] = dict(
             saved.get("LAST_TIMING_ALERT_DIRECTION", {}) or {}
         )
+        # 11.05.22: Restore the per-session Direction notice dedupe record.
+        _saved_direction_notice = saved.get("LAST_DIRECTION_STATUS_NOTICE")
+        if isinstance(_saved_direction_notice, dict):
+            _direction_notice_state = LIVE_CONFIG.setdefault("_LAST_DIRECTION_STATUS_NOTICE", {})
+            _direction_notice_state[mode] = dict(_saved_direction_notice)
 
         # 10.20.10: 성공한 마지막 매매 알림/발생시각을 같은 세션에서 복원한다.
         # 이전 버전 상태에는 원문이 없으므로 성공 전송 로그를 먼저 찾고,
@@ -31722,6 +31746,75 @@ def data_thread():
                 )
             )
 
+            # 11.05.22: Publish every confirmed session Direction once, independently
+            # of trade timing/entry filters. A normal [매매] message covers Telegram
+            # when timing_alert_allowed; otherwise send a direction-only message.
+            _direction_notice_map = LIVE_CONFIG.setdefault("_LAST_DIRECTION_STATUS_NOTICE", {})
+            _direction_notice_session = (
+                usa_session_now if mode == "USA" else "REGULAR"
+            )
+            _direction_notice_session_key = (
+                f"{_session_date(mode)}:{_direction_notice_session}"
+            )
+            _direction_notice_previous = (
+                _direction_notice_map.get(mode)
+                if isinstance(_direction_notice_map, dict) else {}
+            )
+            if not isinstance(_direction_notice_previous, dict):
+                _direction_notice_previous = {}
+            _direction_notice_previous_key = str(
+                _direction_notice_previous.get("key") or ""
+            ).strip()
+            _direction_notice_previous_direction = str(
+                _direction_notice_previous.get("direction") or ""
+            ).upper().strip()
+            _direction_notice_required = bool(
+                not ema520_warmup_active
+                and not _market_open_warmup_quiet
+                and new_signal in ("BULLISH", "BEARISH")
+                and (
+                    _direction_notice_previous_key != _direction_notice_session_key
+                    or _direction_notice_previous_direction != new_signal
+                )
+            )
+            _direction_notice_record = {
+                "key": _direction_notice_session_key,
+                "session": _direction_notice_session,
+                "session_date": _session_date(mode),
+                "direction": str(new_signal),
+                "ts": time.time(),
+            }
+            if _direction_notice_required and not timing_alert_allowed:
+                _direction_notice_dt = datetime.now(ZoneInfo("Asia/Seoul"))
+                _direction_notice_label = (
+                    "BULLISH (상승) 🟢" if new_signal == "BULLISH"
+                    else "BEARISH (하락) 🔴"
+                )
+                _direction_notice_message = (
+                    f"🧭 [DIRECTION] {mode} | {_direction_notice_session}\n"
+                    f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+                    f"• 시장일: {_session_date(mode)}\n"
+                    f"• 이전 방향: {_direction_notice_previous_direction or prev_signal}\n"
+                    f"• 최종 방향: {new_signal} ({'상승' if new_signal == 'BULLISH' else '하락'}) "
+                    f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
+                    "• 구분: 확정 방향 알림 (주문/체결 여부와 별개)"
+                )
+                log_to_file(_direction_notice_message)
+                _direction_sheet_queued = bool(
+                    log_to_sheet_col(COL_SUMM, _direction_notice_message, dedup_sec=30)
+                )
+                _direction_telegram_sent = bool(
+                    send_telegram_message(_direction_notice_message)
+                )
+                if _direction_sheet_queued or _direction_telegram_sent:
+                    _direction_notice_map[mode] = _direction_notice_record
+                    save_engine_state()
+                else:
+                    log_to_file(
+                        f"⚠️ [DIRECTION NOTICE] {mode} {new_signal} 전달 실패 "
+                        "→ 다음 루프에서 재시도"
+                    )
+
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
             # 확정된 신규 방향은 정규장 신호와 동일한 단일 [매매] 메시지로만 알린다.
 
@@ -32155,6 +32248,9 @@ def data_thread():
                     else:
                         timing_msg = _fresh_timing_msg
                     log_to_all(COL_SUMM, timing_msg)
+                    # The regular [매매] row is the Direction record for this event.
+                    if _direction_notice_required:
+                        _direction_notice_map[mode] = _direction_notice_record
                     if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
                         LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
                     _timing_telegram_sent = bool(send_telegram_message(timing_msg))
