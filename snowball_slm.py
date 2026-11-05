@@ -28,7 +28,7 @@ def _naver_publication_key(meta: Dict[str, Any], briefing: str) -> str:
     published_time = str(meta.get("published_time") or "").strip()
     if not published_date or not published_time:
         return ""
-    title_match = re.search(r"(?m)^•\\s*제목:\\s*(.+?)\\s*$", str(briefing or ""))
+    title_match = re.search(r"(?m)^•\s*제목:\s*(.+?)\s*$", str(briefing or ""))
     title = title_match.group(1).strip() if title_match else ""
     return "|".join((published_date, published_time, title))
 
@@ -582,7 +582,7 @@ def format_snowball_slm_message(
 
     lines.append("• 금·달러·국채·원유 뉴스는 해당 자산 점수에만 반영하며 미국 주식 방향에 직접 합산하지 않습니다.")
     lines.append("• 안전 규칙: 관찰 전용이며 QUANT·자동매매·주문·손절에는 영향을 주지 않습니다.")
-    return "\\n".join(lines)[:3900]
+    return "\n".join(lines)[:3900]
 
 def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any]) -> float:
     """Rank market-moving headlines for one-time notification."""
