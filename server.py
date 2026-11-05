@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.12
+# Version: 11.05.13
+# 11.05.13: Add dedicated bilingual SNOWBALL SLM news-scoring thread; observation-only, no QUANT/order coupling.
 # 11.05.12: Prevent USA DAY GainzAlgo BUY signals from bypassing the 60-bar bearish-structure lock; permit only the existing confirmed 20-bar recovery breakout exception. Preserve SELL and execution risk gates.
 # 11.05.11: Add USA DAY-only early BULLISH entry after 2/3 completed-bar reversal confirmation; keep KOR and non-DAY sessions unchanged and retain every execution risk gate.
 # 11.05.10: Migrate legacy DAY buffer dates to the prior USA trade date without discarding existing bars.
@@ -291,7 +292,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.12"
+VERSION = "11.05.13"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.05.12"
 
@@ -450,6 +451,9 @@ SYS_DIR = "/Users/wirex/src/trading"
 GLOBAL_NEWS_STATE_PATH = os.path.join(SYS_DIR, "global_news_market_state.json")
 GLOBAL_NEWS_LOCAL_STATE_PATH = os.path.join(SYS_DIR, "global_news_local_state.json")
 GLOBAL_NEWS_MONITOR_POLL_SECONDS = 180
+SNOWBALL_SLM_STATE_PATH = os.path.join(SYS_DIR, "snowball_slm_state.json")
+SNOWBALL_SLM_POLL_SECONDS = 300
+SNOWBALL_SLM_ALERT_MIN_CONFIDENCE = 72.0
 GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE = 70.0
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
@@ -33178,6 +33182,8 @@ def _get_completed_bar_key(df):
 # 16. Main Entry Point
 # ==============================================================================
 if __name__ == "__main__":
+    from snowball_slm import run_snowball_slm_thread
+
     log_to_file(
         f"🧠 [LOCAL AI] STARTUP | engine={LOCAL_AI_ENGINE_NAME} "
         "| external_llm=DISABLED"
@@ -33204,6 +33210,21 @@ if __name__ == "__main__":
         name="GlobalNewsLocalSentiment",
         daemon=True,
     )
+    t_snowball_slm = threading.Thread(
+        target=run_snowball_slm_thread,
+        kwargs={
+            "fetch_articles": _fetch_global_market_rss_articles,
+            "fetch_naver_briefing": _fetch_naver_ai_briefing_for_manual_ai,
+            "classify_naver_briefing": _classify_naver_ai_briefing_details,
+            "send_telegram": send_telegram_message,
+            "logger": log_to_file,
+            "state_path": SNOWBALL_SLM_STATE_PATH,
+            "poll_seconds": SNOWBALL_SLM_POLL_SECONDS,
+            "min_alert_confidence": SNOWBALL_SLM_ALERT_MIN_CONFIDENCE,
+        },
+        name="SnowballSLM",
+        daemon=True,
+    )
 
     t_data.start()
     t_stop.start()
@@ -33211,6 +33232,7 @@ if __name__ == "__main__":
     t_ai_observer.start()
     t_macro_monitor.start()
     t_global_local_sentiment.start()
+    t_snowball_slm.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)
