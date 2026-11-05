@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.24"
+SNOWBALL_SLM_VERSION = "11.05.25"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -155,8 +155,8 @@ SOX_SECTOR_DOWN = re.compile(
     r"|\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?|sector|industry)\b.{0,40}\b(?:under pressure|weaken(?:s|ed|ing)?|slid|sliding|slump(?:s|ed)?|fell|fall|drop(?:s|ped)?|declin(?:e|es|ed)|sell[- ]?off|loss(?:es)?|down)\b"
     r"|\b(?:chip|semiconductor)\s+(?:stocks?|shares?|makers?)\b.{0,70}\b(?:extend(?:ed|s)? losses|remain(?:ed|s)? under pressure|keep sliding|slide|sliding|sell[- ]?off|weak)\b"
     r"|\b(?:weakness|under pressure|sell[- ]?off|sliding|slide|slump|losses)\b.{0,70}\b(?:chip|semiconductor|semis)\b"
-    r"|(?:반도체|반도체주|반도체\s*업종|칩\s*관련주).{0,65}(?:약세|하락|급락|폭락|매도세|무너지|낙폭|밀리|내려)"
-    r"|(?:약세|하락|급락|폭락|매도세|무너지|낙폭).{0,65}(?:반도체|반도체주|반도체\s*업종|칩\s*관련주)",
+    r"|(?:반도체|반도체주|반도체\s*업종|반도체\s*(?:대형주|주요주|주요\s*종목)|칩\s*관련주).{0,65}(?:약세|하락|급락|폭락|매도세|무너지|낙폭|밀리|내려)"
+    r"|(?:약세|하락|급락|폭락|매도세|무너지|낙폭).{0,65}(?:반도체|반도체주|반도체\s*업종|반도체\s*(?:대형주|주요주|주요\s*종목)|칩\s*관련주)",
     re.IGNORECASE,
 )
 SOX_SECTOR_UP = re.compile(
@@ -169,7 +169,7 @@ SOX_SECTOR_UP = re.compile(
 SOX_COMPONENT_DOWN = re.compile(
     r"\b(?:qualcomm|qcom|nvidia|nvda|amd|advanced micro devices|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|applied materials|lam research|klac|nxp|onsemi|analog devices)\b.{0,70}\b(?:slumps?|sank|sinks?|sliding|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b"
     r"|\b(?:slumps?|sank|sinks?|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b.{0,70}\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|klac|nxp|onsemi)\b"
-    r"|(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM).{0,45}(?:하락|급락|폭락|약세|밀리|내려)"
+    r"|(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM|삼성전자|SK\s*하이닉스).{0,45}(?:하락|급락|폭락|약세|밀리|내려)"
     r"|(?:하락|급락|폭락|약세|밀리|내려).{0,45}(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM)",
     re.IGNORECASE,
 )
@@ -190,6 +190,49 @@ SOX_DOWN = re.compile(
     r"|\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?)\b.{0,40}\b(?:under pressure|weaken(?:s|ed|ing)?|slid|slump(?:s|ed)?|fell|drop(?:s|ped)?|declin(?:e|es|ed)|sell[- ]?off|loss(?:es)?|down)\b"
     r"|(?:반도체|반도체주|반도체\s*업종|칩\s*관련주).{0,65}(?:약세|하락|급락|폭락|매도세|무너지|낙폭|밀리|내려)",
     re.IGNORECASE,
+)
+
+
+SOX_AI_UP = re.compile(
+    r"\b(?:ai|artificial intelligence|data cent(?:er|re)|hyperscalers?|cloud providers?)\b.{0,85}\b(?:capex|capital spending|investment|spending|orders?|demand)\b.{0,45}\b(?:rise|rises|rose|increase|increased|surge|surges|surged|strong|boost|boosted|expand|expanded|accelerate|accelerated)\b"
+    r"|\b(?:semiconductor|chip|memory|hbm)\w*\b.{0,75}\b(?:demand|orders?|shipments?|sales)\b.{0,45}\b(?:rise|rises|rose|increase|increased|surge|surges|surged|strong|robust|accelerate|accelerated)\b"
+    r"|(?:AI|인공지능|데이터\s*센터|하이퍼스케일러).{0,70}(?:투자|설비투자|CAPEX|자본지출|주문|수요).{0,40}(?:증가|확대|상향|급증|호조|강화)"
+    r"|(?:반도체|칩|메모리|HBM).{0,60}(?:수요|주문|출하).{0,35}(?:증가|급증|회복|개선|확대)",
+    re.IGNORECASE,
+)
+SOX_AI_DOWN = re.compile(
+    r"\b(?:ai|artificial intelligence|data cent(?:er|re)|hyperscalers?|cloud providers?)\b.{0,85}\b(?:capex|capital spending|investment|spending|orders?|demand)\b.{0,45}\b(?:cut|cuts|cutting|reduce|reduces|reduced|lower|lowers|lowered|delay|delays|delayed|slow|slows|slowed|weaken|weakens|weakened|fall|falls|fell|drop|drops|dropped)\b"
+    r"|\b(?:semiconductor|chip|memory|hbm)\w*\b.{0,75}\b(?:demand|orders?|shipments?|sales)\b.{0,45}\b(?:fall|falls|fell|drop|drops|dropped|decline|declines|declined|slump|slumps|slumped|weak|weaken|weakened|slow|slows|slowed)\b"
+    r"|\b(?:semiconductor|chip|memory)\w*\b.{0,85}\b(?:export ban|export curb|export restriction|sanction|production halt|supply disruption|capacity cut)\b"
+    r"|(?:AI|인공지능|데이터\s*센터|하이퍼스케일러).{0,70}(?:투자|설비투자|CAPEX|자본지출|주문|수요).{0,40}(?:감소|축소|하향|지연|둔화|취소|규제\s*우려)"
+    r"|(?:반도체|칩|메모리|HBM).{0,60}(?:수요|주문|출하).{0,35}(?:감소|급감|둔화|위축|취소|하향)",
+    re.IGNORECASE,
+)
+SOX_KOREA_SEMI_DOWN = re.compile(
+    r"(?:삼성전자|SK\s*하이닉스).{0,45}(?:하락|급락|약세|매도|하향)"
+    r"|(?:하락|급락|약세|매도|하향).{0,45}(?:삼성전자|SK\s*하이닉스)",
+    re.IGNORECASE,
+)
+SOX_KOREA_SEMI_UP = re.compile(
+    r"(?:삼성전자|SK\s*하이닉스).{0,45}(?:상승|급등|강세|매수|상향)"
+    r"|(?:상승|급등|강세|매수|상향).{0,45}(?:삼성전자|SK\s*하이닉스)",
+    re.IGNORECASE,
+)
+SOX_MACRO_RULES = (
+    ("RATES", 1.0, "미국 장기금리 하락은 성장주 밸류에이션에 우호적", r"\b(?:treasury|bond|10[- ]year|10yr)\b.{0,50}\b(?:yield|yields|rate|rates)\b.{0,35}\b(?:fall|falls|fell|drop|drops|dropped|ease|eases|eased|decline|declines|declined|lower|retreat|retreats|retreated)\b|(?:국채|미국채|채권|10년물).{0,35}(?:금리|수익률).{0,25}(?:하락|급락|낮아|내려)"),
+    ("RATES", -1.0, "미국 장기금리 상승은 성장주 밸류에이션에 부담", r"\b(?:treasury|bond|10[- ]year|10yr)\b.{0,50}\b(?:yield|yields|rate|rates)\b.{0,35}\b(?:rise|rises|rose|jump|jumps|jumped|surge|surges|surged|spike|spikes|spiked|higher|climb|climbs|climbed)\b|(?:국채|미국채|채권|10년물).{0,35}(?:금리|수익률).{0,25}(?:상승|급등|치솟)"),
+    ("USD", 0.45, "달러 약세는 미국 대형 기술주 실적 환산에 우호적", r"\b(?:u\.s\.\s*)?(?:dollar|greenback|dxy|dollar index)\b.{0,55}\b(?:ease|eases|eased|weaken|weakens|weakened|fall|falls|fell|slip|slips|slipped|decline|declines|declined|lower|soften|softens|softened)\b|(?:달러|달러화|달러\s*인덱스).{0,25}(?:약세|하락|약화)"),
+    ("USD", -0.45, "달러 강세는 글로벌 반도체 매출 환산과 금융여건에 부담", r"\b(?:u\.s\.\s*)?(?:dollar|greenback|dxy|dollar index)\b.{0,55}\b(?:strengthen|strengthens|strengthened|firm|firms|firmed|rise|rises|rose|gain|gains|gained|surge|surges|surged|higher|advance|advances|advanced)\b|(?:달러|달러화|달러\s*인덱스).{0,25}(?:강세|상승|강화)"),
+    ("VIX", 0.8, "변동성 하락은 반도체 위험선호에 우호적", r"\b(?:vix|fear gauge|volatility index)\b.{0,45}\b(?:fall|falls|fell|drop|drops|dropped|slide|slides|slid|retreat|retreats|retreated|ease|eases|eased|decline|declines|declined|lower)\b|(?:VIX|공포지수|변동성\s*지수).{0,25}(?:하락|진정|안정)"),
+    ("VIX", -0.8, "변동성 상승은 반도체 위험선호에 부담", r"\b(?:vix|fear gauge|volatility index)\b.{0,45}\b(?:jump|jumps|jumped|surge|surges|surged|spike|spikes|spiked|rise|rises|rose|climb|climbs|climbed|higher)\b|(?:VIX|공포지수|변동성\s*지수).{0,25}(?:급등|상승|치솟)"),
+    ("OIL", 0.25, "유가 하락은 물가·비용 압력을 일부 완화", r"\b(?:crude(?:\s*oil)?|wti|brent|oil prices?)\b.{0,55}\b(?:fall|falls|fell|drop|drops|dropped|slide|slides|slid|tumble|tumbles|tumbled|decline|declines|declined|lower)\b|(?:국제)?유가.{0,25}(?:하락|급락)"),
+    ("OIL", -0.35, "유가 상승은 물가·금리 부담을 키울 수 있음", r"\b(?:crude(?:\s*oil)?|wti|brent|oil prices?)\b.{0,55}\b(?:rise|rises|rose|surge|surges|surged|jump|jumps|jumped|climb|climbs|climbed|higher)\b|(?:국제)?유가.{0,25}(?:상승|급등|폭등)"),
+    ("FED_INFLATION", 0.9, "연준 완화·물가 둔화는 반도체 성장주에 우호적", r"\b(?:fed|federal reserve|fomc|central bank)\b.{0,55}\b(?:dovish|rate cuts?|cut rates?|easing|monetary easing|policy pivot)\b|\b(?:inflation|consumer prices?|cpi|pce|price pressures?)\b.{0,50}\b(?:cools?|cooled|eases?|eased|slows?|moderates?|below expectations|lower than expected)\b|(?:연준|FOMC).{0,45}(?:완화|비둘기파|금리\s*인하)|(?:물가|인플레이션|CPI|PCE).{0,40}(?:둔화|안정|예상치\s*하회)"),
+    ("FED_INFLATION", -0.9, "매파적 통화정책·물가 재가속은 반도체에 부담", r"\b(?:fed|federal reserve|fomc|central bank)\b.{0,55}\b(?:hawkish|rate hikes?|higher for longer|tightening|monetary tightening)\b|\b(?:inflation|consumer prices?|cpi|pce|price pressures?)\b.{0,50}\b(?:hotter|sticky|accelerates?|accelerated|reaccelerates?|above expectations|higher than expected)\b|(?:연준|FOMC).{0,45}(?:매파|긴축|금리\s*인상)|(?:물가|인플레이션|CPI|PCE).{0,40}(?:재상승|재가속|예상치\s*상회|급등)"),
+    ("NASDAQ", 0.8, "나스닥·기술주 강세는 반도체 수급에 우호적", r"\b(?:nasdaq|nasdaq futures?|nq futures?|technology stocks?|tech stocks?)\b.{0,55}\b(?:rally|rallies|rallied|rise|rises|rose|gain|gains|gained|surge|surges|surged|higher|advance|advances|advanced|outperform)\b|\b(?:nasdaq|nasdaq futures?|nq futures?)\b.{0,40}\b(?:up|positive)\b|(?:나스닥|기술주).{0,35}(?:상승|강세|급등|반등)"),
+    ("NASDAQ", -0.8, "나스닥·기술주 약세는 반도체 수급에 부담", r"\b(?:nasdaq|nasdaq futures?|nq futures?|technology stocks?|tech stocks?)\b.{0,55}\b(?:lag|lags|lagged|fall|falls|fell|drop|drops|dropped|slide|slides|slid|sell[- ]?off|weaken|weakens|weakened|lower|underperform)\b|\b(?:nasdaq|nasdaq futures?|nq futures?)\b.{0,40}\b(?:down|negative)\b|(?:나스닥|기술주).{0,35}(?:하락|약세|급락)"),
+    ("SP500", 0.3, "S&P 500 강세는 위험선호 보조 신호", r"\b(?:s\s*&\s*p\s*500|sp500|s&p futures?)\b.{0,55}\b(?:rally|rallies|rallied|rise|rises|rose|gain|gains|gained|surge|surges|surged|higher|advance|advances|advanced|up)\b"),
+    ("SP500", -0.3, "S&P 500 약세는 위험선호 보조 부담", r"\b(?:s\s*&\s*p\s*500|sp500|s&p futures?)\b.{0,55}\b(?:fall|falls|fell|drop|drops|dropped|slide|slides|slid|sell[- ]?off|lower|down|decline|declines|declined)\b"),
 )
 
 NEG_EN = re.compile(
@@ -377,14 +420,179 @@ def _asset_move_score(scope: str, text: str, fallback: Dict[str, Any]) -> Dict[s
     }
 
 
+def _score_sox_impact(article: Dict[str, Any], fallback: Dict[str, Any] = None) -> Dict[str, Any]:
+    """Score each item only for its likely influence on the Philadelphia Semiconductor Index."""
+    title = str((article or {}).get("title") or "")
+    summary = str((article or {}).get("summary") or "")
+    value = f"{title}. {summary}"
+    fallback = fallback if isinstance(fallback, dict) else {}
+    result = {
+        "relevant": False, "direct": False, "tier": "NONE",
+        "bull": 0.0, "bear": 0.0,
+        "direct_bull": 0.0, "direct_bear": 0.0,
+        "macro_bull": 0.0, "macro_bear": 0.0,
+        "macro_categories": [], "direct_reasons": [],
+        "macro_reasons": [], "reasons": [],
+    }
+
+    index_down = bool(SOX_INDEX_DOWN.search(value))
+    index_up = bool(SOX_INDEX_UP.search(value))
+    sector_down = bool(SOX_SECTOR_DOWN.search(value))
+    sector_up = bool(SOX_SECTOR_UP.search(value))
+    ai_down = bool(SOX_AI_DOWN.search(value))
+    ai_up = bool(SOX_AI_UP.search(value))
+    component_down = bool(SOX_COMPONENT_DOWN.search(value))
+    component_up = bool(SOX_COMPONENT_UP.search(value))
+    korea_down = bool(SOX_KOREA_SEMI_DOWN.search(value))
+    korea_up = bool(SOX_KOREA_SEMI_UP.search(value))
+
+    # Primary direct signal: index > sector > AI demand/policy > index constituents.
+    if index_down and not index_up:
+        result.update(direct=True, tier="SOX_INDEX", direct_bear=7.0)
+        result["direct_reasons"].append("필라델피아 반도체 지수 직접 하락")
+    elif index_up and not index_down:
+        result.update(direct=True, tier="SOX_INDEX", direct_bull=7.0)
+        result["direct_reasons"].append("필라델피아 반도체 지수 직접 상승")
+    elif sector_down and not sector_up:
+        result.update(direct=True, tier="SECTOR", direct_bear=5.5)
+        result["direct_reasons"].append("반도체 업종 전반 약세·매도 압력")
+    elif sector_up and not sector_down:
+        result.update(direct=True, tier="SECTOR", direct_bull=5.0)
+        result["direct_reasons"].append("반도체 업종 전반 강세")
+    elif ai_down and not ai_up:
+        result.update(direct=True, tier="AI_DEMAND_POLICY", direct_bear=4.0)
+        result["direct_reasons"].append("AI 데이터센터·반도체 수요/투자/정책 악화")
+    elif ai_up and not ai_down:
+        result.update(direct=True, tier="AI_DEMAND_POLICY", direct_bull=4.0)
+        result["direct_reasons"].append("AI 데이터센터·반도체 수요/투자 개선")
+    elif component_down and not component_up:
+        names = sorted(set(re.findall(
+            r"\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|klac|nxp|onsemi|analog devices)\b",
+            value, flags=re.I,
+        )))
+        weight = 3.4 if len(names) >= 2 else 2.6
+        result.update(direct=True, tier="COMPONENTS", direct_bear=weight)
+        result["direct_reasons"].append(
+            "반도체 주요 구성종목 하락" + (f" ({', '.join(x.upper() for x in names[:4])})" if names else "")
+        )
+    elif component_up and not component_down:
+        names = sorted(set(re.findall(
+            r"\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|klac|nxp|onsemi|analog devices)\b",
+            value, flags=re.I,
+        )))
+        weight = 3.4 if len(names) >= 2 else 2.6
+        result.update(direct=True, tier="COMPONENTS", direct_bull=weight)
+        result["direct_reasons"].append(
+            "반도체 주요 구성종목 상승" + (f" ({', '.join(x.upper() for x in names[:4])})" if names else "")
+        )
+    elif korea_down and not korea_up:
+        result.update(direct=True, tier="GLOBAL_SEMI_ECOSYSTEM", direct_bear=1.6)
+        result["direct_reasons"].append("한국 메모리·반도체 대형주 약세 — SOX 보조 선행 신호")
+    elif korea_up and not korea_down:
+        result.update(direct=True, tier="GLOBAL_SEMI_ECOSYSTEM", direct_bull=1.6)
+        result["direct_reasons"].append("한국 메모리·반도체 대형주 강세 — SOX 보조 선행 신호")
+    elif (index_down or sector_down or ai_down or component_down or korea_down) and (index_up or sector_up or ai_up or component_up or korea_up):
+        result.update(direct=True, tier="DIRECT_MIXED", direct_bull=2.5, direct_bear=2.5)
+        result["direct_reasons"].append("반도체 지수·업종·기업의 상승·하락 신호 혼재")
+
+    # Macro factors are secondary. One story can add at most one vote per factor.
+    macro_by_category = {}
+    for category, weight, reason, pattern in SOX_MACRO_RULES:
+        if re.search(pattern, value, flags=re.I):
+            previous = macro_by_category.get(category)
+            if previous is None or abs(float(weight)) > abs(float(previous[0])):
+                macro_by_category[category] = (float(weight), reason)
+
+    macro_bull = min(2.2, sum(weight for weight, _ in macro_by_category.values() if weight > 0))
+    macro_bear = min(2.2, sum(-weight for weight, _ in macro_by_category.values() if weight < 0))
+    result["macro_bull"] = round(macro_bull, 2)
+    result["macro_bear"] = round(macro_bear, 2)
+    result["macro_categories"] = sorted(macro_by_category)
+    result["macro_reasons"] = [reason for _, reason in macro_by_category.values()]
+    result["bull"] = round(float(result["direct_bull"]) + macro_bull, 2)
+    result["bear"] = round(float(result["direct_bear"]) + macro_bear, 2)
+    result["relevant"] = bool(result["direct"] or macro_by_category)
+    result["reasons"] = list(dict.fromkeys(
+        result["direct_reasons"] + result["macro_reasons"]
+    ))[:8]
+    return result
+
+
+
 def _summarize_market_bucket(bucket: Dict[str, Any], scope: str) -> Dict[str, Any]:
     bull = float(bucket.get("bull") or 0.0)
     bear = float(bucket.get("bear") or 0.0)
     gap = bull - bear
     bull_n = int(bucket.get("bull_n") or 0)
     bear_n = int(bucket.get("bear_n") or 0)
-    sox_priority = scope in ("SOX", "US_EQUITY") and int(bucket.get("sox_n") or 0) > 0
 
+    if scope == "SOX":
+        direct_bull = float(bucket.get("direct_bull") or 0.0)
+        direct_bear = float(bucket.get("direct_bear") or 0.0)
+        macro_bull = float(bucket.get("macro_bull") or 0.0)
+        macro_bear = float(bucket.get("macro_bear") or 0.0)
+        direct_gap = direct_bull - direct_bear
+        macro_gap = macro_bull - macro_bear
+        macro_categories = sorted(set(bucket.get("macro_categories") or []))
+        direct_count = int(bucket.get("direct_articles") or 0)
+
+        # Direct index/sector/semiconductor evidence always outranks macro context.
+        if direct_bull >= 2.4 and direct_bear >= 2.4:
+            if direct_gap >= 1.5:
+                direction, decision = "BULLISH", "직접 반도체 상승 근거 우세"
+            elif direct_gap <= -1.5:
+                direction, decision = "BEARISH", "직접 반도체 하락 근거 우세"
+            else:
+                direction, decision = "MIXED", "직접 반도체 상승·하락 근거 혼재"
+        elif direct_bull >= 2.4:
+            direction, decision = "BULLISH", "SOX 직접 상승 근거 우세"
+        elif direct_bear >= 2.4:
+            direction, decision = "BEARISH", "SOX 직접 하락 근거 우세"
+        elif len(macro_categories) >= 2 and macro_gap >= 1.2:
+            direction, decision = "BULLISH", "SOX 우호적 거시 요인 복수 확인 — 직접 반도체 근거 부족"
+        elif len(macro_categories) >= 2 and macro_gap <= -1.2:
+            direction, decision = "BEARISH", "SOX 비우호적 거시 요인 복수 확인 — 직접 반도체 근거 부족"
+        else:
+            direction, decision = "NEUTRAL", "SOX 직접 근거 또는 일치하는 거시 요인이 부족"
+
+        if direction in ("BULLISH", "BEARISH") and direct_count:
+            confidence = min(92.0, 56.0 + abs(direct_gap) * 2.5 + min(direct_count, 5) * 2.0)
+            evidence_level = "DIRECT"
+        elif direction in ("BULLISH", "BEARISH"):
+            confidence = min(72.0, 48.0 + abs(macro_gap) * 4.0 + min(len(macro_categories), 5) * 2.0)
+            evidence_level = "MACRO_ONLY"
+        else:
+            confidence = 50.0
+            evidence_level = "MIXED_OR_INSUFFICIENT"
+
+        reasons = list(dict.fromkeys(
+            (bucket.get("direct_reasons") or []) + (bucket.get("macro_reasons") or [])
+        ))[:8]
+        return {
+            "direction": direction,
+            "confidence": round(confidence, 1),
+            "positive_points": round(bull, 2),
+            "negative_points": round(bear, 2),
+            "gap": round(gap, 2),
+            "bullish_articles": bull_n,
+            "bearish_articles": bear_n,
+            "article_count": int(bucket.get("article_count") or 0),
+            "sox_bearish_articles": int(bucket.get("sox_n") or 0),
+            "direct_positive_points": round(direct_bull, 2),
+            "direct_negative_points": round(direct_bear, 2),
+            "macro_positive_points": round(macro_bull, 2),
+            "macro_negative_points": round(macro_bear, 2),
+            "direct_articles": direct_count,
+            "macro_articles": int(bucket.get("macro_articles") or 0),
+            "macro_categories": macro_categories,
+            "evidence_level": evidence_level,
+            "reasons": reasons,
+            "direct_reasons": list(dict.fromkeys(bucket.get("direct_reasons") or []))[:6],
+            "macro_reasons": list(dict.fromkeys(bucket.get("macro_reasons") or []))[:6],
+            "reason": f"{decision} | 직접 상승 +{direct_bull:.1f}/하락 -{direct_bear:.1f} | 거시 상승 +{macro_bull:.1f}/하락 -{macro_bear:.1f}",
+        }
+
+    sox_priority = scope == "US_EQUITY" and int(bucket.get("sox_n") or 0) > 0
     if sox_priority and bear >= 4.0:
         direction = "BEARISH"
         decision = "SOX 반도체지수 하락 우선 반영"
@@ -427,16 +635,15 @@ def analyze_snowball_slm(
     naver_briefing: str = "",
     naver_fresh: bool = False,
 ) -> Dict[str, Any]:
-    """Score one bilingual news pool, then report independent asset/market directions."""
+    """Analyze all news through one primary objective: SOX direction."""
     now = time.time()
     items: List[Dict[str, Any]] = []
     if naver_briefing and naver_fresh:
+        naver_title_match = re.search(r"(?m)^•\s*제목:\s*(.+?)\s*$", str(naver_briefing))
         items.append({
             "id": "NAVER:" + str(int(now // 300)),
             "source": "NAVER",
-            "title": (
-                (re.search(r"(?m)^•\s*제목:\s*(.+?)\s*$", str(naver_briefing)) or [None, "네이버 시장 브리핑"])[1]
-            ),
+            "title": naver_title_match.group(1).strip() if naver_title_match else "네이버 시장 브리핑",
             "summary": str(naver_briefing),
             "published": "최근 발행 브리핑",
             "published_ts": now,
@@ -447,44 +654,47 @@ def analyze_snowball_slm(
             items.append(article)
 
     buckets: Dict[str, Dict[str, Any]] = {
-        key: {"bull": 0.0, "bear": 0.0, "bull_n": 0, "bear_n": 0,
-              "article_count": 0, "sox_n": 0, "reasons": []}
+        key: {
+            "bull": 0.0, "bear": 0.0, "bull_n": 0, "bear_n": 0,
+            "article_count": 0, "sox_n": 0, "reasons": [],
+            "direct_bull": 0.0, "direct_bear": 0.0,
+            "macro_bull": 0.0, "macro_bear": 0.0,
+            "direct_articles": 0, "macro_articles": 0,
+            "macro_categories": [], "direct_reasons": [], "macro_reasons": [],
+        }
         for key in ("USA", "SOX", "US_EQUITY", "KOR", "GOLD", "USD", "TREASURY", "OIL", "MACRO")
     }
+
     used_titles = set()
     stories: List[Dict[str, Any]] = []
     sources: Dict[str, int] = {}
     total_bull_ko = total_bear_ko = total_bull_en = total_bear_en = 0.0
     scored_articles = 0
+    sox_direct_article_count = 0
+    sox_macro_article_count = 0
 
     for article in items:
         title = str(article.get("title") or "").strip()
         summary = str(article.get("summary") or "").strip()
         if not title and not summary:
             continue
-        key = _title_key(title)
-        if key and key in used_titles:
+        title_key = _title_key(title)
+        if title_key and title_key in used_titles:
             continue
-        if key:
-            used_titles.add(key)
+        if title_key:
+            used_titles.add(title_key)
 
         row = _score_story(title, summary)
         text_value = f"{title}. {summary}"
-        scopes = _classify_news_scopes(text_value, source=str(article.get("source") or ""))
-        recency = _recency(article.get("published_ts"), now)
         source = str(article.get("source") or "GLOBAL RSS")[:30]
+        published_ts = article.get("published_ts")
+        recency = _recency(published_ts, now)
+        scopes = _classify_news_scopes(text_value, source=str(article.get("source") or ""))
+        sox_impact = _score_sox_impact(article, fallback=row)
 
-        if row["bull"] > 0 or row["bear"] > 0:
-            scored_articles += 1
-            total_bull_ko += float(row.get("bull_ko") or 0.0) * recency
-            total_bear_ko += float(row.get("bear_ko") or 0.0) * recency
-            total_bull_en += float(row.get("bull_en") or 0.0) * recency
-            total_bear_en += float(row.get("bear_en") or 0.0) * recency
-            sources[source] = sources.get(source, 0) + 1
-
-        # Market buckets only receive stories explicitly related to that market/asset.
+        # Other buckets remain diagnostic only. None can become the final direction.
         for scope in scopes:
-            if scope == "GENERAL":
+            if scope in ("GENERAL", "SOX"):
                 continue
             impact = _asset_move_score(scope, text_value, row)
             target = buckets[scope]
@@ -496,16 +706,13 @@ def analyze_snowball_slm(
             elif impact["bear"] > impact["bull"] and impact["bear"] >= 1.5:
                 target["bear_n"] += 1
             target["reasons"].extend(impact.get("reasons") or [])
-            if scope == "SOX" and row.get("sox_down") and recency >= 0.4:
-                target["sox_n"] += 1
 
-        # The USA equity composite is the unique union of explicit US index stories
-        # and semiconductor stories. Gold/USD/treasury-only stories never enter it.
+        # Legacy US_EQUITY stays only for diagnostic compatibility.
         if "USA" in scopes or "SOX" in scopes:
             target = buckets["US_EQUITY"]
             target["article_count"] += 1
-            target["bull"] += float(row["bull"]) * recency
-            target["bear"] += float(row["bear"]) * recency
+            target["bull"] += float(row.get("bull") or 0.0) * recency
+            target["bear"] += float(row.get("bear") or 0.0) * recency
             if row["bull"] > row["bear"] and row["bull"] >= 1.5:
                 target["bull_n"] += 1
             elif row["bear"] > row["bull"] and row["bear"] >= 1.5:
@@ -517,61 +724,113 @@ def analyze_snowball_slm(
             if "SOX" in scopes and row.get("sox_down") and recency >= 0.4:
                 target["sox_n"] += 1
 
-        if row["bull"] > 0 or row["bear"] > 0:
-            stories.append({
-                "id": str(article.get("id") or key),
-                "source": source,
-                "title": title,
-                "published": str(article.get("published") or "시각 미확인"),
-                "published_ts": float(article.get("published_ts") or now),
-                "scopes": scopes,
-                "bull": round(float(row["bull"]) * recency, 2),
-                "bear": round(float(row["bear"]) * recency, 2),
-                "bull_reasons": list(row.get("bull_reasons") or []),
-                "bear_reasons": list(row.get("bear_reasons") or []),
-            })
+        if not sox_impact.get("relevant"):
+            continue
 
+        target = buckets["SOX"]
+        direct_bull = float(sox_impact.get("direct_bull") or 0.0) * recency
+        direct_bear = float(sox_impact.get("direct_bear") or 0.0) * recency
+        macro_bull = float(sox_impact.get("macro_bull") or 0.0) * recency
+        macro_bear = float(sox_impact.get("macro_bear") or 0.0) * recency
+        article_bull = float(sox_impact.get("bull") or 0.0) * recency
+        article_bear = float(sox_impact.get("bear") or 0.0) * recency
+
+        target["article_count"] += 1
+        target["bull"] += article_bull
+        target["bear"] += article_bear
+        target["direct_bull"] += direct_bull
+        target["direct_bear"] += direct_bear
+        target["macro_bull"] += macro_bull
+        target["macro_bear"] += macro_bear
+
+        if sox_impact.get("direct"):
+            target["direct_articles"] += 1
+            sox_direct_article_count += 1
+            target["direct_reasons"].extend(sox_impact.get("direct_reasons") or [])
+            if direct_bear > direct_bull:
+                target["sox_n"] += 1
+        if sox_impact.get("macro_categories"):
+            target["macro_articles"] += 1
+            sox_macro_article_count += 1
+            target["macro_categories"].extend(sox_impact.get("macro_categories") or [])
+            target["macro_reasons"].extend(sox_impact.get("macro_reasons") or [])
+
+        target["reasons"].extend(sox_impact.get("reasons") or [])
+        if article_bull > article_bear and article_bull >= 0.5:
+            target["bull_n"] += 1
+        elif article_bear > article_bull and article_bear >= 0.5:
+            target["bear_n"] += 1
+
+        scored_articles += 1
+        sources[source] = sources.get(source, 0) + 1
+        total_bull_ko += float(row.get("bull_ko") or 0.0) * recency
+        total_bear_ko += float(row.get("bear_ko") or 0.0) * recency
+        total_bull_en += float(row.get("bull_en") or 0.0) * recency
+        total_bear_en += float(row.get("bear_en") or 0.0) * recency
+
+        stories.append({
+            "id": str(article.get("id") or title_key),
+            "source": source,
+            "title": title,
+            "summary": summary[:600],
+            "published": str(article.get("published") or "시각 미확인"),
+            "published_ts": float(published_ts or now),
+            "scopes": scopes,
+            "sox_relevant": True,
+            "sox_tier": str(sox_impact.get("tier") or "MACRO"),
+            "sox_direct": bool(sox_impact.get("direct")),
+            "sox_bull": round(article_bull, 2),
+            "sox_bear": round(article_bear, 2),
+            "sox_direct_bull": round(direct_bull, 2),
+            "sox_direct_bear": round(direct_bear, 2),
+            "sox_macro_bull": round(macro_bull, 2),
+            "sox_macro_bear": round(macro_bear, 2),
+            "sox_reasons": list(sox_impact.get("reasons") or [])[:8],
+            "bull": round(float(row.get("bull") or 0.0) * recency, 2),
+            "bear": round(float(row.get("bear") or 0.0) * recency, 2),
+            "bull_reasons": list(row.get("bull_reasons") or []),
+            "bear_reasons": list(row.get("bear_reasons") or []),
+        })
+
+    buckets["SOX"]["macro_categories"] = sorted(set(buckets["SOX"]["macro_categories"]))
     market_directions = {
         key: _summarize_market_bucket(value, key)
         for key, value in buckets.items()
     }
-    equity = market_directions["US_EQUITY"]
-    direction = str(equity.get("direction") or "NEUTRAL")
-    relevant = ("US_EQUITY", "KOR", "GOLD", "USD", "TREASURY", "OIL", "MACRO")
-    alert_parts = [
-        f"{key}:{market_directions[key]['direction']}"
-        for key in relevant if market_directions[key]["direction"] in ("BULLISH", "BEARISH", "MIXED")
-    ]
-    alert_confidence = max(
-        [market_directions[key]["confidence"] for key in relevant
-         if market_directions[key]["direction"] in ("BULLISH", "BEARISH")] or [50.0]
-    )
-    confidence = float(equity.get("confidence") or 50.0)
-    reasons = list(equity.get("reasons") or [])
-    reason = f"USA 주식 통합: {equity.get('reason')} | GOLD/USD/국채/원유는 별도 시장으로 분리"
+
+    sox = market_directions["SOX"]
+    direction = str(sox.get("direction") or "NEUTRAL")
+    confidence = float(sox.get("confidence") or 50.0)
+    alert_key = f"SOX:{direction}" if direction in ("BULLISH", "BEARISH") else "NO_DIRECTION"
+    alert_confidence = confidence
+    reasons = list(sox.get("reasons") or [])
     return {
         "engine": "SNOWBALL_SLM",
         "version": SNOWBALL_SLM_VERSION,
-        "direction": direction,  # Compatibility alias = USA equity composite only.
+        "primary_market": "SOX",
+        "direction": direction,
         "confidence": round(confidence, 1),
         "alert_confidence": round(alert_confidence, 1),
-        "positive_points": equity["positive_points"],
-        "negative_points": equity["negative_points"],
-        "gap": equity["gap"],
+        "positive_points": sox["positive_points"],
+        "negative_points": sox["negative_points"],
+        "gap": sox["gap"],
         "positive_ko": round(total_bull_ko, 2),
         "negative_ko": round(total_bear_ko, 2),
         "positive_en": round(total_bull_en, 2),
         "negative_en": round(total_bear_en, 2),
-        "bullish_articles": equity["bullish_articles"],
-        "bearish_articles": equity["bearish_articles"],
+        "bullish_articles": sox["bullish_articles"],
+        "bearish_articles": sox["bearish_articles"],
         "scored_articles": scored_articles,
-        "sox_bearish_articles": market_directions["SOX"]["sox_bearish_articles"],
+        "sox_direct_articles": sox_direct_article_count,
+        "sox_macro_articles": sox_macro_article_count,
+        "sox_bearish_articles": sox["sox_bearish_articles"],
+        "sox_evidence_level": sox.get("evidence_level", "MIXED_OR_INSUFFICIENT"),
         "market_directions": market_directions,
-        "alert_key": "|".join(alert_parts) or "NO_DIRECTION",
-        "sources": ", ".join(f"{k} {v}건" for k, v in sorted(sources.items())) or "뉴스 근거 없음",
+        "alert_key": alert_key,
+        "sources": ", ".join(f"{k} {v}건" for k, v in sorted(sources.items())) or "SOX 관련 뉴스 근거 없음",
         "stories": stories,
-        "reasons": reasons[:6],
-        "reason": reason,
+        "reasons": reasons[:8],
+        "reason": str(sox.get("reason") or "SOX 방향 근거 부족"),
         "analysis_time_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
     }
 
@@ -590,43 +849,41 @@ def _market_label(scope: str) -> str:
     }.get(scope, scope)
 
 
+def _sox_impact_direction(impact: Dict[str, Any]) -> str:
+    direct_bull = float(impact.get("direct_bull") or 0.0)
+    direct_bear = float(impact.get("direct_bear") or 0.0)
+    macro_bull = float(impact.get("macro_bull") or 0.0)
+    macro_bear = float(impact.get("macro_bear") or 0.0)
+    if bool(impact.get("direct")):
+        direct_gap = direct_bull - direct_bear
+        if direct_bull >= 2.4 and direct_bear >= 2.4:
+            if direct_gap >= 1.5:
+                return "BULLISH"
+            if direct_gap <= -1.5:
+                return "BEARISH"
+            return "MIXED"
+        if direct_bull >= 2.4:
+            return "BULLISH"
+        if direct_bear >= 2.4:
+            return "BEARISH"
+    macro_gap = macro_bull - macro_bear
+    if len(set(impact.get("macro_categories") or [])) >= 2:
+        if macro_gap >= 1.2:
+            return "BULLISH"
+        if macro_gap <= -1.2:
+            return "BEARISH"
+    return "NEUTRAL"
+
+
 def _article_market_impacts(article: Dict[str, Any]) -> List[str]:
-    text_value = f"{article.get('title') or ''}. {article.get('summary') or ''}"
     row = _score_story(str(article.get("title") or ""), str(article.get("summary") or ""))
-    impacts = []
-    for scope in _classify_news_scopes(text_value, source=str(article.get("source") or "")):
-        if scope == "GENERAL":
-            continue
-        score = _asset_move_score(scope, text_value, row)
-        if score["bull"] > score["bear"]:
-            direction = "BULLISH"
-        elif score["bear"] > score["bull"]:
-            direction = "BEARISH"
-        elif score["bull"] > 0 or score["bear"] > 0:
-            direction = "MIXED"
-        else:
-            direction = "NEUTRAL"
-        impacts.append(f"{_market_label(scope)} {direction}")
-    return impacts
-
-
-
-
-def _is_new_direction_alert(
-    alert_key: str,
-    alert_confidence: float,
-    min_alert_confidence: float,
-    last_alert_key: str,
-) -> bool:
-    """Only alert when a qualified market-direction key differs from the last sent key."""
-    key = str(alert_key or "").strip()
-    previous = str(last_alert_key or "").strip()
-    try:
-        confidence = float(alert_confidence or 0.0)
-        minimum = float(min_alert_confidence or 0.0)
-    except (TypeError, ValueError):
-        return False
-    return bool(key and key != "NO_DIRECTION" and confidence >= minimum and key != previous)
+    impact = _score_sox_impact(article, fallback=row)
+    if not impact.get("relevant"):
+        return []
+    direction = _sox_impact_direction(impact)
+    score = float(impact.get("bull") or 0.0) - float(impact.get("bear") or 0.0)
+    tier = "직접 반도체 근거" if impact.get("direct") else "거시 보조 근거"
+    return [f"SOX {direction} ({tier}, 순기여 {score:+.2f})"]
 
 
 def format_snowball_slm_message(
@@ -635,109 +892,123 @@ def format_snowball_slm_message(
     naver_meta: Dict[str, Any] = None,
 ) -> str:
     icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "🟡"}
-    markets = a.get("market_directions") or {}
-    d = str(a.get("direction") or "NEUTRAL").upper()
+    sox = (a.get("market_directions") or {}).get("SOX") or {}
+    direction = str(a.get("direction") or sox.get("direction") or "NEUTRAL").upper()
     lines = [
-        f"🧠 [SNOWBALL SLM] 미국 주식 종합 {icons.get(d, '🟡')} {d}",
+        f"🧠 [SNOWBALL SLM] SOX 반도체 향방 {icons.get(direction, '🟡')} {direction}",
         f"• 분석 시각: {a.get('analysis_time_kst', '-')} KST",
-        f"• 엔진: 한글+영문 통합 / 시장·자산별 독립 점수",
+        "• 엔진: SOX 단일 목표 / 직접 반도체 근거 우선 + 거시 변수 보조 반영",
+        f"• SOX 최종 점수: 상승 +{float(sox.get('positive_points') or a.get('positive_points') or 0):.1f} / 하락 -{float(sox.get('negative_points') or a.get('negative_points') or 0):.1f}",
+        f"• 확신도: {float(a.get('confidence') or sox.get('confidence') or 50):.1f}% (점수 기반)",
+        f"• 분석 기사: SOX 관련 {int(a.get('scored_articles') or 0)}건 "
+        f"(직접 반도체 {int(a.get('sox_direct_articles') or 0)}건 / 거시 보조 {int(a.get('sox_macro_articles') or 0)}건)",
+        f"• 직접 반도체 점수: 상승 +{float(sox.get('direct_positive_points') or 0):.1f} / 하락 -{float(sox.get('direct_negative_points') or 0):.1f}",
+        f"• 거시 보조 점수: 상승 +{float(sox.get('macro_positive_points') or 0):.1f} / 하락 -{float(sox.get('macro_negative_points') or 0):.1f}",
     ]
-    order = ("USA", "SOX", "KOR", "GOLD", "USD", "TREASURY", "OIL", "MACRO")
-    if markets:
-        lines.append("• 시장별 방향:")
-        for key in order:
-            result = markets.get(key) or {}
-            direction = str(result.get("direction") or "NEUTRAL")
-            lines.append(
-                f"  - {_market_label(key)}: {icons.get(direction, '🟡')} {direction} "
-                f"(상승 +{float(result.get('positive_points') or 0):.1f}/"
-                f"하락 -{float(result.get('negative_points') or 0):.1f})"
-            )
-    lines.append(
-        f"• 미국 주식 점수: 상승 +{float(a.get('positive_points') or 0):.1f} / "
-        f"하락 -{float(a.get('negative_points') or 0):.1f}"
-    )
-    lines.append(
-        f"• 기사: 전체 분류 {int(a.get('scored_articles') or 0)}건 / "
-        f"미국 주식 상승 {int(a.get('bullish_articles') or 0)}건 / "
-        f"하락 {int(a.get('bearish_articles') or 0)}건"
-    )
-    equity_reasons = (markets.get("US_EQUITY") or {}).get("reasons") or a.get("reasons") or []
-    for item in equity_reasons[:4]:
-        lines.append(f"  - 미국 주식 근거: {item}")
-    lines.append(f"• 데이터 출처: {a.get('sources') or '확인 중'}")
+    direct_reasons = sox.get("direct_reasons") or []
+    macro_reasons = sox.get("macro_reasons") or []
+    if direct_reasons:
+        lines.append("• SOX 직접 근거:")
+        for item in direct_reasons[:4]:
+            lines.append(f"  - {item}")
+    if macro_reasons:
+        lines.append("• SOX 거시 영향:")
+        for item in macro_reasons[:5]:
+            lines.append(f"  - {item}")
+    lines.append(f"• 뉴스 출처: {a.get('sources') or 'SOX 관련 뉴스 근거 없음'}")
 
     if str(naver_briefing or "").strip():
-        meta = naver_meta if isinstance(naver_meta, dict) else {}
-        naver_direction = str(meta.get("direction") or "UNAVAILABLE").upper()
-        naver_icon = {
-            "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡",
-        }.get(naver_direction, "❔")
-        lines.append("")
-        lines.append("📰 [NAVER AI 브리핑 — 신규 발행]")
-        lines.append(f"• 네이버 방향: {naver_icon} {naver_direction}")
-        lines.append(f"• 네이버 분류 근거: {meta.get('reason') or '분류 근거 없음'}")
+        naver_title_match = re.search(r"(?m)^•\s*제목:\s*(.+?)\s*$", str(naver_briefing))
+        naver_title = naver_title_match.group(1).strip() if naver_title_match else "네이버 시장 브리핑"
+        naver_impact = _score_sox_impact({
+            "title": naver_title,
+            "summary": str(naver_briefing),
+            "source": "NAVER",
+        })
+        naver_direction = _sox_impact_direction(naver_impact)
+        lines.extend([
+            "",
+            "📰 [NAVER AI 브리핑 — SOX 관점]",
+            f"• SOX 영향: {icons.get(naver_direction, '🟡')} {naver_direction}",
+        ])
+        if naver_impact.get("direct_reasons"):
+            lines.append(f"• 직접 영향: {', '.join(naver_impact['direct_reasons'][:3])}")
+        if naver_impact.get("macro_reasons"):
+            lines.append(f"• 거시 영향: {', '.join(naver_impact['macro_reasons'][:3])}")
         for briefing_line in str(naver_briefing).splitlines():
             briefing_line = briefing_line.strip()
-            if not briefing_line or briefing_line.startswith("📰 [네이버 AI 브리핑]"):
+            if not briefing_line:
+                continue
+            if briefing_line.startswith("📰 [네이버 AI 브리핑]"):
+                continue
+            if briefing_line.startswith("• 네이버 방향:") or briefing_line.startswith("• 네이버 분류 근거:"):
                 continue
             lines.append(briefing_line)
 
-    lines.append("• 금·달러·국채·원유 뉴스는 해당 자산 점수에만 반영하며 미국 주식 방향에 직접 합산하지 않습니다.")
+    lines.append("• 해석 원칙: 나스닥·금리·달러·VIX·유가는 SOX를 움직이는 보조 요인으로만 반영합니다.")
+    lines.append("• S&P 500 등 미국 전체 시장의 상승만으로 SOX를 상승 판정하지 않습니다.")
     lines.append("• 안전 규칙: 관찰 전용이며 QUANT·자동매매·주문·손절에는 영향을 주지 않습니다.")
     return "\n".join(lines)[:3900]
 
-def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any]) -> float:
-    """Rank market-moving headlines for one-time notification."""
-    text_value = f"{article.get('title') or ''}. {article.get('summary') or ''}".lower()
-    checks = (
-        (4.0, r"\b(?:federal reserve|fed|fomc|cpi|pce|inflation|nonfarm payrolls|unemployment|gdp|treasury yields?|bond yields?|interest rates?|rate cuts?|rate hikes?|tariffs?|sanctions|central banks?|government shutdown|recession|credit crisis)\b"),
-        (3.5, r"\b(?:nasdaq|s\s*&\s*p\s*500|dow jones|wall street|stock market|equity markets?|sox|philadelphia semiconductor index)\b"),
-        (3.5, r"\b(?:semiconductors?|chips?|nvidia|nvda|amd|broadcom|avgo|micron|mu|tsmc|asml|artificial intelligence|ai infrastructure)\b"),
-        (3.0, r"\b(?:earnings|revenue|sales|profits?|guidance|outlook|forecast|export ban|production halt|supply disruption|recall|cyberattack|bankruptcy|default|major lawsuit|regulatory probe|outbreak|contamination)\b"),
-        (2.0, r"(?:실적|매출|영업이익|반도체|엔비디아|삼성전자|SK\s*하이닉스|연준|금리|물가|관세|수출\s*규제|생산\s*중단|공급\s*차질|리콜|감염|파산|신용\s*위기)"),
+
+def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any] = None) -> float:
+    """Rank only stories with a traceable SOX impact; suppress unrelated business incidents."""
+    row = row if isinstance(row, dict) else _score_story(
+        str(article.get("title") or ""), str(article.get("summary") or "")
     )
-    score = sum(weight for weight, pattern in checks if re.search(pattern, text_value, re.I))
-    score += min(2.0, (float(row.get("bull") or 0) + float(row.get("bear") or 0)) * 0.15)
-    return min(10.0, score)
+    impact = _score_sox_impact(article, fallback=row)
+    if not impact.get("relevant"):
+        return 0.0
+    direct = bool(impact.get("direct"))
+    direct_weight = {
+        "SOX_INDEX": 7.0,
+        "SECTOR": 6.0,
+        "AI_DEMAND_POLICY": 5.0,
+        "COMPONENTS": 4.0,
+        "GLOBAL_SEMI_ECOSYSTEM": 2.8,
+        "DIRECT_MIXED": 3.0,
+    }.get(str(impact.get("tier") or ""), 0.0)
+    macro_weight = min(
+        4.0,
+        sum(abs(float(x[1])) for x in SOX_MACRO_RULES if x[0] in set(impact.get("macro_categories") or []))
+    )
+    score = direct_weight + (macro_weight if not direct else min(1.5, macro_weight * 0.35))
+    return round(min(10.0, score), 1)
 
 
 def _format_important_news(articles: Sequence[Dict[str, Any]], analysis: Dict[str, Any]) -> str:
     icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "🟡"}
-    markets = analysis.get("market_directions") or {}
-    equity = str(analysis.get("direction") or "NEUTRAL")
-    lines = [f"📰 [SNOWBALL SLM 중요 뉴스] 미국 주식 종합 {icons.get(equity, '🟡')} {equity}"]
-    for key in ("SOX", "KOR", "GOLD", "USD", "TREASURY", "OIL"):
-        item = markets.get(key) or {}
-        d = str(item.get("direction") or "NEUTRAL")
-        lines.append(f"• {_market_label(key)}: {icons.get(d, '🟡')} {d}")
-    for article in list(articles or [])[:3]:
+    sox = (analysis.get("market_directions") or {}).get("SOX") or {}
+    direction = str(analysis.get("direction") or "NEUTRAL").upper()
+    lines = [
+        f"📰 [SNOWBALL SLM SOX 중요 뉴스] {icons.get(direction, '🟡')} {direction}",
+        f"• SOX 최종 점수: 상승 +{float(sox.get('positive_points') or 0):.1f} / 하락 -{float(sox.get('negative_points') or 0):.1f}",
+    ]
+    emitted = 0
+    for article in list(articles or [])[:5]:
         row = _score_story(str(article.get("title") or ""), str(article.get("summary") or ""))
-        scopes = _classify_news_scopes(
-            f"{article.get('title') or ''}. {article.get('summary') or ''}",
-            source=str(article.get("source") or ""),
-        )
-        impacts = _article_market_impacts(article)
-        if row["bear"] > row["bull"]:
-            article_direction = "BEARISH"
-        elif row["bull"] > row["bear"]:
-            article_direction = "BULLISH"
-        else:
-            article_direction = "NEUTRAL"
-        target_text = ", ".join(_market_label(x) for x in scopes if x != "GENERAL") or "시장 대상 미확인"
+        impact = _score_sox_impact(article, fallback=row)
+        if not impact.get("relevant"):
+            continue
+        article_direction = _sox_impact_direction(impact)
+        icon = icons.get(article_direction, "🟡")
+        tier_label = "직접 반도체 신호" if impact.get("direct") else "SOX 거시 보조 신호"
+        score = float(impact.get("bull") or 0.0) - float(impact.get("bear") or 0.0)
         lines.append("")
         lines.append(f"[{str(article.get('source') or '해외 뉴스')}] {str(article.get('title') or '')[:220]}")
-        lines.append(f"• 영향 대상: {target_text}")
-        lines.append(f"• 공통 문맥 점수(시장 종합 방향 아님): 상승 +{row['bull']:.1f} / 하락 -{row['bear']:.1f}")
-        if impacts:
-            lines.append(f"• 대상별 방향: {' / '.join(impacts)}")
-        reasons = row.get("bear_reasons") if article_direction == "BEARISH" else row.get("bull_reasons")
-        if reasons:
-            lines.append(f"• 핵심: {', '.join(reasons[:2])}")
+        lines.append(f"• SOX 관점: {icon} {article_direction} | {tier_label} | 기여도 {score:+.2f}")
+        for reason in (impact.get("direct_reasons") or [])[:2]:
+            lines.append(f"• 직접 근거: {reason}")
+        for reason in (impact.get("macro_reasons") or [])[:2]:
+            lines.append(f"• 거시 근거: {reason}")
         if article.get("published"):
             lines.append(f"• 발행: {article.get('published')}")
-    lines.append("• 중요 뉴스 선별과 시장별 방향 판정은 동일한 SNOWBALL SLM 엔진을 사용합니다.")
-    lines.append("• 금·달러·국채 뉴스는 미국 주식 방향에 무조건 합산하지 않습니다.")
+        emitted += 1
+        if emitted >= 3:
+            break
+    if emitted == 0:
+        lines.append("• 현재 수집된 새 기사 중 SOX에 연결할 만한 중요 근거가 없습니다.")
+    lines.append("• 무관한 기업 사고·지역 은행 뉴스는 SOX 영향이 확인되지 않으면 제외합니다.")
     lines.append("• QUANT·자동매매·주문에는 영향을 주지 않는 관찰 전용입니다.")
     return "\n".join(lines)[:3500]
 
