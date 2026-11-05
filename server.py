@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.06
+# Version: 11.05.07
+# 11.05.07: Correct date detection and newline handling in server.log rotation.
 # 11.05.06: Rotate the active server.log file to dated archives at midnight and retain three days of archives.
 # 11.05.05: Use blue for all SESSION notices and yellow for neutral/unknown white-circle status markers.
 # 11.05.03: Persist same-day USA early-warning deduplication across server restarts.
@@ -285,7 +286,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.06"
+VERSION = "11.05.07"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -2241,7 +2242,7 @@ def log_to_file(msg):
                 source.seek(max(0, file_size - 16384), os.SEEK_SET)
                 tail_text = source.read().decode("utf-8", errors="replace")
             for line in reversed(tail_text.splitlines()):
-                match = re.match(r"^\\[(\\d{4}-\\d{2}-\\d{2}) ", line)
+                match = re.match(r"^\[(\d{4}-\d{2}-\d{2}) ", line)
                 if match:
                     parsed_date = datetime.strptime(match.group(1), "%Y-%m-%d")
                     return parsed_date.strftime("%Y%m%d")
@@ -2282,7 +2283,7 @@ def log_to_file(msg):
                             # Append the active file to that archive before removing it.
                             with open(LOG_ACTIVE_FILE, "rb") as source, open(archive_path, "ab") as target:
                                 if os.path.getsize(archive_path) > 0:
-                                    target.write(b"\\n")
+                                    target.write(b"\n")
                                 while True:
                                     chunk = source.read(1024 * 1024)
                                     if not chunk:
@@ -2304,7 +2305,7 @@ def log_to_file(msg):
 
             # A fresh active file is created automatically on the first append after rotation.
             with open(LOG_ACTIVE_FILE, "a", encoding="utf-8") as target:
-                target.write(f"{formatted_msg}\\n")
+                target.write(f"{formatted_msg}\n")
             _LOG_ACTIVE_DATE = today_key
 
             # Keep three calendar dates: today and the previous two days.
