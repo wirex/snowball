@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.09
+# Version: 11.05.10
+# 11.05.10: Migrate legacy DAY buffer dates to the prior USA trade date without discarding existing bars.
 # 11.05.09: Treat USA PREMARKET as the new trading-day boundary; retain prior data through DAY and remove midnight resets.
 # 11.05.08: Retry daily log rotation after an archive/rename failure instead of marking the old file current.
 # 11.05.07: Correct date detection and newline handling in server.log rotation.
@@ -288,7 +289,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.09"
+VERSION = "11.05.10"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -6292,7 +6293,13 @@ def _previous_usa_trading_date_for_kis_day(kst_day):
     except Exception:
         pass
     try:
-        return kst_day.date() - timedelta(days=1)
+        if isinstance(kst_day, datetime):
+            fallback_day = kst_day.date()
+        elif hasattr(kst_day, "weekday") and hasattr(kst_day, "isoformat"):
+            fallback_day = kst_day
+        else:
+            fallback_day = datetime.strptime(str(kst_day)[:10], "%Y-%m-%d").date()
+        return fallback_day - timedelta(days=1)
     except Exception:
         return datetime.now(ZoneInfo("Asia/Seoul")).date() - timedelta(days=1)
 
@@ -7596,6 +7603,37 @@ def fetch_market_dataframe(ticker, mode="KOR"):
             last_session = str(
                 last.get("session", "")
             ).strip().upper()
+
+            # One-time compatibility migration:
+            # older builds stamped KST DAY rows with the current KST date.
+            # Re-key those rows to the immediately preceding USA trading date
+            # instead of throwing away the existing live-day buffer on upgrade.
+            if (
+                current_session == "DAY"
+                and last_session == "DAY"
+                and last_date == now_kst.strftime("%Y%m%d")
+                and last_date != current_date
+            ):
+                _migrated_day_rows = 0
+                for _day_row in buf:
+                    if not isinstance(_day_row, dict):
+                        continue
+                    if (
+                        str(_day_row.get("session") or "").upper().strip() == "DAY"
+                        and str(_day_row.get("session_date") or "").strip() == last_date
+                    ):
+                        _day_row["session_date"] = current_date
+                        if str(_day_row.get("stck_bsop_date") or "").strip() == last_date:
+                            _day_row["stck_bsop_date"] = current_date
+                        _migrated_day_rows += 1
+                if _migrated_day_rows:
+                    last_date = current_date
+                    log_to_file(
+                        f"🔄 [USA BUFFER MIGRATION] {ticker} 구버전 DAY 봉 {_migrated_day_rows}개 "
+                        f"| {now_kst.strftime('%Y%m%d')} → 직전 거래일 {current_date} "
+                        f"| 기존 버퍼 유지"
+                    )
+                    save_usa_buffer()
 
             # 세션(DAY/PRE/REG/AFTER) 전환만으로 가격 버퍼를 초기화하지 않는다.
             # 같은 미국 거래일 안에서는 DAY → PRE → REG → AFTER가 하나의 연속
