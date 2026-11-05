@@ -522,49 +522,66 @@ def _score_sox_impact(article: Dict[str, Any], fallback: Dict[str, Any] = None) 
 
 
 def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
-    """Derive the final direction from the actual PHLX SOX index only.
-
-    NQ, VIX, Treasury yields and crude oil are reported as supporting/opposing
-    context, but they are never allowed to create or reverse the SOX direction.
-    """
+    """Use PHLX SOX as the requested index; compare SOXX as the SOXL/SOXS benchmark proxy."""
     metrics = metrics if isinstance(metrics, dict) else {}
     sox = metrics.get("^SOX") if isinstance(metrics.get("^SOX"), dict) else {}
+    soxx = metrics.get("SOXX") if isinstance(metrics.get("SOXX"), dict) else {}
 
-    daily_fresh = bool(sox.get("daily_available") and sox.get("daily_fresh"))
-    intraday_fresh = bool(sox.get("available") and sox.get("fresh"))
-    try:
-        daily_sign = int(sox.get("daily_sentiment_direction") or 0) if daily_fresh else 0
-    except (TypeError, ValueError):
-        daily_sign = 0
-    try:
-        intraday_sign = int(sox.get("sentiment_direction") or 0) if intraday_fresh else 0
-    except (TypeError, ValueError):
-        intraday_sign = 0
+    def _read_direction(item: Dict[str, Any]) -> Dict[str, Any]:
+        daily_fresh = bool(item.get("daily_available") and item.get("daily_fresh"))
+        intraday_fresh = bool(item.get("available") and item.get("fresh"))
+        try:
+            daily_sign = int(item.get("daily_sentiment_direction") or 0) if daily_fresh else 0
+        except (TypeError, ValueError):
+            daily_sign = 0
+        try:
+            intraday_sign = int(item.get("sentiment_direction") or 0) if intraday_fresh else 0
+        except (TypeError, ValueError):
+            intraday_sign = 0
+        if daily_fresh and daily_sign:
+            direction, basis = ("BULLISH" if daily_sign > 0 else "BEARISH"), "DAILY"
+        elif intraday_fresh and intraday_sign:
+            direction = "BULLISH" if intraday_sign > 0 else "BEARISH"
+            basis = "DAILY_NEUTRAL_INTRADAY" if daily_fresh else "INTRADAY_FALLBACK"
+        elif daily_fresh:
+            direction, basis = "NEUTRAL", "DAILY_NEUTRAL"
+        elif intraday_fresh:
+            direction, basis = "NEUTRAL", "INTRADAY_MIXED"
+        else:
+            direction, basis = "INSUFFICIENT", "INSUFFICIENT"
+        return {
+            "direction": direction,
+            "basis": basis,
+            "daily_fresh": daily_fresh,
+            "intraday_fresh": intraday_fresh,
+            "daily_sign": daily_sign,
+            "intraday_sign": intraday_sign,
+            "intraday_conflict": bool(daily_sign and intraday_sign and daily_sign != intraday_sign),
+        }
 
-    def _direction(sign: int) -> str:
-        return "BULLISH" if sign > 0 else ("BEARISH" if sign < 0 else "NEUTRAL")
+    sox_read = _read_direction(sox)
+    soxx_read = _read_direction(soxx)
+    direction = sox_read["direction"]
+    basis = sox_read["basis"]
+    primary_source = (
+        "Yahoo ^SOX — PHLX Semiconductor Index"
+        if direction != "INSUFFICIENT"
+        else "PHLX SOX 직접 데이터 부족"
+    )
+    soxx_fallback_used = False
+    if direction == "INSUFFICIENT" and soxx_read["direction"] in ("BULLISH", "BEARISH"):
+        # Fallback is explicit and lower-confidence: SOXX follows NYSE Semiconductor,
+        # which is the benchmark used by SOXL/SOXS, not the PHLX SOX index.
+        direction = soxx_read["direction"]
+        basis = "SOXX_PROXY_FALLBACK"
+        primary_source = "SOXX 대리 데이터 — SOXL/SOXS 기초지수(ICESEMIT), PHLX SOX 직접 데이터 없음"
+        soxx_fallback_used = True
 
-    intraday_conflict = bool(daily_sign and intraday_sign and daily_sign != intraday_sign)
-    if daily_fresh and daily_sign:
-        direction = _direction(daily_sign)
-        basis = "DAILY"
-        primary_source = "PHLX SOX 일간 종가"
-    elif intraday_fresh and intraday_sign:
-        direction = _direction(intraday_sign)
-        basis = "DAILY_NEUTRAL_INTRADAY" if daily_fresh else "INTRADAY_FALLBACK"
-        primary_source = "PHLX SOX 최신 완료 5/15분봉"
-    elif daily_fresh:
-        direction = "NEUTRAL"
-        basis = "DAILY_NEUTRAL"
-        primary_source = "PHLX SOX 일간 변화 기준 미달"
-    elif intraday_fresh:
-        direction = "NEUTRAL"
-        basis = "INTRADAY_MIXED"
-        primary_source = "PHLX SOX 단기 5/15분 신호 혼조 또는 기준 미달"
-    else:
-        direction = "INSUFFICIENT"
-        basis = "INSUFFICIENT"
-        primary_source = str(sox.get("reason") or sox.get("daily_reason") or "PHLX SOX 직접 데이터 없음")
+    soxx_divergence = bool(
+        sox_read["direction"] in ("BULLISH", "BEARISH")
+        and soxx_read["direction"] in ("BULLISH", "BEARISH")
+        and sox_read["direction"] != soxx_read["direction"]
+    )
 
     macro_symbols = ("NQ=F", "^VIX", "^TNX", "CL=F")
     macro_score = 0.0
@@ -597,15 +614,11 @@ def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
         macro_fresh_count += 1
         macro_score += contribution
         if direction == "BULLISH":
-            aligned = contribution > 1e-8
-            opposed = contribution < -1e-8
+            aligned, opposed = contribution > 1e-8, contribution < -1e-8
         elif direction == "BEARISH":
-            aligned = contribution < -1e-8
-            opposed = contribution > 1e-8
+            aligned, opposed = contribution < -1e-8, contribution > 1e-8
         else:
-            aligned = False
-            opposed = False
-
+            aligned = opposed = False
         if aligned:
             macro_supporting += 1
             stance = "SOX 우호"
@@ -615,7 +628,6 @@ def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
         else:
             macro_neutral += 1
             stance = "중립"
-
         macro_details.append({
             "symbol": symbol,
             "contribution": round(contribution, 2),
@@ -639,9 +651,18 @@ def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
     else:
         macro_alignment = "NO_DATA"
 
+    # A divergence is a material warning for SOXL/SOXS, whose benchmark is ICESEMIT.
+    execution_warning = (
+        "PHLX SOX와 SOXX(ICESEMIT 대리) 방향 불일치"
+        if soxx_divergence
+        else "SOX/ICESEMIT 대리 방향 일치"
+        if sox_read["direction"] in ("BULLISH", "BEARISH")
+        and soxx_read["direction"] == sox_read["direction"]
+        else "기초지수 대조 데이터 부족"
+    )
+
     return {
         "direction": direction,
-        # Backward-compatible regime alias; it is now mapped from SOX, never from NQ/VIX.
         "regime": {
             "BULLISH": "RISK_ON",
             "BEARISH": "RISK_OFF",
@@ -650,15 +671,31 @@ def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
         }.get(direction, "INSUFFICIENT"),
         "basis": basis,
         "primary_source": primary_source,
-        "sox_daily_direction": _direction(daily_sign) if daily_fresh else "UNAVAILABLE",
-        "sox_intraday_direction": _direction(intraday_sign) if intraday_fresh else "UNAVAILABLE",
-        "sox_daily_fresh": daily_fresh,
-        "sox_intraday_fresh": intraday_fresh,
-        "sox_intraday_conflict": intraday_conflict,
-        "sox_daily_change_pct": sox.get("daily_change_pct") if daily_fresh else None,
-        "sox_intraday_change_5m": sox.get("change_5m") if intraday_fresh else None,
-        "sox_intraday_change_15m": sox.get("change_15m") if intraday_fresh else None,
+        "sox_daily_direction": (
+            "BULLISH" if sox_read["daily_sign"] > 0 else
+            "BEARISH" if sox_read["daily_sign"] < 0 else
+            "NEUTRAL" if sox_read["daily_fresh"] else "UNAVAILABLE"
+        ),
+        "sox_intraday_direction": (
+            "BULLISH" if sox_read["intraday_sign"] > 0 else
+            "BEARISH" if sox_read["intraday_sign"] < 0 else
+            "NEUTRAL" if sox_read["intraday_fresh"] else "UNAVAILABLE"
+        ),
+        "sox_daily_fresh": sox_read["daily_fresh"],
+        "sox_intraday_fresh": sox_read["intraday_fresh"],
+        "sox_intraday_conflict": sox_read["intraday_conflict"],
+        "sox_daily_change_pct": sox.get("daily_change_pct") if sox_read["daily_fresh"] else None,
+        "sox_intraday_change_5m": sox.get("change_5m") if sox_read["intraday_fresh"] else None,
+        "sox_intraday_change_15m": sox.get("change_15m") if sox_read["intraday_fresh"] else None,
         "sox_daily_trade_date": sox.get("daily_trade_date"),
+        "soxx_direction": soxx_read["direction"],
+        "soxx_daily_change_pct": soxx.get("daily_change_pct") if soxx_read["daily_fresh"] else None,
+        "soxx_intraday_change_15m": soxx.get("change_15m") if soxx_read["intraday_fresh"] else None,
+        "soxx_daily_fresh": soxx_read["daily_fresh"],
+        "soxx_intraday_fresh": soxx_read["intraday_fresh"],
+        "soxx_fallback_used": soxx_fallback_used,
+        "soxx_divergence": soxx_divergence,
+        "execution_warning": execution_warning,
         "macro_score": round(macro_score, 2),
         "macro_alignment": macro_alignment,
         "macro_fresh_count": macro_fresh_count,
