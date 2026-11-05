@@ -3,6 +3,7 @@ import unittest
 
 from snowball_slm import (
     analyze_snowball_slm, _classify_news_scopes, _naver_publication_key,
+    _is_new_direction_alert,
     format_snowball_slm_message, _format_important_news,
 )
 
@@ -135,6 +136,27 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertIn("• 네이버 방향: 🔴 BEARISH", message)
         self.assertIn("• 요약: 외국인 매도세로 지수가 하락했다.", message)
         self.assertIn("• 네이버 분류 근거: 하락 근거 우세", message)
+
+    def test_identical_market_alert_key_is_not_sent_again_every_five_minutes(self):
+        alert_key = "USD:BEARISH|GOLD:BULLISH|TREASURY:BULLISH"
+
+        self.assertFalse(
+            _is_new_direction_alert(alert_key, 90.0, 72.0, alert_key)
+        )
+        self.assertTrue(
+            _is_new_direction_alert(
+                "USD:BEARISH|GOLD:BULLISH|TREASURY:BULLISH|KOR:BEARISH",
+                90.0,
+                72.0,
+                alert_key,
+            )
+        )
+        self.assertFalse(
+            _is_new_direction_alert("NO_DIRECTION", 99.0, 72.0, "")
+        )
+        self.assertFalse(
+            _is_new_direction_alert("USD:BEARISH", 65.0, 72.0, "")
+        )
 
 if __name__ == "__main__":
     unittest.main()
