@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.04.16
+# Version: 11.05.01
+# 11.05.01: Send explicit, independently tracked KOR/USA session START and END Telegram notices for DAY, PREMARKET, REGULAR, AFTER, and the 08:00~10:00 GAP.
 # 11.04.16: Cap USA buys by KIS orderable amount and quantity; refresh buying power and retry once with a smaller size after an insufficient-funds rejection; do not report unknown fill prices as $0.00.
 # 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
@@ -280,7 +281,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.04.16"
+VERSION = "11.05.01"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -1358,6 +1359,169 @@ def _usa_session_time_range_label(session) -> str:
     return labels.get(session, "")
 
 
+def notify_market_session_boundaries():
+    """KOR/USA 세션 경계를 선택된 CURRENT_MODE와 독립적으로 감지해 START/END를 전송한다."""
+    try:
+        LIVE_CONFIG["_SESSION_BOUNDARY_TELEGRAM_V2"] = True
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_kst_hm = now_kst.strftime("%H%M")
+
+        # KOR 정규장: 국내 거래일의 09:00~15:30 KST.
+        kor_open, _kor_reason = is_trading_day(mode="KOR")
+        kor_session = (
+            "REGULAR"
+            if kor_open and "0900" <= now_kst_hm < "1530"
+            else "CLOSED"
+        )
+        kor_date = now_kst.strftime("%Y-%m-%d")
+        kor_snapshot = {
+            "session": kor_session,
+            "session_key": f"KOR:{kor_date}:{kor_session}",
+            "label": "KOR 정규장",
+            "range": "KST 09:00~15:30",
+            "date": kor_date,
+        }
+
+        # USA 세션은 KIS DAY(한국 거래일)와 NY 기준 세션을 기존 판정 함수로 통일한다.
+        usa_session = get_usa_session(now_ny)
+        if usa_session != "CLOSED":
+            usa_open, _usa_reason = is_trading_day(mode="USA")
+            if not usa_open:
+                usa_session = "CLOSED"
+
+        usa_labels = {
+            "DAY": "USA DAY 주간거래",
+            "PREMARKET": "USA PREMARKET 프리마켓",
+            "REGULAR": "USA REGULAR 정규장",
+            "AFTER": "USA AFTER 애프터마켓",
+            "GAP": "USA GAP 거래 공백",
+            "CLOSED": "USA 장외/휴장",
+        }
+        usa_date = (
+            now_kst.strftime("%Y-%m-%d")
+            if usa_session == "DAY"
+            else now_ny.strftime("%Y-%m-%d")
+        )
+        usa_snapshot = {
+            "session": usa_session,
+            "session_key": f"USA:{usa_date}:{usa_session}",
+            "label": usa_labels.get(usa_session, f"USA {usa_session}"),
+            "range": _usa_session_time_range_label(usa_session) or (
+                "KST 08:00~10:00 (AFTER 종료 후 DAY 시작 전, 거래 중단)"
+                if usa_session == "GAP" else "정규 거래시간 외"
+            ),
+            "date": usa_date,
+        }
+
+        snapshots = {"KOR": kor_snapshot, "USA": usa_snapshot}
+        notice_state = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_STATE")
+        if not isinstance(notice_state, dict):
+            notice_state = {}
+        attempts = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_ATTEMPTS")
+        if not isinstance(attempts, dict):
+            attempts = {}
+
+        clock_line = (
+            f"• 감지 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST"
+        )
+        for market in ("KOR", "USA"):
+            current = snapshots[market]
+            previous = notice_state.get(market)
+            current_session = str(current.get("session") or "CLOSED").upper()
+            current_key = str(current.get("session_key") or "")
+
+            # 프로세스 시작 시 이미 열린 세션은 START로 오인하지 않고 ACTIVE로 표시한다.
+            if previous is None:
+                if current_session == "CLOSED":
+                    notice_state[market] = current
+                    continue
+                attempt_key = f"{market}:BOOT:{current_key}"
+                first_line = (
+                    f"🟡 [{market}] [SESSION] ACTIVE — "
+                    f"{current.get('label')} 진행 중 (서버 시작 시 감지)"
+                )
+                msg = (
+                    f"{first_line}\n"
+                    f"• 세션 시간: {current.get('range')}\n"
+                    f"{clock_line}"
+                )
+            else:
+                previous_session = str(previous.get("session") or "CLOSED").upper()
+                previous_key = str(previous.get("session_key") or "")
+                if previous_session == current_session and previous_key == current_key:
+                    continue
+                if previous_session == "CLOSED" and current_session == "CLOSED":
+                    notice_state[market] = current
+                    continue
+
+                lines = []
+                # 이전 세션 종료를 새 세션 시작과 분리해서 명확히 표기한다.
+                if previous_session != "CLOSED":
+                    lines.extend([
+                        f"🔴 [{market}] [SESSION] END — "
+                        f"{previous.get('label') or previous_session} 종료",
+                        f"• 세션 시간: {previous.get('range') or '시간 정보 없음'}",
+                    ])
+                if current_session != "CLOSED":
+                    lines.extend([
+                        f"🟢 [{market}] [SESSION] START — "
+                        f"{current.get('label') or current_session} 시작",
+                        f"• 세션 시간: {current.get('range') or '시간 정보 없음'}",
+                    ])
+                    if market == "USA" and current_session == "PREMARKET":
+                        lines.append(f"• Snowball 버전: {VERSION}")
+                if not lines:
+                    notice_state[market] = current
+                    continue
+                lines.append(clock_line)
+                msg = "\n".join(lines)
+                attempt_key = f"{market}:{previous_key}->{current_key}"
+
+            # Telegram 오류 시 30초 간격으로만 재시도해 루프/알림 폭주를 막는다.
+            last_attempt = float(attempts.get(attempt_key, 0) or 0)
+            now_ts = time.time()
+            if now_ts - last_attempt < 30.0:
+                continue
+            attempts[attempt_key] = now_ts
+
+            try:
+                sent = bool(send_telegram_message(msg))
+            except Exception as _telegram_session_error:
+                sent = False
+                log_to_file(
+                    f"⚠️ [SESSION NOTICE] {market} Telegram 예외: "
+                    f"{type(_telegram_session_error).__name__}: {_telegram_session_error}"
+                )
+
+            if sent:
+                log_to_all(COL_SUMM, msg)
+                notice_state[market] = current
+                attempts.pop(attempt_key, None)
+                if market == "KOR" and current_session == "REGULAR":
+                    LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = current.get("date", "")
+                log_to_file(
+                    f"✅ [SESSION NOTICE] {market} Telegram 전송 성공 "
+                    f"| session={current_session} key={current_key}"
+                )
+            else:
+                log_event_keepalive(
+                    f"SESSION_NOTICE_RETRY_{market}",
+                    f"⚠️ [SESSION NOTICE] {market} START/END 전송 실패 — 30초 후 재시도",
+                    interval_sec=30,
+                )
+
+        LIVE_CONFIG["_MARKET_SESSION_NOTICE_STATE"] = notice_state
+        LIVE_CONFIG["_MARKET_SESSION_NOTICE_ATTEMPTS"] = attempts
+
+    except Exception as e:
+        log_event_keepalive(
+            "MARKET_SESSION_NOTICE_ERROR",
+            f"⚠️ [SESSION NOTICE] 경계 감지 실패: {type(e).__name__}: {e}",
+            interval_sec=60,
+        )
+
+
 def is_usa_day_hours(now_ny=None) -> bool:
     return get_usa_session(now_ny) == "DAY"
 
@@ -2218,7 +2382,7 @@ def send_telegram_message(msg, manual_ai=False):
     # extended-hours price discovery begins; suppressing it leaves users seeing only DAY state.
     _telegram_session_boundary = bool(
         "[SESSION]" in str(msg)
-        and any(_session_word in str(msg) for _session_word in ("→", " 시작", " 종료"))
+        and any(_session_word in str(msg) for _session_word in ("→", " 시작", " 종료", " 진행 중"))
     )
     if (
         _background_only
@@ -4136,48 +4300,8 @@ def process_market_session_boundaries(mode: str):
             open_due = hm >= "0900" and hm < "1530"
             close_due = hm >= "1530"
 
-            # 10.20.08: 국장 시작 알림을 신호 리셋과 분리해 거래일당 1회 보낸다.
-            # 프로세스가 장 시작 뒤에 올라와도 정규장 중이면 알림을 놓치지 않는다.
-            notice_key = str(LIVE_CONFIG.get("_KOR_SESSION_NOTICE_KEY") or "")
-            if open_due and notice_key != session_date:
-                notice_now_ts = time.time()
-                last_check_ts = float(
-                    LIVE_CONFIG.get("_KOR_SESSION_NOTICE_CHECK_TS", 0.0) or 0.0
-                )
-                if notice_now_ts - last_check_ts >= 30.0:
-                    LIVE_CONFIG["_KOR_SESSION_NOTICE_CHECK_TS"] = notice_now_ts
-                    try:
-                        kor_is_open, _kor_day_reason = is_trading_day(mode="KOR")
-                    except Exception:
-                        kor_is_open = False
-                        _kor_day_reason = "거래일 판정 예외"
-                    if kor_is_open:
-                        notice_msg = "🇰🇷 [SESSION] KOR 정규장 시작 (KST 09:00~15:30)"
-                        notice_sent = bool(send_telegram_message(notice_msg))
-                        if notice_sent:
-                            log_to_all(COL_SUMM, notice_msg)
-                            LIVE_CONFIG["_KOR_SESSION_NOTICE_KEY"] = session_date
-                            try:
-                                save_engine_state()
-                            except Exception as _kor_session_save_error:
-                                log_to_file(
-                                    f"⚠️ [KOR SESSION NOTICE] 상태 저장 실패: "
-                                    f"{type(_kor_session_save_error).__name__}: {_kor_session_save_error}"
-                                )
-                            log_to_file(
-                                f"✅ [KOR SESSION NOTICE] Telegram 전송 성공 | key={session_date}"
-                            )
-                        else:
-                            log_to_file(
-                                f"⚠️ [KOR SESSION NOTICE] Telegram 전송 실패/미설정 "
-                                f"| key={session_date} | 30초 후 재시도"
-                            )
-                    else:
-                        log_event_keepalive(
-                            "KOR_SESSION_NOTICE_NOT_TRADING_DAY",
-                            f"ℹ️ [KOR SESSION NOTICE] 시작 알림 대기 — {_kor_day_reason}",
-                            interval_sec=300,
-                        )
+            # 11.05.01: KOR START/END Telegram notices are sent by the independent
+            # notify_market_session_boundaries() observer, including when AUTO selects USA.
 
             if open_due and str(
                 LIVE_CONFIG.get("SESSION_OPEN_RESET_KEY", "") or ""
@@ -20234,56 +20358,13 @@ def update_hybrid_market_mode():
 
                 session_time_label = _usa_session_time_range_label(usa_session)
 
-                prev_usa_session = str(
-                    LIVE_CONFIG.get("LAST_USA_SESSION") or ""
-                ).upper()
-
                 if usa_session == "CLOSED":
-                    # 주말/장외는 새 세션이 아니다. 실제 활성 세션에서 닫힌 경우만 종료 알림을 보낸다.
-                    if prev_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
-                        prev_label = {
-                            "DAY": "USA 주간거래",
-                            "PREMARKET": "USA 프리마켓",
-                            "REGULAR": "USA 정규장",
-                            "AFTER": "USA 애프터마켓",
-                        }.get(prev_usa_session, prev_usa_session)
-                        msg = f"🇺🇸 [SESSION] {prev_label} 종료 → USA 장외/휴장"
-                        log_to_all(COL_SUMM, msg)
-                        send_telegram_message(msg)
-                    else:
-                        _session_skip_msg = "ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략"
-                        log_to_file(_session_skip_msg)
-                        log_to_sheet_col(COL_SUMM, _session_skip_msg)
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
                     LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
                     LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
-                else:
-                    if prev_usa_session in ("DAY", "GAP", "PREMARKET", "REGULAR", "AFTER") and prev_usa_session != usa_session:
-                        prev_label = {
-                            "DAY": "USA 주간거래",
-                            "GAP": "USA 세션 공백",
-                            "PREMARKET": "USA 프리마켓",
-                            "REGULAR": "USA 정규장",
-                            "AFTER": "USA 애프터마켓",
-                        }.get(prev_usa_session, prev_usa_session)
-                        msg = (
-                            f"🇺🇸 [SESSION] {prev_label} → "
-                            f"{session_label_short}"
-                            f"{f' ({session_time_label})' if session_time_label else ''}"
-                        )
-                    else:
-                        msg = (
-                            f"🇺🇸 [SESSION] {session_label_short} 시작"
-                            f"{f' ({session_time_label})' if session_time_label else ''}"
-                        )
 
-                    # 10.29.20: Include the source-code version on USA premarket entry alerts.
-                    if usa_session == "PREMARKET":
-                        msg += f"\n📌 Snowball 버전: {VERSION}"
-
-                    log_to_all(COL_SUMM, msg)
-                    send_telegram_message(msg)
-
+                # 11.05.01: Explicit session notices are sent by the independent
+                # observer; retain LAST_USA_SESSION for existing signal-continuity logic.
                 LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
 
             # =====================================================
@@ -20306,48 +20387,13 @@ def update_hybrid_market_mode():
                 usa_session = get_usa_session()
                 prev_usa_session = str(LIVE_CONFIG.get("LAST_USA_SESSION") or "").upper()
                 if usa_session != prev_usa_session:
-                    session_label = {
-                        "DAY": "USA 주간거래",
-                        "GAP": "USA 세션 공백",
-                        "PREMARKET": "USA 프리마켓",
-                        "REGULAR": "USA 정규장",
-                        "AFTER": "USA 애프터마켓",
-                        "CLOSED": "USA 장외/휴장",
-                    }.get(usa_session, "USA 장외/휴장")
-                    prev_label = {
-                        "DAY": "USA 주간거래",
-                        "GAP": "USA 세션 공백",
-                        "PREMARKET": "USA 프리마켓",
-                        "REGULAR": "USA 정규장",
-                        "AFTER": "USA 애프터마켓",
-                    }.get(prev_usa_session, "")
                     if usa_session == "CLOSED":
-                        # 종료 시점의 알림은 가능하지만, CLOSED 자체를 '시작'으로 표현하지 않는다.
                         LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
                         LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
                         LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
-                        if prev_label:
-                            msg = f"🇺🇸 [SESSION] {prev_label} 종료 → USA 장외/휴장"
-                            log_to_all(COL_SUMM, msg)
-                            send_telegram_message(msg)
-                        else:
-                            _session_skip_msg = "ℹ️ [SESSION] USA 장외/휴장 상태 — 세션 시작 알림 생략"
-                            log_to_file(_session_skip_msg)
-                            log_to_sheet_col(COL_SUMM, _session_skip_msg)
-                    else:
-                        _session_range = _usa_session_time_range_label(usa_session)
-                        msg = (
-                            f"🇺🇸 [SESSION] {prev_label} → {session_label}"
-                            if prev_label
-                            else f"🇺🇸 [SESSION] {session_label} 시작"
-                        )
-                        if _session_range:
-                            msg += f" ({_session_range})"
-                        # 10.29.20: Include the source-code version on USA premarket entry alerts.
-                        if usa_session == "PREMARKET":
-                            msg += f"\n📌 Snowball 버전: {VERSION}"
-                        log_to_all(COL_SUMM, msg)
-                        send_telegram_message(msg)
+
+                    # 11.05.01: The independent session observer sends distinct END/START
+                    # messages. This state remains for premarket-to-regular status reporting.
                     LIVE_CONFIG["LAST_USA_SESSION"] = usa_session
 
                     # 10.09.01: PREMARKET→REGULAR 전환 시 현재 Quant 방향/매매 모드를 한 번 보고한다.
@@ -29231,6 +29277,8 @@ def data_thread():
                 except Exception as sheet_e:
                     log_to_file(f"⚠️ [DATA_THREAD] 구글 시트 동기화 실패: {sheet_e}")
 
+            # Session boundaries are tracked independently of the currently selected market mode.
+            notify_market_session_boundaries()
             update_hybrid_market_mode()
             _, target_mode = resolve_session_mode()
 
