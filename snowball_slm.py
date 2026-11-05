@@ -214,8 +214,17 @@ def _classify_news_scopes(text: str, source: str = "") -> List[str]:
         "MACRO": r"(?:\bfederal reserve\b|\bfed\b|\bfomc\b|\bcpi\b|\bpce\b|\binflation\b|\bnonfarm payrolls?\b|\bunemployment\b|\bgdp\b|\btariffs?\b|\bsanctions\b|\bcentral banks?\b|\bmidterm elections?\b|\belection\b|\btrade agenda\b|\bgovernment shutdown\b|\brecession\b|연준|금리\s*정책|물가|인플레이션|고용지표|실업률|GDP|관세|무역정책|제재|중간선거|대선|총선|정부\s*셧다운|경기침체)",
     }
     for scope, pattern in patterns.items():
-        if re.search(pattern, value, re.I):
-            scopes.append(scope)
+        if not re.search(pattern, value, re.I):
+            continue
+        if scope == "SOX" and "KOR" in scopes:
+            explicit_sox_or_us_chip = re.search(
+                r"(?:\\bSOX\\b|philadelphia semiconductor index|nvidia|\\bnvda\\b|\\bamd\\b|micron|\\bmu\\b|broadcom|\\bavgo\\b|tsmc|asml|arm holdings)",
+                value,
+                re.I,
+            )
+            if not explicit_sox_or_us_chip:
+                continue
+        scopes.append(scope)
 
     # Naver's native Korean stock briefing is treated as KOR only when no
     # explicit non-equity asset scope was found in the briefing.
@@ -432,10 +441,11 @@ def analyze_snowball_slm(
         f"{key}:{market_directions[key]['direction']}"
         for key in relevant if market_directions[key]["direction"] in ("BULLISH", "BEARISH", "MIXED")
     ]
-    confidence = max(
+    alert_confidence = max(
         [market_directions[key]["confidence"] for key in relevant
          if market_directions[key]["direction"] in ("BULLISH", "BEARISH")] or [50.0]
     )
+    confidence = float(equity.get("confidence") or 50.0)
     reasons = list(equity.get("reasons") or [])
     reason = f"USA 주식 통합: {equity.get('reason')} | GOLD/USD/국채/원유는 별도 시장으로 분리"
     return {
@@ -443,6 +453,7 @@ def analyze_snowball_slm(
         "version": SNOWBALL_SLM_VERSION,
         "direction": direction,  # Compatibility alias = USA equity composite only.
         "confidence": round(confidence, 1),
+        "alert_confidence": round(alert_confidence, 1),
         "positive_points": equity["positive_points"],
         "negative_points": equity["negative_points"],
         "gap": equity["gap"],
@@ -577,9 +588,9 @@ def _format_important_news(articles: Sequence[Dict[str, Any]], analysis: Dict[st
         lines.append("")
         lines.append(f"[{str(article.get('source') or '해외 뉴스')}] {str(article.get('title') or '')[:220]}")
         lines.append(f"• 영향 대상: {target_text}")
-        lines.append(f"• 기사 문맥: {icons.get(article_direction, '⚪')} {article_direction} | 상승 +{row['bull']:.1f} / 하락 -{row['bear']:.1f}")
+        lines.append(f"• 공통 문맥 점수(시장 종합 방향 아님): 상승 +{row['bull']:.1f} / 하락 -{row['bear']:.1f}")
         if impacts:
-            lines.append(f"• 자산별 해석: {' / '.join(impacts)}")
+            lines.append(f"• 대상별 방향: {' / '.join(impacts)}")
         reasons = row.get("bear_reasons") if article_direction == "BEARISH" else row.get("bull_reasons")
         if reasons:
             lines.append(f"• 핵심: {', '.join(reasons[:2])}")
@@ -694,6 +705,7 @@ def run_snowball_slm_thread(
             )
             direction = str(analysis.get("direction") or "NEUTRAL").upper()
             confidence = float(analysis.get("confidence") or 0)
+            alert_confidence = float(analysis.get("alert_confidence") or confidence)
             alert_key = str(analysis.get("alert_key") or "NO_DIRECTION")
 
             # The same SLM analysis thread also owns important-headline notifications.
@@ -756,7 +768,7 @@ def run_snowball_slm_thread(
             last_alert = str(state.get("last_alert_direction") or "").upper()
             if (
                 alert_key != "NO_DIRECTION"
-                and confidence >= float(min_alert_confidence)
+                and alert_confidence >= float(min_alert_confidence)
                 and alert_key != last_alert
             ):
                 message = format_snowball_slm_message(analysis)
