@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.15"
+SNOWBALL_SLM_VERSION = "11.05.16"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -514,11 +514,11 @@ def _article_market_impacts(article: Dict[str, Any]) -> List[str]:
 
 
 def format_snowball_slm_message(a: Dict[str, Any]) -> str:
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "⚪"}
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "🟡"}
     markets = a.get("market_directions") or {}
     d = str(a.get("direction") or "NEUTRAL").upper()
     lines = [
-        f"🧠 [SNOWBALL SLM] 미국 주식 종합 {icons.get(d, '⚪')} {d}",
+        f"🧠 [SNOWBALL SLM] 미국 주식 종합 {icons.get(d, '🟡')} {d}",
         f"• 분석 시각: {a.get('analysis_time_kst', '-')} KST",
         f"• 엔진: 한글+영문 통합 / 시장·자산별 독립 점수",
     ]
@@ -529,7 +529,7 @@ def format_snowball_slm_message(a: Dict[str, Any]) -> str:
             result = markets.get(key) or {}
             direction = str(result.get("direction") or "NEUTRAL")
             lines.append(
-                f"  - {_market_label(key)}: {icons.get(direction, '⚪')} {direction} "
+                f"  - {_market_label(key)}: {icons.get(direction, '🟡')} {direction} "
                 f"(상승 +{float(result.get('positive_points') or 0):.1f}/"
                 f"하락 -{float(result.get('negative_points') or 0):.1f})"
             )
@@ -567,14 +567,14 @@ def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any]) -> floa
 
 
 def _format_important_news(articles: Sequence[Dict[str, Any]], analysis: Dict[str, Any]) -> str:
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "⚪"}
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "🟡"}
     markets = analysis.get("market_directions") or {}
     equity = str(analysis.get("direction") or "NEUTRAL")
-    lines = [f"📰 [SNOWBALL SLM 중요 뉴스] 미국 주식 종합 {icons.get(equity, '⚪')} {equity}"]
+    lines = [f"📰 [SNOWBALL SLM 중요 뉴스] 미국 주식 종합 {icons.get(equity, '🟡')} {equity}"]
     for key in ("SOX", "KOR", "GOLD", "USD", "TREASURY", "OIL"):
         item = markets.get(key) or {}
         d = str(item.get("direction") or "NEUTRAL")
-        lines.append(f"• {_market_label(key)}: {icons.get(d, '⚪')} {d}")
+        lines.append(f"• {_market_label(key)}: {icons.get(d, '🟡')} {d}")
     for article in list(articles or [])[:3]:
         row = _score_story(str(article.get("title") or ""), str(article.get("summary") or ""))
         scopes = _classify_news_scopes(
