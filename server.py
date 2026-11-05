@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.26
+# Version: 11.05.27
+# 11.05.27: Route USA local AI final direction through fresh PHLX SOX index data; macro signals remain secondary.
 # 11.05.26: Make live USA direction SOX-first using Yahoo ^SOX PHLX index; NQ/VIX/TNX/oil are secondary context only.
 # 11.05.25: Make USA news summaries and Gainz integrated-news direction SOX-first; retain KOR-specific path for KOR mode.
 # 11.05.24: Separate SOX semiconductor scoring from broad US-equity sentiment; explicit index/sector weakness outranks generic market tone.
@@ -301,9 +302,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.26"
+VERSION = "11.05.27"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.26"
+USA_ENGINE_VERSION = "11.05.27"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -23164,28 +23165,93 @@ def run_local_ai_market_assessment(market):
 
     gap = positive - negative
     if positive_votes >= 2 and gap >= 2.3:
-        direction = "BULLISH"
+        weighted_direction = "BULLISH"
         dominant_votes = positive_votes
     elif negative_votes >= 2 and gap <= -2.3:
-        direction = "BEARISH"
+        weighted_direction = "BEARISH"
         dominant_votes = negative_votes
     else:
-        direction = "NEUTRAL"
+        weighted_direction = "NEUTRAL"
         dominant_votes = max(positive_votes, negative_votes)
 
     confidence = (
         min(94.0, 50.0 + abs(gap) * 3.8 + min(dominant_votes, 5) * 2.0)
-        if direction in ("BULLISH", "BEARISH") else 50.0
+        if weighted_direction in ("BULLISH", "BEARISH") else 50.0
     )
-    reason = (
-        f"상승 근거 +{positive:.1f}점 / 하락 근거 -{negative:.1f}점 "
-        f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
-    )
+    direction = weighted_direction
+    direction_source = "한국 지수/수급·선물 참고 점수" if market == "KOR" else "SOX 직접 지표 확인 전"
+
+    if market == "USA":
+        # USA local analysis has one final objective: PHLX SOX.
+        monitor_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
+        monitor_ts = _local_ai_safe_float(
+            LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS")
+        )
+        monitor_age = max(0.0, time.time() - monitor_ts) if monitor_ts is not None else 999999.0
+        monitor_fresh = isinstance(monitor_snapshot, dict) and monitor_age <= 180.0
+        sox_news = ((news.get("market_directions") or {}).get("SOX") or {})
+        sox_news_direction = str(sox_news.get("direction") or "NEUTRAL").upper()
+        sox_news_evidence = str(sox_news.get("evidence_level") or "MIXED_OR_INSUFFICIENT").upper()
+
+        if monitor_fresh and str(monitor_snapshot.get("direction") or "INSUFFICIENT").upper() in (
+            "BULLISH", "BEARISH", "NEUTRAL"
+        ):
+            direction = str(monitor_snapshot.get("direction")).upper()
+            basis = str(monitor_snapshot.get("basis") or "UNKNOWN")
+            direction_source = f"실시간 PHLX SOX 직접 지수 ({basis}, age={monitor_age:.0f}s)"
+            confidence = (
+                80.0 if basis == "DAILY" and direction in ("BULLISH", "BEARISH")
+                else 70.0 if direction in ("BULLISH", "BEARISH")
+                else 50.0
+            )
+            macro_alignment = str(monitor_snapshot.get("macro_alignment") or "NO_DATA")
+            reason = (
+                f"SOX 최종 방향 {direction} — {direction_source} | "
+                f"나스닥·VIX·금리·유가 보조 정합={macro_alignment}"
+            )
+            evidence.insert(0, f"SOX 최종 방향은 ^SOX 직접 지수로 판정: {direction}")
+            if bool(monitor_snapshot.get("sox_intraday_conflict")):
+                evidence.insert(1, "SOX 일간 추세와 단기 완료봉이 엇갈림 — 일간 추세를 우선 표시")
+        elif sox_news_direction in ("BULLISH", "BEARISH") and sox_news_evidence in (
+            "DIRECT", "MACRO_ONLY"
+        ):
+            direction = sox_news_direction
+            direction_source = f"SOX 관련 최신 뉴스 ({sox_news_evidence}) — 실시간 ^SOX 직접 데이터 없음"
+            confidence = min(
+                68.0 if sox_news_evidence == "DIRECT" else 58.0,
+                float(sox_news.get("confidence") or 50.0),
+            )
+            reason = (
+                f"SOX 뉴스 기준 임시 방향 {direction} — {direction_source} | "
+                f"실시간 PHLX SOX 데이터 수신 시 해당 데이터가 우선"
+            )
+            evidence.insert(0, f"SOX 뉴스 방향 임시 적용: {direction} ({sox_news_evidence})")
+        else:
+            direction = "NEUTRAL"
+            direction_source = "실시간 ^SOX 직접 데이터/직접 뉴스 근거 부족"
+            confidence = 50.0
+            reason = "SOX 방향 판단 보류 — 나스닥·VIX·금리·유가만으로 반도체 방향을 추정하지 않음"
+            evidence.insert(0, "SOX 직접 방향 근거 부족: 일반 거시 지표는 최종 방향을 결정하지 않음")
+    else:
+        reason = (
+            f"상승 근거 +{positive:.1f}점 / 하락 근거 -{negative:.1f}점 "
+            f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
+        )
+
     return {
-        "market": market, "direction": direction, "confidence": round(confidence, 1),
-        "positive_points": round(positive, 2), "negative_points": round(negative, 2),
-        "positive_votes": positive_votes, "negative_votes": negative_votes,
-        "reason": reason, "evidence": evidence[:8], "naver": naver, "news": news,
+        "market": market,
+        "primary_market": "SOX" if market == "USA" else "KOR",
+        "direction": direction,
+        "direction_source": direction_source,
+        "confidence": round(confidence, 1),
+        "positive_points": round(positive, 2),
+        "negative_points": round(negative, 2),
+        "positive_votes": positive_votes,
+        "negative_votes": negative_votes,
+        "reason": reason,
+        "evidence": evidence[:8],
+        "naver": naver,
+        "news": news,
         "context": context,
         "analysis_time_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
     }
@@ -23197,13 +23263,16 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
     target = _ai_target_instrument_info(market, direction)
     target_price = _local_ai_safe_float(target.get("price"))
     target_text = f"{target['label']} {target_price:,.2f}" if target_price and target_price > 0 else f"{target['label']} 가격 N/A"
+    display_market = "SOX 반도체" if str(market or "").upper() == "USA" else str(market or "")
     lines = [
-        f"🧠 [LOCAL AI 분석] {market} — {icon} {direction}",
+        f"🧠 [LOCAL AI 분석] {display_market} — {icon} {direction}",
         f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
+        "• 분석 목표: USA 모드는 PHLX SOX 단일 방향 / KOR 모드는 KOSPI 방향",
         "• 뉴스 엔진: SNOWBALL SLM — 네이버 한글 + Reuters/CNBC 영문 통합",
-        "• 시장 수치와 통합 뉴스 점수를 함께 참고 (Google Gemini/Vertex 미사용)",
+        "• 나스닥·VIX·금리·원유는 SOX 보조 요인으로만 취급 (최종 방향 뒤집기 금지)",
         f"• 점수 기반 확신도: {float(analysis.get('confidence') or 0):.1f}% (언어모델 확률이 아님)",
-        f"• 전체 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
+        f"• 보조 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
+        f"• 최종 방향 출처: {analysis.get('direction_source') or '확인 불가'}",
         f"• 핵심 판단: {analysis.get('reason') or '근거 부족'}",
         f"• 목표 참고 종목: {target_text}",
     ]
