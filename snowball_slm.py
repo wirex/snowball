@@ -205,7 +205,9 @@ SOX_AI_DOWN = re.compile(
     r"|\b(?:semiconductor|chip|memory|hbm)\w*\b.{0,75}\b(?:demand|orders?|shipments?|sales)\b.{0,45}\b(?:fall|falls|fell|drop|drops|dropped|decline|declines|declined|slump|slumps|slumped|weak|weaken|weakened|slow|slows|slowed)\b"
     r"|\b(?:semiconductor|chip|memory)\w*\b.{0,85}\b(?:export ban|export curb|export restriction|sanction|production halt|supply disruption|capacity cut)\b"
     r"|(?:AI|인공지능|데이터\s*센터|하이퍼스케일러).{0,70}(?:투자|설비투자|CAPEX|자본지출|주문|수요).{0,40}(?:감소|축소|하향|지연|둔화|취소|규제\s*우려)"
-    r"|(?:반도체|칩|메모리|HBM).{0,60}(?:수요|주문|출하).{0,35}(?:감소|급감|둔화|위축|취소|하향)",
+    r"|(?:반도체|칩|메모리|HBM).{0,60}(?:수요|주문|출하).{0,35}(?:감소|급감|둔화|위축|취소|하향)"
+    r"|\b(?:ai|artificial intelligence|data cent(?:er|re)|ai infrastructure)\b.{0,70}\b(?:regulation|regulatory curbs?|restrictions?|limits?|bans?)\b.{0,35}\b(?:fear|fears|concern|concerns|tighten|tightens|tightening|restrict|restricts|restricted|limit|limits|limited|ban|bans|banned)\b"
+    r"|(?:AI|인공지능|데이터\s*센터|AI\s*인프라).{0,70}(?:규제\s*(?:우려|강화|가능성)|제한\s*우려|정책\s*불확실성)",
     re.IGNORECASE,
 )
 SOX_KOREA_SEMI_DOWN = re.compile(
