@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.20
-# 11.05.20: Strengthen USA PREMARKET context recovery when only a partial prior buffer remains; require enough prior bars before skipping archive recovery.
+# Version: 11.05.21
+# 11.05.21: Release the first confirmed USA PREMARKET direction once per new session, even when it matches the prior session direction.
 # 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
 # 11.05.16: Use yellow circles for NEUTRAL in SLM reports; preserve scoring and trading behavior.
 # 11.05.15: Separate SLM news impact by USA equities, SOX, KOR, GOLD, USD, Treasuries and OIL; keep unrelated asset moves out of stock-market direction.
@@ -296,9 +296,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.20"
+VERSION = "11.05.21"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.14"
+USA_ENGINE_VERSION = "11.05.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -435,7 +435,10 @@ SEMICON_REVERSAL_CACHE = {
 import numpy as np
 import pandas as pd
 
-from snowball_gainz_context import build_completed_5m_context
+from snowball_gainz_context import (
+    build_completed_5m_context,
+    should_release_first_session_direction,
+)
 import requests
 import pytz
 import gspread
@@ -31537,6 +31540,26 @@ def data_thread():
             timing_same_direction = (
                 last_notified_direction == str(new_signal or "").upper().strip()
             )
+            _usa_premarket_last_record = (
+                (LIVE_CONFIG.get("_LAST_TIMING_ALERT_RECORD") or {}).get("USA") or {}
+            )
+            usa_premarket_first_signal_release = bool(
+                mode == "USA"
+                and should_release_first_session_direction(
+                    _session_date("USA"),
+                    usa_session_now,
+                    new_signal,
+                    _usa_premarket_last_record,
+                )
+            )
+            if usa_premarket_first_signal_release:
+                # A new PREMARKET trading date gets one fresh direction report,
+                # even when it continues yesterday's BULLISH/BEARISH direction.
+                timing_same_direction = False
+                log_to_file(
+                    f"🚦 [USA PREMARKET FIRST SIGNAL] date={_session_date('USA')} "
+                    f"| direction={new_signal} | previous-session duplicate guard bypassed once"
+                )
             if usa_open_release_signal:
                 # Ignore previous-session's last Telegram direction on today's first actionable signal.
                 timing_same_direction = False
@@ -32164,6 +32187,14 @@ def data_thread():
                             and new_signal in ("BULLISH", "BEARISH")
                         ):
                             kor_actionable_alert_map[kor_actionable_alert_key] = new_signal
+                        if usa_premarket_first_signal_release:
+                            try:
+                                save_engine_state()
+                            except Exception as _usa_premarket_release_save_error:
+                                log_to_file(
+                                    f"⚠️ [USA PREMARKET FIRST SIGNAL] state save failed: "
+                                    f"{type(_usa_premarket_release_save_error).__name__}: {_usa_premarket_release_save_error}"
+                                )
                         if mode == "KOR":
                             if kor_open_release_signal and kor_open_release_date:
                                 LIVE_CONFIG["_KOR_OPEN_WARMUP_RELEASED_KEY"] = kor_open_release_date
