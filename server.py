@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.08
+# Version: 11.05.09
+# 11.05.09: Treat USA PREMARKET as the new trading-day boundary; retain prior data through DAY and remove midnight resets.
 # 11.05.08: Retry daily log rotation after an archive/rename failure instead of marking the old file current.
 # 11.05.07: Correct date detection and newline handling in server.log rotation.
 # 11.05.06: Rotate the active server.log file to dated archives at midnight and retain three days of archives.
@@ -287,7 +288,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.08"
+VERSION = "11.05.09"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -6268,25 +6269,48 @@ for _archive_ticker, _archive_rows in list(USA_PRICE_BUFFER.items()):
             _archive_usa_session_bar(_archive_ticker, _archive_row)
 
 
-def _session_date(mode: str) -> str:
-    """시장 상태를 유지할 '거래일' 키.
+def _previous_usa_trading_date_for_kis_day(kst_day):
+    """KIS DAY 구간은 직전 미국 거래일 데이터에 속한다.
 
-    USA는 단순히 뉴욕 날짜만 사용하면 KIS DAY(한국 10:00~17:00)에서
-    날짜가 잘못 바뀌어 전일 상태를 폐기할 수 있다.
-    - DAY: KST 날짜를 미국 거래일 키로 사용
-    - PREMARKET/REGULAR/AFTER: NY 날짜를 사용
-      (예: KST 05:00~07:00 AFTER는 전날 NY 거래일을 유지)
-    이렇게 하면 DAY(09/24) → PREMARKET/REGULAR(09/24)는 같은 상태를
-    이어받고, AFTER(09/24 KST 새벽)는 전날 NY 거래일 상태를 유지한다.
+    예: 월요일 KST DAY는 직전 금요일 미국 거래일을 이어받고,
+    월요일 NY PREMARKET(한국 저녁)부터 월요일 새 거래일을 시작한다.
+    주말과 USA_HOLIDAYS는 직전 거래일 탐색에서 건너뛴다.
+    """
+    try:
+        if isinstance(kst_day, datetime):
+            candidate = kst_day.date()
+        elif hasattr(kst_day, "weekday") and hasattr(kst_day, "isoformat"):
+            candidate = kst_day
+        else:
+            candidate = datetime.strptime(str(kst_day)[:10], "%Y-%m-%d").date()
+        candidate = candidate - timedelta(days=1)
+        holidays = {str(item).strip() for item in USA_HOLIDAYS}
+        for _ in range(370):
+            if candidate.weekday() < 5 and candidate.isoformat() not in holidays:
+                return candidate
+            candidate -= timedelta(days=1)
+    except Exception:
+        pass
+    try:
+        return kst_day.date() - timedelta(days=1)
+    except Exception:
+        return datetime.now(ZoneInfo("Asia/Seoul")).date() - timedelta(days=1)
+
+
+def _session_date(mode: str) -> str:
+    """시장 상태를 유지할 거래일 키. USA는 PREMARKET에서 새 거래일을 시작한다.
+
+    - DAY: 직전 미국 거래일 키를 사용해 PREMARKET 직전까지 이전 데이터를 유지
+    - PREMARKET/REGULAR/AFTER/GAP: NY 날짜를 사용
+    - 다음 PREMARKET 시작 시 키가 바뀌어 그때만 새 거래일로 전환
     """
     mode = str(mode or "").upper()
     if mode == "USA":
         now_ny = datetime.now(ZoneInfo("America/New_York"))
         session = get_usa_session(now_ny)
         if session == "DAY":
-            return now_ny.astimezone(
-                ZoneInfo("Asia/Seoul")
-            ).strftime("%Y-%m-%d")
+            kst_day = now_ny.astimezone(ZoneInfo("Asia/Seoul")).date()
+            return _previous_usa_trading_date_for_kis_day(kst_day).isoformat()
         return now_ny.strftime("%Y-%m-%d")
     return datetime.now().strftime("%Y-%m-%d")
 
@@ -6303,7 +6327,9 @@ def _session_date_for_timestamp(mode: str, when_kst: datetime) -> str:
         if str(mode or "").upper().strip() == "USA":
             when_ny = when_kst.astimezone(ny)
             if get_usa_session(when_ny) == "DAY":
-                return when_kst.strftime("%Y-%m-%d")
+                return _previous_usa_trading_date_for_kis_day(
+                    when_kst.date()
+                ).isoformat()
             return when_ny.strftime("%Y-%m-%d")
         return when_kst.strftime("%Y-%m-%d")
     except Exception:
@@ -7423,14 +7449,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # GAP   : KST 08:00~10:00 주문 중단
         # DAY   : KST 10:00~17:00(DST) / 18:00(standard)
         #
-        # ★ 9.28.16:
-        # DAY 세션은 한국 낮 시간에 거래되므로 뉴욕에서는 전날 날짜다.
-        # 따라서 DAY의 거래일 키는 NY 날짜가 아니라 KST 날짜를 사용한다.
-        # PRE/REG/AFTER는 NY 날짜를 사용한다.
-        #
-        # 이렇게 해야 월요일 KST 13:00(= 일요일 NY)에
-        # session_date가 20260927로 남아 있는 기존 버퍼를
-        # 20260928로 잘못 판단하여 초기화하는 문제가 발생하지 않는다.
+        # ★ 11.05.09:
+        # KST DAY 구간은 직전 미국 거래일의 마지막 구간으로 취급한다.
+        # DAY 종료 직후 NY 04:00 PREMARKET이 시작되면 새 거래일 키로 전환한다.
+        # 따라서 DAY 중 NY 자정이 지나도 버퍼/추세가 초기화되지 않는다.
         # -----------------------------------------------------
         # 10.10.06: 모든 USA 데이터 경로에서 get_usa_session()을 단일 기준으로 쓴다.
         # 기존 else -> DAY 분류는 NY 20:00~04:00 및 주말에도 DAY를 만들어,
@@ -7447,10 +7469,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         if current_session == "CLOSED":
             return pd.DataFrame()
 
-        # 거래일 키는 세션 기준으로 결정한다.
-        # DAY만 KST 날짜, 나머지는 NY 날짜를 사용한다.
+        # PREMARKET 시작 전 DAY는 직전 미국 거래일 데이터에 이어 붙인다.
+        # 새 PREMARKET부터 현재 NY 거래일 키를 사용해 새 버퍼를 시작한다.
         current_date = (
-            now_kst.strftime("%Y%m%d")
+            _previous_usa_trading_date_for_kis_day(now_kst.date()).strftime("%Y%m%d")
             if current_session == "DAY"
             else now.strftime("%Y%m%d")
         )
@@ -20032,27 +20054,60 @@ def check_pre_market_time():
             f"🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {usa_trade_reason}"
         )
 
-    if kst_time == "0000":
-        KOR_NOTIFY_DONE = False
-        USA_EARLY_NOTIFY_DONE = False
-        USA_OPEN_NOTIFY_DONE = False
-        PREMARKET_HISTORY["KOR"] = []
-        PREMARKET_HISTORY["USA"] = []
-        PREMARKET_LAST_SNAPSHOT_TS["KOR"] = 0.0
-        PREMARKET_LAST_SNAPSHOT_TS["USA"] = 0.0
-        KOR_PREMARKET_LAST_REPORT_TS = 0.0
-        LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
-        LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
-        LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = ""
-        KOR_DIVERGENCE_HISTORY = []
-        KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
-        KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
-        KOR_DIVERGENCE_ACTIVE = ""
-        LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
-        LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
-        LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
-        LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
+    # 11.05.09: Prepare each market's premarket dataset at its own premarket boundary,
+    # never at KST midnight. USA's prior DAY/AFTER data remains valid until NY 04:00.
+    premarket_cleanup_keys = LIVE_CONFIG.get("_PREMARKET_DATA_CLEANUP_KEYS")
+    if not isinstance(premarket_cleanup_keys, dict):
+        premarket_cleanup_keys = {}
+
+    # KOR premarket begins at 08:00 KST. Clear yesterday's observation snapshots
+    # before collecting the first snapshot of the new Korean trading day.
+    if kor_trade_day and "0800" <= kst_time < "0900":
+        kor_cleanup_key = now_kst.strftime("%Y-%m-%d")
+        if str(premarket_cleanup_keys.get("KOR") or "") != kor_cleanup_key:
+            KOR_NOTIFY_DONE = False
+            PREMARKET_HISTORY["KOR"] = []
+            PREMARKET_LAST_SNAPSHOT_TS["KOR"] = 0.0
+            KOR_PREMARKET_LAST_REPORT_TS = 0.0
+            KOR_DIVERGENCE_HISTORY = []
+            KOR_DIVERGENCE_LAST_SNAPSHOT_TS = 0.0
+            KOR_DIVERGENCE_LAST_ALERT_TS = 0.0
+            KOR_DIVERGENCE_ACTIVE = ""
+            LIVE_CONFIG["KOR_DIVERGENCE_ACTIVE"] = ""
+            LIVE_CONFIG["KOR_DIVERGENCE_LAST_ALERT_TS"] = 0.0
+            LIVE_CONFIG["_KOR_DIVERGENCE_ACTIVE_TS"] = 0.0
+            premarket_cleanup_keys["KOR"] = kor_cleanup_key
+            log_to_file(
+                f"🧹 [KOR PREMARKET RESET] 전일 관찰/괴리 데이터 정리 완료 "
+                f"| new_session={kor_cleanup_key}"
+            )
+
+    # USA premarket begins at NY 04:00 (KST 17:00 DST / 18:00 standard).
+    # The new trade-date data starts here, after the prior DAY session has ended.
+    if usa_trade_day and get_usa_session(now_ny) == "PREMARKET":
+        usa_cleanup_key = _session_date("USA")
+        if str(premarket_cleanup_keys.get("USA") or "") != usa_cleanup_key:
+            USA_EARLY_NOTIFY_DONE = False
+            USA_OPEN_NOTIFY_DONE = False
+            PREMARKET_HISTORY["USA"] = []
+            PREMARKET_LAST_SNAPSHOT_TS["USA"] = 0.0
+            LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
+            LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
+            LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
+            LIVE_CONFIG["PREMARKET_SESSION_DATE"] = ""
+            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = ""
+            LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = 0.0
+            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = ""
+            LIVE_CONFIG["USA_PREMARKET_AI_TS"] = 0.0
+            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = ""
+            LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
+            premarket_cleanup_keys["USA"] = usa_cleanup_key
+            log_to_file(
+                f"🧹 [USA PREMARKET RESET] 이전 DAY/AFTER 관찰 데이터 정리 완료 "
+                f"| 새 거래일={usa_cleanup_key} | NY 04:00"
+            )
+
+    LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = premarket_cleanup_keys
 
     # --------------------------------------------------------------
     # KOR: 스냅샷은 계속 수집하되 Vertex API는 정규장 5분 전(08:55 KST)에 하루 1회만 호출한다.
@@ -33066,13 +33121,19 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # 미국 DAY 마켓 종료 KST 17:00(DST) / 18:00(표준시) 직후 한 번만 USA 거래일 리셋.
-            # 그 이후 PREMARKET → REGULAR → AFTER 동안은 같은 Quant 신호를 연속 유지한다.
+            # USA trade date ends with KIS DAY close. At that exact boundary NY 04:00
+            # PREMARKET begins and the next trade date is initialized once.
             now_kst_us = datetime.now(ZoneInfo("Asia/Seoul"))
             kst_hm = now_kst_us.strftime("%H%M")
             day_end_hm = "1700" if bool(now_ny.dst()) else "1800"
-            if (kst_hm >= day_end_hm
-                    and not us_reset_done_today):
+            usa_premarket_started = get_usa_session(now_ny) == "PREMARKET"
+            usa_is_open_day, _usa_open_reason = is_trading_day(mode="USA")
+            if (
+                kst_hm >= day_end_hm
+                and usa_premarket_started
+                and usa_is_open_day
+                and not us_reset_done_today
+            ):
                 log_to_all(
                     COL_SUMM,
                     f"🇺🇸 [SYSTEM] 미국 DAY 마켓 종료 → 새 PREMARKET 거래일 초기화 "
@@ -33086,6 +33147,22 @@ if __name__ == "__main__":
                 LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = ""
                 LIVE_CONFIG["USA_PREMARKET_AI_TS"] = 0.0
                 LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = ""
+                # Clear all premarket-only observers before the first new PRE snapshot.
+                global_premarket_cleanup = LIVE_CONFIG.get("_PREMARKET_DATA_CLEANUP_KEYS")
+                if not isinstance(global_premarket_cleanup, dict):
+                    global_premarket_cleanup = {}
+                usa_new_session_date = _session_date("USA")
+                global_premarket_cleanup["USA"] = usa_new_session_date
+                LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = global_premarket_cleanup
+                USA_EARLY_NOTIFY_DONE = False
+                USA_OPEN_NOTIFY_DONE = False
+                PREMARKET_HISTORY["USA"] = []
+                PREMARKET_LAST_SNAPSHOT_TS["USA"] = 0.0
+                LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
+                LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
+                LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
+                LIVE_CONFIG["PREMARKET_SESSION_DATE"] = ""
+                LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
                 sync_sheet_settings()
                 save_engine_state()
                 us_reset_done_today = True
