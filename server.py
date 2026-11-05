@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.17
+# Version: 11.05.18
+# 11.05.18: Fix SLM alert dedupe to compare/store the full market alert key, preventing identical 5-minute repeats.
 # 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
 # 11.05.16: Use yellow circles for NEUTRAL in SLM reports; preserve scoring and trading behavior.
 # 11.05.15: Separate SLM news impact by USA equities, SOX, KOR, GOLD, USD, Treasuries and OIL; keep unrelated asset moves out of stock-market direction.
@@ -295,7 +296,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.17"
+VERSION = "11.05.18"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.05.12"
 

@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.17"
+SNOWBALL_SLM_VERSION = "11.05.18"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -526,6 +526,25 @@ def _article_market_impacts(article: Dict[str, Any]) -> List[str]:
     return impacts
 
 
+
+
+def _is_new_direction_alert(
+    alert_key: str,
+    alert_confidence: float,
+    min_alert_confidence: float,
+    last_alert_key: str,
+) -> bool:
+    """Only alert when a qualified market-direction key differs from the last sent key."""
+    key = str(alert_key or "").strip()
+    previous = str(last_alert_key or "").strip()
+    try:
+        confidence = float(alert_confidence or 0.0)
+        minimum = float(min_alert_confidence or 0.0)
+    except (TypeError, ValueError):
+        return False
+    return bool(key and key != "NO_DIRECTION" and confidence >= minimum and key != previous)
+
+
 def format_snowball_slm_message(
     a: Dict[str, Any],
     naver_briefing: str = "",
@@ -640,7 +659,7 @@ def _format_important_news(articles: Sequence[Dict[str, Any]], analysis: Dict[st
 
 
 def _load_state(path: str, logger: Callable[[str], Any]) -> Dict[str, Any]:
-    state = {"direction": "", "last_alert_direction": "", "pending_message": "", "pending_direction": "", "seen_news_ids": [], "pending_important_message": "", "pending_important_ids": [], "last_naver_publication_key": "", "pending_naver_update_message": "", "pending_naver_publication_key": "", "pending_naver_direction_alert": ""}
+    state = {"direction": "", "last_alert_direction": "", "last_alert_key": "", "pending_message": "", "pending_direction": "", "pending_alert_key": "", "seen_news_ids": [], "pending_important_message": "", "pending_important_ids": [], "last_naver_publication_key": "", "pending_naver_update_message": "", "pending_naver_publication_key": "", "pending_naver_direction_alert": "", "pending_naver_alert_key": ""}
     try:
         with open(path, "r", encoding="utf-8") as f:
             saved = json.load(f)
@@ -718,8 +737,12 @@ def run_snowball_slm_thread(
                     logger(f"⚠️ [SNOWBALL SLM] pending Telegram retry error: {type(exc).__name__}: {exc}")
                 if delivered:
                     state["last_alert_direction"] = str(state.get("pending_direction") or "").upper()
+                    pending_alert_key = str(state.get("pending_alert_key") or "").strip()
+                    if pending_alert_key:
+                        state["last_alert_key"] = pending_alert_key
                     state["pending_message"] = ""
                     state["pending_direction"] = ""
+                    state["pending_alert_key"] = ""
                     _save_state(state_path, state, logger)
                 else:
                     time.sleep(poll_seconds)
@@ -740,9 +763,13 @@ def run_snowball_slm_thread(
                     if pending_direction in ("BULLISH", "BEARISH", "NEUTRAL"):
                         state["last_alert_direction"] = pending_direction
                         state["last_alert_ts"] = time.time()
+                    pending_alert_key = str(state.get("pending_naver_alert_key") or "").strip()
+                    if pending_alert_key:
+                        state["last_alert_key"] = pending_alert_key
                     state["pending_naver_update_message"] = ""
                     state["pending_naver_publication_key"] = ""
                     state["pending_naver_direction_alert"] = ""
+                    state["pending_naver_alert_key"] = ""
                     _save_state(state_path, state, logger)
                     logger(f"📨 [SNOWBALL SLM] pending hourly Naver briefing delivered | key={pending_key}")
                 else:
@@ -841,11 +868,23 @@ def run_snowball_slm_thread(
 
             # A newly published Naver hour produces one integrated SLM + Naver report.
             # A directional-change alert is folded into that same message when both occur together.
-            last_alert = str(state.get("last_alert_direction") or "").upper()
-            direction_alert_due = bool(
-                alert_key != "NO_DIRECTION"
-                and alert_confidence >= float(min_alert_confidence)
-                and alert_key != last_alert
+            last_alert_key = str(state.get("last_alert_key") or "").strip()
+            # Migrate legacy state once: old versions stored only the USA direction,
+            # not the composite market alert key. Baseline the current key to avoid
+            # replaying the same old alert after restart/upgrade.
+            if not last_alert_key and str(state.get("last_alert_direction") or "").strip():
+                last_alert_key = alert_key if alert_key != "NO_DIRECTION" else ""
+                if last_alert_key:
+                    state["last_alert_key"] = last_alert_key
+                    logger(
+                        f"🛡️ [SNOWBALL SLM] legacy alert state migrated | "
+                        f"baseline={last_alert_key}"
+                    )
+            direction_alert_due = _is_new_direction_alert(
+                alert_key,
+                alert_confidence,
+                min_alert_confidence,
+                last_alert_key,
             )
             if naver_update_due:
                 message = format_snowball_slm_message(
@@ -863,6 +902,7 @@ def run_snowball_slm_thread(
                     state["last_naver_publication_ts"] = time.time()
                     if direction_alert_due:
                         state["last_alert_direction"] = direction
+                        state["last_alert_key"] = alert_key
                         state["last_alert_ts"] = time.time()
                     logger(
                         f"📨 [SNOWBALL SLM] new Naver briefing report sent | "
@@ -873,6 +913,7 @@ def run_snowball_slm_thread(
                     state["pending_naver_update_message"] = message
                     state["pending_naver_publication_key"] = naver_publication_key
                     state["pending_naver_direction_alert"] = direction if direction_alert_due else ""
+                    state["pending_naver_alert_key"] = alert_key if direction_alert_due else ""
                     logger(
                         f"⚠️ [SNOWBALL SLM] new Naver briefing report pending | "
                         f"published={naver_meta.get('published_date')} {naver_meta.get('published_time')}"
@@ -886,11 +927,13 @@ def run_snowball_slm_thread(
                     logger(f"⚠️ [SNOWBALL SLM] Telegram send error: {type(exc).__name__}: {str(exc)[:180]}")
                 if delivered:
                     state["last_alert_direction"] = direction
+                    state["last_alert_key"] = alert_key
                     state["last_alert_ts"] = time.time()
                     logger(f"📨 [SNOWBALL SLM] Telegram alert sent | direction={direction} confidence={confidence:.1f}%")
                 else:
                     state["pending_message"] = message
                     state["pending_direction"] = direction
+                    state["pending_alert_key"] = alert_key
                     logger(f"⚠️ [SNOWBALL SLM] Telegram alert pending | direction={direction}")
             _save_state(state_path, state, logger)
         except Exception as exc:
