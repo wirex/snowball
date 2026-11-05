@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.23"
+SNOWBALL_SLM_VERSION = "11.05.24"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -138,10 +138,60 @@ BEAR_EN = (
     (2, "차익실현·상승 피로", r"\b(?:profit taking|profit-taking|overbought|rally fatigue|selling pressure)\b"),
 )
 
-SOX_DOWN = re.compile(
-    r"(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:급락|폭락|하락|약세|밀리|내려|[-−]\s*\d+(?:\.\d+)?\s*%)|(?:\bSOX\b|philadelphia semiconductor index|semiconductor index).{0,65}\b(?:down|falls?|fell|drops?|dropped|slides?|slid|plunges?|plunged|lower|declines?)\b",
+SOX_INDEX_DOWN = re.compile(
+    r"(?:\bSOX\b|philadelphia semiconductor index|semiconductor index).{0,85}\b(?:down|falls?|fell|drops?|dropped|slides?|slid|sinks?|sank|plunges?|plunged|lower|declines?|loss(?:es)?)\b"
+    r"|\b(?:down|falls?|fell|drops?|dropped|slides?|slid|sinks?|sank|plunges?|plunged|lower|declines?|loss(?:es)?)\b.{0,85}(?:\bSOX\b|philadelphia semiconductor index|semiconductor index)"
+    r"|(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:하락|급락|폭락|약세|밀리|내려|[-−]\s*\d+(?:\.\d+)?\s*%)",
     re.IGNORECASE,
 )
+SOX_INDEX_UP = re.compile(
+    r"(?:\bSOX\b|philadelphia semiconductor index|semiconductor index).{0,85}\b(?:up|rises?|rose|gains?|gained|advances?|advanced|rallies|rallied|surges?|surged|higher)\b"
+    r"|\b(?:up|rises?|rose|gains?|gained|advances?|advanced|rallies|rallied|surges?|surged|higher)\b.{0,85}(?:\bSOX\b|philadelphia semiconductor index|semiconductor index)"
+    r"|(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:상승|급등|강세|반등|[-+]\s*\d+(?:\.\d+)?\s*%)",
+    re.IGNORECASE,
+)
+SOX_SECTOR_DOWN = re.compile(
+    r"\b(?:chip|semiconductor)\s+weakness\b"
+    r"|\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?|sector|industry)\b.{0,40}\b(?:under pressure|weaken(?:s|ed|ing)?|slid|slump(?:s|ed)?|fell|fall|drop(?:s|ped)?|declin(?:e|es|ed)|sell[- ]?off|loss(?:es)?|down)\b"
+    r"|\b(?:chip|semiconductor)\s+(?:stocks?|shares?|makers?)\b.{0,70}\b(?:extend(?:ed|s)? losses|remain(?:ed|s)? under pressure|keep sliding|slide|sliding|sell[- ]?off|weak)\b"
+    r"|\b(?:weakness|under pressure|sell[- ]?off|sliding|slide|slump|losses)\b.{0,70}\b(?:chip|semiconductor|semis)\b"
+    r"|(?:반도체|반도체주|반도체\s*업종|칩\s*관련주).{0,65}(?:약세|하락|급락|폭락|매도세|무너지|낙폭|밀리|내려)"
+    r"|(?:약세|하락|급락|폭락|매도세|무너지|낙폭).{0,65}(?:반도체|반도체주|반도체\s*업종|칩\s*관련주)",
+    re.IGNORECASE,
+)
+SOX_SECTOR_UP = re.compile(
+    r"\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?|sector|industry)\b.{0,40}\b(?:rall(?:y|ies|ied)|surge(?:s|d)?|soar(?:s|ed)?|gain(?:s|ed)?|rise(?:s|n)?|rebound(?:s|ed)?|recover(?:s|ed)?|outperform(?:s|ed)?|strong|higher|up)\b"
+    r"|\b(?:chip|semiconductor)\s+(?:stocks?|shares?|makers?)\b.{0,70}\b(?:rall(?:y|ies|ied)|surge|jump|gain|rise|rebound|recover|higher|up)\b"
+    r"|(?:반도체|반도체주|반도체\s*업종|칩\s*관련주).{0,65}(?:강세|상승|급등|반등|회복|매수세)"
+    r"|(?:강세|상승|급등|반등|회복|매수세).{0,65}(?:반도체|반도체주|반도체\s*업종|칩\s*관련주)",
+    re.IGNORECASE,
+)
+SOX_COMPONENT_DOWN = re.compile(
+    r"\b(?:qualcomm|qcom|nvidia|nvda|amd|advanced micro devices|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|applied materials|lam research|klac|nxp|onsemi|analog devices)\b.{0,70}\b(?:slumps?|sank|sinks?|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b"
+    r"|\b(?:slumps?|sank|sinks?|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b.{0,70}\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|klac|nxp|onsemi)\b"
+    r"|(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM).{0,45}(?:하락|급락|폭락|약세|밀리|내려)"
+    r"|(?:하락|급락|폭락|약세|밀리|내려).{0,45}(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM)",
+    re.IGNORECASE,
+)
+SOX_COMPONENT_UP = re.compile(
+    r"\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|klac|nxp|onsemi|analog devices)\b.{0,70}\b(?:rall(?:y|ies|ied)|surge(?:s|d)?|soar(?:s|ed)?|jump(?:s|ed)?|gain(?:s|ed)?|rise(?:s|n)?|rebound(?:s|ed)?|recover(?:s|ed)?|outperform(?:s|ed)?|higher|up)\b"
+    r"|\b(?:rall(?:y|ies|ied)|surge(?:s|d)?|soar(?:s|ed)?|jump(?:s|ed)?|gain(?:s|ed)?|rise(?:s|n)?|rebound(?:s|ed)?|recover(?:s|ed)?|outperform(?:s|ed)?|higher|up)\b.{0,70}\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm)\b"
+    r"|(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM).{0,45}(?:상승|급등|강세|반등)"
+    r"|(?:상승|급등|강세|반등).{0,45}(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM)",
+    re.IGNORECASE,
+)
+# SOX-specific pressure affects the semiconductor bucket and US-equity risk priority.
+SOX_DOWN = re.compile(
+    r"(?:"
+    r"\bSOX\b|philadelphia semiconductor index|semiconductor index"
+    r").{0,85}\b(?:down|falls?|fell|drops?|dropped|slides?|slid|sinks?|sank|plunges?|plunged|lower|declines?|loss(?:es)?)\b"
+    r"|(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:하락|급락|폭락|약세|밀리|내려|[-−]\s*\d+(?:\.\d+)?\s*%)"
+    r"|\b(?:chip|semiconductor)\s+weakness\b"
+    r"|\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?)\b.{0,40}\b(?:under pressure|weaken(?:s|ed|ing)?|slid|slump(?:s|ed)?|fell|drop(?:s|ped)?|declin(?:e|es|ed)|sell[- ]?off|loss(?:es)?|down)\b"
+    r"|(?:반도체|반도체주|반도체\s*업종|칩\s*관련주).{0,65}(?:약세|하락|급락|폭락|매도세|무너지|낙폭|밀리|내려)",
+    re.IGNORECASE,
+)
+
 NEG_EN = re.compile(
     r"\b(?:not|never|no longer|failed? to|fails? to|did not|does not|do not|is not|are not|was not|were not|unable to|without)\b(?:\s+\w+){0,3}\s*$",
     re.IGNORECASE,
@@ -259,6 +309,32 @@ def _classify_news_scopes(text: str, source: str = "") -> List[str]:
 def _asset_move_score(scope: str, text: str, fallback: Dict[str, Any]) -> Dict[str, Any]:
     """Translate price/yield moves into the direction of the named asset itself."""
     value = str(text or "")
+    if scope == "SOX":
+        index_down = bool(SOX_INDEX_DOWN.search(value))
+        index_up = bool(SOX_INDEX_UP.search(value))
+        sector_down = bool(SOX_SECTOR_DOWN.search(value))
+        sector_up = bool(SOX_SECTOR_UP.search(value))
+        component_down = bool(SOX_COMPONENT_DOWN.search(value))
+        component_up = bool(SOX_COMPONENT_UP.search(value))
+
+        # An explicit SOX index move wins over individual component chatter.
+        if index_down and not index_up:
+            return {"bull": 0.0, "bear": 7.0, "reasons": ["필라델피아 반도체 지수 직접 하락"]}
+        if index_up and not index_down:
+            return {"bull": 7.0, "bear": 0.0, "reasons": ["필라델피아 반도체 지수 직접 상승"]}
+        if sector_down and not sector_up:
+            return {"bull": 0.0, "bear": 5.5, "reasons": ["반도체 업종 전반 약세/매도 압력"]}
+        if sector_up and not sector_down:
+            return {"bull": 5.0, "bear": 0.0, "reasons": ["반도체 업종 전반 강세"]}
+        if component_down and not component_up:
+            return {"bull": 0.0, "bear": 3.0, "reasons": ["반도체 주요 구성 종목 하락"]}
+        if component_up and not component_down:
+            return {"bull": 3.0, "bear": 0.0, "reasons": ["반도체 주요 구성 종목 상승"]}
+        if (index_down or sector_down or component_down) and (index_up or sector_up or component_up):
+            return {"bull": 2.5, "bear": 2.5, "reasons": ["반도체 업종 상승·하락 문맥 혼재"]}
+        # Never borrow generic US-equity sentiment for the SOX bucket.
+        return {"bull": 0.0, "bear": 0.0, "reasons": []}
+
     rules = {
         "GOLD": (
             (r"\b(?:gold|bullion|precious metals?)\b.{0,65}\b(?:hits? (?:a )?(?:two[- ]week|multi[- ]week|record|new|fresh)?\s*high|reaches? (?:a )?(?:record|new|fresh)?\s*high|rises?|rallies|surges?|gains?|climbs?|advances?)\b|(?:금값|금\s*가격|금\s*선물).{0,35}(?:상승|급등|강세|최고치|신고가)",
