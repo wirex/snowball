@@ -329,8 +329,47 @@ def format_snowball_slm_message(a: Dict[str, Any]) -> str:
     return "\n".join(lines)[:3500]
 
 
+
+def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any]) -> float:
+    """Rank market-moving headlines for one-time notification."""
+    text_value = f"{article.get('title') or ''}. {article.get('summary') or ''}".lower()
+    checks = (
+        (4.0, r"\b(?:federal reserve|fed|fomc|cpi|pce|inflation|nonfarm payrolls|unemployment|gdp|treasury yields?|bond yields?|interest rates?|rate cuts?|rate hikes?|tariffs?|sanctions|central banks?|government shutdown|recession|credit crisis)\b"),
+        (3.5, r"\b(?:nasdaq|s\s*&\s*p\s*500|dow jones|wall street|stock market|equity markets?|sox|philadelphia semiconductor index)\b"),
+        (3.5, r"\b(?:semiconductors?|chips?|nvidia|nvda|amd|broadcom|avgo|micron|mu|tsmc|asml|artificial intelligence|ai infrastructure)\b"),
+        (3.0, r"\b(?:earnings|revenue|sales|profits?|guidance|outlook|forecast|export ban|production halt|supply disruption|recall|cyberattack|bankruptcy|default|major lawsuit|regulatory probe|outbreak|contamination)\b"),
+        (2.0, r"(?:실적|매출|영업이익|반도체|엔비디아|삼성전자|SK\s*하이닉스|연준|금리|물가|관세|수출\s*규제|생산\s*중단|공급\s*차질|리콜|감염|파산|신용\s*위기)"),
+    )
+    score = sum(weight for weight, pattern in checks if re.search(pattern, text_value, re.I))
+    score += min(2.0, (float(row.get("bull") or 0) + float(row.get("bear") or 0)) * 0.15)
+    return min(10.0, score)
+
+
+def _format_important_news(articles: Sequence[Dict[str, Any]], analysis: Dict[str, Any]) -> str:
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "⚪"}
+    direction = str(analysis.get("direction") or "NEUTRAL")
+    lines = [f"📰 [SNOWBALL SLM 중요 뉴스] 전체 방향 {icons.get(direction, '⚪')} {direction}"]
+    for article in list(articles or [])[:3]:
+        row = _score_story(str(article.get("title") or ""), str(article.get("summary") or ""))
+        if row["bear"] > row["bull"]:
+            article_direction = "BEARISH"
+        elif row["bull"] > row["bear"]:
+            article_direction = "BULLISH"
+        else:
+            article_direction = "NEUTRAL"
+        lines.append(f"[{str(article.get('source') or '해외 뉴스')}] {str(article.get('title') or '')[:220]}")
+        lines.append(f"• SLM 문맥: {icons.get(article_direction, '⚪')} {article_direction} | 상승 +{row['bull']:.1f} / 하락 -{row['bear']:.1f}")
+        reasons = row.get("bear_reasons") if article_direction == "BEARISH" else row.get("bull_reasons")
+        if reasons:
+            lines.append(f"• 핵심: {', '.join(reasons[:2])}")
+        if article.get("published"):
+            lines.append(f"• 발행: {article.get('published')}")
+    lines.append("• 통합 SLM 중요 뉴스 감지입니다. QUANT·자동매매·주문에는 영향을 주지 않습니다.")
+    return "\n".join(lines)[:3500]
+
+
 def _load_state(path: str, logger: Callable[[str], Any]) -> Dict[str, Any]:
-    state = {"direction": "", "last_alert_direction": "", "pending_message": "", "pending_direction": ""}
+    state = {"direction": "", "last_alert_direction": "", "pending_message": "", "pending_direction": "", "seen_news_ids": [], "pending_important_message": "", "pending_important_ids": []}
     try:
         with open(path, "r", encoding="utf-8") as f:
             saved = json.load(f)
@@ -340,6 +379,10 @@ def _load_state(path: str, logger: Callable[[str], Any]) -> Dict[str, Any]:
         pass
     except Exception as exc:
         logger(f"⚠️ [SNOWBALL SLM] state load failed: {type(exc).__name__}: {exc}")
+    if not isinstance(state.get("seen_news_ids"), list):
+        state["seen_news_ids"] = []
+    if not isinstance(state.get("pending_important_ids"), list):
+        state["pending_important_ids"] = []
     return state
 
 
@@ -373,6 +416,27 @@ def run_snowball_slm_thread(
 
     while True:
         try:
+            pending_important = str(state.get("pending_important_message") or "").strip()
+            if pending_important:
+                try:
+                    sent_important = bool(send_telegram(pending_important))
+                except Exception as exc:
+                    sent_important = False
+                    logger(f"⚠️ [SNOWBALL SLM] pending important-news retry error: {type(exc).__name__}: {exc}")
+                if sent_important:
+                    saved_ids = list(state.get("seen_news_ids") or [])
+                    for item_id in state.get("pending_important_ids") or []:
+                        item_id = str(item_id or "")
+                        if item_id and item_id not in saved_ids:
+                            saved_ids.append(item_id)
+                    state["seen_news_ids"] = saved_ids[-400:]
+                    state["pending_important_message"] = ""
+                    state["pending_important_ids"] = []
+                    _save_state(state_path, state, logger)
+                else:
+                    time.sleep(poll_seconds)
+                    continue
+
             pending = str(state.get("pending_message") or "").strip()
             if pending:
                 try:
@@ -407,6 +471,41 @@ def run_snowball_slm_thread(
             )
             direction = str(analysis.get("direction") or "NEUTRAL").upper()
             confidence = float(analysis.get("confidence") or 0)
+
+            # The same SLM analysis thread also owns important-headline notifications.
+            seen_news_ids = set(str(x) for x in (state.get("seen_news_ids") or []) if x)
+            fresh_news = [
+                a for a in list(articles or [])
+                if isinstance(a, dict) and str(a.get("id") or "")
+                and str(a.get("id")) not in seen_news_ids
+            ]
+            ranked_important = []
+            for article in fresh_news:
+                article_row = _score_story(str(article.get("title") or ""), str(article.get("summary") or ""))
+                importance = _score_news_importance(article, article_row)
+                if importance >= 3.0:
+                    ranked_important.append((importance, float(article.get("published_ts") or 0), article))
+            ranked_important.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            selected_important = [x[2] for x in ranked_important[:3]]
+            fresh_ids = [str(a.get("id") or "") for a in fresh_news if a.get("id")]
+            if selected_important:
+                important_message = _format_important_news(selected_important, analysis)
+                try:
+                    sent_important = bool(send_telegram(important_message))
+                except Exception as exc:
+                    sent_important = False
+                    logger(f"⚠️ [SNOWBALL SLM] important-news Telegram error: {type(exc).__name__}: {str(exc)[:180]}")
+                if sent_important:
+                    seen_news_ids.update(fresh_ids)
+                    state["seen_news_ids"] = list(seen_news_ids)[-400:]
+                    logger(f"📰 [SNOWBALL SLM] important-news alert sent | count={len(selected_important)}")
+                else:
+                    state["pending_important_message"] = important_message
+                    state["pending_important_ids"] = fresh_ids
+                    logger(f"⚠️ [SNOWBALL SLM] important-news alert pending | count={len(selected_important)}")
+            else:
+                seen_news_ids.update(fresh_ids)
+                state["seen_news_ids"] = list(seen_news_ids)[-400:]
             state["direction"] = direction
             state["confidence"] = confidence
             state["last_analysis_ts"] = time.time()
