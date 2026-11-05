@@ -6,6 +6,7 @@ from snowball_slm import (
     _is_new_direction_alert,
     format_snowball_slm_message, _format_important_news,
     _score_news_importance, _score_story, _score_sox_impact,
+    summarize_sox_macro_snapshot,
 )
 
 
@@ -219,6 +220,72 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertIn("RATES", sox["macro_categories"])
         self.assertIn("USD", sox["macro_categories"])
         self.assertEqual(sox["direct_articles"], 0)
+
+    def test_direct_sox_down_cannot_be_overridden_by_nasdaq_and_macro_rally(self):
+        metrics = {
+            "^SOX": {
+                "daily_available": True, "daily_fresh": True,
+                "daily_sentiment_direction": -1, "daily_raw_direction": -1,
+                "daily_change_pct": -3.2, "daily_trade_date": "2026-11-05",
+                "available": True, "fresh": True, "sentiment_direction": -1,
+                "change_5m": -0.2, "change_15m": -0.6,
+            },
+            "NQ=F": {"daily_available": True, "daily_fresh": True, "daily_contribution": 2.2},
+            "^VIX": {"daily_available": True, "daily_fresh": True, "daily_contribution": 1.6},
+            "^TNX": {"daily_available": True, "daily_fresh": True, "daily_contribution": 0.55},
+            "CL=F": {"daily_available": True, "daily_fresh": True, "daily_contribution": 0.25},
+        }
+        result = summarize_sox_macro_snapshot(metrics)
+
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["regime"], "RISK_OFF")
+        self.assertEqual(result["basis"], "DAILY")
+        self.assertEqual(result["macro_alignment"], "OPPOSING")
+        self.assertEqual(result["macro_supporting_count"], 0)
+        self.assertEqual(result["macro_opposing_count"], 4)
+
+    def test_no_sox_quote_means_insufficient_even_when_nasdaq_is_bullish(self):
+        metrics = {
+            "NQ=F": {"daily_available": True, "daily_fresh": True, "daily_contribution": 2.2},
+            "^VIX": {"daily_available": True, "daily_fresh": True, "daily_contribution": 1.6},
+            "^TNX": {"daily_available": True, "daily_fresh": True, "daily_contribution": 0.55},
+        }
+        result = summarize_sox_macro_snapshot(metrics)
+
+        self.assertEqual(result["direction"], "INSUFFICIENT")
+        self.assertEqual(result["regime"], "INSUFFICIENT")
+        self.assertEqual(result["macro_alignment"], "UPWARD_BACKDROP")
+
+    def test_sox_daily_direction_stays_primary_during_intraday_rebound(self):
+        metrics = {
+            "^SOX": {
+                "daily_available": True, "daily_fresh": True,
+                "daily_sentiment_direction": -1,
+                "available": True, "fresh": True, "sentiment_direction": 1,
+                "change_5m": 0.15, "change_15m": 0.32,
+            }
+        }
+        result = summarize_sox_macro_snapshot(metrics)
+
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["sox_daily_direction"], "BEARISH")
+        self.assertEqual(result["sox_intraday_direction"], "BULLISH")
+        self.assertTrue(result["sox_intraday_conflict"])
+
+    def test_sox_intraday_is_used_only_when_daily_sox_is_unavailable(self):
+        metrics = {
+            "^SOX": {
+                "daily_available": False, "daily_fresh": False,
+                "available": True, "fresh": True, "sentiment_direction": 1,
+                "change_5m": 0.13, "change_15m": 0.28,
+            },
+            "NQ=F": {"daily_available": True, "daily_fresh": True, "daily_contribution": -2.2},
+        }
+        result = summarize_sox_macro_snapshot(metrics)
+
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["basis"], "INTRADAY_FALLBACK")
+        self.assertEqual(result["macro_alignment"], "OPPOSING")
 
     def test_local_bank_cyberattack_is_not_a_sox_important_news_item(self):
         article = self._article(
