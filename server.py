@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.10
+# Version: 11.05.11
+# 11.05.11: Add USA DAY-only early BULLISH entry after 2/3 completed-bar reversal confirmation; keep KOR and non-DAY sessions unchanged and retain every execution risk gate.
 # 11.05.10: Migrate legacy DAY buffer dates to the prior USA trade date without discarding existing bars.
 # 11.05.09: Treat USA PREMARKET as the new trading-day boundary; retain prior data through DAY and remove midnight resets.
 # 11.05.08: Retry daily log rotation after an archive/rename failure instead of marking the old file current.
@@ -289,9 +290,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.10"
+VERSION = "11.05.11"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.04.03"
+USA_ENGINE_VERSION = "11.05.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -31212,6 +31213,58 @@ def data_thread():
                             LIVE_CONFIG.get("_USA_EARLY_BULLISH_ORDER_LAST_BAR_KEY") or ""
                         ).strip()
 
+                        # 11.05.11: USA DAY-only early reversal entry.
+                        # Release the 60-bar peak lock only after a genuine short/medium
+                        # reversal is visible on completed bars; do not apply in PREMARKET,
+                        # REGULAR, AFTER, KOR, or during EMA warmup. The shared order executor
+                        # still enforces NQ/macro, spread, balance, stop, re-entry and session gates.
+                        _early_day_session = get_usa_session()
+                        _early_day_now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+                        _early_day_after_1030 = _early_day_now_kst.strftime("%H%M") >= "1030"
+                        _early_day_ema5 = float(quant_result.get("EMA5_VALUE") or 0.0)
+                        _early_day_ema10 = float(quant_result.get("EMA10_VALUE") or 0.0)
+                        _early_day_ema20 = float(quant_result.get("EMA20_VALUE") or 0.0)
+                        _early_day_close = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _early_day_close_gap_pct = float(
+                            quant_result.get("EMA520_CLOSE_VS_EMA20_PCT") or 0.0
+                        )
+                        _early_day_short_slope_pct = float(
+                            quant_result.get("USA_EMA20_BULLISH_EARLY_SLOPE_PCT") or 0.0
+                        )
+                        _early_day_trend_slope_pct = float(
+                            quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0
+                        )
+                        _early_day_min_close_gap_pct = max(
+                            0.05,
+                            float(LIVE_CONFIG.get("USA_DAY_EARLY_BULLISH_MIN_CLOSE_GAP_PCT", 0.10) or 0.10),
+                        )
+                        _early_day_min_short_slope_pct = max(
+                            0.01,
+                            float(LIVE_CONFIG.get("USA_DAY_EARLY_BULLISH_MIN_SHORT_SLOPE_PCT", 0.05) or 0.05),
+                        )
+                        _early_day_min_trend_slope_pct = max(
+                            0.01,
+                            float(LIVE_CONFIG.get("USA_DAY_EARLY_BULLISH_MIN_TREND_SLOPE_PCT", 0.05) or 0.05),
+                        )
+                        _early_day_candidate_ok = bool(
+                            LIVE_CONFIG.get("USA_DAY_EARLY_BULLISH_ENABLED", True)
+                            and _early_day_session == "DAY"
+                            and _early_day_after_1030
+                            and str(prev_signal or "").upper().strip() != "BULLISH"
+                            and _early_pending_direction == "BULLISH"
+                            and _early_pending_count >= 2
+                            and _early_aligned_direction == "BULLISH"
+                            and _early_ema20_trend == "BULLISH"
+                            and _early_bullish_active
+                            and _early_day_ema5 > _early_day_ema10 > _early_day_ema20 > 0
+                            and _early_day_close > _early_day_ema20
+                            and _early_day_close_gap_pct >= _early_day_min_close_gap_pct
+                            and _early_day_short_slope_pct >= _early_day_min_short_slope_pct
+                            and _early_day_trend_slope_pct >= _early_day_min_trend_slope_pct
+                            and bool(re.fullmatch(r"\d{12}", _early_bar_key))
+                            and _early_bar_key != _early_last_key
+                        )
+
                         # Normal path: wait for the original 60-bar structure lock to release.
                         _early_standard_ok = bool(
                             LIVE_CONFIG.get("USA_EMA520_EARLY_BULLISH_ORDER_ENABLED", True)
@@ -31320,10 +31373,14 @@ def data_thread():
                             and _early_recovery_context_ok
                         )
                         _early_candidate_ok = bool(
-                            _early_standard_ok or _early_recovery_candidate_ok
+                            _early_day_candidate_ok
+                            or _early_standard_ok
+                            or _early_recovery_candidate_ok
                         )
                         _early_entry_type = (
-                            "20BAR_RECOVERY"
+                            "DAY_EARLY_TREND_TURN"
+                            if _early_day_candidate_ok
+                            else "20BAR_RECOVERY"
                             if _early_recovery_candidate_ok and not _early_standard_ok
                             else "STANDARD_60BAR_RELEASE"
                         )
