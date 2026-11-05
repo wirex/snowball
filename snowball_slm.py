@@ -694,6 +694,7 @@ def run_snowball_slm_thread(
             )
             direction = str(analysis.get("direction") or "NEUTRAL").upper()
             confidence = float(analysis.get("confidence") or 0)
+            alert_key = str(analysis.get("alert_key") or "NO_DIRECTION")
 
             # The same SLM analysis thread also owns important-headline notifications.
             seen_news_ids = set(str(x) for x in (state.get("seen_news_ids") or []) if x)
@@ -737,20 +738,27 @@ def run_snowball_slm_thread(
                     "direction", "confidence", "positive_points", "negative_points",
                     "positive_ko", "negative_ko", "positive_en", "negative_en",
                     "bullish_articles", "bearish_articles", "reason", "analysis_time_kst",
+                    "market_directions", "alert_key",
                 )
             }
+            market_log = " | ".join(
+                f"{key}={value.get('direction')}"
+                for key, value in (analysis.get("market_directions") or {}).items()
+            )
             logger(
-                f"🧠 [SNOWBALL SLM] analysis | {direction} {confidence:.1f}% "
-                f"| bull=+{analysis['positive_points']:.1f}/bear=-{analysis['negative_points']:.1f} "
-                f"| KO +{analysis['positive_ko']:.1f}/-{analysis['negative_ko']:.1f} "
-                f"| EN +{analysis['positive_en']:.1f}/-{analysis['negative_en']:.1f} "
+                f"🧠 [SNOWBALL SLM] analysis | USA_EQUITY={direction} "
+                f"| confidence={confidence:.1f}% | {market_log} "
                 f"| articles={analysis['scored_articles']} | {analysis['reason']}"
             )
 
-            # Initial baseline and directional changes are notified once per side.
-            # NEUTRAL/MIXED cycles do not create recurring Telegram noise.
+            # Notify when one of the tracked asset/market directions changes.
+            # The alert key includes only directional buckets, not neutral noise.
             last_alert = str(state.get("last_alert_direction") or "").upper()
-            if direction in ("BULLISH", "BEARISH") and confidence >= float(min_alert_confidence) and direction != last_alert:
+            if (
+                alert_key != "NO_DIRECTION"
+                and confidence >= float(min_alert_confidence)
+                and alert_key != last_alert
+            ):
                 message = format_snowball_slm_message(analysis)
                 try:
                     delivered = bool(send_telegram(message))
