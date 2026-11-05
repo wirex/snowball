@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.24
+# Version: 11.05.25
+# 11.05.25: Make USA news summaries and Gainz integrated-news direction SOX-first; retain KOR-specific path for KOR mode.
 # 11.05.24: Separate SOX semiconductor scoring from broad US-equity sentiment; explicit index/sector weakness outranks generic market tone.
 # 11.05.23: Align server release version with the updated SNOWBALL SLM 11.05.23 module.
 # 11.05.22: Record session-scoped confirmed Direction changes in Google Sheets even without a trade alert; send a direction-only Telegram when the trade-alert path is not active.
@@ -299,9 +300,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.24"
+VERSION = "11.05.25"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.24"
+USA_ENGINE_VERSION = "11.05.25"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -23198,7 +23199,7 @@ def run_local_ai_market_assessment(market):
 
     # Use the market-matched SLM bucket. Unrelated asset news cannot vote on equities.
     news_buckets = news.get("market_directions") or {}
-    news_market_key = "KOR" if market == "KOR" else "US_EQUITY"
+    news_market_key = "KOR" if market == "KOR" else "SOX"
     news_market = news_buckets.get(news_market_key) or {}
     slm_direction = str(news_market.get("direction") or "NEUTRAL").upper().strip()
     if slm_direction in ("BULLISH", "BEARISH"):
@@ -23270,9 +23271,9 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
         lines.append(f"  - {item}")
     slm = analysis.get("news") or {}
     if slm:
-        market_key = "KOR" if str(market or "").upper() == "KOR" else "US_EQUITY"
+        market_key = "KOR" if str(market or "").upper() == "KOR" else "SOX"
         market_result = (slm.get("market_directions") or {}).get(market_key) or {}
-        market_label = "한국 주식" if market_key == "KOR" else "미국 주식"
+        market_label = "한국 주식" if market_key == "KOR" else "SOX 반도체"
         lines.append(
             f"• SNOWBALL SLM {market_label} 방향: "
             f"{market_result.get('direction', 'NEUTRAL')} | "
@@ -24845,7 +24846,7 @@ def _build_gainz_integrated_news_signal(naver_cache=None, market="USA", slm_anal
             "slm": {},
         }
 
-    market_key = "KOR" if str(market or "USA").upper() == "KOR" else "US_EQUITY"
+    market_key = "KOR" if str(market or "USA").upper() == "KOR" else "SOX"
     market_result = (slm.get("market_directions") or {}).get(market_key) or {}
     direction = str(market_result.get("direction") or "NEUTRAL")
     reason = str(market_result.get("reason") or "분류 근거 없음")
@@ -24856,12 +24857,16 @@ def _build_gainz_integrated_news_signal(naver_cache=None, market="USA", slm_anal
         "reason": reason,
     }]
 
-    relevant_scopes = {"KOR"} if market_key == "KOR" else {"USA", "SOX"}
+    # USA news confirmation is always SOX-centric; KOR mode retains its KOR-only view.
     relevant_stories = [
         row for row in (slm.get("stories") or [])
         if isinstance(row, dict)
         and str(row.get("source") or "").upper() != "NAVER"
-        and relevant_scopes.intersection(set(row.get("scopes") or []))
+        and (
+            bool(row.get("sox_relevant"))
+            if market_key == "SOX"
+            else "KOR" in set(row.get("scopes") or [])
+        )
     ]
     relevant_stories.sort(
         key=lambda row: float(row.get("published_ts") or 0.0),
