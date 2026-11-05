@@ -359,7 +359,7 @@ def analyze_snowball_slm(
             "id": "NAVER:" + str(int(now // 300)),
             "source": "NAVER",
             "title": (
-                (re.search(r"(?m)^•\\s*제목:\\s*(.+?)\\s*$", str(naver_briefing)) or [None, "네이버 시장 브리핑"])[1]
+                (re.search(r"(?m)^•\s*제목:\s*(.+?)\s*$", str(naver_briefing)) or [None, "네이버 시장 브리핑"])[1]
             ),
             "summary": str(naver_briefing),
             "published": "최근 발행 브리핑",
