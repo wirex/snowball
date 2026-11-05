@@ -7,6 +7,7 @@ from snowball_slm import (
     format_snowball_slm_message, _format_important_news,
     _score_news_importance, _score_story, _score_sox_impact,
     summarize_sox_macro_snapshot,
+    resolve_sox_final_direction,
 )
 
 
@@ -320,6 +321,47 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertEqual(result["direction"], "BULLISH")
         self.assertEqual(result["basis"], "INTRADAY_FALLBACK")
         self.assertEqual(result["macro_alignment"], "OPPOSING")
+
+    def test_live_sox_index_overrides_opposing_direct_news_but_warns(self):
+        result = resolve_sox_final_direction(
+            {
+                "direction": "BEARISH", "basis": "DAILY",
+                "sox_intraday_conflict": False, "soxx_divergence": False,
+            },
+            {"direction": "BULLISH", "evidence_level": "DIRECT", "confidence": 85},
+            monitor_fresh=True,
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["confidence"], 58.0)
+        self.assertTrue(any("직접 뉴스" in item for item in result["warnings"]))
+
+    def test_sox_neutral_index_can_use_direct_semiconductor_news_as_early_bias(self):
+        result = resolve_sox_final_direction(
+            {"direction": "NEUTRAL", "basis": "DAILY_NEUTRAL"},
+            {"direction": "BEARISH", "evidence_level": "DIRECT", "confidence": 88},
+            monitor_fresh=True,
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["confidence"], 62.0)
+        self.assertEqual(result["basis"], "NEUTRAL_WITH_DIRECT_NEWS")
+
+    def test_sox_neutral_index_is_not_overridden_by_macro_only_news(self):
+        result = resolve_sox_final_direction(
+            {"direction": "NEUTRAL", "basis": "DAILY_NEUTRAL"},
+            {"direction": "BULLISH", "evidence_level": "MACRO_ONLY", "confidence": 70},
+            monitor_fresh=True,
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+
+    def test_missing_sox_index_can_use_direct_news_at_limited_confidence(self):
+        result = resolve_sox_final_direction(
+            {"direction": "INSUFFICIENT"},
+            {"direction": "BEARISH", "evidence_level": "DIRECT", "confidence": 90},
+            monitor_fresh=False,
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["confidence"], 62.0)
+        self.assertEqual(result["basis"], "NEWS_DIRECT_FALLBACK")
 
     def test_local_bank_cyberattack_is_not_a_sox_important_news_item(self):
         article = self._article(
