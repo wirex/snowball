@@ -262,7 +262,7 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertTrue(result["soxx_divergence"])
         self.assertIn("불일치", result["execution_warning"])
 
-    def test_soxx_is_a_labeled_fallback_only_when_phlx_sox_is_unavailable(self):
+    def test_soxx_is_never_used_as_phlx_sox_direction_fallback(self):
         metrics = {
             "^SOX": {"daily_available": False, "daily_fresh": False, "available": False, "fresh": False},
             "SOXX": {
@@ -272,10 +272,11 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         }
         result = summarize_sox_macro_snapshot(metrics)
 
-        self.assertEqual(result["direction"], "BEARISH")
-        self.assertEqual(result["basis"], "SOXX_PROXY_FALLBACK")
-        self.assertTrue(result["soxx_fallback_used"])
-        self.assertIn("SOXL/SOXS 기초지수", result["primary_source"])
+        self.assertEqual(result["direction"], "INSUFFICIENT")
+        self.assertEqual(result["basis"], "INSUFFICIENT")
+        self.assertFalse(result["soxx_fallback_used"])
+        self.assertEqual(result["soxx_direction"], "BEARISH")
+        self.assertEqual(result["primary_source"], "PHLX SOX 직접 데이터 부족")
 
     def test_no_sox_quote_means_insufficient_even_when_nasdaq_is_bullish(self):
         metrics = {
