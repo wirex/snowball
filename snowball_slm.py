@@ -147,12 +147,12 @@ SOX_INDEX_DOWN = re.compile(
 SOX_INDEX_UP = re.compile(
     r"(?:\bSOX\b|philadelphia semiconductor index|semiconductor index).{0,85}\b(?:up|rises?|rose|gains?|gained|advances?|advanced|rallies|rallied|surges?|surged|higher)\b"
     r"|\b(?:up|rises?|rose|gains?|gained|advances?|advanced|rallies|rallied|surges?|surged|higher)\b.{0,85}(?:\bSOX\b|philadelphia semiconductor index|semiconductor index)"
-    r"|(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:상승|급등|강세|반등|[-+]\s*\d+(?:\.\d+)?\s*%)",
+    r"|(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:상승|급등|강세|반등|[+]\s*\d+(?:\.\d+)?\s*%)",
     re.IGNORECASE,
 )
 SOX_SECTOR_DOWN = re.compile(
     r"\b(?:chip|semiconductor)\s+weakness\b"
-    r"|\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?|sector|industry)\b.{0,40}\b(?:under pressure|weaken(?:s|ed|ing)?|slid|slump(?:s|ed)?|fell|fall|drop(?:s|ped)?|declin(?:e|es|ed)|sell[- ]?off|loss(?:es)?|down)\b"
+    r"|\b(?:semiconductor|chip)\w*\b.{0,70}\b(?:stocks?|shares?|makers?|sector|industry)\b.{0,40}\b(?:under pressure|weaken(?:s|ed|ing)?|slid|sliding|slump(?:s|ed)?|fell|fall|drop(?:s|ped)?|declin(?:e|es|ed)|sell[- ]?off|loss(?:es)?|down)\b"
     r"|\b(?:chip|semiconductor)\s+(?:stocks?|shares?|makers?)\b.{0,70}\b(?:extend(?:ed|s)? losses|remain(?:ed|s)? under pressure|keep sliding|slide|sliding|sell[- ]?off|weak)\b"
     r"|\b(?:weakness|under pressure|sell[- ]?off|sliding|slide|slump|losses)\b.{0,70}\b(?:chip|semiconductor|semis)\b"
     r"|(?:반도체|반도체주|반도체\s*업종|칩\s*관련주).{0,65}(?:약세|하락|급락|폭락|매도세|무너지|낙폭|밀리|내려)"
@@ -167,7 +167,7 @@ SOX_SECTOR_UP = re.compile(
     re.IGNORECASE,
 )
 SOX_COMPONENT_DOWN = re.compile(
-    r"\b(?:qualcomm|qcom|nvidia|nvda|amd|advanced micro devices|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|applied materials|lam research|klac|nxp|onsemi|analog devices)\b.{0,70}\b(?:slumps?|sank|sinks?|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b"
+    r"\b(?:qualcomm|qcom|nvidia|nvda|amd|advanced micro devices|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|applied materials|lam research|klac|nxp|onsemi|analog devices)\b.{0,70}\b(?:slumps?|sank|sinks?|sliding|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b"
     r"|\b(?:slumps?|sank|sinks?|plunges?|plunged|tumbles?|tumbled|slides?|slid|drops?|dropped|falls?|fell|declines?|declined|lower|down|off)\b.{0,70}\b(?:qualcomm|qcom|nvidia|nvda|amd|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk|amat|klac|nxp|onsemi)\b"
     r"|(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM).{0,45}(?:하락|급락|폭락|약세|밀리|내려)"
     r"|(?:하락|급락|폭락|약세|밀리|내려).{0,45}(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM)",
