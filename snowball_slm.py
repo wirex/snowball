@@ -260,6 +260,10 @@ def _asset_move_score(scope: str, text: str, fallback: Dict[str, Any]) -> Dict[s
     }
     pair = rules.get(scope)
     if pair:
+        # Each asset rule is stored as a two-pattern pair; unwrap the single
+        # tuple layer used by the declarative table above.
+        if len(pair) == 1 and isinstance(pair[0], tuple):
+            pair = pair[0]
         bull_match = re.search(pair[0], value, re.I)
         bear_match = re.search(pair[1], value, re.I)
         if bull_match and not bear_match:
