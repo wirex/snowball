@@ -20,4 +20,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile server and SNOWBALL SLM modules
-        run: python -m py_compile server.py snowball_slm.py
+        run: python -m py_compile server.py snowball_slm.py tests/test_snowball_slm.py
+      - name: Run SNOWBALL SLM market-scope regression tests
+        run: python -m unittest discover -s tests -v
