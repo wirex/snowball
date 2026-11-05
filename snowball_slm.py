@@ -15,10 +15,23 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.05.16"
+SNOWBALL_SLM_VERSION = "11.05.17"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
+
+def _naver_publication_key(meta: Dict[str, Any], briefing: str) -> str:
+    """Stable identity for one timestamped Naver hourly briefing."""
+    if not isinstance(meta, dict) or not bool(meta.get("published_fresh")):
+        return ""
+    published_date = str(meta.get("published_date") or "").strip()
+    published_time = str(meta.get("published_time") or "").strip()
+    if not published_date or not published_time:
+        return ""
+    title_match = re.search(r"(?m)^•\\s*제목:\\s*(.+?)\\s*$", str(briefing or ""))
+    title = title_match.group(1).strip() if title_match else ""
+    return "|".join((published_date, published_time, title))
+
 
 # (weight, Korean explanation, context-aware regular expression)
 BULL_KO = (
@@ -513,7 +526,11 @@ def _article_market_impacts(article: Dict[str, Any]) -> List[str]:
     return impacts
 
 
-def format_snowball_slm_message(a: Dict[str, Any]) -> str:
+def format_snowball_slm_message(
+    a: Dict[str, Any],
+    naver_briefing: str = "",
+    naver_meta: Dict[str, Any] = None,
+) -> str:
     icons = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "🟡"}
     markets = a.get("market_directions") or {}
     d = str(a.get("direction") or "NEUTRAL").upper()
@@ -546,10 +563,26 @@ def format_snowball_slm_message(a: Dict[str, Any]) -> str:
     for item in equity_reasons[:4]:
         lines.append(f"  - 미국 주식 근거: {item}")
     lines.append(f"• 데이터 출처: {a.get('sources') or '확인 중'}")
+
+    if str(naver_briefing or "").strip():
+        meta = naver_meta if isinstance(naver_meta, dict) else {}
+        naver_direction = str(meta.get("direction") or "UNAVAILABLE").upper()
+        naver_icon = {
+            "BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡",
+        }.get(naver_direction, "❔")
+        lines.append("")
+        lines.append("📰 [NAVER AI 브리핑 — 신규 발행]")
+        lines.append(f"• 네이버 방향: {naver_icon} {naver_direction}")
+        lines.append(f"• 네이버 분류 근거: {meta.get('reason') or '분류 근거 없음'}")
+        for briefing_line in str(naver_briefing).splitlines():
+            briefing_line = briefing_line.strip()
+            if not briefing_line or briefing_line.startswith("📰 [네이버 AI 브리핑]"):
+                continue
+            lines.append(briefing_line)
+
     lines.append("• 금·달러·국채·원유 뉴스는 해당 자산 점수에만 반영하며 미국 주식 방향에 직접 합산하지 않습니다.")
     lines.append("• 안전 규칙: 관찰 전용이며 QUANT·자동매매·주문·손절에는 영향을 주지 않습니다.")
-    return "\n".join(lines)[:3500]
-
+    return "\\n".join(lines)[:3900]
 
 def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any]) -> float:
     """Rank market-moving headlines for one-time notification."""
@@ -607,7 +640,7 @@ def _format_important_news(articles: Sequence[Dict[str, Any]], analysis: Dict[st
 
 
 def _load_state(path: str, logger: Callable[[str], Any]) -> Dict[str, Any]:
-    state = {"direction": "", "last_alert_direction": "", "pending_message": "", "pending_direction": "", "seen_news_ids": [], "pending_important_message": "", "pending_important_ids": []}
+    state = {"direction": "", "last_alert_direction": "", "pending_message": "", "pending_direction": "", "seen_news_ids": [], "pending_important_message": "", "pending_important_ids": [], "last_naver_publication_key": "", "pending_naver_update_message": "", "pending_naver_publication_key": "", "pending_naver_direction_alert": ""}
     try:
         with open(path, "r", encoding="utf-8") as f:
             saved = json.load(f)
@@ -646,6 +679,7 @@ def run_snowball_slm_thread(
     state_path: str,
     poll_seconds: int = DEFAULT_POLL_SECONDS,
     min_alert_confidence: float = DEFAULT_ALERT_MIN_CONFIDENCE,
+    on_analysis: Callable[..., Any] = None,
 ) -> None:
     """Dedicated SLM polling thread. Network, Telegram and logging are injected."""
     poll_seconds = max(60, int(poll_seconds or DEFAULT_POLL_SECONDS))
@@ -691,22 +725,60 @@ def run_snowball_slm_thread(
                     time.sleep(poll_seconds)
                     continue
 
+            pending_naver = str(state.get("pending_naver_update_message") or "").strip()
+            if pending_naver:
+                try:
+                    delivered_naver = bool(send_telegram(pending_naver))
+                except Exception as exc:
+                    delivered_naver = False
+                    logger(f"⚠️ [SNOWBALL SLM] pending Naver-update retry error: {type(exc).__name__}: {exc}")
+                if delivered_naver:
+                    pending_key = str(state.get("pending_naver_publication_key") or "").strip()
+                    if pending_key:
+                        state["last_naver_publication_key"] = pending_key
+                    pending_direction = str(state.get("pending_naver_direction_alert") or "").upper()
+                    if pending_direction in ("BULLISH", "BEARISH", "NEUTRAL"):
+                        state["last_alert_direction"] = pending_direction
+                        state["last_alert_ts"] = time.time()
+                    state["pending_naver_update_message"] = ""
+                    state["pending_naver_publication_key"] = ""
+                    state["pending_naver_direction_alert"] = ""
+                    _save_state(state_path, state, logger)
+                    logger(f"📨 [SNOWBALL SLM] pending hourly Naver briefing delivered | key={pending_key}")
+                else:
+                    time.sleep(poll_seconds)
+                    continue
+
             articles = fetch_articles(max_age_hours=18, max_items=MAX_ARTICLES) or []
-            naver_text, naver_fresh = "", False
+            naver_text, naver_fresh, naver_meta = "", False, {}
             try:
                 naver_text = fetch_naver_briefing(max_chars=2000) or ""
                 if naver_text:
-                    meta = classify_naver_briefing(naver_text) or {}
-                    naver_fresh = bool(meta.get("published_fresh"))
+                    naver_meta = classify_naver_briefing(naver_text) or {}
+                    naver_fresh = bool(naver_meta.get("published_fresh"))
             except Exception as exc:
                 logger(f"⚠️ [SNOWBALL SLM] Naver collection failed: {type(exc).__name__}: {str(exc)[:180]}")
-                naver_text, naver_fresh = "", False
+                naver_text, naver_fresh, naver_meta = "", False, {}
+
+            naver_publication_key = _naver_publication_key(naver_meta, naver_text) if naver_fresh else ""
+            naver_update_due = bool(
+                naver_publication_key
+                and naver_publication_key != str(state.get("last_naver_publication_key") or "")
+            )
 
             analysis = analyze_snowball_slm(
                 list(articles or [])[:MAX_ARTICLES],
                 naver_briefing=naver_text if naver_fresh else "",
                 naver_fresh=naver_fresh,
             )
+            if callable(on_analysis):
+                try:
+                    on_analysis(analysis)
+                except Exception as callback_exc:
+                    logger(
+                        f"⚠️ [SNOWBALL SLM] analysis-cache callback failed: "
+                        f"{type(callback_exc).__name__}: {str(callback_exc)[:180]}"
+                    )
             direction = str(analysis.get("direction") or "NEUTRAL").upper()
             confidence = float(analysis.get("confidence") or 0)
             alert_confidence = float(analysis.get("alert_confidence") or confidence)
@@ -767,14 +839,45 @@ def run_snowball_slm_thread(
                 f"| articles={analysis['scored_articles']} | {analysis['reason']}"
             )
 
-            # Notify when one of the tracked asset/market directions changes.
-            # The alert key includes only directional buckets, not neutral noise.
+            # A newly published Naver hour produces one integrated SLM + Naver report.
+            # A directional-change alert is folded into that same message when both occur together.
             last_alert = str(state.get("last_alert_direction") or "").upper()
-            if (
+            direction_alert_due = bool(
                 alert_key != "NO_DIRECTION"
                 and alert_confidence >= float(min_alert_confidence)
                 and alert_key != last_alert
-            ):
+            )
+            if naver_update_due:
+                message = format_snowball_slm_message(
+                    analysis,
+                    naver_briefing=naver_text,
+                    naver_meta=naver_meta,
+                )
+                try:
+                    delivered = bool(send_telegram(message))
+                except Exception as exc:
+                    delivered = False
+                    logger(f"⚠️ [SNOWBALL SLM] hourly Naver/SLM Telegram error: {type(exc).__name__}: {str(exc)[:180]}")
+                if delivered:
+                    state["last_naver_publication_key"] = naver_publication_key
+                    state["last_naver_publication_ts"] = time.time()
+                    if direction_alert_due:
+                        state["last_alert_direction"] = direction
+                        state["last_alert_ts"] = time.time()
+                    logger(
+                        f"📨 [SNOWBALL SLM] new Naver briefing report sent | "
+                        f"published={naver_meta.get('published_date')} {naver_meta.get('published_time')} "
+                        f"| direction={direction}"
+                    )
+                else:
+                    state["pending_naver_update_message"] = message
+                    state["pending_naver_publication_key"] = naver_publication_key
+                    state["pending_naver_direction_alert"] = direction if direction_alert_due else ""
+                    logger(
+                        f"⚠️ [SNOWBALL SLM] new Naver briefing report pending | "
+                        f"published={naver_meta.get('published_date')} {naver_meta.get('published_time')}"
+                    )
+            elif direction_alert_due:
                 message = format_snowball_slm_message(analysis)
                 try:
                     delivered = bool(send_telegram(message))

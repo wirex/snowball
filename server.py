@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.16
+# Version: 11.05.17
+# 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
 # 11.05.16: Use yellow circles for NEUTRAL in SLM reports; preserve scoring and trading behavior.
 # 11.05.15: Separate SLM news impact by USA equities, SOX, KOR, GOLD, USD, Treasuries and OIL; keep unrelated asset moves out of stock-market direction.
 # 11.05.13: Add dedicated bilingual SNOWBALL SLM news-scoring thread; observation-only, no QUANT/order coupling.
@@ -294,7 +295,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.16"
+VERSION = "11.05.17"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.05.12"
 
@@ -19634,12 +19635,11 @@ def _google_ai_observer_active_session():
     return "", "CLOSED"
 
 
-def naver_ai_cross_briefing_thread():
-    """Refresh Naver briefing in background; on EMA5/EMA20 crosses, classify and send it without Gemini."""
+def naver_signal_observer_thread():
+    """Read SLM-owned news/cache results for event-triggered signal confirmations only."""
     log_to_file(
-        "📰 [NAVER CROSS BRIEFING] started | prefetch=900s "
-        "| EMA5/EMA20 cross + fresh GainzAlgo BUY/SELL trigger Naver briefing recheck "
-        "| Gemini auto-call=OFF | GainzAlgo recheck is observation-only"
+        "📰 [NAVER SIGNAL OBSERVER] started | news collection/scoring is owned by SnowballSLM "
+        "| this observer only consumes the shared SLM cache for EMA/Gainz signal events"
     )
     while True:
         try:
@@ -19660,21 +19660,16 @@ def naver_ai_cross_briefing_thread():
                 _gainz_direction = str(_gainz_naver_recheck.get("direction") or "NEUTRAL").upper().strip()
                 _gainz_event_key = str(_gainz_naver_recheck.get("event_key") or "")
                 try:
-                    _gainz_previous_cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
-                    try:
-                        _gainz_previous_fetch_ts = float(
-                            _gainz_previous_cache.get("fetched_ts") or 0.0
-                        ) if isinstance(_gainz_previous_cache, dict) else 0.0
-                    except (TypeError, ValueError):
-                        _gainz_previous_fetch_ts = 0.0
-
-                    _gainz_naver_cache = _refresh_naver_cross_briefing_cache(force=True)
+                    _gainz_naver_cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
                     if not isinstance(_gainz_naver_cache, dict):
                         _gainz_naver_cache = {}
                     try:
                         _gainz_fetch_ts = float(_gainz_naver_cache.get("fetched_ts") or 0.0)
-                        _gainz_refresh_succeeded = _gainz_fetch_ts > _gainz_previous_fetch_ts
                         _gainz_cache_age = max(0.0, time.time() - _gainz_fetch_ts)
+                        _gainz_refresh_succeeded = (
+                            _gainz_fetch_ts > 0
+                            and _gainz_cache_age <= max(900.0, float(SNOWBALL_SLM_POLL_SECONDS) * 3.0)
+                        )
                     except (TypeError, ValueError):
                         _gainz_refresh_succeeded = False
                         _gainz_cache_age = 999999.0
@@ -19698,6 +19693,7 @@ def naver_ai_cross_briefing_thread():
                     _gainz_news_analysis = _build_gainz_integrated_news_signal(
                         _gainz_naver_analysis_cache,
                         market=_gainz_market,
+                        slm_analysis=LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS"),
                     )
                     _gainz_news_direction = str(
                         _gainz_news_analysis.get("direction") or "UNAVAILABLE"
@@ -19820,20 +19816,6 @@ def naver_ai_cross_briefing_thread():
                 time.sleep(2)
                 continue
 
-            cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
-            cache_age = 999999.0
-            if isinstance(cache, dict):
-                try:
-                    cache_age = max(0.0, time.time() - float(cache.get("fetched_ts") or 0.0))
-                except (TypeError, ValueError):
-                    cache_age = 999999.0
-            refresh_seconds = max(
-                300.0,
-                float(LIVE_CONFIG.get("NAVER_CROSS_BRIEFING_REFRESH_SECONDS", 900) or 900)
-            )
-            if not isinstance(cache, dict) or cache_age >= refresh_seconds:
-                cache = _refresh_naver_cross_briefing_cache(force=False)
-
             pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
             if not isinstance(pending, dict) or not pending:
                 time.sleep(2)
@@ -19884,13 +19866,21 @@ def naver_ai_cross_briefing_thread():
 
             cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
             if not isinstance(cache, dict):
-                cache = _refresh_naver_cross_briefing_cache(force=True)
-            if not isinstance(cache, dict):
                 cache = {}
-            details = _classify_naver_ai_briefing_details(str(cache.get("briefing") or ""))
-            if not bool(details.get("published_fresh", False)):
+            publication = _naver_briefing_publication_status(
+                cache.get("published_date"), cache.get("published_time")
+            )
+            details = {
+                "published_fresh": bool(publication.get("published_fresh")),
+                "publication_status": str(publication.get("publication_status") or ""),
+                "published_date": str(cache.get("published_date") or ""),
+                "published_time": str(cache.get("published_time") or ""),
+                "direction": str(cache.get("direction") or "UNAVAILABLE"),
+                "reason": str(cache.get("reason") or ""),
+            }
+            if not details["published_fresh"]:
                 log_to_file(
-                    "⏭️ [NAVER CROSS BRIEFING] skipped — no timestamped briefing within 60 minutes "
+                    "⏭️ [NAVER CROSS BRIEFING] skipped — no fresh SLM-owned Naver cache "
                     f"| status={details.get('publication_status')}"
                 )
                 continue
@@ -24137,7 +24127,7 @@ def _refresh_naver_cross_briefing_cache(force=False):
         return old
 
     try:
-        briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=900)
+        briefing = _fetch_naver_ai_briefing_for_manual_ai(max_chars=1400)
         details = _classify_naver_ai_briefing_details(briefing)
         cache = {
             "briefing": str(briefing or ""),
@@ -24171,6 +24161,14 @@ def _refresh_naver_cross_briefing_cache(force=False):
         return old
 
 
+
+
+def _cache_snowball_slm_analysis(analysis):
+    """Expose the last SLM result to signal observers without another RSS/news analysis pass."""
+    if not isinstance(analysis, dict):
+        return
+    LIVE_CONFIG["_SNOWBALL_SLM_LAST_ANALYSIS"] = dict(analysis)
+    LIVE_CONFIG["_SNOWBALL_SLM_LAST_ANALYSIS_TS"] = time.time()
 
 
 def _fetch_naver_briefing_for_slm(max_chars=2000):
@@ -24653,67 +24651,57 @@ def _classify_gainz_news_source_articles(articles):
     }
 
 
-def _build_gainz_integrated_news_signal(naver_cache=None, market="USA"):
-    """Run the shared SLM and return the direction for the current signal market."""
-    now_ts = time.time()
-    naver = naver_cache if isinstance(naver_cache, dict) else {}
-    try:
-        naver_age = max(0.0, now_ts - float(naver.get("fetched_ts") or 0.0))
-    except (TypeError, ValueError):
-        naver_age = 999999.0
-    naver_freshness = _naver_briefing_publication_status(
-        naver.get("published_date"), naver.get("published_time")
-    )
-    naver_is_current = bool(
-        naver_age <= 3600.0
-        and naver_freshness.get("published_fresh")
-        and str(naver.get("briefing") or "").strip()
-    )
-    try:
-        articles = _fetch_global_market_rss_articles(max_age_hours=18, max_items=50)
-        if not isinstance(articles, list):
-            articles = []
-    except Exception as exc:
-        articles = []
-        log_to_file(
-            f"⚠️ [SNOWBALL SLM] Gainz RSS fetch failed: "
-            f"{type(exc).__name__}: {str(exc)[:180]}"
-        )
+def _build_gainz_integrated_news_signal(naver_cache=None, market="USA", slm_analysis=None):
+    """Read the latest SLM result for an event; never perform a second RSS/news analysis."""
+    slm = slm_analysis if isinstance(slm_analysis, dict) else {}
+    if not slm:
+        return {
+            "direction": "UNAVAILABLE",
+            "reason": "최신 SNOWBALL SLM 분석 캐시가 아직 없습니다.",
+            "sources": [],
+            "headlines": [],
+            "article_count": 0,
+            "slm": {},
+        }
 
-    slm = analyze_snowball_slm(
-        articles[:50],
-        naver_briefing=str(naver.get("briefing") or "") if naver_is_current else "",
-        naver_fresh=naver_is_current,
-    )
     market_key = "KOR" if str(market or "USA").upper() == "KOR" else "US_EQUITY"
     market_result = (slm.get("market_directions") or {}).get(market_key) or {}
+    direction = str(market_result.get("direction") or "NEUTRAL")
+    reason = str(market_result.get("reason") or "분류 근거 없음")
     source_rows = [{
         "source": f"SNOWBALL SLM {market_key}",
-        "direction": str(market_result.get("direction") or "NEUTRAL"),
+        "direction": direction,
         "article_count": int(market_result.get("article_count") or 0),
-        "reason": str(market_result.get("reason") or ""),
+        "reason": reason,
     }]
-    headline_rows = []
-    for article in sorted(
-        articles,
+
+    relevant_scopes = {"KOR"} if market_key == "KOR" else {"USA", "SOX"}
+    relevant_stories = [
+        row for row in (slm.get("stories") or [])
+        if isinstance(row, dict)
+        and str(row.get("source") or "").upper() != "NAVER"
+        and relevant_scopes.intersection(set(row.get("scopes") or []))
+    ]
+    relevant_stories.sort(
         key=lambda row: float(row.get("published_ts") or 0.0),
         reverse=True,
-    )[:3]:
-        headline_rows.append({
-            "source": str(article.get("source") or "해외 뉴스"),
-            "title": str(article.get("title") or ""),
-            "published": str(article.get("published") or "시각 미확인"),
-            "published_ts": float(article.get("published_ts") or 0.0),
-        })
+    )
+    headlines = [{
+        "source": str(row.get("source") or "해외 뉴스"),
+        "title": str(row.get("title") or ""),
+        "published": str(row.get("published") or "시각 미확인"),
+        "published_ts": float(row.get("published_ts") or 0.0),
+    } for row in relevant_stories[:3]]
+
     return {
-        "direction": str(market_result.get("direction") or "NEUTRAL"),
-        "reason": str(market_result.get("reason") or ""),
+        "direction": direction,
+        "reason": reason,
         "market_directions": slm.get("market_directions") or {},
-        "bullish_sources": int(slm.get("bullish_articles") or 0),
-        "bearish_sources": int(slm.get("bearish_articles") or 0),
+        "bullish_sources": int(market_result.get("bullish_articles") or 0),
+        "bearish_sources": int(market_result.get("bearish_articles") or 0),
         "sources": source_rows,
-        "headlines": headline_rows,
-        "article_count": len(articles),
+        "headlines": headlines,
+        "article_count": int(market_result.get("article_count") or 0),
         "slm": slm,
     }
 
@@ -32571,8 +32559,8 @@ if __name__ == "__main__":
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
     t_ai_observer = threading.Thread(
-        target=naver_ai_cross_briefing_thread,
-        name="NaverCrossBriefing",
+        target=naver_signal_observer_thread,
+        name="NaverSignalObserver",
         daemon=True,
     )
     t_macro_monitor = threading.Thread(
@@ -32591,6 +32579,7 @@ if __name__ == "__main__":
             "state_path": SNOWBALL_SLM_STATE_PATH,
             "poll_seconds": SNOWBALL_SLM_POLL_SECONDS,
             "min_alert_confidence": SNOWBALL_SLM_ALERT_MIN_CONFIDENCE,
+            "on_analysis": _cache_snowball_slm_analysis,
         },
         name="SnowballSLM",
         daemon=True,
@@ -32599,9 +32588,9 @@ if __name__ == "__main__":
     t_data.start()
     t_stop.start()
     t_tele.start()
+    t_snowball_slm.start()
     t_ai_observer.start()
     t_macro_monitor.start()
-    t_snowball_slm.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
     log_to_file(_system_start_msg)

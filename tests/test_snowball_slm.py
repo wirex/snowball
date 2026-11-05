@@ -2,7 +2,7 @@ import time
 import unittest
 
 from snowball_slm import (
-    analyze_snowball_slm, _classify_news_scopes,
+    analyze_snowball_slm, _classify_news_scopes, _naver_publication_key,
     format_snowball_slm_message, _format_important_news,
 )
 
@@ -92,6 +92,49 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertIn("미국 주식 종합 🟡 NEUTRAL", important)
         self.assertNotIn("⚪", summary)
         self.assertNotIn("⚪", important)
+
+    def test_naver_hourly_publication_key_is_stable_and_requires_fresh_timestamp(self):
+        meta = {
+            "published_fresh": True,
+            "published_date": "2026-11-05",
+            "published_time": "15시 (분 미제공) KST",
+            "direction": "BEARISH",
+            "reason": "하락 근거 우세",
+        }
+        briefing = "📰 [네이버 AI 브리핑]\\n• 제목: 시장 하락 경고\\n• 네이버 발행일: 2026-11-05"
+        first = _naver_publication_key(meta, briefing)
+        second = _naver_publication_key(dict(meta), briefing)
+
+        self.assertEqual(first, second)
+        self.assertIn("2026-11-05|15시", first)
+        self.assertEqual(_naver_publication_key({**meta, "published_fresh": False}, briefing), "")
+
+    def test_naver_briefing_is_embedded_in_integrated_slm_report(self):
+        analysis = {
+            "direction": "NEUTRAL",
+            "analysis_time_kst": "2026-11-05 15:00:00",
+            "market_directions": {},
+            "positive_points": 0,
+            "negative_points": 0,
+            "scored_articles": 1,
+            "bullish_articles": 0,
+            "bearish_articles": 0,
+            "sources": "NAVER 1건",
+        }
+        briefing = (
+            "📰 [네이버 AI 브리핑]\\n"
+            "• 제목: 코스피 약세 확대\\n"
+            "• 네이버 발행일: 2026-11-05\\n"
+            "• 네이버 발행 시간: 15시 (분 미제공) KST\\n"
+            "• 요약: 외국인 매도세로 지수가 하락했다."
+        )
+        meta = {"direction": "BEARISH", "reason": "하락 근거 우세"}
+        message = format_snowball_slm_message(analysis, briefing, meta)
+
+        self.assertIn("📰 [NAVER AI 브리핑 — 신규 발행]", message)
+        self.assertIn("• 네이버 방향: 🔴 BEARISH", message)
+        self.assertIn("• 요약: 외국인 매도세로 지수가 하락했다.", message)
+        self.assertIn("• 네이버 분류 근거: 하락 근거 우세", message)
 
 if __name__ == "__main__":
     unittest.main()
