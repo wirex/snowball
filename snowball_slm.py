@@ -218,7 +218,7 @@ def _classify_news_scopes(text: str, source: str = "") -> List[str]:
             continue
         if scope == "SOX" and "KOR" in scopes:
             explicit_sox_or_us_chip = re.search(
-                r"(?:\\bSOX\\b|philadelphia semiconductor index|nvidia|\\bnvda\\b|\\bamd\\b|micron|\\bmu\\b|broadcom|\\bavgo\\b|tsmc|asml|arm holdings)",
+                r"(?:\bSOX\b|philadelphia semiconductor index|nvidia|\bnvda\b|\bamd\b|micron|\bmu\b|broadcom|\bavgo\b|tsmc|asml|arm holdings)",
                 value,
                 re.I,
             )
