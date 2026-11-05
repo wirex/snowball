@@ -204,7 +204,7 @@ def _classify_news_scopes(text: str, source: str = "") -> List[str]:
     value = str(text or "").lower()
     scopes = []
     patterns = {
-        "KOR": r"(?:\bkospi\b|\bkosdaq\b|\bkrx\b|코스피|코스닥|한국\s*증시|국내\s*증시|코리아\s*주식|korean\s*(?:stocks?|equities)|삼성전자|sk\s*하이닉스|kodex\s*200)",
+        "KOR": r"(?:\bkospi\b|\bkosdaq\b|\bkrx\b|코스피|코스닥|한국\s*증시|국내\s*증시|코리아\s*주식|korean\s*(?:stocks?|equities)|삼성전자|samsung electronics|sk\s*하이닉스|sk\s*hynix|kodex\s*200)",
         "SOX": r"(?:\bsox\b|philadelphia semiconductor|semiconductor(?:s)?|chipmaker|chipmakers|chips?\b|nvidia|\bnvda\b|\bamd\b|micron|\bmu\b|broadcom|\bavgo\b|tsmc|asml|arm holdings|반도체|엔비디아|메모리\s*반도체)",
         "USA": r"(?:\bnasdaq\b|\bs\s*&\s*p\s*500\b|\bs&p\s*500\b|\bdow(?:\s*jones)?\b|wall street|u\.s\.\s*stocks?|us\s*stocks?|american\s*stocks?|u\.s\.\s*equities|us\s*equities|미국\s*증시|미국\s*주식|뉴욕\s*증시|나스닥|다우지수)",
         "GOLD": r"(?:\bgold\b|\bbullion\b|precious\s*metals?|xau(?:usd)?|금값|금\s*가격|금\s*선물|금\s*현물|금\s*시세)",
