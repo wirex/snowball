@@ -101,7 +101,7 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
             "direction": "BEARISH",
             "reason": "하락 근거 우세",
         }
-        briefing = "📰 [네이버 AI 브리핑]\\n• 제목: 시장 하락 경고\\n• 네이버 발행일: 2026-11-05"
+        briefing = "📰 [네이버 AI 브리핑]\n• 제목: 시장 하락 경고\n• 네이버 발행일: 2026-11-05"
         first = _naver_publication_key(meta, briefing)
         second = _naver_publication_key(dict(meta), briefing)
 
@@ -122,10 +122,10 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
             "sources": "NAVER 1건",
         }
         briefing = (
-            "📰 [네이버 AI 브리핑]\\n"
-            "• 제목: 코스피 약세 확대\\n"
-            "• 네이버 발행일: 2026-11-05\\n"
-            "• 네이버 발행 시간: 15시 (분 미제공) KST\\n"
+            "📰 [네이버 AI 브리핑]\n"
+            "• 제목: 코스피 약세 확대\n"
+            "• 네이버 발행일: 2026-11-05\n"
+            "• 네이버 발행 시간: 15시 (분 미제공) KST\n"
             "• 요약: 외국인 매도세로 지수가 하락했다."
         )
         meta = {"direction": "BEARISH", "reason": "하락 근거 우세"}
