@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.04
-# 11.05.04: Restore direct per-date log files; remove server.log symlink rotation and use the dated tail command.
+# Version: 11.05.05
+# 11.05.05: Use blue for all SESSION notices and yellow for neutral/unknown white-circle status markers.
 # 11.05.03: Persist same-day USA early-warning deduplication across server restarts.
 # 11.05.02: Deduplicate USA early-reversal and same-direction GainzAlgo Telegram alerts; preserve signal and order behavior.
 # 11.05.01: Send explicit, independently tracked KOR/USA session START and END Telegram notices for DAY, PREMARKET, REGULAR, AFTER, and the 08:00~10:00 GAP.
@@ -284,7 +284,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.04"
+VERSION = "11.05.05"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -1437,7 +1437,7 @@ def notify_market_session_boundaries():
                     continue
                 attempt_key = f"{market}:BOOT:{current_key}"
                 first_line = (
-                    f"🟡 [{market}] [SESSION] ACTIVE — "
+                    f"🔵 [{market}] [SESSION] ACTIVE — "
                     f"{current.get('label')} 진행 중 (서버 시작 시 감지)"
                 )
                 msg = (
@@ -1458,13 +1458,13 @@ def notify_market_session_boundaries():
                 # 이전 세션 종료를 새 세션 시작과 분리해서 명확히 표기한다.
                 if previous_session != "CLOSED":
                     lines.extend([
-                        f"🔴 [{market}] [SESSION] END — "
+                        f"🔵 [{market}] [SESSION] END — "
                         f"{previous.get('label') or previous_session} 종료",
                         f"• 세션 시간: {previous.get('range') or '시간 정보 없음'}",
                     ])
                 if current_session != "CLOSED":
                     lines.extend([
-                        f"🟢 [{market}] [SESSION] START — "
+                        f"🔵 [{market}] [SESSION] START — "
                         f"{current.get('label') or current_session} 시작",
                         f"• 세션 시간: {current.get('range') or '시간 정보 없음'}",
                     ])
@@ -2300,7 +2300,7 @@ def _is_neutral_ai_telegram_message(msg):
         "AI 최종 방향] NEUTRAL",
         "AI FINAL: WAIT / NEUTRAL",
         "AI FINAL=NEUTRAL",
-        "의견: ⚪ 중립",
+        "의견: 🟡 중립",
     )
     return any(marker in text for marker in neutral_markers)
 
@@ -2460,13 +2460,13 @@ def send_telegram_message(msg, manual_ai=False):
                 _title = _telegram_title_lines[0].strip()
                 # Avoid duplicating the tag if the alert already carries it.
                 _title = re.sub(
-                    r"\s*[—–-]\s*(?:🟢|🔴|⚪|⚫|❔)?\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
+                    r"\s*[—–-]\s*(?:🟢|🔴|🟡|⚪|⚫|❔)?\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
                     "",
                     _title,
                     flags=re.IGNORECASE,
                 )
                 _title = re.sub(
-                    r"\s*(?:🟢|🔴|⚪|⚫|❔)?\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
+                    r"\s*(?:🟢|🔴|🟡|⚪|⚫|❔)?\s*\[(?:BULLISH|BEARISH|NEUTRAL)\]\s*$",
                     "",
                     _title,
                     flags=re.IGNORECASE,
@@ -2474,7 +2474,7 @@ def send_telegram_message(msg, manual_ai=False):
                 _title_direction_icon = {
                     "BULLISH": "🟢",
                     "BEARISH": "🔴",
-                    "NEUTRAL": "⚪",
+                    "NEUTRAL": "🟡",
                 }.get(_title_direction, "❔")
                 _market_title_match = re.match(
                     r"^(📌\s*\[매매\]\s*(?:USA|KOR))\b(.*)$",
@@ -13899,12 +13899,12 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
 
         # Keep the three time horizons visually distinct:
         # live 60-second movement, day move vs prior close, and completed-bar trend.
-        direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
-        short_icon = direction_icons.get(warning_direction, "⚪")
+        direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}
+        short_icon = direction_icons.get(warning_direction, "🟡")
         short_korean = "단기 상승" if warning_direction == "BULLISH" else "단기 하락"
         if day_change_pct is None:
             day_direction = "UNAVAILABLE"
-            day_display = "⚪ 확인 불가"
+            day_display = "🟡 확인 불가"
             interpretation = "당일 변화율 자료 확인 불가"
         elif day_change_pct > 0.05:
             day_direction = "BULLISH"
@@ -13922,10 +13922,10 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
                 interpretation = "🔴 당일·단기 동반 하락"
         else:
             day_direction = "NEUTRAL"
-            day_display = f"⚪ NEUTRAL (당일 보합) {day_change_text}"
+            day_display = f"🟡 NEUTRAL (당일 보합) {day_change_text}"
             interpretation = "당일 보합권 또는 단기 방향 혼재"
 
-        current_icon = direction_icons.get(current_confirmed, "⚪")
+        current_icon = direction_icons.get(current_confirmed, "🟡")
         current_korean = {
             "BULLISH": "상승 추세",
             "BEARISH": "하락 추세",
@@ -19543,7 +19543,7 @@ def naver_ai_cross_briefing_thread():
                                 f"{_hourly_details.get('published_time') or 'UNKNOWN'}"
                             )
                         else:
-                            _hourly_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪", "UNAVAILABLE": "❔"}
+                            _hourly_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "UNAVAILABLE": "❔"}
                             _hourly_message = (
                                 "🕐 [정시 네이버 브리핑 자동 알림] "
                                 + _naver_now.strftime("%Y-%m-%d %H:01 KST")
@@ -19624,7 +19624,7 @@ def naver_ai_cross_briefing_thread():
                     ).upper().strip()
                     _gainz_direction_icons = {
                         "BULLISH": "🟢", "BEARISH": "🔴",
-                        "MIXED": "🟡", "NEUTRAL": "⚪",
+                        "MIXED": "🟡", "NEUTRAL": "🟡",
                         "UNAVAILABLE": "❔",
                     }
                     if _gainz_news_direction == _gainz_direction:
@@ -19634,9 +19634,9 @@ def naver_ai_cross_briefing_thread():
                     elif _gainz_news_direction == "MIXED":
                         _gainz_verdict = "🟡 뉴스 출처별 방향 혼조"
                     elif _gainz_news_direction == "NEUTRAL":
-                        _gainz_verdict = "⚪ 뉴스 방향 중립"
+                        _gainz_verdict = "🟡 뉴스 방향 중립"
                     else:
-                        _gainz_verdict = "⚪ 통합 뉴스 자료 부족"
+                        _gainz_verdict = "🟡 통합 뉴스 자료 부족"
 
                     _gainz_source_lines = []
                     for _gainz_source_row in (_gainz_news_analysis.get("sources") or []):
@@ -19815,7 +19815,7 @@ def naver_ai_cross_briefing_thread():
                 )
                 continue
             cache_direction = str(details.get("direction") or cache.get("direction") or "UNAVAILABLE")
-            _direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+            _direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}
             _quant_direction_normalized = str(quant_direction or "UNAVAILABLE").upper().strip()
             _naver_direction_normalized = str(cache_direction or "UNAVAILABLE").upper().strip()
             _quant_direction_label = f"{_direction_icons.get(_quant_direction_normalized, '❔')} {_quant_direction_normalized}"
@@ -22060,7 +22060,7 @@ def _format_usa_macro_metric(item):
             return "🟢"
         if direction < 0:
             return "🔴"
-        return "⚪"
+        return "🟡"
 
     parts = [f"• {symbol} {label}:"]
 
@@ -22088,7 +22088,7 @@ def _format_usa_macro_metric(item):
         )
     else:
         reason = item.get("daily_reason") or "데이터 확인 불가"
-        parts.append(f"⚪ 일간 데이터 확인 불가 ({reason})")
+        parts.append(f"🟡 일간 데이터 확인 불가 ({reason})")
 
     # Intraday dot is independently calculated from the fresh completed 5/15m bars.
     if item.get("fresh"):
@@ -22116,10 +22116,10 @@ def _format_usa_macro_metric(item):
     else:
         age = item.get("age_minutes")
         if age is not None:
-            parts.append(f"⚪ 단기 데이터 지연({age}분) — 5/15분 변화율 점수 제외")
+            parts.append(f"🟡 단기 데이터 지연({age}분) — 5/15분 변화율 점수 제외")
         else:
             reason = item.get("reason") or "데이터 확인 불가"
-            parts.append(f"⚪ 단기 데이터 확인 불가 ({reason})")
+            parts.append(f"🟡 단기 데이터 확인 불가 ({reason})")
 
     return " | ".join(parts)
 
@@ -22249,7 +22249,7 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
         summary = "일간 기준 하락 신호가 우세합니다. 단기 반등이 있어도 일간 위험 신호를 우선 확인합니다."
         stance = "SOXL: 주의 / SOXS: 상대적으로 우호적"
     elif regime == "INSUFFICIENT":
-        title = "⚪ 판단 보류 — 유효한 시장 데이터 부족"
+        title = "🟡 판단 보류 — 유효한 시장 데이터 부족"
         summary = "일간 또는 최신 단기 지표가 충분하지 않아 방향 판단을 보류합니다."
         stance = "SOXL·SOXS 모두 매크로만으로 방향을 단정하지 않습니다."
     else:
@@ -22960,7 +22960,7 @@ def run_local_ai_market_assessment(market):
 
 def _format_local_ai_message(market, analysis, quant_direction="", observation_only=False):
     direction = str(analysis.get("direction") or "NEUTRAL").upper()
-    icon = {"BULLISH": "🟢", "BEARISH": "🔴"}.get(direction, "⚪")
+    icon = {"BULLISH": "🟢", "BEARISH": "🔴"}.get(direction, "🟡")
     target = _ai_target_instrument_info(market, direction)
     target_price = _local_ai_safe_float(target.get("price"))
     target_text = f"{target['label']} {target_price:,.2f}" if target_price and target_price > 0 else f"{target['label']} 가격 N/A"
@@ -23731,7 +23731,7 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
             if macro_regime == "INSUFFICIENT":
                 macro_text = (
                     "🌎 [USA MACRO MONITOR]\n"
-                    "• 시장 분위기: ⚪ 판단 보류 — 최신 유효 지표/방향 근거 부족\n"
+                    "• 시장 분위기: 🟡 판단 보류 — 최신 유효 지표/방향 근거 부족\n"
                     "• QUANT 방향·주문에는 영향 없음"
                 )
             else:
@@ -24272,7 +24272,7 @@ def _analyze_global_market_news_with_free_gemini(articles):
     result["provider"] = "LOCAL_CONTEXT_ENGINE"
     return result
 def _build_global_market_shift_message(previous_direction, analysis, articles):
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}
     direction = str(analysis.get("direction") or "NEUTRAL").upper()
     previous = str(previous_direction or "UNKNOWN").upper()
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -24488,7 +24488,7 @@ def _score_global_news_importance(article):
 
 def _build_global_local_important_news_message(articles, analysis):
     """Build a short important-news alert; never include the RSS article URL."""
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}
     lines = ["📰 [GLOBAL NEWS ALERT] 중요 해외 뉴스"]
     for article in articles[:3]:
         source = _global_news_clean_text(article.get("source") or "해외 매체", 40)
@@ -24519,7 +24519,7 @@ def _build_global_local_important_news_message(articles, analysis):
 
     market_direction = str(analysis.get("direction") or "NEUTRAL").upper()
     lines.append(
-        f"🌐 시장 종합 결론: {icons.get(market_direction, '⚪')} {market_direction}"
+        f"🌐 시장 종합 결론: {icons.get(market_direction, '🟡')} {market_direction}"
     )
     return "\n".join(lines)[:3500]
 
@@ -24908,16 +24908,16 @@ def _global_news_gemini_is_unavailable():
     return True
 def _build_global_local_shift_message(previous_direction, analysis, articles, fallback_reason):
     """Send only the current local market direction; omit the previous state and details."""
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "⚪"}
+    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}
     direction = str(analysis.get("direction") or "NEUTRAL").upper().strip()
-    return f"🌐 [GLOBAL LOCAL MARKET SHIFT] {icons.get(direction, '⚪')} {direction}"
+    return f"🌐 [GLOBAL LOCAL MARKET SHIFT] {icons.get(direction, '🟡')} {direction}"
 
 
 def _build_global_local_baseline_message(direction):
     """One-time notification for the first established local-news direction."""
     direction = str(direction or "NEUTRAL").upper().strip()
     icons = {"BULLISH": "🟢", "BEARISH": "🔴"}
-    return f"🌐 [GLOBAL LOCAL MARKET] {icons.get(direction, '⚪')} {direction}"
+    return f"🌐 [GLOBAL LOCAL MARKET] {icons.get(direction, '🟡')} {direction}"
 
 
 def global_news_local_sentiment_thread():
