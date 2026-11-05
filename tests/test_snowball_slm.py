@@ -1,7 +1,10 @@
 import time
 import unittest
 
-from snowball_slm import (\n    analyze_snowball_slm, _classify_news_scopes,\n    format_snowball_slm_message, _format_important_news,\n)
+from snowball_slm import (
+    analyze_snowball_slm, _classify_news_scopes,
+    format_snowball_slm_message, _format_important_news,
+)
 
 
 class TestSnowballSlmMarketScopes(unittest.TestCase):
