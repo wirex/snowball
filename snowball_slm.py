@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.06.01"
+SNOWBALL_SLM_VERSION = "11.06.02"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -701,6 +701,106 @@ def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
         "total_count": len(metrics),
         "metrics": metrics,
         "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+def resolve_sox_final_direction(
+    monitor_snapshot: Dict[str, Any] = None,
+    sox_news: Dict[str, Any] = None,
+    monitor_fresh: bool = False,
+) -> Dict[str, Any]:
+    """Resolve USA forecast from direct PHLX SOX first, with SOX-specific news as early context."""
+    monitor = monitor_snapshot if isinstance(monitor_snapshot, dict) else {}
+    news = sox_news if isinstance(sox_news, dict) else {}
+    monitor_direction = str(monitor.get("direction") or "INSUFFICIENT").upper().strip()
+    news_direction = str(news.get("direction") or "NEUTRAL").upper().strip()
+    evidence_level = str(news.get("evidence_level") or "MIXED_OR_INSUFFICIENT").upper().strip()
+    news_confidence = float(news.get("confidence") or 50.0)
+    soxx_divergence = bool(monitor.get("soxx_divergence"))
+
+    if monitor_fresh and monitor_direction in ("BULLISH", "BEARISH"):
+        direction = monitor_direction
+        basis = str(monitor.get("basis") or "UNKNOWN")
+        source = f"실시간 PHLX SOX 직접 지수 ({basis})"
+        confidence = 80.0 if basis == "DAILY" else 70.0
+        opposing_news = bool(
+            evidence_level == "DIRECT"
+            and news_direction in ("BULLISH", "BEARISH")
+            and news_direction != direction
+        )
+        warnings = []
+        if opposing_news:
+            confidence = min(confidence, 58.0)
+            warnings.append(f"SOX 직접 뉴스는 {news_direction}로 실시간 지수 방향과 반대")
+        if soxx_divergence:
+            confidence = min(confidence, 60.0)
+            warnings.append("SOXX 기초지수 대리 방향이 PHLX SOX와 불일치")
+        if bool(monitor.get("sox_intraday_conflict")):
+            warnings.append("SOX 일간과 단기 완료봉 방향 불일치 — 일간 추세 우선")
+        return {
+            "direction": direction,
+            "confidence": confidence,
+            "source": source,
+            "reason": (
+                f"SOX 직접 지수 방향 {direction} — {source}"
+                + (f" | {'; '.join(warnings)}" if warnings else "")
+            ),
+            "warnings": warnings,
+            "basis": basis,
+        }
+
+    if monitor_fresh and monitor_direction == "NEUTRAL":
+        if evidence_level == "DIRECT" and news_direction in ("BULLISH", "BEARISH"):
+            direction = news_direction
+            confidence = min(62.0, news_confidence)
+            source = "PHLX SOX 중립 구간 — SOX 직접 반도체 뉴스 선행 신호"
+            warning = "실시간 지수 변화폭은 중립 기준 — 뉴스 기반 예비 방향"
+            return {
+                "direction": direction,
+                "confidence": confidence,
+                "source": source,
+                "reason": f"SOX 예비 방향 {direction} — {source}",
+                "warnings": [warning],
+                "basis": "NEUTRAL_WITH_DIRECT_NEWS",
+            }
+        return {
+            "direction": "NEUTRAL",
+            "confidence": 50.0,
+            "source": "PHLX SOX 직접 지수 중립",
+            "reason": "SOX 직접 지수는 중립 구간이며 이를 뒤집을 강한 반도체 직접 뉴스도 부족",
+            "warnings": [],
+            "basis": "DAILY_NEUTRAL",
+        }
+
+    # When direct ^SOX quotes are unavailable, allow SOX-specific news only as a
+    # lower-confidence forecast. Macro-only articles are weaker than direct chip evidence.
+    if news_direction in ("BULLISH", "BEARISH") and evidence_level == "DIRECT":
+        confidence = min(62.0, news_confidence)
+        return {
+            "direction": news_direction,
+            "confidence": confidence,
+            "source": "SOX 직접 뉴스 — 실시간 PHLX SOX 데이터 없음",
+            "reason": f"SOX 뉴스 예비 방향 {news_direction} — 실시간 ^SOX 직접 데이터 수신 시 우선",
+            "warnings": ["PHLX SOX 실시간 데이터 부족 — 직접 뉴스 기반 예비 방향"],
+            "basis": "NEWS_DIRECT_FALLBACK",
+        }
+    if news_direction in ("BULLISH", "BEARISH") and evidence_level == "MACRO_ONLY":
+        confidence = min(52.0, news_confidence)
+        return {
+            "direction": news_direction,
+            "confidence": confidence,
+            "source": "SOX 거시 보조 뉴스만 존재 — 매우 낮은 확신의 참고 방향",
+            "reason": f"SOX 거시 배경은 {news_direction}이나 직접 반도체 근거 및 PHLX 지수 데이터 부족",
+            "warnings": ["거시 요인만으로 제시한 낮은 확신 참고 방향"],
+            "basis": "NEWS_MACRO_ONLY",
+        }
+    return {
+        "direction": "NEUTRAL",
+        "confidence": 50.0,
+        "source": "실시간 PHLX SOX 및 SOX 직접 뉴스 근거 부족",
+        "reason": "SOX 방향 판단 보류 — 나스닥·VIX·금리·유가만으로 반도체 방향을 추정하지 않음",
+        "warnings": ["PHLX SOX 직접 데이터/반도체 직접 뉴스 부족"],
+        "basis": "INSUFFICIENT",
     }
 
 
