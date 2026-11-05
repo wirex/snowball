@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.27
+# Version: 11.05.28
+# 11.05.28: Cross-check PHLX SOX direction against SOXL/SOXS ICESEMIT benchmark via SOXX; warn on divergence.
 # 11.05.27: Route USA local AI final direction through fresh PHLX SOX index data; macro signals remain secondary.
 # 11.05.26: Make live USA direction SOX-first using Yahoo ^SOX PHLX index; NQ/VIX/TNX/oil are secondary context only.
 # 11.05.25: Make USA news summaries and Gainz integrated-news direction SOX-first; retain KOR-specific path for KOR mode.
@@ -302,9 +303,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.27"
+VERSION = "11.05.28"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.27"
+USA_ENGINE_VERSION = "11.05.28"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -22077,6 +22078,12 @@ _USA_MACRO_MONITOR_SPECS = (
         "threshold_5m": 0.25, "threshold_15m": 0.50,
         "daily_threshold": 0.80, "daily_strong_threshold": 1.80,
     },
+    {
+        "symbol": "SOXX", "label": "SOXL/SOXS 기초지수 대리 ETF (NYSE/ICESEMIT)", "kind": "pct",
+        "weight": 0.0, "polarity": 1,
+        "threshold_5m": 0.10, "threshold_15m": 0.25,
+        "daily_threshold": 0.70, "daily_strong_threshold": 2.00,
+    },
 )
 
 def _usa_macro_direction(change_5m, change_15m, threshold_5m, threshold_15m):
@@ -22397,6 +22404,8 @@ def _format_usa_macro_metric(item):
             movement = "유가 상승 압력" if raw_direction > 0 else ("유가 하락 압력" if raw_direction < 0 else "유가 중립")
         elif symbol == "^SOX":
             movement = "PHLX SOX 지수 상승" if raw_direction > 0 else ("PHLX SOX 지수 하락" if raw_direction < 0 else "PHLX SOX 지수 중립")
+        elif symbol == "SOXX":
+            movement = "SOXL/SOXS 기초지수 대리 상승" if raw_direction > 0 else ("SOXL/SOXS 기초지수 대리 하락" if raw_direction < 0 else "SOXL/SOXS 기초지수 대리 중립")
         else:
             movement = "선물 상승" if raw_direction > 0 else ("선물 하락" if raw_direction < 0 else "방향 중립")
         if item.get("direction_label") == "5·15분 엇갈림":
@@ -22416,7 +22425,7 @@ def _format_usa_macro_metric(item):
 def _build_usa_macro_mood_snapshot():
     """SOX index is the sole primary direction; NQ/VIX/TNX/oil are context only."""
     results = {}
-    with ThreadPoolExecutor(max_workers=5) as executor:
+    with ThreadPoolExecutor(max_workers=6) as executor:
         future_map = {
             executor.submit(_fetch_usa_macro_monitor_metric, spec): spec
             for spec in _USA_MACRO_MONITOR_SPECS
@@ -22481,30 +22490,57 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
         "NO_DATA": "보조 거시 데이터 부족",
     }.get(macro_alignment, "보조 거시 데이터 확인 중")
 
+    sox_5m = snapshot.get("sox_intraday_change_5m")
+    sox_15m = snapshot.get("sox_intraday_change_15m")
+    sox_short_text = (
+        f"5분 {float(sox_5m):+.2f}% / 15분 {float(sox_15m):+.2f}%"
+        if sox_5m is not None and sox_15m is not None
+        else f"5분 {float(sox_5m):+.2f}%" if sox_5m is not None
+        else "최신 완료봉 없음"
+    )
+    sox_daily_text = (
+        f"{float(snapshot.get('sox_daily_change_pct')):+.2f}%"
+        if snapshot.get("sox_daily_change_pct") is not None else "N/A"
+    )
+    soxx_daily_text = (
+        f"{float(snapshot.get('soxx_daily_change_pct')):+.2f}%"
+        if snapshot.get("soxx_daily_change_pct") is not None else "N/A"
+    )
+    soxx_short_text = (
+        f"{float(snapshot.get('soxx_intraday_change_15m')):+.2f}%"
+        if snapshot.get("soxx_intraday_change_15m") is not None else "N/A"
+    )
     rows = [
         "🌎 [SOX DIRECTION MONITOR]",
         f"• 알림 구분: {report_label}",
         f"• SOX 최종 방향: {icons.get(direction, '⚪')} {direction}",
         f"• 판단 기준: {basis_text}",
         f"• 직접 지수 출처: ^SOX — PHLX Semiconductor Index",
-        f"• SOX 일간 방향: {snapshot.get('sox_daily_direction', 'UNAVAILABLE')} | 거래일 {snapshot.get('sox_daily_trade_date') or '확인 불가'}",
-        f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | 5분 {float(snapshot.get('sox_intraday_change_5m')):+.2f}%" if snapshot.get("sox_intraday_change_5m") is not None else f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | 5분 N/A",
-        f"• SOX 일간 등락률: {float(snapshot.get('sox_daily_change_pct')):+.2f}%" if snapshot.get("sox_daily_change_pct") is not None else "• SOX 일간 등락률: N/A",
+        f"• SOX 일간 방향: {snapshot.get('sox_daily_direction', 'UNAVAILABLE')} | 일간 {sox_daily_text} | 거래일 {snapshot.get('sox_daily_trade_date') or '확인 불가'}",
+        f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | {sox_short_text}",
+        f"• SOXL/SOXS 기초지수 대조: SOXX {snapshot.get('soxx_direction', 'UNAVAILABLE')} | 일간 {soxx_daily_text} | 15분 {soxx_short_text}",
+        f"• 기초지수 대조: {snapshot.get('execution_warning') or '확인 중'}",
         f"• 거시 보조 점수: {float(snapshot.get('macro_score') or 0):+.2f} | {macro_labels}",
         f"• SOX 방향과 일치한 보조지표: {snapshot.get('macro_supporting_count', 0)}개 / 반대: {snapshot.get('macro_opposing_count', 0)}개",
         f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
     ]
     if bool(snapshot.get("sox_intraday_conflict")):
         rows.append("⚠️ SOX 일간 방향과 단기 완료봉 방향이 반대입니다. 일간 방향을 주 추세로 표시하고 단기 반등/반락을 별도 경고합니다.")
+    if bool(snapshot.get("soxx_divergence")):
+        rows.append("🚨 PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX)가 반대 방향입니다. 레버리지 ETF와 지수 방향이 어긋날 수 있으므로 확신도를 낮춰 해석하세요.")
 
     metrics = snapshot.get("metrics") or {}
-    for symbol in ("^SOX", "NQ=F", "^VIX", "^TNX", "CL=F"):
+    for symbol in ("^SOX", "SOXX", "NQ=F", "^VIX", "^TNX", "CL=F"):
         item = metrics.get(symbol)
         if isinstance(item, dict):
             rows.append(_format_usa_macro_metric(item))
+    if bool(snapshot.get("soxx_divergence")):
+        stance = "PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX) 불일치 — SOXL/SOXS 방향 확신 낮춤"
+    elif bool(snapshot.get("soxx_fallback_used")):
+        stance = "PHLX SOX 결측으로 SOXX 기초지수 대리를 임시 사용 — 낮은 확신"
     rows.extend([
         f"• SOXL/SOXS 참고: {stance}",
-        "ℹ️ 최종 방향은 PHLX SOX 지수 데이터로만 결정합니다. 나스닥·VIX·금리·원유는 SOX에 대한 보조 요인으로만 표시하며 최종 방향을 뒤집지 않습니다.",
+        "ℹ️ 최종 SOX 방향은 ^SOX가 결정합니다. SOXX는 SOXL/SOXS의 실제 기초지수(ICESEMIT) 대조용이며, 나스닥·VIX·금리·원유는 SOX 보조 요인으로만 표시합니다.",
         "• 이 모니터는 관찰 전용이며 Snowball QUANT·매수/매도·손절 주문을 변경하지 않습니다.",
     ])
     return "\n".join(rows)
@@ -23206,10 +23242,14 @@ def run_local_ai_market_assessment(market):
                 else 50.0
             )
             macro_alignment = str(monitor_snapshot.get("macro_alignment") or "NO_DATA")
+            benchmark_warning = str(monitor_snapshot.get("execution_warning") or "")
             reason = (
                 f"SOX 최종 방향 {direction} — {direction_source} | "
-                f"나스닥·VIX·금리·유가 보조 정합={macro_alignment}"
+                f"거시 보조 정합={macro_alignment} | SOXL/SOXS 기초지수 대조={benchmark_warning}"
             )
+            if bool(monitor_snapshot.get("soxx_divergence")):
+                confidence = min(confidence, 60.0)
+                evidence.insert(1, "PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX)가 반대 방향 — 확신도 하향")
             evidence.insert(0, f"SOX 최종 방향은 ^SOX 직접 지수로 판정: {direction}")
             if bool(monitor_snapshot.get("sox_intraday_conflict")):
                 evidence.insert(1, "SOX 일간 추세와 단기 완료봉이 엇갈림 — 일간 추세를 우선 표시")
