@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.05
+# Version: 11.05.06
+# 11.05.06: Rotate the active server.log file to dated archives at midnight and retain three days of archives.
 # 11.05.05: Use blue for all SESSION notices and yellow for neutral/unknown white-circle status markers.
 # 11.05.03: Persist same-day USA early-warning deduplication across server restarts.
 # 11.05.02: Deduplicate USA early-reversal and same-direction GainzAlgo Telegram alerts; preserve signal and order behavior.
@@ -284,7 +285,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.05"
+VERSION = "11.05.06"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -448,8 +449,10 @@ CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
 # 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
 LOG_DIR = os.path.join(SYS_DIR, "logs")
-# 로그는 날짜별 파일에 직접 기록한다. server.log 심볼릭 링크는 사용하지 않는다.
-LOG_RETENTION_DAYS = 2
+# server.log is the active file; completed days are archived as server_YYYYMMDD.log.
+LOG_ACTIVE_FILE = os.path.join(LOG_DIR, "server.log")
+LOG_RETENTION_DAYS = 3
+_LOG_ACTIVE_DATE = None
 _LOG_LAST_RETENTION_CLEANUP_DATE = None
 _LOG_FILE_LOCK = threading.Lock()
 SERVICE_ACCOUNT = os.path.join(SYS_DIR, "service_account.json")
@@ -2215,45 +2218,101 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
 
 
 def log_to_file(msg):
-    """Write directly to each day's server_YYYYMMDD.log file.
+    """Write to the active server.log and rotate it to a dated archive at midnight.
 
-    - Each calendar date has its own log file.
-    - New-day messages are written directly to the new date's file.
-    - Retain today's and yesterday's dated log files.
-    - Use: tail -f logs/server_$(date +%Y%m%d).log
+    - server.log is always the current day's live log file.
+    - At the first log event on a new date, yesterday's server.log becomes
+      server_YYYYMMDD.log and a fresh server.log is created.
+    - Keep the current date and the previous two dated archives (three days total).
+    - Use: tail -F logs/server.log (capital F follows the new file after rotation).
     - Existing log_to_file() call sites and terminal output remain unchanged.
     """
-    global _LOG_LAST_RETENTION_CLEANUP_DATE
-    now = datetime.now()
+    global _LOG_ACTIVE_DATE, _LOG_LAST_RETENTION_CLEANUP_DATE
+    now = datetime.now(ZoneInfo("Asia/Seoul"))
+    today_key = now.strftime("%Y%m%d")
     ts = now.strftime("%Y-%m-%d %H:%M:%S")
     formatted_msg = f"[{ts}] {msg}"
-    daily_name = f"server_{now.strftime('%Y%m%d')}.log"
-    daily_log_file = os.path.join(LOG_DIR, daily_name)
+
+    def _discover_active_date(path):
+        """Infer the date of the last written record, including after a restart."""
+        try:
+            file_size = os.path.getsize(path)
+            with open(path, "rb") as source:
+                source.seek(max(0, file_size - 16384), os.SEEK_SET)
+                tail_text = source.read().decode("utf-8", errors="replace")
+            for line in reversed(tail_text.splitlines()):
+                match = re.match(r"^\\[(\\d{4}-\\d{2}-\\d{2}) ", line)
+                if match:
+                    parsed_date = datetime.strptime(match.group(1), "%Y-%m-%d")
+                    return parsed_date.strftime("%Y%m%d")
+            return datetime.fromtimestamp(
+                os.path.getmtime(path), ZoneInfo("Asia/Seoul")
+            ).strftime("%Y%m%d")
+        except Exception:
+            return ""
 
     try:
         os.makedirs(LOG_DIR, exist_ok=True)
         with _LOG_FILE_LOCK:
-            # Preserve the original per-day archive exactly as before.
-            with open(daily_log_file, "a", encoding="utf-8") as f:
-                f.write(f"{formatted_msg}\n")
-
-            # Remove obsolete aliases left by the prior stable-link versions.
-            # Delete symbolic links only; preserve any regular user-created files.
-            for obsolete_name in ("server.log", "server_current.log"):
+            # Migrate away from the old symlink design without touching its target archive.
+            if os.path.islink(LOG_ACTIVE_FILE):
                 try:
-                    obsolete_path = os.path.join(LOG_DIR, obsolete_name)
-                    if os.path.islink(obsolete_path):
-                        os.remove(obsolete_path)
+                    os.remove(LOG_ACTIVE_FILE)
                 except OSError:
                     pass
 
-            # Retain only the configured number of calendar dates, including today.
-            # Run once per date so frequent log messages do not repeatedly scan the folder.
-            today_key = now.strftime("%Y%m%d")
+            # Remove the prior legacy alias only when it is actually a symlink.
+            legacy_link = os.path.join(LOG_DIR, "server_current.log")
+            if os.path.islink(legacy_link):
+                try:
+                    os.remove(legacy_link)
+                except OSError:
+                    pass
+
+            if os.path.isfile(LOG_ACTIVE_FILE):
+                active_date = str(_LOG_ACTIVE_DATE or "").strip()
+                if not active_date:
+                    active_date = _discover_active_date(LOG_ACTIVE_FILE)
+
+                if active_date and active_date != today_key:
+                    archive_path = os.path.join(LOG_DIR, f"server_{active_date}.log")
+                    try:
+                        if os.path.exists(archive_path):
+                            # Preserve both logs if a dated archive already exists.
+                            # Append the active file to that archive before removing it.
+                            with open(LOG_ACTIVE_FILE, "rb") as source, open(archive_path, "ab") as target:
+                                if os.path.getsize(archive_path) > 0:
+                                    target.write(b"\\n")
+                                while True:
+                                    chunk = source.read(1024 * 1024)
+                                    if not chunk:
+                                        break
+                                    target.write(chunk)
+                            os.remove(LOG_ACTIVE_FILE)
+                        else:
+                            os.replace(LOG_ACTIVE_FILE, archive_path)
+                    except OSError as rotate_error:
+                        # Never discard the active log if archival fails.
+                        try:
+                            print(
+                                f"⚠️ [LOG ROTATION] {LOG_ACTIVE_FILE} → {archive_path} 실패: {rotate_error}",
+                                file=sys.stderr,
+                                flush=True,
+                            )
+                        except Exception:
+                            pass
+
+            # A fresh active file is created automatically on the first append after rotation.
+            with open(LOG_ACTIVE_FILE, "a", encoding="utf-8") as target:
+                target.write(f"{formatted_msg}\\n")
+            _LOG_ACTIVE_DATE = today_key
+
+            # Keep three calendar dates: today and the previous two days.
+            # The retention scan runs once per local date, not on every log message.
             if _LOG_LAST_RETENTION_CLEANUP_DATE != today_key:
                 try:
                     keep_date_keys = {
-                        datetime.fromordinal(now.date().toordinal() - day_offset).strftime("%Y%m%d")
+                        (now.date() - timedelta(days=day_offset)).strftime("%Y%m%d")
                         for day_offset in range(LOG_RETENTION_DAYS)
                     }
                     for filename in os.listdir(LOG_DIR):
@@ -2264,15 +2323,12 @@ def log_to_file(msg):
                             continue
                         if archive_date_key in keep_date_keys:
                             continue
-
                         archive_path = os.path.join(LOG_DIR, filename)
-                        # Delete only regular dated archive files, never symlinks.
                         if os.path.isfile(archive_path) and not os.path.islink(archive_path):
                             try:
                                 os.remove(archive_path)
                             except OSError:
                                 pass
-
                     _LOG_LAST_RETENTION_CLEANUP_DATE = today_key
                 except Exception:
                     # Retention cleanup must never interrupt the trading/data loop.
@@ -2285,7 +2341,6 @@ def log_to_file(msg):
             print(formatted_msg, flush=True)
     except Exception:
         pass
-
 
 log_to_file("🧩 [LOCAL AI] Google Gemini/Vertex 호출 제거 — 로컬 문맥 점수 엔진만 사용")
 
