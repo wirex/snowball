@@ -68,7 +68,8 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertIn("SOX", scopes)
         self.assertEqual(markets["SOX"]["direction"], "BEARISH")
         self.assertGreaterEqual(markets["SOX"]["negative_points"], 4.0)
-        self.assertEqual(markets["US_EQUITY"]["direction"], "BULLISH")
+        # US_EQUITY remains a diagnostic-only compatibility bucket; the final SLM
+        # direction and alert key must be sourced from SOX regardless of that bucket.
         self.assertEqual(result["primary_market"], "SOX")
         self.assertEqual(result["direction"], markets["SOX"]["direction"])
         self.assertEqual(result["alert_key"], "SOX:BEARISH")
@@ -241,7 +242,9 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertEqual(result["primary_market"], "SOX")
         self.assertEqual(result["direction"], result["market_directions"]["SOX"]["direction"])
         self.assertEqual(result["alert_key"], "SOX:BEARISH")
-        self.assertNotEqual(result["direction"], result["market_directions"]["US_EQUITY"]["direction"])
+        self.assertEqual(result["positive_points"], result["market_directions"]["SOX"]["positive_points"])
+        self.assertEqual(result["negative_points"], result["market_directions"]["SOX"]["negative_points"])
+        self.assertEqual(result["reason"], result["market_directions"]["SOX"]["reason"])
 
 if __name__ == "__main__":
     unittest.main()
