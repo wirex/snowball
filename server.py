@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.07
+# Version: 11.05.08
+# 11.05.08: Retry daily log rotation after an archive/rename failure instead of marking the old file current.
 # 11.05.07: Correct date detection and newline handling in server.log rotation.
 # 11.05.06: Rotate the active server.log file to dated archives at midnight and retain three days of archives.
 # 11.05.05: Use blue for all SESSION notices and yellow for neutral/unknown white-circle status markers.
@@ -286,7 +287,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.07"
+VERSION = "11.05.08"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -2270,6 +2271,7 @@ def log_to_file(msg):
                 except OSError:
                     pass
 
+            rotation_retry_date = ""
             if os.path.isfile(LOG_ACTIVE_FILE):
                 active_date = str(_LOG_ACTIVE_DATE or "").strip()
                 if not active_date:
@@ -2293,6 +2295,8 @@ def log_to_file(msg):
                         else:
                             os.replace(LOG_ACTIVE_FILE, archive_path)
                     except OSError as rotate_error:
+                        # Keep the old date marker so the next log event retries rotation.
+                        rotation_retry_date = active_date
                         # Never discard the active log if archival fails.
                         try:
                             print(
@@ -2306,7 +2310,7 @@ def log_to_file(msg):
             # A fresh active file is created automatically on the first append after rotation.
             with open(LOG_ACTIVE_FILE, "a", encoding="utf-8") as target:
                 target.write(f"{formatted_msg}\n")
-            _LOG_ACTIVE_DATE = today_key
+            _LOG_ACTIVE_DATE = rotation_retry_date or today_key
 
             # Keep three calendar dates: today and the previous two days.
             # The retention scan runs once per local date, not on every log message.
