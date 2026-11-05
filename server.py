@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.01
+# Version: 11.05.02
+# 11.05.02: Deduplicate USA early-reversal and same-direction GainzAlgo Telegram alerts; preserve signal and order behavior.
 # 11.05.01: Send explicit, independently tracked KOR/USA session START and END Telegram notices for DAY, PREMARKET, REGULAR, AFTER, and the 08:00~10:00 GAP.
 # 11.04.16: Cap USA buys by KIS orderable amount and quantity; refresh buying power and retry once with a smaller size after an insufficient-funds rejection; do not report unknown fill prices as $0.00.
 # 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
@@ -281,7 +282,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.01"
+VERSION = "11.05.02"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -515,8 +516,6 @@ USA_DATA_LOOP_INTERVAL_SEC = 2.0
 USA_EARLY_WARNING_MIN_MOVE_PCT = 0.20
 USA_EARLY_WARNING_LOOKBACK_SEC = 60.0
 USA_EARLY_WARNING_PRICE_STALE_SEC = 8.0
-USA_EARLY_WARNING_REARM_RATIO = 0.50
-USA_EARLY_WARNING_REARM_HOLD_SEC = 30.0
 USA_EARLY_WARNING_STATE = {}
 
 # 손절 후 기본 쿨다운 (초)
@@ -13781,7 +13780,7 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
 
         history = USA_EARLY_WARNING_STATE.setdefault(
             ticker,
-            {"samples": [], "last_alert_ts": 0.0, "last_direction": ""},
+            {"samples": [], "last_alert_ts": 0.0, "last_direction": "", "last_session_date": "", "last_confirmed_direction": ""},
         )
         samples = history.setdefault("samples", [])
         samples.append((now, price))
@@ -13798,25 +13797,9 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
             "USA_EARLY_WARNING_MIN_MOVE_PCT", USA_EARLY_WARNING_MIN_MOVE_PCT
         ) or USA_EARLY_WARNING_MIN_MOVE_PCT))
 
-        # Re-arm only after the rolling 60-second move has returned near flat
-        # and stayed there for 30 seconds. This prevents repeat alerts during
-        # one continuous selloff/rally while still allowing a later new event.
-        rearm_threshold = max(
-            0.05,
-            threshold * float(USA_EARLY_WARNING_REARM_RATIO),
-        )
-        if abs(change_pct) <= rearm_threshold:
-            below_threshold_since = float(
-                history.get("below_threshold_since", 0.0) or 0.0
-            )
-            if below_threshold_since <= 0:
-                history["below_threshold_since"] = now
-            elif now - below_threshold_since >= USA_EARLY_WARNING_REARM_HOLD_SEC:
-                history["last_direction"] = ""
-                history["last_alert_ts"] = 0.0
-                history["last_change_pct"] = None
-        else:
-            history["below_threshold_since"] = 0.0
+        # A neutral 60-second window does not re-arm the same warning.
+        # The same ticker/direction is notified once per NY trading date and
+        # confirmed-bar regime; a changed regime or a new trading date can alert.
 
         # Warning direction: a sharp live downtick warns of bearish risk;
         # a sharp uptick warns of bullish risk.
@@ -13842,16 +13825,26 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
         if current_confirmed in ("BULLISH", "BEARISH") and warning_direction == current_confirmed:
             return None
 
-        last_direction = str(history.get("last_direction") or "")
-        # One alert per continuous directional episode. A same-direction alert
-        # is suppressed until the reset condition above has been satisfied.
-        if warning_direction == last_direction:
+        last_direction = str(history.get("last_direction") or "").upper().strip()
+        warning_session_date = datetime.now(
+            ZoneInfo("America/New_York")
+        ).strftime("%Y-%m-%d")
+        last_session_date = str(history.get("last_session_date") or "").strip()
+        last_confirmed_direction = str(
+            history.get("last_confirmed_direction") or ""
+        ).upper().strip()
+        if (
+            warning_direction == last_direction
+            and warning_session_date == last_session_date
+            and current_confirmed == last_confirmed_direction
+        ):
             return None
 
         history["last_alert_ts"] = now
         history["last_direction"] = warning_direction
+        history["last_session_date"] = warning_session_date
+        history["last_confirmed_direction"] = current_confirmed
         history["last_change_pct"] = change_pct
-        history["below_threshold_since"] = 0.0
         history["last_reference_ts"] = reference_ts
         day_change_pct = None
         prior_close = None
@@ -31906,7 +31899,9 @@ def data_thread():
                     or kor_open_release_signal
                     or kor_entry_ready_release_signal
                     or (not timing_same_direction and real_flip)
-                    or _gainz_new_signal_event
+                    # A fresh same-direction GainzAlgo setup can remain actionable
+                    # for execution, but it must not repeat the same [매매] Telegram.
+                    or (_gainz_new_signal_event and not timing_same_direction)
                 )
             )
 
