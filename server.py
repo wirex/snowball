@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.28
+# Version: 11.06.01
+# 11.06.01: SOX-only objective — no SOXX proxy fallback; SOX-first /ai evidence and targeted semiconductor news feeds.
 # 11.05.28: Cross-check PHLX SOX direction against SOXL/SOXS ICESEMIT benchmark via SOXX; warn on divergence.
 # 11.05.27: Route USA local AI final direction through fresh PHLX SOX index data; macro signals remain secondary.
 # 11.05.26: Make live USA direction SOX-first using Yahoo ^SOX PHLX index; NQ/VIX/TNX/oil are secondary context only.
@@ -303,9 +304,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.28"
+VERSION = "11.06.01"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.28"
+USA_ENGINE_VERSION = "11.06.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -22464,7 +22465,7 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
     elif basis == "INTRADAY_MIXED":
         basis_text = "SOX 5/15분 완료봉 신호 혼조 또는 기준 변화폭 미달"
     else:
-        basis_text = "PHLX SOX 직접 데이터 부족 — 나스닥 등으로 방향을 대신 추정하지 않음"
+        basis_text = "PHLX SOX 직접 데이터 부족 — SOXX·나스닥으로 최종 방향을 대체하지 않음"
 
     if direction == "BULLISH":
         title = "상승 우세 — SOX BULLISH"
@@ -22536,8 +22537,8 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
             rows.append(_format_usa_macro_metric(item))
     if bool(snapshot.get("soxx_divergence")):
         stance = "PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX) 불일치 — SOXL/SOXS 방향 확신 낮춤"
-    elif bool(snapshot.get("soxx_fallback_used")):
-        stance = "PHLX SOX 결측으로 SOXX 기초지수 대리를 임시 사용 — 낮은 확신"
+    elif direction == "INSUFFICIENT":
+        stance = "PHLX SOX 직접 데이터 부족 — SOXX는 비교용으로만 보관, 방향 대체 안 함"
     rows.extend([
         f"• SOXL/SOXS 참고: {stance}",
         "ℹ️ 최종 SOX 방향은 ^SOX가 결정합니다. SOXX는 SOXL/SOXS의 실제 기초지수(ICESEMIT) 대조용이며, 나스닥·VIX·금리·원유는 SOX 보조 요인으로만 표시합니다.",
@@ -23279,6 +23280,77 @@ def run_local_ai_market_assessment(market):
             f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
         )
 
+    sox_snapshot_view = {}
+    context_positive_points = round(positive, 2)
+    context_negative_points = round(negative, 2)
+    if market == "USA":
+        # The old SOXL/NQ/VIX weighted score is diagnostic context only.
+        # The displayed score/evidence must describe SOX news and actual SOX quotes.
+        sox_news_points = news_market if isinstance(news_market, dict) else {}
+        positive = float(sox_news_points.get("positive_points") or 0.0)
+        negative = float(sox_news_points.get("negative_points") or 0.0)
+        positive_votes = int(sox_news_points.get("bullish_articles") or 0)
+        negative_votes = int(sox_news_points.get("bearish_articles") or 0)
+        sox_evidence = []
+
+        if monitor_fresh:
+            sox_daily_change = monitor_snapshot.get("sox_daily_change_pct")
+            sox_5m = monitor_snapshot.get("sox_intraday_change_5m")
+            sox_15m = monitor_snapshot.get("sox_intraday_change_15m")
+            if sox_daily_change is not None:
+                sox_evidence.append(
+                    f"PHLX SOX 일간 등락 {float(sox_daily_change):+.2f}% "
+                    f"({monitor_snapshot.get('sox_daily_direction', 'UNAVAILABLE')})"
+                )
+            if sox_5m is not None or sox_15m is not None:
+                sox_evidence.append(
+                    f"PHLX SOX 단기 완료봉 5분={float(sox_5m):+.2f}% / "
+                    f"15분={float(sox_15m):+.2f}%"
+                    if sox_5m is not None and sox_15m is not None
+                    else f"PHLX SOX 단기 완료봉 5분={float(sox_5m):+.2f}%"
+                    if sox_5m is not None
+                    else f"PHLX SOX 단기 완료봉 15분={float(sox_15m):+.2f}%"
+                )
+            if bool(monitor_snapshot.get("sox_intraday_conflict")):
+                sox_evidence.append("일간 SOX 추세와 단기 SOX 완료봉 방향이 엇갈림")
+            if bool(monitor_snapshot.get("soxx_divergence")):
+                sox_evidence.append("SOXX(ICESEMIT 대리 ETF)가 PHLX SOX와 반대 방향 — SOXL/SOXS 추적 차이 경고")
+            for detail in (monitor_snapshot.get("macro_details") or [])[:4]:
+                if isinstance(detail, dict):
+                    sox_evidence.append(
+                        f"{detail.get('symbol')}: {detail.get('stance')} (보조 기여 {float(detail.get('contribution') or 0):+.2f})"
+                    )
+        else:
+            sox_evidence.append("실시간 PHLX SOX 직접 데이터가 신선하지 않음")
+        
+        sox_evidence.extend(
+            f"SOX 직접 뉴스: {item}"
+            for item in (sox_news_points.get("direct_reasons") or [])[:4]
+        )
+        sox_evidence.extend(
+            f"SOX 거시 뉴스: {item}"
+            for item in (sox_news_points.get("macro_reasons") or [])[:3]
+        )
+        if not sox_evidence:
+            sox_evidence.append("현재 SOX 방향을 뒷받침하는 신선한 직접 데이터·뉴스 근거 부족")
+        evidence = sox_evidence[:8]
+
+        sox_snapshot_view = {
+            "direction": direction,
+            "direction_source": direction_source,
+            "basis": str(monitor_snapshot.get("basis") or "") if monitor_fresh else "NEWS_ONLY_OR_INSUFFICIENT",
+            "sox_daily_direction": monitor_snapshot.get("sox_daily_direction") if monitor_fresh else None,
+            "sox_daily_change_pct": monitor_snapshot.get("sox_daily_change_pct") if monitor_fresh else None,
+            "sox_intraday_direction": monitor_snapshot.get("sox_intraday_direction") if monitor_fresh else None,
+            "sox_intraday_change_5m": monitor_snapshot.get("sox_intraday_change_5m") if monitor_fresh else None,
+            "sox_intraday_change_15m": monitor_snapshot.get("sox_intraday_change_15m") if monitor_fresh else None,
+            "soxx_direction": monitor_snapshot.get("soxx_direction") if monitor_fresh else None,
+            "soxx_divergence": bool(monitor_snapshot.get("soxx_divergence")) if monitor_fresh else False,
+            "soxx_fallback_used": False,
+            "macro_alignment": monitor_snapshot.get("macro_alignment") if monitor_fresh else "NO_DATA",
+            "execution_warning": monitor_snapshot.get("execution_warning") if monitor_fresh else "",
+        }
+
     return {
         "market": market,
         "primary_market": "SOX" if market == "USA" else "KOR",
@@ -23289,6 +23361,9 @@ def run_local_ai_market_assessment(market):
         "negative_points": round(negative, 2),
         "positive_votes": positive_votes,
         "negative_votes": negative_votes,
+        "context_positive_points": context_positive_points if market == "USA" else None,
+        "context_negative_points": context_negative_points if market == "USA" else None,
+        "sox_snapshot": sox_snapshot_view if market == "USA" else {},
         "reason": reason,
         "evidence": evidence[:8],
         "naver": naver,
@@ -23301,52 +23376,71 @@ def run_local_ai_market_assessment(market):
 def _format_local_ai_message(market, analysis, quant_direction="", observation_only=False):
     direction = str(analysis.get("direction") or "NEUTRAL").upper()
     icon = {"BULLISH": "🟢", "BEARISH": "🔴"}.get(direction, "🟡")
+    market = str(market or "").upper()
     target = _ai_target_instrument_info(market, direction)
     target_price = _local_ai_safe_float(target.get("price"))
     target_text = f"{target['label']} {target_price:,.2f}" if target_price and target_price > 0 else f"{target['label']} 가격 N/A"
-    display_market = "SOX 반도체" if str(market or "").upper() == "USA" else str(market or "")
-    lines = [
-        f"🧠 [LOCAL AI 분석] {display_market} — {icon} {direction}",
-        f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
-        "• 분석 목표: USA 모드는 PHLX SOX 단일 방향 / KOR 모드는 KOSPI 방향",
-        "• 뉴스 엔진: SNOWBALL SLM — 네이버 한글 + Reuters/CNBC 영문 통합",
-        "• 나스닥·VIX·금리·원유는 SOX 보조 요인으로만 취급 (최종 방향 뒤집기 금지)",
-        f"• 점수 기반 확신도: {float(analysis.get('confidence') or 0):.1f}% (언어모델 확률이 아님)",
-        f"• 보조 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
-        f"• 최종 방향 출처: {analysis.get('direction_source') or '확인 불가'}",
-        f"• 핵심 판단: {analysis.get('reason') or '근거 부족'}",
-        f"• 목표 참고 종목: {target_text}",
-    ]
-    if quant_direction:
-        lines.append(f"• QUANT 현재 방향(비교용): {quant_direction}")
-    for item in (analysis.get("evidence") or [])[:6]:
-        lines.append(f"  - {item}")
-    slm = analysis.get("news") or {}
-    if slm:
-        market_key = "KOR" if str(market or "").upper() == "KOR" else "SOX"
-        market_result = (slm.get("market_directions") or {}).get(market_key) or {}
-        market_label = "한국 주식" if market_key == "KOR" else "SOX 반도체"
+
+    if market == "USA":
+        snap = analysis.get("sox_snapshot") or {}
+        news = analysis.get("news") or {}
+        sox_news = (news.get("market_directions") or {}).get("SOX") or {}
+        daily_change = snap.get("sox_daily_change_pct")
+        ch5 = snap.get("sox_intraday_change_5m")
+        ch15 = snap.get("sox_intraday_change_15m")
+        soxx_direction = snap.get("soxx_direction") or "UNAVAILABLE"
+        lines = [
+            f"🧠 [LOCAL AI 분석] SOX 반도체 — {icon} {direction}",
+            f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
+            "• 최종 목표: PHLX Semiconductor Index (^SOX)",
+            f"• 최종 방향 출처: {analysis.get('direction_source') or '확인 불가'}",
+            f"• PHLX SOX 일간: {float(daily_change):+.2f}% ({snap.get('sox_daily_direction')})" if daily_change is not None else "• PHLX SOX 일간: 직접 데이터 없음",
+            f"• PHLX SOX 단기: 5분 {float(ch5):+.2f}% / 15분 {float(ch15):+.2f}% ({snap.get('sox_intraday_direction')})" if ch5 is not None and ch15 is not None else "• PHLX SOX 단기: 신선한 완료봉 데이터 부족",
+            f"• SOXL/SOXS 기초지수 대조: SOXX {soxx_direction} (최종 SOX 방향 대체 금지)",
+            f"• SOXX/PHLX 괴리: {'발생 — SOXL/SOXS 추적 오차 주의' if snap.get('soxx_divergence') else '없음 또는 데이터 부족'}",
+            f"• SOX 뉴스 점수: 상승 +{float(sox_news.get('positive_points') or 0):.1f} / 하락 -{float(sox_news.get('negative_points') or 0):.1f}",
+            f"• SOX 직접 근거 점수: 상승 +{float(sox_news.get('direct_positive_points') or 0):.1f} / 하락 -{float(sox_news.get('direct_negative_points') or 0):.1f}",
+            f"• SOX 거시 보조 점수: 상승 +{float(sox_news.get('macro_positive_points') or 0):.1f} / 하락 -{float(sox_news.get('macro_negative_points') or 0):.1f}",
+            f"• 거시 보조 정합: {snap.get('macro_alignment') or '확인 불가'}",
+            f"• 핵심 판단: {analysis.get('reason') or '근거 부족'}",
+            f"• SOXL/SOXS 참고 가격: {target_text}",
+        ]
+        if quant_direction:
+            lines.append(f"• QUANT 현재 방향(비교용): {quant_direction}")
+        for item in (analysis.get("evidence") or [])[:7]:
+            lines.append(f"  - {item}")
+        for item in (sox_news.get("reasons") or [])[:3]:
+            lines.append(f"  - SOX 뉴스: {item}")
+    else:
+        lines = [
+            f"🧠 [LOCAL AI 분석] KOR — {icon} {direction}",
+            f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
+            "• 뉴스 엔진: SNOWBALL SLM — 네이버 한글 + Reuters/CNBC 영문 통합",
+            f"• 점수 기반 확신도: {float(analysis.get('confidence') or 0):.1f}%",
+            f"• 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
+            f"• 핵심 판단: {analysis.get('reason') or '근거 부족'}",
+            f"• 목표 참고 종목: {target_text}",
+        ]
+        if quant_direction:
+            lines.append(f"• QUANT 현재 방향(비교용): {quant_direction}")
+        for item in (analysis.get("evidence") or [])[:6]:
+            lines.append(f"  - {item}")
+        slm = analysis.get("news") or {}
+        market_result = (slm.get("market_directions") or {}).get("KOR") or {}
         lines.append(
-            f"• SNOWBALL SLM {market_label} 방향: "
-            f"{market_result.get('direction', 'NEUTRAL')} | "
+            f"• SNOWBALL SLM 한국 주식 방향: {market_result.get('direction', 'NEUTRAL')} | "
             f"점수 기반 확신도 {float(market_result.get('confidence') or 50):.1f}%"
         )
         lines.append(
-            f"• {market_label} 뉴스 점수: "
-            f"상승 +{float(market_result.get('positive_points') or 0):.1f} / "
+            f"• 한국 주식 뉴스 점수: 상승 +{float(market_result.get('positive_points') or 0):.1f} / "
             f"하락 -{float(market_result.get('negative_points') or 0):.1f}"
         )
-        lines.append(
-            "• 언어별 전체 뉴스 점수(참고): "
-            f"한글 +{float(slm.get('positive_ko') or 0):.1f}/-{float(slm.get('negative_ko') or 0):.1f} | "
-            f"영문 +{float(slm.get('positive_en') or 0):.1f}/-{float(slm.get('negative_en') or 0):.1f}"
-        )
         for item in (market_result.get("reasons") or [])[:4]:
-            lines.append(f"  - SLM {market_label}: {item}")
+            lines.append(f"  - SLM 한국 주식: {item}")
+
     lines.append("• 안전 규칙: 이 결과는 참고 분석이며 QUANT 신호·자동매매 승인·주문·손절을 변경하지 않습니다.")
     if observation_only:
         lines.append("• 구분: 관찰 전용 분석")
-    return "\n".join(lines)[:3900]
     return "\n".join(lines)[:3900]
 
 
@@ -24432,8 +24526,20 @@ def _fetch_naver_briefing_for_slm(max_chars=2000):
 # ==============================================================================
 GLOBAL_NEWS_RSS_FEEDS = (
     (
-        "Reuters",
-        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com&hl=en-US&gl=US&ceid=US%3Aen",
+        "Reuters SOX",
+        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28SOX+OR+semiconductor+OR+chip+OR+NVIDIA+OR+Micron+OR+Qualcomm+OR+Broadcom+OR+TSMC+OR+ASML%29&hl=en-US&gl=US&ceid=US%3Aen",
+    ),
+    (
+        "Reuters AI Semiconductors",
+        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28AI+data+center+OR+chip+demand+OR+semiconductor+capex+OR+memory+chips+OR+export+controls%29&hl=en-US&gl=US&ceid=US%3Aen",
+    ),
+    (
+        "Reuters SOX Macro",
+        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28Federal+Reserve+OR+Treasury+yields+OR+dollar+OR+VIX+OR+oil+OR+AI+capex%29&hl=en-US&gl=US&ceid=US%3Aen",
+    ),
+    (
+        "CNBC SOX",
+        "https://news.google.com/rss/search?q=when%3A18h+site%3Acnbc.com+%28semiconductor+OR+chips+OR+Nvidia+OR+Micron+OR+Qualcomm+OR+AI+data+center%29&hl=en-US&gl=US&ceid=US%3Aen",
     ),
     (
         "CNBC Markets",
