@@ -1,7 +1,7 @@
 import time
 import unittest
 
-from snowball_slm import analyze_snowball_slm, _classify_news_scopes
+from snowball_slm import (\n    analyze_snowball_slm, _classify_news_scopes,\n    format_snowball_slm_message, _format_important_news,\n)
 
 
 class TestSnowballSlmMarketScopes(unittest.TestCase):
@@ -63,6 +63,32 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertEqual(markets["MACRO"]["direction"], "NEUTRAL")
         self.assertEqual(markets["US_EQUITY"]["direction"], "NEUTRAL")
 
+
+    def test_neutral_direction_uses_yellow_circle_in_all_slm_reports(self):
+        order = ("USA", "SOX", "KOR", "GOLD", "USD", "TREASURY", "OIL", "MACRO")
+        markets = {
+            key: {"direction": "NEUTRAL", "positive_points": 0, "negative_points": 0}
+            for key in order
+        }
+        analysis = {
+            "direction": "NEUTRAL",
+            "analysis_time_kst": "2026-11-05 14:59:07",
+            "market_directions": markets,
+            "positive_points": 0,
+            "negative_points": 0,
+            "scored_articles": 0,
+            "bullish_articles": 0,
+            "bearish_articles": 0,
+            "sources": "test",
+        }
+
+        summary = format_snowball_slm_message(analysis)
+        important = _format_important_news([], analysis)
+
+        self.assertIn("미국 주식 종합 🟡 NEUTRAL", summary)
+        self.assertIn("미국 주식 종합 🟡 NEUTRAL", important)
+        self.assertNotIn("⚪", summary)
+        self.assertNotIn("⚪", important)
 
 if __name__ == "__main__":
     unittest.main()
