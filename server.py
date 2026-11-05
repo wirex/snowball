@@ -22361,6 +22361,7 @@ def _format_usa_macro_metric(item):
         else:
             price_text = (
                 f"{current:,.2f}" if symbol == "NQ=F"
+                else f"{current:,.2f}pt" if symbol == "^SOX"
                 else f"{current:.2f}" if symbol == "^VIX"
                 else f"${current:.2f}" if symbol in ("CL=F", "SOXX")
                 else f"{current:.2f}"
@@ -22487,8 +22488,8 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
         f"• 판단 기준: {basis_text}",
         f"• 직접 지수 출처: ^SOX — PHLX Semiconductor Index",
         f"• SOX 일간 방향: {snapshot.get('sox_daily_direction', 'UNAVAILABLE')} | 거래일 {snapshot.get('sox_daily_trade_date') or '확인 불가'}",
-        f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | 5분 {snapshot.get('sox_intraday_change_5m') if snapshot.get('sox_intraday_change_5m') is not None else 'N/A'} / 15분 {snapshot.get('sox_intraday_change_15m') if snapshot.get('sox_intraday_change_15m') is not None else 'N/A'}",
-        f"• SOX 일간 등락률: {snapshot.get('sox_daily_change_pct') if snapshot.get('sox_daily_change_pct') is not None else 'N/A'}%",
+        f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | 5분 {float(snapshot.get('sox_intraday_change_5m')):+.2f}%" if snapshot.get("sox_intraday_change_5m") is not None else f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | 5분 N/A",
+        f"• SOX 일간 등락률: {float(snapshot.get('sox_daily_change_pct')):+.2f}%" if snapshot.get("sox_daily_change_pct") is not None else "• SOX 일간 등락률: N/A",
         f"• 거시 보조 점수: {float(snapshot.get('macro_score') or 0):+.2f} | {macro_labels}",
         f"• SOX 방향과 일치한 보조지표: {snapshot.get('macro_supporting_count', 0)}개 / 반대: {snapshot.get('macro_opposing_count', 0)}개",
         f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
