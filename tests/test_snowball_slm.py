@@ -244,6 +244,39 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertEqual(result["macro_supporting_count"], 0)
         self.assertEqual(result["macro_opposing_count"], 4)
 
+    def test_sox_and_soxl_soxs_benchmark_proxy_divergence_is_flagged(self):
+        metrics = {
+            "^SOX": {
+                "daily_available": True, "daily_fresh": True,
+                "daily_sentiment_direction": 1, "daily_change_pct": 1.2,
+            },
+            "SOXX": {
+                "daily_available": True, "daily_fresh": True,
+                "daily_sentiment_direction": -1, "daily_change_pct": -1.8,
+            },
+        }
+        result = summarize_sox_macro_snapshot(metrics)
+
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["soxx_direction"], "BEARISH")
+        self.assertTrue(result["soxx_divergence"])
+        self.assertIn("불일치", result["execution_warning"])
+
+    def test_soxx_is_a_labeled_fallback_only_when_phlx_sox_is_unavailable(self):
+        metrics = {
+            "^SOX": {"daily_available": False, "daily_fresh": False, "available": False, "fresh": False},
+            "SOXX": {
+                "daily_available": True, "daily_fresh": True,
+                "daily_sentiment_direction": -1, "daily_change_pct": -1.4,
+            },
+        }
+        result = summarize_sox_macro_snapshot(metrics)
+
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["basis"], "SOXX_PROXY_FALLBACK")
+        self.assertTrue(result["soxx_fallback_used"])
+        self.assertIn("SOXL/SOXS 기초지수", result["primary_source"])
+
     def test_no_sox_quote_means_insufficient_even_when_nasdaq_is_bullish(self):
         metrics = {
             "NQ=F": {"daily_available": True, "daily_fresh": True, "daily_contribution": 2.2},
