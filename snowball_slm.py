@@ -1,3 +1,449 @@
 # -*- coding: utf-8 -*-
-"""SNOWBALL SLM module. See the complete implementation in the companion patch."""
+"""SNOWBALL SLM: bilingual, rule-based financial-news context engine.
+
+A lightweight scoring engine (not a neural LLM). It consumes Naver Korean
+briefings and global RSS stories through callbacks injected by server.py.
+Observation only: it never changes QUANT, trading permissions, or orders.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+from datetime import datetime
+from typing import Any, Callable, Dict, List, Sequence
+from zoneinfo import ZoneInfo
+
 SNOWBALL_SLM_VERSION = "11.05.13"
+DEFAULT_POLL_SECONDS = 300
+DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
+MAX_ARTICLES = 50
+
+# (weight, Korean explanation, context-aware regular expression)
+BULL_KO = (
+    (5, "주요 지수 급등·신고가", r"(?:코스피|코스닥|국내\s*증시|한국\s*증시|미국\s*증시|나스닥|다우|S\s*&?\s*P\s*500).{0,55}(?:급등|폭등|강한\s*상승|사상\s*최고|신고가)"),
+    (4, "반도체·AI 업종 강세", r"(?:반도체|반도체주|AI\s*업종|기술주|빅테크|엔비디아|삼성전자|SK\s*하이닉스).{0,55}(?:강세|급등|상승세|강한\s*반등|매수세\s*유입|신고가)"),
+    (4, "실적 서프라이즈·예상 상회", r"(?:실적|영업이익|순이익|매출|EPS).{0,35}(?:어닝\s*서프라이즈|예상치\s*상회|컨센서스\s*상회|시장\s*기대\s*상회|깜짝\s*실적)"),
+    (4, "기업 전망·가이던스 상향", r"(?:가이던스|실적\s*전망|연간\s*전망|매출\s*전망|목표가).{0,30}(?:상향|높여|올려|상향\s*조정)"),
+    (4, "반도체·AI 수요 개선", r"(?:반도체|칩|AI|엔비디아|메모리).{0,60}(?:수요\s*(?:급증|회복|개선)|주문\s*(?:급증|증가)|공급\s*부족)"),
+    (3, "매수세·자금 유입", r"(?:기관|외국인|투자자|시장).{0,35}(?:순매수|매수세\s*유입|자금\s*유입|대규모\s*매수)"),
+    (3, "매출·이익·마진 개선", r"(?:매출|영업이익|순이익|마진|수익성).{0,35}(?:증가|개선|확대|급증|회복|흑자\s*전환)"),
+    (3, "주가 상승·저항 돌파", r"(?:주가|주식|지수|선물|증시|종목).{0,35}(?:저항선\s*돌파|고점\s*돌파|상승\s*전환|강한\s*반등|상승\s*가속)"),
+    (3, "물가 둔화", r"(?:물가|인플레이션|소비자물가|CPI|PCE).{0,40}(?:둔화|하락|안정|예상치\s*하회)"),
+    (3, "미국 국채 금리 하락", r"(?:국채|채권|10년물|10년\s*금리|금리).{0,35}(?:하락|급락|낮아지|안정)"),
+    (3, "연준 완화·금리 인하 기대", r"(?:연준|Fed|FOMC|중앙은행).{0,45}(?:비둘기파|완화적|금리\s*인하|긴축\s*완화)"),
+    (2, "위험 선호 회복", r"(?:투자심리|위험\s*선호|시장\s*심리|투심).{0,35}(?:개선|회복|강화)|위험\s*자산\s*선호"),
+    (2, "VIX·공포지수 하락", r"(?:VIX|공포지수|변동성\s*지수).{0,35}(?:하락|급락|진정|안정)"),
+    (2, "시장 반등·회복", r"(?:시장|증시|주가|지수|나스닥|코스피|반도체).{0,40}(?:반등|회복|낙폭\s*축소|상승\s*전환)"),
+    (2, "수출·수주 증가", r"(?:수출|수주|신규\s*주문|주문량).{0,30}(?:증가|급증|확대|호조|개선)"),
+    (2, "규제·불확실성 완화", r"(?:규제|관세|제재|수출\s*제한|불확실성).{0,40}(?:완화|철회|해제|축소|해소)"),
+    (2, "신용·유동성 안정", r"(?:신용\s*위험|유동성|은행권|금융시장).{0,40}(?:안정|개선|회복)"),
+)
+
+BEAR_KO = (
+    (6, "시장 폭락·패닉셀·투매", r"(?:코스피|코스닥|국내\s*증시|한국\s*증시|미국\s*증시|나스닥|다우|증시|시장).{0,55}(?:폭락|패닉셀|투매|붕괴|패닉\s*매도)"),
+    (5, "반도체·AI 업종 급락", r"(?:반도체|반도체주|AI\s*업종|기술주|빅테크|엔비디아|삼성전자|SK\s*하이닉스).{0,55}(?:급락|폭락|매도세|약세|급격한\s*하락|투매)"),
+    (5, "SOX·필라델피아 반도체 지수 하락", r"(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,60}(?:급락|폭락|하락|약세|밀리|내려|[-−]\s*\d+(?:\.\d+)?\s*%)"),
+    (5, "실적 쇼크·예상 하회", r"(?:실적|영업이익|순이익|매출|EPS).{0,40}(?:실적\s*쇼크|어닝\s*쇼크|어닝\s*미스|예상치\s*하회|컨센서스\s*하회|실망스러운\s*실적)"),
+    (4, "기업 전망·가이던스 하향", r"(?:가이던스|실적\s*전망|연간\s*전망|매출\s*전망|목표가).{0,35}(?:하향|낮춰|내려|하향\s*조정)"),
+    (4, "수요·주문 급감", r"(?:수요|주문|판매량|출하량).{0,35}(?:급감|급락|붕괴|대폭\s*감소|위축)"),
+    (4, "매출·이익·마진 악화", r"(?:매출|영업이익|순이익|마진|수익성).{0,35}(?:급감|급락|악화|감소|적자\s*전환|적자\s*확대)"),
+    (4, "반도체 수출 규제·생산 차질", r"(?:반도체|칩|AI|엔비디아|메모리).{0,65}(?:수출\s*규제|수출\s*금지|제재|생산\s*중단|공급\s*차질|수요\s*둔화)"),
+    (4, "경기침체·신용·금융위기 우려", r"(?:경기\s*침체|침체\s*우려|신용\s*위기|금융\s*위기|은행\s*위기|유동성\s*위기|디폴트)"),
+    (3, "매도세·자금 이탈", r"(?:기관|외국인|투자자|자금|시장).{0,40}(?:대규모\s*매도|순매도|자금\s*이탈|자금\s*유출|매도세\s*확대)"),
+    (3, "미국 국채 금리 급등", r"(?:국채|채권|10년물|10년\s*금리|금리).{0,40}(?:급등|급상승|폭등|상승|치솟)"),
+    (3, "인플레이션 재상승", r"(?:물가|인플레이션|CPI|PCE).{0,45}(?:재상승|재가속|급등|예상치\s*상회|상승폭\s*확대)"),
+    (3, "연준 긴축·매파 발언", r"(?:연준|Fed|FOMC|중앙은행).{0,45}(?:매파적|긴축|금리\s*인상|고금리\s*장기화)"),
+    (3, "위험 회피·투자심리 악화", r"(?:투자심리|위험\s*선호|시장\s*심리|투심).{0,35}(?:악화|위축|급랭|불안\s*확산)|위험\s*회피|안전자산\s*선호"),
+    (3, "VIX·공포지수 급등", r"(?:VIX|공포지수|변동성\s*지수).{0,35}(?:급등|폭등|상승|치솟)"),
+    (3, "유가 급등·비용 압박", r"(?:유가|국제유가|WTI|브렌트유|원유).{0,40}(?:급등|폭등|치솟|상승)"),
+    (3, "낙폭 확대·하락 가속", r"(?:낙폭|하락폭|손실폭).{0,25}(?:확대|키우|커지)|(?:하락|약세).{0,25}(?:가속|심화|확산)"),
+    (3, "마진·수익성 압박", r"(?:마진|수익성|영업이익률|이익률).{0,35}(?:악화|하락|축소|압박)"),
+    (2, "공장 폐쇄·파업·공급 차질", r"(?:공장|생산|공급망|물류|운송).{0,40}(?:폐쇄|중단|차질|파업|가동\s*중단)"),
+    (2, "해고·구조조정", r"(?:대규모\s*)?(?:해고|감원|구조조정|정리해고)"),
+    (2, "관세·수출 규제·제재 강화", r"(?:관세|수출\s*규제|제재|규제|수입\s*제한).{0,40}(?:강화|확대|부과|발효|금지)"),
+    (2, "신용등급 강등·부도 위험", r"(?:신용등급|신용\s*평가|회사채|국채).{0,35}(?:강등|하향|부도\s*위험|디폴트\s*위험)"),
+    (2, "상승분 반납·랠리 약화", r"(?:상승분|오름폭|랠리|상승세).{0,35}(?:반납|축소|소멸|약화)|차익\s*실현\s*매물"),
+    (2, "지정학적 긴장·전쟁 위험", r"(?:전쟁|군사\s*충돌|지정학적\s*긴장|봉쇄|공습|확전).{0,45}(?:위험|우려|확대|고조|장기화)?"),
+)
+
+BULL_EN = (
+    (5, "주요 지수 급등·신고가", r"\b(?:stocks?|equities|markets?|nasdaq|s\s*&\s*p\s*500|dow|wall street|futures)\b.{0,70}\b(?:soar|surge|skyrocket|rally|rallied|jump|record high|all-time high)\b"),
+    (5, "주요 지수 강한 반등", r"\b(?:soar|surge|skyrocket|rally|rallied|jump|record high|all-time high)\b.{0,70}\b(?:stocks?|equities|markets?|nasdaq|s\s*&\s*p\s*500|dow|wall street|futures)\b"),
+    (4, "반도체·기술주 강세", r"\b(?:semiconductors?|chips?|technology stocks?|tech stocks?|nvidia|nvda|amd|micron|mu|broadcom|avgo|tsmc)\b.{0,70}\b(?:rally|surge|soar|jump|gain|outperform|breakout|higher)\b"),
+    (4, "실적 서프라이즈·예상 상회", r"\b(?:earnings|revenue|profits?|eps|sales)\b.{0,45}\b(?:beat estimates|beats estimates|beat expectations|beats expectations|earnings beat|earnings surprise|topped estimates|above expectations)\b"),
+    (4, "기업 전망·가이던스 상향", r"\b(?:raises?|raised|lifts?|lifted|boosts?|boosted|upgrades?|upgraded)\b.{0,45}\b(?:guidance|outlook|forecast|price target|full-year target|rating)\b"),
+    (4, "반도체·AI 수요 호조", r"\b(?:semiconductors?|chips?|ai infrastructure|nvidia|nvda|micron|memory chips?)\b.{0,75}\b(?:demand surges|surging demand|orders surge|strong demand|demand rebounds|supply shortage)\b"),
+    (3, "매출·이익·마진 개선", r"\b(?:revenue|sales|earnings|profits?|margins?)\b.{0,45}\b(?:grow|growth|improve|improved|expand|expanded|rebound|recover|record)\b"),
+    (3, "시장 매수세·자금 유입", r"\b(?:investors?|institutions?|funds?)\b.{0,45}\b(?:heavy buying|net buying|buying interest|strong inflows|accumulate)\b"),
+    (3, "물가 둔화", r"\b(?:inflation|consumer prices?|cpi|pce|price pressures?)\b.{0,50}\b(?:cools?|cooled|eases?|eased|slows?|moderates?|below expectations|lower than expected)\b"),
+    (3, "국채 금리 하락", r"\b(?:treasury|bond|10[- ]year|10yr)\b.{0,45}\b(?:yields?|rates?)\b.{0,35}\b(?:fall|fell|drop|dropped|decline|declined|ease|eased|lower)\b"),
+    (3, "연준 완화·금리 인하 기대", r"\b(?:fed|federal reserve|fomc|central bank)\b.{0,55}\b(?:dovish|rate cuts?|cut rates?|easing|monetary easing|policy pivot)\b"),
+    (3, "반도체 생산·공급 정상화", r"\b(?:semiconductor|chip|memory|foundry|supply chain)\b.{0,60}\b(?:production resumes|production ramps|supply normalizes|capacity expands|bottlenecks ease)\b"),
+    (2, "위험 선호 회복", r"\b(?:risk appetite|risk sentiment|investor sentiment)\b.{0,45}\b(?:improves?|improved|rebounds?|recovers?|strengthens?|returns?)\b|\brisk[- ]on\b"),
+    (2, "VIX·공포지수 하락", r"\b(?:vix|fear gauge|volatility index)\b.{0,45}\b(?:falls?|fell|drops?|dropped|slides?|slid|retreats?|eases?|declines?)\b"),
+    (2, "숏커버링·공매도 청산", r"\b(?:short covering|short squeeze|short positions? unwind|bear positions? unwind)\b"),
+    (2, "시장 반등·손실 회복", r"\b(?:markets?|stocks?|equities|nasdaq|s\s*&\s*p\s*500)\b.{0,45}\b(?:rebound|rebounded|recover|recovered|recoup|recouped)\b"),
+    (2, "수출·주문 증가", r"\b(?:exports?|orders?|shipments?|bookings?)\b.{0,45}\b(?:rise|rose|increase|increased|surge|surged|stronger|improve)\b"),
+    (2, "규제·불확실성 완화", r"\b(?:tariffs?|sanctions|export restrictions?|regulatory curbs?|uncertainty)\b.{0,45}\b(?:ease|eased|lifted|withdrawn|removed|scaled back|reduced)\b"),
+    (2, "신용·유동성 안정", r"\b(?:credit stress|liquidity stress|banking system|financial markets?)\b.{0,45}\b(?:stabilizes?|stabilized|eases?|improves?|recovers?)\b"),
+)
+
+BEAR_EN = (
+    (6, "시장 폭락·패닉셀", r"\b(?:stocks?|equities|markets?|nasdaq|s\s*&\s*p\s*500|dow|wall street|futures)\b.{0,70}\b(?:crash|collapse|panic selling|capitulation|plunge|massive selloff)\b"),
+    (6, "주요 지수 폭락·투매", r"\b(?:crash|collapse|panic selling|capitulation|plunge|massive selloff)\b.{0,70}\b(?:stocks?|equities|markets?|nasdaq|s\s*&\s*p\s*500|dow|wall street|futures)\b"),
+    (5, "반도체·기술주 급락", r"\b(?:semiconductors?|chips?|technology stocks?|tech stocks?|nvidia|nvda|amd|micron|mu|broadcom|avgo|tsmc)\b.{0,70}\b(?:selloff|sell-off|plunge|tumble|slump|underperform|slide|slid|drop|dropped|fall|fell)\b"),
+    (5, "SOX·필라델피아 반도체 지수 하락", r"\b(?:sox|philadelphia semiconductor index|semiconductor index)\b.{0,65}\b(?:down|falls?|fell|drops?|dropped|slides?|slid|sinks?|sank|plunges?|plunged|lower|loss(?:es)?|declines?)\b|\b(?:down|falls?|fell|drops?|dropped|slides?|slid|sinks?|sank|plunges?|plunged|lower|loss(?:es)?|declines?)\b.{0,65}\b(?:sox|philadelphia semiconductor index|semiconductor index)\b"),
+    (5, "실적 쇼크·예상 하회", r"\b(?:earnings|revenue|profits?|eps|sales)\b.{0,45}\b(?:miss(?:es|ed)? estimates?|miss(?:es|ed)? expectations?|earnings miss|earnings shock|profit warning|below expectations|fell short)\b"),
+    (4, "기업 전망·가이던스 하향", r"\b(?:cuts?|cut|slashes?|slashed|lowers?|lowered|reduces?|reduced|downgrades?|downgraded)\b.{0,45}\b(?:guidance|outlook|forecast|price target|full-year target|rating)\b"),
+    (4, "수요·주문 급감", r"\b(?:demand|orders?|bookings?|shipments?|sales)\b.{0,45}\b(?:collapse|collapsed|plunge|plunged|slump|slumped|sharply lower|weaken|weakened|fall sharply)\b"),
+    (4, "매출·이익·마진 악화", r"\b(?:revenue|sales|earnings|profits?|margins?|cash flow)\b.{0,45}\b(?:fall|fell|drop|dropped|decline|declined|slump|slumped|contract|contracted|weakened)\b"),
+    (4, "반도체 수출 규제·생산 차질", r"\b(?:semiconductor|chips?|ai infrastructure|nvidia|nvda|memory|foundry)\b.{0,70}\b(?:export ban|export curbs?|restrictions?|sanctions|production halt|supply disruption|demand slowdown)\b"),
+    (4, "침체·신용·금융위기 우려", r"\b(?:recession fears?|recession risk|economic slowdown|growth scare|hard landing|credit crisis|credit stress|banking crisis|liquidity crisis|default risk)\b"),
+    (3, "시장 매도·자금 유출", r"\b(?:investors?|institutions?|funds?|foreign investors?)\b.{0,50}\b(?:heavy selling|net selling|outflows?|capital flight|aggressive selling)\b"),
+    (3, "국채 금리 급등", r"\b(?:treasury|bond|10[- ]year|10yr)\b.{0,45}\b(?:yields?|rates?)\b.{0,35}\b(?:jump|jumped|surge|surged|spike|spiked|rise|rose|climb|climbed|higher)\b"),
+    (3, "인플레이션 재가속", r"\b(?:inflation|consumer prices?|cpi|pce|price pressures?)\b.{0,50}\b(?:hotter|sticky|accelerates?|accelerated|reaccelerates?|rises?|rose|jumps?|above expectations|higher than expected)\b"),
+    (3, "연준 긴축·매파 발언", r"\b(?:fed|federal reserve|fomc|central bank)\b.{0,55}\b(?:hawkish|rate hikes?|higher for longer|tightening|monetary tightening)\b"),
+    (3, "위험 회피·시장 불안", r"\b(?:risk appetite|risk sentiment|investor sentiment)\b.{0,45}\b(?:deteriorates?|deteriorated|weakens?|weakened|sours?|fades?)\b|\brisk[- ]off\b|\bflight to safety\b"),
+    (3, "VIX·공포지수 급등", r"\b(?:vix|fear gauge|volatility index)\b.{0,45}\b(?:jumps?|surges?|spikes?|rises?|rose|climbs?|higher)\b"),
+    (3, "유가 급등·인플레이션 부담", r"\b(?:crude|oil prices?|brent|wti)\b.{0,45}\b(?:spike|spiked|surge|surged|jump|jumped)\b"),
+    (3, "상승분 반납·랠리 약화", r"\b(?:gains?|rally|rallies|advance)\b.{0,40}\b(?:fade|faded|evaporate|evaporated|erase|erased)\b|\b(?:give back|gave back)\b.{0,35}\b(?:gains?|rally|advance)\b"),
+    (3, "마진·수익성 압박", r"\b(?:margin|margins|profitability|operating margin)\b.{0,40}\b(?:compression|compressed|pressure|pressured|shrank|deteriorated)\b"),
+    (2, "공장 폐쇄·파업·공급 차질", r"\b(?:factory|plant|production|supply chain|logistics|shipping)\b.{0,45}\b(?:closure|closed|halted|shutdown|disruption|disrupted|strike|walkout)\b"),
+    (2, "해고·대규모 구조조정", r"\b(?:mass layoffs?|layoffs?|job cuts?|workforce reductions?|restructuring)\b"),
+    (2, "관세·수출 규제·제재 강화", r"\b(?:tariffs?|export restrictions?|sanctions|regulatory curbs?|import bans?)\b.{0,45}\b(?:increase|increased|expand|expanded|impose|imposed|tighten|tightened|ban|banned)\b"),
+    (2, "신용등급 강등·디폴트", r"\b(?:credit rating|sovereign rating|bond rating|debt rating)\b.{0,40}\b(?:downgrade|downgraded|cut|cuts)\b|\bdefault risk\b|\bbankruptcy\b"),
+    (2, "지정학적 긴장·전쟁 위험", r"\b(?:war|military conflict|geopolitical tensions?|blockade|airstrikes?|escalation)\b.{0,45}\b(?:risk|fears?|threat|worsen|escalate)?\b"),
+    (2, "차익실현·상승 피로", r"\b(?:profit taking|profit-taking|overbought|rally fatigue|selling pressure)\b"),
+)
+
+SOX_DOWN = re.compile(
+    r"(?:\bSOX\b|필라델피아\s*(?:반도체\s*)?지수|반도체\s*지수).{0,65}(?:급락|폭락|하락|약세|밀리|내려|[-−]\s*\d+(?:\.\d+)?\s*%)|(?:\bSOX\b|philadelphia semiconductor index|semiconductor index).{0,65}\b(?:down|falls?|fell|drops?|dropped|slides?|slid|plunges?|plunged|lower|declines?)\b",
+    re.IGNORECASE,
+)
+NEG_EN = re.compile(
+    r"\b(?:not|never|no longer|failed? to|fails? to|did not|does not|do not|is not|are not|was not|were not|unable to|without)\b(?:\s+\w+){0,3}\s*$",
+    re.IGNORECASE,
+)
+NEG_KO_AFTER = re.compile(r"^\s*(?:하지\s*않|하지\s*못|않았|않고|않으며|않는|아니(?:다|고|었)|없(?:다|고|으며)|못했)")
+
+
+def _negated(text: str, match: re.Match, lang: str) -> bool:
+    prefix = text[max(0, match.start() - 75):match.start()]
+    if lang == "en":
+        return False if re.search(r"\bnot only\b", prefix, re.I) else bool(NEG_EN.search(prefix))
+    return bool(NEG_KO_AFTER.search(text[match.end():match.end() + 35]))
+
+
+def _score_story(title: str, summary: str) -> Dict[str, Any]:
+    out: Dict[str, Any] = {
+        "bull": 0.0, "bear": 0.0, "bull_ko": 0.0, "bear_ko": 0.0,
+        "bull_en": 0.0, "bear_en": 0.0, "bull_reasons": [], "bear_reasons": [],
+        "sox_down": False,
+    }
+    seen = set()
+    groups = (("ko", "bull", BULL_KO), ("ko", "bear", BEAR_KO),
+              ("en", "bull", BULL_EN), ("en", "bear", BEAR_EN))
+    for segment, multiplier in ((str(title or ""), 1.45), (str(summary or ""), 0.85)):
+        if not segment.strip():
+            continue
+        for lang, polarity, patterns in groups:
+            for weight, label, pattern in patterns:
+                key = (lang, polarity, label)
+                if key in seen:
+                    continue
+                match = re.search(pattern, segment, re.I)
+                if not match:
+                    continue
+                seen.add(key)
+                actual = polarity
+                points = float(weight) * multiplier
+                if _negated(segment, match, lang):
+                    actual = "bear" if polarity == "bull" else "bull"
+                    points *= 0.55
+                    label += "(부정문 보정)"
+                out[actual] += points
+                out[f"{actual}_{lang}"] += points
+                out[f"{actual}_reasons"].append(label)
+    combined = f"{title or ''}. {summary or ''}"
+    if SOX_DOWN.search(combined):
+        out["sox_down"] = True
+        out["bear"] += 5.0
+        out["bear_en" if re.search(r"[A-Za-z]", combined) else "bear_ko"] += 5.0
+        out["bear_reasons"].append("SOX/필라델피아 반도체 지수 하락(우선 반영)")
+    for key in ("bull", "bear", "bull_ko", "bear_ko", "bull_en", "bear_en"):
+        out[key] = min(10.0, out[key])
+    out["bull_reasons"] = list(dict.fromkeys(out["bull_reasons"]))[:8]
+    out["bear_reasons"] = list(dict.fromkeys(out["bear_reasons"]))[:8]
+    return out
+
+
+def _recency(published_ts: Any, now_ts: float) -> float:
+    try:
+        age = max(0.0, now_ts - float(published_ts or now_ts))
+    except (TypeError, ValueError):
+        return 0.4
+    if age <= 3 * 3600:
+        return 1.0
+    if age <= 6 * 3600:
+        return 0.85
+    if age <= 12 * 3600:
+        return 0.65
+    return 0.4
+
+
+def _title_key(value: Any) -> str:
+    return re.sub(r"[^\w가-힣]+", " ", str(value or "").lower()).strip()
+
+
+def analyze_snowball_slm(
+    articles: Sequence[Dict[str, Any]],
+    naver_briefing: str = "",
+    naver_fresh: bool = False,
+) -> Dict[str, Any]:
+    now = time.time()
+    bull = bear = bull_ko = bear_ko = bull_en = bear_en = 0.0
+    bull_n = bear_n = scored = sox_n = 0
+    bull_reasons: List[str] = []
+    bear_reasons: List[str] = []
+    sources: Dict[str, int] = {}
+    used_titles = set()
+
+    if naver_briefing and naver_fresh:
+        row = _score_story("네이버 시장 브리핑", naver_briefing)
+        scale = 0.9
+        bull += row["bull"] * scale
+        bear += row["bear"] * scale
+        bull_ko += row["bull_ko"] * scale
+        bear_ko += row["bear_ko"] * scale
+        bull_en += row["bull_en"] * scale
+        bear_en += row["bear_en"] * scale
+        if row["bull"] >= 1.5 and row["bull"] > row["bear"]:
+            bull_n += 1
+        if row["bear"] >= 1.5 and row["bear"] > row["bull"]:
+            bear_n += 1
+        if row["sox_down"]:
+            sox_n += 1
+        bull_reasons.extend(row["bull_reasons"])
+        bear_reasons.extend(row["bear_reasons"])
+        if row["bull"] or row["bear"]:
+            scored += 1
+            sources["NAVER"] = 1
+
+    for article in list(articles or [])[:MAX_ARTICLES]:
+        if not isinstance(article, dict):
+            continue
+        title = str(article.get("title") or "").strip()
+        summary = str(article.get("summary") or "").strip()
+        if not title and not summary:
+            continue
+        key = _title_key(title)
+        if key and key in used_titles:
+            continue
+        if key:
+            used_titles.add(key)
+        row = _score_story(title, summary)
+        if row["bull"] <= 0 and row["bear"] <= 0:
+            continue
+        recency = _recency(article.get("published_ts"), now)
+        bull += row["bull"] * recency
+        bear += row["bear"] * recency
+        bull_ko += row["bull_ko"] * recency
+        bear_ko += row["bear_ko"] * recency
+        bull_en += row["bull_en"] * recency
+        bear_en += row["bear_en"] * recency
+        if row["bull"] >= 1.5 and row["bull"] > row["bear"]:
+            bull_n += 1
+            bull_reasons.extend(row["bull_reasons"])
+        if row["bear"] >= 1.5 and row["bear"] > row["bull"]:
+            bear_n += 1
+            bear_reasons.extend(row["bear_reasons"])
+        if row["sox_down"] and recency >= 0.65:
+            sox_n += 1
+        scored += 1
+        source = str(article.get("source") or "GLOBAL RSS")[:30]
+        sources[source] = sources.get(source, 0) + 1
+
+    gap = bull - bear
+    bull_strong = (bull >= 8 and gap >= 4 and bull_n >= 2) or (bull >= 12 and gap >= 6)
+    bear_strong = (bear >= 8 and gap <= -4 and bear_n >= 2) or (bear >= 12 and gap <= -6)
+    if sox_n and bear >= 5:
+        direction, dominant = "BEARISH", max(1, bear_n)
+        decision = "최근 SOX/필라델피아 반도체 지수 하락 우선 반영"
+    elif bull_strong and not bear_strong:
+        direction, dominant = "BULLISH", bull_n
+        decision = "한글·영문 상승 문맥과 독립 기사 근거 우세"
+    elif bear_strong and not bull_strong:
+        direction, dominant = "BEARISH", bear_n
+        decision = "한글·영문 하락 문맥과 독립 기사 근거 우세"
+    elif bull_strong and bear_strong and gap >= 4:
+        direction, dominant = "BULLISH", bull_n
+        decision = "양방향 뉴스 공존, 상승 근거 우세"
+    elif bull_strong and bear_strong and gap <= -4:
+        direction, dominant = "BEARISH", bear_n
+        decision = "양방향 뉴스 공존, 하락 근거 우세"
+    elif (bull_strong and bear_strong) or (bull >= 4 and bear >= 4 and abs(gap) < 4):
+        direction, dominant = "MIXED", max(bull_n, bear_n)
+        decision = "강한 상승·하락 뉴스 혼재"
+    else:
+        direction, dominant = "NEUTRAL", max(bull_n, bear_n)
+        decision = "방향 확정에 필요한 뉴스 근거 부족"
+
+    confidence = min(96.0, 50.0 + abs(gap) * 2.4 + min(dominant, 6) * 2.5) if direction in ("BULLISH", "BEARISH") else 50.0
+    if direction == "BEARISH" and sox_n:
+        confidence = max(confidence, min(92.0, 76.0 + sox_n * 3.0))
+    reasons = bear_reasons if direction == "BEARISH" else bull_reasons if direction == "BULLISH" else bear_reasons + bull_reasons
+    reason = f"{decision} | 상승 +{bull:.1f} / 하락 -{bear:.1f} | 상승 기사 {bull_n}건 / 하락 기사 {bear_n}건"
+    return {
+        "engine": "SNOWBALL_SLM", "version": SNOWBALL_SLM_VERSION, "direction": direction,
+        "confidence": round(confidence, 1), "positive_points": round(bull, 2),
+        "negative_points": round(bear, 2), "gap": round(gap, 2),
+        "positive_ko": round(bull_ko, 2), "negative_ko": round(bear_ko, 2),
+        "positive_en": round(bull_en, 2), "negative_en": round(bear_en, 2),
+        "bullish_articles": bull_n, "bearish_articles": bear_n, "scored_articles": scored,
+        "sox_bearish_articles": sox_n,
+        "sources": ", ".join(f"{k} {v}건" for k, v in sorted(sources.items())) or "뉴스 근거 없음",
+        "reasons": list(dict.fromkeys(reasons))[:6], "reason": reason,
+        "analysis_time_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+def format_snowball_slm_message(a: Dict[str, Any]) -> str:
+    d = str(a.get("direction") or "NEUTRAL").upper()
+    icon = {"BULLISH": "🟢", "BEARISH": "🔴", "MIXED": "🟡", "NEUTRAL": "⚪"}.get(d, "⚪")
+    lines = [
+        f"🧠 [SNOWBALL SLM] {icon} {d}",
+        f"• 분석 시각: {a.get('analysis_time_kst', '-')} KST",
+        f"• 점수 기반 확신도: {float(a.get('confidence') or 0):.1f}% (언어모델 확률 아님)",
+        f"• 통합 점수: 상승 +{float(a.get('positive_points') or 0):.1f} / 하락 -{float(a.get('negative_points') or 0):.1f}",
+        f"• 한글 점수: 상승 +{float(a.get('positive_ko') or 0):.1f} / 하락 -{float(a.get('negative_ko') or 0):.1f}",
+        f"• 영문 점수: 상승 +{float(a.get('positive_en') or 0):.1f} / 하락 -{float(a.get('negative_en') or 0):.1f}",
+        f"• 기사: 분석 {int(a.get('scored_articles') or 0)}건 / 상승 {int(a.get('bullish_articles') or 0)}건 / 하락 {int(a.get('bearish_articles') or 0)}건",
+        f"• 핵심 판단: {a.get('reason') or '근거 부족'}",
+    ]
+    for item in (a.get("reasons") or [])[:5]:
+        lines.append(f"  - {item}")
+    lines.append(f"• 출처: {a.get('sources') or '확인 중'}")
+    lines.append("• 안전 규칙: 관찰 전용이며 QUANT·자동매매·주문·손절에는 영향을 주지 않습니다.")
+    return "\n".join(lines)[:3500]
+
+
+def _load_state(path: str, logger: Callable[[str], Any]) -> Dict[str, Any]:
+    state = {"direction": "", "last_alert_direction": "", "pending_message": "", "pending_direction": ""}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+        if isinstance(saved, dict):
+            state.update(saved)
+    except FileNotFoundError:
+        pass
+    except Exception as exc:
+        logger(f"⚠️ [SNOWBALL SLM] state load failed: {type(exc).__name__}: {exc}")
+    return state
+
+
+def _save_state(path: str, state: Dict[str, Any], logger: Callable[[str], Any]) -> None:
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except Exception as exc:
+        logger(f"⚠️ [SNOWBALL SLM] state save failed: {type(exc).__name__}: {exc}")
+
+
+def run_snowball_slm_thread(
+    fetch_articles: Callable[..., Sequence[Dict[str, Any]]],
+    fetch_naver_briefing: Callable[..., str],
+    classify_naver_briefing: Callable[[str], Dict[str, Any]],
+    send_telegram: Callable[[str], Any],
+    logger: Callable[[str], Any],
+    state_path: str,
+    poll_seconds: int = DEFAULT_POLL_SECONDS,
+    min_alert_confidence: float = DEFAULT_ALERT_MIN_CONFIDENCE,
+) -> None:
+    """Dedicated SLM polling thread. Network, Telegram and logging are injected."""
+    poll_seconds = max(60, int(poll_seconds or DEFAULT_POLL_SECONDS))
+    state = _load_state(state_path, logger)
+    logger(f"🧠 [SNOWBALL SLM] started | version={SNOWBALL_SLM_VERSION} | poll={poll_seconds}s | KO+EN weighted context | observation-only")
+
+    while True:
+        try:
+            pending = str(state.get("pending_message") or "").strip()
+            if pending:
+                try:
+                    delivered = bool(send_telegram(pending))
+                except Exception as exc:
+                    delivered = False
+                    logger(f"⚠️ [SNOWBALL SLM] pending Telegram retry error: {type(exc).__name__}: {exc}")
+                if delivered:
+                    state["last_alert_direction"] = str(state.get("pending_direction") or "").upper()
+                    state["pending_message"] = ""
+                    state["pending_direction"] = ""
+                    _save_state(state_path, state, logger)
+                else:
+                    time.sleep(poll_seconds)
+                    continue
+
+            articles = fetch_articles(max_age_hours=18, max_items=MAX_ARTICLES) or []
+            naver_text, naver_fresh = "", False
+            try:
+                naver_text = fetch_naver_briefing(max_chars=2000) or ""
+                if naver_text:
+                    meta = classify_naver_briefing(naver_text) or {}
+                    naver_fresh = bool(meta.get("published_fresh"))
+            except Exception as exc:
+                logger(f"⚠️ [SNOWBALL SLM] Naver collection failed: {type(exc).__name__}: {str(exc)[:180]}")
+                naver_text, naver_fresh = "", False
+
+            analysis = analyze_snowball_slm(
+                list(articles or [])[:MAX_ARTICLES],
+                naver_briefing=naver_text if naver_fresh else "",
+                naver_fresh=naver_fresh,
+            )
+            direction = str(analysis.get("direction") or "NEUTRAL").upper()
+            confidence = float(analysis.get("confidence") or 0)
+            state["direction"] = direction
+            state["confidence"] = confidence
+            state["last_analysis_ts"] = time.time()
+            state["last_analysis"] = {
+                k: analysis.get(k) for k in (
+                    "direction", "confidence", "positive_points", "negative_points",
+                    "positive_ko", "negative_ko", "positive_en", "negative_en",
+                    "bullish_articles", "bearish_articles", "reason", "analysis_time_kst",
+                )
+            }
+            logger(
+                f"🧠 [SNOWBALL SLM] analysis | {direction} {confidence:.1f}% "
+                f"| bull=+{analysis['positive_points']:.1f}/bear=-{analysis['negative_points']:.1f} "
+                f"| KO +{analysis['positive_ko']:.1f}/-{analysis['negative_ko']:.1f} "
+                f"| EN +{analysis['positive_en']:.1f}/-{analysis['negative_en']:.1f} "
+                f"| articles={analysis['scored_articles']} | {analysis['reason']}"
+            )
+
+            # Initial baseline and directional changes are notified once per side.
+            # NEUTRAL/MIXED cycles do not create recurring Telegram noise.
+            last_alert = str(state.get("last_alert_direction") or "").upper()
+            if direction in ("BULLISH", "BEARISH") and confidence >= float(min_alert_confidence) and direction != last_alert:
+                message = format_snowball_slm_message(analysis)
+                try:
+                    delivered = bool(send_telegram(message))
+                except Exception as exc:
+                    delivered = False
+                    logger(f"⚠️ [SNOWBALL SLM] Telegram send error: {type(exc).__name__}: {str(exc)[:180]}")
+                if delivered:
+                    state["last_alert_direction"] = direction
+                    state["last_alert_ts"] = time.time()
+                    logger(f"📨 [SNOWBALL SLM] Telegram alert sent | direction={direction} confidence={confidence:.1f}%")
+                else:
+                    state["pending_message"] = message
+                    state["pending_direction"] = direction
+                    logger(f"⚠️ [SNOWBALL SLM] Telegram alert pending | direction={direction}")
+            _save_state(state_path, state, logger)
+        except Exception as exc:
+            logger(f"⚠️ [SNOWBALL SLM] loop error: {type(exc).__name__}: {str(exc)[:240]}")
+        time.sleep(poll_seconds)
