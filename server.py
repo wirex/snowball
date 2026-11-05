@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.02
+# Version: 11.05.03
+# 11.05.03: Persist same-day USA early-warning deduplication across server restarts.
 # 11.05.02: Deduplicate USA early-reversal and same-direction GainzAlgo Telegram alerts; preserve signal and order behavior.
 # 11.05.01: Send explicit, independently tracked KOR/USA session START and END Telegram notices for DAY, PREMARKET, REGULAR, AFTER, and the 08:00~10:00 GAP.
 # 11.04.16: Cap USA buys by KIS orderable amount and quantity; refresh buying power and retry once with a smaller size after an insufficient-funds rejection; do not report unknown fill prices as $0.00.
@@ -282,7 +283,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.02"
+VERSION = "11.05.03"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -6666,6 +6667,20 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_CHOP_BREAKER_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_CHOP_BREAKER_STATE"), dict) else {}
                 ),
+                # Persist only the small alert latch, not the rolling quote samples.
+                "USA_EARLY_WARNING_ALERT_STATE": (
+                    {
+                        str(ticker): {
+                            "last_direction": str(record.get("last_direction") or "").upper().strip(),
+                            "last_session_date": str(record.get("last_session_date") or "").strip(),
+                            "last_confirmed_direction": str(record.get("last_confirmed_direction") or "").upper().strip(),
+                        }
+                        for ticker, record in USA_EARLY_WARNING_STATE.items()
+                        if isinstance(record, dict)
+                        and str(record.get("last_session_date") or "").strip() == session_date
+                    }
+                    if mode == "USA" else {}
+                ),
             }
     
             state["version"] = 2
@@ -6802,6 +6817,35 @@ def apply_saved_engine_state(current_mode: str) -> str:
             LIVE_CONFIG["_STATE_RESTORED"] = False
             LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
             return "stale"
+
+        # Restore the same-day early-warning latch so a restart cannot repeat
+        # an already delivered USA reversal observation.
+        if mode == "USA":
+            _saved_early_warning = saved.get("USA_EARLY_WARNING_ALERT_STATE") or {}
+            if isinstance(_saved_early_warning, dict):
+                for _ticker, _record in _saved_early_warning.items():
+                    if not isinstance(_record, dict):
+                        continue
+                    _warning_direction = str(
+                        _record.get("last_direction") or ""
+                    ).upper().strip()
+                    _warning_date = str(
+                        _record.get("last_session_date") or ""
+                    ).strip()
+                    _warning_trend = str(
+                        _record.get("last_confirmed_direction") or ""
+                    ).upper().strip()
+                    if (
+                        _warning_direction in ("BULLISH", "BEARISH")
+                        and _warning_date == today
+                        and _warning_trend in ("BULLISH", "BEARISH", "NEUTRAL")
+                    ):
+                        _warning_history = USA_EARLY_WARNING_STATE.setdefault(
+                            str(_ticker).upper().strip(), {"samples": []}
+                        )
+                        _warning_history["last_direction"] = _warning_direction
+                        _warning_history["last_session_date"] = _warning_date
+                        _warning_history["last_confirmed_direction"] = _warning_trend
 
         # 10.24.01: Restore same-trading-day chop lock and recent transition timestamps after restart.
         _saved_chop_state = saved.get("CHOP_BREAKER_STATE")
