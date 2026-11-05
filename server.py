@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.19
-# 11.05.19: Preserve prior completed USA bars as EMA context across DAY→PREMARKET, while resetting GainzAlgo breakout/volume/VWAP to the new session.
+# Version: 11.05.20
+# 11.05.20: Strengthen USA PREMARKET context recovery when only a partial prior buffer remains; require enough prior bars before skipping archive recovery.
 # 11.05.17: Let one SNOWBALL SLM thread own hourly Naver collection, scoring, dedupe and combined Telegram reports; signal observer only reads its cache.
 # 11.05.16: Use yellow circles for NEUTRAL in SLM reports; preserve scoring and trading behavior.
 # 11.05.15: Separate SLM news impact by USA equities, SOX, KOR, GOLD, USD, Treasuries and OIL; keep unrelated asset moves out of stock-market direction.
@@ -296,9 +296,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.19"
+VERSION = "11.05.20"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.05.13"
+USA_ENGINE_VERSION = "11.05.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -6159,7 +6159,7 @@ def _usa_archive_record_key(record):
 
 
 def _archive_usa_session_bar(ticker, bar):
-    """Append one completed DAY/REG/AFTER minute bar; duplicate-safe across restarts."""
+    """Append one completed DAY/PRE/REG/AFTER minute bar; duplicate-safe across restarts."""
     try:
         ticker = str(ticker or "").upper().strip()
         if ticker not in (USA_LEV, USA_INV) or not isinstance(bar, dict):
@@ -7653,14 +7653,17 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # recover completed candles from the persistent archive so PREMARKET can still
         # use prior history for EMA20 without reusing it for current-session VWAP/breakouts.
         if mode == "USA" and MAIN_SIGNAL_SOURCE == "GAINZALGO":
-            _has_prior_gainz_context = any(
-                isinstance(_row, dict)
+            _prior_gainz_context_rows = sum(
+                1 for _row in buf
+                if isinstance(_row, dict)
                 and (
                     str(_row.get("session_date") or "").strip() != current_date
                     or str(_row.get("session") or "").upper().strip() != current_session
                 )
-                for _row in buf
             )
+            # 100 prior 1-minute bars are enough to seed twenty 5-minute EMA bars.
+            # A small leftover fragment from an old rollover must not suppress archive recovery.
+            _has_prior_gainz_context = _prior_gainz_context_rows >= 100
             _recovery_state = LIVE_CONFIG.setdefault("_USA_GAINZ_CONTEXT_RECOVERY_TS", {})
             _recovery_key = f"{ticker}:{current_date}"
             _last_recovery_ts = float(_recovery_state.get(_recovery_key, 0.0) or 0.0)
