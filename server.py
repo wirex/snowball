@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.05.03
+# Version: 11.05.04
+# 11.05.04: Restore direct per-date log files; remove server.log symlink rotation and use the dated tail command.
 # 11.05.03: Persist same-day USA early-warning deduplication across server restarts.
 # 11.05.02: Deduplicate USA early-reversal and same-direction GainzAlgo Telegram alerts; preserve signal and order behavior.
 # 11.05.01: Send explicit, independently tracked KOR/USA session START and END Telegram notices for DAY, PREMARKET, REGULAR, AFTER, and the 08:00~10:00 GAP.
@@ -283,7 +284,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.05.03"
+VERSION = "11.05.04"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.04.03"
 
@@ -447,9 +448,7 @@ CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
 # 로그는 데이터 폴더와 분리해 ~/src/trading/logs 에 날짜별로 보관
 LOG_DIR = os.path.join(SYS_DIR, "logs")
-# 고정 이름은 현재 날짜별 로그를 가리키는 상대 심볼릭 링크로 유지한다.
-LOG_STABLE_LINK = os.path.join(LOG_DIR, "server.log")
-LOG_LEGACY_LINK = os.path.join(LOG_DIR, "server_current.log")
+# 로그는 날짜별 파일에 직접 기록한다. server.log 심볼릭 링크는 사용하지 않는다.
 LOG_RETENTION_DAYS = 2
 _LOG_LAST_RETENTION_CLEANUP_DATE = None
 _LOG_FILE_LOCK = threading.Lock()
@@ -2216,12 +2215,12 @@ def _record_switch_context_audit(mode, prev_signal, new_signal, df, quant_result
 
 
 def log_to_file(msg):
-    """Write dated logs, keep server.log stable, and retain only two calendar days.
+    """Write directly to each day's server_YYYYMMDD.log file.
 
-    - Keep today's and yesterday's server_YYYYMMDD.log files only.
-    - server.log is atomically updated at the first log event of a new day.
-    - Retention cleanup runs once per local date, including after server startup.
-    - Use: tail -F logs/server.log
+    - Each calendar date has its own log file.
+    - New-day messages are written directly to the new date's file.
+    - Retain today's and yesterday's dated log files.
+    - Use: tail -f logs/server_$(date +%Y%m%d).log
     - Existing log_to_file() call sites and terminal output remain unchanged.
     """
     global _LOG_LAST_RETENTION_CLEANUP_DATE
@@ -2238,32 +2237,15 @@ def log_to_file(msg):
             with open(daily_log_file, "a", encoding="utf-8") as f:
                 f.write(f"{formatted_msg}\n")
 
-            # Atomically repoint server.log when the date changes.
-            # Relative symlink target keeps the logs directory portable.
-            try:
-                current_target = (
-                    os.readlink(LOG_STABLE_LINK)
-                    if os.path.islink(LOG_STABLE_LINK)
-                    else None
-                )
-                if current_target != daily_name:
-                    temp_link = f"{LOG_STABLE_LINK}.{os.getpid()}.tmp"
-                    try:
-                        if os.path.lexists(temp_link):
-                            os.remove(temp_link)
-                        os.symlink(daily_name, temp_link)
-                        os.replace(temp_link, LOG_STABLE_LINK)
-                    finally:
-                        if os.path.lexists(temp_link):
-                            os.remove(temp_link)
-
-                # Remove only the old symbolic link created by the prior version.
-                # Never delete a regular file that a user may have placed here.
-                if os.path.islink(LOG_LEGACY_LINK):
-                    os.remove(LOG_LEGACY_LINK)
-            except Exception:
-                # Logging must never disrupt the trading/data loop.
-                pass
+            # Remove obsolete aliases left by the prior stable-link versions.
+            # Delete symbolic links only; preserve any regular user-created files.
+            for obsolete_name in ("server.log", "server_current.log"):
+                try:
+                    obsolete_path = os.path.join(LOG_DIR, obsolete_name)
+                    if os.path.islink(obsolete_path):
+                        os.remove(obsolete_path)
+                except OSError:
+                    pass
 
             # Retain only the configured number of calendar dates, including today.
             # Run once per date so frequent log messages do not repeatedly scan the folder.
