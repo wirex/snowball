@@ -311,9 +311,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.10"
+VERSION = "11.06.11"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.10"
+USA_ENGINE_VERSION = "11.06.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -701,6 +701,7 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
+    "SWING_BOS_5M_FILTER_ENABLED": True,
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
@@ -12266,6 +12267,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
             "EMA520_SESSION_DATE":session_date,
             "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
+            "SWING_BOS_5M_FILTER_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)),
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
             "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
@@ -12470,6 +12472,34 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             direction, event = "BULLISH", "BULLISH_BOS"
             reason = f"높은 저점 {swing_low:.4f} > {prior_low:.4f} 형성 후 저항 {bullish_level:.4f} 상향 돌파"
 
+        # Keep the latest confirmed BOS bias active between breaks so it can filter entries.
+        state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
+        saved_state = state_map.get(mode)
+        if not isinstance(saved_state, dict):
+            saved_state = {"direction": "NEUTRAL", "event_key": ""}
+        event_key = f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{event}:{latest_key}"
+        new_event = direction in ("BULLISH", "BEARISH")
+        if new_event:
+            saved_state["direction"] = direction
+            saved_state["event_key"] = event_key
+            state_map[mode] = saved_state
+        else:
+            active_direction = str(saved_state.get("direction") or "NEUTRAL").upper()
+            if active_direction not in ("BULLISH", "BEARISH"):
+                # Recover after restart if the latest close is still beyond the structure break.
+                if lower_high and latest_close < bearish_level * (1.0 - buffer_pct / 100.0):
+                    active_direction = "BEARISH"
+                    saved_state["direction"] = active_direction
+                elif higher_low and latest_close > bullish_level * (1.0 + buffer_pct / 100.0):
+                    active_direction = "BULLISH"
+                    saved_state["direction"] = active_direction
+                state_map[mode] = saved_state
+            direction = active_direction
+            if direction == "BEARISH":
+                reason = f"최근 확정 BOS 하락 방향 유지 | 지지 기준={bearish_level:.4f}"
+            elif direction == "BULLISH":
+                reason = f"최근 확정 BOS 상승 방향 유지 | 저항 기준={bullish_level:.4f}"
+
         result = {
             "status": "CONFIRMED" if direction != "NEUTRAL" else "WATCH",
             "direction": direction, "event": event,
@@ -12480,28 +12510,23 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             "break_level": bearish_level if direction == "BEARISH" else bullish_level if direction == "BULLISH" else None,
         }
 
-        # One log per completed 5-minute BOS event; this is observation-only.
-        if direction in ("BULLISH", "BEARISH"):
-            state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
-            event_key = f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{event}:{latest_key}"
-            if state_map.get(mode) != event_key:
-                state_map[mode] = event_key
-                _bos_icon = "🟢" if direction == "BULLISH" else "🔴"
-                _bos_title = "상승 구조 돌파" if direction == "BULLISH" else "하락 구조 이탈"
-                _bos_message = (
-                    f"{_bos_icon} [{mode} 5분 BOS] {_bos_title}\n"
-                    f"• 완료 5분봉: {latest_key}\n"
-                    f"• 현재 종가: {latest_close:.4f}\n"
-                    f"• 직전 스윙 고점: {prior_high:.4f} / 최근 고점: {swing_high:.4f}\n"
-                    f"• 직전 스윙 저점: {prior_low:.4f} / 최근 저점: {swing_low:.4f}\n"
-                    f"• 구조: {reason}\n"
-                    f"• 용도: 보조 관찰 신호 — EMA 최종 방향 및 자동매매 주문은 변경하지 않음"
-                )
-                log_to_file(f"🔔 [5M SWING BOS] {mode} {direction} | {reason} | close={latest_close:.4f} | bar={latest_key}")
-                try:
-                    send_telegram_message(_bos_message)
-                except Exception as _bos_send_error:
-                    log_to_file(f"⚠️ [5M SWING BOS] Telegram 전송 실패: {type(_bos_send_error).__name__}: {_bos_send_error}")
+        if new_event:
+            _bos_icon = "🟢" if direction == "BULLISH" else "🔴"
+            _bos_title = "상승 구조 돌파" if direction == "BULLISH" else "하락 구조 이탈"
+            _bos_message = (
+                f"{_bos_icon} [{mode} 5분 BOS] {_bos_title}\\n"
+                f"• 완료 5분봉: {latest_key}\\n"
+                f"• 현재 종가: {latest_close:.4f}\\n"
+                f"• 직전 스윙 고점: {prior_high:.4f} / 최근 고점: {swing_high:.4f}\\n"
+                f"• 직전 스윙 저점: {prior_low:.4f} / 최근 저점: {swing_low:.4f}\\n"
+                f"• 구조: {reason}\\n"
+                f"• 용도: 진입 필터 적용 — 반대 방향 신규진입 차단"
+            )
+            log_to_file(f"🔔 [5M SWING BOS] {mode} {direction} | {reason} | close={latest_close:.4f} | bar={latest_key}")
+            try:
+                send_telegram_message(_bos_message)
+            except Exception as _bos_send_error:
+                log_to_file(f"⚠️ [5M SWING BOS] Telegram 전송 실패: {type(_bos_send_error).__name__}: {_bos_send_error}")
         return result
     except Exception as e:
         log_to_file(f"⚠️ [5M SWING BOS] 계산 오류: {type(e).__name__}: {e}")
@@ -14779,6 +14804,33 @@ def execute_decision(
                 entry_filter_allowed,
             )
         )
+        # 11.06.11: Confirmed 5m swing BOS filters entry direction only.
+        # Opposing entries are blocked; position exits and risk management remain untouched.
+        _bos_filter_enabled = bool(
+            LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
+            and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", True)
+        )
+        _bos_direction = str(
+            quant_result.get("SWING_BOS_5M_DIRECTION") or "NEUTRAL"
+        ).upper().strip()
+        if (
+            _bos_filter_enabled
+            and entry_signal in ("BULLISH", "BEARISH")
+            and _bos_direction in ("BULLISH", "BEARISH")
+            and entry_signal != _bos_direction
+        ):
+            entry_allowed = False
+            entry_filter_allowed = False
+            _bos_reason = str(
+                quant_result.get("SWING_BOS_5M_REASON") or "반대 방향 스윙 구조"
+            )
+            log_event_keepalive(
+                f"SWING_BOS_5M_ENTRY_BLOCK_{mode}_{entry_signal}",
+                f"🛡️ [5M BOS ENTRY BLOCK] {mode} {entry_signal} 신규진입 보류 "
+                f"| 활성 BOS={_bos_direction} | {_bos_reason} "
+                "| 기존 포지션 청산·익절·손절은 계속 허용",
+                interval_sec=60,
+            )
         if bool(quant_result.get("EMA520_WARMUP_ACTIVE", False)):
             entry_allowed = False
             entry_filter_allowed = False
