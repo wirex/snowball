@@ -4,7 +4,8 @@ server.py - KOR / USA Unified Trading System
 # Version: 11.06.14
 # 11.06.14: Include the resolved SOX rationale and SLM SOX news direction/evidence in the heartbeat; normalize release-note line breaks.
 # 11.06.13: Refresh cached PHLX SOX direction and SLM SOX news context inside each heartbeat even when GainzAlgo is waiting for a fresh signal.
-# 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.\n# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
+# 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.
+# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
 # 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
 # 11.06.06: Send immediate observation-only USA EMA5/10 and raw EMA5/20 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
 # 11.06.05: Unify USA trade-date keys across PREMARKET/REGULAR/AFTER/DAY and apply SOX daily direction only when its trade date matches the active cycle; make SOX direction gate symmetric.
