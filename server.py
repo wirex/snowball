@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.14
+# Version: 11.06.15
+# 11.06.15: Consolidate USA direction context internally and send one BULLISH/BEARISH-only final signal to Telegram and Sheets.
 # 11.06.14: Include the resolved SOX rationale and SLM SOX news direction/evidence in the heartbeat; normalize release-note line breaks.
 # 11.06.13: Refresh cached PHLX SOX direction and SLM SOX news context inside each heartbeat even when GainzAlgo is waiting for a fresh signal.
 # 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.
@@ -314,9 +315,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.14"
+VERSION = "11.06.15"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.14"
+USA_ENGINE_VERSION = "11.06.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2681,7 +2682,7 @@ def log_to_all(column, log_msgs):
 
 
 def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, session=None, entry_filter_allowed=True):
-    """5분마다 SOX 중심의 현재 USA 방향/진입 제한 상태를 Telegram과 TRADING 시트에 함께 보고."""
+    """Every five minutes, publish one consolidated USA BULLISH/BEARISH label to Telegram and Sheets."""
     try:
         now_ts = time.time()
         last_ts = float(LIVE_CONFIG.get("_USA_DIRECTION_HEARTBEAT_LAST_TS") or 0.0)
@@ -2690,124 +2691,161 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             return False
 
         result = quant_result if isinstance(quant_result, dict) else {}
-        direction = str(
-            final_direction
-            or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-            or LIVE_CONFIG.get("TREND_DIRECTION")
-            or "NEUTRAL"
-        ).upper().strip()
-        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            direction = "NEUTRAL"
 
-        # Refresh the SOX view from the monitor's cached snapshot on each 5-minute
-        # heartbeat. GainzAlgo may be waiting/NEUTRAL, so the SOX gate fields may
-        # not have been populated in this particular quant_result cycle.
+        # Refresh the current-cycle SOX decision. PHLX ^SOX remains the primary authority.
         sox_snapshot = {}
         try:
             sox_snapshot = _resolve_live_usa_sox_primary_direction() or {}
-        except Exception as _sox_heartbeat_error:
+        except Exception as sox_error:
             log_to_file(
-                f"⚠️ [USA DIRECTION HEARTBEAT] SOX snapshot 조회 실패: "
-                f"{type(_sox_heartbeat_error).__name__}: {_sox_heartbeat_error}"
+                f"⚠️ [USA FINAL DIRECTION] SOX snapshot 조회 실패: "
+                f"{type(sox_error).__name__}: {str(sox_error)[:180]}"
             )
-        sox_direction = str(
-            sox_snapshot.get("direction")
-            or result.get("USA_SOX_PRIMARY_DIRECTION")
-            or result.get("SOX_DIRECTION")
-            or "UNCONFIRMED"
-        ).upper().strip()
-        if sox_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+
+        sox_direction = str(sox_snapshot.get("direction") or "UNCONFIRMED").upper().strip()
+        if sox_direction not in ("BULLISH", "BEARISH"):
             sox_direction = "UNCONFIRMED"
+
+        # Keep the latest confirmed Quant result available when the current poll is NEUTRAL.
+        quant_candidates = (
+            final_direction,
+            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"),
+            LIVE_CONFIG.get("TREND_DIRECTION"),
+            result.get("FINAL_SIGNAL_DIRECTION"),
+            result.get("TREND_DIRECTION"),
+        )
+        quant_direction = next(
+            (
+                str(value).upper().strip()
+                for value in quant_candidates
+                if str(value or "").upper().strip() in ("BULLISH", "BEARISH")
+            ),
+            "UNCONFIRMED",
+        )
 
         local_candidate = str(
             result.get("USA_LOCAL_CANDIDATE_DIRECTION")
             or result.get("GAINZALGO_DIRECTION")
             or result.get("TREND_DIRECTION")
-            or "WAIT"
+            or "UNCONFIRMED"
         ).upper().strip()
-        if local_candidate not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            local_candidate = "WAIT"
+        if local_candidate not in ("BULLISH", "BEARISH"):
+            local_candidate = "UNCONFIRMED"
 
-        icon_map = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "UNCONFIRMED": "⚪", "WAIT": "⚪"}
-        session_name = str(session or LIVE_CONFIG.get("USA_SESSION") or get_usa_session() or "UNKNOWN").upper()
-        bos_status = str(result.get("SWING_BOS_5M_STATUS") or "WAIT").upper()
-        bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "NEUTRAL").upper()
-        bos_reason = str(result.get("SWING_BOS_5M_REASON") or "").strip()
+        bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "UNCONFIRMED").upper().strip()
+        if bos_direction not in ("BULLISH", "BEARISH"):
+            bos_direction = "UNCONFIRMED"
 
-        blocks = []
-        if is_observation_mode():
-            blocks.append("AUTO OFF(관망 — 실제 주문 없음)")
-        rapid_state = (LIVE_CONFIG.get("_RAPID_MOVE_GUARD_STATE") or {}).get("USA") or {}
-        if bool(rapid_state.get("active")):
-            blocks.append("급격한 변동 보호(RAPID MOVE)")
-        if not bool(entry_filter_allowed):
-            entry_reason = str(
-                result.get("MAJOR_SWING_ENTRY_FILTER_REASON")
-                or result.get("ENTRY_FILTER_REASON")
-                or result.get("REASON")
-                or "진입 필터 확인 대기"
-            ).replace("\\n", " ").strip()
-            blocks.append("진입 필터: " + entry_reason[:150])
-        if (
-            bos_status in ("CONFIRMED", "BULLISH", "BEARISH")
-            and bos_direction in ("BULLISH", "BEARISH")
-            and direction in ("BULLISH", "BEARISH")
-            and bos_direction != direction
-        ):
-            blocks.append("5분 BOS 반대 방향 확인")
-
-        if blocks:
-            entry_status = "신규 진입 제한"
-            block_text = "\n".join("  - " + item for item in blocks)
-        else:
-            entry_status = "현재 진입 제한 사유 없음 (주문 가능 여부는 세션/계좌/기타 보호조건 별도 적용)"
-            block_text = "  - 없음"
-
-        direction_label = {
-            "BULLISH": "BULLISH (상승) — SOXL 관점",
-            "BEARISH": "BEARISH (하락) — SOXS 관점",
-            "NEUTRAL": "NEUTRAL (중립/방향 확정 대기)",
-        }.get(direction, direction)
-        sox_label = icon_map.get(sox_direction, "⚪") + " " + sox_direction
-        candidate_label = icon_map.get(local_candidate, "⚪") + " " + local_candidate
-        source = str(sox_snapshot.get("source") or result.get("USA_SOX_PRIMARY_SOURCE") or "출처 미확인").strip()
-        sox_reason = str(sox_snapshot.get("reason") or "").replace("\\n", " ").strip()
-        news_direction = str(sox_snapshot.get("news_direction") or "UNAVAILABLE").upper()
-        news_evidence = str(sox_snapshot.get("news_evidence_level") or "UNAVAILABLE").upper()
-        reason = str(result.get("REASON") or result.get("SWING_BOS_5M_REASON") or sox_reason).replace("\\n", " ").strip()
-        reason = reason[:220] if reason else "현재 루프에서 추가 근거 없음"
-
-        message = (
-            f"🧭 [DIRECTION] USA — {icon_map.get(direction, '⚪')} {direction_label}\n"
-            f"• 세션: {session_name}\n"
-            f"• SOX 핵심 방향: {sox_label}\n"
-            f"• SOX 근거 출처: {source[:120]}\n"
-            f"• SOX 판단 근거: {sox_reason[:180] if sox_reason else '자료 없음'}\n"
-            f"• SOX 뉴스 방향: {news_direction} ({news_evidence})\n"
-            f"• 로컬 신호 후보: {candidate_label}\n"
-            f"• 최종 Snowball 방향: {direction}\n"
-            f"• 5분 BOS: {bos_status} / {bos_direction}"
-            + (f" — {bos_reason[:120]}" if bos_reason else "")
-            + f"\n• 진입 상태: {entry_status}\n{block_text}"
-            + f"\n• 판단 근거: {reason}\n"
-            "※ 5분 상태 보고이며 신규 매수/매도 신호나 주문 체결 알림은 아닙니다."
+        # SLM news is a fallback only when fresh and DIRECTly about SOX/semiconductors.
+        news_direction = str(sox_snapshot.get("news_direction") or "UNAVAILABLE").upper().strip()
+        news_evidence = str(sox_snapshot.get("news_evidence_level") or "UNAVAILABLE").upper().strip()
+        slm_fresh = bool(sox_snapshot.get("slm_fresh"))
+        direct_news_valid = bool(
+            slm_fresh
+            and news_evidence == "DIRECT"
+            and news_direction in ("BULLISH", "BEARISH")
         )
+
+        # Reuse the existing 60-second SOX/macro cache; do not add market-data requests to this loop.
+        macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT") or {}
+        macro_snapshot = macro_snapshot if isinstance(macro_snapshot, dict) else {}
+        try:
+            macro_age = max(
+                0.0,
+                now_ts - float(LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS") or 0.0),
+            )
+        except (TypeError, ValueError):
+            macro_age = 999999.0
+        macro_fresh = macro_age <= 180.0
+        macro_alignment = (
+            str(macro_snapshot.get("macro_alignment") or "NO_DATA").upper().strip()
+            if macro_fresh else "NO_DATA"
+        )
+        soxx_divergence = bool(macro_snapshot.get("soxx_divergence")) if macro_fresh else False
+
+        # Naver is another fresh secondary cross-check, never an override of direct PHLX SOX.
+        naver_direction = "UNAVAILABLE"
+        naver_cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
+        if isinstance(naver_cache, dict):
+            try:
+                naver_age = max(0.0, now_ts - float(naver_cache.get("fetched_ts") or 0.0))
+                naver_status = _naver_briefing_publication_status(
+                    naver_cache.get("published_date"),
+                    naver_cache.get("published_time"),
+                )
+                if (
+                    naver_age <= 3600.0
+                    and bool(naver_status.get("published_fresh"))
+                    and str(naver_cache.get("direction") or "").upper().strip()
+                    in ("BULLISH", "BEARISH")
+                ):
+                    naver_direction = str(naver_cache.get("direction")).upper().strip()
+            except Exception:
+                naver_direction = "UNAVAILABLE"
+
+        # Resolve one output: direct same-cycle SOX -> fresh direct SOX news -> confirmed Quant.
+        # Macro/Naver/local/BOS data are all checked as corroborating/opposing context.
+        if sox_direction in ("BULLISH", "BEARISH") and bool(sox_snapshot.get("monitor_confirmed")):
+            direction = sox_direction
+            direction_source = "PHLX_SOX"
+        elif direct_news_valid:
+            direction = news_direction
+            direction_source = "SLM_DIRECT_SOX_NEWS"
+        elif quant_direction in ("BULLISH", "BEARISH"):
+            direction = quant_direction
+            direction_source = "SNOWBALL_CONFIRMED_DIRECTION"
+        else:
+            no_direction_last = float(
+                LIVE_CONFIG.get("_USA_DIRECTION_HEARTBEAT_NO_DIRECTION_LOG_TS") or 0.0
+            )
+            if now_ts - no_direction_last >= 300.0:
+                log_to_file(
+                    "⏭️ [USA FINAL DIRECTION] 유효한 SOX/직접 뉴스/확정 Quant 방향이 없어 "
+                    "BULLISH/BEARISH 신호를 보류"
+                )
+                LIVE_CONFIG["_USA_DIRECTION_HEARTBEAT_NO_DIRECTION_LOG_TS"] = now_ts
+            return False
+
+        cross_checks = {
+            "QUANT": quant_direction,
+            "LOCAL": local_candidate,
+            "BOS5M": bos_direction,
+            "SLM_DIRECT": news_direction if direct_news_valid else "UNAVAILABLE",
+            "NAVER": naver_direction,
+        }
+        aligned = [
+            name for name, value in cross_checks.items() if value == direction
+        ]
+        opposing = [
+            name for name, value in cross_checks.items()
+            if value in ("BULLISH", "BEARISH") and value != direction
+        ]
+
+        # External signal: one final binary direction only.
+        message = _usa_direction_signal_message(direction)
+        if not message:
+            return False
 
         LIVE_CONFIG["_USA_DIRECTION_HEARTBEAT_LAST_TS"] = now_ts
         log_to_all(COL_SUMM, message)
         sent = bool(send_telegram_message(message))
         log_to_file(
-            f"🧭 [USA DIRECTION HEARTBEAT] sent={sent} | direction={direction} "
-            f"| SOX={sox_direction} | candidate={local_candidate} | session={session_name} "
-            f"| blocked={bool(blocks)}"
+            f"🧭 [USA FINAL DIRECTION] sent={sent} | direction={direction} "
+            f"| authority={direction_source} | SOX={sox_direction} "
+            f"| SLM={news_direction}/{news_evidence} fresh={slm_fresh} "
+            f"| Quant={quant_direction} | Local={local_candidate} | BOS5M={bos_direction} "
+            f"| Naver={naver_direction} | Macro={macro_alignment} fresh={macro_fresh} "
+            f"| SOXX_divergence={soxx_divergence} "
+            f"| aligned={','.join(aligned) or 'NONE'} "
+            f"| opposing={','.join(opposing) or 'NONE'} "
+            f"| session={str(session or LIVE_CONFIG.get('USA_SESSION') or get_usa_session() or 'UNKNOWN').upper()}"
         )
         return sent
     except Exception as exc:
         log_to_file(
-            f"⚠️ [USA DIRECTION HEARTBEAT] 보고 실패: {type(exc).__name__}: {exc}"
+            f"⚠️ [USA FINAL DIRECTION] 보고 실패: {type(exc).__name__}: {str(exc)[:220]}"
         )
         return False
-
 
 def _get_trading_session_label(mode):
     """현재 시장의 세션을 사람이 읽기 쉬운 문자열로 반환."""
@@ -22913,6 +22951,16 @@ def _build_usa_macro_mood_snapshot():
     return snapshot
 
 
+def _usa_direction_signal_message(direction):
+    """Return the single allowed external USA direction label; never publish NEUTRAL/WAIT."""
+    direction = str(direction or "").upper().strip()
+    if direction == "BULLISH":
+        return "🧭 [USA FINAL DIRECTION] 🟢 BULLISH"
+    if direction == "BEARISH":
+        return "🧭 [USA FINAL DIRECTION] 🔴 BEARISH"
+    return ""
+
+
 def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
     direction = str(snapshot.get("direction") or "INSUFFICIENT").upper().strip()
     basis = str(snapshot.get("basis") or "INSUFFICIENT").upper()
@@ -23043,16 +23091,23 @@ def usa_macro_mood_monitor_thread():
             except (TypeError, ValueError):
                 candidate_count = 0
 
-            if not sent_state:
-                message = _format_usa_macro_mood_message(
-                    snapshot, report_label="서버 시작 최초 SOX 현황"
+            if direction not in ("BULLISH", "BEARISH"):
+                # Direction reports are binary. Missing/neutral SOX data is not a signal.
+                LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = ""
+                LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = 0
+                log_event_keepalive(
+                    "SOX_DIRECTION_MONITOR_NO_DIRECTION",
+                    "⏭️ [SOX DIRECTION MONITOR] 유효한 BULLISH/BEARISH 근거가 없어 신호 보류",
+                    interval_sec=300,
                 )
-                if send_telegram_message(message) is True:
+            elif not sent_state:
+                message = _usa_direction_signal_message(direction)
+                if message and send_telegram_message(message) is True:
                     LIVE_CONFIG["_SOX_DIRECTION_MONITOR_LAST_SENT"] = direction
                     LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = ""
                     LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = 0
                     log_to_file(
-                        f"✅ [SOX DIRECTION MONITOR] startup report sent "
+                        f"✅ [SOX DIRECTION MONITOR] startup direction sent "
                         f"| direction={direction} | basis={snapshot.get('basis')}"
                     )
             elif direction == sent_state:
@@ -23068,10 +23123,8 @@ def usa_macro_mood_monitor_thread():
                 LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = candidate_count
 
                 if candidate_count >= 2:
-                    message = _format_usa_macro_mood_message(
-                        snapshot, report_label="🚨 SOX 방향 전환 확인"
-                    )
-                    if send_telegram_message(message) is True:
+                    message = _usa_direction_signal_message(direction)
+                    if message and send_telegram_message(message) is True:
                         LIVE_CONFIG["_SOX_DIRECTION_MONITOR_LAST_SENT"] = direction
                         LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE"] = ""
                         LIVE_CONFIG["_SOX_DIRECTION_MONITOR_CANDIDATE_COUNT"] = 0
