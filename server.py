@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.03
-# 11.06.03: Gate every USA BULLISH transition with primary SOX direction; block countertrend recovery/Gainz buys when SOX is bearish or unconfirmed.
+# Version: 11.06.04
+# 11.06.04: Only fresh PHLX SOX intraday direction may veto a live USA reversal; prior-session daily SOX is context-only outside index trading hours.
+# 11.06.03: Add SOX-primary gate to USA BULLISH transitions and countertrend recovery/Gainz entries.
 # 11.06.02: Resolve USA forecast with SOX direct-index/news priority; neutral SOX can use only strong semiconductor direct news.
 # 11.06.01: SOX-only objective — no SOXX proxy fallback; SOX-first /ai evidence and targeted semiconductor news feeds.
 # 11.05.28: Cross-check PHLX SOX direction against SOXL/SOXS ICESEMIT benchmark via SOXX; warn on divergence.
@@ -306,9 +307,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.03"
+VERSION = "11.06.04"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.03"
+USA_ENGINE_VERSION = "11.06.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24471,17 +24472,32 @@ def _resolve_live_usa_sox_primary_direction():
         monitor_age = 999999.0
 
     monitor_recent = isinstance(monitor_snapshot, dict) and monitor_age <= 180.0
-    monitor_has_fresh_sox = bool(
-        monitor_recent
-        and (
-            monitor_snapshot.get("sox_daily_fresh")
-            or monitor_snapshot.get("sox_intraday_fresh")
-        )
+    monitor_daily_fresh = bool(
+        monitor_recent and monitor_snapshot.get("sox_daily_fresh")
     )
+    monitor_intraday_fresh = bool(
+        monitor_recent and monitor_snapshot.get("sox_intraday_fresh")
+    )
+    monitor_has_fresh_sox = bool(monitor_daily_fresh or monitor_intraday_fresh)
     monitor_fresh = bool(monitor_recent and monitor_has_fresh_sox)
+
+    # 11.06.04: A cached DAILY value remains the prior regular-session close
+    # during USA DAY/AFTER hours. Only a fresh SOX intraday quote can confirm
+    # a live reversal; DAILY remains background bias, not a hard direction flip.
+    monitor_daily_direction = (
+        str(monitor_snapshot.get("sox_daily_direction") or "UNAVAILABLE").upper().strip()
+        if monitor_daily_fresh else "UNAVAILABLE"
+    )
+    monitor_intraday_direction = (
+        str(monitor_snapshot.get("sox_intraday_direction") or "UNAVAILABLE").upper().strip()
+        if monitor_intraday_fresh else "UNAVAILABLE"
+    )
+    monitor_intraday_confirmed = bool(
+        monitor_intraday_fresh
+        and monitor_intraday_direction in ("BULLISH", "BEARISH")
+    )
     monitor_direction = (
-        str(monitor_snapshot.get("direction") or "INSUFFICIENT").upper().strip()
-        if monitor_fresh else "INSUFFICIENT"
+        monitor_intraday_direction if monitor_intraday_confirmed else "UNAVAILABLE"
     )
 
     slm_analysis = LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS")
@@ -24515,20 +24531,58 @@ def _resolve_live_usa_sox_primary_direction():
             sox_news,
             monitor_fresh=monitor_fresh,
         )
-        direction = str(resolved.get("direction") or "NEUTRAL").upper().strip()
-        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            direction = "NEUTRAL"
+        # DAILY-only SOX and SLM headlines are context, not authority to reverse
+        # a live SOXL/Gainz direction while the PHLX index has no fresh intraday quote.
+        direction = (
+            monitor_intraday_direction
+            if monitor_intraday_confirmed
+            else "NEUTRAL"
+        )
+        daily_change = (
+            monitor_snapshot.get("sox_daily_change_pct")
+            if monitor_daily_fresh else None
+        )
+        intraday_change_5m = (
+            monitor_snapshot.get("sox_intraday_change_5m")
+            if monitor_intraday_fresh else None
+        )
+        intraday_change_15m = (
+            monitor_snapshot.get("sox_intraday_change_15m")
+            if monitor_intraday_fresh else None
+        )
+        if monitor_intraday_confirmed:
+            source = "실시간 PHLX SOX 단기 완료봉"
+            reason = (
+                f"PHLX SOX intraday={monitor_intraday_direction}"
+                f" | 5m={intraday_change_5m if intraday_change_5m is not None else 'N/A'}"
+                f" | 15m={intraday_change_15m if intraday_change_15m is not None else 'N/A'}"
+            )
+            basis = "INTRADAY"
+        elif monitor_daily_fresh:
+            source = "PHLX SOX 일간 방향 — 참고 전용"
+            reason = (
+                f"SOX intraday unavailable; DAILY {monitor_daily_direction} "
+                f"({daily_change if daily_change is not None else 'N/A'}%) is context only; "
+                "it cannot force a live USA BULLISH/BEARISH flip"
+            )
+            basis = "DAILY_CONTEXT_ONLY"
+        else:
+            source = "PHLX SOX 실시간 완료봉 자료 부족"
+            reason = "No fresh PHLX SOX intraday quote; preserve the confirmed live instrument signal"
+            basis = "INSUFFICIENT"
         return {
             "direction": direction,
-            "source": str(resolved.get("source") or "SOX 직접 방향 근거 부족"),
-            "reason": str(resolved.get("reason") or "SOX 방향 판단 보류"),
-            "basis": str(resolved.get("basis") or "INSUFFICIENT"),
+            "source": source,
+            "reason": reason,
+            "basis": basis,
             "confidence": float(resolved.get("confidence") or 50.0),
             "monitor_fresh": monitor_fresh,
-            "monitor_confirmed": bool(
-                monitor_fresh and monitor_direction in ("BULLISH", "BEARISH")
-            ),
+            "monitor_confirmed": monitor_intraday_confirmed,
             "monitor_direction": monitor_direction,
+            "monitor_daily_direction": monitor_daily_direction,
+            "monitor_daily_change_pct": daily_change,
+            "monitor_intraday_change_5m": intraday_change_5m,
+            "monitor_intraday_change_15m": intraday_change_15m,
             "monitor_age_sec": round(monitor_age, 1) if monitor_recent else None,
             "slm_fresh": bool(slm_fresh),
             "slm_age_sec": round(slm_age, 1) if slm_fresh else None,
@@ -24545,6 +24599,7 @@ def _resolve_live_usa_sox_primary_direction():
             "monitor_fresh": monitor_fresh,
             "monitor_confirmed": False,
             "monitor_direction": monitor_direction,
+            "monitor_daily_direction": monitor_daily_direction,
             "monitor_age_sec": round(monitor_age, 1) if monitor_recent else None,
             "slm_fresh": bool(slm_fresh),
             "slm_age_sec": round(slm_age, 1) if slm_fresh else None,
@@ -31400,7 +31455,10 @@ def data_thread():
                 _usa_sox_direction = str(
                     _usa_sox_gate.get("direction") or "NEUTRAL"
                 ).upper().strip()
-                if _usa_sox_direction != "BULLISH":
+                if (
+                    _usa_sox_direction == "BEARISH"
+                    and bool(_usa_sox_gate.get("monitor_confirmed"))
+                ):
                     _usa_sox_monitor_confirmed_bear = bool(
                         _usa_sox_direction == "BEARISH"
                         and _usa_sox_gate.get("monitor_confirmed")
@@ -31474,6 +31532,23 @@ def data_thread():
                         f"| monitor_age={_usa_sox_gate.get('monitor_age_sec')}s "
                         f"| SLM_age={_usa_sox_gate.get('slm_age_sec')}s",
                         interval_sec=60,
+                    )
+                elif _usa_sox_direction != "BULLISH":
+                    # Missing live SOX intraday data means no SOX veto. Keep the
+                    # completed-bar local direction; show DAILY only as context.
+                    quant_result["USA_SOX_PRIMARY_GATE_APPLIED"] = False
+                    quant_result["USA_SOX_PRIMARY_DIRECTION"] = "UNCONFIRMED"
+                    quant_result["USA_SOX_PRIMARY_DAILY_BIAS"] = str(
+                        _usa_sox_gate.get("monitor_daily_direction") or "UNAVAILABLE"
+                    )
+                    log_event_keepalive(
+                        "USA_SOX_DAILY_CONTEXT_ONLY",
+                        f"ℹ️ [USA SOX DAILY CONTEXT ONLY] keep={new_signal} "
+                        f"| live_SOX={_usa_sox_direction} "
+                        f"| daily_bias={_usa_sox_gate.get('monitor_daily_direction')} "
+                        f"| source={_usa_sox_gate.get('source') or 'N/A'} "
+                        "| no live intraday SOX confirmation; no directional override",
+                        interval_sec=180,
                     )
 
             # 10.29.14: Persist actual external signal events only; don't flood the JSONL
