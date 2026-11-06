@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.08
-# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
+# Version: 11.06.12
+# 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.\n# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
 # 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
 # 11.06.06: Send immediate observation-only USA EMA5/10 and raw EMA5/20 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
 # 11.06.05: Unify USA trade-date keys across PREMARKET/REGULAR/AFTER/DAY and apply SOX daily direction only when its trade date matches the active cycle; make SOX direction gate symmetric.
@@ -311,9 +311,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.11"
+VERSION = "11.06.12"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.11"
+USA_ENGINE_VERSION = "11.06.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2675,6 +2675,118 @@ def log_to_all(column, log_msgs):
         return
     log_to_file(combined_msg)
     log_to_sheet_col(column, combined_msg)
+
+
+def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, session=None, entry_filter_allowed=True):
+    """5분마다 SOX 중심의 현재 USA 방향/진입 제한 상태를 Telegram과 TRADING 시트에 함께 보고."""
+    try:
+        now_ts = time.time()
+        last_ts = float(LIVE_CONFIG.get("_USA_DIRECTION_HEARTBEAT_LAST_TS") or 0.0)
+        interval_sec = 300.0
+        if now_ts - last_ts < interval_sec:
+            return False
+
+        result = quant_result if isinstance(quant_result, dict) else {}
+        direction = str(
+            final_direction
+            or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            or LIVE_CONFIG.get("TREND_DIRECTION")
+            or "NEUTRAL"
+        ).upper().strip()
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            direction = "NEUTRAL"
+
+        sox_direction = str(
+            result.get("USA_SOX_PRIMARY_DIRECTION")
+            or result.get("SOX_DIRECTION")
+            or "UNCONFIRMED"
+        ).upper().strip()
+        if sox_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            sox_direction = "UNCONFIRMED"
+
+        local_candidate = str(
+            result.get("USA_LOCAL_CANDIDATE_DIRECTION")
+            or result.get("GAINZALGO_DIRECTION")
+            or result.get("TREND_DIRECTION")
+            or "WAIT"
+        ).upper().strip()
+        if local_candidate not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            local_candidate = "WAIT"
+
+        icon_map = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "UNCONFIRMED": "⚪", "WAIT": "⚪"}
+        session_name = str(session or LIVE_CONFIG.get("USA_SESSION") or get_usa_session() or "UNKNOWN").upper()
+        bos_status = str(result.get("SWING_BOS_5M_STATUS") or "WAIT").upper()
+        bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "NEUTRAL").upper()
+        bos_reason = str(result.get("SWING_BOS_5M_REASON") or "").strip()
+
+        blocks = []
+        if is_observation_mode():
+            blocks.append("AUTO OFF(관망 — 실제 주문 없음)")
+        rapid_state = (LIVE_CONFIG.get("_RAPID_MOVE_GUARD_STATE") or {}).get("USA") or {}
+        if bool(rapid_state.get("active")):
+            blocks.append("급격한 변동 보호(RAPID MOVE)")
+        if not bool(entry_filter_allowed):
+            entry_reason = str(
+                result.get("MAJOR_SWING_ENTRY_FILTER_REASON")
+                or result.get("ENTRY_FILTER_REASON")
+                or result.get("REASON")
+                or "진입 필터 확인 대기"
+            ).replace("\\n", " ").strip()
+            blocks.append("진입 필터: " + entry_reason[:150])
+        if (
+            bos_status in ("CONFIRMED", "BULLISH", "BEARISH")
+            and bos_direction in ("BULLISH", "BEARISH")
+            and direction in ("BULLISH", "BEARISH")
+            and bos_direction != direction
+        ):
+            blocks.append("5분 BOS 반대 방향 확인")
+
+        if blocks:
+            entry_status = "신규 진입 제한"
+            block_text = "\n".join("  - " + item for item in blocks)
+        else:
+            entry_status = "현재 진입 제한 사유 없음 (주문 가능 여부는 세션/계좌/기타 보호조건 별도 적용)"
+            block_text = "  - 없음"
+
+        direction_label = {
+            "BULLISH": "BULLISH (상승) — SOXL 관점",
+            "BEARISH": "BEARISH (하락) — SOXS 관점",
+            "NEUTRAL": "NEUTRAL (중립/방향 확정 대기)",
+        }.get(direction, direction)
+        sox_label = icon_map.get(sox_direction, "⚪") + " " + sox_direction
+        candidate_label = icon_map.get(local_candidate, "⚪") + " " + local_candidate
+        source = str(result.get("USA_SOX_PRIMARY_SOURCE") or "출처 미확인").strip()
+        reason = str(result.get("REASON") or result.get("SWING_BOS_5M_REASON") or "").replace("\\n", " ").strip()
+        reason = reason[:220] if reason else "현재 루프에서 추가 근거 없음"
+
+        message = (
+            f"🧭 [DIRECTION] USA — {icon_map.get(direction, '⚪')} {direction_label}\n"
+            f"• 세션: {session_name}\n"
+            f"• SOX 핵심 방향: {sox_label}\n"
+            f"• SOX 근거 출처: {source[:120]}\n"
+            f"• 로컬 신호 후보: {candidate_label}\n"
+            f"• 최종 Snowball 방향: {direction}\n"
+            f"• 5분 BOS: {bos_status} / {bos_direction}"
+            + (f" — {bos_reason[:120]}" if bos_reason else "")
+            + f"\n• 진입 상태: {entry_status}\n{block_text}"
+            + f"\n• 판단 근거: {reason}\n"
+            "※ 5분 상태 보고이며 신규 매수/매도 신호나 주문 체결 알림은 아닙니다."
+        )
+
+        LIVE_CONFIG["_USA_DIRECTION_HEARTBEAT_LAST_TS"] = now_ts
+        log_to_all(COL_SUMM, message)
+        sent = bool(send_telegram_message(message))
+        log_to_file(
+            f"🧭 [USA DIRECTION HEARTBEAT] sent={sent} | direction={direction} "
+            f"| SOX={sox_direction} | candidate={local_candidate} | session={session_name} "
+            f"| blocked={bool(blocks)}"
+        )
+        return sent
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [USA DIRECTION HEARTBEAT] 보고 실패: {type(exc).__name__}: {exc}"
+        )
+        return False
 
 
 def _get_trading_session_label(mode):
@@ -31817,6 +31929,7 @@ def data_thread():
                     _usa_sox_gate.get("direction") or "NEUTRAL"
                 ).upper().strip()
                 _usa_sox_candidate_direction = str(new_signal or "").upper().strip()
+                quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _usa_sox_candidate_direction
                 _usa_sox_confirmed = bool(
                     _usa_sox_gate.get("monitor_confirmed")
                     and _usa_sox_direction in ("BULLISH", "BEARISH")
@@ -33253,6 +33366,13 @@ def data_thread():
             # 상태 저장
             save_engine_state()
             update_trading_status(force=False)
+            if mode == "USA":
+                _send_usa_direction_heartbeat(
+                    quant_result=quant_result,
+                    final_direction=LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or new_signal,
+                    session=usa_session_now,
+                    entry_filter_allowed=entry_filter_allowed,
+                )
             # USA polls every 2s during supported sessions; KOR cadence is unchanged.
             loop_interval = USA_DATA_LOOP_INTERVAL_SEC if mode == "USA" else 10.0
             time.sleep(loop_interval)
