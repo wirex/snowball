@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.13
+# Version: 11.06.14
+# 11.06.14: Include the resolved SOX rationale and SLM SOX news direction/evidence in the heartbeat; normalize release-note line breaks.
 # 11.06.13: Refresh cached PHLX SOX direction and SLM SOX news context inside each heartbeat even when GainzAlgo is waiting for a fresh signal.
 # 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.\n# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
 # 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
@@ -312,9 +313,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.13"
+VERSION = "11.06.14"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.13"
+USA_ENGINE_VERSION = "11.06.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2780,6 +2781,8 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             f"• 세션: {session_name}\n"
             f"• SOX 핵심 방향: {sox_label}\n"
             f"• SOX 근거 출처: {source[:120]}\n"
+            f"• SOX 판단 근거: {sox_reason[:180] if sox_reason else '자료 없음'}\n"
+            f"• SOX 뉴스 방향: {news_direction} ({news_evidence})\n"
             f"• 로컬 신호 후보: {candidate_label}\n"
             f"• 최종 Snowball 방향: {direction}\n"
             f"• 5분 BOS: {bos_status} / {bos_direction}"
