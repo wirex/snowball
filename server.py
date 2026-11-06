@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.07
+# Version: 11.06.08
+# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
 # 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
 # 11.06.06: Send immediate observation-only USA EMA5/10 and raw EMA5/20 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
 # 11.06.05: Unify USA trade-date keys across PREMARKET/REGULAR/AFTER/DAY and apply SOX daily direction only when its trade date matches the active cycle; make SOX direction gate symmetric.
@@ -310,9 +311,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.07"
+VERSION = "11.06.08"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.07"
+USA_ENGINE_VERSION = "11.06.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12190,7 +12191,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                             ZoneInfo("Asia/Seoul")
                         ).strftime("%Y-%m-%d %H:%M:%S")
                         _early_cross_message = (
-                            f"{_early_cross_icon} [USA EMA 조기 교차] {_early_cross_korean} 감지\n"
+                            f"{_early_cross_icon} [USA EMA {'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'}] {_early_cross_korean} 감지\n"
                             f"• 감지 시각: {_early_cross_time} KST\n"
                             f"• 완료봉: {bar_key}\n"
                             f"• 교차: {' + '.join(_early_cross_parts)}\n"
