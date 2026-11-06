@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.06
+# Version: 11.06.07
+# 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
 # 11.06.06: Send immediate observation-only USA EMA5/10 and raw EMA5/20 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
 # 11.06.05: Unify USA trade-date keys across PREMARKET/REGULAR/AFTER/DAY and apply SOX daily direction only when its trade date matches the active cycle; make SOX direction gate symmetric.
 # 11.06.04: Separate prior-session SOX daily context from live intraday direction during USA DAY/AFTER.
@@ -309,9 +310,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.06"
+VERSION = "11.06.07"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.06"
+USA_ENGINE_VERSION = "11.06.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9721,12 +9722,9 @@ def _update_major_swing_direction_from_completed_1m_legacy(
     """
     완료된 1분봉만 순서대로 처리하는 즉시 스윙 방향 추적기.
 
-    상승 구간에서는 완료봉의 최고 고점을 추적한다. 새 고점을 만든 봉에서는
-    상승을 우선하며, 새 고점이 없는 완료봉의 고가가 추적 고점보다
-    threshold_pct를 초과해 낮으면 BEARISH로 전환한다.
-    하락 구간에서는 완료봉의 최저 저점을 추적한다. 새 저점을 만든 봉에서는
-    하락을 우선하며, 새 저점이 없는 완료봉의 고가가 추적 저점보다
-    threshold_pct를 초과해 높으면 BULLISH로 전환한다.
+    모든 방향 전환과 임계값 비교는 완료된 1분봉의 종가(close)만 사용한다.
+    장중 고가/저가가 기준선을 잠깐 터치해도 종가가 확정 기준을 넘지 않으면
+    방향 전환으로 인정하지 않는다.
     반대 방향의 다음 봉을 기다려 고점/저점을 확정하지 않는다.
     """
     valid_directions = {"NEUTRAL", "BULLISH", "BEARISH"}
@@ -9742,8 +9740,14 @@ def _update_major_swing_direction_from_completed_1m_legacy(
             "extreme_low": state.get("swing_extreme_low"),
         }
 
-    work = frame[["high", "low", "close"]].copy().sort_index()
-    work = work.apply(pd.to_numeric, errors="coerce").dropna()
+    # Direction changes must be based on the completed 1-minute CLOSE only.
+    # Preserve the legacy high/low columns as aliases of close so an intrabar wick
+    # touching a threshold cannot create a false reversal/crossover.
+    work = frame[["close"]].copy().sort_index()
+    work["close"] = pd.to_numeric(work["close"], errors="coerce")
+    work = work.dropna(subset=["close"])
+    work["high"] = work["close"]
+    work["low"] = work["close"]
     if work.empty:
         return {
             "direction": str(state.get("swing_direction") or state.get("direction") or "NEUTRAL"),
