@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.12
+# Version: 11.06.13
+# 11.06.13: Refresh cached PHLX SOX direction and SLM SOX news context inside each heartbeat even when GainzAlgo is waiting for a fresh signal.
 # 11.06.12: Add 5-minute SOX-first USA direction heartbeat to Telegram and Google Sheets, including current entry-block reasons; keep trade/order signals unchanged.\n# 11.06.08: Put GOLDEN CROSS / DEAD CROSS explicitly in USA early EMA alert title.
 # 11.06.07: Enforce completed 1-minute CLOSE-only confirmation for legacy swing direction reversals; intrabar high/low touches cannot trigger a cross.
 # 11.06.06: Send immediate observation-only USA EMA5/10 and raw EMA5/20 crossover alerts before lagging trend filters; keep final direction and orders unchanged.
@@ -311,9 +312,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.12"
+VERSION = "11.06.13"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.12"
+USA_ENGINE_VERSION = "11.06.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2696,8 +2697,20 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
             direction = "NEUTRAL"
 
+        # Refresh the SOX view from the monitor's cached snapshot on each 5-minute
+        # heartbeat. GainzAlgo may be waiting/NEUTRAL, so the SOX gate fields may
+        # not have been populated in this particular quant_result cycle.
+        sox_snapshot = {}
+        try:
+            sox_snapshot = _resolve_live_usa_sox_primary_direction() or {}
+        except Exception as _sox_heartbeat_error:
+            log_to_file(
+                f"⚠️ [USA DIRECTION HEARTBEAT] SOX snapshot 조회 실패: "
+                f"{type(_sox_heartbeat_error).__name__}: {_sox_heartbeat_error}"
+            )
         sox_direction = str(
-            result.get("USA_SOX_PRIMARY_DIRECTION")
+            sox_snapshot.get("direction")
+            or result.get("USA_SOX_PRIMARY_DIRECTION")
             or result.get("SOX_DIRECTION")
             or "UNCONFIRMED"
         ).upper().strip()
@@ -2755,8 +2768,11 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         }.get(direction, direction)
         sox_label = icon_map.get(sox_direction, "⚪") + " " + sox_direction
         candidate_label = icon_map.get(local_candidate, "⚪") + " " + local_candidate
-        source = str(result.get("USA_SOX_PRIMARY_SOURCE") or "출처 미확인").strip()
-        reason = str(result.get("REASON") or result.get("SWING_BOS_5M_REASON") or "").replace("\\n", " ").strip()
+        source = str(sox_snapshot.get("source") or result.get("USA_SOX_PRIMARY_SOURCE") or "출처 미확인").strip()
+        sox_reason = str(sox_snapshot.get("reason") or "").replace("\\n", " ").strip()
+        news_direction = str(sox_snapshot.get("news_direction") or "UNAVAILABLE").upper()
+        news_evidence = str(sox_snapshot.get("news_evidence_level") or "UNAVAILABLE").upper()
+        reason = str(result.get("REASON") or result.get("SWING_BOS_5M_REASON") or sox_reason).replace("\\n", " ").strip()
         reason = reason[:220] if reason else "현재 루프에서 추가 근거 없음"
 
         message = (
