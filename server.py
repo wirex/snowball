@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.15
+# Version: 11.06.16
+# 11.06.16: Allow USA FINAL DIRECTION binary alerts in Google Sheets TRADING and store their exact direction.
 # 11.06.15: Consolidate USA direction context internally and send one BULLISH/BEARISH-only final signal to Telegram and Sheets.
 # 11.06.14: Include the resolved SOX rationale and SLM SOX news direction/evidence in the heartbeat; normalize release-note line breaks.
 # 11.06.13: Refresh cached PHLX SOX direction and SLM SOX news context inside each heartbeat even when GainzAlgo is waiting for a fresh signal.
@@ -315,9 +316,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.15"
+VERSION = "11.06.16"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.15"
+USA_ENGINE_VERSION = "11.06.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5121,6 +5122,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
     is_direction_row = bool(
         re.search(r"(?m)^\s*🧭\s*\[DIRECTION\]\s", log_msg, flags=re.IGNORECASE)
     )
+    # 11.06.16: The consolidated binary USA direction is also a first-class TRADING row.
+    is_final_direction_row = bool(
+        re.search(
+            r"(?m)^\s*🧭\s*\[USA FINAL DIRECTION\]\s*(?:🟢|🔴)\s*(?:BULLISH|BEARISH)\s*$",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+    )
     if not (
         is_trade_signal_row
         or is_confirmed_fill_row
@@ -5128,6 +5137,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         or is_ai_api_error_row
         or is_quant_fallback_row
         or is_direction_row
+        or is_final_direction_row
     ):
         return False
 
@@ -5151,7 +5161,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         log_msg,
         flags=re.IGNORECASE,
     )
-    if is_direction_row and _direction_row_match:
+    _final_direction_match = re.search(
+        r"(?m)^\s*🧭\s*\[USA FINAL DIRECTION\]\s*(?:🟢|🔴)\s*(BULLISH|BEARISH)\s*$",
+        log_msg,
+        flags=re.IGNORECASE,
+    )
+    if is_final_direction_row and _final_direction_match:
+        sheet_trend_direction = _final_direction_match.group(1).upper()
+    elif is_direction_row and _direction_row_match:
         sheet_trend_direction = _direction_row_match.group(1).upper()
     elif _obs_direction_match:
         sheet_trend_direction = _obs_direction_match.group(1).upper()
