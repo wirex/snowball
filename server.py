@@ -12514,12 +12514,12 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             _bos_icon = "🟢" if direction == "BULLISH" else "🔴"
             _bos_title = "상승 구조 돌파" if direction == "BULLISH" else "하락 구조 이탈"
             _bos_message = (
-                f"{_bos_icon} [{mode} 5분 BOS] {_bos_title}\\n"
-                f"• 완료 5분봉: {latest_key}\\n"
-                f"• 현재 종가: {latest_close:.4f}\\n"
-                f"• 직전 스윙 고점: {prior_high:.4f} / 최근 고점: {swing_high:.4f}\\n"
-                f"• 직전 스윙 저점: {prior_low:.4f} / 최근 저점: {swing_low:.4f}\\n"
-                f"• 구조: {reason}\\n"
+                f"{_bos_icon} [{mode} 5분 BOS] {_bos_title}\n"
+                f"• 완료 5분봉: {latest_key}\n"
+                f"• 현재 종가: {latest_close:.4f}\n"
+                f"• 직전 스윙 고점: {prior_high:.4f} / 최근 고점: {swing_high:.4f}\n"
+                f"• 직전 스윙 저점: {prior_low:.4f} / 최근 저점: {swing_low:.4f}\n"
+                f"• 구조: {reason}\n"
                 f"• 용도: 진입 필터 적용 — 반대 방향 신규진입 차단"
             )
             log_to_file(f"🔔 [5M SWING BOS] {mode} {direction} | {reason} | close={latest_close:.4f} | bar={latest_key}")
