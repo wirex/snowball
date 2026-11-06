@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.02
+# Version: 11.06.03
+# 11.06.03: Gate every USA BULLISH transition with primary SOX direction; block countertrend recovery/Gainz buys when SOX is bearish or unconfirmed.
 # 11.06.02: Resolve USA forecast with SOX direct-index/news priority; neutral SOX can use only strong semiconductor direct news.
 # 11.06.01: SOX-only objective — no SOXX proxy fallback; SOX-first /ai evidence and targeted semiconductor news feeds.
 # 11.05.28: Cross-check PHLX SOX direction against SOXL/SOXS ICESEMIT benchmark via SOXX; warn on divergence.
@@ -305,9 +306,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.02"
+VERSION = "11.06.03"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.02"
+USA_ENGINE_VERSION = "11.06.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24454,6 +24455,104 @@ def _refresh_naver_cross_briefing_cache(force=False):
 
 
 
+def _resolve_live_usa_sox_primary_direction():
+    """Resolve a cached SOX-first direction for the USA live signal gate.
+
+    PHLX ^SOX is authoritative when the monitor has a recent snapshot with
+    fresh daily or intraday SOX data. Fresh SOX-direct news is a lower-priority
+    fallback; broad-market/macro-only news is never allowed to authorize BULLISH.
+    """
+    now_ts = time.time()
+    monitor_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
+    monitor_ts = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS")
+    try:
+        monitor_age = max(0.0, now_ts - float(monitor_ts or 0.0))
+    except (TypeError, ValueError):
+        monitor_age = 999999.0
+
+    monitor_recent = isinstance(monitor_snapshot, dict) and monitor_age <= 180.0
+    monitor_has_fresh_sox = bool(
+        monitor_recent
+        and (
+            monitor_snapshot.get("sox_daily_fresh")
+            or monitor_snapshot.get("sox_intraday_fresh")
+        )
+    )
+    monitor_fresh = bool(monitor_recent and monitor_has_fresh_sox)
+    monitor_direction = (
+        str(monitor_snapshot.get("direction") or "INSUFFICIENT").upper().strip()
+        if monitor_fresh else "INSUFFICIENT"
+    )
+
+    slm_analysis = LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS")
+    slm_ts = LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS_TS")
+    try:
+        slm_age = max(0.0, now_ts - float(slm_ts or 0.0))
+    except (TypeError, ValueError):
+        slm_age = 999999.0
+    slm_fresh = isinstance(slm_analysis, dict) and slm_age <= 1800.0
+
+    sox_news = {}
+    news_direction = "UNAVAILABLE"
+    news_evidence_level = "UNAVAILABLE"
+    if slm_fresh:
+        market_directions = slm_analysis.get("market_directions") or {}
+        candidate_news = market_directions.get("SOX") or {}
+        news_direction = str(candidate_news.get("direction") or "NEUTRAL").upper().strip()
+        news_evidence_level = str(
+            candidate_news.get("evidence_level") or "MIXED_OR_INSUFFICIENT"
+        ).upper().strip()
+        # The fallback must describe semiconductor/SOX evidence itself, not general macro sentiment.
+        if (
+            news_direction in ("BULLISH", "BEARISH")
+            and news_evidence_level == "DIRECT"
+        ):
+            sox_news = candidate_news
+
+    try:
+        resolved = resolve_sox_final_direction(
+            monitor_snapshot if monitor_fresh else {},
+            sox_news,
+            monitor_fresh=monitor_fresh,
+        )
+        direction = str(resolved.get("direction") or "NEUTRAL").upper().strip()
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            direction = "NEUTRAL"
+        return {
+            "direction": direction,
+            "source": str(resolved.get("source") or "SOX 직접 방향 근거 부족"),
+            "reason": str(resolved.get("reason") or "SOX 방향 판단 보류"),
+            "basis": str(resolved.get("basis") or "INSUFFICIENT"),
+            "confidence": float(resolved.get("confidence") or 50.0),
+            "monitor_fresh": monitor_fresh,
+            "monitor_confirmed": bool(
+                monitor_fresh and monitor_direction in ("BULLISH", "BEARISH")
+            ),
+            "monitor_direction": monitor_direction,
+            "monitor_age_sec": round(monitor_age, 1) if monitor_recent else None,
+            "slm_fresh": bool(slm_fresh),
+            "slm_age_sec": round(slm_age, 1) if slm_fresh else None,
+            "news_direction": news_direction,
+            "news_evidence_level": news_evidence_level,
+        }
+    except Exception as exc:
+        return {
+            "direction": "NEUTRAL",
+            "source": "SOX 방향 게이트 계산 실패",
+            "reason": f"{type(exc).__name__}: {str(exc)[:180]}",
+            "basis": "ERROR",
+            "confidence": 0.0,
+            "monitor_fresh": monitor_fresh,
+            "monitor_confirmed": False,
+            "monitor_direction": monitor_direction,
+            "monitor_age_sec": round(monitor_age, 1) if monitor_recent else None,
+            "slm_fresh": bool(slm_fresh),
+            "slm_age_sec": round(slm_age, 1) if slm_fresh else None,
+            "news_direction": news_direction,
+            "news_evidence_level": news_evidence_level,
+        }
+
+
 def _cache_snowball_slm_analysis(analysis):
     """Expose the last SLM result to signal observers without another RSS/news analysis pass."""
     if not isinstance(analysis, dict):
@@ -30893,6 +30992,10 @@ def data_thread():
                 # stop-loss, re-entry, balance, spread, or available-quantity controls.
                 if _gainz_event is None and mode == "USA" and not ema520_warmup_active:
                     try:
+                        _early_sox_gate = _resolve_live_usa_sox_primary_direction()
+                        _early_sox_direction = str(
+                            _early_sox_gate.get("direction") or "NEUTRAL"
+                        ).upper().strip()
                         _early_pending_direction = str(
                             quant_result.get("EMA520_PENDING_DIRECTION") or ""
                         ).upper().strip()
@@ -31085,11 +31188,22 @@ def data_thread():
                             and LIVE_CONFIG.get("USA_EARLY_BULLISH_RECOVERY_ENABLED", True)
                             and _early_recovery_context_ok
                         )
-                        _early_candidate_ok = bool(
+                        _early_candidate_raw = bool(
                             _early_day_candidate_ok
                             or _early_standard_ok
                             or _early_recovery_candidate_ok
                         )
+                        _early_candidate_ok = bool(
+                            _early_candidate_raw and _early_sox_direction == "BULLISH"
+                        )
+                        if _early_candidate_raw and not _early_candidate_ok:
+                            log_event_keepalive(
+                                "USA_EARLY_BULLISH_SOX_BLOCK",
+                                f"🛡️ [USA EARLY BULLISH SOX BLOCK] countertrend early entry rejected "
+                                f"| SOX={_early_sox_direction} | source={_early_sox_gate.get('source') or 'N/A'} "
+                                f"| {_early_sox_gate.get('reason') or 'SOX BULLISH not confirmed'}",
+                                interval_sec=60,
+                            )
                         _early_entry_type = (
                             "DAY_EARLY_TREND_TURN"
                             if _early_day_candidate_ok
@@ -31278,9 +31392,96 @@ def data_thread():
                     ema520_warmup_active = False
                     kor_gap_open_entry_active = False
 
+            # 11.06.03: USA direction is SOX-primary. A SOXL/Gainz/EMA rebound may not
+            # create or retain BULLISH unless fresh PHLX SOX or fresh SOX-direct evidence agrees.
+            _usa_sox_gate_suppressed = False
+            if mode == "USA" and str(new_signal or "").upper().strip() == "BULLISH":
+                _usa_sox_gate = _resolve_live_usa_sox_primary_direction()
+                _usa_sox_direction = str(
+                    _usa_sox_gate.get("direction") or "NEUTRAL"
+                ).upper().strip()
+                if _usa_sox_direction != "BULLISH":
+                    _usa_sox_monitor_confirmed_bear = bool(
+                        _usa_sox_direction == "BEARISH"
+                        and _usa_sox_gate.get("monitor_confirmed")
+                        and str(_usa_sox_gate.get("monitor_direction") or "").upper() == "BEARISH"
+                    )
+                    _usa_sox_force_bearish = bool(
+                        _usa_sox_monitor_confirmed_bear
+                        and str(prev_signal or "").upper().strip() != "BEARISH"
+                    )
+
+                    if _usa_sox_force_bearish:
+                        new_signal = "BEARISH"
+                        reason = (
+                            "SOX PRIMARY confirmed BEARISH — BULLISH countertrend candidate overridden. "
+                            + str(_usa_sox_gate.get("reason") or "")
+                        )
+                        if _gainz_new_signal_event and isinstance(_gainz_event, dict):
+                            _gainz_event["original_direction"] = "BULLISH"
+                            _gainz_event["direction"] = "BEARISH"
+                            _gainz_event["signal"] = "SELL"
+                            _gainz_event["source"] = "SOX_PRIMARY_DIRECTION_GATE"
+                            _gainz_event["early_entry"] = False
+                            _gainz_event["sox_gate_override"] = True
+                    else:
+                        _held_direction = (
+                            "BEARISH"
+                            if str(prev_signal or "").upper().strip() == "BEARISH"
+                            else "NEUTRAL"
+                        )
+                        new_signal = _held_direction
+                        reason = (
+                            f"SOX PRIMARY GATE — BULLISH blocked; final={new_signal}. "
+                            f"SOX={_usa_sox_direction}; "
+                            f"source={_usa_sox_gate.get('source') or 'N/A'}; "
+                            f"{_usa_sox_gate.get('reason') or 'fresh SOX BULLISH confirmation unavailable'}"
+                        )
+                        # Discard the unsupported BUY event so it cannot enter the backtest,
+                        # direction history, Google Sheet or execution path as a valid BULLISH signal.
+                        _gainz_event = None
+                        _gainz_new_signal_event = False
+                        _usa_sox_gate_suppressed = True
+                        entry_filter_allowed = False
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                            "SOX primary direction is not confirmed BULLISH"
+                        )
+
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                    quant_result["SIGNAL"] = new_signal
+                    quant_result["REASON"] = reason
+                    quant_result["USA_SOX_PRIMARY_GATE_APPLIED"] = True
+                    quant_result["USA_SOX_PRIMARY_DIRECTION"] = _usa_sox_direction
+                    quant_result["USA_SOX_PRIMARY_SOURCE"] = str(
+                        _usa_sox_gate.get("source") or ""
+                    )
+                    quant_result["USA_SOX_PRIMARY_GATE_ORIGINAL_DIRECTION"] = "BULLISH"
+                    if _usa_sox_force_bearish:
+                        quant_result["SIGNAL_ENGINE"] = "SOX_PRIMARY_DIRECTION_GATE"
+                        quant_result["RESOLVED_ENGINE"] = "SOX_PRIMARY_DIRECTION_GATE"
+                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "SOX_PRIMARY_DIRECTION_GATE"
+                        LIVE_CONFIG["RESOLVED_ENGINE"] = "SOX_PRIMARY_DIRECTION_GATE"
+                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SOX_PRIMARY_DIRECTION_GATE"
+                    log_event_keepalive(
+                        "USA_SOX_PRIMARY_BULLISH_GATE",
+                        f"🛡️ [USA SOX PRIMARY GATE] BULLISH blocked "
+                        f"| SOX={_usa_sox_direction} "
+                        f"| monitor={_usa_sox_gate.get('monitor_direction')} "
+                        f"| source={_usa_sox_gate.get('source') or 'N/A'} "
+                        f"| final={new_signal} "
+                        f"| monitor_age={_usa_sox_gate.get('monitor_age_sec')}s "
+                        f"| SLM_age={_usa_sox_gate.get('slm_age_sec')}s",
+                        interval_sec=60,
+                    )
+
             # 10.29.14: Persist actual external signal events only; don't flood the JSONL
             # backtest file with repeated neutral polls while awaiting the next webhook.
-            if MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event:
+            if (
+                (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
+                and not _usa_sox_gate_suppressed
+            ):
                 try:
                     if _gainz_new_signal_event and isinstance(_gainz_event, dict):
                         audit_close = float(_gainz_event.get("price") or 0.0)
