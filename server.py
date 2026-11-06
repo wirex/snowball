@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.06.17
-# 11.06.17: Let confirmed live SOX intraday reversals and multi-factor technical reversals supersede a stale same-cycle daily bias; unify direction alerts.
+# Version: 11.06.18
+# 11.06.18: When PHLX SOX is unavailable/out-of-cycle, live USA Quant direction outranks stale direct-news bias; preserve current-cycle PHLX priority.
 # 11.06.16: Allow USA FINAL DIRECTION binary alerts in Google Sheets TRADING and store their exact direction.
 # 11.06.15: Consolidate USA direction context internally and send one BULLISH/BEARISH-only final signal to Telegram and Sheets.
 # 11.06.14: Include the resolved SOX rationale and SLM SOX news direction/evidence in the heartbeat; normalize release-note line breaks.
@@ -317,9 +317,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.17"
+VERSION = "11.06.18"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.17"
+USA_ENGINE_VERSION = "11.06.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2738,7 +2738,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         if bos_direction not in ("BULLISH", "BEARISH"):
             bos_direction = "UNCONFIRMED"
 
-        # SLM news is a fallback only when fresh and DIRECTly about SOX/semiconductors.
+        # SLM news is context; it is fallback authority only when neither current-cycle PHLX nor live Quant is confirmed.
         news_direction = str(sox_snapshot.get("news_direction") or "UNAVAILABLE").upper().strip()
         news_evidence = str(sox_snapshot.get("news_evidence_level") or "UNAVAILABLE").upper().strip()
         slm_fresh = bool(sox_snapshot.get("slm_fresh"))
@@ -2802,14 +2802,17 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             direction = quant_direction
             direction_source = "CONFIRMED_LIVE_COUNTERTREND"
         elif sox_direction in ("BULLISH", "BEARISH") and bool(sox_snapshot.get("monitor_confirmed")):
+            # A current-cycle PHLX direction remains the first authority.
             direction = sox_direction
             direction_source = "PHLX_SOX"
+        elif quant_direction in ("BULLISH", "BEARISH"):
+            # If PHLX is closed, stale, or out-of-cycle, use the live price-based
+            # Snowball direction. News may explain the risk, but cannot reverse it.
+            direction = quant_direction
+            direction_source = "LIVE_QUANT_NO_CURRENT_SOX"
         elif direct_news_valid:
             direction = news_direction
-            direction_source = "SLM_DIRECT_SOX_NEWS"
-        elif quant_direction in ("BULLISH", "BEARISH"):
-            direction = quant_direction
-            direction_source = "SNOWBALL_CONFIRMED_DIRECTION"
+            direction_source = "SLM_DIRECT_SOX_NEWS_FALLBACK"
         else:
             no_direction_last = float(
                 LIVE_CONFIG.get("_USA_DIRECTION_HEARTBEAT_NO_DIRECTION_LOG_TS") or 0.0
@@ -2856,6 +2859,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             f"| opposing={','.join(opposing) or 'NONE'} "
             f"| countertrend_confirmed={_heartbeat_countertrend_confirmed} "
             f"| countertrend_reason={_heartbeat_countertrend_reason[:180]} "
+            f"| news_role={'CONTEXT_ONLY' if direction_source == 'LIVE_QUANT_NO_CURRENT_SOX' else 'AUTHORITY_OR_FALLBACK'} "
             f"| session={str(session or LIVE_CONFIG.get('USA_SESSION') or get_usa_session() or 'UNKNOWN').upper()}"
         )
         return sent
@@ -25276,24 +25280,20 @@ def _resolve_live_usa_sox_primary_direction():
 
 
 def _usa_confirmed_countertrend_reversal(quant_result, candidate_direction, sox_gate):
-    """Allow a confirmed live SOXL/SOXS reversal to supersede an old daily SOX bias."""
+    """Confirm a live SOXL/SOXS reversal; stale/out-of-cycle PHLX data is context, not a veto."""
     result = quant_result if isinstance(quant_result, dict) else {}
     gate = sox_gate if isinstance(sox_gate, dict) else {}
     candidate = str(candidate_direction or "").upper().strip()
     sox_direction = str(gate.get("direction") or "").upper().strip()
+    session = str(gate.get("usa_session") or "").upper().strip()
+    daily_direction = str(gate.get("monitor_daily_direction") or "").upper().strip()
+    daily_same_cycle = bool(gate.get("monitor_daily_same_trade_day"))
 
     if candidate not in ("BULLISH", "BEARISH"):
         return False, "방향 후보 미확정"
-    if (
-        not bool(gate.get("monitor_confirmed"))
-        or str(gate.get("basis") or "").upper() != "DAILY_CYCLE"
-        or not bool(gate.get("monitor_daily_same_trade_day"))
-        or sox_direction not in ("BULLISH", "BEARISH")
-        or candidate == sox_direction
-    ):
-        return False, "동일 거래일 SOX 일간 반대편향 조건 아님"
 
-    # If a fresh direct PHLX intraday direction exists, do not bypass it with proxy data.
+    # A fresh same-day cash-index intraday signal retains authority. Do not bypass an
+    # opposing PHLX intraday direction merely because ETFs or technicals are stronger.
     if bool(gate.get("monitor_intraday_same_trade_day")):
         live_sox_intraday = str(
             gate.get("monitor_intraday_direction") or "UNAVAILABLE"
@@ -25304,7 +25304,29 @@ def _usa_confirmed_countertrend_reversal(quant_result, candidate_direction, sox_
                 and bool(gate.get("monitor_intraday_reversal_confirmed"))
             ):
                 return True, "PHLX SOX 5·15분 장중 반전 2회 확인"
-            return False, "당일 PHLX SOX 장중 방향의 독립 확인 대기"
+            if live_sox_intraday != candidate:
+                return False, "당일 PHLX SOX 장중 반대방향 — 독립 반전 확인 대기"
+            # PHLX agrees with the candidate; the normal SOX authority path handles it.
+
+    if daily_same_cycle and daily_direction in ("BULLISH", "BEARISH"):
+        if candidate == daily_direction:
+            return False, "현재 거래일 SOX 일간 방향과 Quant 일치"
+        bias_context = f"same-cycle PHLX daily={daily_direction}"
+        require_countertrend_support = True
+    else:
+        # PHLX cash index is normally closed during PREMARKET/DAY/AFTER. Its previous
+        # trading-day close must not permanently suppress the live leveraged ETF trend.
+        if session not in ("PREMARKET", "DAY", "AFTER"):
+            return False, "현재 세션의 SOX 기준 데이터 미확정 — 비정규 세션만 proxy 검토"
+        if daily_direction not in ("BULLISH", "BEARISH"):
+            daily_direction = "UNAVAILABLE"
+        bias_context = (
+            f"PHLX SOX unavailable/out-of-cycle "
+            f"(daily={daily_direction}, same_cycle={daily_same_cycle})"
+        )
+        require_countertrend_support = bool(
+            daily_direction in ("BULLISH", "BEARISH") and daily_direction != candidate
+        )
 
     bos_status = str(result.get("SWING_BOS_5M_STATUS") or "WAIT").upper().strip()
     bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "NEUTRAL").upper().strip()
@@ -25318,7 +25340,7 @@ def _usa_confirmed_countertrend_reversal(quant_result, candidate_direction, sox_
         close_gap = float(result.get("EMA520_CLOSE_VS_EMA20_PCT"))
         trend_slope = float(result.get("EMA20_TREND_SLOPE_PCT"))
     except (TypeError, ValueError):
-        return False, "완료봉 EMA 수치 부족"
+        return False, f"{bias_context} | 완료봉 EMA 수치 부족"
 
     if candidate == "BULLISH":
         price_structure_ok = bool(
@@ -25338,15 +25360,21 @@ def _usa_confirmed_countertrend_reversal(quant_result, candidate_direction, sox_
     )
     if not technical_confirmed:
         return False, (
-            f"반전 기술확인 부족(BOS={bos_status}/{bos_direction}, "
-            f"EMA20={ema20_trend}, EMA_ALIGN={ema_aligned})"
+            f"{bias_context} | live technical confirmation missing "
+            f"(BOS={bos_status}/{bos_direction}, EMA20={ema20_trend}, EMA_ALIGN={ema_aligned})"
         )
 
-    # A second, independent live context must support the reversal against the daily bias:
-    # NQ/VIX/TNX/oil macro alignment, fresh SOX-direct SLM news, fresh Naver, or SOXX intraday.
+    # Independent current-cycle support. "OPPOSING" is useful only when it opposes
+    # an older/current directional SOX bias, never as a generic bullish signal.
     support_sources = []
     macro_alignment = str(gate.get("monitor_macro_alignment") or "NO_DATA").upper().strip()
-    if macro_alignment == "OPPOSING":
+    if (
+        macro_alignment == "OPPOSING"
+        and (
+            not require_countertrend_support
+            or (daily_direction in ("BULLISH", "BEARISH") and daily_direction != candidate)
+        )
+    ):
         support_sources.append("NQ/VIX/TNX/OIL")
     if (
         bool(gate.get("slm_fresh"))
@@ -25373,10 +25401,10 @@ def _usa_confirmed_countertrend_reversal(quant_result, candidate_direction, sox_
         pass
 
     if not support_sources:
-        return False, "반대편 독립 거시/뉴스 확인 없음"
+        return False, f"{bias_context} | 독립적인 실시간 거시/뉴스/기초지수 확인 없음"
     return True, (
-        f"confirmed live reversal={candidate} | 5m BOS + EMA20 structure "
-        f"+ independent support={','.join(support_sources)}"
+        f"live direction={candidate} | {bias_context} | "
+        f"5m BOS + EMA20 structure + independent support={','.join(support_sources)}"
     )
 
 
