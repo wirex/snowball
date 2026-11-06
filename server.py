@@ -12478,7 +12478,7 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         if not isinstance(saved_state, dict):
             saved_state = {"direction": "NEUTRAL", "event_key": ""}
         event_key = f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{event}:{latest_key}"
-        new_event = direction in ("BULLISH", "BEARISH")
+        new_event = bool(direction in ("BULLISH", "BEARISH") and saved_state.get("event_key") != event_key)
         if new_event:
             saved_state["direction"] = direction
             saved_state["event_key"] = event_key
