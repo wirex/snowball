@@ -311,9 +311,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.08"
+VERSION = "11.06.09"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.08"
+USA_ENGINE_VERSION = "11.06.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -699,6 +699,11 @@ LIVE_CONFIG = {
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
     "MAJOR_SWING_3M_ENABLED": True,
+    # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
+    "SWING_BOS_5M_ENABLED": True,
+    "SWING_BOS_5M_LEFT_BARS": 2,
+    "SWING_BOS_5M_RIGHT_BARS": 2,
+    "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
     # 10.03.14: 시장별 Major Swing 파라미터 분리.
     "MAJOR_SWING_3M_LEFT_BARS": 4,
     "MAJOR_SWING_3M_RIGHT_BARS": 3,
@@ -12252,13 +12257,21 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
         LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
+        bos_5m = _evaluate_5m_swing_bos(df, mode)
         LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
         return {
             "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":direction,"FINAL_SIGNAL_DIRECTION":direction,"SIGNAL":direction,
             "SCORE":1 if direction=="BULLISH" else -1 if direction=="BEARISH" else 0,
             "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
-            "EMA520_SESSION_DATE":session_date,"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
+            "EMA520_SESSION_DATE":session_date,
+            "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
+            "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
+            "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
+            "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
+            "SWING_BOS_5M_BREAK_LEVEL":bos_5m.get("break_level"),
+            "SWING_BOS_5M_REASON":bos_5m.get("reason", ""),
+            "SWING_BOS_5M_BAR_KEY":bos_5m.get("bar_key", ""),"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
             "EMA5_VALUE":e5,"EMA10_VALUE":e10,"EMA20_VALUE":e20,
             "EMA20_SLOPE_PCT":slope_pct,
             "EMA20_TREND_FILTER_ENABLED":bool(ema20_trend_filter_enabled),
@@ -12345,6 +12358,143 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "MAJOR_SWING_ENTRY_FILTER_ALLOWED":False,"MAJOR_SWING_ENTRY_FILTER_SCORE":0,"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":2 if mode=="KOR" else 0,
             "MAJOR_SWING_ENTRY_FILTER_REASON":error_reason,"EMA520_BAR_KEY":"","EMA520_SIGNAL_BAR_KEY":"","REASON":error_reason,
         }
+
+
+
+
+def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
+    """Observe 5-minute confirmed swing-structure BOS; never changes EMA direction/orders."""
+    empty = {
+        "status": "WAIT", "direction": "NEUTRAL", "event": "NONE",
+        "swing_high": None, "swing_low": None, "prior_swing_high": None,
+        "prior_swing_low": None, "bar_key": "", "reason": "5분봉 데이터 대기",
+    }
+    try:
+        if not bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)):
+            return {**empty, "status": "DISABLED", "reason": "설정에서 비활성화"}
+        if df is None or len(df) < 30:
+            return empty
+
+        raw = drop_forming_bar(df.copy(), mode=mode)
+        if raw is None or len(raw) < 25:
+            return empty
+
+        def _col(names):
+            return next((name for name in names if name in raw.columns), None)
+
+        close_col = _col(("stck_prpr", "close", "Close"))
+        high_col = _col(("stck_hgpr", "high", "High"))
+        low_col = _col(("stck_lwpr", "low", "Low"))
+        if not close_col:
+            return {**empty, "reason": "종가 컬럼 없음"}
+        if not high_col:
+            high_col = close_col
+        if not low_col:
+            low_col = close_col
+
+        # KIS minute_key is YYYYMMDDHHMM; stck time/date are also supported.
+        if "minute_key" in raw.columns:
+            stamp = pd.to_datetime(raw["minute_key"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:12],
+                                   format="%Y%m%d%H%M", errors="coerce")
+        elif "stck_bsop_date" in raw.columns and "stck_cntg_hour" in raw.columns:
+            stamp = pd.to_datetime(
+                raw["stck_bsop_date"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:8]
+                + raw["stck_cntg_hour"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:4],
+                format="%Y%m%d%H%M", errors="coerce"
+            )
+        elif "datetime" in raw.columns:
+            stamp = pd.to_datetime(raw["datetime"], errors="coerce")
+        elif isinstance(raw.index, pd.DatetimeIndex):
+            stamp = pd.Series(pd.to_datetime(raw.index), index=raw.index)
+        else:
+            return {**empty, "reason": "5분 집계를 위한 시간 컬럼 없음"}
+
+        work = pd.DataFrame({
+            "_ts": stamp.to_numpy(),
+            "open": pd.to_numeric(raw[_col(("stck_oprc", "open", "Open"))] if _col(("stck_oprc", "open", "Open")) else raw[close_col], errors="coerce").to_numpy(),
+            "high": pd.to_numeric(raw[high_col], errors="coerce").to_numpy(),
+            "low": pd.to_numeric(raw[low_col], errors="coerce").to_numpy(),
+            "close": pd.to_numeric(raw[close_col], errors="coerce").to_numpy(),
+        }).dropna(subset=["_ts", "high", "low", "close"])
+        if work.empty:
+            return {**empty, "reason": "유효한 OHLC/시간 데이터 없음"}
+
+        work["_bucket"] = work["_ts"].dt.floor("5min")
+        bars = work.groupby("_bucket", sort=True).agg(
+            open=("open", "first"), high=("high", "max"),
+            low=("low", "min"), close=("close", "last"),
+            count=("close", "count"), last_ts=("_ts", "max")
+        )
+        # Only use fully elapsed 5-minute buckets; a bucket must contain its fifth minute.
+        bars = bars[bars["last_ts"].dt.minute.mod(5).eq(4)]
+        if len(bars) < 12:
+            return {**empty, "reason": f"완료 5분봉 부족({len(bars)}/12)"}
+
+        left = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_LEFT_BARS", 2) or 2))
+        right = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_RIGHT_BARS", 2) or 2))
+        highs = bars["high"].astype(float).tolist()
+        lows = bars["low"].astype(float).tolist()
+        keys = [pd.Timestamp(x).strftime("%Y%m%d%H%M") for x in bars.index]
+        pivots_high, pivots_low = [], []
+        for i in range(left, len(bars) - right):
+            h, lo = highs[i], lows[i]
+            if h > max(highs[i-left:i]) and h >= max(highs[i+1:i+right+1]):
+                pivots_high.append((i, h))
+            if lo < min(lows[i-left:i]) and lo <= min(lows[i+1:i+right+1]):
+                pivots_low.append((i, lo))
+
+        if len(pivots_high) < 2 or len(pivots_low) < 2:
+            return {**empty, "status": "BUILDING", "reason": "확정 스윙 고점/저점 형성 대기"}
+
+        ph_prev, ph_last = pivots_high[-2], pivots_high[-1]
+        pl_prev, pl_last = pivots_low[-2], pivots_low[-1]
+        prior_high, swing_high = ph_prev[1], ph_last[1]
+        prior_low, swing_low = pl_prev[1], pl_last[1]
+        latest_close = float(bars["close"].iloc[-1])
+        previous_close = float(bars["close"].iloc[-2])
+        latest_key = keys[-1]
+
+        lower_high = swing_high < prior_high
+        higher_low = swing_low > prior_low
+        buffer_pct = max(0.0, float(LIVE_CONFIG.get("SWING_BOS_5M_BREAK_BUFFER_PCT", 0.0) or 0.0))
+        bearish_level = prior_low
+        bullish_level = prior_high
+        bearish_cross = previous_close >= bearish_level * (1.0 - buffer_pct / 100.0) and latest_close < bearish_level * (1.0 - buffer_pct / 100.0)
+        bullish_cross = previous_close <= bullish_level * (1.0 + buffer_pct / 100.0) and latest_close > bullish_level * (1.0 + buffer_pct / 100.0)
+
+        direction, event, reason = "NEUTRAL", "NONE", "스윙 구조 돌파 대기"
+        if lower_high and bearish_cross:
+            direction, event = "BEARISH", "BEARISH_BOS"
+            reason = f"낮은 고점 {swing_high:.4f} < {prior_high:.4f} 형성 후 지지 {bearish_level:.4f} 하향 돌파"
+        elif higher_low and bullish_cross:
+            direction, event = "BULLISH", "BULLISH_BOS"
+            reason = f"높은 저점 {swing_low:.4f} > {prior_low:.4f} 형성 후 저항 {bullish_level:.4f} 상향 돌파"
+
+        result = {
+            "status": "CONFIRMED" if direction != "NEUTRAL" else "WATCH",
+            "direction": direction, "event": event,
+            "swing_high": swing_high, "swing_low": swing_low,
+            "prior_swing_high": prior_high, "prior_swing_low": prior_low,
+            "bar_key": latest_key, "reason": reason,
+            "lower_high": bool(lower_high), "higher_low": bool(higher_low),
+            "break_level": bearish_level if direction == "BEARISH" else bullish_level if direction == "BULLISH" else None,
+        }
+
+        # One log per completed 5-minute BOS event; this is observation-only.
+        if direction in ("BULLISH", "BEARISH"):
+            state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
+            event_key = f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{event}:{latest_key}"
+            if state_map.get(mode) != event_key:
+                state_map[mode] = event_key
+                log_to_file(
+                    f"🔔 [5M SWING BOS] {mode} {direction} | {reason} "
+                    f"| close={latest_close:.4f} | bar={latest_key} | 관찰 전용, EMA/주문 변경 없음"
+                )
+        return result
+    except Exception as e:
+        log_to_file(f"⚠️ [5M SWING BOS] 계산 오류: {type(e).__name__}: {e}")
+        return {**empty, "status": "ERROR", "reason": f"{type(e).__name__}: {e}"}
+
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
