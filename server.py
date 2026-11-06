@@ -311,9 +311,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.09"
+VERSION = "11.06.10"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.09"
+USA_ENGINE_VERSION = "11.06.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12486,10 +12486,22 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             event_key = f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{event}:{latest_key}"
             if state_map.get(mode) != event_key:
                 state_map[mode] = event_key
-                log_to_file(
-                    f"🔔 [5M SWING BOS] {mode} {direction} | {reason} "
-                    f"| close={latest_close:.4f} | bar={latest_key} | 관찰 전용, EMA/주문 변경 없음"
+                _bos_icon = "🟢" if direction == "BULLISH" else "🔴"
+                _bos_title = "상승 구조 돌파" if direction == "BULLISH" else "하락 구조 이탈"
+                _bos_message = (
+                    f"{_bos_icon} [{mode} 5분 BOS] {_bos_title}\n"
+                    f"• 완료 5분봉: {latest_key}\n"
+                    f"• 현재 종가: {latest_close:.4f}\n"
+                    f"• 직전 스윙 고점: {prior_high:.4f} / 최근 고점: {swing_high:.4f}\n"
+                    f"• 직전 스윙 저점: {prior_low:.4f} / 최근 저점: {swing_low:.4f}\n"
+                    f"• 구조: {reason}\n"
+                    f"• 용도: 보조 관찰 신호 — EMA 최종 방향 및 자동매매 주문은 변경하지 않음"
                 )
+                log_to_file(f"🔔 [5M SWING BOS] {mode} {direction} | {reason} | close={latest_close:.4f} | bar={latest_key}")
+                try:
+                    send_telegram_message(_bos_message)
+                except Exception as _bos_send_error:
+                    log_to_file(f"⚠️ [5M SWING BOS] Telegram 전송 실패: {type(_bos_send_error).__name__}: {_bos_send_error}")
         return result
     except Exception as e:
         log_to_file(f"⚠️ [5M SWING BOS] 계산 오류: {type(e).__name__}: {e}")
