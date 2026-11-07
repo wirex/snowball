@@ -12813,11 +12813,39 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
-    """Unified KOR/USA direction engine using EMA5/EMA20 crossover."""
+    """Build EMA diagnostics and always attach the independent 5-minute BOS result."""
     mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR") or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
-    return _calculate_ema520_cross_1m(df, mode)
+
+    result = _calculate_ema520_cross_1m(df, mode)
+    if not isinstance(result, dict):
+        result = {}
+
+    # Some EMA520 warmup/error paths return before reaching their normal result
+    # assembly. BOS is the final direction engine, so it must still evaluate.
+    if "SWING_BOS_5M_STATUS" not in result:
+        bos_5m = _evaluate_5m_swing_bos(df, mode)
+        result.update({
+            "SWING_BOS_5M_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
+            "SWING_BOS_5M_FILTER_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)),
+            "SWING_BOS_5M_STATUS": bos_5m.get("status", "WAIT"),
+            "SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL"),
+            "SWING_BOS_5M_EVENT": bos_5m.get("event", "NONE"),
+            "SWING_BOS_5M_BREAK_LEVEL": bos_5m.get("break_level"),
+            "SWING_BOS_5M_REASON": bos_5m.get("reason", ""),
+            "SWING_BOS_5M_BAR_KEY": bos_5m.get("bar_key", ""),
+        })
+
+    result.setdefault(
+        "EMA520_CANDIDATE_DIRECTION",
+        normalize_bos_direction(
+            result.get("TREND_DIRECTION")
+            or result.get("FINAL_SIGNAL_DIRECTION")
+            or result.get("SIGNAL")
+        ),
+    )
+    return result
 
 
 def _evaluate_usa_resistance_breakout_1m(df):
