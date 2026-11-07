@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.07.04
+# Version: 11.07.05
+# 11.07.05: Restore local AI score/result initialization after USA Quant-only routing; keep USA direction Quant/BOS-only.
 # 11.07.04: Promote ordered completed 5-minute BOS to the final KOR/USA direction; require GainzAlgo entry alignment and persist BOS state.
 # 11.07.03: Rename PHLX SOX reports to observation-only market context; remove SOX final/trade-stance wording from /ai and Telegram.
 # Version: 11.06.18
@@ -320,9 +321,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.07.04"
+VERSION = "11.07.05"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.07.03"
+USA_ENGINE_VERSION = "11.07.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -23686,9 +23687,177 @@ def run_local_ai_market_assessment(market):
             "reason": f"SNOWBALL SLM news unavailable: {type(exc).__name__}",
         }
 
+    # Build weighted context scores for diagnostics. USA final direction below is
+    # deliberately selected only from the fresh SOXL/SOXS completed-bar Quant/BOS state.
     if market == "USA":
+        short_bias = context.get("short_term_bias") or {}
+        if short_bias.get("bias") in ("BULLISH", "BEARISH"):
+            add(short_bias["bias"], 2.0, str(short_bias.get("reason") or "SOXL 단기 정렬"))
+
+        momentum = context.get("momentum_alignment") or {}
+        for key, weight, label in (
+            ("NQ", 2.0, "나스닥 선물 15분"),
+            ("SOXX", 1.7, "SOXX 반도체 15분"),
+            ("SOXL", 1.4, "SOXL 15분"),
+        ):
+            row = momentum.get(key) or {}
+            if usable(row):
+                add_pct(row.get("15m"), 0.03, weight, label)
+
+        vwap = (context.get("vwap") or {}).get("SOXL") or {}
+        if usable(vwap):
+            add_pct(vwap.get("distance_to_vwap_pct"), 0.05, 1.0, "SOXL VWAP 이격")
+
+        breadth = context.get("semiconductor_breadth") or {}
+        if breadth.get("data_available"):
+            add_pct(breadth.get("weighted_15m_pct"), 0.03, 1.2, "반도체 시총가중 breadth")
+
+        leaders = [
+            _local_ai_safe_float(row.get("change_15m_pct"))
+            for row in (context.get("semiconductor_leaders") or [])
+            if isinstance(row, dict) and usable(row)
+        ]
+        leaders = [value for value in leaders if value is not None]
+        if leaders:
+            add_pct(sum(leaders) / len(leaders), 0.05, 1.0, "NVDA/MU 등 반도체 대표주 평균 15분")
+
+        vix = context.get("vix") or {}
+        if usable(vix):
+            add_pct(
+                vix.get("change_15m_pct", vix.get("change_5m_pct")),
+                0.15, 0.7, "VIX 변화", inverse=True,
+            )
+
+        tnx = context.get("us10y_treasury_yield") or {}
+        tnx_bp = _local_ai_safe_float(tnx.get("change_bp"))
+        if tnx_bp is not None:
+            if tnx_bp >= 5.0:
+                add("BEARISH", 0.5, f"미국 10년물 금리 상승 {tnx_bp:+.1f}bp")
+            elif tnx_bp <= -5.0:
+                add("BULLISH", 0.5, f"미국 10년물 금리 하락 {tnx_bp:+.1f}bp")
+
+        nq = context.get("nq_futures") or {}
+        wti = context.get("wti_crude_oil") or {}
+        if usable(nq) and usable(wti):
+            wti_change = _local_ai_safe_float(wti.get("change_15m_pct"))
+            nq_change = _local_ai_safe_float(nq.get("change_15m_pct"))
+            if wti_change is not None and nq_change is not None and wti_change >= 0.30 and nq_change < 0:
+                add("BEARISH", 0.5, f"유가 상승 {wti_change:+.3f}% + NQ 약세")
+
+    else:
+        k200 = context.get("k200_futures") or {}
+        windows = k200.get("recent_change_pct") or {}
+        freshness = str(k200.get("recent_change_freshness") or "").upper().strip()
+        k200_usable = bool(k200.get("data_available")) and freshness == "FRESH"
+        if k200_usable:
+            for key, threshold, weight, label in (
+                ("change_5m_pct", 0.03, 0.7, "KOSPI200 선물 5분"),
+                ("change_15m_pct", 0.08, 1.7, "KOSPI200 선물 15분"),
+                ("change_30m_pct", 0.12, 1.5, "KOSPI200 선물 30분"),
+                ("change_60m_pct", 0.20, 1.0, "KOSPI200 선물 60분"),
+            ):
+                add_pct(windows.get(key), threshold, weight, label)
+
+            down_count = sum(
+                1 for key, threshold in (
+                    ("change_15m_pct", 0.08),
+                    ("change_30m_pct", 0.12),
+                    ("change_60m_pct", 0.20),
+                )
+                if (
+                    _local_ai_safe_float(windows.get(key)) is not None
+                    and _local_ai_safe_float(windows.get(key)) <= -threshold
+                )
+            )
+            up_count = sum(
+                1 for key, threshold in (
+                    ("change_15m_pct", 0.08),
+                    ("change_30m_pct", 0.12),
+                    ("change_60m_pct", 0.20),
+                )
+                if (
+                    _local_ai_safe_float(windows.get(key)) is not None
+                    and _local_ai_safe_float(windows.get(key)) >= threshold
+                )
+            )
+            if down_count >= 2:
+                add("BEARISH", 0.8, f"K200 선물 중기 하락 정렬 {down_count}/3")
+            elif up_count >= 2:
+                add("BULLISH", 0.8, f"K200 선물 중기 상승 정렬 {up_count}/3")
+
+        kodex = context.get("kodex200_intraday") or {}
+        if usable(kodex):
+            add_pct(kodex.get("change_15m_pct"), 0.08, 1.0, "KODEX 200 15분")
+            add_pct(kodex.get("change_30m_pct"), 0.12, 0.7, "KODEX 200 30분")
+
+        nq = context.get("nq_futures_global_context") or {}
+        if usable(nq):
+            add_pct(nq.get("change_15m_pct"), 0.08, 0.8, "나스닥 선물 15분")
+
+        tnx = context.get("us10y_treasury_yield") or {}
+        tnx_bp = _local_ai_safe_float(tnx.get("change_bp"))
+        if tnx_bp is not None:
+            if tnx_bp >= 5.0:
+                add("BEARISH", 0.35, f"미국 10년물 금리 상승 {tnx_bp:+.1f}bp")
+            elif tnx_bp <= -5.0:
+                add("BULLISH", 0.35, f"미국 10년물 금리 하락 {tnx_bp:+.1f}bp")
+
+    # Match news to the relevant equity bucket; unrelated asset news cannot vote on stocks.
+    news_buckets = news.get("market_directions") or {}
+    news_market_key = "KOR" if market == "KOR" else "SOX"
+    news_market = news_buckets.get(news_market_key) or {}
+    slm_direction = str(news_market.get("direction") or "NEUTRAL").upper().strip()
+    if slm_direction in ("BULLISH", "BEARISH"):
+        add(
+            slm_direction,
+            2.4,
+            f"SNOWBALL SLM {news_market_key}: {news_market.get('reason') or slm_direction}",
+        )
+
+    quant = context.get("quant_state") or {}
+    if not bool(quant.get("snapshot_stale", True)):
+        quant_direction = str(
+            quant.get("FINAL_SIGNAL_DIRECTION")
+            or quant.get("TREND_DIRECTION")
+            or quant.get("direction")
+            or ""
+        ).upper().strip()
+        if quant_direction in ("BULLISH", "BEARISH"):
+            add(quant_direction, 0.4, f"현재 QUANT 참고 방향 {quant_direction}")
+
+    gap = positive - negative
+    if positive_votes >= 2 and gap >= 2.3:
+        weighted_direction = "BULLISH"
+        dominant_votes = positive_votes
+    elif negative_votes >= 2 and gap <= -2.3:
+        weighted_direction = "BEARISH"
+        dominant_votes = negative_votes
+    else:
+        weighted_direction = "NEUTRAL"
+        dominant_votes = max(positive_votes, negative_votes)
+
+    confidence = (
+        min(94.0, 50.0 + abs(gap) * 3.8 + min(dominant_votes, 5) * 2.0)
+        if weighted_direction in ("BULLISH", "BEARISH") else 50.0
+    )
+    direction = weighted_direction
+    direction_source = "한국 지수/수급·선물·뉴스 참고 점수" if market == "KOR" else "USA QUANT 참고 문맥"
+    reason = (
+        f"상승 근거 +{positive:.1f}점 / 하락 -{negative:.1f}점 "
+        f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
+    )
+    sox_snapshot_view = {}
+    context_positive_points = round(positive, 2)
+    context_negative_points = round(negative, 2)
+
+    if market == "USA":
+        # USA FINAL DIRECTION: fresh SOXL/SOXS Quant state only. The current
+        # Quant snapshot carries the completed 5-minute BOS final direction.
         quant_state = context.get("quant_state") or {}
-        quant_is_fresh = isinstance(quant_state, dict) and not bool(quant_state.get("snapshot_stale", True))
+        quant_is_fresh = (
+            isinstance(quant_state, dict)
+            and not bool(quant_state.get("snapshot_stale", True))
+        )
         quant_direction = (
             resolve_usa_quant_direction(
                 quant_state.get("FINAL_SIGNAL_DIRECTION"),
@@ -23697,12 +23866,20 @@ def run_local_ai_market_assessment(market):
             )
             if quant_is_fresh else "UNCONFIRMED"
         )
-        direction = quant_direction if quant_direction in ("BULLISH", "BEARISH") else "NEUTRAL"
+        direction = (
+            quant_direction
+            if quant_direction in ("BULLISH", "BEARISH")
+            else "NEUTRAL"
+        )
         direction_source = (
             "SOXL/SOXS 실시간 완료봉 QUANT"
             if direction in ("BULLISH", "BEARISH")
             else "SOXL/SOXS QUANT 방향 미확정 — 판단 보류"
         )
+        # This local report does not independently predict direction or probability.
+        # Keep a neutral confidence baseline; matching Quant output remains eligible
+        # under the existing entry-gate rule, while a conflicting direction cannot pass.
+        confidence = 50.0
         reason = (
             f"현재 SOXL/SOXS QUANT 확정 방향={direction}. "
             "PHLX SOX 지수·뉴스·거시 정보는 참고 문맥이며 최종 방향과 주문을 변경하지 않습니다."
@@ -23711,7 +23888,7 @@ def run_local_ai_market_assessment(market):
                  "뉴스와 PHLX SOX 정보만으로 BULLISH/BEARISH를 만들지 않습니다."
         )
 
-        # Semiconductor news remains a context score, not a directional authority.
+        # Semiconductor news scores remain display-only context, never direction authority.
         sox_news = ((news.get("market_directions") or {}).get("SOX") or {})
         positive = float(sox_news.get("positive_points") or 0.0)
         negative = float(sox_news.get("negative_points") or 0.0)
@@ -23769,12 +23946,6 @@ def run_local_ai_market_assessment(market):
             "macro_alignment": monitor_snapshot.get("macro_alignment") if monitor_fresh else "NO_DATA",
             "execution_warning": monitor_snapshot.get("execution_warning") if monitor_fresh else "",
         }
-    else:
-        reason = (
-            f"상승 근거 +{positive:.1f}점 / 하락 -{negative:.1f}점 "
-            f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
-        )
-
 
     return {
         "market": market,
