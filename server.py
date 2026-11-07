@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.07.06
+# 11.07.06: Classify 5m structure breaks as BOS/CHoCH and recover missed opposite close breaks once.
 # Version: 11.07.05
 # 11.07.05: Restore local AI score/result initialization after USA Quant-only routing; keep USA direction Quant/BOS-only.
 # 11.07.04: Promote ordered completed 5-minute BOS to the final KOR/USA direction; require GainzAlgo entry alignment and persist BOS state.
@@ -321,9 +323,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.07.05"
+VERSION = "11.07.06"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.07.05"
+USA_ENGINE_VERSION = "11.07.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -12511,6 +12513,8 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
             "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
+            "SWING_BOS_5M_EVENT_TYPE":bos_5m.get("event_type", "NONE"),
+            "SWING_BOS_5M_STRUCTURE_BIAS":bos_5m.get("structure_bias", "MIXED"),
             "SWING_BOS_5M_BREAK_LEVEL":bos_5m.get("break_level"),
             "SWING_BOS_5M_REASON":bos_5m.get("reason", ""),
             "SWING_BOS_5M_BAR_KEY":bos_5m.get("bar_key", ""),"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
@@ -12732,9 +12736,11 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             previous_close=previous_close,
             latest_close=latest_close,
             buffer_pct=buffer_pct,
+            prior_direction=active_direction,
         )
         event_direction = normalize_bos_direction(structure.get("direction"))
         event = str(structure.get("event") or "NONE")
+        event_type = str(structure.get("event_type") or "NONE").upper().strip()
         reason = str(structure.get("reason") or "스윙 구조 돌파 대기")
         ph_last = pivots_high[-1]
         pl_last = pivots_low[-1]
@@ -12794,6 +12800,9 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             "status": "CONFIRMED" if active_direction in ("BULLISH", "BEARISH") else "WATCH",
             "direction": active_direction,
             "event": event if event_direction in ("BULLISH", "BEARISH") else "NONE",
+            "event_type": event_type if event_direction in ("BULLISH", "BEARISH") else "NONE",
+            "prior_direction": structure.get("prior_direction", active_direction),
+            "structure_bias": structure.get("structure_bias", "MIXED"),
             "swing_high": structure.get("swing_high"),
             "swing_low": structure.get("swing_low"),
             "prior_swing_high": structure.get("prior_swing_high"),
@@ -12810,7 +12819,8 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
 
         if new_event:
             icon = "🟢" if active_direction == "BULLISH" else "🔴"
-            title = "상승 구조 돌파" if active_direction == "BULLISH" else "하락 구조 이탈"
+            _event_label = "CHoCH 추세 반전" if event_type == "CHOCH" else "BOS 추세 지속"
+            title = ("상승 구조 돌파" if active_direction == "BULLISH" else "하락 구조 이탈") + f" / {_event_label}"
             message = (
                 f"{icon} [{mode} 5분 BOS 최종 방향 확정] {title}\n"
                 f"• 완료 5분봉: {latest_key}\n"
@@ -12823,8 +12833,8 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
                 "• 역할: 최종 상승/하락 방향 확정, GainzAlgo는 같은 방향의 진입 신호만 허용"
             )
             log_to_file(
-                f"🧭 [BOS FINAL DIRECTION] {mode} {active_direction} "
-                f"| {reason} | close={latest_close:.4f} | bar={latest_key}"
+                f"🧭 [BOS/CHoCH FINAL DIRECTION] {mode} {active_direction} "
+                f"| event={event_type} | {reason} | close={latest_close:.4f} | bar={latest_key}"
             )
             # The shared DIRECTION/[매매] alert path sends the final BOS direction once.
         return result
@@ -12855,6 +12865,8 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "SWING_BOS_5M_STATUS": bos_5m.get("status", "WAIT"),
             "SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT": bos_5m.get("event", "NONE"),
+            "SWING_BOS_5M_EVENT_TYPE": bos_5m.get("event_type", "NONE"),
+            "SWING_BOS_5M_STRUCTURE_BIAS": bos_5m.get("structure_bias", "MIXED"),
             "SWING_BOS_5M_BREAK_LEVEL": bos_5m.get("break_level"),
             "SWING_BOS_5M_REASON": bos_5m.get("reason", ""),
             "SWING_BOS_5M_BAR_KEY": bos_5m.get("bar_key", ""),
@@ -31997,8 +32009,16 @@ def data_thread():
                     quant_result.get("EMA520_CANDIDATE_DIRECTION")
                 )
                 if new_signal in ("BULLISH", "BEARISH"):
+                    _bos_event_type = str(
+                        quant_result.get("SWING_BOS_5M_EVENT_TYPE") or "NONE"
+                    ).upper().strip()
+                    _bos_event_label = (
+                        "CHoCH 추세 반전" if _bos_event_type == "CHOCH"
+                        else "BOS 추세 지속" if _bos_event_type == "BOS"
+                        else "확정 구조 방향 유지"
+                    )
                     reason = (
-                        f"5분 BOS 최종 방향={new_signal} | 상태={_bos_final_status} "
+                        f"5분 {_bos_event_label} 최종 방향={new_signal} | 상태={_bos_final_status} "
                         f"| EMA520 후보={_ema_candidate} | "
                         f"{quant_result.get('SWING_BOS_5M_REASON') or '최근 확정 BOS 방향 유지'}"
                     )
