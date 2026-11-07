@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.07.03
+# Version: 11.07.04
+# 11.07.04: Promote ordered completed 5-minute BOS to the final KOR/USA direction; require GainzAlgo entry alignment and persist BOS state.
 # 11.07.03: Rename PHLX SOX reports to observation-only market context; remove SOX final/trade-stance wording from /ai and Telegram.
 # Version: 11.06.18
 # 11.06.18: When PHLX SOX is unavailable/out-of-cycle, live USA Quant direction outranks stale direct-news bias; preserve current-cycle PHLX priority.
@@ -319,7 +320,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.07.03"
+VERSION = "11.07.04"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.07.03"
 
@@ -463,6 +464,12 @@ from snowball_gainz_context import (
     should_release_first_session_direction,
 )
 from usa_direction_state import resolve_usa_quant_direction
+from bos_direction_state import (
+    apply_bos_final_direction,
+    evaluate_bos_structure,
+    is_bos_entry_allowed,
+    normalize_bos_direction,
+)
 import requests
 import pytz
 import gspread
@@ -711,6 +718,7 @@ LIVE_CONFIG = {
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
     "SWING_BOS_5M_FILTER_ENABLED": True,
+    "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": True,
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
@@ -2696,23 +2704,31 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
 
         result = quant_result if isinstance(quant_result, dict) else {}
 
-        # USA FINAL DIRECTION must match the same persisted SOXL/SOXS Quant state used by trading.
-        # PHLX SOX, SLM, Naver and macro data are diagnostics only; they cannot vote or reverse direction.
-        quant_candidates = (
-            final_direction,
-            LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"),
-            result.get("FINAL_SIGNAL_DIRECTION"),
-            LIVE_CONFIG.get("TREND_DIRECTION"),
-            result.get("TREND_DIRECTION"),
+        # 11.07.04: Publish the 5-minute BOS final direction; EMA/Quant is diagnostic only.
+        bos_authority_enabled = bool(
+            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+            and result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
-        quant_direction = resolve_usa_quant_direction(*quant_candidates)
-        if quant_direction not in ("BULLISH", "BEARISH"):
+        quant_direction = resolve_usa_quant_direction(
+            result.get("EMA520_CANDIDATE_DIRECTION"),
+            result.get("USA_QUANT_DIRECTION"),
+        )
+        bos_direction = normalize_bos_direction(
+            result.get("BOS_FINAL_DIRECTION")
+            or result.get("SWING_BOS_5M_DIRECTION")
+        )
+        direction = (
+            bos_direction
+            if bos_authority_enabled
+            else resolve_usa_quant_direction(final_direction, LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION"), quant_direction)
+        )
+        if direction not in ("BULLISH", "BEARISH"):
             no_direction_last = float(
                 LIVE_CONFIG.get("_USA_DIRECTION_HEARTBEAT_NO_DIRECTION_LOG_TS") or 0.0
             )
             if now_ts - no_direction_last >= 300.0:
                 log_to_file(
-                    "⏭️ [USA FINAL DIRECTION] 확정 SOXL/SOXS QUANT 방향이 없어 "
+                    "⏭️ [USA FINAL DIRECTION] 확정 5분 BOS 방향이 없어 "
                     "BULLISH/BEARISH 보고를 보류"
                 )
                 LIVE_CONFIG["_USA_DIRECTION_HEARTBEAT_NO_DIRECTION_LOG_TS"] = now_ts
@@ -2721,13 +2737,13 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         local_candidate = str(
             result.get("USA_LOCAL_CANDIDATE_DIRECTION")
             or result.get("GAINZALGO_DIRECTION")
-            or result.get("TREND_DIRECTION")
+            or result.get("EMA520_CANDIDATE_DIRECTION")
             or "UNCONFIRMED"
         ).upper().strip()
         if local_candidate not in ("BULLISH", "BEARISH"):
             local_candidate = "UNCONFIRMED"
 
-        bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "UNCONFIRMED").upper().strip()
+        bos_direction = normalize_bos_direction(result.get("SWING_BOS_5M_DIRECTION"))
         if bos_direction not in ("BULLISH", "BEARISH"):
             bos_direction = "UNCONFIRMED"
 
@@ -2792,10 +2808,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             except Exception:
                 naver_direction = "UNAVAILABLE"
 
-        direction = resolve_usa_quant_direction(quant_direction)
-        if direction not in ("BULLISH", "BEARISH"):
-            return False
-        direction_source = "SOXL_SOXS_QUANT"
+        direction_source = "SWING_BOS_5M" if bos_authority_enabled else "SOXL_SOXS_QUANT"
 
         cross_checks = {
             "QUANT": quant_direction,
@@ -2830,7 +2843,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             f"| opposing={','.join(opposing) or 'NONE'} "
             f"| countertrend_confirmed={_heartbeat_countertrend_confirmed} "
             f"| countertrend_reason={_heartbeat_countertrend_reason[:180]} "
-            f"| news_role={'CONTEXT_ONLY' if direction_source == 'LIVE_QUANT_NO_CURRENT_SOX' else 'AUTHORITY_OR_FALLBACK'} "
+            f"| news_role={'CONTEXT_ONLY' if direction_source == 'SWING_BOS_5M' else 'AUTHORITY_OR_FALLBACK'} "
             f"| session={str(session or LIVE_CONFIG.get('USA_SESSION') or get_usa_session() or 'UNKNOWN').upper()}"
         )
         return sent
@@ -4378,6 +4391,12 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["_LAST_FLAT_FILL"] = None
     LIVE_CONFIG["_STATE_RESTORED"] = False
     LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
+
+    _bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
+    if not isinstance(_bos_states, dict):
+        _bos_states = {}
+    _bos_states[mode] = {"direction": "NEUTRAL", "event_key": ""}
+    LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
     # 10.16.09: 새 세션에서는 이전 거래일의 종가 기준을 폐기한다.
     _close_anchor_states = LIVE_CONFIG.get("_CLOSE_CHANGE_ANCHOR_STATE") or {}
@@ -7045,6 +7064,10 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_EMA520_CROSS_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_EMA520_CROSS_STATE"), dict) else {}
                 ),
+                "SWING_BOS_5M_STATE": dict(
+                    ((LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE"), dict) else {}
+                ),
                 "GOOGLE_AI_OBSERVER_LAST_TS": float(
                     LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0
                 ),
@@ -7565,6 +7588,20 @@ def apply_saved_engine_state(current_mode: str) -> str:
             saved_trend in ("BULLISH", "BEARISH")
         )
         LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
+
+        _bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
+        if not isinstance(_bos_states, dict):
+            _bos_states = {}
+        _saved_bos_state = saved.get("SWING_BOS_5M_STATE")
+        if isinstance(_saved_bos_state, dict):
+            _saved_bos_direction = normalize_bos_direction(_saved_bos_state.get("direction"))
+            _bos_states[mode] = {
+                "direction": _saved_bos_direction,
+                "event_key": str(_saved_bos_state.get("event_key") or ""),
+            }
+        else:
+            _bos_states.setdefault(mode, {"direction": "NEUTRAL", "event_key": ""})
+        LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
         restore_msg = (
             f"✅ [STATE] {age}초 전 상태 복원 | "
@@ -12445,6 +12482,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SIGNAL_ENGINE":"EMA520_CROSS_1M","RESOLVED_ENGINE":"EMA520_CROSS_1M","CURRENT_RESOLVED_MARKET_TYPE":"EMA520_CROSS_1M","ENGINE":"EMA520_CROSS_1M",
             "EMA_CROSS_ENGINE_ACTIVE":True,"MA10_ENGINE_ACTIVE":True,
             "EMA520_SESSION_DATE":session_date,
+            "EMA520_CANDIDATE_DIRECTION":direction,
             "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
             "SWING_BOS_5M_FILTER_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)),
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
@@ -12544,21 +12582,43 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
 
 
 def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
-    """Observe 5-minute confirmed swing-structure BOS; never changes EMA direction/orders."""
+    """Evaluate ordered 5-minute swing BOS using completed candles only."""
     empty = {
         "status": "WAIT", "direction": "NEUTRAL", "event": "NONE",
         "swing_high": None, "swing_low": None, "prior_swing_high": None,
         "prior_swing_low": None, "bar_key": "", "reason": "5분봉 데이터 대기",
+        "break_level": None, "lower_high": False, "higher_low": False,
     }
+
+    state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
+    if not isinstance(state_map, dict):
+        state_map = {}
+        LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = state_map
+    saved_state = state_map.get(mode)
+    if not isinstance(saved_state, dict):
+        saved_state = {"direction": "NEUTRAL", "event_key": ""}
+    active_direction = normalize_bos_direction(saved_state.get("direction"))
+
+    def _wait_result(reason, status="WAIT"):
+        # Keep the last confirmed BOS direction through temporary data gaps,
+        # but don't permit a new entry until a fresh, complete 5-minute structure is available.
+        result_status = "DATA_WAIT" if active_direction in ("BULLISH", "BEARISH") else status
+        return {
+            **empty,
+            "status": result_status,
+            "direction": active_direction,
+            "reason": str(reason),
+        }
+
     try:
         if not bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)):
             return {**empty, "status": "DISABLED", "reason": "설정에서 비활성화"}
         if df is None or len(df) < 30:
-            return empty
+            return _wait_result("1분봉 데이터 부족 — 마지막 BOS 방향 유지")
 
         raw = drop_forming_bar(df.copy(), mode=mode)
         if raw is None or len(raw) < 25:
-            return empty
+            return _wait_result("완료 1분봉 부족 — 마지막 BOS 방향 유지")
 
         def _col(names):
             return next((name for name in names if name in raw.columns), None)
@@ -12567,16 +12627,17 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         high_col = _col(("stck_hgpr", "high", "High"))
         low_col = _col(("stck_lwpr", "low", "Low"))
         if not close_col:
-            return {**empty, "reason": "종가 컬럼 없음"}
+            return _wait_result("종가 컬럼 없음 — 마지막 BOS 방향 유지")
         if not high_col:
             high_col = close_col
         if not low_col:
             low_col = close_col
 
-        # KIS minute_key is YYYYMMDDHHMM; stck time/date are also supported.
         if "minute_key" in raw.columns:
-            stamp = pd.to_datetime(raw["minute_key"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:12],
-                                   format="%Y%m%d%H%M", errors="coerce")
+            stamp = pd.to_datetime(
+                raw["minute_key"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:12],
+                format="%Y%m%d%H%M", errors="coerce"
+            )
         elif "stck_bsop_date" in raw.columns and "stck_cntg_hour" in raw.columns:
             stamp = pd.to_datetime(
                 raw["stck_bsop_date"].astype(str).str.replace(r"[^0-9]", "", regex=True).str[:8]
@@ -12588,28 +12649,36 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         elif isinstance(raw.index, pd.DatetimeIndex):
             stamp = pd.Series(pd.to_datetime(raw.index), index=raw.index)
         else:
-            return {**empty, "reason": "5분 집계를 위한 시간 컬럼 없음"}
+            return _wait_result("5분 집계를 위한 시간 컬럼 없음 — 마지막 BOS 방향 유지")
 
+        open_col = _col(("stck_oprc", "open", "Open")) or close_col
         work = pd.DataFrame({
             "_ts": stamp.to_numpy(),
-            "open": pd.to_numeric(raw[_col(("stck_oprc", "open", "Open"))] if _col(("stck_oprc", "open", "Open")) else raw[close_col], errors="coerce").to_numpy(),
+            "open": pd.to_numeric(raw[open_col], errors="coerce").to_numpy(),
             "high": pd.to_numeric(raw[high_col], errors="coerce").to_numpy(),
             "low": pd.to_numeric(raw[low_col], errors="coerce").to_numpy(),
             "close": pd.to_numeric(raw[close_col], errors="coerce").to_numpy(),
         }).dropna(subset=["_ts", "high", "low", "close"])
         if work.empty:
-            return {**empty, "reason": "유효한 OHLC/시간 데이터 없음"}
+            return _wait_result("유효한 OHLC/시간 데이터 없음 — 마지막 BOS 방향 유지")
 
         work["_bucket"] = work["_ts"].dt.floor("5min")
         bars = work.groupby("_bucket", sort=True).agg(
-            open=("open", "first"), high=("high", "max"),
-            low=("low", "min"), close=("close", "last"),
-            count=("close", "count"), last_ts=("_ts", "max")
+            open=("open", "first"),
+            high=("high", "max"),
+            low=("low", "min"),
+            close=("close", "last"),
+            count=("close", "count"),
+            last_ts=("_ts", "max"),
         )
-        # Only use fully elapsed 5-minute buckets; a bucket must contain its fifth minute.
-        bars = bars[bars["last_ts"].dt.minute.mod(5).eq(4)]
+        # A 5-minute candle is usable only after its fifth minute is present
+        # and all five one-minute observations have arrived.
+        bars = bars[
+            bars["last_ts"].dt.minute.mod(5).eq(4)
+            & bars["count"].ge(5)
+        ]
         if len(bars) < 12:
-            return {**empty, "reason": f"완료 5분봉 부족({len(bars)}/12)"}
+            return _wait_result(f"완료 5분봉 부족({len(bars)}/12) — 마지막 BOS 방향 유지")
 
         left = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_LEFT_BARS", 2) or 2))
         right = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_RIGHT_BARS", 2) or 2))
@@ -12618,99 +12687,129 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         keys = [pd.Timestamp(x).strftime("%Y%m%d%H%M") for x in bars.index]
         pivots_high, pivots_low = [], []
         for i in range(left, len(bars) - right):
-            h, lo = highs[i], lows[i]
-            if h > max(highs[i-left:i]) and h >= max(highs[i+1:i+right+1]):
-                pivots_high.append((i, h))
-            if lo < min(lows[i-left:i]) and lo <= min(lows[i+1:i+right+1]):
-                pivots_low.append((i, lo))
+            high_value, low_value = highs[i], lows[i]
+            if high_value > max(highs[i-left:i]) and high_value >= max(highs[i+1:i+right+1]):
+                pivots_high.append((i, high_value))
+            if low_value < min(lows[i-left:i]) and low_value <= min(lows[i+1:i+right+1]):
+                pivots_low.append((i, low_value))
 
         if len(pivots_high) < 2 or len(pivots_low) < 2:
-            return {**empty, "status": "BUILDING", "reason": "확정 스윙 고점/저점 형성 대기"}
+            return _wait_result("확정 스윙 고점/저점 형성 대기", status="BUILDING")
 
-        ph_prev, ph_last = pivots_high[-2], pivots_high[-1]
-        pl_prev, pl_last = pivots_low[-2], pivots_low[-1]
-        prior_high, swing_high = ph_prev[1], ph_last[1]
-        prior_low, swing_low = pl_prev[1], pl_last[1]
         latest_close = float(bars["close"].iloc[-1])
         previous_close = float(bars["close"].iloc[-2])
         latest_key = keys[-1]
+        buffer_pct = max(
+            0.0,
+            min(2.0, float(LIVE_CONFIG.get("SWING_BOS_5M_BREAK_BUFFER_PCT", 0.0) or 0.0))
+        )
+        structure = evaluate_bos_structure(
+            pivots_high=pivots_high,
+            pivots_low=pivots_low,
+            previous_close=previous_close,
+            latest_close=latest_close,
+            buffer_pct=buffer_pct,
+        )
+        event_direction = normalize_bos_direction(structure.get("direction"))
+        event = str(structure.get("event") or "NONE")
+        reason = str(structure.get("reason") or "스윙 구조 돌파 대기")
+        ph_last = pivots_high[-1]
+        pl_last = pivots_low[-1]
+        event_key = (
+            f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:"
+            f"{event}:{latest_key}"
+        )
 
-        lower_high = swing_high < prior_high
-        higher_low = swing_low > prior_low
-        buffer_pct = max(0.0, float(LIVE_CONFIG.get("SWING_BOS_5M_BREAK_BUFFER_PCT", 0.0) or 0.0))
-        bearish_level = prior_low
-        bullish_level = prior_high
-        bearish_cross = previous_close >= bearish_level * (1.0 - buffer_pct / 100.0) and latest_close < bearish_level * (1.0 - buffer_pct / 100.0)
-        bullish_cross = previous_close <= bullish_level * (1.0 + buffer_pct / 100.0) and latest_close > bullish_level * (1.0 + buffer_pct / 100.0)
-
-        direction, event, reason = "NEUTRAL", "NONE", "스윙 구조 돌파 대기"
-        if lower_high and bearish_cross:
-            direction, event = "BEARISH", "BEARISH_BOS"
-            reason = f"낮은 고점 {swing_high:.4f} < {prior_high:.4f} 형성 후 지지 {bearish_level:.4f} 하향 돌파"
-        elif higher_low and bullish_cross:
-            direction, event = "BULLISH", "BULLISH_BOS"
-            reason = f"높은 저점 {swing_low:.4f} > {prior_low:.4f} 형성 후 저항 {bullish_level:.4f} 상향 돌파"
-
-        # Keep the latest confirmed BOS bias active between breaks so it can filter entries.
-        state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
-        saved_state = state_map.get(mode)
-        if not isinstance(saved_state, dict):
-            saved_state = {"direction": "NEUTRAL", "event_key": ""}
-        event_key = f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{event}:{latest_key}"
-        new_event = bool(direction in ("BULLISH", "BEARISH") and saved_state.get("event_key") != event_key)
-        if new_event:
-            saved_state["direction"] = direction
+        new_event = False
+        if event_direction in ("BULLISH", "BEARISH"):
+            new_event = str(saved_state.get("event_key") or "") != event_key
+            saved_state["direction"] = event_direction
             saved_state["event_key"] = event_key
+            saved_state["last_confirmed_bar_key"] = latest_key
             state_map[mode] = saved_state
-        else:
-            active_direction = str(saved_state.get("direction") or "NEUTRAL").upper()
-            if active_direction not in ("BULLISH", "BEARISH"):
-                # Recover after restart if the latest close is still beyond the structure break.
-                if lower_high and latest_close < bearish_level * (1.0 - buffer_pct / 100.0):
-                    active_direction = "BEARISH"
-                    saved_state["direction"] = active_direction
-                elif higher_low and latest_close > bullish_level * (1.0 + buffer_pct / 100.0):
-                    active_direction = "BULLISH"
-                    saved_state["direction"] = active_direction
+            active_direction = event_direction
+        elif active_direction not in ("BULLISH", "BEARISH"):
+            # On first boot during an already established move, recover only when
+            # the ordered structure and the latest completed close are both beyond the level.
+            bearish_level = structure.get("bearish_break_level")
+            bullish_level = structure.get("bullish_break_level")
+            if (
+                bool(structure.get("lower_high"))
+                and bearish_level is not None
+                and latest_close < float(bearish_level) * (1.0 - buffer_pct / 100.0)
+            ):
+                active_direction = "BEARISH"
+            elif (
+                bool(structure.get("higher_low"))
+                and bullish_level is not None
+                and latest_close > float(bullish_level) * (1.0 + buffer_pct / 100.0)
+            ):
+                active_direction = "BULLISH"
+            if active_direction in ("BULLISH", "BEARISH"):
+                saved_state["direction"] = active_direction
+                saved_state["event_key"] = f"RECOVERED:{mode}:{latest_key}:{active_direction}"
+                saved_state["last_confirmed_bar_key"] = latest_key
                 state_map[mode] = saved_state
-            direction = active_direction
-            if direction == "BEARISH":
-                reason = f"최근 확정 BOS 하락 방향 유지 | 지지 기준={bearish_level:.4f}"
-            elif direction == "BULLISH":
-                reason = f"최근 확정 BOS 상승 방향 유지 | 저항 기준={bullish_level:.4f}"
+                reason = f"완료봉 구조 돌파 상태 복원 | {reason}"
+        else:
+            if active_direction == "BEARISH":
+                reason = f"최근 확정 BOS 하락 방향 유지 | {reason}"
+            else:
+                reason = f"최근 확정 BOS 상승 방향 유지 | {reason}"
 
+        break_level = (
+            structure.get("break_level")
+            or (
+                structure.get("bearish_break_level")
+                if active_direction == "BEARISH"
+                else structure.get("bullish_break_level")
+                if active_direction == "BULLISH"
+                else None
+            )
+        )
         result = {
-            "status": "CONFIRMED" if direction != "NEUTRAL" else "WATCH",
-            "direction": direction, "event": event,
-            "swing_high": swing_high, "swing_low": swing_low,
-            "prior_swing_high": prior_high, "prior_swing_low": prior_low,
-            "bar_key": latest_key, "reason": reason,
-            "lower_high": bool(lower_high), "higher_low": bool(higher_low),
-            "break_level": bearish_level if direction == "BEARISH" else bullish_level if direction == "BULLISH" else None,
+            "status": "CONFIRMED" if active_direction in ("BULLISH", "BEARISH") else "WATCH",
+            "direction": active_direction,
+            "event": event if event_direction in ("BULLISH", "BEARISH") else "NONE",
+            "swing_high": structure.get("swing_high"),
+            "swing_low": structure.get("swing_low"),
+            "prior_swing_high": structure.get("prior_swing_high"),
+            "prior_swing_low": structure.get("prior_swing_low"),
+            "bar_key": latest_key,
+            "reason": reason,
+            "lower_high": bool(structure.get("lower_high")),
+            "higher_low": bool(structure.get("higher_low")),
+            "break_level": break_level,
+            "bearish_break_level": structure.get("bearish_break_level"),
+            "bullish_break_level": structure.get("bullish_break_level"),
+            "new_event": bool(new_event),
         }
 
         if new_event:
-            _bos_icon = "🟢" if direction == "BULLISH" else "🔴"
-            _bos_title = "상승 구조 돌파" if direction == "BULLISH" else "하락 구조 이탈"
-            _bos_message = (
-                f"{_bos_icon} [{mode} 5분 BOS] {_bos_title}\n"
+            icon = "🟢" if active_direction == "BULLISH" else "🔴"
+            title = "상승 구조 돌파" if active_direction == "BULLISH" else "하락 구조 이탈"
+            message = (
+                f"{icon} [{mode} 5분 BOS 최종 방향 확정] {title}\n"
                 f"• 완료 5분봉: {latest_key}\n"
-                f"• 현재 종가: {latest_close:.4f}\n"
-                f"• 직전 스윙 고점: {prior_high:.4f} / 최근 고점: {swing_high:.4f}\n"
-                f"• 직전 스윙 저점: {prior_low:.4f} / 최근 저점: {swing_low:.4f}\n"
-                f"• 구조: {reason}\n"
-                f"• 용도: 진입 필터 적용 — 반대 방향 신규진입 차단"
+                f"• 완료봉 종가: {latest_close:.4f}\n"
+                f"• 직전 스윙 고점: {structure.get('prior_swing_high')} / "
+                f"최근 고점: {structure.get('swing_high')}\n"
+                f"• 직전 스윙 저점: {structure.get('prior_swing_low')} / "
+                f"최근 저점: {structure.get('swing_low')}\n"
+                f"• 구조 근거: {reason}\n"
+                "• 역할: 최종 상승/하락 방향 확정, GainzAlgo는 같은 방향의 진입 신호만 허용"
             )
-            log_to_file(f"🔔 [5M SWING BOS] {mode} {direction} | {reason} | close={latest_close:.4f} | bar={latest_key}")
-            try:
-                send_telegram_message(_bos_message)
-            except Exception as _bos_send_error:
-                log_to_file(f"⚠️ [5M SWING BOS] Telegram 전송 실패: {type(_bos_send_error).__name__}: {_bos_send_error}")
+            log_to_file(
+                f"🧭 [BOS FINAL DIRECTION] {mode} {active_direction} "
+                f"| {reason} | close={latest_close:.4f} | bar={latest_key}"
+            )
+            # The shared DIRECTION/[매매] alert path sends the final BOS direction once.
         return result
-    except Exception as e:
-        log_to_file(f"⚠️ [5M SWING BOS] 계산 오류: {type(e).__name__}: {e}")
-        return {**empty, "status": "ERROR", "reason": f"{type(e).__name__}: {e}"}
-
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [5M SWING BOS] 계산 오류: {type(exc).__name__}: {exc}"
+        )
+        return _wait_result(f"{type(exc).__name__}: {exc}", status="ERROR")
 
 
 def master_quant_engine(df: pd.DataFrame) -> dict:
@@ -14983,31 +15082,48 @@ def execute_decision(
                 entry_filter_allowed,
             )
         )
-        # 11.06.11: Confirmed 5m swing BOS filters entry direction only.
-        # Opposing entries are blocked; position exits and risk management remain untouched.
+        # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
+        # Exits, hard/soft stops and other risk-management paths remain independent.
+        _bos_authority_enabled = bool(
+            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+            and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
+        )
         _bos_filter_enabled = bool(
             LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
             and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", True)
         )
-        _bos_direction = str(
-            quant_result.get("SWING_BOS_5M_DIRECTION") or "NEUTRAL"
+        _bos_direction = normalize_bos_direction(
+            quant_result.get("SWING_BOS_5M_DIRECTION")
+        )
+        _bos_status = str(
+            quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
         ).upper().strip()
+        _bos_entry_match = is_bos_entry_allowed(
+            _bos_status, _bos_direction, entry_signal
+        )
         if (
             _bos_filter_enabled
             and entry_signal in ("BULLISH", "BEARISH")
-            and _bos_direction in ("BULLISH", "BEARISH")
-            and entry_signal != _bos_direction
+            and (
+                (_bos_authority_enabled and not _bos_entry_match)
+                or (
+                    not _bos_authority_enabled
+                    and _bos_direction in ("BULLISH", "BEARISH")
+                    and entry_signal != _bos_direction
+                )
+            )
         ):
             entry_allowed = False
             entry_filter_allowed = False
             _bos_reason = str(
-                quant_result.get("SWING_BOS_5M_REASON") or "반대 방향 스윙 구조"
+                quant_result.get("SWING_BOS_5M_REASON") or "BOS 방향/확정 상태 미충족"
             )
             log_event_keepalive(
                 f"SWING_BOS_5M_ENTRY_BLOCK_{mode}_{entry_signal}",
                 f"🛡️ [5M BOS ENTRY BLOCK] {mode} {entry_signal} 신규진입 보류 "
-                f"| 활성 BOS={_bos_direction} | {_bos_reason} "
-                "| 기존 포지션 청산·익절·손절은 계속 허용",
+                f"| BOS={_bos_direction} status={_bos_status} "
+                f"| authority={'FINAL' if _bos_authority_enabled else 'FILTER'} "
+                f"| {_bos_reason} | 보유 포지션의 손절/익절 관리는 계속 허용",
                 interval_sec=60,
             )
         if bool(quant_result.get("EMA520_WARMUP_ACTIVE", False)):
@@ -31462,6 +31578,33 @@ def data_thread():
 
                 if isinstance(_gainz_event, dict):
                     _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
+                    _bos_authority_enabled = bool(
+                        LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                    )
+                    if (
+                        _bos_authority_enabled
+                        and _gainz_direction in ("BULLISH", "BEARISH")
+                        and not is_bos_entry_allowed(
+                            quant_result.get("SWING_BOS_5M_STATUS"),
+                            quant_result.get("SWING_BOS_5M_DIRECTION"),
+                            _gainz_direction,
+                        )
+                    ):
+                        _bos_gate_direction = normalize_bos_direction(
+                            quant_result.get("SWING_BOS_5M_DIRECTION")
+                        )
+                        _bos_gate_status = str(
+                            quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
+                        ).upper().strip()
+                        log_event_keepalive(
+                            f"GAINZ_BOS_ENTRY_BLOCK_{mode}_{_gainz_direction}",
+                            f"🛡️ [GAINZ/BOS ENTRY BLOCK] {mode} GainzAlgo {_gainz_direction} 신호 보류 "
+                            f"| 최종 BOS={_bos_gate_direction} status={_bos_gate_status} "
+                            "| BOS 확정 방향과 일치하는 진입 신호만 허용",
+                            interval_sec=60,
+                        )
+                        _gainz_event = None
+                        _gainz_direction = "NEUTRAL"
                     if _gainz_direction in ("BULLISH", "BEARISH"):
                         _gainz_new_signal_event = True
                         new_signal = _gainz_direction
@@ -31561,28 +31704,91 @@ def data_thread():
                     )
 
                 if not _gainz_new_signal_event:
-                    new_signal = "NEUTRAL"
-                    reason = "GAINZALGO_PYTHON_WAITING_FOR_FRESH_CONFIRMED_SIGNAL"
-                    quant_result["TREND_DIRECTION"] = "NEUTRAL"
-                    quant_result["SIGNAL"] = "NEUTRAL"
-                    quant_result["REASON"] = reason
-                    quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
+                    if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+                        new_signal = normalize_bos_direction(
+                            quant_result.get("SWING_BOS_5M_DIRECTION")
+                        )
+                        reason = (
+                            f"BOS final={new_signal} | "
+                            "GainzAlgo의 동일 방향 신규 진입 신호 대기"
+                        )
+                        quant_result["TREND_DIRECTION"] = new_signal
+                        quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                        quant_result["SIGNAL"] = new_signal
+                        quant_result["REASON"] = reason
+                        quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
+                    else:
+                        new_signal = "NEUTRAL"
+                        reason = "GAINZALGO_PYTHON_WAITING_FOR_FRESH_CONFIRMED_SIGNAL"
+                        quant_result["TREND_DIRECTION"] = "NEUTRAL"
+                        quant_result["SIGNAL"] = "NEUTRAL"
+                        quant_result["REASON"] = reason
+                        quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
                     quant_result["ENGINE"] = "GAINZALGO_PYTHON"
                     quant_result["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
                     quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
                     LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
                     LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh confirmed GainzAlgo Python signal"
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh GainzAlgo signal aligned with the confirmed BOS direction"
                     quant_result["EMA520_WARMUP_ACTIVE"] = False
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     entry_filter_allowed = False
                     ema520_warmup_active = False
                     kor_gap_open_entry_active = False
 
-            # 11.07.02: USA direction authority is the live SOXL/SOXS completed-bar Quant engine only.
-            # PHLX daily/intraday direction, SOX news scores and SOXX proxy cannot veto or override a Quant signal.
-            if mode == "USA":
+            # 11.07.04: The ordered 5-minute BOS structure is the final direction authority for KOR and USA.
+            # EMA520 remains a diagnostic candidate; GainzAlgo only times entries in the same BOS direction.
+            _bos_final_authority_enabled = bool(
+                LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+            )
+            if _bos_final_authority_enabled:
+                _bos_final = apply_bos_final_direction(quant_result, enabled=True)
+                quant_result.update(_bos_final)
+                _bos_final_direction = normalize_bos_direction(
+                    quant_result.get("BOS_FINAL_DIRECTION")
+                )
+                _bos_final_status = str(
+                    quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
+                ).upper().strip()
+                new_signal = _bos_final_direction
+                quant_result["TREND_DIRECTION"] = new_signal
+                quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                quant_result["SIGNAL"] = new_signal
+                quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
+                quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                quant_result["BOS_ENTRY_ALLOWED"] = bool(
+                    is_bos_entry_allowed(
+                        _bos_final_status,
+                        _bos_final_direction,
+                        _bos_final_direction,
+                    )
+                )
+                _ema_candidate = normalize_bos_direction(
+                    quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                )
+                if new_signal in ("BULLISH", "BEARISH"):
+                    reason = (
+                        f"5분 BOS 최종 방향={new_signal} | 상태={_bos_final_status} "
+                        f"| EMA520 후보={_ema_candidate} | "
+                        f"{quant_result.get('SWING_BOS_5M_REASON') or '최근 확정 BOS 방향 유지'}"
+                    )
+                else:
+                    reason = (
+                        f"5분 BOS 방향 미확정 | 상태={_bos_final_status} "
+                        f"| EMA520 후보={_ema_candidate} | 신규 방향 WAIT"
+                    )
+                    entry_filter_allowed = False
+                quant_result["REASON"] = reason
+                LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                if mode == "USA":
+                    LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                    quant_result["USA_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                    quant_result["USA_QUANT_DIRECTION"] = _ema_candidate
+                    quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_candidate
+                _capture_ai_quant_snapshot(quant_result, mode=mode)
+            elif mode == "USA":
+                # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
                 if _usa_quant_candidate in ("BULLISH", "BEARISH"):
                     new_signal = _usa_quant_candidate
@@ -31745,6 +31951,7 @@ def data_thread():
                 # KOR opening guard is disabled; the actionable direction may be recorded from 09:00.
                 and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                 and new_signal in ("BULLISH", "BEARISH")
+                and (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
                 and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
                 and (first_signal_for_session or new_signal != last_notice_direction)
                 and "⏳" not in str(reason)
@@ -31768,7 +31975,8 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• 판단 엔진: {quant_result.get('SIGNAL_ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}\n"
+                        f"• 최종 방향 엔진: {quant_result.get('SIGNAL_ENGINE', 'SWING_BOS_5M')}\n"
+                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
                         f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
@@ -32176,6 +32384,7 @@ def data_thread():
 
             timing_alert_allowed = (
                 not ema520_warmup_active
+                and (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
                 and new_signal in ("BULLISH", "BEARISH")
                 and (kor_gap_open_entry_active or not _market_open_warmup_quiet)
                 and (
@@ -32241,7 +32450,9 @@ def data_thread():
                     f"• 이전 방향: {_direction_notice_previous_direction or prev_signal}\n"
                     f"• 최종 방향: {new_signal} ({'상승' if new_signal == 'BULLISH' else '하락'}) "
                     f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
-                    "• 구분: 확정 방향 알림 (주문/체결 여부와 별개)"
+                    f"• 확정 엔진: 5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}\n"
+                    f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
+                    "• 구분: 확정 방향 알림 (GainzAlgo 진입 신호/주문과 별개)"
                 )
                 log_to_file(_direction_notice_message)
                 _direction_sheet_queued = bool(
@@ -32276,7 +32487,10 @@ def data_thread():
             # 예외는 KST 08:00~10:00 AFTER→DAY 공백과 DAY 종료 직전 10분 청산 구간뿐이다.
             # 10.29.15: 장중 방향/알림/주문은 server.py 내 GainzAlgo Python 계산 결과가 결정한다. Webhook은 사용하지 않는다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
-            if new_signal in ("BULLISH", "BEARISH"):
+            if (
+                new_signal in ("BULLISH", "BEARISH")
+                and (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
+            ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
                 volume_gate = {"allowed": True, "rvol": None, "reason": "PRICE_PATTERN_CORE"}
@@ -32672,6 +32886,9 @@ def data_thread():
                             else ""
                         )
                         + f"• 판단: {target_word}\n"
+                        f"• 최종 방향 엔진: 5분 BOS ({quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')})\n"
+                        f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
+                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
                         + (f" | {_entry_reason}" if _entry_reason else "")
                         + f"\n{_trade_status}\n"
