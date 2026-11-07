@@ -106,5 +106,51 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertFalse(is_bos_entry_allowed("ACTIVE", "BEARISH", "BULLISH"))
 
 
+    def test_opposite_break_is_classified_as_choch(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 102.0)],
+            previous_close=104.2,
+            latest_close=103.8,
+            prior_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["event"], "BEARISH_CHOCH")
+        self.assertEqual(result["event_type"], "CHOCH")
+
+    def test_same_direction_break_remains_bos(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 102.0)],
+            previous_close=104.2,
+            latest_close=103.8,
+            prior_direction="BEARISH",
+        )
+        self.assertEqual(result["event"], "BEARISH_BOS")
+        self.assertEqual(result["event_type"], "BOS")
+
+    def test_missed_crossing_bar_can_confirm_opposite_direction_once(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 102.0)],
+            previous_close=103.8,
+            latest_close=103.7,
+            prior_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["event"], "BEARISH_CHOCH")
+
+    def test_already_active_same_direction_does_not_repeat_event(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 102.0)],
+            previous_close=103.8,
+            latest_close=103.7,
+            prior_direction="BEARISH",
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["event"], "NONE")
+
+
 if __name__ == "__main__":
     unittest.main()
