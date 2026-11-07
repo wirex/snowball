@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.07.02
-# 11.07.02: Make USA direction SOXL/SOXS Quant-only; remove PHLX SOX veto/override from trading and use the same Quant state for FINAL DIRECTION.
+# Version: 11.07.03
+# 11.07.03: Rename PHLX SOX reports to observation-only market context; remove SOX final/trade-stance wording from /ai and Telegram.
 # Version: 11.06.18
 # 11.06.18: When PHLX SOX is unavailable/out-of-cycle, live USA Quant direction outranks stale direct-news bias; preserve current-cycle PHLX priority.
 # 11.06.16: Allow USA FINAL DIRECTION binary alerts in Google Sheets TRADING and store their exact direction.
@@ -319,9 +319,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.07.02"
+VERSION = "11.07.03"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.07.02"
+USA_ENGINE_VERSION = "11.07.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -22868,7 +22868,7 @@ def _format_usa_macro_metric(item):
             return "🔴"
         return "🟡"
 
-    parts = [f"• {symbol} {label}:"]
+    parts = [f"• [참고/매매 미반영] {symbol} {label}:"]
 
     # Daily dot uses sentiment_direction (polarity-adjusted), not raw price direction.
     if item.get("daily_available"):
@@ -22971,45 +22971,11 @@ def _usa_direction_signal_message(direction):
 
 
 def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
-    direction = str(snapshot.get("direction") or "INSUFFICIENT").upper().strip()
-    basis = str(snapshot.get("basis") or "INSUFFICIENT").upper()
-    icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡", "INSUFFICIENT": "⚪"}
-    if basis == "DAILY":
-        basis_text = "PHLX SOX 실제 지수의 최근 유효 일간 종가 기준"
-    elif basis == "DAILY_NEUTRAL_INTRADAY":
-        basis_text = "일간 SOX 방향은 기준 미달 — 최신 완료 5/15분 SOX로 보완"
-    elif basis == "INTRADAY_FALLBACK":
-        basis_text = "일간 SOX 데이터 부족 — 최신 완료 5/15분 SOX 임시 기준"
-    elif basis == "DAILY_NEUTRAL":
-        basis_text = "유효한 SOX 일간 데이터는 있으나 설정 변화폭 미달"
-    elif basis == "INTRADAY_MIXED":
-        basis_text = "SOX 5/15분 완료봉 신호 혼조 또는 기준 변화폭 미달"
-    else:
-        basis_text = "PHLX SOX 직접 데이터 부족 — SOXX·나스닥으로 최종 방향을 대체하지 않음"
-
-    if direction == "BULLISH":
-        title = "상승 우세 — SOX BULLISH"
-        stance = "SOXL 우호 / SOXS 불리 (참고 방향)"
-    elif direction == "BEARISH":
-        title = "하락 우세 — SOX BEARISH"
-        stance = "SOXL 주의 / SOXS 우호 (참고 방향)"
-    elif direction == "NEUTRAL":
-        title = "중립 — SOX 방향 근거 부족 또는 단기 혼조"
-        stance = "SOXL·SOXS 방향을 단정하지 않음"
-    else:
-        title = "판단 보류 — SOX 직접 데이터 부족"
-        stance = "SOXL·SOXS 방향을 단정하지 않음"
-
-    macro_alignment = str(snapshot.get("macro_alignment") or "NO_DATA").upper()
-    macro_labels = {
-        "SUPPORTIVE": "SOX 방향을 보조 확인",
-        "OPPOSING": "SOX 방향과 반대되는 부담 요인",
-        "MIXED": "SOX 보조 요인 혼조",
-        "UPWARD_BACKDROP": "거시 환경은 우호적이나 SOX 방향 근거는 별도",
-        "DOWNWARD_BACKDROP": "거시 환경은 비우호적이나 SOX 방향 근거는 별도",
-        "MIXED_BACKDROP": "거시 환경 혼조",
-        "NO_DATA": "보조 거시 데이터 부족",
-    }.get(macro_alignment, "보조 거시 데이터 확인 중")
+    """Format PHLX/SOXX/macro readings as observation-only context; never as a trade verdict."""
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    sox_daily_direction = str(snapshot.get("sox_daily_direction") or "UNAVAILABLE").upper().strip()
+    sox_intraday_direction = str(snapshot.get("sox_intraday_direction") or "UNAVAILABLE").upper().strip()
+    soxx_direction = str(snapshot.get("soxx_direction") or "UNAVAILABLE").upper().strip()
 
     sox_5m = snapshot.get("sox_intraday_change_5m")
     sox_15m = snapshot.get("sox_intraday_change_15m")
@@ -23017,6 +22983,7 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
         f"5분 {float(sox_5m):+.2f}% / 15분 {float(sox_15m):+.2f}%"
         if sox_5m is not None and sox_15m is not None
         else f"5분 {float(sox_5m):+.2f}%" if sox_5m is not None
+        else f"15분 {float(sox_15m):+.2f}%" if sox_15m is not None
         else "최신 완료봉 없음"
     )
     sox_daily_text = (
@@ -23031,38 +22998,45 @@ def _format_usa_macro_mood_message(snapshot, report_label="현재 현황"):
         f"{float(snapshot.get('soxx_intraday_change_15m')):+.2f}%"
         if snapshot.get("soxx_intraday_change_15m") is not None else "N/A"
     )
+
+    macro_alignment = str(snapshot.get("macro_alignment") or "NO_DATA").upper().strip()
+    macro_labels = {
+        "SUPPORTIVE": "관찰 지표 우호적",
+        "OPPOSING": "관찰 지표 부담",
+        "MIXED": "관찰 지표 혼조",
+        "UPWARD_BACKDROP": "상방 배경 참고",
+        "DOWNWARD_BACKDROP": "하방 배경 참고",
+        "MIXED_BACKDROP": "거시 환경 혼조 참고",
+        "NO_DATA": "관찰용 거시 데이터 부족",
+    }.get(macro_alignment, "관찰용 거시 데이터 확인 중")
+
     rows = [
-        "🌎 [USA MARKET CONTEXT MONITOR]",
+        "🌎 [USA MARKET CONTEXT — 참고 정보 (매매 미반영)]",
         f"• 알림 구분: {report_label}",
-        f"• SOX 최종 방향: {icons.get(direction, '⚪')} {direction}",
-        f"• 판단 기준: {basis_text}",
-        f"• 직접 지수 출처: ^SOX — PHLX Semiconductor Index",
-        f"• SOX 일간 방향: {snapshot.get('sox_daily_direction', 'UNAVAILABLE')} | 일간 {sox_daily_text} | 거래일 {snapshot.get('sox_daily_trade_date') or '확인 불가'}",
-        f"• SOX 단기 방향: {snapshot.get('sox_intraday_direction', 'UNAVAILABLE')} | {sox_short_text}",
-        f"• SOXL/SOXS 기초지수 대조: SOXX {snapshot.get('soxx_direction', 'UNAVAILABLE')} | 일간 {soxx_daily_text} | 15분 {soxx_short_text}",
-        f"• 기초지수 대조: {snapshot.get('execution_warning') or '확인 중'}",
-        f"• 거시 보조 점수: {float(snapshot.get('macro_score') or 0):+.2f} | {macro_labels}",
-        f"• SOX 방향과 일치한 보조지표: {snapshot.get('macro_supporting_count', 0)}개 / 반대: {snapshot.get('macro_opposing_count', 0)}개",
-        f"• 판단 시각: {snapshot.get('captured_at_kst', '-')} KST",
+        "• 용도: PHLX SOX / SOXX / 거시 지표 관찰 전용",
+        "• 매매 방향 결정: 미사용 — USA FINAL DIRECTION과 매매는 SOXL/SOXS 완료봉 QUANT만 사용",
+        f"• PHLX SOX 일간 참고값: {sox_daily_direction} | 변화 {sox_daily_text} | 거래일 {snapshot.get('sox_daily_trade_date') or '확인 불가'}",
+        f"• PHLX SOX 단기 참고값: {sox_intraday_direction} | {sox_short_text}",
+        f"• SOXX 참고값: {soxx_direction} | 일간 {soxx_daily_text} | 15분 {soxx_short_text}",
+        f"• SOX/매크로 관찰 점수: {float(snapshot.get('macro_score') or 0):+.2f} | {macro_labels}",
+        f"• 관찰 지표 정합: 우호 {snapshot.get('macro_supporting_count', 0)}개 / 부담 {snapshot.get('macro_opposing_count', 0)}개",
+        f"• 수집 시각: {snapshot.get('captured_at_kst', '-')} KST",
     ]
+
     if bool(snapshot.get("sox_intraday_conflict")):
-        rows.append("⚠️ SOX 일간 방향과 단기 완료봉 방향이 반대입니다. 일간 방향을 주 추세로 표시하고 단기 반등/반락을 별도 경고합니다.")
+        rows.append("ℹ️ SOX 일간/단기 관찰값이 서로 다릅니다. 어느 쪽도 매매 방향으로 채택하지 않습니다.")
     if bool(snapshot.get("soxx_divergence")):
-        rows.append("🚨 PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX)가 반대 방향입니다. 레버리지 ETF와 지수 방향이 어긋날 수 있으므로 확신도를 낮춰 해석하세요.")
+        rows.append("ℹ️ PHLX SOX와 SOXX 관찰값이 다릅니다. 참고 정보로만 표시하며 Quant 방향·진입을 변경하지 않습니다.")
 
     metrics = snapshot.get("metrics") or {}
     for symbol in ("^SOX", "SOXX", "NQ=F", "^VIX", "^TNX", "CL=F"):
         item = metrics.get(symbol)
         if isinstance(item, dict):
             rows.append(_format_usa_macro_metric(item))
-    if bool(snapshot.get("soxx_divergence")):
-        stance = "PHLX SOX와 SOXL/SOXS 기초지수 대리(SOXX) 불일치 — SOXL/SOXS 방향 확신 낮춤"
-    elif direction == "INSUFFICIENT":
-        stance = "PHLX SOX 직접 데이터 부족 — SOXX는 비교용으로만 보관, 방향 대체 안 함"
+
     rows.extend([
-        f"• SOXL/SOXS 참고: {stance}",
-        "ℹ️ 이 PHLX SOX/SOXX 자료는 관찰 전용입니다. USA FINAL DIRECTION과 매매 방향은 SOXL/SOXS 완료봉 QUANT만 결정합니다.",
-        "• 관찰 전용: PHLX SOX와 거시 데이터는 Snowball QUANT·매수/매도·손절 방향을 변경하지 않습니다.",
+        "• 해석 원칙: 이 보고서는 BULLISH/BEARISH 매매 신호나 SOXL/SOXS 우호·불리 결론을 제공하지 않습니다.",
+        "• 최종 방향과 매매 판단은 SOXL/SOXS 완료봉 QUANT에만 따릅니다.",
     ])
     return "\n".join(rows)
 
@@ -23683,10 +23657,10 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
             else "방향 미확정 — 매매 목표 종목 없음"
         )
         lines = [
-            f"🧠 [LOCAL AI 참고] USA QUANT — {icon} {direction}",
+            f"🧠 [LOCAL AI 참고] USA QUANT 최종 방향 — {icon} {direction}",
             f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
             f"• 최종 방향 기준: SOXL/SOXS 완료봉 QUANT ({effective_quant_direction})",
-            "• PHLX SOX 일간·장중 방향: 관찰 전용 — USA FINAL DIRECTION/매매 승인·차단에 미사용",
+            "• PHLX SOX: 참고 정보 (매매 미반영) — 일간·장중 방향 모두 관찰 전용",
             f"• PHLX SOX 일간 참고값: {float(daily_change):+.2f}% ({snap.get('sox_daily_direction')})" if daily_change is not None else "• PHLX SOX 일간 참고값: 데이터 없음",
             f"• PHLX SOX 단기 참고값: 5분 {float(ch5):+.2f}% / 15분 {float(ch15):+.2f}%" if ch5 is not None and ch15 is not None else "• PHLX SOX 단기 참고값: 완료봉 데이터 부족",
             f"• SOXX 참고 방향: {soxx_direction} | PHLX 괴리는 관찰 정보만 제공",
@@ -24474,22 +24448,22 @@ def _send_ai_result_with_naver_briefing(message, manual_ai=False):
             macro_regime = str(macro_snapshot.get("regime") or "INSUFFICIENT")
             if macro_regime == "INSUFFICIENT":
                 macro_text = (
-                    "🌎 [USA MACRO MONITOR]\n"
-                    "• 시장 분위기: 🟡 판단 보류 — 최신 유효 지표/방향 근거 부족\n"
-                    "• QUANT 방향·주문에는 영향 없음"
+                    "🌎 [USA MARKET CONTEXT — 참고 정보 (매매 미반영)]\n"
+                    "• 관찰용 데이터가 부족합니다. PHLX SOX 방향으로 매매 판단을 하지 않습니다.\n"
+                    "• USA FINAL DIRECTION과 주문은 SOXL/SOXS 완료봉 QUANT만 사용합니다."
                 )
             else:
                 macro_text = _format_usa_macro_mood_message(macro_snapshot)
-            if "🌎 [USA MACRO MONITOR]" not in result_text:
+            if "🌎 [USA MARKET CONTEXT" not in result_text and "🌎 [USA MACRO MONITOR]" not in result_text:
                 result_text = f"{result_text}\n\n{macro_text}".strip()
         except Exception as exc:
             log_to_file(
-                f"⚠️ [USA MACRO MONITOR] /ai 결과 결합 실패: "
+                f"⚠️ [USA MARKET CONTEXT] /ai 결과 결합 실패: "
                 f"{type(exc).__name__}: {str(exc)[:200]}"
             )
             result_text = (
-                f"{result_text}\n\n🌎 [USA MACRO MONITOR]\n"
-                "• 현재 매크로 지표를 가져오지 못했습니다. 기존 AI/QUANT 판단과는 별개입니다."
+                f"{result_text}\n\n🌎 [USA MARKET CONTEXT — 참고 정보 (매매 미반영)]\n"
+                "• 관찰용 시장 데이터를 가져오지 못했습니다. USA QUANT 방향과 매매에는 영향이 없습니다."
             )
     send_telegram_message(result_text, manual_ai=manual_ai)
 
