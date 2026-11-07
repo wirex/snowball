@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.07.01
+# 11.07.01: Latch confirmed same-cycle PHLX SOX intraday reversals; require two fresh opposite completed 5m/15m confirmations before releasing the direction.
 # Version: 11.06.18
 # 11.06.18: When PHLX SOX is unavailable/out-of-cycle, live USA Quant direction outranks stale direct-news bias; preserve current-cycle PHLX priority.
 # 11.06.16: Allow USA FINAL DIRECTION binary alerts in Google Sheets TRADING and store their exact direction.
@@ -317,9 +319,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.06.18"
+VERSION = "11.07.01"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.06.18"
+USA_ENGINE_VERSION = "11.07.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -460,6 +462,7 @@ from snowball_gainz_context import (
     build_completed_5m_context,
     should_release_first_session_direction,
 )
+from usa_direction_state import update_sox_intraday_reversal_state
 import requests
 import pytz
 import gspread
@@ -2802,9 +2805,14 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             direction = quant_direction
             direction_source = "CONFIRMED_LIVE_COUNTERTREND"
         elif sox_direction in ("BULLISH", "BEARISH") and bool(sox_snapshot.get("monitor_confirmed")):
-            # A current-cycle PHLX direction remains the first authority.
+            # A current-cycle PHLX direction remains the first authority. Keep a
+            # latched intraday reversal distinct from the raw daily-cycle baseline.
             direction = sox_direction
-            direction_source = "PHLX_SOX"
+            direction_source = (
+                "PHLX_SOX_INTRADAY_LATCH"
+                if str(sox_snapshot.get("basis") or "") == "INTRADAY_REVERSAL_LATCH"
+                else "PHLX_SOX"
+            )
         elif quant_direction in ("BULLISH", "BEARISH"):
             # If PHLX is closed, stale, or out-of-cycle, use the live price-based
             # Snowball direction. News may explain the risk, but cannot reverse it.
@@ -2851,6 +2859,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         log_to_file(
             f"🧭 [USA FINAL DIRECTION] sent={sent} | direction={direction} "
             f"| authority={direction_source} | SOX={sox_direction} "
+            f"| SOX_BASIS={sox_snapshot.get('basis') or 'UNKNOWN'} "
             f"| SLM={news_direction}/{news_evidence} fresh={slm_fresh} "
             f"| Quant={quant_direction} | Local={local_candidate} | BOS5M={bos_direction} "
             f"| Naver={naver_direction} | Macro={macro_alignment} fresh={macro_fresh} "
@@ -25103,83 +25112,72 @@ def _resolve_live_usa_sox_primary_direction():
         strict_intraday_direction = "UNCONFIRMED"
 
     reversal_state = LIVE_CONFIG.get("_USA_SOX_INTRADAY_REVERSAL_CONFIRM_STATE") or {}
-    if not isinstance(reversal_state, dict):
-        reversal_state = {}
-    if str(reversal_state.get("trade_date") or "") != str(current_trade_date):
-        reversal_state = {
-            "trade_date": str(current_trade_date),
-            "direction": "",
-            "count": 0,
-            "last_snapshot_ts": 0.0,
-        }
-
     try:
         current_snapshot_ts = float(monitor_ts or 0.0)
-        last_snapshot_ts = float(reversal_state.get("last_snapshot_ts") or 0.0)
-        reversal_count = max(0, int(reversal_state.get("count") or 0))
     except (TypeError, ValueError):
-        current_snapshot_ts, last_snapshot_ts, reversal_count = 0.0, 0.0, 0
+        current_snapshot_ts = 0.0
 
-    daily_opposition = bool(
-        daily_same_trade_day
-        and monitor_daily_direction in ("BULLISH", "BEARISH")
-        and strict_intraday_direction in ("BULLISH", "BEARISH")
-        and strict_intraday_direction != monitor_daily_direction
+    # Once a same-cycle live PHLX reversal is confirmed, keep that direction.
+    # A temporary loss of the 5m/15m threshold must not silently restore the daily bias.
+    reversal_state = update_sox_intraday_reversal_state(
+        reversal_state,
+        trade_date=current_trade_date,
+        snapshot_ts=current_snapshot_ts,
+        daily_direction=monitor_daily_direction if daily_same_trade_day else "UNAVAILABLE",
+        strict_direction=strict_intraday_direction,
+        monitor_recent=monitor_recent,
     )
-    if monitor_recent and current_snapshot_ts > last_snapshot_ts + 0.001:
-        if daily_opposition:
-            if str(reversal_state.get("direction") or "") == strict_intraday_direction:
-                reversal_count += 1
-            else:
-                reversal_count = 1
-            reversal_state["direction"] = strict_intraday_direction
-        else:
-            reversal_count = 0
-            reversal_state["direction"] = ""
-        reversal_state["last_snapshot_ts"] = current_snapshot_ts
-    elif not monitor_recent:
-        reversal_count = 0
-        reversal_state["direction"] = ""
-
-    reversal_state["trade_date"] = str(current_trade_date)
-    reversal_state["count"] = reversal_count
     LIVE_CONFIG["_USA_SOX_INTRADAY_REVERSAL_CONFIRM_STATE"] = reversal_state
-    intraday_reversal_confirmed = bool(
-        monitor_recent
-        and intraday_same_trade_day
-        and daily_opposition
-        and reversal_count >= 2
-        and reversal_state.get("direction") == strict_intraday_direction
+
+    latched_intraday_direction = str(
+        reversal_state.get("confirmed_direction") or ""
+    ).upper().strip()
+    latched_same_trade_date = (
+        str(reversal_state.get("trade_date") or "") == str(current_trade_date)
+    )
+    if latched_intraday_direction not in ("BULLISH", "BEARISH") or not latched_same_trade_date:
+        latched_intraday_direction = ""
+
+    reversal_count = max(
+        0,
+        int(
+            reversal_state.get("candidate_count")
+            or reversal_state.get("confirmed_count")
+            or 0
+        ),
+    )
+    intraday_reversal_confirmed = bool(latched_intraday_direction)
+    resolved_intraday_reversal_direction = (
+        latched_intraday_direction or strict_intraday_direction
     )
 
-    if daily_same_trade_day and monitor_daily_direction in ("BULLISH", "BEARISH"):
-        if intraday_reversal_confirmed:
-            direction = strict_intraday_direction
-            source = "PHLX SOX 당일 5·15분 장중 역전 확인"
-            basis = "INTRADAY_REVERSAL"
-            confidence = 85.0
-            reason = (
-                f"daily={monitor_daily_direction} ({sox_daily_change if sox_daily_change is not None else 'N/A'}%) "
-                f"but completed SOX 5m={sox_intraday_change_5m:+.3f}% and "
-                f"15m={sox_intraday_change_15m:+.3f}% confirmed {direction} "
-                f"on {reversal_count} monitor polls"
+    if intraday_reversal_confirmed:
+        direction = latched_intraday_direction
+        source = "PHLX SOX 당일 5·15분 장중 반전 확정 유지"
+        basis = "INTRADAY_REVERSAL_LATCH"
+        confidence = 85.0
+        reason = (
+            f"same-cycle completed SOX 5m/15m reversal remains locked={direction} | "
+            f"daily={monitor_daily_direction} | current_strict={strict_intraday_direction} | "
+            f"pending_opposite={reversal_state.get('candidate_direction') or 'NONE'} "
+            f"{reversal_state.get('candidate_count') or 0}/2"
+        )
+    elif daily_same_trade_day and monitor_daily_direction in ("BULLISH", "BEARISH"):
+        direction = monitor_daily_direction
+        source = "PHLX SOX 당일 거래일 일간 지수 — 장중 반전 확인 전까지 기준"
+        basis = "DAILY_CYCLE"
+        confidence = 80.0
+        reason = (
+            f"SOX daily trade_date={sox_daily_trade_date} matches "
+            f"USA trade_date={current_trade_date} | "
+            f"daily={direction} ({sox_daily_change if sox_daily_change is not None else 'N/A'}%)"
+        )
+        if strict_intraday_direction in ("BULLISH", "BEARISH") and strict_intraday_direction != direction:
+            reason += (
+                f" | opposing live SOX intraday candidate={strict_intraday_direction} "
+                f"(5m={sox_intraday_change_5m}, 15m={sox_intraday_change_15m}) "
+                f"confirmation={reversal_count}/2"
             )
-        else:
-            direction = monitor_daily_direction
-            source = "PHLX SOX 당일 거래일 일간 지수 — 장중 반전 확인 전까지 기준"
-            basis = "DAILY_CYCLE"
-            confidence = 80.0
-            reason = (
-                f"SOX daily trade_date={sox_daily_trade_date} matches "
-                f"USA trade_date={current_trade_date} | "
-                f"daily={direction} ({sox_daily_change if sox_daily_change is not None else 'N/A'}%)"
-            )
-            if strict_intraday_direction in ("BULLISH", "BEARISH") and strict_intraday_direction != direction:
-                reason += (
-                    f" | opposing live SOX intraday candidate={strict_intraday_direction} "
-                    f"(5m={sox_intraday_change_5m}, 15m={sox_intraday_change_15m}) "
-                    f"confirmation={reversal_count}/2"
-                )
     elif intraday_same_trade_day and monitor_intraday_direction in ("BULLISH", "BEARISH"):
         direction = monitor_intraday_direction
         source = "PHLX SOX 당일 장중 완료봉"
@@ -25260,9 +25258,11 @@ def _resolve_live_usa_sox_primary_direction():
         "monitor_intraday_direction": monitor_intraday_direction,
         "monitor_intraday_trade_date": intraday_trade_date or "UNAVAILABLE",
         "monitor_intraday_same_trade_day": intraday_same_trade_day,
-        "monitor_intraday_reversal_direction": strict_intraday_direction,
+        "monitor_intraday_reversal_direction": resolved_intraday_reversal_direction,
         "monitor_intraday_reversal_confirmed": intraday_reversal_confirmed,
         "monitor_intraday_reversal_count": reversal_count,
+        "monitor_intraday_reversal_pending_direction": str(reversal_state.get("candidate_direction") or "UNAVAILABLE"),
+        "monitor_intraday_reversal_pending_count": int(reversal_state.get("candidate_count") or 0),
         "monitor_daily_change_pct": sox_daily_change,
         "monitor_intraday_change_5m": sox_intraday_change_5m,
         "monitor_intraday_change_15m": sox_intraday_change_15m,
@@ -25292,21 +25292,28 @@ def _usa_confirmed_countertrend_reversal(quant_result, candidate_direction, sox_
     if candidate not in ("BULLISH", "BEARISH"):
         return False, "방향 후보 미확정"
 
-    # A fresh same-day cash-index intraday signal retains authority. Do not bypass an
-    # opposing PHLX intraday direction merely because ETFs or technicals are stronger.
+    # A previously confirmed same-cycle SOX reversal remains authoritative
+    # until two fresh completed 5m/15m snapshots confirm the opposite direction.
+    if bool(gate.get("monitor_intraday_reversal_confirmed")):
+        latched_sox_intraday = str(
+            gate.get("monitor_intraday_reversal_direction") or "UNAVAILABLE"
+        ).upper().strip()
+        if latched_sox_intraday in ("BULLISH", "BEARISH"):
+            if latched_sox_intraday == candidate:
+                return True, "PHLX SOX 장중 반전 확정 방향 유지"
+            return False, (
+                f"PHLX SOX 장중 확정 방향={latched_sox_intraday}; "
+                f"반대 후보={candidate} — 반대 완료 5m/15m 2회 확인 대기"
+            )
+
+    # Without an active reversal latch, fresh same-day PHLX intraday data still
+    # blocks an unsupported opposite ETF/technical reversal.
     if bool(gate.get("monitor_intraday_same_trade_day")):
         live_sox_intraday = str(
             gate.get("monitor_intraday_direction") or "UNAVAILABLE"
         ).upper().strip()
-        if live_sox_intraday in ("BULLISH", "BEARISH"):
-            if (
-                live_sox_intraday == candidate
-                and bool(gate.get("monitor_intraday_reversal_confirmed"))
-            ):
-                return True, "PHLX SOX 5·15분 장중 반전 2회 확인"
-            if live_sox_intraday != candidate:
-                return False, "당일 PHLX SOX 장중 반대방향 — 독립 반전 확인 대기"
-            # PHLX agrees with the candidate; the normal SOX authority path handles it.
+        if live_sox_intraday in ("BULLISH", "BEARISH") and live_sox_intraday != candidate:
+            return False, "당일 PHLX SOX 장중 반대방향 — 독립 반전 확인 대기"
 
     if daily_same_cycle and daily_direction in ("BULLISH", "BEARISH"):
         if candidate == daily_direction:
