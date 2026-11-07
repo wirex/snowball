@@ -33,7 +33,7 @@ class TestBosDirectionAuthority(unittest.TestCase):
     def test_lower_high_without_intervening_support_does_not_confirm(self):
         result = evaluate_bos_structure(
             pivots_high=[(1, 110.0), (5, 108.0)],
-            pivots_low=[(2, 104.0), (7, 102.0)],
+            pivots_low=[(0, 104.0), (7, 102.0)],
             previous_close=104.2,
             latest_close=103.8,
         )
@@ -41,7 +41,7 @@ class TestBosDirectionAuthority(unittest.TestCase):
 
     def test_higher_low_without_intervening_resistance_does_not_confirm(self):
         result = evaluate_bos_structure(
-            pivots_high=[(2, 101.0), (7, 103.0)],
+            pivots_high=[(0, 101.0), (7, 103.0)],
             pivots_low=[(1, 95.0), (5, 97.0)],
             previous_close=100.8,
             latest_close=101.2,
