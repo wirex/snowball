@@ -7611,12 +7611,19 @@ def apply_saved_engine_state(current_mode: str) -> str:
             }
         else:
             _bos_states[mode] = {"direction": "NEUTRAL", "event_key": ""}
-            if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
-                saved_trend = "NEUTRAL"
-                LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
-                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
-                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
         LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
+
+        if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+            # BOS, including a saved NEUTRAL, always outranks any legacy EMA/Quant
+            # direction restored from a pre-BOS state file.
+            saved_trend = normalize_bos_direction(_bos_states[mode].get("direction"))
+            LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
+            LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_trend
+            LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = (
+                saved_trend if saved_trend in ("BULLISH", "BEARISH") else None
+            )
+            LIVE_CONFIG["_STATE_RESTORED"] = saved_trend in ("BULLISH", "BEARISH")
+            LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
 
         restore_msg = (
             f"✅ [STATE] {age}초 전 상태 복원 | "
