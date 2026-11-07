@@ -6998,9 +6998,19 @@ def save_engine_state(preserve_last_direction=True):
                     effective_direction = _candidate
                     break
 
+            # Under BOS authority, never persist an old EMA/Quant direction when
+            # the BOS state is still neutral; persist only the current BOS state.
+            if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+                _bos_state_map = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
+                _bos_state = _bos_state_map.get(mode) if isinstance(_bos_state_map, dict) else {}
+                effective_direction = normalize_bos_direction(
+                    _bos_state.get("direction") if isinstance(_bos_state, dict) else "NEUTRAL"
+                )
+
             if (
                 effective_direction == "NEUTRAL"
                 and preserve_last_direction
+                and not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
                 and previous_date == session_date
                 and previous_direction in ("BULLISH", "BEARISH")
             ):
@@ -7600,7 +7610,12 @@ def apply_saved_engine_state(current_mode: str) -> str:
                 "event_key": str(_saved_bos_state.get("event_key") or ""),
             }
         else:
-            _bos_states.setdefault(mode, {"direction": "NEUTRAL", "event_key": ""})
+            _bos_states[mode] = {"direction": "NEUTRAL", "event_key": ""}
+            if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+                saved_trend = "NEUTRAL"
+                LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
         LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
         restore_msg = (
@@ -27865,6 +27880,14 @@ def handle_telegram_command(text, chat_id):
         LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = manual_direction
         LIVE_CONFIG["TREND_DIRECTION"] = manual_direction
         LIVE_CONFIG["PRICE_PATTERN_DIRECTION"] = manual_direction
+        _manual_bos_states = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
+        if not isinstance(_manual_bos_states, dict):
+            _manual_bos_states = {}
+        _manual_bos_states[mode] = {
+            "direction": manual_direction,
+            "event_key": f"MANUAL_BASELINE:{mode}:{manual_now_iso}:{manual_direction}",
+        }
+        LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _manual_bos_states
         LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = manual_direction
         LIVE_CONFIG["PENDING_SIGNAL"] = ""
         LIVE_CONFIG["PENDING_COUNT"] = 0
@@ -33154,9 +33177,16 @@ def data_thread():
             # 그래야 구조 데이터 부족 순간마다 BEARISH/BULLISH의 기준점이
             # NEUTRAL로 리셋되어 가짜 방향전환이 만들어지지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
-                # 10.27.10: persist Quant directly; Vertex result is informational only.
+                # 11.07.04: Persist only the final BOS direction.
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
+                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
+            elif bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
+                if mode == "USA":
+                    LIVE_CONFIG["_USA_LAST_DIRECTIONAL_SIGNAL"] = "NEUTRAL"
 
             # 10.28.10: The Google AI observer is queued only from a completed EMA5/EMA20 cross.
             # Its result remains Telegram-only and never feeds back into Quant or orders.
