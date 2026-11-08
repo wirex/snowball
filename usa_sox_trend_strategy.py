@@ -17,6 +17,7 @@ NY = ZoneInfo("America/New_York")
 
 DEFAULT_CONFIG = {
     "sox_intraday_max_age_min": 10.0,
+    "max_last_bar_age_min": 3.0,
     "sox_intraday_min_5m_pct": 0.08,
     "sox_intraday_min_15m_pct": 0.20,
     "sox_daily_min_change_pct": 0.50,
@@ -263,6 +264,18 @@ def evaluate_usa_sox_trend_pullback(
         if day_minutes.empty:
             result["reason"] = "USA DAY 세션 완료봉 없음"
             return result
+        now_ts = pd.Timestamp(now_value)
+        if now_ts.tzinfo is not None:
+            now_ts = now_ts.tz_convert(NY).tz_localize(None)
+        latest_bar_age_min = (
+            now_ts.floor("min") - pd.Timestamp(day_minutes["_ts"].iloc[-1])
+        ).total_seconds() / 60.0
+        if latest_bar_age_min > float(cfg["max_last_bar_age_min"]):
+            result["reason"] = (
+                f"SOXL 최신 완료 1분봉 지연({latest_bar_age_min:.1f}분) "
+                f"| 허용={float(cfg['max_last_bar_age_min']):.1f}분"
+            )
+            return result
         current_session_date = str(day_minutes.iloc[-1]["session_date"] or "")
         day_minutes = day_minutes[
             day_minutes["session_date"].astype(str).eq(current_session_date)
@@ -296,6 +309,13 @@ def evaluate_usa_sox_trend_pullback(
         min_bars = max(int(cfg["ema15_min_bars"]), long_n + 3)
         if len(bars15) < min_bars:
             result["reason"] = f"15분봉 EMA 워밍업 부족({len(bars15)}/{min_bars})"
+            return result
+        latest_15m = bars15.iloc[-1]
+        if (
+            str(latest_15m.get("session") or "").upper().strip() != "DAY"
+            or str(latest_15m.get("session_date") or "").strip() != current_session_date
+        ):
+            result["reason"] = "현재 USA DAY 세션의 완료 15분봉 대기"
             return result
         bars15["ema_short"] = bars15["close"].ewm(
             span=short_n, adjust=False, min_periods=long_n
