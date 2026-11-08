@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.08.04
+# 11.08.04: Always compute KOR EMA50/RSI2 diagnostics for BOS-aligned 2-of-3 entry confirmation; alert only fresh BOS entries.
 # Version: 11.08.03
 # 11.08.03: Promote completed 5m BOS/CHoCH to sole direction and entry authority; keep SOX DAY confirmation and all order-risk controls.
 # Version: 11.08.02
@@ -329,7 +331,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.08.03"
+VERSION = "11.08.04"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -12433,15 +12435,22 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         entry_reason="USA_ENTRY_FILTER_DISABLED_EMA520"
         price_ema20_ok=ema20_50_ok=rsi_ok=False
         ema50_value=rsi_value=rsi_prev=None
+
+        # 11.08.04: Keep raw EMA50/RSI2 values available even while the EMA candidate
+        # direction is NEUTRAL; BOS owns direction and the KOR secondary filter is
+        # recalculated against that BOS side when an entry event occurs.
+        ema50=closes.ewm(span=50,adjust=False).mean()
+        if len(closes)>=52 and pd.notna(ema50.iloc[-1]):
+            ema50_value=float(ema50.iloc[-1])
+        rsi_values=_rsi_wilder(closes,2)
+        if len(rsi_values)>=3 and pd.notna(rsi_values.iloc[-1]) and pd.notna(rsi_values.iloc[-2]):
+            rsi_value,rsi_prev=float(rsi_values.iloc[-1]),float(rsi_values.iloc[-2])
+
         if direction in ("BULLISH","BEARISH"):
             price_ema20_ok=close_now>=e20 if direction=="BULLISH" else close_now<=e20
-            ema50=closes.ewm(span=50,adjust=False).mean()
-            if len(closes)>=52:
-                ema50_value=float(ema50.iloc[-1])
+            if ema50_value is not None:
                 ema20_50_ok=e20>=ema50_value if direction=="BULLISH" else e20<=ema50_value
-            rsi_values=_rsi_wilder(closes,2)
-            if len(rsi_values)>=3 and pd.notna(rsi_values.iloc[-1]) and pd.notna(rsi_values.iloc[-2]):
-                rsi_value,rsi_prev=float(rsi_values.iloc[-1]),float(rsi_values.iloc[-2])
+            if rsi_value is not None and rsi_prev is not None:
                 rsi_ok=(rsi_value>=50 and rsi_value>=rsi_prev) if direction=="BULLISH" else (rsi_value<=50 and rsi_value<=rsi_prev)
             if mode=="KOR":
                 entry_score=int(price_ema20_ok)+int(ema20_50_ok)+int(rsi_ok)
@@ -32197,11 +32206,12 @@ def data_thread():
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
                         if not _is_usa_early_bullish_event:
                             quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
-                        quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
-                        quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
-                        quant_result["GAINZALGO_SOURCE_INTERVAL"] = _gainz_interval
-                        quant_result["GAINZALGO_SOURCE_PRICE"] = _gainz_price
-                        quant_result["GAINZALGO_BAR_CLOSE_TIME_MS"] = _gainz_bar_ms
+                        if not (_is_bos_entry_event or _is_usa_day_sox_event):
+                            quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
+                            quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
+                            quant_result["GAINZALGO_SOURCE_INTERVAL"] = _gainz_interval
+                            quant_result["GAINZALGO_SOURCE_PRICE"] = _gainz_price
+                            quant_result["GAINZALGO_BAR_CLOSE_TIME_MS"] = _gainz_bar_ms
                         quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                         quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED"] = False
                         quant_result["KOR_VERTEX_VALIDATION_PENDING"] = False
@@ -32229,7 +32239,9 @@ def data_thread():
                         else:
                             _event_log_label = (
                                 "USA DAY SOX TREND PULLBACK"
-                                if _is_usa_day_sox_event else "GAINZALGO MAIN"
+                                if _is_usa_day_sox_event else
+                                "5M BOS ENTRY"
+                                if _is_bos_entry_event else "GAINZALGO MAIN"
                             )
                             log_to_file(
                                 f"✅ [{_event_log_label}] {mode} {prev_signal}→{new_signal} "
@@ -32447,7 +32459,7 @@ def data_thread():
                     )
             else:
                 log_to_file(
-                    f"🔍 [{'GAINZALGO' if _gainz_new_signal_event else 'QUANT'}] "
+                    f"🔍 [{'BOS ENTRY' if isinstance(_gainz_event, dict) and str(_gainz_event.get('source') or '') == 'SWING_BOS_5M' else 'USA DAY SOX' if isinstance(_gainz_event, dict) and str(_gainz_event.get('source') or '') == 'SOX_TREND_PULLBACK' else 'GAINZALGO' if _gainz_new_signal_event else 'QUANT'}] "
                     f"{prev_signal} → {new_signal} | bars={len(df_lev)} | mode={mode} | "
                     f"{_quant_entry_filter_text}\n{reason}"
                 )
@@ -32961,7 +32973,7 @@ def data_thread():
 
             timing_alert_allowed = (
                 not ema520_warmup_active
-                and (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
+                and _gainz_new_signal_event
                 and new_signal in ("BULLISH", "BEARISH")
                 and (kor_gap_open_entry_active or not _market_open_warmup_quiet)
                 and (
