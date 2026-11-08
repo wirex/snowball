@@ -2,8 +2,10 @@ import unittest
 
 from bos_direction_state import (
     apply_bos_final_direction,
+    evaluate_bos_secondary_entry_filter,
     evaluate_bos_structure,
     is_bos_entry_allowed,
+    is_bos_entry_trigger,
 )
 
 
@@ -104,6 +106,51 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertFalse(is_bos_entry_allowed("HOLD", "BULLISH", "BULLISH"))
         self.assertFalse(is_bos_entry_allowed("WATCH", "BULLISH", "BULLISH"))
         self.assertFalse(is_bos_entry_allowed("ACTIVE", "BEARISH", "BULLISH"))
+
+
+    def test_fresh_bos_event_is_required_to_trigger_an_entry(self):
+        self.assertTrue(is_bos_entry_trigger("CONFIRMED", "BULLISH", "BULLISH", True))
+        self.assertFalse(is_bos_entry_trigger("CONFIRMED", "BULLISH", "BULLISH", False))
+        self.assertFalse(is_bos_entry_trigger("CONFIRMED", "BEARISH", "BULLISH", True))
+        self.assertFalse(is_bos_entry_trigger("WATCH", "BULLISH", "BULLISH", True))
+
+    def test_kor_secondary_filter_scores_in_the_bos_direction(self):
+        result = evaluate_bos_secondary_entry_filter(
+            "BULLISH",
+            close=102.0,
+            ema20=101.0,
+            ema50=100.0,
+            rsi2=58.0,
+            rsi2_previous=52.0,
+            minimum_score=2,
+        )
+        self.assertTrue(result["allowed"])
+        self.assertEqual(result["score"], 3)
+
+        bearish = evaluate_bos_secondary_entry_filter(
+            "BEARISH",
+            close=99.0,
+            ema20=100.0,
+            ema50=101.0,
+            rsi2=42.0,
+            rsi2_previous=48.0,
+            minimum_score=2,
+        )
+        self.assertTrue(bearish["allowed"])
+        self.assertEqual(bearish["score"], 3)
+
+    def test_kor_secondary_filter_blocks_when_fewer_than_two_checks_align(self):
+        result = evaluate_bos_secondary_entry_filter(
+            "BULLISH",
+            close=99.0,
+            ema20=101.0,
+            ema50=100.0,
+            rsi2=45.0,
+            rsi2_previous=48.0,
+            minimum_score=2,
+        )
+        self.assertFalse(result["allowed"])
+        self.assertEqual(result["score"], 1)
 
 
     def test_opposite_break_is_classified_as_choch(self):
