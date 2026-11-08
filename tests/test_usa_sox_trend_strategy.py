@@ -87,6 +87,53 @@ class TestCompletedBarAggregation(unittest.TestCase):
 
 
 class TestStrategyGates(unittest.TestCase):
+    def test_completed_trend_pullback_and_breakout_emits_bullish_event(self):
+        stamps = pd.date_range("2026-11-06 10:00", periods=300, freq="min")
+        close = [100.0 + i * 0.005 for i in range(len(stamps))]
+        volume = [10.0] * len(stamps)
+        volume[-5:] = [100.0] * 5
+        frame = pd.DataFrame({
+            "minute_key": stamps.strftime("%Y%m%d%H%M"),
+            "stck_oprc": close,
+            "stck_hgpr": [value + 0.005 for value in close],
+            "stck_lwpr": [value - 0.005 for value in close],
+            "stck_prpr": close,
+            "volume": volume,
+            "session": ["DAY"] * len(stamps),
+            "session_date": ["2026-11-06"] * len(stamps),
+        })
+        sox = {
+            "fresh": False,
+            "daily_fresh": True,
+            "daily_age_hours": 2.0,
+            "daily_raw_direction": 1,
+            "daily_change_pct": 0.8,
+            "daily_trade_date": "2026-11-06",
+        }
+        result = evaluate_usa_sox_trend_pullback(
+            frame,
+            sox,
+            "CONFIRMED",
+            "BULLISH",
+            now=datetime(2026, 11, 6, 15, 0, tzinfo=ZoneInfo("America/New_York")),
+            config={
+                "ema15_short": 3,
+                "ema15_long": 5,
+                "ema15_min_bars": 8,
+                "ema15_min_slope_pct": 0.001,
+                "ema5_period": 3,
+                "ema5_min_bars": 5,
+                "rvol_lookback": 3,
+                "rvol_min": 1.10,
+                "pullback_tolerance_pct": 0.20,
+                "break_buffer_pct": 0.02,
+            },
+        )
+        self.assertEqual(result["status"], "SIGNAL", result["reason"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["event"]["source"], "SOX_TREND_PULLBACK")
+        self.assertGreaterEqual(result["event"]["rvol"], 1.10)
+
     def test_bos_direction_must_match_sox_direction(self):
         stamps = pd.date_range("2026-11-06 10:00", periods=60, freq="min")
         frame = pd.DataFrame({
