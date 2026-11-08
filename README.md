@@ -15,19 +15,17 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### GainzAlgo Local Python — Version 10.29.15
+### 5-minute Swing BOS/CHoCH — Version 11.08.05
 
-The default main BUY/SELL signal source is the GainzAlgo entry logic implemented directly in server.py. It does **not** read TradingView alerts and does not require a webhook, public URL, tunnel, or separate Python service.
+The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
-- **USA source data:** Snowball's existing SOXL 1-minute KIS buffer.
-- **KOR source data:** KODEX 200 (069500) 1-minute KIS data.
-- **Direction filters:** completed 1-minute bar; ATR(14)-adjusted momentum threshold with a 0.01% base; previous completed 5-minute EMA20 and session VWAP; volume above SMA(50); rising SMA(5) volume; breakout above/below the previous five bars.
-- **Signal control:** at least five completed 1-minute bars between signals, plus the provided GainzAlgo repeated-direction restriction.
-- **No MA5/MA20 crossover is used as the main order-direction decision.** The legacy Quant calculation remains for compatibility/diagnostic fields, but the default final direction is replaced by the local GainzAlgo result.
-- **Data parity note:** local computation uses KIS/Snowball candles, including locally accumulated U.S. minute bars and reconstructed minute volume. TradingView's market-data feed can differ, so local BUY/SELL timestamps are not guaranteed to exactly match the indicator running on TradingView.
-- **Initial warm-up:** if the existing U.S. buffer has no retained SOXL history, the default volume SMA(50) and 5-minute EMA20 filters need roughly 100 minutes of completed 1-minute data before signals can be produced. Stored local bars can reduce this time.
-- **Risk/order handling:** once a signal is accepted, the existing Snowball order, /auto, market-session, preflight, risk, position, re-entry, stop-loss, and fill-verification paths remain responsible for execution.
-- **Rollback only:** setting SNOWBALL_MAIN_SIGNAL_SOURCE=EMA520 explicitly selects the old EMA/Quant path. The default is GAINZALGO.
+- **Direction authority:** ordered 5-minute swing highs/lows. A BOS continuation or CHoCH reversal is confirmed only by a completed 5-minute close through the relevant structure level; wick touches and forming bars do not confirm a break.
+- **Fresh-event entry:** a new, deduplicated BOS/CHoCH event is required for a new automatic entry. A carried BULLISH/BEARISH direction alone cannot repeatedly trigger a buy.
+- **KOR entry confirmation:** the BOS direction is primary. The secondary filter requires at least two of three checks to agree: completed close vs EMA20, EMA20 vs EMA50, and RSI(2) direction/momentum.
+- **USA DAY entry confirmation:** the SOX-first 15-minute trend and 5-minute pullback confirmation must agree with the confirmed BOS direction. The other USA sessions use the fresh completed 5-minute BOS/CHoCH event directly.
+- **EMA520 role:** EMA5/10/20 and RSI values remain available as diagnostics and secondary confirmation; they do not replace or override the BOS direction.
+- **No stale re-entry:** a persisted BOS direction after restart or a repeated polling cycle does not create a new entry event. A fresh completed structure break is required.
+- **Execution safety:** `/auto`, market-session cutoffs, observation mode, preflight, position checks, NQ/macro guards, rapid-move protection, stop-loss/cooldown, re-entry lock, order-fill verification, and market-close liquidation remain in the existing execution path.
 
 #### KIS Balance / Equity Baseline — Version 10.29.02
 
@@ -38,16 +36,16 @@ The default main BUY/SELL signal source is the GainzAlgo entry logic implemented
 
 ## Entry Filters
 
-- GainzAlgo's momentum, trend, volume, and breakout conditions define the main signal entry candidate.
-- Snowball's independent execution and risk gates still apply, including allowed market sessions, /auto status, preflight checks, portfolio/position validation, U.S. NQ and macro risk guards, stop-loss cooldown, re-entry protection, and order-fill verification.
-- The previous KOR EMA20/EMA50/RSI2 and USA EMA direction checks no longer supply the primary BULLISH/BEARISH direction in the default GainzAlgo mode.
-- A missing or invalid local signal does not fall back to MA5/MA20; new signal-driven entries wait for the next valid GainzAlgo condition.
+- **KOR:** 5-minute BOS direction plus at least 2 of 3 EMA20/EMA50/RSI(2) checks.
+- **USA DAY:** BOS direction plus SOX trend, 15-minute EMA structure, 5-minute pullback/hold and completed-bar trigger.
+- **USA PREMARKET/REGULAR/AFTER:** a fresh completed 5-minute BOS/CHoCH event is the entry trigger.
+- If BOS structure or required confirmation data is missing, new entries wait. Existing position exits and stop management remain active.
 
 ### Position / Re-entry Behavior
 
-- After a full sell, **REENTRY_WAIT** prevents immediate same-direction automatic re-entry.
-- A new opposite-direction confirmation is required before the blocked direction becomes eligible again.
-- Buy execution can use the existing split-buy / fill-verification flow.
+- A repeated BOS direction does not trigger another automatic buy.
+- After a full sell, **REENTRY_WAIT** continues to prevent immediate same-direction re-entry until the existing release rule is satisfied.
+- Buy execution continues to use existing order sizing, balance checks, split-buy/fill verification, and risk controls.
 
 ## Automatic Trading Time Policy
 
