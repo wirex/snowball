@@ -175,12 +175,82 @@ def evaluate_bos_structure(
         return result
 
 def is_bos_entry_allowed(status: Any, bos_direction: Any, entry_direction: Any) -> bool:
-    """Entry is permitted only for a fresh/active BOS direction that matches GainzAlgo."""
+    """The entry direction must match an active, confirmed completed-bar BOS."""
     return bool(
         str(status or "").upper().strip() in _ENTRY_STATUSES
         and normalize_bos_direction(bos_direction) in _VALID_DIRECTIONS
         and normalize_bos_direction(bos_direction) == normalize_bos_direction(entry_direction)
     )
+
+
+def is_bos_entry_trigger(
+    status: Any,
+    bos_direction: Any,
+    entry_direction: Any,
+    new_event: Any,
+) -> bool:
+    """A new order trigger requires a fresh BOS/CHoCH event, not a carried direction."""
+    return bool(
+        bool(new_event)
+        and is_bos_entry_allowed(status, bos_direction, entry_direction)
+    )
+
+
+def evaluate_bos_secondary_entry_filter(
+    direction: Any,
+    close: Any,
+    ema20: Any,
+    ema50: Any,
+    rsi2: Any,
+    rsi2_previous: Any,
+    minimum_score: int = 2,
+) -> dict:
+    """Score the KOR EMA20/EMA50/RSI2 checks relative to the BOS direction."""
+    side = normalize_bos_direction(direction)
+    minimum = max(1, min(3, int(minimum_score or 2)))
+    result = {
+        "allowed": False,
+        "direction": side,
+        "score": 0,
+        "minimum_score": minimum,
+        "price_ema20_ok": False,
+        "ema20_50_ok": False,
+        "rsi2_ok": False,
+        "reason": "BOS 방향 또는 EMA/RSI 데이터 부족",
+    }
+    if side not in _VALID_DIRECTIONS:
+        return result
+    try:
+        px = float(close)
+        e20 = float(ema20)
+        e50 = float(ema50)
+        rsi = float(rsi2)
+        rsi_prev = float(rsi2_previous)
+        if min(px, e20, e50) <= 0:
+            return result
+        if not all(map(lambda value: value == value and abs(value) != float("inf"), (px, e20, e50, rsi, rsi_prev))):
+            return result
+    except (TypeError, ValueError, OverflowError):
+        return result
+
+    bullish = side == "BULLISH"
+    price_ok = px >= e20 if bullish else px <= e20
+    ema_ok = e20 >= e50 if bullish else e20 <= e50
+    rsi_ok = (rsi >= 50.0 and rsi >= rsi_prev) if bullish else (rsi <= 50.0 and rsi <= rsi_prev)
+    score = int(price_ok) + int(ema_ok) + int(rsi_ok)
+    result.update({
+        "allowed": score >= minimum,
+        "score": score,
+        "price_ema20_ok": bool(price_ok),
+        "ema20_50_ok": bool(ema_ok),
+        "rsi2_ok": bool(rsi_ok),
+        "reason": (
+            f"BOS {side} | 종가/EMA20={int(price_ok)} "
+            f"EMA20/EMA50={int(ema_ok)} RSI2={int(rsi_ok)} "
+            f"→ {score}/3 (기준 {minimum}/3)"
+        ),
+    })
+    return result
 
 
 def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
