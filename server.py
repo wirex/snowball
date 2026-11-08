@@ -731,6 +731,7 @@ LIVE_CONFIG = {
     # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
     "USA_DAY_SOX_TREND_PULLBACK_ENABLED": True,
     "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
+    "USA_DAY_SOX_MAX_LAST_BAR_AGE_MIN": 3.0,
     "USA_DAY_SOX_INTRADAY_MIN_5M_PCT": 0.08,
     "USA_DAY_SOX_INTRADAY_MIN_15M_PCT": 0.20,
     "USA_DAY_SOX_DAILY_MIN_CHANGE_PCT": 0.50,
@@ -31538,6 +31539,7 @@ def data_thread():
                             quant_result.get("SWING_BOS_5M_DIRECTION"),
                             config={
                                 "sox_intraday_max_age_min": LIVE_CONFIG.get("USA_DAY_SOX_INTRADAY_MAX_AGE_MIN", 10.0),
+                                "max_last_bar_age_min": LIVE_CONFIG.get("USA_DAY_SOX_MAX_LAST_BAR_AGE_MIN", 3.0),
                                 "sox_intraday_min_5m_pct": LIVE_CONFIG.get("USA_DAY_SOX_INTRADAY_MIN_5M_PCT", 0.08),
                                 "sox_intraday_min_15m_pct": LIVE_CONFIG.get("USA_DAY_SOX_INTRADAY_MIN_15M_PCT", 0.20),
                                 "sox_daily_min_change_pct": LIVE_CONFIG.get("USA_DAY_SOX_DAILY_MIN_CHANGE_PCT", 0.50),
