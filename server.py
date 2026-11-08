@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.08.06
+# 11.08.06: Return BOS as the master Quant direction/engine from the start of each cycle; EMA520 remains diagnostics only.
 # Version: 11.08.05
 # 11.08.05: Preserve completed USA session history for the SOX 15m trend filter when BOS is the live entry authority.
 # Version: 11.08.04
@@ -333,7 +335,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.08.05"
+VERSION = "11.08.06"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -718,14 +720,14 @@ LIVE_CONFIG = {
     "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
+    "CURRENT_RESOLVED_MARKET_TYPE": "SWING_BOS_5M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "EMA520_CROSS_1M",
+    "RESOLVED_ENGINE": "SWING_BOS_5M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -12978,6 +12980,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             or result.get("SIGNAL")
         ),
     )
+
+    # 11.08.06: Expose BOS as the master direction immediately; EMA520 remains a candidate only.
+    result.update(apply_bos_final_direction(result, enabled=True))
+    result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
+    result["ENGINE"] = "SWING_BOS_5M"
+    result["RESOLVED_ENGINE"] = "SWING_BOS_5M"
+    result["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
+    LIVE_CONFIG["RESOLVED_ENGINE"] = "SWING_BOS_5M"
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
     return result
 
 
