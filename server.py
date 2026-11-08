@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.08.05
+# 11.08.05: Preserve completed USA session history for the SOX 15m trend filter when BOS is the live entry authority.
 # Version: 11.08.04
 # 11.08.04: Always compute KOR EMA50/RSI2 diagnostics for BOS-aligned 2-of-3 entry confirmation; alert only fresh BOS entries.
 # Version: 11.08.03
@@ -331,7 +333,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.08.04"
+VERSION = "11.08.05"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -8045,10 +8047,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
 
         buf = USA_PRICE_BUFFER[ticker]
 
-        # 11.05.19: If an older running build already cleared the DAY buffer at 18:00,
-        # recover completed candles from the persistent archive so PREMARKET can still
-        # use prior history for EMA20 without reusing it for current-session VWAP/breakouts.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE == "GAINZALGO":
+        # 11.08.05: Recover completed prior-session candles for the USA DAY SOX 15m EMA trend filter.
+        # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
+        # current-session VWAP, pullback, or BOS entry triggers.
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
             _prior_gainz_context_rows = sum(
                 1 for _row in buf
                 if isinstance(_row, dict)
@@ -8189,15 +8191,13 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                     )
                     save_usa_buffer()
 
-            # 새 미국 거래일 경계(DAY 종료→PREMARKET 시작)에서는 신호 기준일을
-            # 바꾸되, GainzAlgo EMA20 계산에 필요한 완료봉 문맥은 보존한다.
-            # 실제 신호의 VWAP/거래량/3봉 돌파는 calculate_gainzalgo_python_signal()
-            # 에서 현재 session_key만 사용하므로 이전 세션 가격으로 신규 신호를 만들지 않는다.
+            # 새 미국 거래일 경계에서는 신호 기준일을 바꾸되, USA DAY SOX 15분 EMA와
+            # BOS 구조 계산에 필요한 완료봉 문맥을 보존한다. 세션별 지표는 별도 session key를 사용한다.
             if last_date != current_date:
                 _archive_usa_session_bar(ticker, last)
                 _preserve_gainz_context = bool(
                     mode == "USA"
-                    and MAIN_SIGNAL_SOURCE == "GAINZALGO"
+                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M")
                     and last_session in ("DAY", "PRE", "REG", "AFTER")
                     and current_session in ("DAY", "PRE", "REG", "AFTER")
                 )
