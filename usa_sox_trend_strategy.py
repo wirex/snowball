@@ -337,8 +337,7 @@ def evaluate_usa_sox_trend_pullback(
         typical = (bars5["high"] + bars5["low"] + bars5["close"]) / 3.0
         cumulative_volume = bars5["volume"].cumsum()
         cumulative_value = (typical * bars5["volume"]).cumsum()
-        bars5["vwap"] = cumulative_value / cumulative_volume.replace(0, pd.NA)
-        bars5["vwap"] = bars5["vwap"].astype(float)
+        bars5["vwap"] = cumulative_value / cumulative_volume.where(cumulative_volume > 0)
 
         previous = bars5.iloc[-2]
         trigger = bars5.iloc[-1]
