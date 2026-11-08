@@ -89,7 +89,7 @@ class TestCompletedBarAggregation(unittest.TestCase):
 class TestStrategyGates(unittest.TestCase):
     def test_completed_trend_pullback_and_breakout_emits_bullish_event(self):
         stamps = pd.date_range("2026-11-06 10:00", periods=300, freq="min")
-        close = [100.0 + i * 0.005 for i in range(len(stamps))]
+        close = [100.0 + i * 0.01 for i in range(len(stamps))]
         volume = [10.0] * len(stamps)
         volume[-5:] = [100.0] * 5
         frame = pd.DataFrame({
