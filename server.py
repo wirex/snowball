@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.08.01
+# 11.08.01: Add SOX-first USA DAY 15m trend + 5m pullback/BOS entry; preserve existing exits and order-risk gates.
 # Version: 11.07.06
 # 11.07.06: Classify 5m structure breaks as BOS/CHoCH and recover missed opposite close breaks once.
 # Version: 11.07.05
@@ -323,9 +325,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.07.06"
+VERSION = "11.08.01"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.07.06"
+USA_ENGINE_VERSION = "11.08.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -473,6 +475,7 @@ from bos_direction_state import (
     is_bos_entry_allowed,
     normalize_bos_direction,
 )
+from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
 import pytz
 import gspread
@@ -725,6 +728,18 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
+    # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
+    "USA_DAY_SOX_TREND_PULLBACK_ENABLED": True,
+    "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
+    "USA_DAY_SOX_INTRADAY_MIN_5M_PCT": 0.08,
+    "USA_DAY_SOX_INTRADAY_MIN_15M_PCT": 0.20,
+    "USA_DAY_SOX_DAILY_MIN_CHANGE_PCT": 0.50,
+    "USA_DAY_SOX_EMA15_MIN_SLOPE_PCT": 0.03,
+    "USA_DAY_SOX_PULLBACK_TOLERANCE_PCT": 0.20,
+    "USA_DAY_SOX_BREAK_BUFFER_PCT": 0.02,
+    "USA_DAY_SOX_RVOL_MIN": 1.10,
+    "_USA_DAY_SOX_PULLBACK_LAST_EVENT_KEY": "",
+    "_USA_DAY_SOX_PULLBACK_LAST_RESULT": {},
     # 10.03.14: 시장별 Major Swing 파라미터 분리.
     "MAJOR_SWING_3M_LEFT_BARS": 4,
     "MAJOR_SWING_3M_RIGHT_BARS": 3,
@@ -31497,13 +31512,72 @@ def data_thread():
             # silently falling back to MA5/MA20. Existing position/stop monitoring remains active.
             _gainz_event = None
             _gainz_new_signal_event = False
+            _usa_day_sox_strategy_active = bool(
+                mode == "USA"
+                and str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip() == "DAY"
+                and bool(LIVE_CONFIG.get("USA_DAY_SOX_TREND_PULLBACK_ENABLED", True))
+            )
+            _usa_day_sox_strategy_result = {}
             if MAIN_SIGNAL_SOURCE == "GAINZALGO":
                 try:
-                    # server.py's existing KIS minute bars drive the local GainzAlgo calculation.
-                    _gainz_event = calculate_gainzalgo_python_signal(df_lev, market=mode)
+                    if _usa_day_sox_strategy_active:
+                        _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
+                        _macro_snapshot = _macro_snapshot if isinstance(_macro_snapshot, dict) else {}
+                        _macro_age = max(
+                            0.0,
+                            time.time() - float(LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT_TS") or 0.0),
+                        )
+                        _macro_metrics = _macro_snapshot.get("metrics")
+                        _macro_metrics = _macro_metrics if isinstance(_macro_metrics, dict) else {}
+                        _sox_metric = _macro_metrics.get("^SOX")
+                        _sox_metric = _sox_metric if _macro_age <= 180.0 and isinstance(_sox_metric, dict) else {}
+                        _usa_day_sox_strategy_result = evaluate_usa_sox_trend_pullback(
+                            df_lev,
+                            _sox_metric,
+                            quant_result.get("SWING_BOS_5M_STATUS"),
+                            quant_result.get("SWING_BOS_5M_DIRECTION"),
+                            config={
+                                "sox_intraday_max_age_min": LIVE_CONFIG.get("USA_DAY_SOX_INTRADAY_MAX_AGE_MIN", 10.0),
+                                "sox_intraday_min_5m_pct": LIVE_CONFIG.get("USA_DAY_SOX_INTRADAY_MIN_5M_PCT", 0.08),
+                                "sox_intraday_min_15m_pct": LIVE_CONFIG.get("USA_DAY_SOX_INTRADAY_MIN_15M_PCT", 0.20),
+                                "sox_daily_min_change_pct": LIVE_CONFIG.get("USA_DAY_SOX_DAILY_MIN_CHANGE_PCT", 0.50),
+                                "ema15_min_slope_pct": LIVE_CONFIG.get("USA_DAY_SOX_EMA15_MIN_SLOPE_PCT", 0.03),
+                                "pullback_tolerance_pct": LIVE_CONFIG.get("USA_DAY_SOX_PULLBACK_TOLERANCE_PCT", 0.20),
+                                "break_buffer_pct": LIVE_CONFIG.get("USA_DAY_SOX_BREAK_BUFFER_PCT", 0.02),
+                                "rvol_min": LIVE_CONFIG.get("USA_DAY_SOX_RVOL_MIN", 1.10),
+                            },
+                            last_event_key=str(LIVE_CONFIG.get("_USA_DAY_SOX_PULLBACK_LAST_EVENT_KEY") or ""),
+                        )
+                        LIVE_CONFIG["_USA_DAY_SOX_PULLBACK_LAST_RESULT"] = dict(_usa_day_sox_strategy_result)
+                        quant_result["USA_DAY_SOX_TREND_PULLBACK"] = dict(_usa_day_sox_strategy_result)
+                        quant_result["USA_DAY_SOX_TREND_PULLBACK_ACTIVE"] = True
+                        if isinstance(_usa_day_sox_strategy_result.get("event"), dict):
+                            _gainz_event = dict(_usa_day_sox_strategy_result["event"])
+                            LIVE_CONFIG["_USA_DAY_SOX_PULLBACK_LAST_EVENT_KEY"] = str(
+                                _gainz_event.get("event_key") or ""
+                            )
+                            log_to_file(
+                                f"✅ [USA DAY SOX TREND PULLBACK] {_gainz_event.get('direction')} "
+                                f"| SOXL={float(_gainz_event.get('price') or 0):.4f} "
+                                f"| RVOL={float(_gainz_event.get('rvol') or 0):.2f} "
+                                f"| bar={_gainz_event.get('bar_key') or '-'} "
+                                f"| {_gainz_event.get('reason') or ''}"
+                            )
+                        else:
+                            _gainz_event = None
+                            log_event_keepalive(
+                                "USA_DAY_SOX_TREND_PULLBACK_WAIT",
+                                f"⏳ [USA DAY SOX TREND PULLBACK] 신규 진입 대기 "
+                                f"| {_usa_day_sox_strategy_result.get('reason') or '조건 미충족'}",
+                                interval_sec=120,
+                            )
+                    else:
+                        # KOR and non-DAY USA sessions retain the existing local GainzAlgo signal path.
+                        _gainz_event = calculate_gainzalgo_python_signal(df_lev, market=mode)
                 except Exception as _gainz_read_error:
+                    _error_label = "USA DAY SOX TREND PULLBACK" if _usa_day_sox_strategy_active else "GAINZALGO MAIN"
                     log_to_file(
-                        f"⚠️ [GAINZALGO MAIN] local calculation failed: "
+                        f"⚠️ [{_error_label}] local calculation failed: "
                         f"{type(_gainz_read_error).__name__}: {_gainz_read_error}"
                     )
                     _gainz_event = None
@@ -31513,7 +31587,8 @@ def data_thread():
                 # is deferred to the separate, stricter 20-bar recovery-breakout path below.
                 # This guard is BUY-only; bearish signals and all order/exit risk controls remain intact.
                 if (
-                    isinstance(_gainz_event, dict)
+                    not _usa_day_sox_strategy_active
+                    and isinstance(_gainz_event, dict)
                     and mode == "USA"
                     and get_usa_session() == "DAY"
                     and str(_gainz_event.get("direction") or "").upper().strip() == "BULLISH"
@@ -31548,7 +31623,7 @@ def data_thread():
                 # This creates an actionable 100%-allocation entry event only; it does
                 # not weaken execute_decision's session, NQ, macro, rapid-move, preflight,
                 # stop-loss, re-entry, balance, spread, or available-quantity controls.
-                if _gainz_event is None and mode == "USA" and not ema520_warmup_active:
+                if _gainz_event is None and mode == "USA" and not ema520_warmup_active and not _usa_day_sox_strategy_active:
                     try:
                         _early_pending_direction = str(
                             quant_result.get("EMA520_PENDING_DIRECTION") or ""
@@ -31861,6 +31936,10 @@ def data_thread():
                             and str(_gainz_event.get("source") or "") == "EMA520_EARLY_BULLISH"
                             and bool(_gainz_event.get("early_entry", False))
                         )
+                        _is_usa_day_sox_event = bool(
+                            mode == "USA"
+                            and str(_gainz_event.get("source") or "") == "SOX_TREND_PULLBACK"
+                        )
                         if _is_usa_early_bullish_event:
                             reason = (
                                 "USA EMA520 EARLY BULLISH order event "
@@ -31870,6 +31949,14 @@ def data_thread():
                                 f"| path={_gainz_event.get('early_entry_type') or 'STANDARD_60BAR_RELEASE'} "
                                 "| allocation=100% of available order quantity "
                                 "| EMA520 final direction confirmation remains separate"
+                            )
+                        elif _is_usa_day_sox_event:
+                            reason = (
+                                f"SOX TREND PULLBACK confirmed {_gainz_direction} "
+                                f"| SOX source={_gainz_event.get('sox_source') or 'N/A'} "
+                                f"| SOXL close={_gainz_price:.4f} | bar={_gainz_event.get('bar_key') or '-'} "
+                                f"| RVOL={float(_gainz_event.get('rvol') or 0):.2f} "
+                                f"| {_gainz_event.get('reason') or ''}"
                             )
                         else:
                             reason = (
@@ -31884,7 +31971,9 @@ def data_thread():
                         quant_result["REASON"] = reason
                         _event_engine_name = (
                             "EMA520_EARLY_BULLISH"
-                            if _is_usa_early_bullish_event else "GAINZALGO_PYTHON"
+                            if _is_usa_early_bullish_event else
+                            "SOX_TREND_PULLBACK"
+                            if _is_usa_day_sox_event else "GAINZALGO_PYTHON"
                         )
                         quant_result["SIGNAL_ENGINE"] = _event_engine_name
                         quant_result["ENGINE"] = _event_engine_name
@@ -31951,7 +32040,9 @@ def data_thread():
                         )
                         reason = (
                             f"BOS final={new_signal} | "
-                            "GainzAlgo의 동일 방향 신규 진입 신호 대기"
+                            f"{_usa_day_sox_strategy_result.get('reason') or 'SOX 추세·눌림목 진입 조건 대기'}"
+                            if _usa_day_sox_strategy_active else
+                            f"BOS final={new_signal} | GainzAlgo의 동일 방향 신규 진입 신호 대기"
                         )
                         quant_result["TREND_DIRECTION"] = new_signal
                         quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
@@ -31965,13 +32056,18 @@ def data_thread():
                         quant_result["SIGNAL"] = "NEUTRAL"
                         quant_result["REASON"] = reason
                         quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
-                    quant_result["ENGINE"] = "GAINZALGO_PYTHON"
-                    quant_result["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
-                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
-                    LIVE_CONFIG["RESOLVED_ENGINE"] = "GAINZALGO_PYTHON"
-                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "GAINZALGO_PYTHON"
+                    _waiting_engine = "SOX_TREND_PULLBACK" if _usa_day_sox_strategy_active else "GAINZALGO_PYTHON"
+                    quant_result["ENGINE"] = _waiting_engine
+                    quant_result["RESOLVED_ENGINE"] = _waiting_engine
+                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
+                    LIVE_CONFIG["RESOLVED_ENGINE"] = _waiting_engine
+                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
                     quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "Waiting for a fresh GainzAlgo signal aligned with the confirmed BOS direction"
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                        str(_usa_day_sox_strategy_result.get("reason") or "SOX 추세·눌림목 조건 대기")
+                        if _usa_day_sox_strategy_active else
+                        "Waiting for a fresh GainzAlgo signal aligned with the confirmed BOS direction"
+                    )
                     quant_result["EMA520_WARMUP_ACTIVE"] = False
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     entry_filter_allowed = False
@@ -32111,12 +32207,21 @@ def data_thread():
                     f"{'ALLOW' if entry_filter_allowed else 'WAIT'}"
                 )
             if MAIN_SIGNAL_SOURCE == "GAINZALGO" and not _gainz_new_signal_event:
-                log_event_keepalive(
-                    "GAINZALGO_WAITING_FOR_SIGNAL",
-                    f"⏳ [GAINZALGO MAIN] {mode} 완료봉/거래량/5분 추세 조건 대기 중 "
-                    f"| 기존 포지션/손절 감시는 유지 | 엔진={VERSION}",
-                    interval_sec=300,
-                )
+                if _usa_day_sox_strategy_active:
+                    log_event_keepalive(
+                        "USA_DAY_SOX_TREND_PULLBACK_WAITING",
+                        f"⏳ [USA DAY SOX TREND PULLBACK] 15분 추세·5분 눌림/BOS 조건 대기 "
+                        f"| {_usa_day_sox_strategy_result.get('reason') or '조건 확인 중'} "
+                        f"| 기존 포지션/손절 감시는 유지 | 엔진={VERSION}",
+                        interval_sec=300,
+                    )
+                else:
+                    log_event_keepalive(
+                        "GAINZALGO_WAITING_FOR_SIGNAL",
+                        f"⏳ [GAINZALGO MAIN] {mode} 완료봉/거래량/5분 추세 조건 대기 중 "
+                        f"| 기존 포지션/손절 감시는 유지 | 엔진={VERSION}",
+                        interval_sec=300,
+                    )
             else:
                 log_to_file(
                     f"🔍 [{'GAINZALGO' if _gainz_new_signal_event else 'QUANT'}] "
