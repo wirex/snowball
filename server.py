@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.08.02
+# 11.08.02: Label Google Sheets MARKET_TYPE per message source; stop applying the global GainzAlgo label to every row.
 # Version: 11.08.01
 # 11.08.01: Add SOX-first USA DAY 15m trend + 5m pullback/BOS entry; preserve existing exits and order-risk gates.
 # Version: 11.07.06
@@ -325,7 +327,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.08.01"
+VERSION = "11.08.02"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -5229,25 +5231,81 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         if _status_direction_match:
             sheet_trend_direction = _status_direction_match.group(1).upper()
 
-    # 10.29.17: TRADING 시트 C열 MARKET_TYPE은 시장명(KOR/USA)이 아니라 실제 신호 엔진명이다.
-    # 기본 신호원이 GainzAlgo Python이면 로그 종류와 관계없이 GAINZALGO_PYTHON으로 일관되게 기록한다.
-    sheet_market_mode = str(
-        LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
-    ).upper().strip()
-    if sheet_market_mode in ("KOR", "USA"):
-        _sheet_signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "GAINZALGO") or "GAINZALGO").upper().strip()
-        if _sheet_signal_source == "GAINZALGO":
-            sheet_market_type = "GAINZALGO_PYTHON"
-        elif _sheet_signal_source == "EMA520":
-            sheet_market_type = "EMA520_CROSS_1M"
-        else:
-            sheet_market_type = str(
-                LIVE_CONFIG.get("CURRENT_RESOLVED_MARKET_TYPE")
-                or LIVE_CONFIG.get("RESOLVED_ENGINE")
-                or "UNKNOWN_ENGINE"
-            ).upper().strip()
-    else:
-        sheet_market_type = "NONE"
+    # 11.08.02: C열 MARKET_TYPE은 전역 기본 엔진이 아니라 각 행의 실제 메시지 종류/판정 엔진을 표시한다.
+    # 운영 행은 SESSION/SYSTEM/MODE, 방향 행은 5분 BOS, 진입 행은 명시된 진입 알고리즘을 사용한다.
+    # GAINZALGO 문자열은 C열 라벨로 사용하지 않는다.
+    def _sheet_market_type_for_message(message):
+        text = str(message or "")
+        upper = text.upper()
+
+        # 운영 이벤트는 알고리즘명이 아니라 실제 이벤트 종류로 구분한다.
+        operational_match = re.search(
+            r"\[(BOOT|SYSTEM|SESSION|MODE)\]",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if operational_match:
+            operational_tag = operational_match.group(1).upper()
+            return {
+                "BOOT": "SYSTEM",
+                "SYSTEM": "SYSTEM",
+                "SESSION": "SESSION",
+                "MODE": "MODE_CONTROL",
+            }.get(operational_tag, "SYSTEM")
+
+        if is_ai_api_error_row:
+            return "AI_API"
+        if is_quant_fallback_row:
+            return "QUANT_FALLBACK"
+
+        # 매매 알림은 명시된 진입 알고리즘을 우선하되, 구형 GainzAlgo 표기는
+        # 최종 방향 권한 엔진인 5분 BOS로 분류해 C열에 노출하지 않는다.
+        entry_match = re.search(
+            r"진입\s*신호\s*엔진\s*:\s*([^\n|]+)",
+            text,
+            flags=re.IGNORECASE,
+        )
+        if entry_match:
+            entry_label = entry_match.group(1).strip().upper()
+            entry_label = re.sub(r"\s*\([^)]*\)\s*$", "", entry_label).strip()
+            if "GAINZ" not in entry_label:
+                if "SOX" in entry_label and "PULLBACK" in entry_label:
+                    return "SOX_TREND_PULLBACK"
+                if "EMA520_EARLY_BULLISH" in entry_label:
+                    return "EMA520_EARLY_BULLISH"
+                if "BOS" in entry_label:
+                    return "SWING_BOS_5M"
+                if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
+                    return entry_label
+
+        # 방향 알림의 권한 엔진은 메시지 본문에 명시된 5분 BOS다.
+        if (
+            is_direction_row
+            or is_final_direction_row
+            or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*(?:5분\s*)?BOS", text, re.IGNORECASE)
+            or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
+        ):
+            return "SWING_BOS_5M"
+
+        # 세부 진입 방식이 없는 [매매] 행도 최종 방향 권한 엔진을 표시한다.
+        if is_trade_signal_row and bool(
+            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+        ):
+            return "SWING_BOS_5M"
+
+        if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
+            return "SOX_TREND_PULLBACK"
+        if "EMA520" in upper or "EMA5/EMA20" in upper or "EMA5/EMA10" in upper:
+            return "EMA520_CROSS_1M"
+        if "MAJOR SWING" in upper or "MAJOR_SWING" in upper:
+            return "MAJOR_SWING_3M"
+        if is_confirmed_fill_row:
+            return "ORDER_EXECUTION"
+
+        # 분류 근거가 없는 행도 전역 기본 엔진값을 복사하지 않는다.
+        return "SYSTEM_EVENT"
+
+    sheet_market_type = _sheet_market_type_for_message(log_msg)
 
     try:
         ttl = float(
