@@ -31990,7 +31990,11 @@ def data_thread():
                         quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                         quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                         quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
-                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "GainzAlgo completed-bar signal accepted"
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                            str(_gainz_event.get("reason") or reason)
+                            if _is_usa_day_sox_event else
+                            "GainzAlgo completed-bar signal accepted"
+                        )
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
                         if not _is_usa_early_bullish_event:
                             quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
@@ -32014,10 +32018,15 @@ def data_thread():
                                 "| execute_decision handles available quantity and all existing risk gates"
                             )
                         else:
+                            _event_log_label = (
+                                "USA DAY SOX TREND PULLBACK"
+                                if _is_usa_day_sox_event else "GAINZALGO MAIN"
+                            )
                             log_to_file(
-                                f"✅ [GAINZALGO MAIN] {mode} {prev_signal}→{new_signal} "
+                                f"✅ [{_event_log_label}] {mode} {prev_signal}→{new_signal} "
                                 f"| chart={_gainz_symbol} interval={_gainz_interval}m price={_gainz_price:.4f} "
-                                f"| older_pending_dropped={_gainz_dropped} | risk/order gates retained"
+                                f"| event={str(_gainz_event.get('event_key') or '')[:16]} "
+                                f"| existing risk/order gates retained"
                             )
                     else:
                         _gainz_event = None
@@ -32806,7 +32815,11 @@ def data_thread():
                     f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
                     f"• 확정 엔진: 5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}\n"
                     f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
-                    "• 구분: 확정 방향 알림 (GainzAlgo 진입 신호/주문과 별개)"
+                    + (
+                        "• 구분: 확정 방향 알림 (SOX 추세·눌림목 진입 조건/주문과 별개)"
+                        if _usa_day_sox_strategy_active else
+                        "• 구분: 확정 방향 알림 (GainzAlgo 진입 신호/주문과 별개)"
+                    )
                 )
                 log_to_file(_direction_notice_message)
                 _direction_sheet_queued = bool(
