@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH — Version 11.08.05
+### 5-minute Swing BOS/CHoCH — Version 11.08.06
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
