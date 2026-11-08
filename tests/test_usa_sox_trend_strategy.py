@@ -87,6 +87,35 @@ class TestCompletedBarAggregation(unittest.TestCase):
 
 
 class TestStrategyGates(unittest.TestCase):
+    def test_stale_completed_minute_blocks_any_entry_signal(self):
+        stamps = pd.date_range("2026-11-06 10:00", periods=60, freq="min")
+        frame = pd.DataFrame({
+            "minute_key": stamps.strftime("%Y%m%d%H%M"),
+            "stck_oprc": [100.0] * len(stamps),
+            "stck_hgpr": [100.1] * len(stamps),
+            "stck_lwpr": [99.9] * len(stamps),
+            "stck_prpr": [100.0] * len(stamps),
+            "volume": [10.0] * len(stamps),
+            "session": ["DAY"] * len(stamps),
+            "session_date": ["2026-11-06"] * len(stamps),
+        })
+        result = evaluate_usa_sox_trend_pullback(
+            frame,
+            {
+                "fresh": False,
+                "daily_fresh": True,
+                "daily_age_hours": 2.0,
+                "daily_raw_direction": 1,
+                "daily_change_pct": 0.8,
+                "daily_trade_date": "2026-11-06",
+            },
+            "CONFIRMED",
+            "BULLISH",
+            now=datetime(2026, 11, 6, 11, 5, tzinfo=ZoneInfo("America/New_York")),
+        )
+        self.assertEqual(result["status"], "WAIT")
+        self.assertIn("1분봉 지연", result["reason"])
+
     def test_completed_trend_pullback_and_breakout_emits_bullish_event(self):
         stamps = pd.date_range("2026-11-06 10:00", periods=300, freq="min")
         close = [100.0 + i * 0.01 for i in range(len(stamps))]
