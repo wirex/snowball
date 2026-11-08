@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.08.03
+# 11.08.03: Promote completed 5m BOS/CHoCH to sole direction and entry authority; keep SOX DAY confirmation and all order-risk controls.
 # Version: 11.08.02
 # 11.08.02: Label Google Sheets MARKET_TYPE per message source; stop applying the global GainzAlgo label to every row.
 # Version: 11.08.01
@@ -327,7 +329,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.08.02"
+VERSION = "11.08.03"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -358,11 +360,10 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-# 10.29.15: GainzAlgo의 핵심 BUY/SELL 규칙을 server.py 안에서 직접 계산한다.
-# Webhook이나 TradingView 외부 신호 수신 없이 기존 KIS 분봉 데이터로 동작한다.
-MAIN_SIGNAL_SOURCE = str(os.getenv("SNOWBALL_MAIN_SIGNAL_SOURCE", "GAINZALGO")).upper().strip()
-if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "EMA520"):
-    MAIN_SIGNAL_SOURCE = "GAINZALGO"
+# 11.08.03: BOS is the production authority for both market direction and new entries.
+# Ignore the legacy SNOWBALL_MAIN_SIGNAL_SOURCE environment override so GainzAlgo/EMA520
+# cannot silently become the primary entry trigger again.
+MAIN_SIGNAL_SOURCE = "SWING_BOS_5M"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 _GAINZALGO_NAVER_RECHECK_QUEUE = []
@@ -474,7 +475,9 @@ from usa_direction_state import resolve_usa_quant_direction
 from bos_direction_state import (
     apply_bos_final_direction,
     evaluate_bos_structure,
+    evaluate_bos_secondary_entry_filter,
     is_bos_entry_allowed,
+    is_bos_entry_trigger,
     normalize_bos_direction,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -8336,7 +8339,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         )
         # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
         # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE == "GAINZALGO" and ticker == USA_LEV:
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M") and ticker == USA_LEV:
             # GainzAlgo's 5-minute VWAP should use as much of the current session as the
             # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
             max_len = max(1000, configured_max_len)
@@ -8807,8 +8810,10 @@ def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장의 실제 신호 엔진을 TRADING 시트 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode in ("KOR", "USA"):
-        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "GAINZALGO") or "GAINZALGO").upper().strip()
-        if signal_source == "GAINZALGO":
+        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "SWING_BOS_5M") or "SWING_BOS_5M").upper().strip()
+        if signal_source == "SWING_BOS_5M":
+            engine = "SWING_BOS_5M"
+        elif signal_source == "GAINZALGO":
             engine = "GAINZALGO_PYTHON"
         elif signal_source == "EMA520":
             engine = "EMA520_CROSS_1M"
@@ -12591,7 +12596,11 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SWING_BOS_5M_STRUCTURE_BIAS":bos_5m.get("structure_bias", "MIXED"),
             "SWING_BOS_5M_BREAK_LEVEL":bos_5m.get("break_level"),
             "SWING_BOS_5M_REASON":bos_5m.get("reason", ""),
-            "SWING_BOS_5M_BAR_KEY":bos_5m.get("bar_key", ""),"MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
+            "SWING_BOS_5M_BAR_KEY":bos_5m.get("bar_key", ""),
+            "SWING_BOS_5M_NEW_EVENT":bool(bos_5m.get("new_event", False)),
+            "SWING_BOS_5M_EVENT_KEY":str(bos_5m.get("event_key") or ""),
+            "SWING_BOS_5M_CLOSE":bos_5m.get("close"),
+            "MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
             "EMA5_VALUE":e5,"EMA10_VALUE":e10,"EMA20_VALUE":e20,
             "EMA20_SLOPE_PCT":slope_pct,
             "EMA20_TREND_FILTER_ENABLED":bool(ema20_trend_filter_enabled),
@@ -12689,6 +12698,7 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         "swing_high": None, "swing_low": None, "prior_swing_high": None,
         "prior_swing_low": None, "bar_key": "", "reason": "5분봉 데이터 대기",
         "break_level": None, "lower_high": False, "higher_low": False,
+        "new_event": False, "event_key": "", "close": None,
     }
 
     state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
@@ -12889,6 +12899,8 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             "bearish_break_level": structure.get("bearish_break_level"),
             "bullish_break_level": structure.get("bullish_break_level"),
             "new_event": bool(new_event),
+            "event_key": event_key,
+            "close": latest_close,
         }
 
         if new_event:
@@ -12904,7 +12916,7 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
                 f"• 직전 스윙 저점: {structure.get('prior_swing_low')} / "
                 f"최근 저점: {structure.get('swing_low')}\n"
                 f"• 구조 근거: {reason}\n"
-                "• 역할: 최종 상승/하락 방향 확정, GainzAlgo는 같은 방향의 진입 신호만 허용"
+                "• 역할: 5분 완료봉 BOS/CHoCH가 최종 방향과 신규 진입 이벤트를 모두 결정"
             )
             log_to_file(
                 f"🧭 [BOS/CHoCH FINAL DIRECTION] {mode} {active_direction} "
@@ -12944,6 +12956,9 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "SWING_BOS_5M_BREAK_LEVEL": bos_5m.get("break_level"),
             "SWING_BOS_5M_REASON": bos_5m.get("reason", ""),
             "SWING_BOS_5M_BAR_KEY": bos_5m.get("bar_key", ""),
+            "SWING_BOS_5M_NEW_EVENT": bool(bos_5m.get("new_event", False)),
+            "SWING_BOS_5M_EVENT_KEY": str(bos_5m.get("event_key") or ""),
+            "SWING_BOS_5M_CLOSE": bos_5m.get("close"),
         })
 
     result.setdefault(
@@ -15238,6 +15253,19 @@ def execute_decision(
         _bos_entry_match = is_bos_entry_allowed(
             _bos_status, _bos_direction, entry_signal
         )
+        if (
+            _bos_authority_enabled
+            and bool(quant_result.get("BOS_ENTRY_TRIGGER_REQUIRED", False))
+            and not bool(quant_result.get("BOS_ENTRY_TRIGGERED", False))
+        ):
+            entry_allowed = False
+            entry_filter_allowed = False
+            log_event_keepalive(
+                f"SWING_BOS_5M_FRESH_EVENT_REQUIRED_{mode}",
+                f"🛡️ [BOS ENTRY WAIT] {mode} 완료 5분봉 신규 BOS/CHoCH 이벤트 없음 "
+                "| 기존 포지션 청산·손절·익절 관리는 계속 허용",
+                interval_sec=60,
+            )
         if (
             _bos_filter_enabled
             and entry_signal in ("BULLISH", "BEARISH")
@@ -30194,7 +30222,7 @@ def data_thread():
             reason = quant_result.get("REASON", "사유 없음")
             _kor_gap_open_entry_ctx = (
                 _claim_kor_preopen_gap_entry()
-                if mode == "KOR" and MAIN_SIGNAL_SOURCE != "GAINZALGO" else None
+                if mode == "KOR" and MAIN_SIGNAL_SOURCE == "EMA520" else None
             )
 
             # 10.27.14: Do not let an unconfirmed/stale internal EMA direction overwrite FINAL KOR direction.
@@ -31566,18 +31594,20 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 10.29.15: GainzAlgo Python rules are the sole direction source by default. Without a fresh
-            # completed-bar BUY/SELL condition, suppress new direction/order decisions rather than
-            # silently falling back to MA5/MA20. Existing position/stop monitoring remains active.
+            # 11.08.03: BOS owns final direction and the fresh entry trigger.
+            # USA DAY retains the SOX-first pullback confirmation, which must agree
+            # with the already-confirmed 5m BOS. Other sessions enter only on a new BOS/CHoCH.
             _gainz_event = None
             _gainz_new_signal_event = False
             _usa_day_sox_strategy_active = bool(
-                mode == "USA"
+                MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
+                and mode == "USA"
                 and str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip() == "DAY"
                 and bool(LIVE_CONFIG.get("USA_DAY_SOX_TREND_PULLBACK_ENABLED", True))
             )
             _usa_day_sox_strategy_result = {}
-            if MAIN_SIGNAL_SOURCE == "GAINZALGO":
+            _bos_entry_trigger = False
+            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
                 try:
                     if _usa_day_sox_strategy_active:
                         _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
@@ -31631,8 +31661,49 @@ def data_thread():
                                 f"| {_usa_day_sox_strategy_result.get('reason') or '조건 미충족'}",
                                 interval_sec=120,
                             )
+                    elif MAIN_SIGNAL_SOURCE == "SWING_BOS_5M":
+                        _bos_direction_for_entry = normalize_bos_direction(
+                            quant_result.get("SWING_BOS_5M_DIRECTION")
+                        )
+                        _bos_status_for_entry = str(
+                            quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
+                        ).upper().strip()
+                        _bos_entry_trigger = is_bos_entry_trigger(
+                            _bos_status_for_entry,
+                            _bos_direction_for_entry,
+                            _bos_direction_for_entry,
+                            quant_result.get("SWING_BOS_5M_NEW_EVENT", False),
+                        )
+                        if _bos_entry_trigger:
+                            _bos_event_type = str(
+                                quant_result.get("SWING_BOS_5M_EVENT_TYPE") or "BOS"
+                            ).upper().strip()
+                            _bos_bar_key = str(
+                                quant_result.get("SWING_BOS_5M_BAR_KEY") or ""
+                            ).strip()
+                            _bos_event_key = str(
+                                quant_result.get("SWING_BOS_5M_EVENT_KEY")
+                                or f"{mode}:{_bos_bar_key}:{_bos_direction_for_entry}:{_bos_event_type}"
+                            )
+                            _bos_price = float(quant_result.get("SWING_BOS_5M_CLOSE") or 0.0)
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "BUY" if _bos_direction_for_entry == "BULLISH" else "SELL",
+                                "direction": _bos_direction_for_entry,
+                                "interval": "5",
+                                "price": _bos_price,
+                                "bar_close_time_ms": 0,
+                                "event_key": _bos_event_key,
+                                "source": "SWING_BOS_5M",
+                                "event_type": _bos_event_type,
+                                "bar_key": _bos_bar_key,
+                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
+                                "reason": str(quant_result.get("SWING_BOS_5M_REASON") or ""),
+                            }
+                        else:
+                            _gainz_event = None
                     else:
-                        # KOR and non-DAY USA sessions retain the existing local GainzAlgo signal path.
                         _gainz_event = calculate_gainzalgo_python_signal(df_lev, market=mode)
                 except Exception as _gainz_read_error:
                     _error_label = "USA DAY SOX TREND PULLBACK" if _usa_day_sox_strategy_active else "GAINZALGO MAIN"
@@ -31647,7 +31718,8 @@ def data_thread():
                 # is deferred to the separate, stricter 20-bar recovery-breakout path below.
                 # This guard is BUY-only; bearish signals and all order/exit risk controls remain intact.
                 if (
-                    not _usa_day_sox_strategy_active
+                    MAIN_SIGNAL_SOURCE == "GAINZALGO"
+                    and not _usa_day_sox_strategy_active
                     and isinstance(_gainz_event, dict)
                     and mode == "USA"
                     and get_usa_session() == "DAY"
@@ -31683,7 +31755,13 @@ def data_thread():
                 # This creates an actionable 100%-allocation entry event only; it does
                 # not weaken execute_decision's session, NQ, macro, rapid-move, preflight,
                 # stop-loss, re-entry, balance, spread, or available-quantity controls.
-                if _gainz_event is None and mode == "USA" and not ema520_warmup_active and not _usa_day_sox_strategy_active:
+                if (
+                    MAIN_SIGNAL_SOURCE == "GAINZALGO"
+                    and _gainz_event is None
+                    and mode == "USA"
+                    and not ema520_warmup_active
+                    and not _usa_day_sox_strategy_active
+                ):
                     try:
                         _early_pending_direction = str(
                             quant_result.get("EMA520_PENDING_DIRECTION") or ""
@@ -32000,6 +32078,9 @@ def data_thread():
                             mode == "USA"
                             and str(_gainz_event.get("source") or "") == "SOX_TREND_PULLBACK"
                         )
+                        _is_bos_entry_event = bool(
+                            str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
+                        )
                         if _is_usa_early_bullish_event:
                             reason = (
                                 "USA EMA520 EARLY BULLISH order event "
@@ -32018,6 +32099,13 @@ def data_thread():
                                 f"| RVOL={float(_gainz_event.get('rvol') or 0):.2f} "
                                 f"| {_gainz_event.get('reason') or ''}"
                             )
+                        elif _is_bos_entry_event:
+                            reason = (
+                                f"5분 BOS/{str(_gainz_event.get('event_type') or 'BOS')} 신규 진입 이벤트 "
+                                f"| 방향={_gainz_direction} | 완료봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| 돌파선={_gainz_event.get('break_level') or '-'} "
+                                f"| 종가={_gainz_price:.4f} | {_gainz_event.get('reason') or ''}"
+                            )
                         else:
                             reason = (
                                 f"GAINZALGO confirmed {_gainz_event.get('signal')} "
@@ -32033,7 +32121,9 @@ def data_thread():
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
                             "SOX_TREND_PULLBACK"
-                            if _is_usa_day_sox_event else "GAINZALGO_PYTHON"
+                            if _is_usa_day_sox_event else
+                            "SWING_BOS_5M"
+                            if _is_bos_entry_event else "GAINZALGO_PYTHON"
                         )
                         quant_result["SIGNAL_ENGINE"] = _event_engine_name
                         quant_result["ENGINE"] = _event_engine_name
@@ -32047,14 +32137,63 @@ def data_thread():
                             quant_result["USA_EARLY_BULLISH_ORDER_EVENT_KEY"] = str(
                                 _gainz_event.get("event_key") or ""
                             )
-                        quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
-                        quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
-                        quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
-                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
-                            str(_gainz_event.get("reason") or reason)
-                            if _is_usa_day_sox_event else
-                            "GainzAlgo completed-bar signal accepted"
-                        )
+                        if _is_usa_day_sox_event or _is_usa_early_bullish_event:
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
+                                _gainz_event.get("reason") or reason
+                            )
+                            entry_filter_allowed = True
+                        elif _is_bos_entry_event:
+                            if mode == "KOR":
+                                _bos_secondary_filter = evaluate_bos_secondary_entry_filter(
+                                    _gainz_direction,
+                                    close=quant_result.get("EMA520_CLOSE"),
+                                    ema20=quant_result.get("MAJOR_SWING_ENTRY_EMA20"),
+                                    ema50=quant_result.get("MAJOR_SWING_ENTRY_EMA50"),
+                                    rsi2=quant_result.get("MAJOR_SWING_ENTRY_RSI2"),
+                                    rsi2_previous=quant_result.get("MAJOR_SWING_ENTRY_RSI2_PREV"),
+                                    minimum_score=LIVE_CONFIG.get("KOR_BOS_ENTRY_FILTER_MIN_SCORE", 2),
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_ENABLED"] = True
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = bool(
+                                    _bos_secondary_filter.get("allowed", False)
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = int(
+                                    _bos_secondary_filter.get("score", 0)
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = int(
+                                    _bos_secondary_filter.get("minimum_score", 2)
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
+                                    _bos_secondary_filter.get("reason") or "KOR BOS 보조 필터 데이터 부족"
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_BOS_OK"] = bool(
+                                    _bos_secondary_filter.get("price_ema20_ok", False)
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_EMA_OK"] = bool(
+                                    _bos_secondary_filter.get("ema20_50_ok", False)
+                                )
+                                quant_result["MAJOR_SWING_ENTRY_RSI2_OK"] = bool(
+                                    _bos_secondary_filter.get("rsi2_ok", False)
+                                )
+                                entry_filter_allowed = bool(
+                                    _bos_secondary_filter.get("allowed", False)
+                                )
+                            else:
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                                quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                    "새 완료 5분 BOS/CHoCH 이벤트 확인"
+                                )
+                                entry_filter_allowed = True
+                        else:
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                "GainzAlgo completed-bar signal accepted"
+                            )
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
                         if not _is_usa_early_bullish_event:
                             quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
@@ -32067,7 +32206,17 @@ def data_thread():
                         quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED"] = False
                         quant_result["KOR_VERTEX_VALIDATION_PENDING"] = False
                         quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
-                        entry_filter_allowed = True
+                        quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = (
+                            MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
+                        )
+                        quant_result["BOS_ENTRY_TRIGGERED"] = bool(
+                            _is_bos_entry_event or _is_usa_day_sox_event
+                        )
+                        quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
+                            "SOX_TREND_PULLBACK" if _is_usa_day_sox_event
+                            else "SWING_BOS_5M" if _is_bos_entry_event
+                            else str(_gainz_event.get("source") or "")
+                        )
                         ema520_warmup_active = False
                         kor_gap_open_entry_active = False
                         _gainz_dropped = int(_gainz_event.get("dropped_older_pending_events", 0) or 0)
@@ -32108,10 +32257,10 @@ def data_thread():
                             quant_result.get("SWING_BOS_5M_DIRECTION")
                         )
                         reason = (
-                            f"BOS final={new_signal} | "
+                            f"5분 BOS 최종 방향={new_signal} | "
                             f"{_usa_day_sox_strategy_result.get('reason') or 'SOX 추세·눌림목 진입 조건 대기'}"
                             if _usa_day_sox_strategy_active else
-                            f"BOS final={new_signal} | GainzAlgo의 동일 방향 신규 진입 신호 대기"
+                            f"5분 BOS 최종 방향={new_signal} | 신규 BOS/CHoCH 완료봉 이벤트 대기"
                         )
                         quant_result["TREND_DIRECTION"] = new_signal
                         quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
@@ -32120,12 +32269,12 @@ def data_thread():
                         quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
                     else:
                         new_signal = "NEUTRAL"
-                        reason = "GAINZALGO_PYTHON_WAITING_FOR_FRESH_CONFIRMED_SIGNAL"
+                        reason = "SWING_BOS_5M_DISABLED_WAIT"
                         quant_result["TREND_DIRECTION"] = "NEUTRAL"
                         quant_result["SIGNAL"] = "NEUTRAL"
                         quant_result["REASON"] = reason
-                        quant_result["SIGNAL_ENGINE"] = "GAINZALGO_PYTHON"
-                    _waiting_engine = "SOX_TREND_PULLBACK" if _usa_day_sox_strategy_active else "GAINZALGO_PYTHON"
+                        quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
+                    _waiting_engine = "SOX_TREND_PULLBACK" if _usa_day_sox_strategy_active else "SWING_BOS_5M"
                     quant_result["ENGINE"] = _waiting_engine
                     quant_result["RESOLVED_ENGINE"] = _waiting_engine
                     quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
@@ -32135,16 +32284,21 @@ def data_thread():
                     quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
                         str(_usa_day_sox_strategy_result.get("reason") or "SOX 추세·눌림목 조건 대기")
                         if _usa_day_sox_strategy_active else
-                        "Waiting for a fresh GainzAlgo signal aligned with the confirmed BOS direction"
+                        "새 완료 5분 BOS/CHoCH 이벤트가 없어 신규진입 대기"
                     )
                     quant_result["EMA520_WARMUP_ACTIVE"] = False
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     entry_filter_allowed = False
+                    quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = (
+                        MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
+                    )
+                    quant_result["BOS_ENTRY_TRIGGERED"] = False
+                    quant_result["BOS_ENTRY_EVENT_SOURCE"] = ""
                     ema520_warmup_active = False
                     kor_gap_open_entry_active = False
 
-            # 11.07.04: The ordered 5-minute BOS structure is the final direction authority for KOR and USA.
-            # EMA520 remains a diagnostic candidate; GainzAlgo only times entries in the same BOS direction.
+            # 11.08.03: The ordered completed 5-minute BOS structure owns final direction and entry.
+            # EMA520 remains diagnostic only; USA DAY additionally requires SOX pullback confirmation.
             _bos_final_authority_enabled = bool(
                 LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             )
@@ -32216,7 +32370,7 @@ def data_thread():
 
             # 10.29.14: Persist actual external signal events only; don't flood the JSONL
             # backtest file with repeated neutral polls while awaiting the next webhook.
-            if (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event):
+            if _gainz_new_signal_event or real_flip:
                 try:
                     if _gainz_new_signal_event and isinstance(_gainz_event, dict):
                         audit_close = float(_gainz_event.get("price") or 0.0)
@@ -32374,7 +32528,7 @@ def data_thread():
                 # KOR opening guard is disabled; the actionable direction may be recorded from 09:00.
                 and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                 and new_signal in ("BULLISH", "BEARISH")
-                and (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
+                and _gainz_new_signal_event
                 and bool(quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True))
                 and (first_signal_for_session or new_signal != last_notice_direction)
                 and "⏳" not in str(reason)
@@ -32399,7 +32553,7 @@ def data_thread():
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
                         f"• 최종 방향 엔진: {quant_result.get('SIGNAL_ENGINE', 'SWING_BOS_5M')}\n"
-                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
+                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'SWING_BOS_5M')}\n"
                         f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
@@ -32818,7 +32972,7 @@ def data_thread():
                     or (not timing_same_direction and real_flip)
                     # A fresh same-direction GainzAlgo setup can remain actionable
                     # for execution, but it must not repeat the same [매매] Telegram.
-                    or (_gainz_new_signal_event and not timing_same_direction)
+                    or _gainz_new_signal_event
                 )
             )
 
@@ -32878,7 +33032,7 @@ def data_thread():
                     + (
                         "• 구분: 확정 방향 알림 (SOX 추세·눌림목 진입 조건/주문과 별개)"
                         if _usa_day_sox_strategy_active else
-                        "• 구분: 확정 방향 알림 (GainzAlgo 진입 신호/주문과 별개)"
+                        "• 구분: 확정 방향 알림 (BOS 진입 이벤트 및 주문과 별개)"
                     )
                 )
                 log_to_file(_direction_notice_message)
@@ -32916,7 +33070,7 @@ def data_thread():
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
                 new_signal in ("BULLISH", "BEARISH")
-                and (MAIN_SIGNAL_SOURCE != "GAINZALGO" or _gainz_new_signal_event)
+                and _gainz_new_signal_event
             ):
                 # 10.03.07: 가격패턴 CORE에는 거래량 방향필터를 적용하지 않는다.
                 # 거래량은 참고 데이터일 뿐 신규진입을 차단하지 않는다.
@@ -32933,7 +33087,13 @@ def data_thread():
                 # Quant 원신호/상태와 USA 방향은 유지하고, KOR 주문 방향만 반전한다.
                 # execute_decision 내부의 기존 보유종목 청산·리스크 관리 경로는 그대로 사용.
                 # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
-                execution_signal = (early_trade_signal if mode == "KOR" and early_trade_signal in ("BULLISH", "BEARISH") else new_signal)
+                execution_signal = (
+                    early_trade_signal
+                    if MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+                    and mode == "KOR"
+                    and early_trade_signal in ("BULLISH", "BEARISH")
+                    else new_signal
+                )
                 # 사전 필터에 막힌 방향은 KOR early-entry 보조 경로도 우회하지 못하게 한다.
                 if bool(quant_result.get("CLOSE_CHANGE_PREFILTER_BLOCKED", False)):
                     execution_signal = new_signal
@@ -33948,7 +34108,7 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "GainzAlgo BUY/SELL conditions are calculated locally from Snowball KIS minute bars; no webhook required."
+        "Completed 5-minute BOS/CHoCH controls direction and fresh entries; USA DAY also requires SOX pullback confirmation."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
