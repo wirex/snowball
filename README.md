@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.05**
+**11.09.06**
 
 ### Recent Version History
+
+- **11.09.06** — Prefix every outgoing Telegram message with the current market's confirmed BOS direction light (BULLISH=green, BEARISH=red, NEUTRAL=yellow, unknown=white). The light is resolved per market from the BOS direction state; candidate labels remain unchanged. Display-only, no trading or order logic changes.
 
 - **11.09.05** — Fix the trade-direction message f-string so the new price-shock label compiles; permit exceptional price-shock evaluation from the first six completed 1-minute bars rather than waiting for twelve 5-minute candles.
 
