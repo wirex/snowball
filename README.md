@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.06**
+**11.09.07**
 
 ### Recent Version History
+
+- **11.09.07** — Disable Telegram delivery of the combined EMA5/EMA20 cross + Naver AI briefing alert. Keep Naver freshness checks and the internal reversal-confirmation gate processing unchanged.
 
 - **11.09.06** — Prefix every outgoing Telegram message with the current market's confirmed BOS direction light (BULLISH=green, BEARISH=red, NEUTRAL=yellow, unknown=white). The light is resolved per market from the BOS direction state; candidate labels remain unchanged. Display-only, no trading or order logic changes.
 
