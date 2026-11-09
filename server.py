@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.09
+# 11.09.09: Require meaningful EMA gaps for two completed bars after a fresh USA EMA cross before sending observation-only candidate alerts.
 # Version: 11.09.08
 # 11.09.08: Separate 1m price-action overrides from 5m BOS state; block older 5m candles from reversing a newer confirmed 1m direction.
 # Version: 11.09.07
@@ -351,7 +353,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.08"
+VERSION = "11.09.09"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -382,6 +384,7 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from rapid_move_direction import classify_rapid_move_direction
+from ema_cross_alert import update_ema_cross_alert_state
 from telegram_direction_light import (
     infer_telegram_market,
     normalize_telegram_direction,
@@ -862,6 +865,10 @@ LIVE_CONFIG = {
     "EMA520_CONFIRM_BARS": 2,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
+    # 11.09.09: USA EMA early warnings require meaningful same-direction separation on two completed bars after a fresh cross.
+    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT": 0.03,
+    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT": 0.05,
+    "USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS": 2,
     # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
     "EMA520_REVERSAL_GUARD_BARS": 15,
     "EMA520_REVERSAL_CONFIRM_BARS": 3,
@@ -12637,78 +12644,107 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
         state["_vertex_recheck_pending_direction"] = str(pending or "NEUTRAL")
 
         if new_bar:
-            # 11.06.06: Alert immediately on the completed-bar EMA cross itself,
-            # before the lagging EMA20 trend/structure filters can hide it.
-            # This is an observation-only warning: it never changes direction,
-            # pending confirmation, entry permission, position state or orders.
+            # 11.09.09: A fresh EMA cross starts an observation candidate. Alert only when both
+            # EMA gaps stay beyond their thresholds for two consecutive completed 1-minute bars.
             if (
                 mode == "USA"
                 and bool(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_ENABLED", True))
-                and (raw_cross in ("BULLISH", "BEARISH") or cross510 in ("BULLISH", "BEARISH"))
             ):
                 try:
-                    _early_cross_parts = []
-                    _early_cross_directions = []
-                    if cross510 in ("BULLISH", "BEARISH"):
-                        _early_cross_parts.append(
-                            f"EMA5/EMA10 {'골든크로스' if cross510 == 'BULLISH' else '데드크로스'}"
+                    _early_cross_min_gap_510 = max(
+                        0.0,
+                        float(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT", 0.03) or 0.03),
+                    )
+                    _early_cross_min_gap_520 = max(
+                        0.0,
+                        float(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT", 0.05) or 0.05),
+                    )
+                    _early_cross_confirm_bars = max(
+                        1,
+                        int(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS", 2) or 2),
+                    )
+                    _early_cross_event_direction = (
+                        raw_cross if raw_cross in ("BULLISH", "BEARISH")
+                        else cross510 if cross510 in ("BULLISH", "BEARISH")
+                        else ""
+                    )
+                    _early_cross_eval = update_ema_cross_alert_state(
+                        state,
+                        bar_key=bar_key,
+                        cross_direction=_early_cross_event_direction,
+                        ema5=e5,
+                        ema10=e10,
+                        ema20=e20,
+                        min_gap_510_pct=_early_cross_min_gap_510,
+                        min_gap_520_pct=_early_cross_min_gap_520,
+                        confirm_bars=_early_cross_confirm_bars,
+                        candidate_lookback_bars=candidate_lookback,
+                    )
+                    if bool(_early_cross_eval.get("should_alert", False)):
+                        _early_cross_direction = str(_early_cross_eval.get("direction") or "NEUTRAL")
+                        _early_cross_korean = (
+                            "상승 후보" if _early_cross_direction == "BULLISH" else "하락 후보"
                         )
-                        _early_cross_directions.append(cross510)
-                    if raw_cross in ("BULLISH", "BEARISH"):
-                        _early_cross_parts.append(
-                            f"EMA5/EMA20 {'골든크로스' if raw_cross == 'BULLISH' else '데드크로스'}"
+                        _early_cross_icon = "🟢" if _early_cross_direction == "BULLISH" else "🔴"
+                        _early_cross_filter = (
+                            ema20_trend_blocked_cross
+                            or ema20_trend_blocked_alignment
+                            or "없음"
                         )
-                        _early_cross_directions.append(raw_cross)
-
-                    _early_cross_direction = (
-                        raw_cross if raw_cross in ("BULLISH", "BEARISH") else cross510
-                    )
-                    _early_cross_korean = "상승 후보" if _early_cross_direction == "BULLISH" else "하락 후보"
-                    _early_cross_icon = "🟢" if _early_cross_direction == "BULLISH" else "🔴"
-                    _early_cross_filter = (
-                        ema20_trend_blocked_cross
-                        or ema20_trend_blocked_alignment
-                        or "없음"
-                    )
-                    _early_cross_alert_key = (
-                        f"{session_date}:{bar_key}:"
-                        f"{cross510 or '-'}:{raw_cross or '-'}"
-                    )
-                    _early_cross_state = LIVE_CONFIG.setdefault(
-                        "_USA_EMA_CROSS_EARLY_ALERT_STATE", {}
-                    )
-                    if _early_cross_state.get(mode) != _early_cross_alert_key:
-                        _early_cross_state[mode] = _early_cross_alert_key
-                        _early_cross_time = datetime.now(
-                            ZoneInfo("Asia/Seoul")
-                        ).strftime("%Y-%m-%d %H:%M:%S")
-                        _early_cross_message = (
-                            f"{_early_cross_icon} [USA EMA {'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'}] {_early_cross_korean} 감지\n"
-                            f"• 감지 시각: {_early_cross_time} KST\n"
-                            f"• 완료봉: {bar_key}\n"
-                            f"• 교차: {' + '.join(_early_cross_parts)}\n"
-                            f"• SOXL 기준가: {close_now:.4f}\n"
-                            f"• EMA5={e5:.4f} | EMA10={e10:.4f} | EMA20={e20:.4f}\n"
-                            f"• EMA20 단기 기울기({slope_n}봉): {slope_pct:+.3f}%\n"
-                            f"• EMA20 장기 추세: {ema20_trend_direction}\n"
-                            f"• 장기추세 필터 차단: {_early_cross_filter}\n"
-                            f"• 현재 최종 방향: {direction}\n"
-                            "• 의미: 교차를 먼저 알리는 조기 경고이며 최종 방향·매수/매도·포지션은 변경하지 않음"
+                        _early_cross_alert_key = (
+                            f"{session_date}:{bar_key}:{_early_cross_direction}"
                         )
-                        log_to_file(_early_cross_message.replace("\\n", " | "))
-                        try:
-                            send_telegram_message(_early_cross_message)
-                            log_to_file(
-                                f"✅ [USA EMA EARLY CROSS] Telegram sent "
-                                f"| bar={bar_key} | fast={cross510 or '-'} "
-                                f"| raw_ema520={raw_cross or '-'} | final={direction}"
+                        _early_cross_dedupe_state = LIVE_CONFIG.setdefault(
+                            "_USA_EMA_CROSS_EARLY_ALERT_STATE", {}
+                        )
+                        if _early_cross_dedupe_state.get(mode) != _early_cross_alert_key:
+                            _early_cross_dedupe_state[mode] = _early_cross_alert_key
+                            _early_cross_time = datetime.now(
+                                ZoneInfo("Asia/Seoul")
+                            ).strftime("%Y-%m-%d %H:%M:%S")
+                            _early_cross_alignment = (
+                                "EMA5 > EMA10 및 EMA20"
+                                if _early_cross_direction == "BULLISH"
+                                else "EMA5 < EMA10 및 EMA20"
                             )
-                        except Exception as _early_cross_send_error:
-                            log_to_file(
-                                f"⚠️ [USA EMA EARLY CROSS] Telegram failed "
-                                f"| bar={bar_key} | {type(_early_cross_send_error).__name__}: "
-                                f"{_early_cross_send_error}"
+                            _early_cross_message = (
+                                f"{_early_cross_icon} [USA EMA {_early_cross_korean}] 이격 조건 확인\n"
+                                f"• 감지 시각: {_early_cross_time} KST\n"
+                                f"• 완료봉: {bar_key}\n"
+                                f"• 최초 교차: {'EMA5/EMA20' if raw_cross else 'EMA5/EMA10'} "
+                                f"{'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'}\n"
+                                f"• EMA 정렬: {_early_cross_alignment}\n"
+                                f"• EMA5-EMA10 이격: {_early_cross_eval['gap_510_pct']:+.3f}% "
+                                f"(기준 ±{_early_cross_min_gap_510:.3f}%)\n"
+                                f"• EMA5-EMA20 이격: {_early_cross_eval['gap_520_pct']:+.3f}% "
+                                f"(기준 ±{_early_cross_min_gap_520:.3f}%)\n"
+                                f"• 유지 확인: {_early_cross_eval['streak_count']}/{_early_cross_confirm_bars}개 완료봉\n"
+                                f"• 교차 후 경과: {_early_cross_eval['candidate_age_bars']}/{candidate_lookback}봉\n"
+                                f"• SOXL 기준가: {close_now:.4f}\n"
+                                f"• EMA5={e5:.4f} | EMA10={e10:.4f} | EMA20={e20:.4f}\n"
+                                f"• EMA20 단기 기울기({slope_n}봉): {slope_pct:+.3f}%\n"
+                                f"• EMA20 장기 추세: {ema20_trend_direction}\n"
+                                f"• 장기추세 필터 차단: {_early_cross_filter}\n"
+                                f"• 현재 최종 방향: {direction}\n"
+                                "• 의미: 교차 후 이격·지속 조건을 충족한 조기 경고이며 최종 방향·매수/매도·포지션은 변경하지 않음"
                             )
+                            log_to_file(_early_cross_message.replace("\n", " | "))
+                            try:
+                                send_telegram_message(_early_cross_message)
+                                log_to_file(
+                                    f"✅ [USA EMA EARLY CROSS] Telegram sent "
+                                    f"| bar={bar_key} | direction={_early_cross_direction} "
+                                    f"| gap510={_early_cross_eval['gap_510_pct']:+.3f}% "
+                                    f"| gap520={_early_cross_eval['gap_520_pct']:+.3f}% "
+                                    f"| confirmed={_early_cross_eval['streak_count']}/{_early_cross_confirm_bars} "
+                                    f"| final={direction}"
+                                )
+                            except Exception as _early_cross_send_error:
+                                log_to_file(
+                                    f"⚠️ [USA EMA EARLY CROSS] Telegram failed "
+                                    f"| bar={bar_key} | {type(_early_cross_send_error).__name__}: "
+                                    f"{_early_cross_send_error}"
+                                )
                 except Exception as _early_cross_alert_error:
                     log_to_file(
                         f"⚠️ [USA EMA EARLY CROSS] alert build failed "

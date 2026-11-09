@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.05
+### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.09
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
@@ -23,7 +23,7 @@ The production main signal source is `SWING_BOS_5M`. Direction and automatic-ent
 - **Fresh-event entry:** a new, deduplicated BOS/CHoCH event is required for a new automatic entry. A carried BULLISH/BEARISH direction alone cannot repeatedly trigger a buy.
 - **KOR entry confirmation:** the BOS direction is primary. The secondary filter requires at least two of three checks to agree: completed close vs EMA20, EMA20 vs EMA50, and RSI(2) direction/momentum.
 - **USA DAY entry confirmation:** the SOX-first 15-minute trend and 5-minute pullback confirmation must agree with the confirmed BOS direction. The other USA sessions use the fresh completed 5-minute BOS/CHoCH event directly.
-- **EMA520 role:** EMA5/10/20 and RSI values remain available as diagnostics and secondary confirmation; they do not replace or override the BOS direction.
+- **EMA520 role:** EMA5/10/20 and RSI values remain available as diagnostics and secondary confirmation; they do not replace or override the BOS direction. USA EMA candidate alerts are observation-only: after a fresh EMA cross, EMA5/EMA10 separation must reach 0.03% and EMA5/EMA20 separation 0.05% in the same direction for two consecutive completed 1-minute bars, within the 10-bar candidate window.
 - **No stale re-entry:** a persisted BOS direction after restart or a repeated polling cycle does not create a new entry event. A fresh completed structure break is required.
 - **Execution safety:** `/auto`, market-session cutoffs, observation mode, preflight, position checks, NQ/macro guards, rapid-move protection, stop-loss/cooldown, re-entry lock, order-fill verification, and market-close liquidation remain in the existing execution path.
 
@@ -128,6 +128,8 @@ The `old/` directory contains historical source snapshots and is not the product
 - **11.09.07** — Disable Telegram delivery of the combined EMA5/EMA20 cross + Naver AI briefing alert only. Preserve the independent SNOWBALL SLM SOX direction report and its `[NAVER AI 브리핑 — SOX 관점]` section, as well as Naver freshness checks and the internal reversal-confirmation gate.
 
 - **11.09.06** — Prefix every outgoing Telegram message with the current market's confirmed BOS direction light (BULLISH=green, BEARISH=red, NEUTRAL=yellow, unknown=white). The light is resolved per market from the BOS direction state; candidate labels remain unchanged. Display-only, no trading or order logic changes.
+
+- **11.09.09** — Reduce USA EMA candidate-alert whipsaws: a fresh EMA cross is required, then EMA5/EMA10 gap ≥0.03% and EMA5/EMA20 gap ≥0.05% must align in the cross direction for two consecutive completed 1-minute bars within the 10-bar candidate window. Each qualifying cross event sends one observation-only Telegram alert; BOS direction, trading entries, positions and order behavior are unchanged.
 
 - **11.09.05** — Fix the trade-direction message f-string so the new price-shock label compiles; permit exceptional price-shock evaluation from the first six completed 1-minute bars rather than waiting for twelve 5-minute candles.
 
