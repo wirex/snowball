@@ -863,6 +863,7 @@ def _summarize_market_bucket(bucket: Dict[str, Any], scope: str) -> Dict[str, An
             direction, decision = "MIXED", "최근 핵심 반도체 기업 중대 악재 감지 — 상승 판정 보류"
         # Direct index/sector/semiconductor evidence otherwise outranks macro context.
         elif direct_bull >= 2.4 and direct_bear >= 2.4:
+            if direct_gap >= 1.5:
                 direction, decision = "BULLISH", "직접 반도체 상승 근거 우세"
             elif direct_gap <= -1.5:
                 direction, decision = "BEARISH", "직접 반도체 하락 근거 우세"
