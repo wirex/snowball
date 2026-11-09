@@ -38,7 +38,7 @@ def infer_telegram_market(message: Any, current_mode: Any = None) -> str:
     # Many operational alerts put the market after a descriptor, e.g.
     # "[RAPID MOVE GUARD] USA". Use the first line only for this fallback.
     if lines:
-        first_line_market = re.search(r"\\b(USA|KOR)\\b", lines[0], re.IGNORECASE)
+        first_line_market = re.search(r"\b(USA|KOR)\b", lines[0], re.IGNORECASE)
         if first_line_market:
             return first_line_market.group(1).upper()
 
