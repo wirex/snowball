@@ -45,15 +45,15 @@ def resolve_effective_bos_direction(
     price_action_direction: Any,
     price_action_confirm_bar_key: Any,
 ) -> str:
-    """Keep a confirmed 1m shock direction until a later completed 5m BOS event exists."""
+    """Keep a 1m override until the caller accepts a genuinely fresh 5m BOS event.
+
+    A later 5m candle by itself is not enough to release the override. The caller
+    must validate a new close crossing after the 1m confirmation and then clear
+    price_action_active before exposing the 5m direction.
+    """
     bos = normalize_bos_direction(bos_direction)
     price_action = normalize_bos_direction(price_action_direction)
-    confirm_key = "".join(
-        ch for ch in str(price_action_confirm_bar_key or "") if ch.isdigit()
-    )[:12]
-    if price_action not in _VALID_DIRECTIONS:
-        return bos
-    if not confirm_key or not is_5m_bar_close_after_minute(bos_bar_key, confirm_key):
+    if price_action in _VALID_DIRECTIONS:
         return price_action
     return bos
 
