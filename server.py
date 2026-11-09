@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.06
+# 11.09.06: Prefix every outgoing Telegram message with the current market's confirmed BOS direction light; display-only.
 # Version: 11.09.05
 # 11.09.05: Fix direction-message f-string compilation and allow strong 1m shock evaluation with six completed bars at session open.
 # Version: 11.09.04
@@ -345,7 +347,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.05"
+VERSION = "11.09.06"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -376,6 +378,11 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from rapid_move_direction import classify_rapid_move_direction
+from telegram_direction_light import (
+    infer_telegram_market,
+    normalize_telegram_direction,
+    prepend_telegram_direction_light,
+)
 
 # 11.08.03: BOS is the production authority for both market direction and new entries.
 # Ignore the legacy SNOWBALL_MAIN_SIGNAL_SOURCE environment override so GainzAlgo/EMA520
@@ -2700,6 +2707,51 @@ def send_telegram_message(msg, manual_ai=False):
         log_to_file(
             f"⚠️ [TELEGRAM TITLE] 방향 제목 보정 실패: "
             f"{type(_telegram_title_error).__name__}: {_telegram_title_error}"
+        )
+
+    # 11.09.06: Every Telegram message starts with the market's current confirmed
+    # BOS direction light. A candidate/reversal label inside the message is kept
+    # unchanged; this leading light always represents the current FINAL direction.
+    try:
+        _telegram_current_mode = str(
+            LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
+        ).upper().strip()
+        _telegram_market = infer_telegram_market(
+            telegram_msg,
+            current_mode=_telegram_current_mode,
+        )
+        _telegram_direction = "UNKNOWN"
+
+        _telegram_bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE")
+        if isinstance(_telegram_bos_states, dict):
+            _telegram_market_state = _telegram_bos_states.get(_telegram_market)
+            if isinstance(_telegram_market_state, dict):
+                _telegram_direction = normalize_telegram_direction(
+                    _telegram_market_state.get("direction")
+                )
+
+        # If the market has no per-market BOS snapshot yet, use the active
+        # market's authoritative FINAL direction. Never borrow KOR direction
+        # for a USA-tagged message (or vice versa).
+        if _telegram_direction == "UNKNOWN" and _telegram_market == _telegram_current_mode:
+            _telegram_direction = normalize_telegram_direction(
+                LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+                or LIVE_CONFIG.get("TREND_DIRECTION")
+            )
+        elif _telegram_direction == "UNKNOWN" and _telegram_market == "USA":
+            _telegram_direction = normalize_telegram_direction(
+                LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL")
+            )
+
+        telegram_msg = prepend_telegram_direction_light(
+            telegram_msg,
+            _telegram_direction,
+        )
+    except Exception as _telegram_direction_light_error:
+        log_to_file(
+            f"⚠️ [TELEGRAM DIRECTION LIGHT] 적용 실패: "
+            f"{type(_telegram_direction_light_error).__name__}: "
+            f"{_telegram_direction_light_error}"
         )
 
     # 기본은 HTML 유지. 단, HTML 문법 오류(400)가 나면 parse_mode 없이 1회 재전송한다.
