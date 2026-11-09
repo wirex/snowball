@@ -3,7 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 11.09.12
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
-# 11.09.11: Expand SOX news intake with targeted NVIDIA governance-risk feeds; preserve the 18h SLM freshness filter.
+# 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
 # Version: 11.09.09
 # 11.09.09: Require meaningful EMA gaps for two completed bars after a fresh USA EMA cross before sending observation-only candidate alerts.
 # Version: 11.09.08
@@ -356,7 +356,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.11"
+VERSION = "11.10.01"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -540,9 +540,6 @@ SYS_DIR = "/Users/wirex/src/trading"
 GLOBAL_NEWS_STATE_PATH = os.path.join(SYS_DIR, "global_news_market_state.json")
 GLOBAL_NEWS_LOCAL_STATE_PATH = os.path.join(SYS_DIR, "global_news_local_state.json")
 GLOBAL_NEWS_MONITOR_POLL_SECONDS = 180
-SNOWBALL_SLM_STATE_PATH = os.path.join(SYS_DIR, "snowball_slm_state.json")
-SNOWBALL_SLM_POLL_SECONDS = 300
-SNOWBALL_SLM_ALERT_MIN_CONFIDENCE = 72.0
 GLOBAL_NEWS_DIRECTION_ALERT_MIN_CONFIDENCE = 70.0
 CONFIG_PATH = os.path.join(SYS_DIR, "config.json")
 STATE_PATH = os.path.join(SYS_DIR, "trading_state.json")
@@ -1850,18 +1847,9 @@ def load_config():
 
 CONFIG = load_config()
 
-# AI provider policy: local contextual scoring only. No external LLM SDK or API keys.
+# AI provider policy: deterministic market-context diagnostics only; news sentiment analysis is disabled.
 AI_MANUAL_ONLY = True
-from snowball_slm import (
-    analyze_snowball_slm,
-    _score_story,
-    _classify_news_scopes,
-    _asset_move_score,
-    summarize_sox_macro_snapshot,
-    run_snowball_slm_thread,
-)
-
-LOCAL_AI_ENGINE_NAME = "SNOWBALL_SLM"
+LOCAL_AI_ENGINE_NAME = "QUANT_CONTEXT_ONLY"
 
 
 def _market_regular_session_open(market):
@@ -2879,30 +2867,6 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         if bos_direction not in ("BULLISH", "BEARISH"):
             bos_direction = "UNCONFIRMED"
 
-        # SLM semiconductor news is a secondary cross-check; it never chooses USA direction.
-        slm_analysis = LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS")
-        try:
-            slm_age = max(
-                0.0,
-                now_ts - float(LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS_TS") or 0.0),
-            )
-        except (TypeError, ValueError):
-            slm_age = 999999.0
-        slm_fresh = isinstance(slm_analysis, dict) and slm_age <= 1800.0
-        news_direction = "UNAVAILABLE"
-        news_evidence = "UNAVAILABLE"
-        if slm_fresh:
-            news_bucket = ((slm_analysis.get("market_directions") or {}).get("SOX") or {})
-            news_direction = str(news_bucket.get("direction") or "UNAVAILABLE").upper().strip()
-            news_evidence = str(
-                news_bucket.get("evidence_level") or "MIXED_OR_INSUFFICIENT"
-            ).upper().strip()
-        direct_news_valid = bool(
-            slm_fresh
-            and news_evidence == "DIRECT"
-            and news_direction in ("BULLISH", "BEARISH")
-        )
-
         # Reuse the existing 60-second SOX/macro cache; do not add market-data requests to this loop.
         macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT") or {}
         macro_snapshot = macro_snapshot if isinstance(macro_snapshot, dict) else {}
@@ -2951,7 +2915,6 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             "QUANT": quant_direction,
             "LOCAL": local_candidate,
             ("PRICE_ACTION_1M" if price_action_override else "BOS5M"): bos_direction,
-            "SLM_DIRECT": news_direction if direct_news_valid else "UNAVAILABLE",
             "NAVER": naver_direction,
         }
         aligned = [
@@ -2972,7 +2935,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         sent = bool(send_telegram_message(message))
         log_to_file(
             f"🧭 [USA FINAL DIRECTION] sent={sent} | direction={direction} "
-            f"| authority={direction_source} | SLM_SOX_CONTEXT={news_direction}/{news_evidence} fresh={slm_fresh} "
+            f"| authority={direction_source} "
             f"| Quant={quant_direction} | Local={local_candidate} | BOS5M={bos_direction} "
             f"| Naver={naver_direction} | MacroContext={macro_alignment} fresh={macro_fresh} "
             f"| SOXX_divergence_context={soxx_divergence} "
@@ -21152,17 +21115,16 @@ def _google_ai_observer_active_session():
 
 
 def naver_signal_observer_thread():
-    """Read SLM-owned news/cache results for event-triggered signal confirmations only."""
+    """Refresh Naver briefing metadata for diagnostics; never score news or affect Quant."""
     log_to_file(
-        "📰 [NAVER SIGNAL OBSERVER] started | news collection/scoring is owned by SnowballSLM "
-        "| this observer only consumes the shared SLM cache for EMA/Gainz signal events"
+        "📰 [NAVER SIGNAL OBSERVER] started | raw Naver briefing metadata only; "
+        "news direction scoring and cross-direction gating are disabled"
     )
     while True:
         try:
             _restore_naver_cross_briefing_state()
 
-            # 11.05.14: Naver is a source for the combined SLM; no standalone hourly Naver direction alert.
-            # Retain the shared Naver cache below for the existing EMA5/EMA20 confirmation gate.
+            # Naver publication metadata is retained for diagnostics; it cannot vote on direction.
 
             # 10.29.18: On every fresh GainzAlgo BUY/SELL event, refresh the latest Naver
             # AI market briefing in this background thread. Never block or change orders.
@@ -21184,7 +21146,7 @@ def naver_signal_observer_thread():
                         _gainz_cache_age = max(0.0, time.time() - _gainz_fetch_ts)
                         _gainz_refresh_succeeded = (
                             _gainz_fetch_ts > 0
-                            and _gainz_cache_age <= max(900.0, float(SNOWBALL_SLM_POLL_SECONDS) * 3.0)
+                            and _gainz_cache_age <= 900.0
                         )
                     except (TypeError, ValueError):
                         _gainz_refresh_succeeded = False
@@ -21209,7 +21171,6 @@ def naver_signal_observer_thread():
                     _gainz_news_analysis = _build_gainz_integrated_news_signal(
                         _gainz_naver_analysis_cache,
                         market=_gainz_market,
-                        slm_analysis=LIVE_CONFIG.get("_SNOWBALL_SLM_LAST_ANALYSIS"),
                     )
                     _gainz_news_direction = str(
                         _gainz_news_analysis.get("direction") or "UNAVAILABLE"
@@ -21396,7 +21357,7 @@ def naver_signal_observer_thread():
             }
             if not details["published_fresh"]:
                 log_to_file(
-                    "⏭️ [NAVER CROSS BRIEFING] skipped — no fresh SLM-owned Naver cache "
+                    "⏭️ [NAVER CROSS BRIEFING] skipped — no fresh Naver briefing cache "
                     f"| status={details.get('publication_status')}"
                 )
                 continue
@@ -23749,6 +23710,189 @@ def _format_usa_macro_metric(item):
     return " | ".join(parts)
 
 
+def summarize_sox_macro_snapshot(metrics: Dict[str, Any]) -> Dict[str, Any]:
+    """Use PHLX SOX as the requested index; compare SOXX as the SOXL/SOXS benchmark proxy."""
+    metrics = metrics if isinstance(metrics, dict) else {}
+    sox = metrics.get("^SOX") if isinstance(metrics.get("^SOX"), dict) else {}
+    soxx = metrics.get("SOXX") if isinstance(metrics.get("SOXX"), dict) else {}
+
+    def _read_direction(item: Dict[str, Any]) -> Dict[str, Any]:
+        daily_fresh = bool(item.get("daily_available") and item.get("daily_fresh"))
+        intraday_fresh = bool(item.get("available") and item.get("fresh"))
+        try:
+            daily_sign = int(item.get("daily_sentiment_direction") or 0) if daily_fresh else 0
+        except (TypeError, ValueError):
+            daily_sign = 0
+        try:
+            intraday_sign = int(item.get("sentiment_direction") or 0) if intraday_fresh else 0
+        except (TypeError, ValueError):
+            intraday_sign = 0
+        if daily_fresh and daily_sign:
+            direction, basis = ("BULLISH" if daily_sign > 0 else "BEARISH"), "DAILY"
+        elif intraday_fresh and intraday_sign:
+            direction = "BULLISH" if intraday_sign > 0 else "BEARISH"
+            basis = "DAILY_NEUTRAL_INTRADAY" if daily_fresh else "INTRADAY_FALLBACK"
+        elif daily_fresh:
+            direction, basis = "NEUTRAL", "DAILY_NEUTRAL"
+        elif intraday_fresh:
+            direction, basis = "NEUTRAL", "INTRADAY_MIXED"
+        else:
+            direction, basis = "INSUFFICIENT", "INSUFFICIENT"
+        return {
+            "direction": direction,
+            "basis": basis,
+            "daily_fresh": daily_fresh,
+            "intraday_fresh": intraday_fresh,
+            "daily_sign": daily_sign,
+            "intraday_sign": intraday_sign,
+            "intraday_conflict": bool(daily_sign and intraday_sign and daily_sign != intraday_sign),
+        }
+
+    sox_read = _read_direction(sox)
+    soxx_read = _read_direction(soxx)
+    direction = sox_read["direction"]
+    basis = sox_read["basis"]
+    primary_source = (
+        "Yahoo ^SOX — PHLX Semiconductor Index"
+        if direction != "INSUFFICIENT"
+        else "PHLX SOX 직접 데이터 부족"
+    )
+    # SOXX is the SOXL/SOXS benchmark proxy, not PHLX SOX.
+    # Never let SOXX replace the requested ^SOX direction when PHLX data is missing.
+    soxx_fallback_used = False
+
+    soxx_divergence = bool(
+        sox_read["direction"] in ("BULLISH", "BEARISH")
+        and soxx_read["direction"] in ("BULLISH", "BEARISH")
+        and sox_read["direction"] != soxx_read["direction"]
+    )
+
+    macro_symbols = ("NQ=F", "^VIX", "^TNX", "CL=F")
+    macro_score = 0.0
+    macro_fresh_count = 0
+    macro_supporting = 0
+    macro_opposing = 0
+    macro_neutral = 0
+    macro_details = []
+    for symbol in macro_symbols:
+        item = metrics.get(symbol)
+        if not isinstance(item, dict):
+            continue
+        contribution = None
+        source_basis = ""
+        if item.get("daily_available") and item.get("daily_fresh"):
+            try:
+                contribution = float(item.get("daily_contribution") or 0.0)
+                source_basis = "DAILY"
+            except (TypeError, ValueError):
+                contribution = None
+        elif item.get("available") and item.get("fresh"):
+            try:
+                contribution = float(item.get("contribution") or 0.0)
+                source_basis = "INTRADAY"
+            except (TypeError, ValueError):
+                contribution = None
+        if contribution is None:
+            continue
+
+        macro_fresh_count += 1
+        macro_score += contribution
+        if direction == "BULLISH":
+            aligned, opposed = contribution > 1e-8, contribution < -1e-8
+        elif direction == "BEARISH":
+            aligned, opposed = contribution < -1e-8, contribution > 1e-8
+        else:
+            aligned = opposed = False
+        if aligned:
+            macro_supporting += 1
+            stance = "SOX 우호"
+        elif opposed:
+            macro_opposing += 1
+            stance = "SOX 부담"
+        else:
+            macro_neutral += 1
+            stance = "중립"
+        macro_details.append({
+            "symbol": symbol,
+            "contribution": round(contribution, 2),
+            "basis": source_basis,
+            "stance": stance,
+        })
+
+    if direction in ("BULLISH", "BEARISH"):
+        if macro_supporting > macro_opposing:
+            macro_alignment = "SUPPORTIVE"
+        elif macro_opposing > macro_supporting:
+            macro_alignment = "OPPOSING"
+        elif macro_fresh_count:
+            macro_alignment = "MIXED"
+        else:
+            macro_alignment = "NO_DATA"
+    elif macro_fresh_count:
+        macro_alignment = "UPWARD_BACKDROP" if macro_score > 0.05 else (
+            "DOWNWARD_BACKDROP" if macro_score < -0.05 else "MIXED_BACKDROP"
+        )
+    else:
+        macro_alignment = "NO_DATA"
+
+    # A divergence is a material warning for SOXL/SOXS, whose benchmark is ICESEMIT.
+    execution_warning = (
+        "PHLX SOX와 SOXX(ICESEMIT 대리) 방향 불일치"
+        if soxx_divergence
+        else "SOX/ICESEMIT 대리 방향 일치"
+        if sox_read["direction"] in ("BULLISH", "BEARISH")
+        and soxx_read["direction"] == sox_read["direction"]
+        else "기초지수 대조 데이터 부족"
+    )
+
+    return {
+        "direction": direction,
+        "regime": {
+            "BULLISH": "RISK_ON",
+            "BEARISH": "RISK_OFF",
+            "NEUTRAL": "MIXED",
+            "INSUFFICIENT": "INSUFFICIENT",
+        }.get(direction, "INSUFFICIENT"),
+        "basis": basis,
+        "primary_source": primary_source,
+        "sox_daily_direction": (
+            "BULLISH" if sox_read["daily_sign"] > 0 else
+            "BEARISH" if sox_read["daily_sign"] < 0 else
+            "NEUTRAL" if sox_read["daily_fresh"] else "UNAVAILABLE"
+        ),
+        "sox_intraday_direction": (
+            "BULLISH" if sox_read["intraday_sign"] > 0 else
+            "BEARISH" if sox_read["intraday_sign"] < 0 else
+            "NEUTRAL" if sox_read["intraday_fresh"] else "UNAVAILABLE"
+        ),
+        "sox_daily_fresh": sox_read["daily_fresh"],
+        "sox_intraday_fresh": sox_read["intraday_fresh"],
+        "sox_intraday_conflict": sox_read["intraday_conflict"],
+        "sox_daily_change_pct": sox.get("daily_change_pct") if sox_read["daily_fresh"] else None,
+        "sox_intraday_change_5m": sox.get("change_5m") if sox_read["intraday_fresh"] else None,
+        "sox_intraday_change_15m": sox.get("change_15m") if sox_read["intraday_fresh"] else None,
+        "sox_daily_trade_date": sox.get("daily_trade_date"),
+        "soxx_direction": soxx_read["direction"],
+        "soxx_daily_change_pct": soxx.get("daily_change_pct") if soxx_read["daily_fresh"] else None,
+        "soxx_intraday_change_15m": soxx.get("change_15m") if soxx_read["intraday_fresh"] else None,
+        "soxx_daily_fresh": soxx_read["daily_fresh"],
+        "soxx_intraday_fresh": soxx_read["intraday_fresh"],
+        "soxx_fallback_used": soxx_fallback_used,
+        "soxx_divergence": soxx_divergence,
+        "execution_warning": execution_warning,
+        "macro_score": round(macro_score, 2),
+        "macro_alignment": macro_alignment,
+        "macro_fresh_count": macro_fresh_count,
+        "macro_supporting_count": macro_supporting,
+        "macro_opposing_count": macro_opposing,
+        "macro_neutral_count": macro_neutral,
+        "macro_details": macro_details,
+        "total_count": len(metrics),
+        "metrics": metrics,
+        "captured_at_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
 def _build_usa_macro_mood_snapshot():
     """SOX index is the sole primary direction; NQ/VIX/TNX/oil are context only."""
     results = {}
@@ -24322,20 +24466,6 @@ def run_local_ai_market_assessment(market):
     except Exception as exc:
         naver = {"direction": "UNAVAILABLE", "reason": f"Naver unavailable: {type(exc).__name__}"}
 
-    try:
-        articles = _fetch_global_market_rss_articles(max_age_hours=18, max_items=50)
-        news = analyze_snowball_slm(
-            articles[:50] if isinstance(articles, list) else [],
-            naver_briefing=naver_text,
-            naver_fresh=bool(naver.get("published_fresh")),
-        )
-    except Exception as exc:
-        news = {
-            "direction": "NEUTRAL", "confidence": 0.0,
-            "positive_points": 0.0, "negative_points": 0.0,
-            "reason": f"SNOWBALL SLM news unavailable: {type(exc).__name__}",
-        }
-
     # Build weighted context scores for diagnostics. USA final direction below is
     # deliberately selected only from the fresh SOXL/SOXS completed-bar Quant/BOS state.
     if market == "USA":
@@ -24451,18 +24581,6 @@ def run_local_ai_market_assessment(market):
             elif tnx_bp <= -5.0:
                 add("BULLISH", 0.35, f"미국 10년물 금리 하락 {tnx_bp:+.1f}bp")
 
-    # Match news to the relevant equity bucket; unrelated asset news cannot vote on stocks.
-    news_buckets = news.get("market_directions") or {}
-    news_market_key = "KOR" if market == "KOR" else "SOX"
-    news_market = news_buckets.get(news_market_key) or {}
-    slm_direction = str(news_market.get("direction") or "NEUTRAL").upper().strip()
-    if slm_direction in ("BULLISH", "BEARISH"):
-        add(
-            slm_direction,
-            2.4,
-            f"SNOWBALL SLM {news_market_key}: {news_market.get('reason') or slm_direction}",
-        )
-
     quant = context.get("quant_state") or {}
     if not bool(quant.get("snapshot_stale", True)):
         quant_direction = str(
@@ -24490,7 +24608,7 @@ def run_local_ai_market_assessment(market):
         if weighted_direction in ("BULLISH", "BEARISH") else 50.0
     )
     direction = weighted_direction
-    direction_source = "한국 지수/수급·선물·뉴스 참고 점수" if market == "KOR" else "USA QUANT 참고 문맥"
+    direction_source = "한국 지수·수급·선물 가격 문맥" if market == "KOR" else "USA QUANT 참고 문맥"
     reason = (
         f"상승 근거 +{positive:.1f}점 / 하락 -{negative:.1f}점 "
         f"(상승 {positive_votes}개 / 하락 {negative_votes}개)"
@@ -24537,16 +24655,7 @@ def run_local_ai_market_assessment(market):
                  "뉴스와 PHLX SOX 정보만으로 BULLISH/BEARISH를 만들지 않습니다."
         )
 
-        # Semiconductor news scores remain display-only context, never direction authority.
-        sox_news = ((news.get("market_directions") or {}).get("SOX") or {})
-        positive = float(sox_news.get("positive_points") or 0.0)
-        negative = float(sox_news.get("negative_points") or 0.0)
-        positive_votes = int(sox_news.get("bullish_articles") or 0)
-        negative_votes = int(sox_news.get("bearish_articles") or 0)
-        evidence = [
-            f"실제 USA 방향 기준: SOXL/SOXS QUANT = {direction}",
-            "PHLX SOX·SLM 뉴스·거시지표는 보조 참고이며 방향 승인/차단에 사용하지 않음",
-        ]
+        evidence.append("뉴스 감성 분석 비활성화 — SOXL/SOXS 완료봉 QUANT만 최종 방향으로 사용")
 
         monitor_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
         monitor_ts = _local_ai_safe_float(
@@ -24579,10 +24688,6 @@ def run_local_ai_market_assessment(market):
         else:
             evidence.append("PHLX SOX/거시 관찰 데이터 지연 — QUANT 방향 판단에는 영향 없음")
 
-        evidence.extend(
-            f"SLM 반도체 뉴스 참고: {item}"
-            for item in (sox_news.get("reasons") or [])[:4]
-        )
         sox_snapshot_view = {
             "observation_only": True,
             "sox_daily_direction": monitor_snapshot.get("sox_daily_direction") if monitor_fresh else None,
@@ -24612,7 +24717,6 @@ def run_local_ai_market_assessment(market):
         "reason": reason,
         "evidence": evidence[:8],
         "naver": naver,
-        "news": news,
         "context": context,
         "analysis_time_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
     }
@@ -24628,8 +24732,6 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
 
     if market == "USA":
         snap = analysis.get("sox_snapshot") or {}
-        news = analysis.get("news") or {}
-        sox_news = (news.get("market_directions") or {}).get("SOX") or {}
         daily_change = snap.get("sox_daily_change_pct")
         ch5 = snap.get("sox_intraday_change_5m")
         ch15 = snap.get("sox_intraday_change_15m")
@@ -24643,28 +24745,23 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
             else "방향 미확정 — 매매 목표 종목 없음"
         )
         lines = [
-            f"🧠 [LOCAL AI 참고] USA QUANT 최종 방향 — {icon} {direction}",
+            f"🧭 [LOCAL MARKET CONTEXT] USA QUANT 최종 방향 — {icon} {direction}",
             f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
             f"• 최종 방향 기준: SOXL/SOXS 완료봉 QUANT ({effective_quant_direction})",
             "• PHLX SOX: 참고 정보 (매매 미반영) — 일간·장중 방향 모두 관찰 전용",
             f"• PHLX SOX 일간 참고값: {float(daily_change):+.2f}% ({snap.get('sox_daily_direction')})" if daily_change is not None else "• PHLX SOX 일간 참고값: 데이터 없음",
             f"• PHLX SOX 단기 참고값: 5분 {float(ch5):+.2f}% / 15분 {float(ch15):+.2f}%" if ch5 is not None and ch15 is not None else "• PHLX SOX 단기 참고값: 완료봉 데이터 부족",
             f"• SOXX 참고 방향: {soxx_direction} | PHLX 괴리는 관찰 정보만 제공",
-            f"• SLM 반도체 뉴스 참고 점수: 상승 +{float(sox_news.get('positive_points') or 0):.1f} / 하락 -{float(sox_news.get('negative_points') or 0):.1f}",
-            f"• SLM 직접 뉴스 참고 점수: 상승 +{float(sox_news.get('direct_positive_points') or 0):.1f} / 하락 -{float(sox_news.get('direct_negative_points') or 0):.1f}",
             f"• 거시 참고 정합: {snap.get('macro_alignment') or '확인 불가'} (방향 결정에는 미사용)",
             f"• QUANT 판단 설명: {analysis.get('reason') or '확정 방향 데이터 부족'}",
             f"• 목표 참고 종목: {target_text}",
         ]
         for item in (analysis.get("evidence") or [])[:7]:
             lines.append(f"  - {item}")
-        for item in (sox_news.get("reasons") or [])[:3]:
-            lines.append(f"  - SLM 참고: {item}")
     else:
         lines = [
-            f"🧠 [LOCAL AI 분석] KOR — {icon} {direction}",
+            f"🧭 [LOCAL MARKET CONTEXT] KOR — {icon} {direction}",
             f"• 분석 시각: {analysis.get('analysis_time_kst')} KST",
-            "• 뉴스 엔진: SNOWBALL SLM — 네이버 한글 + Reuters/CNBC 영문 통합",
             f"• 점수 기반 확신도: {float(analysis.get('confidence') or 0):.1f}%",
             f"• 근거 점수: 상승 +{analysis.get('positive_points', 0)} / 하락 -{analysis.get('negative_points', 0)}",
             f"• 핵심 판단: {analysis.get('reason') or '근거 부족'}",
@@ -24674,18 +24771,6 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
             lines.append(f"• QUANT 현재 방향(비교용): {quant_direction}")
         for item in (analysis.get("evidence") or [])[:6]:
             lines.append(f"  - {item}")
-        slm = analysis.get("news") or {}
-        market_result = (slm.get("market_directions") or {}).get("KOR") or {}
-        lines.append(
-            f"• SNOWBALL SLM 한국 주식 방향: {market_result.get('direction', 'NEUTRAL')} | "
-            f"점수 기반 확신도 {float(market_result.get('confidence') or 50):.1f}%"
-        )
-        lines.append(
-            f"• 한국 주식 뉴스 점수: 상승 +{float(market_result.get('positive_points') or 0):.1f} / "
-            f"하락 -{float(market_result.get('negative_points') or 0):.1f}"
-        )
-        for item in (market_result.get("reasons") or [])[:4]:
-            lines.append(f"  - SLM 한국 주식: {item}")
 
     lines.append("• 안전 규칙: 이 결과는 참고 분석이며 QUANT 신호·자동매매 승인·주문·손절을 변경하지 않습니다.")
     if observation_only:
@@ -25519,74 +25604,16 @@ def _classify_naver_ai_briefing_direction(briefing_text):
 
 
 def _classify_naver_ai_briefing_details(briefing_text):
-    """Rule-based directional evidence scoring; observation only and no model/API call."""
+    """Keep Naver publication metadata only; news direction scoring is disabled."""
     value = str(briefing_text or "").strip()
-    if not value or any(
-        marker in value
-        for marker in ("조회 실패", "찾지 못했습니다", "브리핑 본문을 가져오지 못했습니다")
-    ):
-        return {
-            "direction": "UNAVAILABLE",
-            "positive_score": 0,
-            "negative_score": 0,
-            "positive_points": 0,
-            "negative_points": 0,
-            "published_date": "",
-            "published_time": "",
-            "published_today": False,
-            "published_fresh": False,
-            "publication_status": "BRIEFING_UNAVAILABLE",
-            "publication_age_seconds": None,
-            "reason": "브리핑 자료를 사용할 수 없음",
-        }
-
-    # Use the shared SLM lexicon, but only KOR-scoped content can vote on
-    # the Naver/KOSPI cross-confirmation gate. Gold/USD/Treasury-only stories
-    # must not change a Korean equity direction.
-    slm_row = _score_story(value, "")
-    scopes = _classify_news_scopes(value, source="NAVER")
-    kor_row = _asset_move_score("KOR", value, slm_row)
-    if "KOR" in scopes:
-        positive_points = float(kor_row.get("bull") or 0.0)
-        negative_points = float(kor_row.get("bear") or 0.0)
-        positive_score = len(slm_row.get("bull_reasons") or []) if positive_points else 0
-        negative_score = len(slm_row.get("bear_reasons") or []) if negative_points else 0
-    else:
-        positive_points = negative_points = 0.0
-        positive_score = negative_score = 0
-
-    score_gap = positive_points - negative_points
-    kospi_bearish_override = (
-        "KOR" in scopes
-        and any("코스피 지수 하방 견인" in item for item in (slm_row.get("bear_reasons") or []))
-    )
-    kospi_bullish_override = (
-        "KOR" in scopes
-        and any("코스피 지수 상방 견인" in item for item in (slm_row.get("bull_reasons") or []))
-        and not kospi_bearish_override
-    )
-    # SOX remains a separate US semiconductor scope; it does not directly
-    # replace the Korean Naver direction used by this cross-confirmation gate.
-    sox_bearish_override = False
-
-    if kospi_bearish_override:
-        direction = "BEARISH"
-    elif kospi_bullish_override:
-        direction = "BULLISH"
-    elif positive_points >= 2.0 and score_gap >= 2.0:
-        direction = "BULLISH"
-    elif negative_points >= 2.0 and score_gap <= -2.0:
-        direction = "BEARISH"
-    else:
-        direction = "NEUTRAL"
-
+    unavailable_markers = ("조회 실패", "찾지 못했습니다", "브리핑 본문을 가져오지 못했습니다")
+    briefing_available = bool(value) and not any(marker in value for marker in unavailable_markers)
     published_date = ""
     published_match = re.search(
         r"(?:네이버\s*)?발행일(?:\(네이버 제공\))?:\s*(20\d{2}[-./]\d{1,2}[-./]\d{1,2})",
         value,
     )
     if not published_match:
-        # Backward compatibility for older cached briefing text.
         published_match = re.search(
             r"게시 시각\(네이버 제공\):\s*(20\d{2}[-./]\d{1,2}[-./]\d{1,2})",
             value,
@@ -25598,7 +25625,6 @@ def _classify_naver_ai_briefing_details(briefing_text):
                 published_date = datetime(*(int(part) for part in date_parts.groups())).strftime("%Y-%m-%d")
             except ValueError:
                 published_date = ""
-
     published_time = ""
     time_match = re.search(
         r"(?:네이버\s*)?발행\s*시간(?:\(네이버 제공\))?:\s*([^\r\n]+)",
@@ -25609,78 +25635,40 @@ def _classify_naver_ai_briefing_details(briefing_text):
         if candidate_time not in ("확인 불가", "조회 불가", "-"):
             published_time = candidate_time
     else:
-        # Old cached messages may contain an ISO timestamp on the legacy line.
         legacy_time_match = re.search(
             r"게시 시각\(네이버 제공\):\s*20\d{2}[-./]\d{1,2}[-./]\d{1,2}[T ](\d{1,2}:\d{2})",
             value,
         )
         if legacy_time_match:
             published_time = f"{legacy_time_match.group(1)} KST"
-
     today_kst = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
     published_today = bool(published_date and published_date == today_kst)
-    publication_status = _naver_briefing_publication_status(
-        published_date,
-        published_time,
+    publication_status = _naver_briefing_publication_status(published_date, published_time)
+    published_fresh = bool(briefing_available and publication_status.get("published_fresh"))
+    reason = (
+        "뉴스 방향 판정 비활성화 — 네이버 원문과 발행 시각만 보관"
+        if briefing_available else "네이버 브리핑 자료를 사용할 수 없음"
     )
-
-    if direction == "BULLISH":
-        reason = (
-            f"상승 근거 우세 (상승 {positive_score}, 하락 {negative_score}; "
-            f"가중점수 +{positive_points}/-{negative_points})"
-        )
-    elif direction == "BEARISH":
-        if kospi_bearish_override:
-            reason = (
-                f"KOSPI 지수 하방 견인 표현 감지 — KOSPI 200/KODEX 200 하락 우선 해석 "
-                f"(상승 {positive_score}, 하락 {negative_score}; "
-                f"가중점수 +{positive_points}/-{negative_points})"
-            )
-        elif sox_bearish_override:
-            reason = (
-                f"SOX/필라델피아 반도체지수 하락 우선 판정 — "
-                f"상승 근거가 있어도 전체 방향은 BEARISH "
-                f"(상승 {positive_score}, 하락 {negative_score}; "
-                f"가중점수 +{positive_points}/-{negative_points})"
-            )
-        else:
-            reason = (
-                f"하락 근거 우세 (상승 {positive_score}, 하락 {negative_score}; "
-                f"가중점수 +{positive_points}/-{negative_points})"
-            )
-    elif direction == "UNAVAILABLE":
-        reason = "브리핑 자료를 사용할 수 없음"
-    else:
-        reason = (
-            f"방향 근거 불충분/혼재 (상승 {positive_score}, 하락 {negative_score}; "
-            f"가중점수 +{positive_points}/-{negative_points})"
-        )
-
-    if not bool(publication_status.get("published_fresh")):
-        direction = "UNAVAILABLE"
-        publication_state = str(publication_status.get("publication_status") or "")
-        if publication_state == "EXPIRED_OVER_60_MINUTES":
-            reason += " | 네이버 발행 후 60분 초과 — 브리핑 사용 중단"
-        elif publication_state == "PUBLICATION_TIME_IN_FUTURE":
-            reason += " | 네이버 발행 시각이 현재보다 미래 — 브리핑 사용 중단"
-        else:
-            reason += " | 네이버 발행일/시각 확인 불가 — 브리핑 사용 중단"
-
+    if briefing_available and not published_fresh:
+        reason += f" | {publication_status.get('publication_status') or '발행 시각 확인 불가'}"
     return {
-        "direction": direction,
-        "positive_score": int(positive_score),
-        "negative_score": int(negative_score),
-        "positive_points": int(positive_points),
-        "negative_points": int(negative_points),
+        "direction": "UNAVAILABLE",
+        "positive_score": 0,
+        "negative_score": 0,
+        "positive_points": 0.0,
+        "negative_points": 0.0,
         "published_date": published_date,
         "published_time": published_time,
         "published_today": published_today,
-        "published_fresh": bool(publication_status.get("published_fresh")),
-        "publication_status": str(publication_status.get("publication_status") or ""),
+        "published_fresh": published_fresh,
+        "publication_status": (
+            str(publication_status.get("publication_status") or "")
+            if briefing_available else "BRIEFING_UNAVAILABLE"
+        ),
         "publication_age_seconds": publication_status.get("publication_age_seconds"),
-        "sox_bearish_override": bool(sox_bearish_override),
-        "kospi_bearish_override": bool(kospi_bearish_override),
-        "kospi_bullish_override": bool(kospi_bullish_override),
+        "sox_bearish_override": False,
+        "kospi_bearish_override": False,
+        "kospi_bullish_override": False,
         "reason": reason,
     }
 
@@ -25738,86 +25726,6 @@ def _refresh_naver_cross_briefing_cache(force=False):
         return old
 
 
-
-
-def _cache_snowball_slm_analysis(analysis):
-    """Expose the last SLM result to signal observers without another RSS/news analysis pass."""
-    if not isinstance(analysis, dict):
-        return
-    LIVE_CONFIG["_SNOWBALL_SLM_LAST_ANALYSIS"] = dict(analysis)
-    LIVE_CONFIG["_SNOWBALL_SLM_LAST_ANALYSIS_TS"] = time.time()
-
-
-def _fetch_naver_briefing_for_slm(max_chars=2000):
-    """Share the Naver cache with the single SLM collector to avoid duplicate polling."""
-    now_ts = time.time()
-    cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
-    cache_age = 999999.0
-    if isinstance(cache, dict):
-        try:
-            cache_age = max(0.0, now_ts - float(cache.get("fetched_ts") or 0.0))
-        except (TypeError, ValueError):
-            cache_age = 999999.0
-    if not isinstance(cache, dict) or cache_age >= 240.0:
-        cache = _refresh_naver_cross_briefing_cache(force=True)
-    if not isinstance(cache, dict):
-        return ""
-    publication = _naver_briefing_publication_status(
-        cache.get("published_date"), cache.get("published_time")
-    )
-    if not bool(publication.get("published_fresh")):
-        return ""
-    return str(cache.get("briefing") or "")[:max(200, int(max_chars or 2000))]
-
-
-# ==============================================================================
-# 11.03.04: Event-driven Reuters/CNBC global news sentiment monitor
-# ==============================================================================
-GLOBAL_NEWS_RSS_FEEDS = (
-    (
-        "Reuters SOX",
-        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28SOX+OR+semiconductor+OR+chip+OR+NVIDIA+OR+Micron+OR+Qualcomm+OR+Broadcom+OR+TSMC+OR+ASML%29&hl=en-US&gl=US&ceid=US%3Aen",
-    ),
-    (
-        "Reuters NVIDIA Risk",
-        "https://news.google.com/rss/search?q=when%3A24h%20site%3Areuters.com%20(Nvidia%20OR%20NVDA)%20(%22Jensen%20Huang%22%20OR%20CEO)%20(investigation%20OR%20probe%20OR%20%22foreign%20intelligence%22%20OR%20%22national%20security%22%20OR%20board)&hl=en-US&gl=US&ceid=US%3Aen",
-    ),
-    (
-        "CNBC NVIDIA Risk",
-        "https://news.google.com/rss/search?q=when%3A24h%20site%3Acnbc.com%20(Nvidia%20OR%20NVDA)%20(%22Jensen%20Huang%22%20OR%20CEO)%20(investigation%20OR%20probe%20OR%20%22foreign%20intelligence%22%20OR%20%22national%20security%22%20OR%20board)&hl=en-US&gl=US&ceid=US%3Aen",
-    ),
-    (
-        "Reuters AI Semiconductors",
-        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28AI+data+center+OR+chip+demand+OR+semiconductor+capex+OR+memory+chips+OR+export+controls%29&hl=en-US&gl=US&ceid=US%3Aen",
-    ),
-    (
-        "Reuters SOX Macro",
-        "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28Federal+Reserve+OR+Treasury+yields+OR+dollar+OR+VIX+OR+oil+OR+AI+capex%29&hl=en-US&gl=US&ceid=US%3Aen",
-    ),
-    (
-        "CNBC SOX",
-        "https://news.google.com/rss/search?q=when%3A18h+site%3Acnbc.com+%28semiconductor+OR+chips+OR+Nvidia+OR+Micron+OR+Qualcomm+OR+AI+data+center%29&hl=en-US&gl=US&ceid=US%3Aen",
-    ),
-    (
-        "CNBC Markets",
-        "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",
-    ),
-)
-GLOBAL_NEWS_MONITOR_STATE_DEFAULT = {
-    "initialized": False,
-    "seen_ids": [],
-    "direction": "",
-    "confidence": 0.0,
-    "last_analysis_kst": "",
-    "last_alert_kst": "",
-    "pending_alert_message": "",
-    "pending_direction": "",
-    "pending_confidence": 0.0,
-    "retry_after_ts": 0.0,
-    "gemini_unavailable": False,
-    "gemini_last_success_ts": 0.0,
-    "gemini_last_error_ts": 0.0,
-}
 
 
 def _global_news_clean_text(value, max_chars=700):
@@ -26089,18 +25997,14 @@ def _global_local_match_negated(text_value, match_start):
 
 
 def _score_global_news_article_local(article):
-    """Compatibility adapter: legacy callers now use the shared SNOWBALL SLM scorer."""
-    row = _score_story(
-        str(article.get("title") or ""),
-        str(article.get("summary") or ""),
-    )
+    """News sentiment scoring has been removed; never assign a directional vote."""
     return {
-        "bull_points": float(row.get("bull") or 0.0),
-        "bear_points": float(row.get("bear") or 0.0),
-        "bull_reasons": list(row.get("bull_reasons") or []),
-        "bear_reasons": list(row.get("bear_reasons") or []),
+        "bull_points": 0.0,
+        "bear_points": 0.0,
+        "bull_reasons": [],
+        "bear_reasons": [],
+        "disabled": True,
     }
-
 
 def _score_global_news_importance(article):
     """Score market/business impact of one Reuters/CNBC story without a model API."""
@@ -26203,29 +26107,20 @@ def _build_global_local_important_news_message(articles, analysis):
 
 
 def _classify_global_news_local_context(articles):
-    """Compatibility adapter to the unified SNOWBALL SLM; English-only input."""
-    result = analyze_snowball_slm(list(articles or [])[:50])
+    """Compatibility response only; the local news-sentiment engine has been removed."""
     return {
-        "direction": result.get("direction", "NEUTRAL"),
-        "confidence": result.get("confidence", 50.0),
-        "positive_score": result.get("bullish_articles", 0),
-        "negative_score": result.get("bearish_articles", 0),
-        "positive_points": result.get("positive_points", 0.0),
-        "negative_points": result.get("negative_points", 0.0),
-        "bull_articles": result.get("bullish_articles", 0),
-        "bear_articles": result.get("bearish_articles", 0),
-        "scored_articles": result.get("scored_articles", 0),
-        "reason": result.get("reason", ""),
-        "reasons": result.get("reasons", []),
-        "slm": result,
+        "direction": "UNAVAILABLE", "confidence": 0.0,
+        "positive_points": 0.0, "negative_points": 0.0,
+        "bullish_articles": 0, "bearish_articles": 0, "scored_articles": 0,
+        "reason": "뉴스 방향 분석 비활성화", "reasons": [], "stories": [],
     }
 
-
 def _classify_gainz_news_source_articles(articles):
-    """Classify one publisher's items with the same SLM rules (diagnostic only)."""
-    result = analyze_snowball_slm(list(articles or [])[:50])
+    """Compatibility response only; publisher news is no longer sentiment-scored."""
     headlines = []
     for article in list(articles or [])[:30]:
+        if not isinstance(article, dict):
+            continue
         title = str(article.get("title") or "").strip()
         if title:
             headlines.append({
@@ -26235,77 +26130,30 @@ def _classify_gainz_news_source_articles(articles):
                 "published_ts": float(article.get("published_ts") or 0.0),
             })
     return {
-        "direction": result.get("direction", "UNAVAILABLE"),
-        "article_count": len(articles or []),
-        "scored_articles": result.get("scored_articles", 0),
-        "positive_points": result.get("positive_points", 0.0),
-        "negative_points": result.get("negative_points", 0.0),
-        "bullish_articles": result.get("bullish_articles", 0),
-        "bearish_articles": result.get("bearish_articles", 0),
-        "reason": result.get("reason", ""),
-        "headlines": headlines,
-        "slm": result,
+        "direction": "UNAVAILABLE", "article_count": len(articles or []),
+        "scored_articles": 0, "positive_points": 0.0, "negative_points": 0.0,
+        "bullish_articles": 0, "bearish_articles": 0,
+        "reason": "뉴스 방향 분석 비활성화", "headlines": headlines,
     }
 
-
-def _build_gainz_integrated_news_signal(naver_cache=None, market="USA", slm_analysis=None):
-    """Read the latest SLM result for an event; never perform a second RSS/news analysis."""
-    slm = slm_analysis if isinstance(slm_analysis, dict) else {}
-    if not slm:
-        return {
-            "direction": "UNAVAILABLE",
-            "reason": "최신 SNOWBALL SLM 분석 캐시가 아직 없습니다.",
-            "sources": [],
-            "headlines": [],
-            "article_count": 0,
-            "slm": {},
-        }
-
-    market_key = "KOR" if str(market or "USA").upper() == "KOR" else "SOX"
-    market_result = (slm.get("market_directions") or {}).get(market_key) or {}
-    direction = str(market_result.get("direction") or "NEUTRAL")
-    reason = str(market_result.get("reason") or "분류 근거 없음")
-    source_rows = [{
-        "source": f"SNOWBALL SLM {market_key}",
-        "direction": direction,
-        "article_count": int(market_result.get("article_count") or 0),
-        "reason": reason,
-    }]
-
-    # USA news confirmation is always SOX-centric; KOR mode retains its KOR-only view.
-    relevant_stories = [
-        row for row in (slm.get("stories") or [])
-        if isinstance(row, dict)
-        and str(row.get("source") or "").upper() != "NAVER"
-        and (
-            bool(row.get("sox_relevant"))
-            if market_key == "SOX"
-            else "KOR" in set(row.get("scopes") or [])
-        )
-    ]
-    relevant_stories.sort(
-        key=lambda row: float(row.get("published_ts") or 0.0),
-        reverse=True,
+def _build_gainz_integrated_news_signal(naver_cache=None, market="USA"):
+    """Expose publication metadata only; Naver news cannot assign a market direction."""
+    cache = naver_cache if isinstance(naver_cache, dict) else {}
+    publication = _naver_briefing_publication_status(
+        cache.get("published_date"), cache.get("published_time")
     )
-    headlines = [{
-        "source": str(row.get("source") or "해외 뉴스"),
-        "title": str(row.get("title") or ""),
-        "published": str(row.get("published") or "시각 미확인"),
-        "published_ts": float(row.get("published_ts") or 0.0),
-    } for row in relevant_stories[:3]]
-
     return {
-        "direction": direction,
-        "reason": reason,
-        "market_directions": slm.get("market_directions") or {},
-        "bullish_sources": int(market_result.get("bullish_articles") or 0),
-        "bearish_sources": int(market_result.get("bearish_articles") or 0),
-        "sources": source_rows,
-        "headlines": headlines,
-        "article_count": int(market_result.get("article_count") or 0),
-        "slm": slm,
+        "direction": "UNAVAILABLE",
+        "reason": "Naver briefing is reference text only; directional scoring is disabled",
+        "sources": [{
+            "source": "NAVER BRIEFING", "direction": "UNAVAILABLE",
+            "article_count": 0, "reason": "방향 판정 비활성화",
+        }] if cache else [],
+        "headlines": [], "article_count": 0,
+        "published_fresh": bool(publication.get("published_fresh")),
+        "published_date": str(cache.get("published_date") or ""),
+        "published_time": str(cache.get("published_time") or ""),
     }
-
 
 def _load_global_news_local_state():
     state = dict(GLOBAL_LOCAL_SENTIMENT_STATE_DEFAULT)
@@ -26369,243 +26217,18 @@ def _build_global_local_baseline_message(direction):
 
 
 def global_news_local_sentiment_thread():
-    """Disabled legacy English-only news direction thread; SNOWBALL SLM owns all news."""
-    log_to_file(
-        "⏭️ [GLOBAL LOCAL AI] disabled — all Korean/English news direction and important-headline alerts "
-        "are handled by the single SNOWBALL SLM thread"
-    )
+    """Disabled legacy English-only news direction thread; sentiment scoring is removed."""
+    log_to_file("⏭️ [GLOBAL LOCAL AI] disabled — news sentiment scoring has been removed")
     return
 
 
 def global_news_market_monitor_thread():
-    """Disabled legacy Google AI monitor; local RSS analysis runs in global_news_local_sentiment_thread."""
-    log_to_file("⏭️ [GLOBAL NEWS MONITOR] disabled — Google AI removed; local-only monitor is active")
+    """Disabled global news monitor; no automated news-direction engine is active."""
+    log_to_file("⏭️ [GLOBAL NEWS MONITOR] disabled — automated news-direction analysis is off")
     return
 def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_result, reason):
-    """Use a fresh, same-day Naver direction as a secondary MA5/MA20 reversal confirmation gate."""
-    direction = str(new_signal or "").upper().strip()
-    previous = str(previous_signal or "").upper().strip()
-    market = str(mode or "").upper().strip()
-    if (
-        market not in ("KOR", "USA")
-        or direction not in ("BULLISH", "BEARISH")
-        or previous not in ("BULLISH", "BEARISH")
-        or direction == previous
-        or not isinstance(quant_result, dict)
-    ):
-        return direction, reason
-
-    # Restrict this gate to the EMA5/EMA20 engine's own confirmed crossover transition.
-    # Special opening-gap and structural breakout overrides must keep their existing rules.
-    signal_engine = str(quant_result.get("SIGNAL_ENGINE") or "").upper().strip()
-    if signal_engine != "EMA520_CROSS_1M":
-        return direction, reason
-
-    gate_states = LIVE_CONFIG.setdefault("_NAVER_CROSS_CONFLICT_CONFIRM_STATE", {})
-    if not isinstance(gate_states, dict):
-        gate_states = {}
-        LIVE_CONFIG["_NAVER_CROSS_CONFLICT_CONFIRM_STATE"] = gate_states
-    state = gate_states.get(market)
-    if not isinstance(state, dict):
-        state = {}
-    session_date_now = str(_session_date(market) or "")
-    pending_same_reversal = bool(
-        state.get("active", False)
-        and str(state.get("direction") or "") == direction
-        and str(state.get("session_date") or "") == session_date_now
-    )
-    is_ma_transition = bool(
-        quant_result.get("EMA520_DIRECTION_CHANGED", False)
-        or quant_result.get("EMA520_GOLDEN_CROSS", False)
-        or quant_result.get("EMA520_DEAD_CROSS", False)
-        or pending_same_reversal
-    )
-    if not is_ma_transition:
-        return direction, reason
-
-    cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
-    if not isinstance(cache, dict):
-        return direction, reason
-    naver_direction = str(cache.get("direction") or "UNAVAILABLE").upper().strip()
-    if naver_direction not in ("BULLISH", "BEARISH"):
-        return direction, reason
-    if not bool(_naver_briefing_publication_status(
-        cache.get("published_date"),
-        cache.get("published_time"),
-    ).get("published_fresh")):
-        return direction, reason
-    try:
-        cache_age = time.time() - float(cache.get("fetched_ts") or 0.0)
-    except (TypeError, ValueError):
-        cache_age = 999999.0
-    if cache_age < 0 or cache_age > 3600.0:
-        return direction, reason
-
-    if naver_direction == direction:
-        gate_states[market] = {
-            "active": False,
-            "direction": direction,
-            "count": 0,
-            "last_bar_key": "",
-            "session_date": str(_session_date(market) or ""),
-        }
-        log_event_keepalive(
-            f"NAVER_CROSS_AGREE_{market}",
-            f"✅ [NAVER MA520 GATE] {market} Quant={direction} / Naver={naver_direction} "
-            "| 같은 방향 — 추가 지연 없음",
-            interval_sec=60,
-        )
-        quant_result["NAVER_CROSS_DIRECTION"] = naver_direction
-        quant_result["NAVER_CROSS_GATE_BLOCKED"] = False
-        quant_result["NAVER_CROSS_GATE_REASON"] = "Naver direction agrees with Quant"
-        return direction, reason
-
-    try:
-        e5 = float(quant_result.get("EMA5_VALUE") or 0.0)
-        e20 = float(quant_result.get("EMA20_VALUE") or 0.0)
-        close = float(quant_result.get("EMA520_CLOSE") or 0.0)
-        short_slope = float(quant_result.get("EMA20_SLOPE_PCT") or 0.0)
-        long_slope = float(quant_result.get("EMA20_TREND_SLOPE_PCT") or 0.0)
-    except (TypeError, ValueError):
-        e5 = e20 = close = short_slope = long_slope = 0.0
-    trend_direction = str(quant_result.get("EMA20_TREND_DIRECTION") or "").upper().strip()
-    bar_key = str(
-        quant_result.get("EMA520_BAR_KEY")
-        or quant_result.get("EMA520_SIGNAL_BAR_KEY")
-        or ""
-    ).strip()
-    aligned = bool(
-        e5 > 0 and e20 > 0 and close > 0
-        and (
-            e5 > e20 and close > e20 and short_slope > 0
-            if direction == "BULLISH"
-            else e5 < e20 and close < e20 and short_slope < 0
-        )
-    )
-    try:
-        trend_min_slope = max(
-            0.01,
-            float(LIVE_CONFIG.get(f"{market}_EMA20_TREND_MIN_SLOPE_PCT", 0.05 if market == "USA" else 0.02) or (0.05 if market == "USA" else 0.02))
-        )
-    except (TypeError, ValueError):
-        trend_min_slope = 0.05 if market == "USA" else 0.02
-    long_trend_confirms = bool(
-        aligned
-        and trend_direction == direction
-        and (
-            long_slope >= trend_min_slope
-            if direction == "BULLISH"
-            else long_slope <= -trend_min_slope
-        )
-    )
-    fast_reversal_confirms = bool(
-        aligned
-        and (
-            quant_result.get("EMA520_FAST_REVERSAL", False)
-            or (
-                direction == "BEARISH"
-                and quant_result.get("USA_EMA520_BEARISH_FAST_CONFIRMED", False)
-            )
-            or (
-                direction == "BEARISH"
-                and quant_result.get("KOR_BEARISH_FAST_REVERSAL_CONFIRMED", False)
-            )
-            or (
-                direction == "BULLISH"
-                and quant_result.get("KOR_BULLISH_FAST_REVERSAL_CONFIRMED", False)
-            )
-        )
-    )
-    if long_trend_confirms or fast_reversal_confirms:
-        gate_states[market] = {
-            "active": False,
-            "direction": direction,
-            "count": 0,
-            "last_bar_key": bar_key,
-            "session_date": str(_session_date(market) or ""),
-        }
-        quant_result["NAVER_CROSS_DIRECTION"] = naver_direction
-        quant_result["NAVER_CROSS_GATE_BLOCKED"] = False
-        quant_result["NAVER_CROSS_GATE_REASON"] = (
-            "strong EMA20 trend confirms" if long_trend_confirms else "fast reversal confirmed"
-        )
-        log_to_file(
-            f"✅ [NAVER MA520 GATE] {market} Naver={naver_direction} opposes Quant={direction}, "
-            f"but strong technical confirmation passes | bar={bar_key} "
-            f"EMA5={e5:.4f} EMA20={e20:.4f} close={close:.4f} "
-            f"EMA20_trend={trend_direction} long_slope={long_slope:+.3f}%"
-        )
-        return direction, reason
-
-    session_date = str(_session_date(market) or "")
-    if (
-        str(state.get("direction") or "") != direction
-        or str(state.get("session_date") or "") != session_date
-    ):
-        state = {
-            "active": True,
-            "direction": direction,
-            "count": 0,
-            "last_bar_key": "",
-            "session_date": session_date,
-        }
-    count = max(0, int(state.get("count", 0) or 0))
-    last_bar_key = str(state.get("last_bar_key") or "")
-    if bar_key and bar_key != last_bar_key:
-        count = count + 1 if aligned else 0
-        state["last_bar_key"] = bar_key
-        state["count"] = count
-    state["active"] = True
-    gate_states[market] = state
-    required_bars = max(
-        2, int(LIVE_CONFIG.get("NAVER_CROSS_CONFLICT_CONFIRM_BARS", 3) or 3)
-    )
-    quant_result["NAVER_CROSS_DIRECTION"] = naver_direction
-    quant_result["NAVER_CROSS_GATE_BEARISH_ALIGNED_BARS"] = count
-    quant_result["NAVER_CROSS_GATE_REQUIRED_BARS"] = required_bars
-
-    if aligned and count >= required_bars:
-        state["active"] = False
-        state["count"] = 0
-        state["last_bar_key"] = bar_key
-        gate_states[market] = state
-        quant_result["NAVER_CROSS_GATE_BLOCKED"] = False
-        quant_result["NAVER_CROSS_GATE_REASON"] = f"{required_bars} completed bars confirmed"
-        log_to_file(
-            f"✅ [NAVER MA520 GATE] {market} opposing Naver={naver_direction}, "
-            f"but Quant {direction} confirmed by {count} aligned completed bars"
-        )
-        return direction, reason
-
-    quant_result["NAVER_CROSS_RAW_DIRECTION"] = direction
-    quant_result["NAVER_CROSS_GATE_BLOCKED"] = True
-    quant_result["NAVER_CROSS_GATE_REASON"] = (
-        f"Naver={naver_direction} opposes Quant={direction}; "
-        f"need {required_bars} completed aligned bars or strong EMA20/fast-reversal confirmation"
-    )
-    quant_result["TREND_DIRECTION"] = previous
-    quant_result["FINAL_SIGNAL_DIRECTION"] = previous
-    quant_result["SIGNAL"] = previous
-    quant_result["SCORE"] = 1 if previous == "BULLISH" else -1
-    quant_result["SIGNAL_ENGINE"] = "NAVER_CROSS_CONFLICT_GATE"
-    quant_result["MAJOR_SWING_3M_FLIP_CONFIRMED"] = False
-    quant_result["MAJOR_SWING_3M_TRIGGER"] = "NAVER_CROSS_CONFLICT_GATE"
-    blocked_reason = (
-        f"{reason} | NAVER CROSS GATE: Quant {direction}는 네이버 {naver_direction}과 반대; "
-        f"이전 방향 {previous} 유지, 하락/상승 정렬 완료봉 {count}/{required_bars} 확인 대기"
-    )
-    quant_result["REASON"] = blocked_reason
-    log_event_keepalive(
-        f"NAVER_CROSS_BLOCK_{market}",
-        f"🛡️ [NAVER MA520 GATE] {market} Quant={direction} / Naver={naver_direction} "
-        f"| hold={previous} | aligned_bars={count}/{required_bars} "
-        f"| EMA5={e5:.4f} EMA20={e20:.4f} close={close:.4f} "
-        f"| short_slope={short_slope:+.3f}% long_trend={trend_direction} "
-        f"long_slope={long_slope:+.3f}% | {cache.get('reason', '')}",
-        interval_sec=30,
-    )
-    return previous, blocked_reason
-
+    """Naver news sentiment is disabled and cannot gate a Quant direction change."""
+    return str(new_signal or "").upper().strip(), reason
 
 def _cancel_usa_vertex_reversal_confirmation_timer():
     """Cancel any pending one-minute USA direction-confirmation timer."""
@@ -34682,8 +34305,8 @@ def _get_completed_bar_key(df):
 # ==============================================================================
 if __name__ == "__main__":
     log_to_file(
-        f"🧠 [LOCAL AI] STARTUP | engine={LOCAL_AI_ENGINE_NAME} "
-        "| external_llm=DISABLED"
+        f"🧭 [LOCAL CONTEXT] STARTUP | engine={LOCAL_AI_ENGINE_NAME} "
+        "| news_sentiment=DISABLED | external_llm=DISABLED"
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
@@ -34702,27 +34325,9 @@ if __name__ == "__main__":
         name="USAMacroMoodMonitor",
         daemon=True,
     )
-    t_snowball_slm = threading.Thread(
-        target=run_snowball_slm_thread,
-        kwargs={
-            "fetch_articles": _fetch_global_market_rss_articles,
-            "fetch_naver_briefing": _fetch_naver_briefing_for_slm,
-            "classify_naver_briefing": _classify_naver_ai_briefing_details,
-            "send_telegram": send_telegram_message,
-            "logger": log_to_file,
-            "state_path": SNOWBALL_SLM_STATE_PATH,
-            "poll_seconds": SNOWBALL_SLM_POLL_SECONDS,
-            "min_alert_confidence": SNOWBALL_SLM_ALERT_MIN_CONFIDENCE,
-            "on_analysis": _cache_snowball_slm_analysis,
-        },
-        name="SnowballSLM",
-        daemon=True,
-    )
-
     t_data.start()
     t_stop.start()
     t_tele.start()
-    t_snowball_slm.start()
     t_ai_observer.start()
     t_macro_monitor.start()
 

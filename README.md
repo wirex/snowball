@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, Telegram control, and a local Korean/English weighted-context analysis engine. Google Gemini API and Vertex AI are not used.
+The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
 ## Supported Markets
 
@@ -12,6 +12,10 @@ The current production entry point is `server.py`. The system combines market-da
 |---|---|---|
 | KOR | KODEX 200 (`069500`) | KODEX Inverse 2X (`114800`) |
 | USA | SOXL | SOXS |
+
+## News sentiment policy — Version 11.10.01
+
+SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for reference, but news sentiment no longer assigns BULLISH/BEARISH or delays Quant signals. The separate price-based PHLX SOX/SOXX and macro monitor remains observation-only.
 
 ## Current Trading Engine
 
@@ -82,7 +86,7 @@ Manual Telegram commands use a separate path; market-session rules and execution
 
 ## Local AI Context Engine — Version 11.09.11
 
-SnowBall no longer calls Google Gemini API or Vertex AI. Production analysis is performed directly by the local weighted-context engine in `server.py`.
+SnowBall no longer calls Google Gemini API or Vertex AI. Production direction and entry decisions are driven by completed-bar price structure (BOS/CHoCH) and market-specific Quant filters in `server.py`. No news sentiment engine is loaded.
 
 - **Manual `/ai` (USA/KOR):** runs the local scoring engine immediately; no Gemini/Vertex request, API key, quota, or retry is involved.
 - **USA context:** SOXL/SOXX/Nasdaq futures completed-bar momentum, VWAP, semiconductor breadth and leaders, VIX, U.S. 10-year yield, WTI, current Quant snapshot, and available news context.
