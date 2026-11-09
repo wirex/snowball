@@ -123,7 +123,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ### Recent Version History
 
-- **11.09.07** — Disable Telegram delivery of the combined EMA5/EMA20 cross + Naver AI briefing alert. Keep Naver freshness checks and the internal reversal-confirmation gate processing unchanged.
+- **11.09.07** — Disable Telegram delivery of the combined EMA5/EMA20 cross + Naver AI briefing alert only. Preserve the independent SNOWBALL SLM SOX direction report and its `[NAVER AI 브리핑 — SOX 관점]` section, as well as Naver freshness checks and the internal reversal-confirmation gate.
 
 - **11.09.06** — Prefix every outgoing Telegram message with the current market's confirmed BOS direction light (BULLISH=green, BEARISH=red, NEUTRAL=yellow, unknown=white). The light is resolved per market from the BOS direction state; candidate labels remain unchanged. Display-only, no trading or order logic changes.
 
