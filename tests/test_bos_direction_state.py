@@ -232,7 +232,9 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertEqual(result["confirm_bar_key"], "202611091006")
 
     def test_exceptional_high_volume_price_shock_confirms_on_its_completed_bar(self):
-        bars = self._shock_bars(event_close=102.0, event_volume=300.0, follow_close=101.8)
+        # The latest row is the just-completed exceptional shock candle;
+        # the next minute has not arrived yet, so immediate confirmation is expected.
+        bars = self._shock_bars(event_close=102.0, event_volume=300.0, follow_close=101.8)[:-1]
         result = evaluate_price_action_shock(
             bars, prior_direction="BEARISH",
             min_1m_pct=0.80, min_3m_pct=0.90,
