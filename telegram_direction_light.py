@@ -38,9 +38,12 @@ def infer_telegram_market(message: Any, current_mode: Any = None) -> str:
     # Many operational alerts put the market after a descriptor, e.g.
     # "[RAPID MOVE GUARD] USA". Use the first line only for this fallback.
     if lines:
-        first_line_market = re.search(r"\b(USA|KOR)\b", lines[0], re.IGNORECASE)
-        if first_line_market:
-            return first_line_market.group(1).upper()
+        first_line_markets = {
+            value.upper()
+            for value in re.findall(r"\b(USA|KOR)\b", lines[0], re.IGNORECASE)
+        }
+        if len(first_line_markets) == 1:
+            return next(iter(first_line_markets))
 
     active = str(current_mode or "").upper().strip()
     return active if active in ("KOR", "USA") else "UNKNOWN"
@@ -57,13 +60,11 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     lines = text.splitlines()
     first_line = lines[0] if lines else ""
 
-    # Replace only a previously standardized leading light before a bracketed
-    # title. Other leading emojis (warning/news/order type) remain untouched.
-    first_line = re.sub(
-        r"^\s*[🟢🔴🟡⚪]\s+(?=\[)",
-        "",
-        first_line,
-        count=1,
-    )
-    lines[0] = f"{icon} {first_line.lstrip()}"
+    # Preserve any message-specific leading icon. The first light is the
+    # current market state; an existing opposite-color icon remains meaningful
+    # message content (for example, a bullish candidate while FINAL is bearish).
+    first_line = first_line.lstrip()
+    if first_line.startswith(f"{icon} ["):
+        return text
+    lines[0] = f"{icon} {first_line}"
     return "\n".join(lines)
