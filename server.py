@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.07
+# 11.09.07: Stop sending the EMA5/EMA20 Naver cross-briefing composite to Telegram; keep its internal confirmation/gate processing.
 # Version: 11.09.06
 # 11.09.06: Prefix every outgoing Telegram message with the current market's confirmed BOS direction light; display-only.
 # Version: 11.09.05
@@ -347,7 +349,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.06"
+VERSION = "11.09.07"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -21164,17 +21166,14 @@ def naver_signal_observer_thread():
                 + f"{cache.get('briefing') or '📰 [네이버 AI 브리핑] 조회 결과 없음'}\n\n"
                 + "ℹ️ 교차 알림 자체에서는 Google/Gemini API를 호출하지 않습니다."
             )
-            try:
-                send_telegram_message(message)
-                log_to_file(
-                    f"✅ [NAVER CROSS BRIEFING] sent | market={market} cross={cross_direction} "
-                    f"| Naver={cache_direction} | Gemini not called | event={event_key}"
-                )
-            except Exception as exc:
-                log_to_file(
-                    f"⚠️ [NAVER CROSS BRIEFING] send failed | market={market} "
-                    f"event={event_key} {type(exc).__name__}: {exc}"
-                )
+            # 11.09.07: Do not send the composite EMA5/EMA20 + Naver briefing
+            # to Telegram. Keep the observer, fresh-publication check and Naver
+            # reversal-confirmation gate processing above unchanged.
+            log_to_file(
+                f"⏭️ [NAVER CROSS BRIEFING] Telegram delivery disabled | "
+                f"market={market} cross={cross_direction} | Naver={cache_direction} "
+                f"| internal confirmation/gate processing retained | event={event_key}"
+            )
         except Exception as exc:
             log_to_file(f"⚠️ [NAVER CROSS BRIEFING] loop error: {type(exc).__name__}: {exc}")
         time.sleep(2)
