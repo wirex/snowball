@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.01**
+**11.09.02**
 
 ### Recent Version History
+
+- **11.09.02** — Fix `data_thread()` using `real_flip` before assignment in the backtest signal audit. Calculate the confirmed direction-flip flag before its first use; preserve BOS direction, signal notification, entry filters, order and stop behavior.
 
 - **11.09.01** — Add a green/red/yellow rapid-move direction light to Telegram and runtime alerts. The signed triggering 1/3/5-minute move determines direction; a range-only trigger uses the latest meaningful signed move. Display-only: rapid-move thresholds, the 180-second buy pause, completed-bar recovery, BOS direction, exits and stops are unchanged.
 
