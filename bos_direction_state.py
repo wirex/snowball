@@ -1,6 +1,6 @@
 """Pure helpers for Snowball BOS direction and completed-bar price-shock confirmation."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Iterable, Sequence
 
 
@@ -13,6 +13,51 @@ def normalize_bos_direction(value: Any) -> str:
     return direction if direction in _VALID_DIRECTIONS else "NEUTRAL"
 
 
+def completed_5m_bar_close_key(bar_key: Any) -> str:
+    """Return the close-minute key for a completed 5m candle keyed by its open minute."""
+    digits = "".join(ch for ch in str(bar_key or "") if ch.isdigit())[:12]
+    if len(digits) != 12:
+        return ""
+    try:
+        return (datetime.strptime(digits, "%Y%m%d%H%M") + timedelta(minutes=4)).strftime(
+            "%Y%m%d%H%M"
+        )
+    except ValueError:
+        return ""
+
+
+def is_5m_bar_close_after_minute(bar_key: Any, minute_key: Any) -> bool:
+    """True only when the 5m candle's fifth minute closes after the given 1m bar."""
+    close_key = completed_5m_bar_close_key(bar_key)
+    minute_digits = "".join(ch for ch in str(minute_key or "") if ch.isdigit())[:12]
+    if not close_key or len(minute_digits) != 12:
+        return False
+    try:
+        datetime.strptime(minute_digits, "%Y%m%d%H%M")
+    except ValueError:
+        return False
+    return close_key > minute_digits
+
+
+def resolve_effective_bos_direction(
+    bos_direction: Any,
+    bos_bar_key: Any,
+    price_action_direction: Any,
+    price_action_confirm_bar_key: Any,
+) -> str:
+    """Keep a confirmed 1m shock direction until a later completed 5m BOS event exists."""
+    bos = normalize_bos_direction(bos_direction)
+    price_action = normalize_bos_direction(price_action_direction)
+    confirm_key = "".join(
+        ch for ch in str(price_action_confirm_bar_key or "") if ch.isdigit()
+    )[:12]
+    if price_action not in _VALID_DIRECTIONS:
+        return bos
+    if not confirm_key or not is_5m_bar_close_after_minute(bos_bar_key, confirm_key):
+        return price_action
+    return bos
+
+
 def evaluate_bos_structure(
     pivots_high: Sequence[tuple[int, float]],
     pivots_low: Sequence[tuple[int, float]],
@@ -20,6 +65,7 @@ def evaluate_bos_structure(
     latest_close: float,
     buffer_pct: float = 0.0,
     prior_direction: Any = "NEUTRAL",
+    allow_missed_cross: bool = True,
 ) -> dict:
     """Confirm a 5m close-only break of the level between an ordered LH/HL pair.
 
@@ -126,7 +172,7 @@ def evaluate_bos_structure(
             lower_high
             and bearish_reclaim_threshold is not None
             and close > bearish_reclaim_threshold
-            and (prev_close <= bearish_reclaim_threshold or prior_dir != "BULLISH")
+            and (prev_close <= bearish_reclaim_threshold or (allow_missed_cross and prior_dir != "BULLISH"))
         )
 
         # Crossing is based on completed CLOSE values, never wick touches.
@@ -136,13 +182,13 @@ def evaluate_bos_structure(
             lower_high
             and bearish_threshold is not None
             and close < bearish_threshold
-            and (prev_close >= bearish_threshold or prior_dir != "BEARISH")
+            and (prev_close >= bearish_threshold or (allow_missed_cross and prior_dir != "BEARISH"))
         )
         bullish_cross = bool(
             higher_low
             and bullish_threshold is not None
             and close > bullish_threshold
-            and (prev_close <= bullish_threshold or prior_dir != "BULLISH")
+            and (prev_close <= bullish_threshold or (allow_missed_cross and prior_dir != "BULLISH"))
         )
 
         if bearish_cross and bullish_cross:
