@@ -153,6 +153,48 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertEqual(result["score"], 1)
 
 
+    def test_bearish_trend_flips_on_completed_close_reclaiming_last_lower_high(self):
+        # The last LH and the preceding high are before the two post-drop lows.
+        # There is no pivot-high between the lows, so the legacy HL+intermediate-
+        # resistance rule cannot fire even though price has reclaimed the LH.
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 46.4298), (3, 46.3800)],
+            pivots_low=[(2, 46.0700), (4, 42.1400), (6, 42.3400)],
+            previous_close=46.2000,
+            latest_close=46.6900,
+            buffer_pct=0.10,
+            prior_direction="BEARISH",
+        )
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["event"], "BULLISH_CHOCH")
+        self.assertEqual(result["event_type"], "CHOCH")
+        self.assertAlmostEqual(result["break_level"], 46.3800)
+        self.assertIn("완료 5분봉 종가", result["reason"])
+
+    def test_lower_high_wick_or_unconfirmed_close_does_not_release_bearish_direction(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 46.4298), (3, 46.3800)],
+            pivots_low=[(2, 46.0700), (4, 42.1400), (6, 42.3400)],
+            previous_close=46.2000,
+            latest_close=46.4000,
+            buffer_pct=0.10,
+            prior_direction="BEARISH",
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["event"], "NONE")
+
+    def test_reclaimed_lower_high_does_not_repeat_when_bullish_is_already_active(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 46.4298), (3, 46.3800)],
+            pivots_low=[(2, 46.0700), (4, 42.1400), (6, 42.3400)],
+            previous_close=46.6900,
+            latest_close=46.7500,
+            buffer_pct=0.10,
+            prior_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["event"], "NONE")
+
     def test_opposite_break_is_classified_as_choch(self):
         result = evaluate_bos_structure(
             pivots_high=[(1, 110.0), (5, 108.0)],

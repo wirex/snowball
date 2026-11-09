@@ -114,6 +114,19 @@ def evaluate_bos_structure(
             bullish_level * (1.0 + buffer / 100.0)
             if bullish_level is not None else None
         )
+        # A confirmed bearish trend is invalidated when a completed close reclaims
+        # its latest confirmed Lower High. This is a CHoCH even when the fast V-reversal
+        # has not yet formed a separate pivot-high between two confirmed lows.
+        bearish_reclaim_threshold = (
+            swing_high[1] * (1.0 + buffer / 100.0)
+            if lower_high else None
+        )
+        bullish_reclaim_cross = bool(
+            lower_high
+            and bearish_reclaim_threshold is not None
+            and close > bearish_reclaim_threshold
+            and (prev_close <= bearish_reclaim_threshold or prior_dir != "BULLISH")
+        )
 
         # Crossing is based on completed CLOSE values, never wick touches.
         # If the last observed close already crossed while the persisted direction
@@ -159,6 +172,19 @@ def evaluate_bos_structure(
                     f"{'CHoCH 추세 반전' if event_type == 'CHoCH' else 'BOS 구조 상향 돌파'}: "
                     f"Higher Low {swing_low[1]:.4f} > {prior_low[1]:.4f} "
                     f"형성 후 중간 저항 {bullish_level:.4f} 완료봉 종가 돌파"
+                ),
+            })
+        elif bullish_reclaim_cross:
+            event_type = "CHoCH" if prior_dir == "BEARISH" else "BOS"
+            result.update({
+                "direction": "BULLISH",
+                "event": f"BULLISH_{event_type.upper()}",
+                "event_type": event_type.upper(),
+                "break_level": swing_high[1],
+                "reason": (
+                    f"{'CHoCH 하락구조 무효화' if event_type == 'CHoCH' else 'BOS 하락저항 회복'}: "
+                    f"마지막 Lower High {swing_high[1]:.4f} "
+                    f"완료 5분봉 종가 상향 돌파 (확인 기준 {bearish_reclaim_threshold:.4f})"
                 ),
             })
         elif lower_high and bearish_level is not None:

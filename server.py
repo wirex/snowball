@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.03
+# 11.09.03: Confirm bullish CHoCH when a completed 5m close reclaims the active Lower High, including fast V-reversals without an intermediate pivot high.
 # Version: 11.09.02
 # 11.09.02: Calculate real_flip before the backtest signal audit references it; prevent data_thread UnboundLocalError without changing direction or order gates.
 # Version: 11.09.01
@@ -339,7 +341,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.02"
+VERSION = "11.09.03"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
