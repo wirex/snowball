@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.09.10
-# 11.09.10: Keep delayed USA EMA candidate alert wording accurate when confirmation occurs after the original cross bar.
+# Version: 11.09.11
+# 11.09.11: Expand SOX news intake with targeted NVIDIA governance-risk feeds; preserve the 18h SLM freshness filter.
 # Version: 11.09.09
 # 11.09.09: Require meaningful EMA gaps for two completed bars after a fresh USA EMA cross before sending observation-only candidate alerts.
 # Version: 11.09.08
@@ -355,7 +355,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.10"
+VERSION = "11.09.11"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -25777,6 +25777,14 @@ GLOBAL_NEWS_RSS_FEEDS = (
     (
         "Reuters SOX",
         "https://news.google.com/rss/search?q=when%3A18h+site%3Areuters.com+%28SOX+OR+semiconductor+OR+chip+OR+NVIDIA+OR+Micron+OR+Qualcomm+OR+Broadcom+OR+TSMC+OR+ASML%29&hl=en-US&gl=US&ceid=US%3Aen",
+    ),
+    (
+        "Reuters NVIDIA Risk",
+        "https://news.google.com/rss/search?q=when%3A24h%20site%3Areuters.com%20(Nvidia%20OR%20NVDA)%20(%22Jensen%20Huang%22%20OR%20CEO)%20(investigation%20OR%20probe%20OR%20%22foreign%20intelligence%22%20OR%20%22national%20security%22%20OR%20board)&hl=en-US&gl=US&ceid=US%3Aen",
+    ),
+    (
+        "CNBC NVIDIA Risk",
+        "https://news.google.com/rss/search?q=when%3A24h%20site%3Acnbc.com%20(Nvidia%20OR%20NVDA)%20(%22Jensen%20Huang%22%20OR%20CEO)%20(investigation%20OR%20probe%20OR%20%22foreign%20intelligence%22%20OR%20%22national%20security%22%20OR%20board)&hl=en-US&gl=US&ceid=US%3Aen",
     ),
     (
         "Reuters AI Semiconductors",
