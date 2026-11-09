@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.04
+# 11.09.04: Add completed-1m price-shock CHoCH direction override ahead of slower 5m swing pivots; require range breakout plus next-bar hold or exceptional high-volume impulse while keeping fresh entries gated.
 # Version: 11.09.03
 # 11.09.03: Confirm bullish CHoCH when a completed 5m close reclaims the active Lower High, including fast V-reversals without an intermediate pivot high.
 # Version: 11.09.02
@@ -341,7 +343,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.03"
+VERSION = "11.09.04"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -488,6 +490,7 @@ from usa_direction_state import resolve_usa_quant_direction
 from bos_direction_state import (
     apply_bos_final_direction,
     evaluate_bos_structure,
+    evaluate_price_action_shock,
     evaluate_bos_secondary_entry_filter,
     is_bos_entry_allowed,
     is_bos_entry_trigger,
@@ -746,6 +749,25 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
+    # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
+    # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
+    # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
+    # This updates direction only; it is not a fresh 5m entry trigger.
+    "SWING_BOS_PRICE_ACTION_SHOCK_ENABLED": True,
+    "SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS": 5,
+    "SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT": 0.03,
+    "SWING_BOS_PRICE_ACTION_SHOCK_1M_PCT_USA": 0.80,
+    "SWING_BOS_PRICE_ACTION_SHOCK_3M_PCT_USA": 1.00,
+    "SWING_BOS_PRICE_ACTION_SHOCK_RVOL_USA": 1.20,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_1M_PCT_USA": 1.50,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_USA": 1.50,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_USA": 2.00,
+    "SWING_BOS_PRICE_ACTION_SHOCK_1M_PCT_KOR": 0.30,
+    "SWING_BOS_PRICE_ACTION_SHOCK_3M_PCT_KOR": 0.50,
+    "SWING_BOS_PRICE_ACTION_SHOCK_RVOL_KOR": 1.20,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_1M_PCT_KOR": 0.60,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_KOR": 0.90,
+    "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_KOR": 2.00,
     # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
     "USA_DAY_SOX_TREND_PULLBACK_ENABLED": True,
     "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
@@ -2847,12 +2869,17 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             except Exception:
                 naver_direction = "UNAVAILABLE"
 
-        direction_source = "SWING_BOS_5M" if bos_authority_enabled else "SOXL_SOXS_QUANT"
+        price_action_override = bool(result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
+        direction_source = (
+            "1M_PRICE_ACTION_SHOCK" if price_action_override
+            else "SWING_BOS_5M" if bos_authority_enabled
+            else "SOXL_SOXS_QUANT"
+        )
 
         cross_checks = {
             "QUANT": quant_direction,
             "LOCAL": local_candidate,
-            "BOS5M": bos_direction,
+            ("PRICE_ACTION_1M" if price_action_override else "BOS5M"): bos_direction,
             "SLM_DIRECT": news_direction if direct_news_valid else "UNAVAILABLE",
             "NAVER": naver_direction,
         }
@@ -2880,8 +2907,8 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             f"| SOXX_divergence_context={soxx_divergence} "
             f"| aligned={','.join(aligned) or 'NONE'} "
             f"| opposing={','.join(opposing) or 'NONE'} "
-            f"| countertrend_confirmed={_heartbeat_countertrend_confirmed} "
-            f"| countertrend_reason={_heartbeat_countertrend_reason[:180]} "
+            f"| price_action_override={price_action_override} "
+            f"| price_action_reason={str(result.get('SWING_BOS_5M_REASON') or '')[:180]} "
             f"| news_role={'CONTEXT_ONLY' if direction_source == 'SWING_BOS_5M' else 'AUTHORITY_OR_FALLBACK'} "
             f"| session={str(session or LIVE_CONFIG.get('USA_SESSION') or get_usa_session() or 'UNKNOWN').upper()}"
         )
@@ -12617,7 +12644,15 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
             "SWING_BOS_5M_BREAK_LEVEL":bos_5m.get("break_level"),
             "SWING_BOS_5M_REASON":bos_5m.get("reason", ""),
             "SWING_BOS_5M_BAR_KEY":bos_5m.get("bar_key", ""),
-            "SWING_BOS_5M_NEW_EVENT":bool(bos_5m.get("new_event", False)),
+            "SWING_BOS_5M_NEW_EVENT":bool(bos_5m.get("new_event", False) and not bos_5m.get("price_action_override", False)),
+            "SWING_BOS_5M_DIRECTION_EVENT":bool(bos_5m.get("new_event", False)),
+            "SWING_BOS_5M_PRICE_ACTION_OVERRIDE":bool(bos_5m.get("price_action_override", False)),
+            "SWING_BOS_5M_PRICE_ACTION_BAR_KEY":str(bos_5m.get("price_action_bar_key") or ""),
+            "SWING_BOS_5M_PRICE_ACTION_CONFIRM_BAR_KEY":str(bos_5m.get("price_action_confirm_bar_key") or ""),
+            "SWING_BOS_5M_PRICE_ACTION_1M_PCT":bos_5m.get("price_action_1m_pct"),
+            "SWING_BOS_5M_PRICE_ACTION_3M_PCT":bos_5m.get("price_action_3m_pct"),
+            "SWING_BOS_5M_PRICE_ACTION_RVOL":bos_5m.get("price_action_relative_volume"),
+            "SWING_BOS_5M_PRICE_ACTION_CONFIRMATION":str(bos_5m.get("price_action_confirmation") or ""),
             "SWING_BOS_5M_EVENT_KEY":str(bos_5m.get("event_key") or ""),
             "SWING_BOS_5M_CLOSE":bos_5m.get("close"),
             "MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
@@ -12741,6 +12776,82 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             "reason": str(reason),
         }
 
+    def _apply_price_action_shock(base_result, minute_bars):
+        if not bool(LIVE_CONFIG.get("SWING_BOS_PRICE_ACTION_SHOCK_ENABLED", True)):
+            return base_result
+        suffix = "USA" if mode == "USA" else "KOR"
+        base_direction = normalize_bos_direction(
+            base_result.get("direction") or saved_state.get("direction")
+        )
+        shock = evaluate_price_action_shock(
+            minute_bars,
+            prior_direction=base_direction,
+            last_event_key=str(saved_state.get("price_action_event_key") or ""),
+            min_1m_pct=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_1M_PCT_{suffix}", 0.80 if mode == "USA" else 0.30),
+            min_3m_pct=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_3M_PCT_{suffix}", 1.00 if mode == "USA" else 0.50),
+            min_relative_volume=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_RVOL_{suffix}", 1.20),
+            strong_1m_pct=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_STRONG_1M_PCT_{suffix}", 1.50 if mode == "USA" else 0.60),
+            strong_3m_pct=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_{suffix}", 1.50 if mode == "USA" else 0.90),
+            strong_relative_volume=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_{suffix}", 2.00),
+            lookback_bars=LIVE_CONFIG.get("SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS", 5),
+            breakout_buffer_pct=LIVE_CONFIG.get("SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT", 0.03),
+        )
+        if not shock.get("confirmed"):
+            return base_result
+
+        shock_direction = normalize_bos_direction(shock.get("direction"))
+        if shock_direction not in ("BULLISH", "BEARISH") or shock_direction == base_direction:
+            return base_result
+        event_type = "CHOCH" if base_direction in ("BULLISH", "BEARISH") else "IMPULSE"
+        event_key = str(shock.get("event_key") or "")
+        if not event_key or event_key == str(saved_state.get("price_action_event_key") or ""):
+            return base_result
+
+        saved_state.update({
+            "direction": shock_direction,
+            "event_key": event_key,
+            "last_confirmed_bar_key": str(shock.get("confirm_bar_key") or shock.get("trigger_bar_key") or ""),
+            "price_action_event_key": event_key,
+            "price_action_direction": shock_direction,
+            "price_action_bar_key": str(shock.get("trigger_bar_key") or ""),
+            "price_action_confirm_bar_key": str(shock.get("confirm_bar_key") or ""),
+        })
+        state_map[mode] = saved_state
+
+        result = dict(base_result)
+        result.update({
+            "status": "CONFIRMED",
+            "direction": shock_direction,
+            "event": f"{shock_direction}_{event_type}",
+            "event_type": event_type,
+            "prior_direction": base_direction,
+            "break_level": shock.get("break_level"),
+            "reason": str(shock.get("reason") or "완료 1분봉 가격충격 방향 전환"),
+            "new_event": True,
+            "event_key": event_key,
+            "price_action_override": True,
+            "price_action_entry_trigger_allowed": False,
+            "price_action_bar_key": str(shock.get("trigger_bar_key") or ""),
+            "price_action_confirm_bar_key": str(shock.get("confirm_bar_key") or ""),
+            "price_action_1m_pct": shock.get("move_1m_pct"),
+            "price_action_3m_pct": shock.get("move_3m_pct"),
+            "price_action_relative_volume": shock.get("relative_volume"),
+            "price_action_confirmation": str(shock.get("confirmation") or ""),
+        })
+        _rvol = shock.get("relative_volume")
+        _rvol_text = f"{float(_rvol):.2f}x" if _rvol is not None else "N/A"
+        log_to_file(
+            f"🚀 [PRICE ACTION SHOCK CHoCH] {mode} {base_direction}→{shock_direction} "
+            f"| 1m={float(shock.get('move_1m_pct') or 0):+.2f}% "
+            f"3m={float(shock.get('move_3m_pct') or 0):+.2f}% RVOL={_rvol_text} "
+            f"| break={float(shock.get('break_level') or 0):.4f} "
+            f"| trigger_bar={shock.get('trigger_bar_key')} "
+            f"| confirm_bar={shock.get('confirm_bar_key')} "
+            f"| confirmation={shock.get('confirmation')} "
+            "| direction-only; fresh entry remains blocked"
+        )
+        return result
+
     try:
         if not bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)):
             return {**empty, "status": "DISABLED", "reason": "설정에서 비활성화"}
@@ -12783,15 +12894,48 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             return _wait_result("5분 집계를 위한 시간 컬럼 없음 — 마지막 BOS 방향 유지")
 
         open_col = _col(("stck_oprc", "open", "Open")) or close_col
+        volume_col = _col(("cntg_vol", "volume", "Volume", "vol"))
+        volume_values = (
+            pd.to_numeric(raw[volume_col], errors="coerce").to_numpy()
+            if volume_col else [float("nan")] * len(raw)
+        )
         work = pd.DataFrame({
             "_ts": stamp.to_numpy(),
             "open": pd.to_numeric(raw[open_col], errors="coerce").to_numpy(),
             "high": pd.to_numeric(raw[high_col], errors="coerce").to_numpy(),
             "low": pd.to_numeric(raw[low_col], errors="coerce").to_numpy(),
             "close": pd.to_numeric(raw[close_col], errors="coerce").to_numpy(),
+            "volume": volume_values,
         }).dropna(subset=["_ts", "high", "low", "close"])
         if work.empty:
             return _wait_result("유효한 OHLC/시간 데이터 없음 — 마지막 BOS 방향 유지")
+
+        one_minute = (
+            work.assign(_minute=work["_ts"].dt.floor("min"))
+            .groupby("_minute", sort=True)
+            .agg(
+                high=("high", "max"),
+                low=("low", "min"),
+                close=("close", "last"),
+                volume=("volume", lambda values: values.sum(min_count=1)),
+            )
+        )
+        price_action_bars = []
+        for minute_stamp, minute_row in one_minute.iterrows():
+            _vol = minute_row.get("volume")
+            try:
+                _vol = float(_vol)
+                if not (_vol > 0 and abs(_vol) != float("inf")):
+                    _vol = None
+            except (TypeError, ValueError):
+                _vol = None
+            price_action_bars.append({
+                "minute_key": pd.Timestamp(minute_stamp).strftime("%Y%m%d%H%M"),
+                "high": float(minute_row["high"]),
+                "low": float(minute_row["low"]),
+                "close": float(minute_row["close"]),
+                "volume": _vol,
+            })
 
         work["_bucket"] = work["_ts"].dt.floor("5min")
         bars = work.groupby("_bucket", sort=True).agg(
@@ -12809,7 +12953,10 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             & bars["count"].ge(5)
         ]
         if len(bars) < 12:
-            return _wait_result(f"완료 5분봉 부족({len(bars)}/12) — 마지막 BOS 방향 유지")
+            return _apply_price_action_shock(
+                _wait_result(f"완료 5분봉 부족({len(bars)}/12) — 1분 가격충격 확인 중"),
+                price_action_bars,
+            )
 
         left = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_LEFT_BARS", 2) or 2))
         right = max(2, int(LIVE_CONFIG.get("SWING_BOS_5M_RIGHT_BARS", 2) or 2))
@@ -12825,7 +12972,10 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
                 pivots_low.append((i, low_value))
 
         if len(pivots_high) < 2 or len(pivots_low) < 2:
-            return _wait_result("확정 스윙 고점/저점 형성 대기", status="BUILDING")
+            return _apply_price_action_shock(
+                _wait_result("확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중", status="BUILDING"),
+                price_action_bars,
+            )
 
         latest_close = float(bars["close"].iloc[-1])
         previous_close = float(bars["close"].iloc[-2])
@@ -12921,6 +13071,14 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             "new_event": bool(new_event),
             "event_key": event_key,
             "close": latest_close,
+            "price_action_override": False,
+            "price_action_entry_trigger_allowed": False,
+            "price_action_bar_key": "",
+            "price_action_confirm_bar_key": "",
+            "price_action_1m_pct": None,
+            "price_action_3m_pct": None,
+            "price_action_relative_volume": None,
+            "price_action_confirmation": "",
         }
 
         if new_event:
@@ -12931,19 +13089,13 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
                 f"{icon} [{mode} 5분 BOS 최종 방향 확정] {title}\n"
                 f"• 완료 5분봉: {latest_key}\n"
                 f"• 완료봉 종가: {latest_close:.4f}\n"
-                f"• 직전 스윙 고점: {structure.get('prior_swing_high')} / "
-                f"최근 고점: {structure.get('swing_high')}\n"
-                f"• 직전 스윙 저점: {structure.get('prior_swing_low')} / "
-                f"최근 저점: {structure.get('swing_low')}\n"
                 f"• 구조 근거: {reason}\n"
-                "• 역할: 5분 완료봉 BOS/CHoCH가 최종 방향과 신규 진입 이벤트를 모두 결정"
             )
             log_to_file(
                 f"🧭 [BOS/CHoCH FINAL DIRECTION] {mode} {active_direction} "
                 f"| event={event_type} | {reason} | close={latest_close:.4f} | bar={latest_key}"
             )
-            # The shared DIRECTION/[매매] alert path sends the final BOS direction once.
-        return result
+        return _apply_price_action_shock(result, price_action_bars)
     except Exception as exc:
         log_to_file(
             f"⚠️ [5M SWING BOS] 계산 오류: {type(exc).__name__}: {exc}"
@@ -12976,7 +13128,15 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "SWING_BOS_5M_BREAK_LEVEL": bos_5m.get("break_level"),
             "SWING_BOS_5M_REASON": bos_5m.get("reason", ""),
             "SWING_BOS_5M_BAR_KEY": bos_5m.get("bar_key", ""),
-            "SWING_BOS_5M_NEW_EVENT": bool(bos_5m.get("new_event", False)),
+            "SWING_BOS_5M_NEW_EVENT": bool(bos_5m.get("new_event", False) and not bos_5m.get("price_action_override", False)),
+            "SWING_BOS_5M_DIRECTION_EVENT": bool(bos_5m.get("new_event", False)),
+            "SWING_BOS_5M_PRICE_ACTION_OVERRIDE": bool(bos_5m.get("price_action_override", False)),
+            "SWING_BOS_5M_PRICE_ACTION_BAR_KEY": str(bos_5m.get("price_action_bar_key") or ""),
+            "SWING_BOS_5M_PRICE_ACTION_CONFIRM_BAR_KEY": str(bos_5m.get("price_action_confirm_bar_key") or ""),
+            "SWING_BOS_5M_PRICE_ACTION_1M_PCT": bos_5m.get("price_action_1m_pct"),
+            "SWING_BOS_5M_PRICE_ACTION_3M_PCT": bos_5m.get("price_action_3m_pct"),
+            "SWING_BOS_5M_PRICE_ACTION_RVOL": bos_5m.get("price_action_relative_volume"),
+            "SWING_BOS_5M_PRICE_ACTION_CONFIRMATION": str(bos_5m.get("price_action_confirmation") or ""),
             "SWING_BOS_5M_EVENT_KEY": str(bos_5m.get("event_key") or ""),
             "SWING_BOS_5M_CLOSE": bos_5m.get("close"),
         })
@@ -33081,6 +33241,21 @@ def data_thread():
                     "BULLISH (상승) 🟢" if new_signal == "BULLISH"
                     else "BEARISH (하락) 🔴"
                 )
+                _price_action_direction_override = bool(
+                    quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False)
+                )
+                _direction_engine_label = (
+                    "완료 1분 가격충격 CHoCH" if _price_action_direction_override
+                    else f"5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}"
+                )
+                _price_action_detail = (
+                    f"• 가격충격: 1m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_1M_PCT') or 0):+.2f}% "
+                    f"3m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_3M_PCT') or 0):+.2f}% "
+                    f"RVOL={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_RVOL') or 0):.2f}x "
+                    f"| 완료봉={quant_result.get('SWING_BOS_5M_PRICE_ACTION_BAR_KEY') or '-'}\n"
+                    "• 신규 자동매수: 충격봉 추격 진입 금지; 기존 포지션 청산·손절 감시는 유지\n"
+                    if _price_action_direction_override else ""
+                )
                 _direction_notice_message = (
                     f"🧭 [DIRECTION] {mode} | {_direction_notice_session}\n"
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
@@ -33088,12 +33263,13 @@ def data_thread():
                     f"• 이전 방향: {_direction_notice_previous_direction or prev_signal}\n"
                     f"• 최종 방향: {new_signal} ({'상승' if new_signal == 'BULLISH' else '하락'}) "
                     f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
-                    f"• 확정 엔진: 5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}\n"
+                    f"• 확정 엔진: {_direction_engine_label}\n"
+                    f"{_price_action_detail}"
                     f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
                     + (
                         "• 구분: 확정 방향 알림 (SOX 추세·눌림목 진입 조건/주문과 별개)"
                         if _usa_day_sox_strategy_active else
-                        "• 구분: 확정 방향 알림 (BOS 진입 이벤트 및 주문과 별개)"
+                        "• 구분: 확정 방향 알림 (방향 전환과 신규 진입/주문은 분리)"
                     )
                 )
                 log_to_file(_direction_notice_message)
@@ -33534,7 +33710,7 @@ def data_thread():
                             else ""
                         )
                         + f"• 판단: {target_word}\n"
-                        f"• 최종 방향 엔진: 5분 BOS ({quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')})\n"
+                        f"• 최종 방향 엔진: {'1분 가격충격 + 5분 BOS' if quant_result.get('SWING_BOS_5M_PRICE_ACTION_OVERRIDE') else f'5분 BOS ({quant_result.get(\'SWING_BOS_5M_STATUS\', \'WAIT\')})'}\n"
                         f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
                         f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"

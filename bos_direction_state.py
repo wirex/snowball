@@ -1,5 +1,6 @@
-"""Pure helpers for the 5-minute BOS final-direction authority."""
+"""Pure helpers for Snowball BOS direction and completed-bar price-shock confirmation."""
 
+from datetime import datetime
 from typing import Any, Iterable, Sequence
 
 
@@ -199,6 +200,230 @@ def evaluate_bos_structure(
     except (TypeError, ValueError, IndexError):
         result["reason"] = "BOS Pivot/종가 값 검증 실패"
         return result
+
+
+def evaluate_price_action_shock(
+    bars: Sequence[dict],
+    prior_direction: Any = "NEUTRAL",
+    last_event_key: str = "",
+    min_1m_pct: float = 0.80,
+    min_3m_pct: float = 1.00,
+    min_relative_volume: float = 1.20,
+    strong_1m_pct: float = 1.50,
+    strong_3m_pct: float = 1.50,
+    strong_relative_volume: float = 2.00,
+    lookback_bars: int = 5,
+    breakout_buffer_pct: float = 0.03,
+) -> dict:
+    """Confirm a fast direction change from completed 1-minute price action.
+
+    Normal impulses must break the prior N-minute high/low, satisfy aligned
+    1m and 3m returns plus relative volume, and hold the break on the next
+    completed 1m close. Exceptional impulses can confirm on their own close
+    when both returns and relative volume are much stronger.
+
+    This confirms direction only; callers must keep shock events out of the
+    fresh 5m entry-trigger path so an impulse does not become a chase BUY.
+    """
+    empty = {
+        "confirmed": False, "direction": "NEUTRAL", "event_key": "",
+        "trigger_bar_key": "", "confirm_bar_key": "", "break_level": None,
+        "price_close": None, "move_1m_pct": None, "move_3m_pct": None,
+        "relative_volume": None, "confirmation": "", "reason": "",
+    }
+
+    def _number(value):
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if number != number or abs(number) == float("inf"):
+            return None
+        return number
+
+    def _minute_key(value):
+        key = str(value or "").strip()
+        try:
+            return key[:12], datetime.strptime(key[:12], "%Y%m%d%H%M")
+        except (TypeError, ValueError):
+            return "", None
+
+    def _minutes_between(left, right):
+        _, left_dt = _minute_key(left)
+        _, right_dt = _minute_key(right)
+        if left_dt is None or right_dt is None:
+            return None
+        return int((right_dt - left_dt).total_seconds() // 60)
+
+    try:
+        lookback = max(3, min(20, int(lookback_bars or 5)))
+        min1 = max(0.01, float(min_1m_pct))
+        min3 = max(0.01, float(min_3m_pct))
+        min_rvol = max(0.0, float(min_relative_volume))
+        strong1 = max(min1, float(strong_1m_pct))
+        strong3 = max(min3, float(strong_3m_pct))
+        strong_rvol = max(min_rvol, float(strong_relative_volume))
+        buffer = max(0.0, min(2.0, float(breakout_buffer_pct)))
+        prior_dir = normalize_bos_direction(prior_direction)
+
+        clean = []
+        for item in bars or ():
+            if not isinstance(item, dict):
+                continue
+            key, stamp = _minute_key(item.get("minute_key") or item.get("key"))
+            close = _number(item.get("close"))
+            high = _number(item.get("high"))
+            low = _number(item.get("low"))
+            volume = _number(item.get("volume"))
+            if not key or stamp is None or close is None or close <= 0:
+                continue
+            clean.append({
+                "minute_key": key,
+                "_stamp": stamp,
+                "close": close,
+                "high": high if high is not None and high > 0 else close,
+                "low": low if low is not None and low > 0 else close,
+                "volume": volume if volume is not None and volume > 0 else None,
+            })
+        clean.sort(key=lambda row: row["_stamp"])
+        dedup = {row["minute_key"]: row for row in clean}
+        clean = [dedup[key] for key in sorted(dedup)]
+        if len(clean) < lookback + 4:
+            return empty
+
+        def _assess(index):
+            if index < max(lookback, 3):
+                return None
+            current = clean[index]
+            previous = clean[index - 1]
+            three_back = clean[index - 3]
+            if _minutes_between(previous["minute_key"], current["minute_key"]) != 1:
+                return None
+            if _minutes_between(three_back["minute_key"], current["minute_key"]) != 3:
+                return None
+            if min(previous["close"], three_back["close"], current["close"]) <= 0:
+                return None
+            move_1m = (current["close"] / previous["close"] - 1.0) * 100.0
+            move_3m = (current["close"] / three_back["close"] - 1.0) * 100.0
+            if move_1m > 0 and move_3m > 0:
+                direction = "BULLISH"
+            elif move_1m < 0 and move_3m < 0:
+                direction = "BEARISH"
+            else:
+                return None
+            if abs(move_1m) < min1 or abs(move_3m) < min3:
+                return None
+
+            prior_bars = clean[index - lookback:index]
+            if direction == "BULLISH":
+                level = max(row["high"] for row in prior_bars)
+                broke = current["close"] > level * (1.0 + buffer / 100.0)
+            else:
+                level = min(row["low"] for row in prior_bars)
+                broke = current["close"] < level * (1.0 - buffer / 100.0)
+            if not broke:
+                return None
+
+            valid_volumes = [
+                row["volume"] for row in prior_bars
+                if row["volume"] is not None and row["volume"] > 0
+            ]
+            avg_volume = sum(valid_volumes) / len(valid_volumes) if valid_volumes else None
+            relative_volume = (
+                current["volume"] / avg_volume
+                if current["volume"] is not None and avg_volume and avg_volume > 0
+                else None
+            )
+            if relative_volume is not None and relative_volume < min_rvol:
+                return None
+
+            exceptional = bool(
+                relative_volume is not None
+                and relative_volume >= strong_rvol
+                and abs(move_1m) >= strong1
+                and abs(move_3m) >= strong3
+            )
+            return {
+                "direction": direction,
+                "minute_key": current["minute_key"],
+                "break_level": float(level),
+                "price_close": current["close"],
+                "move_1m_pct": move_1m,
+                "move_3m_pct": move_3m,
+                "relative_volume": relative_volume,
+                "exceptional": exceptional,
+            }
+
+        # Exceptionally large, high-volume move: confirm on the just-completed bar.
+        candidate = _assess(len(clean) - 1)
+        confirmation = "IMMEDIATE" if candidate and candidate["exceptional"] else ""
+
+        # Normal impulse: the previous completed bar broke the range and the
+        # latest completed bar still closes beyond that break.
+        if candidate is None or not candidate["exceptional"]:
+            candidate = _assess(len(clean) - 2)
+            confirmation = ""
+            if candidate is not None:
+                latest = clean[-1]
+                if _minutes_between(candidate["minute_key"], latest["minute_key"]) == 1:
+                    level = candidate["break_level"]
+                    held = (
+                        latest["close"] > level * (1.0 + buffer / 100.0)
+                        if candidate["direction"] == "BULLISH"
+                        else latest["close"] < level * (1.0 - buffer / 100.0)
+                    )
+                    if held:
+                        confirmation = "NEXT_COMPLETED_1M"
+                        candidate["confirm_close"] = latest["close"]
+                    else:
+                        candidate = None
+                else:
+                    candidate = None
+
+        if candidate is None:
+            return empty
+        direction = candidate["direction"]
+        if direction == prior_dir:
+            return empty
+
+        event_key = f"PRICE_ACTION_SHOCK:{direction}:{candidate['minute_key']}:{confirmation}"
+        if event_key == str(last_event_key or ""):
+            return empty
+
+        relative_volume = candidate["relative_volume"]
+        rvol_text = f"{relative_volume:.2f}x" if relative_volume is not None else "N/A"
+        confirm_text = (
+            "강한 충격봉 즉시확정"
+            if confirmation == "IMMEDIATE"
+            else "다음 완료 1분봉 돌파선 유지 확인"
+        )
+        label = "상방" if direction == "BULLISH" else "하방"
+        return {
+            **empty,
+            "confirmed": True,
+            "direction": direction,
+            "event_key": event_key,
+            "trigger_bar_key": candidate["minute_key"],
+            "confirm_bar_key": (
+                candidate["minute_key"]
+                if confirmation == "IMMEDIATE" else clean[-1]["minute_key"]
+            ),
+            "break_level": candidate["break_level"],
+            "price_close": candidate.get("confirm_close", candidate["price_close"]),
+            "move_1m_pct": candidate["move_1m_pct"],
+            "move_3m_pct": candidate["move_3m_pct"],
+            "relative_volume": relative_volume,
+            "confirmation": confirmation,
+            "reason": (
+                f"1분 가격충격 {label} 전환 | "
+                f"1m={candidate['move_1m_pct']:+.2f}% "
+                f"3m={candidate['move_3m_pct']:+.2f}% RVOL={rvol_text} | "
+                f"직전 {lookback}분 범위 돌파 {candidate['break_level']:.4f} | "
+                f"{confirm_text}"
+            ),
+        }
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return empty
 
 def is_bos_entry_allowed(status: Any, bos_direction: Any, entry_direction: Any) -> bool:
     """The entry direction must match an active, confirmed completed-bar BOS."""
