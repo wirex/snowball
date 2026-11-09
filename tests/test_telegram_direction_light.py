@@ -35,6 +35,7 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "USA",
         )
         self.assertEqual(infer_telegram_market("[SYSTEM] ready", "KOR"), "KOR")
+        self.assertEqual(infer_telegram_market("🚨 [RAPID MOVE GUARD] USA", "KOR"), "USA")
 
 
 if __name__ == "__main__":
