@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.05
+# 11.09.05: Fix direction-message f-string compilation and allow strong 1m shock evaluation with six completed bars at session open.
 # Version: 11.09.04
 # 11.09.04: Add completed-1m price-shock CHoCH direction override ahead of slower 5m swing pivots; require range breakout plus next-bar hold or exceptional high-volume impulse while keeping fresh entries gated.
 # Version: 11.09.03
@@ -343,7 +345,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.04"
+VERSION = "11.09.05"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -33700,6 +33702,11 @@ def data_thread():
                     _timing_signal_event_dt = datetime.now(ZoneInfo("Asia/Seoul"))
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
                     _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
+                    _timing_direction_engine_label = (
+                        "1분 가격충격 + 5분 BOS"
+                        if bool(quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
+                        else f"5분 BOS ({quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')})"
+                    )
                     _fresh_timing_msg = (
                         f"📌 [매매] {mode} | {_session_display}\n"
                         f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
@@ -33710,7 +33717,7 @@ def data_thread():
                             else ""
                         )
                         + f"• 판단: {target_word}\n"
-                        f"• 최종 방향 엔진: {'1분 가격충격 + 5분 BOS' if quant_result.get('SWING_BOS_5M_PRICE_ACTION_OVERRIDE') else f'5분 BOS ({quant_result.get(\'SWING_BOS_5M_STATUS\', \'WAIT\')})'}\n"
+                        f"• 최종 방향 엔진: {_timing_direction_engine_label}\\n"
                         f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
                         f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"

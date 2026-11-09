@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.04
+### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.05
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.04**
+**11.09.05**
 
 ### Recent Version History
+
+- **11.09.05** — Fix the trade-direction message f-string so the new price-shock label compiles; permit exceptional price-shock evaluation from the first six completed 1-minute bars rather than waiting for twelve 5-minute candles.
 
 - **11.09.04** — Add a price-first 1-minute shock CHoCH so CPI/news-driven moves can change final direction before slower 5-minute swing pivots catch up. Normal impulses require aligned 1m/3m momentum, a close beyond the prior 5-minute range with relative volume, and a hold on the next completed 1m candle; exceptional high-volume impulses confirm immediately. Shock events update direction and alerts but are not fresh 5m entry triggers, preventing chase-buys; exits, hard/soft stops, the rapid-move guard and USA DAY SOX pullback gate remain.
 

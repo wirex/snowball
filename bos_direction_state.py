@@ -288,7 +288,7 @@ def evaluate_price_action_shock(
         clean.sort(key=lambda row: row["_stamp"])
         dedup = {row["minute_key"]: row for row in clean}
         clean = [dedup[key] for key in sorted(dedup)]
-        if len(clean) < lookback + 4:
+        if len(clean) < lookback + 1:
             return empty
 
         def _assess(index):
