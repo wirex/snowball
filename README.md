@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.10
+### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.11
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
@@ -80,7 +80,7 @@ Manual Telegram commands use a separate path; market-session rules and execution
 - Access-token cooldown protection
 - Market-close liquidation safety
 
-## Local AI Context Engine — Version 11.03.06
+## Local AI Context Engine — Version 11.09.11
 
 SnowBall no longer calls Google Gemini API or Vertex AI. Production analysis is performed directly by the local weighted-context engine in `server.py`.
 
@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.08**
+**11.09.11**
 
 ### Recent Version History
+
+- **11.09.11** — Add targeted Reuters/CNBC NVIDIA governance-risk RSS collection; score CEO, national-security, regulatory and legal investigations as direct SOX downside evidence. A fresh material constituent risk prevents a clean BULLISH news conclusion when positive semiconductor headlines conflict. Telegram SLM reports now show article title, publisher, publication time and per-article SOX contribution. Observation-only; QUANT and order execution are unchanged.
 
 - **11.09.08** — Separate the 1m price-action direction override from the 5m BOS baseline. Ignore older 5m candles after a shock confirmation; only a later completed 5m candle with a fresh close crossing may release the override. Preserve the no-chase-entry rule and persist/restore both states.
 
