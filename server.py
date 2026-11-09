@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.02
+# 11.09.02: Calculate real_flip before the backtest signal audit references it; prevent data_thread UnboundLocalError without changing direction or order gates.
 # Version: 11.09.01
 # 11.09.01: Add a direction light to rapid-move guard alerts; display-only, all trading gates unchanged.
 # Version: 11.08.06
@@ -337,7 +339,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.01"
+VERSION = "11.09.02"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -32423,6 +32425,16 @@ def data_thread():
                     quant_result["SIGNAL"] = _usa_quant_candidate
                     LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "SOXL_SOXS_QUANT"
 
+            # 11.09.02: Calculate real_flip before the signal audit uses it.
+            # No direction/warmup inputs are changed between this point and the later
+            # signal-notification logic, so this is the same confirmed-flip condition.
+            # Entry filters and risk gates remain independent.
+            real_flip = (
+                not ema520_warmup_active
+                and new_signal != prev_signal
+                and new_signal in ("BULLISH", "BEARISH")
+            )
+
             # 10.29.14: Persist actual external signal events only; don't flood the JSONL
             # backtest file with repeated neutral polls while awaiting the next webhook.
             if _gainz_new_signal_event or real_flip:
@@ -32626,15 +32638,7 @@ def data_thread():
                     notice_map[signal_notice_key] = new_signal
                 except Exception as signal_notice_e:
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
-            # 10.03.22: 반대 Major Swing 확정 자체는 항상 '진짜 전환'으로 취급한다.
-            # Entry Filter는 신규매수만 제한하며, 기존 반대 포지션 청산에는 영향을 주지 않는다.
-            # 10.14.01: 방향 전환 인식은 거래 가드와 분리한다.
-            # 가드 시간에도 real_flip으로 신호/Telegram을 만들고, 주문은 별도 시간 게이트가 차단한다.
-            real_flip = (
-                not ema520_warmup_active
-                and new_signal != prev_signal
-                and new_signal in ("BULLISH", "BEARISH")
-            )
+            # 11.09.02: real_flip was calculated before the backtest signal audit above.
             # 10.20.02: On confirmed KOR Quant direction changes, request a separate
             # observe-only Vertex check. It records agreement/mismatch but never gates signals or orders.
             if (
