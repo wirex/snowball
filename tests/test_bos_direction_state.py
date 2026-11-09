@@ -2,15 +2,48 @@ import unittest
 
 from bos_direction_state import (
     apply_bos_final_direction,
+    completed_5m_bar_close_key,
     evaluate_bos_secondary_entry_filter,
     evaluate_bos_structure,
+    is_5m_bar_close_after_minute,
     is_bos_entry_allowed,
     is_bos_entry_trigger,
     evaluate_price_action_shock,
+    resolve_effective_bos_direction,
 )
 
 
 class TestBosDirectionAuthority(unittest.TestCase):
+    def test_5m_bar_close_key_accounts_for_all_five_minutes(self):
+        self.assertEqual(
+            completed_5m_bar_close_key("202611090255"),
+            "202611090259",
+        )
+
+    def test_5m_bar_completed_before_price_shock_cannot_override_it(self):
+        # 16:55-16:59 5m candle is older than the 17:01 shock confirmation.
+        self.assertFalse(
+            is_5m_bar_close_after_minute("202611090255", "202611090301")
+        )
+        self.assertEqual(
+            resolve_effective_bos_direction(
+                "BEARISH", "202611090255", "BULLISH", "202611090301"
+            ),
+            "BULLISH",
+        )
+
+    def test_later_completed_5m_bar_can_supersede_price_shock_override(self):
+        # 17:00-17:04 5m candle closes after the 17:01 shock confirmation.
+        self.assertTrue(
+            is_5m_bar_close_after_minute("202611090300", "202611090301")
+        )
+        self.assertEqual(
+            resolve_effective_bos_direction(
+                "BEARISH", "202611090300", "BULLISH", "202611090301"
+            ),
+            "BEARISH",
+        )
+
     def test_ordered_lower_high_then_support_break_confirms_bearish(self):
         result = evaluate_bos_structure(
             pivots_high=[(1, 110.0), (5, 108.0)],
@@ -302,6 +335,33 @@ class TestBosDirectionAuthority(unittest.TestCase):
         )
         self.assertEqual(result["event"], "BEARISH_BOS")
         self.assertEqual(result["event_type"], "BOS")
+
+    def test_price_action_override_blocks_old_bearish_level_without_a_new_5m_cross(self):
+        # The latest 5m closes are already below old support. A new 1m shock
+        # must not make this old close look like a fresh 5m bearish reversal.
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 102.0)],
+            previous_close=103.9,
+            latest_close=103.7,
+            prior_direction="BULLISH",
+            allow_missed_cross=False,
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+        self.assertEqual(result["event"], "NONE")
+
+    def test_fresh_5m_cross_can_reverse_price_action_override(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 102.0)],
+            previous_close=104.2,
+            latest_close=103.8,
+            prior_direction="BULLISH",
+            allow_missed_cross=False,
+        )
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["event"], "BEARISH_CHOCH")
+        self.assertEqual(result["event_type"], "CHOCH")
 
     def test_missed_crossing_bar_can_confirm_opposite_direction_once(self):
         result = evaluate_bos_structure(
