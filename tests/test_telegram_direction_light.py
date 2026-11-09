@@ -17,10 +17,15 @@ class TelegramDirectionLightTests(unittest.TestCase):
         self.assertTrue(result.startswith("🔴 [USA EMA 골든크로스]"))
         self.assertIn("🟢상승 후보 감지", result)
 
-    def test_standardized_existing_light_is_replaced_after_direction_flip(self):
-        message = "🟢 [USA FINAL DIRECTION] BULLISH"
+    def test_message_specific_leading_light_is_preserved(self):
+        message = "🟢 [USA EMA CROSS] bullish candidate"
         result = prepend_telegram_direction_light(message, "BEARISH")
-        self.assertTrue(result.startswith("🔴 [USA FINAL DIRECTION]"))
+        self.assertTrue(result.startswith("🔴 🟢 [USA EMA CROSS]"))
+
+    def test_matching_leading_light_is_not_duplicated(self):
+        message = "🔴 [USA FINAL DIRECTION] BEARISH"
+        result = prepend_telegram_direction_light(message, "BEARISH")
+        self.assertEqual(result, message)
 
     def test_unknown_direction_uses_white_light(self):
         self.assertTrue(
