@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.09.11
+# Version: 11.09.12
+# 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.09.11: Expand SOX news intake with targeted NVIDIA governance-risk feeds; preserve the 18h SLM freshness filter.
 # Version: 11.09.09
 # 11.09.09: Require meaningful EMA gaps for two completed bars after a fresh USA EMA cross before sending observation-only candidate alerts.
@@ -12713,8 +12714,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                                 f"{_early_cross_icon} [USA EMA {_early_cross_korean}] 이격 조건 확인\n"
                                 f"• 감지 시각: {_early_cross_time} KST\n"
                                 f"• 완료봉: {bar_key}\n"
-                                f"• 교차 방향: {'상승(골든크로스)' if _early_cross_direction == 'BULLISH' else '하락(데드크로스)'}\\n"
-                                f"{'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'}\n"
+                                f"• 교차 방향: {'상승(골든크로스)' if _early_cross_direction == 'BULLISH' else '하락(데드크로스)'}\n"
                                 f"• EMA 정렬: {_early_cross_alignment}\n"
                                 f"• EMA5-EMA10 이격: {_early_cross_eval['gap_510_pct']:+.3f}% "
                                 f"(기준 ±{_early_cross_min_gap_510:.3f}%)\n"
