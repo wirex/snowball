@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH — Version 11.08.06
+### 5-minute Swing BOS/CHoCH — Version 11.09.03
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.02**
+**11.09.03**
 
 ### Recent Version History
+
+- **11.09.03** — Add a bullish CHoCH when a completed 5-minute candle closes above the latest confirmed Lower High during a bearish regime. This releases stale BEARISH direction during fast V-shaped recoveries even when no intermediate pivot-high forms between the post-drop lows. Wick-only moves do not qualify; the existing close buffer, fresh-event entry gate and order/stop controls remain.
 
 - **11.09.02** — Fix `data_thread()` using `real_flip` before assignment in the backtest signal audit. Calculate the confirmed direction-flip flag before its first use; preserve BOS direction, signal notification, entry filters, order and stop behavior.
 
