@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.10
+# 11.09.10: Keep delayed USA EMA candidate alert wording accurate when confirmation occurs after the original cross bar.
 # Version: 11.09.09
 # 11.09.09: Require meaningful EMA gaps for two completed bars after a fresh USA EMA cross before sending observation-only candidate alerts.
 # Version: 11.09.08
@@ -353,7 +355,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.09"
+VERSION = "11.09.10"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -12711,7 +12713,7 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                                 f"{_early_cross_icon} [USA EMA {_early_cross_korean}] 이격 조건 확인\n"
                                 f"• 감지 시각: {_early_cross_time} KST\n"
                                 f"• 완료봉: {bar_key}\n"
-                                f"• 최초 교차: {'EMA5/EMA20' if raw_cross else 'EMA5/EMA10'} "
+                                f"• 교차 방향: {'상승(골든크로스)' if _early_cross_direction == 'BULLISH' else '하락(데드크로스)'}\\n"
                                 f"{'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'}\n"
                                 f"• EMA 정렬: {_early_cross_alignment}\n"
                                 f"• EMA5-EMA10 이격: {_early_cross_eval['gap_510_pct']:+.3f}% "

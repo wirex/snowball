@@ -15,7 +15,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.09
+### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.10
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
@@ -129,7 +129,7 @@ The `old/` directory contains historical source snapshots and is not the product
 
 - **11.09.06** — Prefix every outgoing Telegram message with the current market's confirmed BOS direction light (BULLISH=green, BEARISH=red, NEUTRAL=yellow, unknown=white). The light is resolved per market from the BOS direction state; candidate labels remain unchanged. Display-only, no trading or order logic changes.
 
-- **11.09.09** — Reduce USA EMA candidate-alert whipsaws: a fresh EMA cross is required, then EMA5/EMA10 gap ≥0.03% and EMA5/EMA20 gap ≥0.05% must align in the cross direction for two consecutive completed 1-minute bars within the 10-bar candidate window. Each qualifying cross event sends one observation-only Telegram alert; BOS direction, trading entries, positions and order behavior are unchanged.
+- **11.09.10** — Clarify the delayed alert's cross-direction wording so it does not misidentify the EMA pair after the original crossover bar. Display text only; confirmation and order behavior are unchanged.\n\n- **11.09.09** — Reduce USA EMA candidate-alert whipsaws: a fresh EMA cross is required, then EMA5/EMA10 gap ≥0.03% and EMA5/EMA20 gap ≥0.05% must align in the cross direction for two consecutive completed 1-minute bars within the 10-bar candidate window. Each qualifying cross event sends one observation-only Telegram alert; BOS direction, trading entries, positions and order behavior are unchanged.
 
 - **11.09.05** — Fix the trade-direction message f-string so the new price-shock label compiles; permit exceptional price-shock evaluation from the first six completed 1-minute bars rather than waiting for twelve 5-minute candles.
 
