@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.07**
+**11.09.08**
 
 ### Recent Version History
+
+- **11.09.08** — Separate the 1m price-action direction override from the 5m BOS baseline. Ignore older 5m candles after a shock confirmation; only a later completed 5m candle with a fresh close crossing may release the override. Preserve the no-chase-entry rule and persist/restore both states.
 
 - **11.09.07** — Disable Telegram delivery of the combined EMA5/EMA20 cross + Naver AI briefing alert only. Preserve the independent SNOWBALL SLM SOX direction report and its `[NAVER AI 브리핑 — SOX 관점]` section, as well as Naver freshness checks and the internal reversal-confirmation gate.
 
