@@ -6,6 +6,7 @@ from bos_direction_state import (
     evaluate_bos_structure,
     is_bos_entry_allowed,
     is_bos_entry_trigger,
+    evaluate_price_action_shock,
 )
 
 
@@ -194,6 +195,88 @@ class TestBosDirectionAuthority(unittest.TestCase):
         )
         self.assertEqual(result["direction"], "NEUTRAL")
         self.assertEqual(result["event"], "NONE")
+
+
+    @staticmethod
+    def _shock_bars(event_close=101.0, event_volume=130.0, follow_close=100.8):
+        bars = []
+        for minute in range(5):
+            bars.append({
+                "minute_key": f"2026110910{minute:02d}",
+                "high": 100.20, "low": 99.80,
+                "close": 100.00, "volume": 100.0,
+            })
+        bars.append({
+            "minute_key": "202611091005",
+            "high": event_close + 0.05, "low": 99.95,
+            "close": event_close, "volume": event_volume,
+        })
+        bars.append({
+            "minute_key": "202611091006",
+            "high": max(event_close, follow_close) + 0.03,
+            "low": min(event_close, follow_close) - 0.03,
+            "close": follow_close, "volume": 120.0,
+        })
+        return bars
+
+    def test_price_shock_flips_direction_after_next_completed_minute_holds_breakout(self):
+        result = evaluate_price_action_shock(
+            self._shock_bars(), prior_direction="BEARISH",
+            min_1m_pct=0.80, min_3m_pct=0.90,
+            min_relative_volume=1.20,
+        )
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["confirmation"], "NEXT_COMPLETED_1M")
+        self.assertEqual(result["trigger_bar_key"], "202611091005")
+        self.assertEqual(result["confirm_bar_key"], "202611091006")
+
+    def test_exceptional_high_volume_price_shock_confirms_on_its_completed_bar(self):
+        bars = self._shock_bars(event_close=102.0, event_volume=300.0, follow_close=101.8)
+        result = evaluate_price_action_shock(
+            bars, prior_direction="BEARISH",
+            min_1m_pct=0.80, min_3m_pct=0.90,
+            strong_1m_pct=1.50, strong_3m_pct=1.50,
+            min_relative_volume=1.20, strong_relative_volume=2.00,
+        )
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["confirmation"], "IMMEDIATE")
+
+    def test_price_shock_without_local_range_break_is_rejected(self):
+        bars = self._shock_bars(event_close=100.10, event_volume=300.0, follow_close=100.05)
+        result = evaluate_price_action_shock(
+            bars, prior_direction="BEARISH",
+            min_1m_pct=0.05, min_3m_pct=0.05, min_relative_volume=0.0,
+        )
+        self.assertFalse(result["confirmed"])
+
+    def test_price_shock_is_rejected_when_next_completed_close_loses_breakout(self):
+        bars = self._shock_bars(event_close=101.0, event_volume=130.0, follow_close=100.10)
+        result = evaluate_price_action_shock(
+            bars, prior_direction="BEARISH",
+            min_1m_pct=0.80, min_3m_pct=0.90, min_relative_volume=1.20,
+        )
+        self.assertFalse(result["confirmed"])
+
+    def test_price_shock_does_not_reissue_when_direction_is_already_active(self):
+        result = evaluate_price_action_shock(
+            self._shock_bars(), prior_direction="BULLISH",
+            min_1m_pct=0.80, min_3m_pct=0.90, min_relative_volume=1.20,
+        )
+        self.assertFalse(result["confirmed"])
+
+    def test_price_shock_event_key_prevents_replay(self):
+        expected = evaluate_price_action_shock(
+            self._shock_bars(), prior_direction="BEARISH",
+            min_1m_pct=0.80, min_3m_pct=0.90, min_relative_volume=1.20,
+        )
+        replay = evaluate_price_action_shock(
+            self._shock_bars(), prior_direction="BEARISH",
+            last_event_key=expected["event_key"],
+            min_1m_pct=0.80, min_3m_pct=0.90, min_relative_volume=1.20,
+        )
+        self.assertFalse(replay["confirmed"])
 
     def test_opposite_break_is_classified_as_choch(self):
         result = evaluate_bos_structure(
