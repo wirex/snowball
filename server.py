@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.01
+# 11.09.01: Add a direction light to rapid-move guard alerts; display-only, all trading gates unchanged.
 # Version: 11.08.06
 # 11.08.06: Return BOS as the master Quant direction/engine from the start of each cycle; EMA520 remains diagnostics only.
 # Version: 11.08.05
@@ -335,7 +337,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.08.06"
+VERSION = "11.09.01"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -365,6 +367,7 @@ import hashlib
 from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from rapid_move_direction import classify_rapid_move_direction
 
 # 11.08.03: BOS is the production authority for both market direction and new entries.
 # Ignore the legacy SNOWBALL_MAIN_SIGNAL_SOURCE environment override so GainzAlgo/EMA520
@@ -967,8 +970,10 @@ LIVE_CONFIG = {
     "RAPID_MOVE_GUARD_5M_PCT_USA": 3.50,
     "RAPID_MOVE_GUARD_RANGE_PCT_USA": 2.00,
     "_RAPID_MOVE_GUARD_STATE": {
-        "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0},
-        "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0},
+        "KOR": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
+        "USA": {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+                "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": ""},
     },
     "PRICE_PATTERN_EXTREME_LOOKBACK_BARS": 10,
     "PRICE_PATTERN_CONFIRM_STEP_BARS": 5,
@@ -15056,7 +15061,10 @@ def update_rapid_move_guard(mode, source_df=None):
     if mode not in ("KOR", "USA"):
         return {"active": False}
     states = LIVE_CONFIG.setdefault("_RAPID_MOVE_GUARD_STATE", {})
-    st = states.setdefault(mode, {"active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0})
+    st = states.setdefault(mode, {
+        "active": False, "until": 0.0, "bar": "", "stable": 0, "reason": "", "alert": 0.0,
+        "direction": "NEUTRAL", "direction_icon": "🟡", "direction_label": "방향 판정 보류", "direction_basis": "",
+    })
     now = time.time()
     if not LIVE_CONFIG.get("RAPID_MOVE_GUARD_ENABLED", True):
         st.update({"active": False, "until": 0.0, "stable": 0, "reason": ""})
@@ -15133,22 +15141,46 @@ def update_rapid_move_guard(mode, source_df=None):
         worst = max(ratios, key=lambda x: x[1])
         shock = worst[1] >= 1
         reason = f"{worst[0]} {worst[2]:.2f}% (기준 {worst[3]:.2f}%)" if shock else ""
+        direction_info = classify_rapid_move_direction(worst[0], m1, m3, m5) if shock else None
         prior_active = bool(st.get("active"))
         if key != st.get("bar", ""):
             st["bar"] = key
             if shock:
                 pause = max(30.0, float(LIVE_CONFIG.get("RAPID_MOVE_GUARD_PAUSE_SEC", 180.0) or 180.0))
-                st.update({"active": True, "until": max(float(st.get("until", 0) or 0), now + pause), "stable": 0, "reason": reason})
-                if not prior_active or now - float(st.get("alert", 0) or 0) >= pause:
+                prior_direction = str(st.get("direction") or "NEUTRAL").upper()
+                direction_changed = prior_direction != direction_info["direction"]
+                st.update({
+                    "active": True,
+                    "until": max(float(st.get("until", 0) or 0), now + pause),
+                    "stable": 0,
+                    "reason": reason,
+                    "direction": direction_info["direction"],
+                    "direction_icon": direction_info["icon"],
+                    "direction_label": direction_info["label"],
+                    "direction_basis": direction_info["basis"],
+                    "direction_move_pct": direction_info["move_pct"],
+                })
+                _direction_value = direction_info.get("move_pct")
+                _direction_detail = (
+                    f"{_direction_value:+.2f}% / {direction_info['basis']}"
+                    if _direction_value is not None else direction_info["basis"]
+                )
+                if not prior_active or direction_changed or now - float(st.get("alert", 0) or 0) >= pause:
                     st["alert"] = now
-                    log_to_file(f"🚨 [RAPID MOVE GUARD] {mode} ON | {reason} | 1m={m1:+.2f}% 3m={m3:+.2f}% 5m={m5:+.2f}% range={rng:.2f}%")
+                    log_to_file(
+                        f"🚨 [RAPID MOVE GUARD] {mode} ON | "
+                        f"{direction_info['icon']} {direction_info['label']} ({_direction_detail}) | "
+                        f"{reason} | 1m={m1:+.2f}% 3m={m3:+.2f}% 5m={m5:+.2f}% range={rng:.2f}%"
+                    )
                     try:
                         send_telegram_message(
                             f"🚨 [RAPID MOVE GUARD] {mode}\n"
+                            f"• 🚦 가드 방향: {direction_info['icon']} {direction_info['label']} ({_direction_detail})\n"
                             f"• 1분 {m1:+.2f}% / 3분 {m3:+.2f}% / 5분 {m5:+.2f}%\n"
                             f"• 최근 1분 고저폭 {rng:.2f}% | 감지: {reason}\n"
                             f"• 신규 자동매수 최소 {pause:.0f}초 차단, 이후 완료봉 안정 확인\n"
-                            "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다."
+                            "• 기존 보유·청산·하드/소프트스탑 감시는 계속합니다.\n"
+                            "• 방향 표시는 급변동 방향이며 BOS 최종 방향 신호와는 별개입니다."
                         )
                     except Exception as e:
                         log_to_file(f"⚠️ [RAPID MOVE GUARD] Telegram 실패: {e}")

@@ -119,9 +119,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.04.15**
+**11.09.01**
 
 ### Recent Version History
+
+- **11.09.01** — Add a green/red/yellow rapid-move direction light to Telegram and runtime alerts. The signed triggering 1/3/5-minute move determines direction; a range-only trigger uses the latest meaningful signed move. Display-only: rapid-move thresholds, the 180-second buy pause, completed-bar recovery, BOS direction, exits and stops are unchanged.
 
 - **11.04.15** — Accept Naver AI briefings only when the verified KST publication date/time is within 60 minutes; an hour-only publication label is treated as HH:00, missing timestamps and expired briefings are suppressed, and no Telegram fallback is sent when Naver has no fresh briefing.
 
