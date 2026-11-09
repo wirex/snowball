@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.09.08
+# 11.09.08: Separate 1m price-action overrides from 5m BOS state; block older 5m candles from reversing a newer confirmed 1m direction.
 # Version: 11.09.07
 # 11.09.07: Stop sending the EMA5/EMA20 Naver cross-briefing composite to Telegram; keep its internal confirmation/gate processing.
 # Version: 11.09.06
@@ -349,7 +351,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.09.07"
+VERSION = "11.09.08"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.08.01"
 
@@ -506,6 +508,9 @@ from bos_direction_state import (
     is_bos_entry_allowed,
     is_bos_entry_trigger,
     normalize_bos_direction,
+    completed_5m_bar_close_key,
+    is_5m_bar_close_after_minute,
+    resolve_effective_bos_direction,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
@@ -4517,7 +4522,19 @@ def reset_engine_session(mode: str, reason: str):
     _bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
     if not isinstance(_bos_states, dict):
         _bos_states = {}
-    _bos_states[mode] = {"direction": "NEUTRAL", "event_key": ""}
+    _bos_states[mode] = {
+        "direction": "NEUTRAL",
+        "event_key": "",
+        "bos_direction": "NEUTRAL",
+        "bos_event_key": "",
+        "bos_last_confirmed_bar_key": "",
+        "bos_last_confirmed_bar_close_key": "",
+        "price_action_active": False,
+        "price_action_event_key": "",
+        "price_action_direction": "NEUTRAL",
+        "price_action_bar_key": "",
+        "price_action_confirm_bar_key": "",
+    }
     LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
     # 10.16.09: 새 세션에서는 이전 거래일의 종가 기준을 폐기한다.
@@ -7782,19 +7799,65 @@ def apply_saved_engine_state(current_mode: str) -> str:
             _bos_states = {}
         _saved_bos_state = saved.get("SWING_BOS_5M_STATE")
         if isinstance(_saved_bos_state, dict):
-            _saved_bos_direction = normalize_bos_direction(_saved_bos_state.get("direction"))
-            _bos_states[mode] = {
-                "direction": _saved_bos_direction,
-                "event_key": str(_saved_bos_state.get("event_key") or ""),
-            }
+            _restored_bos_state = dict(_saved_bos_state)
+            _restored_direction = normalize_bos_direction(
+                _restored_bos_state.get("direction")
+            )
+            _restored_bos_state.setdefault("bos_direction", _restored_direction)
+            _legacy_event_key = str(_restored_bos_state.get("event_key") or "")
+            if "bos_event_key" not in _restored_bos_state:
+                _restored_bos_state["bos_event_key"] = (
+                    "" if _legacy_event_key.startswith("PRICE_ACTION_SHOCK:")
+                    else _legacy_event_key
+                )
+            if "bos_last_confirmed_bar_key" not in _restored_bos_state:
+                _restored_bos_state["bos_last_confirmed_bar_key"] = (
+                    "" if _legacy_event_key.startswith("PRICE_ACTION_SHOCK:")
+                    else str(_restored_bos_state.get("last_confirmed_bar_key") or "")
+                )
+            _restored_bos_state.setdefault(
+                "bos_last_confirmed_bar_close_key",
+                completed_5m_bar_close_key(
+                    _restored_bos_state.get("bos_last_confirmed_bar_key")
+                ),
+            )
+            _pa_direction = normalize_bos_direction(
+                _restored_bos_state.get("price_action_direction")
+            )
+            _pa_confirm_key = str(
+                _restored_bos_state.get("price_action_confirm_bar_key") or ""
+            )
+            _restored_bos_state.setdefault(
+                "price_action_active",
+                bool(_pa_direction in ("BULLISH", "BEARISH") and _pa_confirm_key),
+            )
+            _bos_states[mode] = _restored_bos_state
         else:
-            _bos_states[mode] = {"direction": "NEUTRAL", "event_key": ""}
+            _bos_states[mode] = {
+                "direction": "NEUTRAL",
+                "event_key": "",
+                "bos_direction": "NEUTRAL",
+                "bos_event_key": "",
+                "bos_last_confirmed_bar_key": "",
+                "bos_last_confirmed_bar_close_key": "",
+                "price_action_active": False,
+                "price_action_event_key": "",
+                "price_action_direction": "NEUTRAL",
+                "price_action_bar_key": "",
+                "price_action_confirm_bar_key": "",
+            }
         LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
         if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
-            # BOS, including a saved NEUTRAL, always outranks any legacy EMA/Quant
-            # direction restored from a pre-BOS state file.
-            saved_trend = normalize_bos_direction(_bos_states[mode].get("direction"))
+            _restored_bos_state = _bos_states[mode]
+            _pa_active = bool(_restored_bos_state.get("price_action_active"))
+            saved_trend = resolve_effective_bos_direction(
+                _restored_bos_state.get("bos_direction"),
+                _restored_bos_state.get("bos_last_confirmed_bar_key"),
+                _restored_bos_state.get("price_action_direction") if _pa_active else "NEUTRAL",
+                _restored_bos_state.get("price_action_confirm_bar_key"),
+            )
+            _restored_bos_state["direction"] = saved_trend
             LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
             LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_trend
             LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = (
@@ -12819,7 +12882,50 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
     saved_state = state_map.get(mode)
     if not isinstance(saved_state, dict):
         saved_state = {"direction": "NEUTRAL", "event_key": ""}
-    active_direction = normalize_bos_direction(saved_state.get("direction"))
+
+    # 11.09.08: keep 5m structure and 1m price-shock state independently.
+    # Migrate 11.09.07 snapshots without mistaking a PA event key for a BOS event.
+    _legacy_event_key = str(saved_state.get("event_key") or "")
+    _legacy_last_bar_key = str(saved_state.get("last_confirmed_bar_key") or "")
+    if "bos_direction" not in saved_state:
+        saved_state["bos_direction"] = normalize_bos_direction(
+            saved_state.get("direction")
+        )
+    if "bos_event_key" not in saved_state:
+        saved_state["bos_event_key"] = (
+            "" if _legacy_event_key.startswith("PRICE_ACTION_SHOCK:")
+            else _legacy_event_key
+        )
+    if "bos_last_confirmed_bar_key" not in saved_state:
+        saved_state["bos_last_confirmed_bar_key"] = (
+            "" if _legacy_event_key.startswith("PRICE_ACTION_SHOCK:")
+            else _legacy_last_bar_key
+        )
+    if "bos_last_confirmed_bar_close_key" not in saved_state:
+        saved_state["bos_last_confirmed_bar_close_key"] = completed_5m_bar_close_key(
+            saved_state.get("bos_last_confirmed_bar_key")
+        )
+    _saved_pa_direction = normalize_bos_direction(
+        saved_state.get("price_action_direction")
+    )
+    _saved_pa_confirm_key = str(saved_state.get("price_action_confirm_bar_key") or "")
+    if "price_action_active" not in saved_state:
+        saved_state["price_action_active"] = bool(
+            _saved_pa_direction in ("BULLISH", "BEARISH") and _saved_pa_confirm_key
+        )
+
+    price_action_active = bool(saved_state.get("price_action_active"))
+    price_action_direction = (
+        _saved_pa_direction if price_action_active else "NEUTRAL"
+    )
+    active_direction = resolve_effective_bos_direction(
+        saved_state.get("bos_direction"),
+        saved_state.get("bos_last_confirmed_bar_key"),
+        price_action_direction,
+        _saved_pa_confirm_key,
+    )
+    saved_state["direction"] = active_direction
+    state_map[mode] = saved_state
 
     def _wait_result(reason, status="WAIT"):
         # Keep the last confirmed BOS direction through temporary data gaps,
@@ -12837,7 +12943,7 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             return base_result
         suffix = "USA" if mode == "USA" else "KOR"
         base_direction = normalize_bos_direction(
-            base_result.get("direction") or saved_state.get("direction")
+            base_result.get("direction") or active_direction
         )
         shock = evaluate_price_action_shock(
             minute_bars,
@@ -12852,60 +12958,102 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             lookback_bars=LIVE_CONFIG.get("SWING_BOS_PRICE_ACTION_SHOCK_LOOKBACK_BARS", 5),
             breakout_buffer_pct=LIVE_CONFIG.get("SWING_BOS_PRICE_ACTION_SHOCK_BREAK_BUFFER_PCT", 0.03),
         )
-        if not shock.get("confirmed"):
-            return base_result
+        if shock.get("confirmed"):
+            shock_direction = normalize_bos_direction(shock.get("direction"))
+            event_key = str(shock.get("event_key") or "")
+            if (
+                shock_direction in ("BULLISH", "BEARISH")
+                and shock_direction != base_direction
+                and event_key
+                and event_key != str(saved_state.get("price_action_event_key") or "")
+            ):
+                event_type = "CHOCH" if base_direction in ("BULLISH", "BEARISH") else "IMPULSE"
+                confirm_bar_key = str(
+                    shock.get("confirm_bar_key") or shock.get("trigger_bar_key") or ""
+                )
+                saved_state.update({
+                    "direction": shock_direction,
+                    "event_key": event_key,
+                    "last_confirmed_bar_key": confirm_bar_key,
+                    "price_action_active": True,
+                    "price_action_event_key": event_key,
+                    "price_action_direction": shock_direction,
+                    "price_action_bar_key": str(shock.get("trigger_bar_key") or ""),
+                    "price_action_confirm_bar_key": confirm_bar_key,
+                })
+                state_map[mode] = saved_state
 
-        shock_direction = normalize_bos_direction(shock.get("direction"))
-        if shock_direction not in ("BULLISH", "BEARISH") or shock_direction == base_direction:
-            return base_result
-        event_type = "CHOCH" if base_direction in ("BULLISH", "BEARISH") else "IMPULSE"
-        event_key = str(shock.get("event_key") or "")
-        if not event_key or event_key == str(saved_state.get("price_action_event_key") or ""):
-            return base_result
+                result = dict(base_result)
+                result.update({
+                    "status": "CONFIRMED",
+                    "direction": shock_direction,
+                    "event": f"{shock_direction}_{event_type}",
+                    "event_type": event_type,
+                    "prior_direction": base_direction,
+                    "break_level": shock.get("break_level"),
+                    "reason": str(shock.get("reason") or "완료 1분봉 가격충격 방향 전환"),
+                    "new_event": True,
+                    "event_key": event_key,
+                    "price_action_override": True,
+                    "price_action_entry_trigger_allowed": False,
+                    "price_action_bar_key": str(shock.get("trigger_bar_key") or ""),
+                    "price_action_confirm_bar_key": confirm_bar_key,
+                    "price_action_1m_pct": shock.get("move_1m_pct"),
+                    "price_action_3m_pct": shock.get("move_3m_pct"),
+                    "price_action_relative_volume": shock.get("relative_volume"),
+                    "price_action_confirmation": str(shock.get("confirmation") or ""),
+                })
+                _rvol = shock.get("relative_volume")
+                _rvol_text = f"{float(_rvol):.2f}x" if _rvol is not None else "N/A"
+                log_to_file(
+                    f"🚀 [PRICE ACTION SHOCK CHoCH] {mode} {base_direction}→{shock_direction} "
+                    f"| 1m={float(shock.get('move_1m_pct') or 0):+.2f}% "
+                    f"3m={float(shock.get('move_3m_pct') or 0):+.2f}% RVOL={_rvol_text} "
+                    f"| break={float(shock.get('break_level') or 0):.4f} "
+                    f"| trigger_bar={shock.get('trigger_bar_key')} "
+                    f"| confirm_bar={confirm_bar_key} "
+                    f"| confirmation={shock.get('confirmation')} "
+                    "| direction-only; fresh entry remains blocked"
+                )
+                return result
 
-        saved_state.update({
-            "direction": shock_direction,
-            "event_key": event_key,
-            "last_confirmed_bar_key": str(shock.get("confirm_bar_key") or shock.get("trigger_bar_key") or ""),
-            "price_action_event_key": event_key,
-            "price_action_direction": shock_direction,
-            "price_action_bar_key": str(shock.get("trigger_bar_key") or ""),
-            "price_action_confirm_bar_key": str(shock.get("confirm_bar_key") or ""),
-        })
+        # Carry a confirmed 1m direction across repeated calls. It is released only
+        # by a later completed 5m BOS event, never by replaying an older 5m candle.
+        _pa_active = bool(saved_state.get("price_action_active"))
+        _pa_direction = (
+            normalize_bos_direction(saved_state.get("price_action_direction"))
+            if _pa_active else "NEUTRAL"
+        )
+        _effective_direction = resolve_effective_bos_direction(
+            saved_state.get("bos_direction"),
+            saved_state.get("bos_last_confirmed_bar_key"),
+            _pa_direction,
+            saved_state.get("price_action_confirm_bar_key"),
+        )
+        saved_state["direction"] = _effective_direction
         state_map[mode] = saved_state
 
         result = dict(base_result)
-        result.update({
-            "status": "CONFIRMED",
-            "direction": shock_direction,
-            "event": f"{shock_direction}_{event_type}",
-            "event_type": event_type,
-            "prior_direction": base_direction,
-            "break_level": shock.get("break_level"),
-            "reason": str(shock.get("reason") or "완료 1분봉 가격충격 방향 전환"),
-            "new_event": True,
-            "event_key": event_key,
-            "price_action_override": True,
-            "price_action_entry_trigger_allowed": False,
-            "price_action_bar_key": str(shock.get("trigger_bar_key") or ""),
-            "price_action_confirm_bar_key": str(shock.get("confirm_bar_key") or ""),
-            "price_action_1m_pct": shock.get("move_1m_pct"),
-            "price_action_3m_pct": shock.get("move_3m_pct"),
-            "price_action_relative_volume": shock.get("relative_volume"),
-            "price_action_confirmation": str(shock.get("confirmation") or ""),
-        })
-        _rvol = shock.get("relative_volume")
-        _rvol_text = f"{float(_rvol):.2f}x" if _rvol is not None else "N/A"
-        log_to_file(
-            f"🚀 [PRICE ACTION SHOCK CHoCH] {mode} {base_direction}→{shock_direction} "
-            f"| 1m={float(shock.get('move_1m_pct') or 0):+.2f}% "
-            f"3m={float(shock.get('move_3m_pct') or 0):+.2f}% RVOL={_rvol_text} "
-            f"| break={float(shock.get('break_level') or 0):.4f} "
-            f"| trigger_bar={shock.get('trigger_bar_key')} "
-            f"| confirm_bar={shock.get('confirm_bar_key')} "
-            f"| confirmation={shock.get('confirmation')} "
-            "| direction-only; fresh entry remains blocked"
-        )
+        result["direction"] = _effective_direction
+        if _pa_active and _pa_direction in ("BULLISH", "BEARISH"):
+            result.update({
+                "status": "CONFIRMED",
+                "event": "NONE",
+                "event_type": "NONE",
+                "new_event": False,
+                "price_action_override": True,
+                "price_action_entry_trigger_allowed": False,
+                "price_action_bar_key": str(saved_state.get("price_action_bar_key") or ""),
+                "price_action_confirm_bar_key": str(saved_state.get("price_action_confirm_bar_key") or ""),
+                "reason": (
+                    f"1분 가격충격 {_pa_direction} 오버라이드 유지 | "
+                    f"확인봉={saved_state.get('price_action_confirm_bar_key') or 'N/A'} | "
+                    "이후 완료 5분 BOS 확정 대기"
+                ),
+            })
+        else:
+            result["price_action_override"] = False
+            result["price_action_entry_trigger_allowed"] = False
         return result
 
     try:
@@ -13036,9 +13184,17 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         latest_close = float(bars["close"].iloc[-1])
         previous_close = float(bars["close"].iloc[-2])
         latest_key = keys[-1]
+        latest_close_key = completed_5m_bar_close_key(latest_key)
         buffer_pct = max(
             0.0,
             min(2.0, float(LIVE_CONFIG.get("SWING_BOS_5M_BREAK_BUFFER_PCT", 0.0) or 0.0))
+        )
+
+        _pa_active_before_bos = bool(saved_state.get("price_action_active"))
+        _pa_confirm_before_bos = str(saved_state.get("price_action_confirm_bar_key") or "")
+        _pa_is_newer_than_bos = (
+            not _pa_active_before_bos
+            or is_5m_bar_close_after_minute(latest_key, _pa_confirm_before_bos)
         )
         structure = evaluate_bos_structure(
             pivots_high=pivots_high,
@@ -13047,6 +13203,9 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             latest_close=latest_close,
             buffer_pct=buffer_pct,
             prior_direction=active_direction,
+            # During a 1m override, a later 5m reversal must cross its level on
+            # this new completed 5m candle; an already-broken old level is not enough.
+            allow_missed_cross=not _pa_active_before_bos,
         )
         event_direction = normalize_bos_direction(structure.get("direction"))
         event = str(structure.get("event") or "NONE")
@@ -13054,22 +13213,70 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         reason = str(structure.get("reason") or "스윙 구조 돌파 대기")
         ph_last = pivots_high[-1]
         pl_last = pivots_low[-1]
+        # Do not put event_type in the key: a change in the saved prior direction
+        # must not turn the same historical 5m candle into a second, fresh event.
         event_key = (
-            f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:"
-            f"{event}:{latest_key}"
+            f"{mode}:{keys[ph_last[0]]}:{keys[pl_last[0]]}:{latest_key}"
+        )
+        _last_bos_bar_key = str(saved_state.get("bos_last_confirmed_bar_key") or "")
+        _last_bos_bar_close_key = str(
+            saved_state.get("bos_last_confirmed_bar_close_key")
+            or completed_5m_bar_close_key(_last_bos_bar_key)
+        )
+        _new_5m_close = bool(
+            latest_close_key
+            and (
+                not _last_bos_bar_close_key
+                or latest_close_key > _last_bos_bar_close_key
+            )
         )
 
-        new_event = False
-        if event_direction in ("BULLISH", "BEARISH"):
-            new_event = str(saved_state.get("event_key") or "") != event_key
-            saved_state["direction"] = event_direction
-            saved_state["event_key"] = event_key
-            saved_state["last_confirmed_bar_key"] = latest_key
+        new_event = bool(
+            event_direction in ("BULLISH", "BEARISH")
+            and _pa_is_newer_than_bos
+            and _new_5m_close
+            and str(saved_state.get("bos_event_key") or "") != event_key
+        )
+        if new_event:
+            saved_state.update({
+                "bos_direction": event_direction,
+                "bos_event_key": event_key,
+                "bos_last_confirmed_bar_key": latest_key,
+                "bos_last_confirmed_bar_close_key": latest_close_key,
+                "direction": event_direction,
+                "event_key": event_key,
+                "last_confirmed_bar_key": latest_key,
+                "price_action_active": False,
+            })
             state_map[mode] = saved_state
             active_direction = event_direction
+        elif event_direction in ("BULLISH", "BEARISH"):
+            if _pa_active_before_bos and not _pa_is_newer_than_bos:
+                reason = (
+                    f"과거 5분봉 신호 무시 | 5분봉 종료={latest_close_key or latest_key} "
+                    f"≤ 1분 충격 확인={_pa_confirm_before_bos} | {reason}"
+                )
+                _stale_guard_key = f"{latest_key}:{_pa_confirm_before_bos}"
+                if str(saved_state.get("_last_stale_bos_guard_log_key") or "") != _stale_guard_key:
+                    log_to_file(
+                        f"🛡️ [BOS STALE GUARD] {mode} ignored={event_direction} "
+                        f"| 5m_open={latest_key} 5m_close={latest_close_key} "
+                        f"| price_action_confirm={_pa_confirm_before_bos} "
+                        f"| effective={active_direction}"
+                    )
+                    saved_state["_last_stale_bos_guard_log_key"] = _stale_guard_key
+            elif not _new_5m_close:
+                reason = f"중복/과거 5분봉 이벤트 무시 | bar={latest_key} | {reason}"
+            else:
+                reason = (
+                    f"새 5분봉의 실제 종가 교차 미확인 — 기존 방향 유지 | {reason}"
+                )
+            event_direction = "NEUTRAL"
+            event = "NONE"
+            event_type = "NONE"
         elif active_direction not in ("BULLISH", "BEARISH"):
-            # On first boot during an already established move, recover only when
-            # the ordered structure and the latest completed close are both beyond the level.
+            # On first boot during an established move, recover only when the
+            # ordered structure and latest completed close are beyond the level.
             bearish_level = structure.get("bearish_break_level")
             bullish_level = structure.get("bullish_break_level")
             if (
@@ -13085,9 +13292,15 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             ):
                 active_direction = "BULLISH"
             if active_direction in ("BULLISH", "BEARISH"):
-                saved_state["direction"] = active_direction
-                saved_state["event_key"] = f"RECOVERED:{mode}:{latest_key}:{active_direction}"
-                saved_state["last_confirmed_bar_key"] = latest_key
+                saved_state.update({
+                    "bos_direction": active_direction,
+                    "bos_event_key": f"RECOVERED:{mode}:{latest_key}:{active_direction}",
+                    "bos_last_confirmed_bar_key": latest_key,
+                    "bos_last_confirmed_bar_close_key": latest_close_key,
+                    "direction": active_direction,
+                    "event_key": f"RECOVERED:{mode}:{latest_key}:{active_direction}",
+                    "last_confirmed_bar_key": latest_key,
+                })
                 state_map[mode] = saved_state
                 reason = f"완료봉 구조 돌파 상태 복원 | {reason}"
         else:
@@ -13095,6 +13308,21 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
                 reason = f"최근 확정 BOS 하락 방향 유지 | {reason}"
             else:
                 reason = f"최근 확정 BOS 상승 방향 유지 | {reason}"
+
+        _pa_active_after_bos = bool(saved_state.get("price_action_active"))
+        if _pa_active_after_bos:
+            active_direction = resolve_effective_bos_direction(
+                saved_state.get("bos_direction"),
+                saved_state.get("bos_last_confirmed_bar_key"),
+                saved_state.get("price_action_direction"),
+                saved_state.get("price_action_confirm_bar_key"),
+            )
+        else:
+            active_direction = normalize_bos_direction(
+                saved_state.get("bos_direction") or saved_state.get("direction")
+            )
+        saved_state["direction"] = active_direction
+        state_map[mode] = saved_state
 
         break_level = (
             structure.get("break_level")
@@ -13109,8 +13337,8 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         result = {
             "status": "CONFIRMED" if active_direction in ("BULLISH", "BEARISH") else "WATCH",
             "direction": active_direction,
-            "event": event if event_direction in ("BULLISH", "BEARISH") else "NONE",
-            "event_type": event_type if event_direction in ("BULLISH", "BEARISH") else "NONE",
+            "event": event if new_event else "NONE",
+            "event_type": event_type if new_event else "NONE",
             "prior_direction": structure.get("prior_direction", active_direction),
             "structure_bias": structure.get("structure_bias", "MIXED"),
             "swing_high": structure.get("swing_high"),
@@ -13127,10 +13355,10 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             "new_event": bool(new_event),
             "event_key": event_key,
             "close": latest_close,
-            "price_action_override": False,
+            "price_action_override": bool(_pa_active_after_bos),
             "price_action_entry_trigger_allowed": False,
-            "price_action_bar_key": "",
-            "price_action_confirm_bar_key": "",
+            "price_action_bar_key": str(saved_state.get("price_action_bar_key") or "") if _pa_active_after_bos else "",
+            "price_action_confirm_bar_key": str(saved_state.get("price_action_confirm_bar_key") or "") if _pa_active_after_bos else "",
             "price_action_1m_pct": None,
             "price_action_3m_pct": None,
             "price_action_relative_volume": None,
@@ -28444,9 +28672,19 @@ def handle_telegram_command(text, chat_id):
         _manual_bos_states = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
         if not isinstance(_manual_bos_states, dict):
             _manual_bos_states = {}
+        _manual_baseline_key = f"MANUAL_BASELINE:{mode}:{manual_now_iso}:{manual_direction}"
         _manual_bos_states[mode] = {
             "direction": manual_direction,
-            "event_key": f"MANUAL_BASELINE:{mode}:{manual_now_iso}:{manual_direction}",
+            "event_key": _manual_baseline_key,
+            "bos_direction": manual_direction,
+            "bos_event_key": _manual_baseline_key,
+            "bos_last_confirmed_bar_key": "",
+            "bos_last_confirmed_bar_close_key": "",
+            "price_action_active": False,
+            "price_action_event_key": "",
+            "price_action_direction": "NEUTRAL",
+            "price_action_bar_key": "",
+            "price_action_confirm_bar_key": "",
         }
         LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _manual_bos_states
         LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = manual_direction
