@@ -32,14 +32,20 @@ class TestBosDirectionAuthority(unittest.TestCase):
             "BULLISH",
         )
 
-    def test_later_completed_5m_bar_can_supersede_price_shock_override(self):
-        # 17:00-17:04 5m candle closes after the 17:01 shock confirmation.
+    def test_later_5m_bar_alone_does_not_release_price_shock_override(self):
+        # A newer 5m candle must still prove a fresh close crossing before the caller clears the 1m override.
         self.assertTrue(
             is_5m_bar_close_after_minute("202611090300", "202611090301")
         )
         self.assertEqual(
             resolve_effective_bos_direction(
                 "BEARISH", "202611090300", "BULLISH", "202611090301"
+            ),
+            "BULLISH",
+        )
+        self.assertEqual(
+            resolve_effective_bos_direction(
+                "BEARISH", "202611090300", "NEUTRAL", "202611090301"
             ),
             "BEARISH",
         )
