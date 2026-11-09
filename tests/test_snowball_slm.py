@@ -389,5 +389,52 @@ class TestSnowballSlmMarketScopes(unittest.TestCase):
         self.assertEqual(result["negative_points"], result["market_directions"]["SOX"]["negative_points"])
         self.assertEqual(result["reason"], result["market_directions"]["SOX"]["reason"])
 
+
+    def test_nvidia_ceo_investigation_is_a_critical_direct_sox_risk(self):
+        article = self._article(
+            "Nvidia falls about 3% in after-hours and perpetual futures trade",
+            "Nvidia shares fell in out-of-hours trading after the chipmaker said it was "
+            "investigating whether CEO Jensen Huang had been targeted in a foreign "
+            "intelligence effort. Prices were around $180.30, down about 3.4% from "
+            "Friday's Nasdaq close of $186.64.",
+        )
+        article["published"] = "11-09 09:05 KST"
+
+        impact = _score_sox_impact(article)
+        result = analyze_snowball_slm([article])
+        sox = result["market_directions"]["SOX"]
+        message = format_snowball_slm_message(result)
+
+        self.assertTrue(impact["critical_risk"])
+        self.assertEqual(impact["tier"], "COMPONENT_EVENT_RISK")
+        self.assertGreaterEqual(impact["direct_bear"], 4.2)
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(sox["critical_risk_articles"], 1)
+        self.assertIn("NVIDIA 경영진", " ".join(sox["direct_reasons"]))
+        self.assertIn("기사별 SOX 판정", message)
+        self.assertIn("Nvidia falls about 3%", message)
+        self.assertIn("11-09 09:05 KST", message)
+
+    def test_fresh_nvidia_governance_risk_blocks_clean_bullish_news_conclusion(self):
+        risk_article = self._article(
+            "Nvidia falls after board probe into CEO Jensen Huang",
+            "Nvidia is investigating whether CEO Jensen Huang was targeted by a "
+            "foreign intelligence effort, putting leadership and national-security "
+            "questions under scrutiny.",
+        )
+        bullish_articles = [
+            self._article("Nvidia shares rally as AI data-center demand expands"),
+            self._article("Nvidia stock surges on stronger AI-chip orders"),
+            self._article("Nvidia shares jump as semiconductor demand rises"),
+        ]
+
+        result = analyze_snowball_slm([risk_article, *bullish_articles])
+        sox = result["market_directions"]["SOX"]
+
+        self.assertGreater(sox["direct_positive_points"], sox["direct_negative_points"])
+        self.assertGreaterEqual(sox["critical_risk_bear_points"], 2.4)
+        self.assertEqual(sox["critical_risk_articles"], 1)
+        self.assertEqual(result["direction"], "MIXED")
+
 if __name__ == "__main__":
     unittest.main()

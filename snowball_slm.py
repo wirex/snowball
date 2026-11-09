@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Dict, List, Sequence
 from zoneinfo import ZoneInfo
 
-SNOWBALL_SLM_VERSION = "11.06.02"
+SNOWBALL_SLM_VERSION = "11.09.11"
 DEFAULT_POLL_SECONDS = 300
 DEFAULT_ALERT_MIN_CONFIDENCE = 72.0
 MAX_ARTICLES = 50
@@ -180,6 +180,14 @@ SOX_COMPONENT_UP = re.compile(
     r"|(?:상승|급등|강세|반등).{0,45}(?:퀄컴|엔비디아|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM)",
     re.IGNORECASE,
 )
+SOX_COMPONENT_EVENT_RISK = re.compile(
+    r"\b(?:nvidia|nvda|amd|advanced micro devices|qualcomm|qcom|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk)\b.{0,180}\b(?:investigat\w*|probe\w*|scrutin\w*|foreign intelligence|espionage|spying|national security|indict\w*|antitrust|fraud|bribery|corruption|export ban|export curbs?|sanction\w*|lawsuit|criminal case)\b"
+    r"|\b(?:investigat\w*|probe\w*|scrutin\w*|foreign intelligence|espionage|spying|national security|indict\w*|antitrust|fraud|bribery|corruption|export ban|export curbs?|sanction\w*|lawsuit|criminal case)\b.{0,180}\b(?:nvidia|nvda|amd|advanced micro devices|qualcomm|qcom|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk)\b"
+    r"|(?:엔비디아|퀄컴|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM).{0,100}(?:조사|수사|의혹|정보기관|간첩|스파이|국가안보|반독점|제재|수출\s*금지|규제\s*조사|경영진\s*리스크)"
+    r"|(?:조사|수사|의혹|정보기관|간첩|스파이|국가안보|반독점|제재|수출\s*금지|규제\s*조사|경영진\s*리스크).{0,100}(?:엔비디아|퀄컴|마이크론|브로드컴|마벨|인텔|TSMC|ASML|ARM)",
+    re.IGNORECASE,
+)
+
 # SOX-specific pressure affects the semiconductor bucket and US-equity risk priority.
 SOX_DOWN = re.compile(
     r"(?:"
@@ -435,6 +443,7 @@ def _score_sox_impact(article: Dict[str, Any], fallback: Dict[str, Any] = None) 
         "macro_bull": 0.0, "macro_bear": 0.0,
         "macro_categories": [], "direct_reasons": [],
         "macro_reasons": [], "reasons": [],
+        "critical_risk": False, "critical_risk_bear": 0.0,
     }
 
     index_down = bool(SOX_INDEX_DOWN.search(value))
@@ -445,11 +454,34 @@ def _score_sox_impact(article: Dict[str, Any], fallback: Dict[str, Any] = None) 
     ai_up = bool(SOX_AI_UP.search(value))
     component_down = bool(SOX_COMPONENT_DOWN.search(value))
     component_up = bool(SOX_COMPONENT_UP.search(value))
+    component_event_risk = bool(SOX_COMPONENT_EVENT_RISK.search(value))
     korea_down = bool(SOX_KOREA_SEMI_DOWN.search(value))
     korea_up = bool(SOX_KOREA_SEMI_UP.search(value))
 
+    # A material constituent governance / legal / national-security event is a
+    # direct SOX risk even when the headline does not describe a share-price move.
+    # NVIDIA receives a higher weight because of its outsized SOX concentration.
+    if component_event_risk:
+        names = sorted(set(re.findall(
+            r"\b(?:nvidia|nvda|amd|advanced micro devices|qualcomm|qcom|micron|mu|broadcom|avgo|marvell|mrvl|intel|tsmc|asml|arm|sandisk)\b",
+            value, flags=re.I,
+        )))
+        nvidia_risk = bool(re.search(r"\b(?:nvidia|nvda)\b|엔비디아", value, re.I))
+        risk_weight = 4.2 if nvidia_risk else 3.4
+        result.update(
+            direct=True, tier="COMPONENT_EVENT_RISK",
+            direct_bear=risk_weight, critical_risk=True,
+            critical_risk_bear=risk_weight,
+        )
+        if nvidia_risk:
+            result["direct_reasons"].append("NVIDIA 경영진·정보보안·조사 리스크")
+        else:
+            result["direct_reasons"].append(
+                "반도체 주요 기업 규제·법률·경영 리스크"
+                + (f" ({', '.join(x.upper() for x in names[:4])})" if names else "")
+            )
     # Primary direct signal: index > sector > AI demand/policy > index constituents.
-    if index_down and not index_up:
+    elif index_down and not index_up:
         result.update(direct=True, tier="SOX_INDEX", direct_bear=7.0)
         result["direct_reasons"].append("필라델피아 반도체 지수 직접 하락")
     elif index_up and not index_down:
@@ -821,9 +853,16 @@ def _summarize_market_bucket(bucket: Dict[str, Any], scope: str) -> Dict[str, An
         macro_categories = sorted(set(bucket.get("macro_categories") or []))
         direct_count = int(bucket.get("direct_articles") or 0)
 
-        # Direct index/sector/semiconductor evidence always outranks macro context.
-        if direct_bull >= 2.4 and direct_bear >= 2.4:
-            if direct_gap >= 1.5:
+        critical_risk_bear = float(bucket.get("critical_risk_bear") or 0.0)
+        critical_risk_articles = int(bucket.get("critical_risk_articles") or 0)
+
+        # A fresh material constituent risk blocks a clean bullish news call.
+        # With contrary positive semiconductor articles, report MIXED until the
+        # risk is no longer fresh or direct market evidence resolves the conflict.
+        if critical_risk_bear >= 2.4 and direct_bull >= 2.4:
+            direction, decision = "MIXED", "최근 핵심 반도체 기업 중대 악재 감지 — 상승 판정 보류"
+        # Direct index/sector/semiconductor evidence otherwise outranks macro context.
+        elif direct_bull >= 2.4 and direct_bear >= 2.4:
                 direction, decision = "BULLISH", "직접 반도체 상승 근거 우세"
             elif direct_gap <= -1.5:
                 direction, decision = "BEARISH", "직접 반도체 하락 근거 우세"
@@ -868,6 +907,8 @@ def _summarize_market_bucket(bucket: Dict[str, Any], scope: str) -> Dict[str, An
             "macro_positive_points": round(macro_bull, 2),
             "macro_negative_points": round(macro_bear, 2),
             "direct_articles": direct_count,
+            "critical_risk_bear_points": round(critical_risk_bear, 2),
+            "critical_risk_articles": critical_risk_articles,
             "macro_articles": int(bucket.get("macro_articles") or 0),
             "macro_categories": macro_categories,
             "evidence_level": evidence_level,
@@ -945,6 +986,8 @@ def analyze_snowball_slm(
             "direct_bull": 0.0, "direct_bear": 0.0,
             "macro_bull": 0.0, "macro_bear": 0.0,
             "direct_articles": 0, "macro_articles": 0,
+            "critical_risk_bear": 0.0, "critical_risk_articles": 0,
+            "critical_risk_reasons": [],
             "macro_categories": [], "direct_reasons": [], "macro_reasons": [],
         }
         for key in ("USA", "SOX", "US_EQUITY", "KOR", "GOLD", "USD", "TREASURY", "OIL", "MACRO")
@@ -1019,6 +1062,7 @@ def analyze_snowball_slm(
         macro_bear = float(sox_impact.get("macro_bear") or 0.0) * recency
         article_bull = float(sox_impact.get("bull") or 0.0) * recency
         article_bear = float(sox_impact.get("bear") or 0.0) * recency
+        critical_risk_bear = float(sox_impact.get("critical_risk_bear") or 0.0) * recency
 
         target["article_count"] += 1
         target["bull"] += article_bull
@@ -1027,6 +1071,10 @@ def analyze_snowball_slm(
         target["direct_bear"] += direct_bear
         target["macro_bull"] += macro_bull
         target["macro_bear"] += macro_bear
+        target["critical_risk_bear"] += critical_risk_bear
+        if sox_impact.get("critical_risk"):
+            target["critical_risk_articles"] += 1
+            target["critical_risk_reasons"].extend(sox_impact.get("direct_reasons") or [])
 
         if sox_impact.get("direct"):
             target["direct_articles"] += 1
@@ -1064,6 +1112,8 @@ def analyze_snowball_slm(
             "sox_relevant": True,
             "sox_tier": str(sox_impact.get("tier") or "MACRO"),
             "sox_direct": bool(sox_impact.get("direct")),
+            "critical_risk": bool(sox_impact.get("critical_risk")),
+            "critical_risk_bear": round(critical_risk_bear, 2),
             "sox_bull": round(article_bull, 2),
             "sox_bear": round(article_bear, 2),
             "sox_direct_bull": round(direct_bull, 2),
@@ -1109,6 +1159,8 @@ def analyze_snowball_slm(
         "sox_direct_articles": sox_direct_article_count,
         "sox_macro_articles": sox_macro_article_count,
         "sox_bearish_articles": sox["sox_bearish_articles"],
+        "sox_critical_risk_articles": sox.get("critical_risk_articles", 0),
+        "sox_critical_risk_bear_points": sox.get("critical_risk_bear_points", 0.0),
         "sox_evidence_level": sox.get("evidence_level", "MIXED_OR_INSUFFICIENT"),
         "market_directions": market_directions,
         "alert_key": alert_key,
@@ -1223,6 +1275,48 @@ def format_snowball_slm_message(
         lines.append("• SOX 거시 영향:")
         for item in macro_reasons[:5]:
             lines.append(f"  - {item}")
+
+    critical_count = int(sox.get("critical_risk_articles") or a.get("sox_critical_risk_articles") or 0)
+    critical_points = float(sox.get("critical_risk_bear_points") or a.get("sox_critical_risk_bear_points") or 0.0)
+    if critical_count:
+        lines.append(f"• 중대 반도체 기업 악재: {critical_count}건 | 반영 하락 점수 -{critical_points:.1f}")
+
+    stories = list(a.get("stories") or [])
+    stories.sort(
+        key=lambda row: (
+            bool(row.get("critical_risk")),
+            abs(float(row.get("sox_direct_bull") or 0.0) - float(row.get("sox_direct_bear") or 0.0)),
+            float(row.get("published_ts") or 0.0),
+        ),
+        reverse=True,
+    )
+    if stories:
+        lines.append("• 기사별 SOX 판정 (최대 4건):")
+        for story in stories[:4]:
+            direct_bull = float(story.get("sox_direct_bull") or 0.0)
+            direct_bear = float(story.get("sox_direct_bear") or 0.0)
+            macro_bull = float(story.get("sox_macro_bull") or 0.0)
+            macro_bear = float(story.get("sox_macro_bear") or 0.0)
+            if bool(story.get("critical_risk")) or direct_bear > direct_bull:
+                story_direction = "BEARISH"
+            elif direct_bull > direct_bear:
+                story_direction = "BULLISH"
+            else:
+                story_direction = "NEUTRAL"
+            category = (
+                "중대 기업 악재" if story.get("critical_risk")
+                else "직접 반도체" if story.get("sox_direct")
+                else "거시 보조"
+            )
+            lines.append(
+                f"  - {icons.get(story_direction, '🟡')} [{story.get('source') or '뉴스'}] "
+                f"{story.get('published') or '시각 미확인'} | {str(story.get('title') or '')[:125]}"
+            )
+            lines.append(
+                f"    {category}: 직접 +{direct_bull:.1f}/-{direct_bear:.1f} "
+                f"| 거시 +{macro_bull:.1f}/-{macro_bear:.1f}"
+            )
+
     lines.append(f"• 뉴스 출처: {a.get('sources') or 'SOX 관련 뉴스 근거 없음'}")
 
     if str(naver_briefing or "").strip():
@@ -1271,6 +1365,7 @@ def _score_news_importance(article: Dict[str, Any], row: Dict[str, Any] = None) 
     direct_weight = {
         "SOX_INDEX": 7.0,
         "SECTOR": 6.0,
+        "COMPONENT_EVENT_RISK": 5.8,
         "AI_DEMAND_POLICY": 5.0,
         "COMPONENTS": 4.0,
         "GLOBAL_SEMI_ECOSYSTEM": 2.8,
