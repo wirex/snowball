@@ -33933,13 +33933,35 @@ def data_thread():
                 # AI와의 방향 일치 여부는 주문 실행에 관여하지 않는다.
                 # 자동주문 가능 여부는 관망모드/세션시간/리스크 및 기존 주문 게이트만 적용한다.
                 exec_ok = False
-                execution_side = "BUY" if execution_signal == "BULLISH" else "SELL"
+                _ema_primary_decision_signal = (
+                    _ema_primary_exit_direction
+                    if _ema_primary_choch_exit else execution_signal
+                )
+                _ema_primary_initial_entry_allowed = (
+                    False if _ema_primary_choch_exit
+                    else (
+                        bool(volume_gate.get("allowed", True))
+                        if execution_signal == "BULLISH" else True
+                    ) and not startup_replay_signal
+                )
+                execution_side = (
+                    "SELL" if _ema_primary_choch_exit
+                    else "BUY" if execution_signal == "BULLISH" else "SELL"
+                )
                 execute_time_allowed = (
-                    not open_quiet
-                    and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
+                    (_ema_primary_choch_exit or not open_quiet)
+                    and (
+                        _ema_primary_choch_exit
+                        or kor_gap_open_entry_active
+                        or not is_market_opening_warmup_active(mode)
+                    )
                     and is_regular_auto_trade_session(mode, execution_side)
-                    and (mode != "USA" or usa_actionable_flip)
-                    and "⏳" not in str(reason)
+                    and (
+                        mode != "USA"
+                        or usa_actionable_flip
+                        or _ema_primary_choch_exit
+                    )
+                    and (_ema_primary_choch_exit or "⏳" not in str(reason))
                 )
 
                 # 10.15.08: 주문 판단 전에 가격을 조회해 선택 대상의 기준가로 기록한다.
@@ -34061,39 +34083,25 @@ def data_thread():
                 if is_observation_mode():
                     # 관망모드는 기존 상태 추적 경로를 유지하되 실주문은 실행하지 않는다.
                     exec_ok = execute_decision(
-                        execution_signal,
+                        _ema_primary_decision_signal,
                         df=df_lev,
                         quant_result=quant_result,
-                        initial_entry_signal=execution_signal,
-                        # A replay is only a historical notification; block new entries for this cycle.
-                        # execute_decision may still handle risk/closing of an opposite position.
-                        initial_entry_allowed=(
-                            (
-                                bool(volume_gate.get("allowed", True))
-                                if execution_signal == "BULLISH"
-                                else True
-                            )
-                            and not startup_replay_signal
-                        ),
+                        initial_entry_signal=_ema_primary_decision_signal,
+                        initial_entry_allowed=_ema_primary_initial_entry_allowed,
                         entry_filter_allowed=entry_filter_allowed,
+                        scale_in_allowed=bool(_ema_primary_bos_add),
+                        risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif execute_time_allowed:
                     exec_ok = execute_decision(
-                        execution_signal,
+                        _ema_primary_decision_signal,
                         df=df_lev,
                         quant_result=quant_result,
-                        initial_entry_signal=execution_signal,
-                        # A replay is only a historical notification; block new entries for this cycle.
-                        # execute_decision may still handle risk/closing of an opposite position.
-                        initial_entry_allowed=(
-                            (
-                                bool(volume_gate.get("allowed", True))
-                                if execution_signal == "BULLISH"
-                                else True
-                            )
-                            and not startup_replay_signal
-                        ),
+                        initial_entry_signal=_ema_primary_decision_signal,
+                        initial_entry_allowed=_ema_primary_initial_entry_allowed,
                         entry_filter_allowed=entry_filter_allowed,
+                        scale_in_allowed=bool(_ema_primary_bos_add),
+                        risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif real_flip or timing_alert_allowed:
                     _signal_only_price_log = (
@@ -34117,12 +34125,19 @@ def data_thread():
                     )
 
                 if timing_alert_allowed:
-                    action_text = signal_action_text(execution_signal, mode)
+                    action_text = (
+                        "🔻 CHoCH 반대구조 확인 → 보유 포지션 청산만 실행 (반대 신규진입 없음)"
+                        if _ema_primary_choch_exit else
+                        "➕ 동일방향 BOS 확인 → 보유수량 50% 1회 추가진입"
+                        if _ema_primary_bos_add else
+                        signal_action_text(execution_signal, mode)
+                    )
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
                     elif not is_regular_auto_trade_session(
                         mode,
-                        "BUY" if new_signal == "BULLISH" else "SELL"
+                        "SELL" if _ema_primary_choch_exit
+                        else "BUY" if new_signal == "BULLISH" else "SELL"
                     ):
                         session_name = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper() if mode == "USA" else "KOR_NON_REGULAR"
                         exec_result_text = (
