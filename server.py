@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.26
+# 11.10.26: Pass the confirmed EMA event direction directly to Google Sheets TREND_DIRECTION.
 # Version: 11.10.25
 # 11.10.25: Parse the colored direction transition on trade alerts before snapshotting Google Sheets TREND_DIRECTION.
 # Version: 11.10.24
@@ -374,7 +376,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.25"
+VERSION = "11.10.26"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2666,9 +2668,11 @@ def send_telegram_message(msg, manual_ai=False):
     return False
 
 
-def log_to_all(column, log_msgs):
-    """2) 중요 로그 → 파일 + 구글시트 TRADING. 텔레그램 없음.
-    신호전환, 체결, 손절, 셧다운, 장마감, 모드변경만.
+def log_to_all(column, log_msgs, trend_direction=None):
+    """중요 로그를 파일과 Google Sheets에 기록한다.
+
+    trend_direction이 주어지면 메시지 문자열 재해석이나 전역 상태값보다
+    해당 이벤트를 만든 확정 방향을 B열 TREND_DIRECTION에 우선 기록한다.
     """
     combined_msg = (
         "\n".join(str(m) for m in log_msgs if m)
@@ -2678,7 +2682,11 @@ def log_to_all(column, log_msgs):
     if not combined_msg:
         return
     log_to_file(combined_msg)
-    log_to_sheet_col(column, combined_msg)
+    log_to_sheet_col(
+        column,
+        combined_msg,
+        trend_direction=trend_direction,
+    )
 
 
 def _get_trading_session_label(mode):
@@ -4922,7 +4930,7 @@ def sync_sheet_settings():
         socket.setdefaulttimeout(default_timeout)
 
 
-def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
+def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     """
     구글 시트 TRADING 탭 비동기 로그 기록.
 
@@ -5060,6 +5068,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         )
         if _status_direction_match:
             sheet_trend_direction = _status_direction_match.group(1).upper()
+
+    # 11.10.26: The trade event passes its confirmed direction directly.
+    # This is authoritative for B열 and avoids any stale LIVE_CONFIG snapshot,
+    # including when alert formatting or emoji changes in the SUMMARY text.
+    _explicit_event_direction = str(trend_direction or "").upper().strip()
+    if _explicit_event_direction in ("BULLISH", "BEARISH", "NEUTRAL"):
+        if sheet_trend_direction != _explicit_event_direction:
+            log_to_file(
+                f"🧭 [TRADING_SHEET_DIRECTION] event override "
+                f"{sheet_trend_direction} → {_explicit_event_direction}"
+            )
+        sheet_trend_direction = _explicit_event_direction
 
     # 11.10.10: C열 MARKET_TYPE은 각 행의 메시지 종류/판정 엔진을 표시한다.
     # 최종 방향 행은 EMA5/EMA20으로 분류하고, BOS/CHoCH는 구조 관리 근거로만 남긴다.
@@ -29827,7 +29847,9 @@ def data_thread():
                         )
                     else:
                         timing_msg = _fresh_timing_msg
-                    log_to_all(COL_SUMM, timing_msg)
+                    # B열 TREND_DIRECTION is sourced from this exact confirmed EMA event,
+                    # not the prior LIVE_CONFIG snapshot or a later asynchronous state.
+                    log_to_all(COL_SUMM, timing_msg, trend_direction=new_signal)
                     # The regular [매매] row is the Direction record for this event.
                     if _direction_notice_required:
                         _direction_notice_map[mode] = _direction_notice_record
