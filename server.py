@@ -16342,7 +16342,7 @@ def execute_decision(
         pf = preflight_trade(
             mode=mode,
             ticker=preflight_ticker,
-            side="BUY",
+            side="SELL" if _ema_primary_choch_risk_exit else "BUY",
             qty=1,
             signal=entry_signal,
             confidence=0,
@@ -16391,9 +16391,9 @@ def execute_decision(
         )
         return False
 
-    if TRADING_SHUTDOWN_TODAY:
+    if TRADING_SHUTDOWN_TODAY and not _ema_primary_choch_risk_exit:
         log_to_file(
-            "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
+            "🚫 [DECISION] 당일 셧다운 — 신규 자동 진입 생략 (/reset 으로 해제)"
         )
         return False
 
@@ -16426,7 +16426,7 @@ def execute_decision(
         return False
 
     now_time = time.time()
-    if now_time < STOP_LOSS_COOLDOWN_UNTIL:
+    if now_time < STOP_LOSS_COOLDOWN_UNTIL and not _ema_primary_choch_risk_exit:
         log_to_file(
             "🛑 [DECISION] 손절 쿨다운 진행 중 — 신규 진입 신호 무시"
         )
