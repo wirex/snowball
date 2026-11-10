@@ -28734,6 +28734,9 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
             f"{type(_balance_error).__name__}: {_balance_error}"
         )
 
+    if attempted == 0 and fail_count == 0:
+        no_positions = True
+
     try:
         save_engine_state()
     except Exception as _state_error:
@@ -32557,10 +32560,10 @@ def data_thread():
                                     f"{type(_whipsaw_shutdown_error).__name__}: {_whipsaw_shutdown_error}"
                                 )
                             _whipsaw_message = (
-                                f"🛑 [EMA5/20 휩소 보호 발동] {mode}\\n"
+                                f"🛑 [EMA5/20 휩소 보호 발동] {mode}\n"
                                 f"• 최근 10분 EMA 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
-                                f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\\n"
-                                "• 자동매매: OFF — 직접 /auto on 하기 전까지 재개하지 않음\\n"
+                                f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\n"
+                                "• 자동매매: OFF — 직접 /auto on 하기 전까지 재개하지 않음\n"
                                 + (
                                     "• 보유 포지션: 청산 대상 없음"
                                     if _whipsaw_liquidation.get("no_positions")
@@ -32568,12 +32571,12 @@ def data_thread():
                                          f"실패 {int(_whipsaw_liquidation.get('failed', 0) or 0)}건"
                                 )
                                 + (
-                                    "\\n• 실패한 매도는 계좌 잔고 확인 후 수동 청산 필요"
+                                    "\n• 실패한 매도는 계좌 잔고 확인 후 수동 청산 필요"
                                     if int(_whipsaw_liquidation.get("failed", 0) or 0) > 0
                                     else ""
                                 )
                             )
-                            log_to_file(_whipsaw_message.replace("\\n", " | "))
+                            log_to_file(_whipsaw_message.replace("\n", " | "))
                             try:
                                 send_telegram_message(_whipsaw_message)
                             except Exception as _whipsaw_alert_error:
