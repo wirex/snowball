@@ -2838,7 +2838,8 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
 
         # 11.07.04: Publish the 5-minute BOS final direction; EMA/Quant is diagnostic only.
         bos_authority_enabled = bool(
-            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+            MAIN_SIGNAL_SOURCE != "EMA520"
+            and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             and result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
         quant_direction = resolve_usa_quant_direction(
@@ -5391,7 +5392,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
             return "SWING_BOS_5M"
 
         # 세부 진입 방식이 없는 [매매] 행도 최종 방향 권한 엔진을 표시한다.
-        if is_trade_signal_row and bool(
+        if is_trade_signal_row and MAIN_SIGNAL_SOURCE != "EMA520" and bool(
             LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
         ):
             return "SWING_BOS_5M"
@@ -7179,8 +7180,11 @@ def save_engine_state(preserve_last_direction=True):
                     break
 
             # Under BOS authority, never persist an old EMA/Quant direction when
-            # the BOS state is still neutral; persist only the current BOS state.
-            if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+            # the BOS state is still neutral; EMA520 mode always persists its own direction.
+            if (
+                MAIN_SIGNAL_SOURCE != "EMA520"
+                and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
+            ):
                 _bos_state_map = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
                 _bos_state = _bos_state_map.get(mode) if isinstance(_bos_state_map, dict) else {}
                 effective_direction = normalize_bos_direction(
@@ -7190,7 +7194,10 @@ def save_engine_state(preserve_last_direction=True):
             if (
                 effective_direction == "NEUTRAL"
                 and preserve_last_direction
-                and not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
+                and (
+                    MAIN_SIGNAL_SOURCE == "EMA520"
+                    or not bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
+                )
                 and previous_date == session_date
                 and previous_direction in ("BULLISH", "BEARISH")
             ):
@@ -7846,7 +7853,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
             }
         LIVE_CONFIG["_SWING_BOS_5M_ALERT_STATE"] = _bos_states
 
-        if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+        if (
+            MAIN_SIGNAL_SOURCE != "EMA520"
+            and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
+        ):
             _restored_bos_state = _bos_states[mode]
             _pa_active = bool(_restored_bos_state.get("price_action_active"))
             saved_trend = resolve_effective_bos_direction(
@@ -32871,7 +32881,8 @@ def data_thread():
                 if isinstance(_gainz_event, dict):
                     _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
                     _bos_authority_enabled = bool(
-                        LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                        MAIN_SIGNAL_SOURCE != "EMA520"
+                        and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
                     )
                     if (
                         _bos_authority_enabled
@@ -33186,7 +33197,7 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.08.03: The ordered completed 5-minute BOS structure owns final direction and entry.
+            # 11.10.04: EMA520 owns direction; BOS structure manages scale-in/exit only.
             # EMA520 remains diagnostic only; USA DAY additionally requires SOX pullback confirmation.
             _bos_final_authority_enabled = bool(
                 LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
@@ -34657,7 +34668,10 @@ def data_thread():
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
                 LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
-            elif bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+            elif (
+                MAIN_SIGNAL_SOURCE != "EMA520"
+                and bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
+            ):
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
                 LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
                 LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = None
