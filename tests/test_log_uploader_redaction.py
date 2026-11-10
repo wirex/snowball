@@ -1,6 +1,6 @@
 import unittest
 
-from log_uploader import redact
+from scripts.log_uploader import redact
 
 
 class RedactionTests(unittest.TestCase):

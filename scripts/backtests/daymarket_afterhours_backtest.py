@@ -28,10 +28,11 @@ Data requirements:
     datetime must be KST (e.g. 2026-10-30 10:00:00); ticker SOXL or SOXS.
     A CSV can contain multiple dates and both symbols.
 
-Run:
-  python3 daymarket_afterhours_backtest.py --verify-data
-  python3 daymarket_afterhours_backtest.py --collect-afterhours --days 100
-  python3 daymarket_afterhours_backtest.py --daymarket-csv kis_csv_data/DAYMARKET_1MIN.csv --days 100
+Run from the repository root:
+  python3 -m pip install -r scripts/backtests/requirements.txt
+  python3 scripts/backtests/daymarket_afterhours_backtest.py --verify-data
+  python3 scripts/backtests/daymarket_afterhours_backtest.py --collect-afterhours --days 100
+  python3 scripts/backtests/daymarket_afterhours_backtest.py --daymarket-csv kis_csv_data/DAYMARKET_1MIN.csv --days 100
 
 Credentials:
   ALPACA_API_KEY and ALPACA_API_SECRET in environment, or config.json
