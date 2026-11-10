@@ -54,5 +54,21 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
         self.assertFalse(result["choch_exit"])
 
 
+    def test_scale_in_quantity_is_capped_to_fraction_of_existing_position(self):
+        from ema_primary_bos_manager import scale_in_quantity
+
+        self.assertEqual(scale_in_quantity(100, 0.5), 50)
+        self.assertEqual(scale_in_quantity(9, 0.5), 4)
+        self.assertEqual(scale_in_quantity(1, 0.5), 1)
+
+    def test_scale_in_quantity_rejects_invalid_or_nonpositive_values(self):
+        from ema_primary_bos_manager import scale_in_quantity
+
+        self.assertEqual(scale_in_quantity(0, 0.5), 0)
+        self.assertEqual(scale_in_quantity(-5, 0.5), 0)
+        self.assertEqual(scale_in_quantity("bad", 0.5), 0)
+        self.assertEqual(scale_in_quantity(10, 0), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
