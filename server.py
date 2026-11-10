@@ -32953,55 +32953,51 @@ def data_thread():
                     )
 
                 if not _gainz_new_signal_event:
-                    if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
-                        new_signal = normalize_bos_direction(
-                            quant_result.get("SWING_BOS_5M_DIRECTION")
-                        )
-                        reason = (
-                            f"5분 BOS 최종 방향={new_signal} | "
-                            f"{_usa_day_sox_strategy_result.get('reason') or 'SOX 추세·눌림목 진입 조건 대기'}"
-                            if _usa_day_sox_strategy_active else
-                            f"5분 BOS 최종 방향={new_signal} | 신규 BOS/CHoCH 완료봉 이벤트 대기"
-                        )
-                        quant_result["TREND_DIRECTION"] = new_signal
-                        quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
-                        quant_result["SIGNAL"] = new_signal
-                        quant_result["REASON"] = reason
-                        quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
+                    _ema_wait_direction = normalize_bos_direction(
+                        quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                        or quant_result.get("TREND_DIRECTION")
+                    )
+                    if _ema_wait_direction in ("BULLISH", "BEARISH"):
+                        new_signal = _ema_wait_direction
+                    elif prev_signal in ("BULLISH", "BEARISH"):
+                        new_signal = prev_signal
                     else:
                         new_signal = "NEUTRAL"
-                        reason = "SWING_BOS_5M_DISABLED_WAIT"
-                        quant_result["TREND_DIRECTION"] = "NEUTRAL"
-                        quant_result["SIGNAL"] = "NEUTRAL"
-                        quant_result["REASON"] = reason
-                        quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
-                    _waiting_engine = "SOX_TREND_PULLBACK" if _usa_day_sox_strategy_active else "SWING_BOS_5M"
-                    quant_result["ENGINE"] = _waiting_engine
-                    quant_result["RESOLVED_ENGINE"] = _waiting_engine
-                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
-                    LIVE_CONFIG["RESOLVED_ENGINE"] = _waiting_engine
-                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
-                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
-                        str(_usa_day_sox_strategy_result.get("reason") or "SOX 추세·눌림목 조건 대기")
-                        if _usa_day_sox_strategy_active else
-                        "새 완료 5분 BOS/CHoCH 이벤트가 없어 신규진입 대기"
+                    reason = (
+                        f"EMA5/EMA20 1분 방향={new_signal} | "
+                        f"BOS/CHoCH 관리 이벤트 대기 | "
+                        f"{quant_result.get('SWING_BOS_5M_REASON') or '5분 구조 확인 중'}"
                     )
-                    quant_result["EMA520_WARMUP_ACTIVE"] = False
-                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
-                    entry_filter_allowed = False
-                    quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = (
-                        MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
-                    )
+                    quant_result["TREND_DIRECTION"] = new_signal
+                    quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                    quant_result["SIGNAL"] = new_signal
+                    quant_result["REASON"] = reason
+                    quant_result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
+                    quant_result["ENGINE"] = "EMA520_CROSS_1M"
+                    quant_result["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
+                    quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+                    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                    LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
+                    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+                    quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
+                    quant_result["BOS_ENTRY_ALLOWED"] = False
+                    quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
                     quant_result["BOS_ENTRY_TRIGGERED"] = False
                     quant_result["BOS_ENTRY_EVENT_SOURCE"] = ""
-                    ema520_warmup_active = False
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = not ema520_warmup_active
+                    quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                        "EMA520_DIRECTION_PRIMARY" if not ema520_warmup_active
+                        else "EMA520_WARMUP_WAIT"
+                    )
+                    entry_filter_allowed = not ema520_warmup_active
+                    quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
             # 11.08.03: The ordered completed 5-minute BOS structure owns final direction and entry.
             # EMA520 remains diagnostic only; USA DAY additionally requires SOX pullback confirmation.
             _bos_final_authority_enabled = bool(
                 LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                and MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
             )
             if _bos_final_authority_enabled:
                 _bos_final = apply_bos_final_direction(quant_result, enabled=True)
