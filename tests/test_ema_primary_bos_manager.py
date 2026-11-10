@@ -51,37 +51,66 @@ class TestEma520GapFilter(unittest.TestCase):
 
 
 class TestEmaWhipsawGuard(unittest.TestCase):
-    def test_return_to_original_direction_within_ten_minutes_is_allowed(self):
-        state = update_ema_whipsaw_state({}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10)
-        state = update_ema_whipsaw_state(state, "20261110", "BEARISH", "BULLISH", True, "202611100907", 10)
+    def test_one_quick_round_trip_is_recorded_but_does_not_shutdown(self):
+        state = update_ema_whipsaw_state(
+            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10
+        )
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BEARISH", "BULLISH", True, "202611100904", 10
+        )
         self.assertTrue(state["quick_recovery_seen"])
+        self.assertEqual(state["whipsaw_count_10m"], 1)
         self.assertFalse(state["shutdown"])
-        self.assertEqual(state["recovery_elapsed_minutes"], 7)
 
-    def test_next_flip_after_quick_recovery_shuts_down_for_session(self):
-        state = update_ema_whipsaw_state({}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10)
-        state = update_ema_whipsaw_state(state, "20261110", "BEARISH", "BULLISH", True, "202611100907", 10)
-        state = update_ema_whipsaw_state(state, "20261110", "BULLISH", "BEARISH", True, "202611101030", 10)
+    def test_two_rapid_reversals_inside_ten_minutes_shutdown(self):
+        state = update_ema_whipsaw_state(
+            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10
+        )
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BEARISH", "BULLISH", True, "202611100904", 10
+        )
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BULLISH", "BEARISH", True, "202611100908", 10
+        )
         self.assertTrue(state["shutdown"])
-        self.assertEqual(state["shutdown_bar_key"], "202611101030")
+        self.assertEqual(state["flip_count_10m"], 3)
+        self.assertEqual(state["whipsaw_count_10m"], 2)
+        self.assertEqual(state["shutdown_bar_key"], "202611100908")
 
-    def test_return_after_ten_minutes_starts_a_new_flip_window(self):
-        state = update_ema_whipsaw_state({}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10)
-        state = update_ema_whipsaw_state(state, "20261110", "BEARISH", "BULLISH", True, "202611100911", 10)
-        self.assertFalse(state["quick_recovery_seen"])
+    def test_first_flip_expires_before_second_whipsaw_is_completed(self):
+        state = update_ema_whipsaw_state(
+            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10
+        )
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BEARISH", "BULLISH", True, "202611100904", 10
+        )
+        state = update_ema_whipsaw_state(
+            state, "20261110", "BULLISH", "BEARISH", True, "202611101011", 10
+        )
         self.assertFalse(state["shutdown"])
-        self.assertEqual(state["first_flip_from"], "BEARISH")
+        self.assertEqual(state["flip_count_10m"], 1)
+        self.assertEqual(state["whipsaw_count_10m"], 0)
 
     def test_session_rollover_clears_guard(self):
-        state = {"session_date": "20261110", "quick_recovery_seen": True, "shutdown": True}
-        reset = update_ema_whipsaw_state(state, "20261111", "BEARISH", "BULLISH", False, "202611110900", 10)
-        self.assertFalse(reset["quick_recovery_seen"])
+        state = {
+            "session_date": "20261110",
+            "recent_flip_events": [{"bar_key": "202611100900", "from": "BULLISH", "to": "BEARISH"}],
+            "shutdown": True,
+        }
+        reset = update_ema_whipsaw_state(
+            state, "20261111", "BEARISH", "BULLISH", False, "202611110900", 10
+        )
         self.assertFalse(reset["shutdown"])
+        self.assertEqual(reset["recent_flip_events"], [])
 
     def test_duplicate_bar_is_not_counted_twice(self):
-        state = update_ema_whipsaw_state({}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10)
-        replay = update_ema_whipsaw_state(state, "20261110", "BEARISH", "BULLISH", True, "202611100900", 10)
-        self.assertFalse(replay["quick_recovery_seen"])
+        state = update_ema_whipsaw_state(
+            {}, "20261110", "BULLISH", "BEARISH", True, "202611100900", 10
+        )
+        replay = update_ema_whipsaw_state(
+            state, "20261110", "BEARISH", "BULLISH", True, "202611100900", 10
+        )
+        self.assertEqual(replay["flip_count_10m"], 1)
         self.assertFalse(replay["shutdown"])
 
 
