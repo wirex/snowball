@@ -32242,7 +32242,7 @@ def data_thread():
                 MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
                 and mode == "USA"
                 and str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip() == "DAY"
-                and bool(LIVE_CONFIG.get("USA_DAY_SOX_TREND_PULLBACK_ENABLED", True))
+                and False  # EMA-primary mode: legacy SOX pullback cannot create independent entries.
             )
             _usa_day_sox_strategy_result = {}
             _bos_entry_trigger = False
