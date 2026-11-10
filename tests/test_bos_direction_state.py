@@ -10,6 +10,7 @@ from bos_direction_state import (
     is_bos_entry_trigger,
     evaluate_price_action_shock,
     resolve_effective_bos_direction,
+    resolve_ema_primary_action,
 )
 
 
@@ -390,6 +391,40 @@ class TestBosDirectionAuthority(unittest.TestCase):
         )
         self.assertEqual(result["direction"], "NEUTRAL")
         self.assertEqual(result["event"], "NONE")
+
+
+class TestEmaPrimaryBosActions(unittest.TestCase):
+    def test_ema_direction_change_takes_priority_over_same_bar_choch(self):
+        result = resolve_ema_primary_action(
+            "BULLISH", "BEARISH", "CHOCH", True, True
+        )
+        self.assertEqual(result["action"], "EMA_DIRECTION_CHANGE")
+        self.assertEqual(result["direction"], "BULLISH")
+
+    def test_aligned_fresh_bos_requests_scale_in(self):
+        result = resolve_ema_primary_action(
+            "BULLISH", "BULLISH", "BOS", True, False
+        )
+        self.assertEqual(result["action"], "BOS_SCALE_IN")
+
+    def test_opposite_fresh_choch_requests_risk_exit(self):
+        result = resolve_ema_primary_action(
+            "BULLISH", "BEARISH", "CHOCH", True, False
+        )
+        self.assertEqual(result["action"], "CHOCH_RISK_EXIT")
+
+    def test_opposite_bos_does_not_change_ema_direction_or_add(self):
+        result = resolve_ema_primary_action(
+            "BULLISH", "BEARISH", "BOS", True, False
+        )
+        self.assertEqual(result["action"], "NONE")
+        self.assertEqual(result["direction"], "BULLISH")
+
+    def test_repeated_non_new_bos_is_ignored(self):
+        result = resolve_ema_primary_action(
+            "BEARISH", "BEARISH", "BOS", False, False
+        )
+        self.assertEqual(result["action"], "NONE")
 
 
 if __name__ == "__main__":
