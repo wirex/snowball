@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.06
-# 11.10.06: Fix BOS structure regression test; retain 11.10.05 EMA gap, no-scale-in and whipsaw guards.
+# Version: 11.10.07
+# 11.10.07: Liquidate positions and latch AUTO OFF after two EMA5/20 whipsaws in a rolling 10-minute window; manual /auto on rearms.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
@@ -358,9 +358,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.06"
-KOR_ENGINE_VERSION = "11.10.06"
-USA_ENGINE_VERSION = "11.10.06"
+VERSION = "11.10.07"
+KOR_ENGINE_VERSION = "11.10.07"
+USA_ENGINE_VERSION = "11.10.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -874,7 +874,7 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
-    # 11.10.05: Minimum EMA5/EMA20 distance and session-scoped whipsaw circuit breaker.
+    # 11.10.07: Rolling 10-minute EMA5/EMA20 reversal count; two whipsaws force liquidation and AUTO OFF.
     "EMA520_MIN_GAP_PCT": 0.003,
     "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
@@ -28646,6 +28646,110 @@ def build_usa_after_to_day_backtest(thresholds=None):
     return "\n".join(lines)
 
 
+
+def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, whipsaw_count=0):
+    """Latch AUTO OFF first, then submit a one-time full liquidation for this market."""
+    global OBSERVATION_MODE
+
+    mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
+    if mode not in ("KOR", "USA"):
+        mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    # Match /auto off exactly: block all automatic orders until the user sends /auto on.
+    OBSERVATION_MODE = True
+    LIVE_CONFIG["OBSERVATION_MODE"] = True
+    LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
+    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_MODE"] = mode
+    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_BAR_KEY"] = str(bar_key or "")
+    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_TS"] = time.time()
+    log_to_file(
+        f"🛑 [EMA WHIPSAW AUTO OFF] {mode} | AUTO OFF latched "
+        f"| flips_10m={flip_count} | whipsaws_10m={whipsaw_count} | bar={bar_key or '-'}"
+    )
+
+    attempted = 0
+    success_count = 0
+    fail_count = 0
+    no_positions = False
+    try:
+        _, _, holdings = account_balance(mode=mode, force=True)
+        holdings = holdings or {}
+        if not holdings:
+            no_positions = True
+
+        for ticker, data in list(holdings.items()):
+            try:
+                sell_qty = int(float((data or {}).get("qty", 0) or 0))
+            except (TypeError, ValueError, OverflowError):
+                sell_qty = 0
+            if sell_qty <= 0:
+                continue
+
+            attempted += 1
+            try:
+                # Use the same all-holdings market-sell path as Telegram /sell.
+                # is_market_close=True bypasses the first-10-minute warm-up order block.
+                ok = execute_order(
+                    ticker,
+                    "SELL",
+                    sell_qty,
+                    order_price=None,
+                    is_manual=True,
+                    mode=mode,
+                    is_market_close=True,
+                )
+                if ok:
+                    success_count += 1
+                    MANUAL_PROTECTED_TICKERS.discard(ticker)
+                    try:
+                        arm_reentry_wait(
+                            mode,
+                            blocked_direction=_ai_norm_direction(
+                                LIVE_CONFIG.get("TREND_DIRECTION", LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""))
+                            ),
+                            ticker=ticker,
+                            reason="EMA_WHIPSAW_AUTO_OFF",
+                        )
+                    except Exception as _reentry_error:
+                        log_to_file(
+                            f"⚠️ [EMA WHIPSAW REENTRY WAIT] {ticker} "
+                            f"{type(_reentry_error).__name__}: {_reentry_error}"
+                        )
+                else:
+                    fail_count += 1
+                    log_to_file(
+                        f"❌ [EMA WHIPSAW LIQUIDATION] {mode} {ticker} {sell_qty}주 "
+                        "매도 주문 실패"
+                    )
+            except Exception as _sell_error:
+                fail_count += 1
+                log_to_file(
+                    f"❌ [EMA WHIPSAW LIQUIDATION] {mode} {ticker} "
+                    f"{type(_sell_error).__name__}: {_sell_error}"
+                )
+    except Exception as _balance_error:
+        fail_count += 1
+        log_to_file(
+            f"❌ [EMA WHIPSAW LIQUIDATION] {mode} 잔고조회 실패 "
+            f"{type(_balance_error).__name__}: {_balance_error}"
+        )
+
+    try:
+        save_engine_state()
+    except Exception as _state_error:
+        log_to_file(
+            f"⚠️ [EMA WHIPSAW STATE SAVE] {type(_state_error).__name__}: {_state_error}"
+        )
+
+    return {
+        "mode": mode,
+        "attempted": attempted,
+        "success": success_count,
+        "failed": fail_count,
+        "no_positions": no_positions,
+    }
+
+
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
     global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
@@ -29043,6 +29147,23 @@ def handle_telegram_command(text, chat_id):
         if arg in ("on", "true", "1", "auto", "자동"):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
+            # Manual /auto on is the sole re-arm action after an EMA whipsaw shutdown.
+            _whipsaw_guard_states = LIVE_CONFIG.setdefault("_EMA520_WHIPSAW_GUARD_STATE", {})
+            if not isinstance(_whipsaw_guard_states, dict):
+                _whipsaw_guard_states = {}
+                LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_guard_states
+            for _whipsaw_mode in ("KOR", "USA"):
+                _whipsaw_guard_states[_whipsaw_mode] = {
+                    "session_date": _session_date(_whipsaw_mode),
+                    "recent_flip_events": [],
+                    "flip_count_10m": 0,
+                    "whipsaw_count_10m": 0,
+                    "last_processed_flip_bar_key": "",
+                    "shutdown": False,
+                    "shutdown_alerted": False,
+                    "shutdown_action_done": False,
+                }
+            log_to_file("🟢 [/auto on] 사용자 수동 재가동 — KOR/USA EMA 휩소 보호 카운터 초기화")
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             try:
@@ -30497,7 +30618,7 @@ def _detect_kor_deep_reversal(df: pd.DataFrame, current_signal: str):
 
 
 def data_thread():
-    global CURRENT_MODE, CURRENT_LEV, CURRENT_INV
+    global CURRENT_MODE, CURRENT_LEV, CURRENT_INV, OBSERVATION_MODE
     # 10.06.15: 장전 리포트를 개장 10분 전 1회로 통일하고 /ai와 동일한 실시간 AI 경로를 사용한다.
 # 10.06.14: 서버 시작 시 당일 BACKTEST AUDIT 파일을 즉시 생성한다.
     # SIGNAL/SWITCH 이벤트가 아직 없어도 backtest_events_YYYYMMDD.jsonl이 존재하도록
@@ -32404,6 +32525,8 @@ def data_thread():
                         )
                         _whipsaw_states[mode] = _whipsaw_state
                         quant_result["EMA520_WHIPSAW_RECOVERY_SEEN"] = bool(_whipsaw_state.get("quick_recovery_seen", False))
+                        quant_result["EMA520_WHIPSAW_FLIP_COUNT_10M"] = int(_whipsaw_state.get("flip_count_10m", 0) or 0)
+                        quant_result["EMA520_WHIPSAW_COUNT_10M"] = int(_whipsaw_state.get("whipsaw_count_10m", 0) or 0)
                         quant_result["EMA520_WHIPSAW_SHUTDOWN"] = bool(_whipsaw_state.get("shutdown", False))
                         if _whipsaw_state != _whipsaw_previous_state:
                             try:
@@ -32413,15 +32536,42 @@ def data_thread():
                                     f"⚠️ [EMA WHIPSAW STATE SAVE] {mode} "
                                     f"{type(_whipsaw_save_error).__name__}: {_whipsaw_save_error}"
                                 )
-                        if _whipsaw_state.get("shutdown") and not _whipsaw_state.get("shutdown_alerted"):
+                        if _whipsaw_state.get("shutdown") and not _whipsaw_state.get("shutdown_action_done"):
+                            # Mark before issuing orders so a repeated polling cycle cannot duplicate liquidation.
+                            _whipsaw_state["shutdown_action_done"] = True
                             _whipsaw_state["shutdown_alerted"] = True
                             _whipsaw_states[mode] = _whipsaw_state
+                            try:
+                                _whipsaw_liquidation = _force_ema_whipsaw_auto_off_and_liquidate(
+                                    mode,
+                                    bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
+                                    flip_count=int(_whipsaw_state.get("flip_count_10m", 0) or 0),
+                                    whipsaw_count=int(_whipsaw_state.get("whipsaw_count_10m", 0) or 0),
+                                )
+                            except Exception as _whipsaw_shutdown_error:
+                                _whipsaw_liquidation = {
+                                    "attempted": 0, "success": 0, "failed": 1, "no_positions": False
+                                }
+                                log_to_file(
+                                    f"❌ [EMA WHIPSAW SHUTDOWN] {mode} "
+                                    f"{type(_whipsaw_shutdown_error).__name__}: {_whipsaw_shutdown_error}"
+                                )
                             _whipsaw_message = (
-                                f"🛑 [EMA 휩소 당일 자동매매 중단] {mode}\\n"
-                                f"• 최초 반전 후 {int(LIVE_CONFIG.get('EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES', 10) or 10)}분 내 원래 방향 복귀 확인\\n"
-                                f"• 이후 재반전 감지: {quant_result.get('EMA520_BAR_KEY') or '-'}\\n"
-                                "• 오늘 해당 시장의 자동매매 신규 주문 중단\\n"
-                                "• 손절·위험관리 감시와 수동 주문은 유지"
+                                f"🛑 [EMA5/20 휩소 보호 발동] {mode}\\n"
+                                f"• 최근 10분 EMA 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
+                                f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\\n"
+                                "• 자동매매: OFF — 직접 /auto on 하기 전까지 재개하지 않음\\n"
+                                + (
+                                    "• 보유 포지션: 청산 대상 없음"
+                                    if _whipsaw_liquidation.get("no_positions")
+                                    else f"• 전량 매도 주문: 접수 {int(_whipsaw_liquidation.get('success', 0) or 0)}건 / "
+                                         f"실패 {int(_whipsaw_liquidation.get('failed', 0) or 0)}건"
+                                )
+                                + (
+                                    "\\n• 실패한 매도는 계좌 잔고 확인 후 수동 청산 필요"
+                                    if int(_whipsaw_liquidation.get("failed", 0) or 0) > 0
+                                    else ""
+                                )
                             )
                             log_to_file(_whipsaw_message.replace("\\n", " | "))
                             try:
@@ -32458,7 +32608,10 @@ def data_thread():
                             or 0.0
                         )
                         _ema_price = float(quant_result.get("EMA520_CLOSE") or 0.0)
-                        if _ema_bos_actions.get("ema_entry"):
+                        if _whipsaw_state.get("shutdown"):
+                            _ema_primary_action = "WHIPSAW_SHUTDOWN"
+                            _gainz_event = None
+                        elif _ema_bos_actions.get("ema_entry"):
                             _ema_primary_action = "EMA_ENTRY"
                             _gainz_event = {
                                 "market": mode,
