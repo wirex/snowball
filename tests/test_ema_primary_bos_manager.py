@@ -39,15 +39,26 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
 
 class TestEma520GapFilter(unittest.TestCase):
     def test_gap_below_minimum_is_blocked(self):
-        self.assertFalse(is_ema520_gap_actionable(0.0029, 0.003))
-        self.assertFalse(is_ema520_gap_actionable(-0.0029, 0.003))
+        self.assertFalse(is_ema520_gap_actionable(0.0499, 0.05))
+        self.assertFalse(is_ema520_gap_actionable(-0.0499, 0.05))
 
     def test_gap_at_or_above_minimum_is_allowed(self):
-        self.assertTrue(is_ema520_gap_actionable(0.003, 0.003))
-        self.assertTrue(is_ema520_gap_actionable(-0.004, 0.003))
+        self.assertTrue(is_ema520_gap_actionable(0.05, 0.05))
+        self.assertTrue(is_ema520_gap_actionable(-0.06, 0.05))
+
+
+    def test_fast_one_bar_reversal_requires_stronger_gap(self):
+        self.assertTrue(is_ema520_gap_actionable(0.05, 0.05))
+        self.assertFalse(is_ema520_gap_actionable(0.05, 0.08))
+        self.assertFalse(is_ema520_gap_actionable(0.0799, 0.08))
+        self.assertTrue(is_ema520_gap_actionable(0.08, 0.08))
+
+    def test_default_minimum_gap_is_five_basis_points(self):
+        self.assertFalse(is_ema520_gap_actionable(0.0499))
+        self.assertTrue(is_ema520_gap_actionable(0.05))
 
     def test_invalid_gap_is_blocked(self):
-        self.assertFalse(is_ema520_gap_actionable("bad", 0.003))
+        self.assertFalse(is_ema520_gap_actionable("bad", 0.05))
 
 
 class TestEmaWhipsawGuard(unittest.TestCase):
