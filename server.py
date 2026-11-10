@@ -3,6 +3,7 @@
 server.py - KOR / USA Unified Trading System
 # Version: 11.09.12
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
+# 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
 # Version: 11.09.09
 # 11.09.09: Require meaningful EMA gaps for two completed bars after a fresh USA EMA cross before sending observation-only candidate alerts.
@@ -356,9 +357,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.01"
+VERSION = "11.10.02"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.08.01"
+USA_ENGINE_VERSION = "11.10.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -519,10 +520,14 @@ from bos_direction_state import (
     resolve_effective_bos_direction,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
+from sox_bos_source import prepare_sox_bos_minute_frame
 import requests
 import pytz
 import gspread
 from google.oauth2.service_account import Credentials
+
+# 11.10.02: Runtime-only cache; DataFrames are deliberately kept outside LIVE_CONFIG persistence.
+_USA_SOX_BOS_DATA_CACHE = {"fetched_at": 0.0, "frame": pd.DataFrame(), "meta": {}}
 
 # 표준 출력 라인 버퍼링
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
@@ -768,6 +773,11 @@ LIVE_CONFIG = {
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
+    # 11.10.02: USA BOS is sourced from PHLX ^SOX 1m completed candles.
+    "USA_SOX_BOS_MAX_SOURCE_AGE_MIN": 10.0,
+    "USA_SOX_BOS_MAX_CLOSED_AGE_HOURS": 96.0,
+    "USA_SOX_BOS_CACHE_TTL_LIVE_SEC": 60.0,
+    "USA_SOX_BOS_CACHE_TTL_CLOSED_SEC": 300.0,
     # 11.09.04: Price-first 1m shock CHoCH. Direction may react before 5m pivots catch up.
     # Regular impulse: aligned 1m/3m return + prior 5-bar breakout + relative volume + next-bar hold.
     # Exceptional impulse: stronger 1m/3m move and volume can confirm on the completed shock bar.
@@ -11262,7 +11272,12 @@ def _update_major_swing_direction_from_completed_1m_structure(
 
 
 
-def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
+def _calculate_ema520_cross_1m(
+    df: pd.DataFrame,
+    mode: str,
+    bos_df: pd.DataFrame = None,
+    bos_source_symbol: str = None,
+) -> dict:
     """Unified KOR/USA EMA5/EMA20 crossover direction using completed one-minute bars."""
     mode = str(mode or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
@@ -12745,7 +12760,9 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
         LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
-        bos_5m = _evaluate_5m_swing_bos(df, mode)
+        _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
+        _bos_source = str(bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
+        bos_5m = _evaluate_5m_swing_bos(_bos_frame, mode, source_symbol=_bos_source)
         LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
         return {
             "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":direction,"FINAL_SIGNAL_DIRECTION":direction,"SIGNAL":direction,
@@ -12866,10 +12883,17 @@ def _calculate_ema520_cross_1m(df: pd.DataFrame, mode: str) -> dict:
 
 
 
-def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
+def _evaluate_5m_swing_bos(
+    df: pd.DataFrame,
+    mode: str,
+    source_symbol: str = None,
+) -> dict:
     """Evaluate ordered 5-minute swing BOS using completed candles only."""
+    mode = str(mode or "KOR").upper().strip()
+    source_symbol = str(source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
     empty = {
         "status": "WAIT", "direction": "NEUTRAL", "event": "NONE",
+        "source_symbol": source_symbol,
         "swing_high": None, "swing_low": None, "prior_swing_high": None,
         "prior_swing_low": None, "bar_key": "", "reason": "5분봉 데이터 대기",
         "break_level": None, "lower_high": False, "higher_low": False,
@@ -12883,6 +12907,20 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
     saved_state = state_map.get(mode)
     if not isinstance(saved_state, dict):
         saved_state = {"direction": "NEUTRAL", "event_key": ""}
+    previous_source_symbol = str(saved_state.get("source_symbol") or "").upper().strip()
+    if mode == "USA" and previous_source_symbol != source_symbol:
+        had_old_direction = normalize_bos_direction(
+            saved_state.get("bos_direction") or saved_state.get("direction")
+        ) in ("BULLISH", "BEARISH")
+        if previous_source_symbol or had_old_direction:
+            log_to_file(
+                f"🔄 [BOS SOURCE MIGRATION] USA {previous_source_symbol or 'LEGACY_SOXL'} "
+                f"→ {source_symbol} | 구 데이터 방향/가격충격 상태 초기화"
+            )
+        saved_state = {"direction": "NEUTRAL", "event_key": "", "source_symbol": source_symbol}
+    else:
+        saved_state["source_symbol"] = source_symbol
+    state_map[mode] = saved_state
 
     # 11.09.08: keep 5m structure and 1m price-shock state independently.
     # Migrate 11.09.07 snapshots without mistaking a PA event key for a BOS event.
@@ -12936,6 +12974,7 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
             **empty,
             "status": result_status,
             "direction": active_direction,
+            "source_symbol": source_symbol,
             "reason": str(reason),
         }
 
@@ -13388,20 +13427,37 @@ def _evaluate_5m_swing_bos(df: pd.DataFrame, mode: str) -> dict:
         return _wait_result(f"{type(exc).__name__}: {exc}", status="ERROR")
 
 
-def master_quant_engine(df: pd.DataFrame) -> dict:
-    """Build EMA diagnostics and always attach the independent 5-minute BOS result."""
+def master_quant_engine(
+    df: pd.DataFrame,
+    bos_df: pd.DataFrame = None,
+    bos_source_symbol: str = None,
+    bos_source_meta: dict = None,
+) -> dict:
+    """Build EMA diagnostics and attach the market-specific 5-minute BOS source."""
     mode = str(LIVE_CONFIG.get("CURRENT_MODE", "KOR") or CURRENT_MODE or "KOR").upper().strip()
     if mode not in ("KOR", "USA"):
         mode = "KOR"
 
-    result = _calculate_ema520_cross_1m(df, mode)
+    bos_source_symbol = str(
+        bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
+    ).upper().strip()
+    if bos_df is None:
+        # Never silently fall back to SOXL for USA BOS when the SOX feed was not supplied.
+        bos_df = df if mode == "KOR" else pd.DataFrame()
+    bos_source_meta = dict(bos_source_meta) if isinstance(bos_source_meta, dict) else {}
+
+    result = _calculate_ema520_cross_1m(
+        df, mode, bos_df=bos_df, bos_source_symbol=bos_source_symbol
+    )
     if not isinstance(result, dict):
         result = {}
 
     # Some EMA520 warmup/error paths return before reaching their normal result
     # assembly. BOS is the final direction engine, so it must still evaluate.
     if "SWING_BOS_5M_STATUS" not in result:
-        bos_5m = _evaluate_5m_swing_bos(df, mode)
+        bos_5m = _evaluate_5m_swing_bos(
+            bos_df, mode, source_symbol=bos_source_symbol
+        )
         result.update({
             "SWING_BOS_5M_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
             "SWING_BOS_5M_FILTER_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)),
@@ -13425,6 +13481,18 @@ def master_quant_engine(df: pd.DataFrame) -> dict:
             "SWING_BOS_5M_EVENT_KEY": str(bos_5m.get("event_key") or ""),
             "SWING_BOS_5M_CLOSE": bos_5m.get("close"),
         })
+
+    result["SWING_BOS_5M_SOURCE_SYMBOL"] = bos_source_symbol
+    result["SWING_BOS_5M_SOURCE_DATA_AGE_MIN"] = bos_source_meta.get("data_age_minutes")
+    result["SWING_BOS_5M_SOURCE_DATA_FRESH"] = bool(
+        bos_source_meta.get("is_live", mode == "KOR")
+    )
+    result["SWING_BOS_5M_SOURCE_CONTEXT"] = str(
+        bos_source_meta.get("context") or ("KOR_LIVE_INSTRUMENT" if mode == "KOR" else "SOX_SOURCE_UNAVAILABLE")
+    )
+    result["SWING_BOS_5M_SOURCE_AVAILABLE"] = bool(
+        bos_source_meta.get("available", mode == "KOR")
+    )
 
     result.setdefault(
         "EMA520_CANDIDATE_DIRECTION",
@@ -22532,6 +22600,127 @@ def _fetch_yahoo_ohlcv_intraday(symbol, interval="5m", range_="5d", include_prep
         return pd.DataFrame()
 
 
+def fetch_usa_sox_bos_dataframe(force_refresh=False):
+    """Return completed PHLX ^SOX 1m candles for the USA BOS/CHoCH engine.
+
+    PHLX cash-index candles are live during NY regular hours. During the KIS
+    USA DAY session (KST daytime), the cash index is closed: retain its latest
+    completed regular-session structure as the directional bias. SOXL remains
+    the live instrument used by the DAY pullback/entry strategy.
+    """
+    global _USA_SOX_BOS_DATA_CACHE
+    now_ts = time.time()
+    session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+    live_ttl = max(15.0, float(LIVE_CONFIG.get("USA_SOX_BOS_CACHE_TTL_LIVE_SEC", 60.0) or 60.0))
+    closed_ttl = max(60.0, float(LIVE_CONFIG.get("USA_SOX_BOS_CACHE_TTL_CLOSED_SEC", 300.0) or 300.0))
+    cache_ttl = live_ttl if session in ("REGULAR", "PREMARKET") else closed_ttl
+
+    cached_frame = _USA_SOX_BOS_DATA_CACHE.get("frame")
+    if not isinstance(cached_frame, pd.DataFrame):
+        cached_frame = pd.DataFrame()
+    cached_meta = _USA_SOX_BOS_DATA_CACHE.get("meta")
+    cached_meta = dict(cached_meta) if isinstance(cached_meta, dict) else {}
+    cache_age = now_ts - float(_USA_SOX_BOS_DATA_CACHE.get("fetched_at") or 0.0)
+
+    if force_refresh or cached_frame.empty or cache_age >= cache_ttl:
+        try:
+            raw_sox = _fetch_yahoo_ohlcv_intraday(
+                "^SOX", interval="1m", range_="1d", include_prepost=False
+            )
+            prepared, prepared_meta = prepare_sox_bos_minute_frame(raw_sox)
+            if isinstance(prepared, pd.DataFrame) and not prepared.empty:
+                cached_frame = prepared.copy()
+                cached_meta = dict(prepared_meta or {})
+                _USA_SOX_BOS_DATA_CACHE = {
+                    "fetched_at": now_ts,
+                    "frame": cached_frame.copy(),
+                    "meta": dict(cached_meta),
+                }
+            else:
+                # A temporary provider outage must not erase the last usable cash-session bias.
+                _USA_SOX_BOS_DATA_CACHE["fetched_at"] = now_ts
+                log_event_keepalive(
+                    "USA_SOX_BOS_SOURCE_FETCH_EMPTY",
+                    f"⚠️ [USA SOX BOS SOURCE] ^SOX 1분봉 갱신 실패/데이터 없음 "
+                    f"| session={session} | {dict(prepared_meta or {}).get('reason') or 'empty'}",
+                    interval_sec=300,
+                )
+        except Exception as exc:
+            _USA_SOX_BOS_DATA_CACHE["fetched_at"] = now_ts
+            log_event_keepalive(
+                "USA_SOX_BOS_SOURCE_FETCH_ERROR",
+                f"⚠️ [USA SOX BOS SOURCE] 조회 실패: {type(exc).__name__}: {exc}",
+                interval_sec=300,
+            )
+
+    # Recalculate age on every call, including cache hits.
+    latest_stamp = pd.to_datetime(
+        cached_meta.get("latest_bar_timestamp_utc"), utc=True, errors="coerce"
+    )
+    if pd.isna(latest_stamp):
+        age_minutes = None
+    else:
+        age_minutes = max(
+            0.0,
+            (pd.Timestamp.now(tz="UTC") - latest_stamp).total_seconds() / 60.0,
+        )
+    max_live_age = max(
+        1.0, float(LIVE_CONFIG.get("USA_SOX_BOS_MAX_SOURCE_AGE_MIN", 10.0) or 10.0)
+    )
+    max_closed_age = max(
+        60.0, float(LIVE_CONFIG.get("USA_SOX_BOS_MAX_CLOSED_AGE_HOURS", 96.0) or 96.0) * 60.0
+    )
+    source_live = bool(age_minutes is not None and age_minutes <= max_live_age)
+    meta = dict(cached_meta)
+    meta.update({
+        "source_symbol": "^SOX",
+        "session": session,
+        "data_age_minutes": round(age_minutes, 2) if age_minutes is not None else None,
+        "is_live": source_live,
+        "context": "LIVE_PHLX_SOX_1M" if source_live else "LAST_COMPLETED_PHLX_SESSION",
+    })
+
+    if cached_frame.empty:
+        meta["available"] = False
+        meta.setdefault("reason", "PHLX ^SOX 완료 1분봉 데이터 없음")
+        return pd.DataFrame(), meta
+
+    # During NY regular hours, stale cash-index data must never create a new event.
+    if session == "REGULAR" and not source_live:
+        meta["available"] = False
+        meta["reason"] = (
+            f"PHLX ^SOX 실시간 데이터 지연({age_minutes:.1f}분) "
+            f"| 허용={max_live_age:.1f}분" if age_minutes is not None
+            else "PHLX ^SOX 최신 완료봉 시각 확인 불가"
+        )
+        log_event_keepalive(
+            "USA_SOX_BOS_SOURCE_STALE_LIVE",
+            f"🛡️ [USA SOX BOS SOURCE WAIT] {meta['reason']} | 신규 방향/진입 이벤트 보류",
+            interval_sec=60,
+        )
+        return pd.DataFrame(), meta
+
+    if age_minutes is None or age_minutes > max_closed_age:
+        meta["available"] = False
+        meta["reason"] = (
+            f"마지막 PHLX ^SOX 데이터가 허용 범위 초과 "
+            f"| age={age_minutes if age_minutes is not None else 'N/A'}분 "
+            f"| limit={max_closed_age:.0f}분"
+        )
+        return pd.DataFrame(), meta
+
+    meta["available"] = True
+    if not source_live:
+        log_event_keepalive(
+            "USA_SOX_BOS_CASH_SESSION_CARRY",
+            f"🧭 [USA SOX BOS SOURCE] ^SOX 현물장 종료 — 마지막 완료 현물장 구조 유지 "
+            f"| age={age_minutes:.1f}분 | USA_SESSION={session} "
+            "| SOXL DAY 데이터는 진입 타이밍 전용",
+            interval_sec=900,
+        )
+    return cached_frame.copy(), meta
+
+
 def _ai_bar_time_context(timestamp_value, stale_after_minutes=15.0):
     """Normalize a completed-bar timestamp and expose its age/freshness to the AI."""
     result = {
@@ -30344,7 +30533,34 @@ def data_thread():
             if prev_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
                 prev_signal = "NEUTRAL"
 
-            quant_result = master_quant_engine(df_lev)
+            _bos_source_df = df_lev
+            _bos_source_symbol = str(CURRENT_LEV or "KOR_CURRENT_LEV").upper().strip()
+            _bos_source_meta = {
+                "available": True, "is_live": True,
+                "context": "KOR_LIVE_INSTRUMENT", "data_age_minutes": None,
+            }
+            if mode == "USA":
+                _bos_source_symbol = "^SOX"
+                try:
+                    _bos_source_df, _bos_source_meta = fetch_usa_sox_bos_dataframe()
+                except Exception as _sox_bos_source_error:
+                    _bos_source_df = pd.DataFrame()
+                    _bos_source_meta = {
+                        "available": False, "is_live": False,
+                        "context": "SOX_SOURCE_UNAVAILABLE",
+                        "reason": f"{type(_sox_bos_source_error).__name__}: {_sox_bos_source_error}",
+                    }
+                    log_event_keepalive(
+                        "USA_SOX_BOS_SOURCE_MAIN_ERROR",
+                        f"⚠️ [USA SOX BOS SOURCE] main loop error: {_bos_source_meta['reason']}",
+                        interval_sec=60,
+                    )
+            quant_result = master_quant_engine(
+                df_lev,
+                bos_df=_bos_source_df,
+                bos_source_symbol=_bos_source_symbol,
+                bos_source_meta=_bos_source_meta,
+            )
             _capture_ai_quant_snapshot(quant_result, mode=mode)
             ema520_warmup_active = bool(quant_result.get("EMA520_WARMUP_ACTIVE", False))
             if ema520_warmup_active:
@@ -33204,9 +33420,26 @@ def data_thread():
                 _price_action_direction_override = bool(
                     quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False)
                 )
+                _bos_source_label = str(quant_result.get("SWING_BOS_5M_SOURCE_SYMBOL") or "UNKNOWN")
+                _bos_source_age = quant_result.get("SWING_BOS_5M_SOURCE_DATA_AGE_MIN")
+                _bos_source_context = str(quant_result.get("SWING_BOS_5M_SOURCE_CONTEXT") or "")
+                _bos_source_line = (
+                    f"• BOS 데이터: PHLX SOX({_bos_source_label}) "
+                    + (
+                        f"| 최신 완료봉 경과={float(_bos_source_age):.1f}분"
+                        if _bos_source_age is not None else "| 시각 확인 불가"
+                    )
+                    + (f" | {_bos_source_context}" if _bos_source_context else "")
+                    + "\n"
+                    if mode == "USA" else ""
+                )
                 _direction_engine_label = (
-                    "완료 1분 가격충격 CHoCH" if _price_action_direction_override
-                    else f"5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}"
+                    "완료 1분 SOX 가격충격 CHoCH" if _price_action_direction_override
+                    else (
+                        f"SOX(^SOX) 5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}"
+                        if mode == "USA" else
+                        f"5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}"
+                    )
                 )
                 _price_action_detail = (
                     f"• 가격충격: 1m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_1M_PCT') or 0):+.2f}% "
@@ -33224,6 +33457,7 @@ def data_thread():
                     f"• 최종 방향: {new_signal} ({'상승' if new_signal == 'BULLISH' else '하락'}) "
                     f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
                     f"• 확정 엔진: {_direction_engine_label}\n"
+                    f"{_bos_source_line}"
                     f"{_price_action_detail}"
                     f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
                     + (
@@ -34310,7 +34544,7 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "Completed 5-minute BOS/CHoCH controls direction and fresh entries; USA DAY also requires SOX pullback confirmation."
+        "Completed 5-minute BOS/CHoCH controls direction; USA BOS input=PHLX ^SOX, KIS DAY uses last cash-session SOX bias plus SOXL pullback timing."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
