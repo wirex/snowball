@@ -20,9 +20,9 @@ def normalize_telegram_direction(value: Any) -> str:
 
 
 _DIRECTION_LABEL_PATTERN = re.compile(
-    r"(?<![\\w])(?P<spacing>[ \\t]*)"
-    r"(?:(?P<existing_light>🟢|🔴|🟡|⚪)[ \\t]*)?"
-    r"(?P<direction>BULLISH|BEARISH|NEUTRAL)\\b",
+    r"(?<![\w])(?P<spacing>[ \t]*)"
+    r"(?:(?P<existing_light>🟢|🔴|🟡|⚪)[ \t]*)?"
+    r"(?P<direction>BULLISH|BEARISH|NEUTRAL)\b",
     re.IGNORECASE,
 )
 
