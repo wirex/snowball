@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.19
-# 11.10.19: Raise EMA5/EMA20 minimum gap to 0.05%; require 0.08% for all fast one-bar reversals.
+# Version: 11.10.20
+# 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
 # 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
@@ -368,7 +368,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.19"
+VERSION = "11.10.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -28472,10 +28472,11 @@ def data_thread():
                             )
                         else:
                             _event_log_label = (
-                                "USA DAY SOX TREND PULLBACK"
-                                if _is_usa_day_sox_event else
-                                "5M BOS ENTRY"
-                                if _is_bos_entry_event else "GAINZALGO MAIN"
+                                "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
+                                "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event else
+                                "USA DAY SOX TREND PULLBACK" if _is_usa_day_sox_event else
+                                "5M BOS ENTRY" if _is_bos_entry_event else
+                                "GAINZALGO MAIN"
                             )
                             log_to_file(
                                 f"✅ [{_event_log_label}] {mode} {prev_signal}→{new_signal} "
@@ -29241,8 +29242,19 @@ def data_thread():
             _direction_notice_previous_direction = str(
                 _direction_notice_previous.get("direction") or ""
             ).upper().strip()
+            # A restart can restore a valid same-session direction before the EMA engine
+            # has collected its 24 completed bars. Report that baseline as STATUS ONLY;
+            # never manufacture an EMA_PRIMARY_ENTRY or submit an order from this path.
+            _startup_status_restored = bool(
+                mode == engine_startup_mode
+                and ema520_warmup_active
+                and bool(LIVE_CONFIG.get("_STATE_RESTORED", False))
+                and str(LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION") or "").upper().strip()
+                    == str(new_signal or "").upper().strip()
+                and new_signal in ("BULLISH", "BEARISH")
+            )
             _direction_notice_required = bool(
-                not ema520_warmup_active
+                (not ema520_warmup_active or _startup_status_restored)
                 and not _market_open_warmup_quiet
                 and mode == engine_startup_mode
                 and not startup_direction_notice_sent
@@ -29288,8 +29300,16 @@ def data_thread():
                     if _price_action_direction_override else ""
                 )
                 _direction_notice_title = (
-                    "🚀 [시작 방향]" if mode == engine_startup_mode and not startup_direction_notice_sent
+                    "🧾 [시작 상태 복원]" if _startup_status_restored
+                    else "🚀 [시작 방향]" if mode == engine_startup_mode and not startup_direction_notice_sent
                     else f"🧭 [DIRECTION] {mode} | {_direction_notice_session}"
+                )
+                _startup_status_detail = (
+                    f"• 상태 구분: 저장된 당일 방향 복원 — EMA 워밍업 "
+                    f"{int(quant_result.get('EMA520_COMPLETED_BARS', 0) or 0)}/"
+                    f"{int(quant_result.get('EMA520_REQUIRED_BARS', 24) or 24)} 완료봉 대기\n"
+                    "• 조치: 상태 표시 전용; 신규진입/주문 실행 없음\n"
+                    if _startup_status_restored else ""
                 )
                 _direction_notice_message = (
                     f"{_direction_notice_title}\n"
@@ -29298,6 +29318,7 @@ def data_thread():
                     f"• 이전 방향: {_direction_notice_previous_direction or prev_signal}\n"
                     f"• 최종 방향: {new_signal} ({'상승' if new_signal == 'BULLISH' else '하락'}) "
                     f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
+                    f"{_startup_status_detail}"
                     f"• 확정 엔진: {_direction_engine_label}\n"
                     f"{_bos_source_line}"
                     f"{_price_action_detail}"
