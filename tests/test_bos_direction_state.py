@@ -72,6 +72,26 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertEqual(result["event"], "BULLISH_BOS")
         self.assertEqual(result["break_level"], 101.0)
 
+    def test_bearish_break_requires_lower_high_and_lower_low(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(1, 110.0), (5, 108.0)],
+            pivots_low=[(3, 104.0), (7, 105.0)],
+            previous_close=104.2,
+            latest_close=103.8,
+            prior_direction="BULLISH",
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+
+    def test_bullish_break_requires_higher_high_and_higher_low(self):
+        result = evaluate_bos_structure(
+            pivots_high=[(3, 101.0), (7, 100.0)],
+            pivots_low=[(1, 95.0), (5, 97.0)],
+            previous_close=100.8,
+            latest_close=101.2,
+            prior_direction="BEARISH",
+        )
+        self.assertEqual(result["direction"], "NEUTRAL")
+
     def test_lower_high_without_intervening_support_does_not_confirm(self):
         result = evaluate_bos_structure(
             pivots_high=[(1, 110.0), (5, 108.0)],

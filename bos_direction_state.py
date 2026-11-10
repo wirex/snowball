@@ -180,12 +180,14 @@ def evaluate_bos_structure(
         # is opposite, accept the reversal once instead of waiting for a second cross.
         bearish_cross = bool(
             lower_high
+            and lower_low
             and bearish_threshold is not None
             and close < bearish_threshold
             and (prev_close >= bearish_threshold or (allow_missed_cross and prior_dir != "BEARISH"))
         )
         bullish_cross = bool(
-            higher_low
+            higher_high
+            and higher_low
             and bullish_threshold is not None
             and close > bullish_threshold
             and (prev_close <= bullish_threshold or (allow_missed_cross and prior_dir != "BULLISH"))
