@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.16
-# 11.10.16: Send one confirmed startup direction notice; keep genuine direction-change and CHoCH exit alerts only.
+# Version: 11.10.17
+# 11.10.17: Limit standalone direction reporting to one confirmed notice per process startup; retain real flip/CHoCH alerts.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
 # 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
@@ -368,7 +368,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.16"
+VERSION = "11.10.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -29192,9 +29192,8 @@ def data_thread():
                 )
             )
 
-            # 11.05.22: Publish every confirmed session Direction once, independently
-            # of trade timing/entry filters. A normal [매매] message covers Telegram
-            # when timing_alert_allowed; otherwise send a direction-only message.
+            # 11.10.17: Publish one confirmed startup Direction per process only.
+            # Later EMA flips are reported by the existing [매매] transition alert.
             _direction_notice_map = LIVE_CONFIG.setdefault("_LAST_DIRECTION_STATUS_NOTICE", {})
             _direction_notice_session = (
                 usa_session_now if mode == "USA" else "REGULAR"
@@ -29217,12 +29216,9 @@ def data_thread():
             _direction_notice_required = bool(
                 not ema520_warmup_active
                 and not _market_open_warmup_quiet
+                and mode == engine_startup_mode
+                and not startup_direction_notice_sent
                 and new_signal in ("BULLISH", "BEARISH")
-                and (
-                    _direction_notice_previous_key != _direction_notice_session_key
-                    or _direction_notice_previous_direction != new_signal
-                    or (mode == engine_startup_mode and not startup_direction_notice_sent)
-                )
             )
             _direction_notice_record = {
                 "key": _direction_notice_session_key,
