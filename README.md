@@ -4,6 +4,8 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
+Current source version is **11.10.12** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
 ## Supported Markets
@@ -17,7 +19,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for reference, but news sentiment no longer assigns BULLISH/BEARISH or delays Quant signals. The separate price-based PHLX SOX/SOXX and macro monitor remains observation-only.
 
-## Current Trading Engine — Version 11.10.11
+## Current Trading Engine — Version 11.10.12
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -37,6 +39,10 @@ The production direction authority is EMA5/EMA20 calculated from completed KIS 1
 - Empty all-zero balance replies are negatively cached for 30 seconds and do not create a zero-valued daily-equity baseline. Baseline retries are rate-limited to avoid repeated per-loop warnings.
 - If KIS omits the domestic balance total while cash or holdings are available, KOR total equity is reconstructed from cash and holding market value when possible.
 - The Samsung pre-open gap observer falls back to KIS daily-price history (FHKST01010400) to get the most recent prior trading day's close if the quote endpoint omits stck_prdy_clpr.
+
+## Code cleanup — Version 11.10.12
+
+Removed unreachable legacy price-pattern/Major Swing direction engines, obsolete KOR timing/early-reversal paths, unused automatic Vertex/Gemini approval helpers, and the unused PHLX SOX minute-BOS fetch adapter. The live EMA520 direction path, KIS minute-bar source, BOS/CHoCH position manager, macro observation monitor, manual `/ai` reporting, order execution, balance checks, stop-loss, liquidation retries, and strategy-position-only liquidation remain in place.
 
 ## Entry & Position Management
 
