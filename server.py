@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.07
-# 11.10.07: Liquidate positions and latch AUTO OFF after two EMA5/20 whipsaws in a rolling 10-minute window; manual /auto on rearms.
+# Version: 11.10.08
+# 11.10.08: Harden whipsaw liquidation retries, restrict liquidation to strategy ETFs, and preserve sell/stop protection while blocking new buys.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
@@ -358,9 +358,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.07"
-KOR_ENGINE_VERSION = "11.10.07"
-USA_ENGINE_VERSION = "11.10.07"
+VERSION = "11.10.08"
+KOR_ENGINE_VERSION = "11.10.08"
+USA_ENGINE_VERSION = "11.10.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -520,6 +520,7 @@ from bos_direction_state import (
     resolve_effective_bos_direction,
 )
 from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable
+from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from sox_bos_source import prepare_sox_bos_minute_frame
 import requests
@@ -17298,7 +17299,7 @@ def _cancel_passive_entry_order(ticker, mode, order_no, order_orgno=""):
         return False
 
 
-def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None):
+def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=None, is_market_close=False, is_early_reversal_exit=False, passive_limit=False, passive_reference_ask=None, passive_spread_pct=None, single_attempt=False):
     """국내/미국 매수/매도 통합 주문 실행"""
     global TODAY_TRADE_COUNT, LAST_ORDER_TIMESTAMP
     global STOP_LOSS_IN_PROGRESS, STOP_LOSS_COOLDOWN_DICT
@@ -17444,6 +17445,14 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
     max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 100))
 
     if side == "BUY":
+        if not is_manual and bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
+            log_event_keepalive(
+                f"EMA520_WHIPSAW_BUY_BLOCK_{mode}_{ticker}",
+                f"🛡️ [EMA WHIPSAW SELL-ONLY] {mode} 신규 자동 BUY 차단: {ticker} "
+                "| 기존 포지션 SELL/손절 보호는 계속 허용",
+                interval_sec=30,
+            )
+            return False
         if not is_manual:
             _rapid_states = LIVE_CONFIG.get("_RAPID_MOVE_GUARD_STATE") or {}
             _rapid_state = _rapid_states.get(mode) or {}
@@ -17579,6 +17588,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 # KIS has a dedicated U.S. daytime-order API and TR IDs.
                 # Do not silently fall back to the overnight endpoint in DAY session.
                 if _is_kis_mock:
+                    LIVE_CONFIG["LAST_ORDER_RESULT"].update({"status": "BLOCKED", "reason": "USA_DAY_MOCK_UNSUPPORTED"})
                     log_to_file(
                         f"🛑 [USA_ORDER_ROUTE] DAY 주문은 모의 URL에서 지원 TR ID가 확인되지 않아 차단 "
                         f"| ticker={ticker} side={side}"
@@ -17660,13 +17670,14 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 check_equity=True,
             )
             if not pf.get("allowed", False):
+                LIVE_CONFIG["LAST_ORDER_RESULT"].update({"status": "BLOCKED", "reason": "PREFLIGHT"})
                 log_to_file(
                     f"🛑 [EXECUTE] PRE-FLIGHT 차단 → KIS 주문 전송하지 않음: "
                     f"{mode} {ticker} {side} {qty}주"
                 )
                 return False
 
-        max_retries = 3
+        max_retries = 1 if single_attempt else 3
         usa_funds_retry_done = False
 
         for attempt in range(1, max_retries + 1):
@@ -17974,6 +17985,11 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     return True
                 else:
                     msg = res.get("msg1", "")
+                    LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                        "status": "REJECTED",
+                        "error": str(msg or res.get("msg_cd") or "KIS_ORDER_REJECTED"),
+                        "requested_qty": float(qty),
+                    })
                     qty_over = side == "SELL" and any(
                         k in str(msg) for k in ("가능수량", "수량을 초과", "주문수량")
                     )
@@ -18063,6 +18079,12 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                         continue
                     break
             except Exception as e:
+                if single_attempt:
+                    LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                        "status": "SUBMISSION_UNKNOWN",
+                        "error": f"{type(e).__name__}: {e}",
+                        "requested_qty": float(qty),
+                    })
                 log_to_file(f"❌ [ORDER_EXCEPT] 주문 실행 예외 ({ticker}) ({attempt}/{max_retries}차): {e}")
                 if attempt < max_retries:
                     time.sleep(0.5)
@@ -28647,23 +28669,151 @@ def build_usa_after_to_day_backtest(thresholds=None):
 
 
 
-def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, whipsaw_count=0):
-    """Latch AUTO OFF first, then submit a one-time full liquidation for this market."""
-    global OBSERVATION_MODE
+def _ema_whipsaw_strategy_tickers(mode):
+    mode = str(mode or "").upper().strip()
+    if mode == "USA":
+        return (USA_LEV, USA_INV)
+    return (KOR_LEV, KOR_INV)
 
+
+def _ema_whipsaw_refresh_holdings(mode, after_ts=None, timeout_sec=12.0):
+    """Return holdings only after a fresh KIS balance snapshot is available."""
+    mode = str(mode or "").upper().strip()
+    if mode not in ("KOR", "USA"):
+        return {}, False, 0.0
+
+    cache = BALANCE_CACHE.get(mode, {}) or {}
+    cache_ts = float(cache.get("timestamp", 0.0) or 0.0)
+
+    if after_ts is None:
+        baseline_ts = cache_ts
+        try:
+            account_balance(mode=mode, force=True)
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [EMA WHIPSAW BALANCE] {mode} 최초 잔고조회 실패: "
+                f"{type(exc).__name__}: {exc}"
+            )
+        cache = BALANCE_CACHE.get(mode, {}) or {}
+        cache_ts = float(cache.get("timestamp", 0.0) or 0.0)
+        if cache_ts > baseline_ts or (cache_ts > 0 and time.time() - cache_ts <= 12.0):
+            return dict(cache.get("holdings") or {}), True, cache_ts
+        after_ts = baseline_ts
+
+    deadline = time.time() + max(2.0, float(timeout_sec or 12.0))
+    while time.time() < deadline:
+        cache = BALANCE_CACHE.get(mode, {}) or {}
+        cache_ts = float(cache.get("timestamp", 0.0) or 0.0)
+        if cache_ts > float(after_ts or 0.0):
+            return dict(cache.get("holdings") or {}), True, cache_ts
+
+        last_request = float(BALANCE_LAST_REQUEST_TS.get(mode, 0.0) or 0.0)
+        wait_until = last_request + float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0)
+        if time.time() >= wait_until:
+            try:
+                account_balance(mode=mode, force=True)
+            except Exception as exc:
+                log_to_file(
+                    f"⚠️ [EMA WHIPSAW BALANCE] {mode} 재조회 실패: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+        time.sleep(0.20)
+
+    cache = BALANCE_CACHE.get(mode, {}) or {}
+    cache_ts = float(cache.get("timestamp", 0.0) or 0.0)
+    return dict(cache.get("holdings") or {}), False, cache_ts
+
+
+def _cancel_ema_whipsaw_sell_order(ticker, mode, order_no, order_orgno=""):
+    """Cancel only the unfilled remainder before any replacement SELL is submitted."""
+    ticker = str(ticker or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    order_no = str(order_no or "").strip()
+    order_orgno = str(order_orgno or "").strip()
+    if not ticker or not order_no or mode not in ("KOR", "USA"):
+        return False
+
+    try:
+        if mode == "KOR":
+            url = f"{CONFIG['URL_BASE']}/uapi/domestic-stock/v1/trading/order-rvsecncl"
+            tr_id = "TTTC0803U"
+            data = {
+                "CANO": CONFIG.get("CANO"),
+                "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                "KRX_FWDG_ORD_ORGNO": order_orgno or "",
+                "ORGN_ODNO": order_no,
+                "ORD_DVSN": "00",
+                "RVSE_CNCL_DVSN_CD": "02",
+                "ORD_QTY": "0",
+                "ORD_UNPR": "0",
+                "QTY_ALL_ORD_YN": "Y",
+            }
+        else:
+            is_day = str(get_usa_session() or "").upper().strip() == "DAY"
+            is_mock = "openapivts" in str(CONFIG.get("URL_BASE", "")).lower()
+            if is_day and is_mock:
+                log_to_file(
+                    f"🛑 [EMA WHIPSAW CANCEL] USA DAY 모의 URL은 잔량 취소 TR 확인 불가 "
+                    f"| {ticker} ODNO={order_no} → 중복 매도 방지를 위해 재주문 중단"
+                )
+                return False
+            if is_day:
+                url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/daytime-order-rvsecncl"
+                tr_id = "TTTS6038U"
+            else:
+                url = f"{CONFIG['URL_BASE']}/uapi/overseas-stock/v1/trading/order-rvsecncl"
+                tr_id = "TTTT1004U"
+            exchange = "AMEX" if ticker in (USA_LEV, USA_INV) else "NASD"
+            data = {
+                "CANO": CONFIG.get("CANO"),
+                "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"),
+                "OVRS_EXCG_CD": exchange,
+                "PDNO": ticker,
+                "ORGN_ODNO": order_no,
+                "RVSE_CNCL_DVSN_CD": "02",
+                "ORD_QTY": "0",
+                "OVRS_ORD_UNPR": "0",
+                "ORD_SVR_DVSN_CD": "0",
+            }
+
+        response = kis_request(
+            "POST", url, headers=build_headers(tr_id), json=data, timeout=10
+        ).json()
+        if str(response.get("rt_cd")) == "0":
+            log_to_file(
+                f"🧹 [EMA WHIPSAW CANCEL] {mode} {ticker} 미체결 잔량 취소 접수 "
+                f"| ODNO={order_no}"
+            )
+            return True
+
+        log_to_file(
+            f"❌ [EMA WHIPSAW CANCEL] {mode} {ticker} 취소 실패 "
+            f"| ODNO={order_no} | {response.get('msg1') or response.get('msg_cd') or 'unknown'}"
+        )
+        return False
+    except Exception as exc:
+        log_to_file(
+            f"❌ [EMA WHIPSAW CANCEL] {mode} {ticker} 취소 예외 "
+            f"| ODNO={order_no} | {type(exc).__name__}: {exc}"
+        )
+        return False
+
+
+def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, whipsaw_count=0):
+    """Block fresh automatic buys, keep automated SELL protection active, and liquidate strategy ETFs."""
     mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-    # Match /auto off exactly: block all automatic orders until the user sends /auto on.
-    OBSERVATION_MODE = True
-    LIVE_CONFIG["OBSERVATION_MODE"] = True
+    # Do not use OBSERVATION_MODE here: it would also disable automated exits and stop-loss SELLs.
+    LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True
+    LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK_REASON"] = "EMA520_WHIPSAW"
     LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
-    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_MODE"] = mode
+    LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_MODE"] = mode  # legacy status key
     LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_BAR_KEY"] = str(bar_key or "")
     LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_TS"] = time.time()
     log_to_file(
-        f"🛑 [EMA WHIPSAW AUTO OFF] {mode} | AUTO OFF latched "
+        f"🛑 [EMA WHIPSAW SELL-ONLY] {mode} | 신규 자동 BUY 차단, 자동 SELL/손절은 유지 "
         f"| flips_10m={flip_count} | whipsaws_10m={whipsaw_count} | bar={bar_key or '-'}"
     )
 
@@ -28671,34 +28821,150 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
     success_count = 0
     fail_count = 0
     no_positions = False
+    remaining_by_ticker = {}
+
     try:
-        _, _, holdings = account_balance(mode=mode, force=True)
-        holdings = holdings or {}
-        if not holdings:
-            no_positions = True
+        holdings, fresh, _balance_ts = _ema_whipsaw_refresh_holdings(mode)
+        if not fresh:
+            fail_count += 1
+            log_to_file(
+                f"❌ [EMA WHIPSAW LIQUIDATION] {mode} 최신 계좌 잔고 확인 실패 "
+                "→ 수량 불명 상태에서 중복 주문 방지를 위해 매도 재주문 중단"
+            )
+            for ticker in _ema_whipsaw_strategy_tickers(mode):
+                remaining_by_ticker[ticker] = {"qty": None, "verified": False}
+        else:
+            strategy_tickers = _ema_whipsaw_strategy_tickers(mode)
+            strategy_positions = {}
+            for ticker in strategy_tickers:
+                try:
+                    qty = int(float(((holdings.get(ticker) or {}).get("qty", 0)) or 0))
+                except (TypeError, ValueError, OverflowError):
+                    qty = 0
+                if qty > 0:
+                    strategy_positions[ticker] = qty
 
-        for ticker, data in list(holdings.items()):
-            try:
-                sell_qty = int(float((data or {}).get("qty", 0) or 0))
-            except (TypeError, ValueError, OverflowError):
-                sell_qty = 0
-            if sell_qty <= 0:
-                continue
+            no_positions = not bool(strategy_positions)
 
-            attempted += 1
-            try:
-                # Use the same all-holdings market-sell path as Telegram /sell.
-                # is_market_close=True bypasses the first-10-minute warm-up order block.
-                ok = execute_order(
-                    ticker,
-                    "SELL",
-                    sell_qty,
-                    order_price=None,
-                    is_manual=True,
-                    mode=mode,
-                    is_market_close=True,
-                )
-                if ok:
+            for ticker, initial_qty in strategy_positions.items():
+                attempted += 1
+                is_flat = False
+                remaining_qty = int(initial_qty)
+                balance_fresh = True
+
+                # 1차: 기존 실행 경로 유지(KOR 시장가 / USA 현재 Bid1 지정가).
+                # 2차: 재조회한 현재 Bid1. 3차: 현재 Bid1에서 정확히 1틱 낮춘 지정가.
+                for stage in range(3):
+                    if remaining_qty <= 0:
+                        is_flat = True
+                        break
+
+                    if stage == 0:
+                        retry_price = None
+                        stage_label = "1차 기본 청산"
+                    else:
+                        try:
+                            bid, _ask = (
+                                fetch_usa_bid_ask(ticker)
+                                if mode == "USA"
+                                else fetch_kor_bid_ask(ticker)
+                            )
+                            last = fetch_current_price(ticker, mode=mode)
+                            retry_prices = strategy_sell_retry_prices(mode, bid, last)
+                        except Exception as quote_error:
+                            retry_prices = ()
+                            log_to_file(
+                                f"⚠️ [EMA WHIPSAW QUOTE] {mode} {ticker} "
+                                f"{type(quote_error).__name__}: {quote_error}"
+                            )
+                        price_index = stage - 1
+                        if len(retry_prices) <= price_index:
+                            log_to_file(
+                                f"❌ [EMA WHIPSAW LIQUIDATION] {mode} {ticker} "
+                                f"{stage + 1}차 현재가/호가 확인 실패 → 추가 매도 중단"
+                            )
+                            break
+                        retry_price = float(retry_prices[price_index])
+                        stage_label = (
+                            "2차 현재 Bid1" if stage == 1 else "3차 Bid1-1틱"
+                        )
+
+                    log_to_file(
+                        f"🚨 [EMA WHIPSAW SELL] {mode} {ticker} {remaining_qty}주 "
+                        f"| {stage_label} | limit={retry_price if retry_price else 'MARKET/BID1'}"
+                    )
+                    execute_order(
+                        ticker,
+                        "SELL",
+                        remaining_qty,
+                        order_price=retry_price,
+                        is_manual=True,
+                        mode=mode,
+                        is_market_close=True,
+                        single_attempt=True,
+                    )
+                    order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+                    order_status = str(order_result.get("status") or "NOT_SENT").upper()
+                    order_no = str(order_result.get("order_no") or "").strip()
+                    order_orgno = str(order_result.get("order_orgno") or "").strip()
+
+                    if order_status in ("PENDING", "PARTIAL"):
+                        if not order_no:
+                            log_to_file(
+                                f"🛑 [EMA WHIPSAW SELL] {ticker} {order_status}인데 주문번호 없음 "
+                                "→ 주문 상태 불명, 중복 매도 방지"
+                            )
+                            break
+                        if not _cancel_ema_whipsaw_sell_order(
+                            ticker, mode, order_no, order_orgno
+                        ):
+                            log_to_file(
+                                f"🛑 [EMA WHIPSAW SELL] {ticker} 기존 주문 잔량 취소 미확인 "
+                                "→ 새 주문을 내지 않고 자동 SELL 보호 상태 유지"
+                            )
+                            break
+                    elif order_status in ("SUBMISSION_UNKNOWN", "BLOCKED"):
+                        log_to_file(
+                            f"🛑 [EMA WHIPSAW SELL] {ticker} 주문상태={order_status} "
+                            "→ 중복 주문 방지를 위해 가격 재시도 중단"
+                        )
+                        break
+                    elif order_status not in ("FILLED", "REJECTED", "NOT_SENT", "CANCELLED"):
+                        log_to_file(
+                            f"🛑 [EMA WHIPSAW SELL] {ticker} 미확인 주문상태={order_status} "
+                            "→ 가격 재시도 중단"
+                        )
+                        break
+
+                    # The post-submit snapshot must be newer than the completed submit/cancel action.
+                    # The account API is rate-limited to one call per market every 5 seconds.
+                    holdings_after, balance_fresh, _after_ts = _ema_whipsaw_refresh_holdings(
+                        mode, after_ts=time.time(), timeout_sec=12.0
+                    )
+                    if not balance_fresh:
+                        log_to_file(
+                            f"🛑 [EMA WHIPSAW SELL] {mode} {ticker} 잔고 재확인 실패 "
+                            "→ 잔여 수량 불명, 추가 주문 중단"
+                        )
+                        break
+
+                    try:
+                        remaining_qty = int(
+                            float(((holdings_after.get(ticker) or {}).get("qty", 0)) or 0)
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        remaining_qty = 0
+
+                    if remaining_qty <= 0:
+                        is_flat = True
+                        break
+
+                    log_to_file(
+                        f"🟡 [EMA WHIPSAW PARTIAL] {mode} {ticker} "
+                        f"실제 잔여={remaining_qty}주 확인 | 다음 가격 단계 진행"
+                    )
+
+                if is_flat:
                     success_count += 1
                     MANUAL_PROTECTED_TICKERS.discard(ticker)
                     try:
@@ -28708,40 +28974,58 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
                                 LIVE_CONFIG.get("TREND_DIRECTION", LIVE_CONFIG.get("AI_FINAL_DIRECTION", ""))
                             ),
                             ticker=ticker,
-                            reason="EMA_WHIPSAW_AUTO_OFF",
+                            reason="EMA_WHIPSAW_LIQUIDATION",
                         )
-                    except Exception as _reentry_error:
+                    except Exception as reentry_error:
                         log_to_file(
                             f"⚠️ [EMA WHIPSAW REENTRY WAIT] {ticker} "
-                            f"{type(_reentry_error).__name__}: {_reentry_error}"
+                            f"{type(reentry_error).__name__}: {reentry_error}"
                         )
                 else:
                     fail_count += 1
+                    remaining_by_ticker[ticker] = {
+                        "qty": remaining_qty,
+                        "verified": bool(balance_fresh),
+                    }
                     log_to_file(
-                        f"❌ [EMA WHIPSAW LIQUIDATION] {mode} {ticker} {sell_qty}주 "
-                        "매도 주문 실패"
+                        f"❌ [EMA WHIPSAW LIQUIDATION] {mode} {ticker} "
+                        f"잔여 {remaining_qty}주 청산 미완료"
                     )
-            except Exception as _sell_error:
-                fail_count += 1
-                log_to_file(
-                    f"❌ [EMA WHIPSAW LIQUIDATION] {mode} {ticker} "
-                    f"{type(_sell_error).__name__}: {_sell_error}"
-                )
-    except Exception as _balance_error:
+
+    except Exception as balance_error:
         fail_count += 1
         log_to_file(
-            f"❌ [EMA WHIPSAW LIQUIDATION] {mode} 잔고조회 실패 "
-            f"{type(_balance_error).__name__}: {_balance_error}"
+            f"❌ [EMA WHIPSAW LIQUIDATION] {mode} 잔고/청산 처리 예외 "
+            f"{type(balance_error).__name__}: {balance_error}"
         )
+        if not remaining_by_ticker:
+            remaining_by_ticker = {
+                ticker: {"qty": None, "verified": False}
+                for ticker in _ema_whipsaw_strategy_tickers(mode)
+            }
 
-    if attempted == 0 and fail_count == 0:
-        no_positions = True
+    pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
+    if not isinstance(pending_map, dict):
+        pending_map = {}
+    if remaining_by_ticker:
+        pending_map[mode] = {
+            "mode": mode,
+            "tickers": remaining_by_ticker,
+            "updated_at": time.time(),
+            "bar_key": str(bar_key or ""),
+        }
+        LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = pending_map
+        LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True
+    else:
+        pending_map.pop(mode, None)
+        LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = pending_map
+        LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True  # Keep lock until manual /auto on.
 
     try:
         save_engine_state()
-    except Exception as _state_error:
+    except Exception as state_error:
         log_to_file(
-            f"⚠️ [EMA WHIPSAW STATE SAVE] {type(_state_error).__name__}: {_state_error}"
+            f"⚠️ [EMA WHIPSAW STATE SAVE] {type(state_error).__name__}: {state_error}"
         )
 
     return {
@@ -28750,8 +29034,8 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
         "success": success_count,
         "failed": fail_count,
         "no_positions": no_positions,
+        "remaining": remaining_by_ticker,
     }
-
 
 def handle_telegram_command(text, chat_id):
     global IS_ENGINE_RUNNING, TRADING_SHUTDOWN_TODAY, TODAY_LOSS_COUNT, LIVE_CONFIG
