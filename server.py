@@ -32706,7 +32706,23 @@ def data_thread():
                         _gainz_direction = "NEUTRAL"
                     if _gainz_direction in ("BULLISH", "BEARISH"):
                         _gainz_new_signal_event = True
-                        new_signal = _gainz_direction
+                        _event_source = str(_gainz_event.get("source") or "").upper().strip()
+                        _is_ema_primary_entry_event = _event_source == "EMA_PRIMARY_ENTRY"
+                        _is_ema_primary_bos_add_event = _event_source == "EMA_PRIMARY_BOS_ADD"
+                        _is_ema_primary_choch_exit_event = _event_source == "EMA_PRIMARY_CHOCH_EXIT"
+                        if _is_ema_primary_choch_exit_event:
+                            _ema_primary_choch_exit = True
+                            _ema_primary_exit_direction = _gainz_direction
+                            new_signal = normalize_bos_direction(
+                                _gainz_event.get("ema_direction")
+                                or quant_result.get("EMA_PRIMARY_DIRECTION")
+                            )
+                        else:
+                            new_signal = (
+                                normalize_bos_direction(_gainz_event.get("ema_direction"))
+                                if (_is_ema_primary_entry_event or _is_ema_primary_bos_add_event)
+                                else _gainz_direction
+                            )
                         _gainz_symbol = str(_gainz_event.get("symbol") or "")
                         _gainz_interval = str(_gainz_event.get("interval") or "")
                         _gainz_price = float(_gainz_event.get("price") or 0.0)
@@ -32726,7 +32742,28 @@ def data_thread():
                         _is_bos_entry_event = bool(
                             str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
                         )
-                        if _is_usa_early_bullish_event:
+                        if _is_ema_primary_entry_event:
+                            reason = (
+                                f"EMA5/EMA20 방향 전환 → {_gainz_event.get('ema_direction')} 최초 진입/방향전환 "
+                                f"| 완료 1분봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| {quant_result.get('REASON') or ''}"
+                            )
+                        elif _is_ema_primary_bos_add_event:
+                            reason = (
+                                f"EMA 방향 일치 신규 BOS → 보유수량 일부 추가진입 "
+                                f"| EMA={_gainz_event.get('ema_direction')} "
+                                f"| 완료 5분봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_choch_exit_event:
+                            reason = (
+                                f"EMA 방향 반대 CHoCH → 보유 포지션 청산만 실행 "
+                                f"| EMA={_gainz_event.get('ema_direction')} "
+                                f"| CHoCH={_gainz_direction} "
+                                f"| 완료 5분봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| 반대방향 신규진입 금지"
+                            )
+                        elif _is_usa_early_bullish_event:
                             reason = (
                                 "USA EMA520 EARLY BULLISH order event "
                                 f"| pending={int(_gainz_event.get('pending_count') or 0)}/"
@@ -32763,6 +32800,9 @@ def data_thread():
                         quant_result["SIGNAL"] = new_signal
                         quant_result["REASON"] = reason
                         _event_engine_name = (
+                            "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
+                            "EMA_PRIMARY_BOS_ADD" if _is_ema_primary_bos_add_event else
+                            "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event else
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
                             "SOX_TREND_PULLBACK"
@@ -32782,7 +32822,13 @@ def data_thread():
                             quant_result["USA_EARLY_BULLISH_ORDER_EVENT_KEY"] = str(
                                 _gainz_event.get("event_key") or ""
                             )
-                        if _is_usa_day_sox_event or _is_usa_early_bullish_event:
+                        if (
+                            _is_ema_primary_entry_event
+                            or _is_ema_primary_bos_add_event
+                            or _is_ema_primary_choch_exit_event
+                            or _is_usa_day_sox_event
+                            or _is_usa_early_bullish_event
+                        ):
                             quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                             quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                             quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
@@ -32852,8 +32898,15 @@ def data_thread():
                         quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED"] = False
                         quant_result["KOR_VERTEX_VALIDATION_PENDING"] = False
                         quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
-                        quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = (
-                            MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
+                        quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
+                        quant_result["BOS_ENTRY_TRIGGERED"] = bool(
+                            _is_ema_primary_bos_add_event
+                        )
+                        quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
+                            "EMA_PRIMARY_BOS_ADD" if _is_ema_primary_bos_add_event
+                            else "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event
+                            else "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event
+                            else str(_gainz_event.get("source") or "")
                         )
                         quant_result["BOS_ENTRY_TRIGGERED"] = bool(
                             _is_bos_entry_event or _is_usa_day_sox_event
