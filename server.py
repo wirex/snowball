@@ -386,7 +386,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.02: Add persistent /exit on/off control and /range-/rg absolute-price liquidation for USA strategy holdings.
 # 11.11.03: Remove pre-/exit buy-state snapshot restoration; /exit off now directly disables the control and allows buys.
 # 11.11.04: Align the Telegram /help header with the current code version.
-VERSION = "11.11.04"
+# 11.11.05: Make /range and /exit strictly runtime-only; remove all file persistence/restoration and clear the range on /exit off.
+VERSION = "11.11.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -743,7 +744,6 @@ LIVE_CONFIG = {
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
-    "EXIT_RANGE_UPDATED_AT": "",
     "HARD_STOP_PERCENT": 0.40,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 1.00,      # 미장 하드스탑 (%)
     "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
@@ -6818,103 +6818,6 @@ def _load_engine_state_document():
 
 
 
-def _exit_control_state_payload():
-    """사용자 지정 청산 범위와 /exit 이전 매수 차단 상태를 영구 저장한다."""
-    try:
-        range_min = LIVE_CONFIG.get("EXIT_RANGE_MIN")
-        range_max = LIVE_CONFIG.get("EXIT_RANGE_MAX")
-        range_min = float(range_min) if range_min is not None else None
-        range_max = float(range_max) if range_max is not None else None
-    except (TypeError, ValueError, OverflowError):
-        range_min = None
-        range_max = None
-
-    return {
-        "active": bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False)),
-        "range_history": bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)),
-        "range_min": range_min,
-        "range_max": range_max,
-        "range_updated_at": str(LIVE_CONFIG.get("EXIT_RANGE_UPDATED_AT") or ""),
-    }
-
-
-def _persist_exit_control_state():
-    """trading_state.json의 기존 세션 데이터를 보존하면서 청산 설정만 갱신한다."""
-    with STATE_SAVE_LOCK:
-        try:
-            state = _load_engine_state_document()
-            state["exit_control"] = _exit_control_state_payload()
-            state["version"] = state.get("version", 2)
-            state["updated_at"] = datetime.now(
-                ZoneInfo("Asia/Seoul")
-            ).isoformat()
-
-            tmp = STATE_PATH + ".exit.tmp"
-            os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(state, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, STATE_PATH)
-            return True
-        except Exception as e:
-            log_to_file(f"⚠️ [EXIT STATE] 설정 저장 실패: {type(e).__name__}: {e}")
-            return False
-
-
-def _restore_exit_control_state():
-    """서버 재시작 후 마지막 /exit 상태와 /range 설정 이력을 복원한다."""
-    global BUY_DISABLED
-    try:
-        state = _load_engine_state_document()
-        saved = state.get("exit_control") if isinstance(state, dict) else None
-        if not isinstance(saved, dict):
-            return False
-
-        range_history = bool(saved.get("range_history", False))
-        try:
-            range_min = float(saved.get("range_min")) if saved.get("range_min") is not None else None
-            range_max = float(saved.get("range_max")) if saved.get("range_max") is not None else None
-        except (TypeError, ValueError, OverflowError):
-            range_min = None
-            range_max = None
-
-        if (
-            range_history
-            and range_min is not None
-            and range_max is not None
-            and range_min > 0
-            and range_max > range_min
-            and range_min != float("inf")
-            and range_max != float("inf")
-        ):
-            LIVE_CONFIG["EXIT_RANGE_HISTORY"] = True
-            LIVE_CONFIG["EXIT_RANGE_MIN"] = range_min
-            LIVE_CONFIG["EXIT_RANGE_MAX"] = range_max
-        else:
-            LIVE_CONFIG["EXIT_RANGE_HISTORY"] = False
-            LIVE_CONFIG["EXIT_RANGE_MIN"] = None
-            LIVE_CONFIG["EXIT_RANGE_MAX"] = None
-
-        active = bool(saved.get("active", False))
-        LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = active
-        LIVE_CONFIG["EXIT_RANGE_UPDATED_AT"] = str(
-            saved.get("range_updated_at") or ""
-        )
-
-        # /exit가 켜져 있던 상태로 재시작했다면 신규 자동매수 차단도 함께 복원한다.
-        if active:
-            BUY_DISABLED = True
-
-        log_to_file(
-            f"🔄 [EXIT STATE RESTORE] active={active} "
-            f"| range_history={bool(LIVE_CONFIG.get('EXIT_RANGE_HISTORY'))} "
-            f"| range={LIVE_CONFIG.get('EXIT_RANGE_MIN')}~{LIVE_CONFIG.get('EXIT_RANGE_MAX')}"
-        )
-        return True
-    except Exception as e:
-        log_to_file(f"⚠️ [EXIT STATE] 설정 복원 실패: {type(e).__name__}: {e}")
-        return False
-
-
 def save_engine_state(preserve_last_direction=True):
     """KOR/USA 확정 신호를 저장한다.
 
@@ -7212,10 +7115,6 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
     if mode not in ("KOR", "USA"):
         return "invalid_mode"
-
-    # Exit controls are global user settings, so restore them even if this
-    # market has no same-day direction snapshot.
-    _restore_exit_control_state()
 
     if not os.path.exists(STATE_PATH):
         log_to_file(
@@ -24361,7 +24260,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.04)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.05)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -24379,8 +24278,8 @@ def handle_telegram_command(text, chat_id):
             "• /stop : 엔진 전체 정지 (자동 매수·매도 중지)\n"
             "• /start : 엔진 재개, 신규 매수 허용 및 당일 셧다운 해제\n"
             "• /exit 또는 /exit on : 신규 자동 매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
-            "• /exit off : 사용자 범위 감시 종료 및 신규 자동매수 허용\n"
-            "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산\n\n"
+            "• /exit off : 사용자 범위 감시 종료, 범위 초기화 및 신규 자동매수 허용\n"
+            "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산 (실행 중에만 유지)\n\n"
             "🌐 시장 모드\n"
             "• /mode 또는 /mo : 현재 모드/실제 적용 시장 조회\n"
             "• /mode kor 또는 /mo kor : KOR 모드 수동 지정\n"
@@ -24415,7 +24314,7 @@ def handle_telegram_command(text, chat_id):
             "• /ai kor, /ai kr, /ai 국장 : KOR 분석\n\n"
             "⚠️ 주의\n"
             "• /exit는 신규 자동매수를 차단합니다. /rg 범위가 저장되어 있으면 USA 전략 보유 종목의 가격이 범위 밖일 때 추가 청산합니다.\n"
-            "• /rg 이력이 없으면 기존 하드/소프트 스탑 조건을 그대로 사용합니다. /exit off는 매수 차단을 해제합니다.\n"
+            "• /rg 범위는 파일에 저장하지 않습니다. 서버 재시작 또는 /exit off 시 초기화되며, 미설정 시 기본 하드/소프트 스탑을 사용합니다.\n"
             "• /stop 은 엔진을 정지시킵니다. /start 는 엔진을 재개하고 당일 셧다운 상태도 해제합니다.\n"
             "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
         )
@@ -24624,7 +24523,6 @@ def handle_telegram_command(text, chat_id):
         reset_daily_variables()
         BUY_DISABLED = False
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
-        _persist_exit_control_state()
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
         LIVE_CONFIG["_LAST_FLAT_FILL"] = None
@@ -24975,7 +24873,6 @@ def handle_telegram_command(text, chat_id):
         IS_ENGINE_RUNNING = True
         BUY_DISABLED = False
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
-        _persist_exit_control_state()
         TRADING_SHUTDOWN_TODAY = False
         TODAY_LOSS_COUNT = 0
         log_to_file("▶️ [ENGINE] 텔레그램 명령으로 매매 엔진 재개 및 당일 셧다운 해제")
@@ -25083,7 +24980,7 @@ def handle_telegram_command(text, chat_id):
                 _range_max_status = float(LIVE_CONFIG.get("EXIT_RANGE_MAX") or 0)
                 _range_state_status = (
                     "감시 중" if bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
-                    else "저장됨 (/exit on 시 적용)"
+                    else "설정됨 (현재 실행 중에만 유지)"
                 )
                 send_telegram_message(
                     f"📏 [EXIT RANGE] USA 가격 범위\n"
@@ -25094,7 +24991,7 @@ def handle_telegram_command(text, chat_id):
                 )
             else:
                 send_telegram_message(
-                    "📏 [EXIT RANGE] 저장된 /rg 설정 이력이 없습니다.\n"
+                    "📏 [EXIT RANGE] 현재 지정된 /rg 범위가 없습니다.\n"
                     "• 기존 기본 하드/소프트 스탑 조건을 사용합니다.\n"
                     "• 설정: /rg 하한 상한 (예: /rg 25 45)"
                 )
@@ -25123,10 +25020,6 @@ def handle_telegram_command(text, chat_id):
         LIVE_CONFIG["EXIT_RANGE_HISTORY"] = True
         LIVE_CONFIG["EXIT_RANGE_MIN"] = _range_min_new
         LIVE_CONFIG["EXIT_RANGE_MAX"] = _range_max_new
-        LIVE_CONFIG["EXIT_RANGE_UPDATED_AT"] = datetime.now(
-            ZoneInfo("Asia/Seoul")
-        ).isoformat()
-        _persist_exit_control_state()
 
         _range_active_text = (
             "현재 즉시 감시 적용" if bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
@@ -25137,7 +25030,7 @@ def handle_telegram_command(text, chat_id):
             f"high={_range_max_new:g} active={bool(LIVE_CONFIG.get('EXIT_CONTROL_ACTIVE', False))}"
         )
         send_telegram_message(
-            f"✅ [EXIT RANGE] 설정 저장 완료\n"
+            f"✅ [EXIT RANGE] 범위 설정 완료 (현재 실행 중에만 유지)\n"
             f"• 하한: ${_range_min_new:g} 이하 → 전량 청산\n"
             f"• 상한: ${_range_max_new:g} 이상 → 전량 청산\n"
             f"• 적용: {_range_active_text}\n"
@@ -25153,8 +25046,7 @@ def handle_telegram_command(text, chat_id):
         if _exit_action == "on":
             LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = True
             BUY_DISABLED = True
-            _persist_exit_control_state()
-
+    
             if bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)):
                 _exit_range_text = (
                     f"• 사용자 범위: ${float(LIVE_CONFIG.get('EXIT_RANGE_MIN')):g} 이하 "
@@ -25175,16 +25067,18 @@ def handle_telegram_command(text, chat_id):
         else:
             LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
             BUY_DISABLED = False
-            _persist_exit_control_state()
-
+    
             log_to_file(
                 "🔵 [ENGINE] /exit off | 범위 청산 감시 OFF "
                 "| 신규 자동매수 허용"
             )
+            LIVE_CONFIG["EXIT_RANGE_HISTORY"] = False
+            LIVE_CONFIG["EXIT_RANGE_MIN"] = None
+            LIVE_CONFIG["EXIT_RANGE_MAX"] = None
             send_telegram_message(
                 "🔵 [/exit OFF] 사용자 지정 범위 청산 감시를 종료했습니다.\n"
                 "• 신규 자동매수: 허용\n"
-                "• 마지막 /rg 가격 범위: 저장 유지 (다음 /exit on에서 재사용)\n"
+                "• 현재 /rg 가격 범위: 초기화\n"
                 "• 기존 기본 하드/소프트 스탑 감시는 계속 작동합니다."
             )
 
