@@ -13674,14 +13674,24 @@ def master_quant_engine(
         ),
     )
 
-    # 11.08.06: Expose BOS as the master direction immediately; EMA520 remains a candidate only.
-    result.update(apply_bos_final_direction(result, enabled=True))
-    result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
-    result["ENGINE"] = "SWING_BOS_5M"
-    result["RESOLVED_ENGINE"] = "SWING_BOS_5M"
-    result["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
-    LIVE_CONFIG["RESOLVED_ENGINE"] = "SWING_BOS_5M"
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
+    # 11.10.03: EMA520 owns direction; BOS/CHoCH remain management events only.
+    _ema_primary_direction = normalize_bos_direction(
+        result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
+    )
+    result["TREND_DIRECTION"] = _ema_primary_direction
+    result["FINAL_SIGNAL_DIRECTION"] = _ema_primary_direction
+    result["SIGNAL"] = _ema_primary_direction
+    result["BOS_FINAL_DIRECTION"] = normalize_bos_direction(result.get("SWING_BOS_5M_DIRECTION"))
+    result["BOS_FINAL_DIRECTION_ENABLED"] = False
+    result["BOS_ENTRY_ALLOWED"] = False
+    result["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+    result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
+    result["ENGINE"] = "EMA520_CROSS_1M"
+    result["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
+    result["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
+    LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+    LIVE_CONFIG["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "EMA520_CROSS_1M"
     return result
 
 
@@ -30707,25 +30717,11 @@ def data_thread():
             _bos_source_df = df_lev
             _bos_source_symbol = str(CURRENT_LEV or "KOR_CURRENT_LEV").upper().strip()
             _bos_source_meta = {
-                "available": True, "is_live": True,
-                "context": "KOR_LIVE_INSTRUMENT", "data_age_minutes": None,
+                "available": bool(df_lev is not None and not df_lev.empty),
+                "is_live": True,
+                "context": "KIS_1M_SHARED_SOURCE",
+                "data_age_minutes": None,
             }
-            if mode == "USA":
-                _bos_source_symbol = "^SOX"
-                try:
-                    _bos_source_df, _bos_source_meta = fetch_usa_sox_bos_dataframe()
-                except Exception as _sox_bos_source_error:
-                    _bos_source_df = pd.DataFrame()
-                    _bos_source_meta = {
-                        "available": False, "is_live": False,
-                        "context": "SOX_SOURCE_UNAVAILABLE",
-                        "reason": f"{type(_sox_bos_source_error).__name__}: {_sox_bos_source_error}",
-                    }
-                    log_event_keepalive(
-                        "USA_SOX_BOS_SOURCE_MAIN_ERROR",
-                        f"⚠️ [USA SOX BOS SOURCE] main loop error: {_bos_source_meta['reason']}",
-                        interval_sec=60,
-                    )
             quant_result = master_quant_engine(
                 df_lev,
                 bos_df=_bos_source_df,
@@ -31992,7 +31988,7 @@ def data_thread():
                 _close_anchor_direction = _close_prefilter_candidate
                 _close_anchor_valid = True
 
-            if _close_prefilter_blocked:
+            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE != "SWING_BOS_5M":
                 _blocked_close_candidate = _close_prefilter_candidate
                 new_signal = (
                     _close_prefilter_previous
@@ -32131,7 +32127,7 @@ def data_thread():
             # 10.29.07: Use only a fresh, same-day Naver briefing as an optional MA5/MA20 reversal confirmation.
             # Naver never creates a direction on its own; a conflict delays the reversal until
             # strong EMA20/fast-reversal confirmation or three distinct aligned completed bars.
-            if MAIN_SIGNAL_SOURCE != "GAINZALGO" and not kor_gap_open_entry_active:
+            if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "SWING_BOS_5M") and not kor_gap_open_entry_active:
                 _naver_gate_signal_before = str(new_signal or "").upper().strip()
                 new_signal, reason = _apply_naver_cross_direction_gate(
                     new_signal,
