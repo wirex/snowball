@@ -360,7 +360,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
 VERSION = "11.10.03"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.10.02"
+USA_ENGINE_VERSION = "11.10.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -16009,11 +16009,13 @@ def execute_decision(
         # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
         # Exits, hard/soft stops and other risk-management paths remain independent.
         _bos_authority_enabled = bool(
-            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+            MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+            and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
         _bos_filter_enabled = bool(
-            LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
+            MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+            and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
             and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", True)
         )
         _bos_direction = normalize_bos_direction(
@@ -16391,7 +16393,7 @@ def execute_decision(
         )
         return False
 
-    if TRADING_SHUTDOWN_TODAY:
+    if TRADING_SHUTDOWN_TODAY and not risk_exit_only:
         log_to_file(
             "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
         )
@@ -33796,22 +33798,16 @@ def data_thread():
                 _bos_source_age = quant_result.get("SWING_BOS_5M_SOURCE_DATA_AGE_MIN")
                 _bos_source_context = str(quant_result.get("SWING_BOS_5M_SOURCE_CONTEXT") or "")
                 _bos_source_line = (
-                    f"• BOS 데이터: PHLX SOX({_bos_source_label}) "
+                    f"• BOS 데이터: KIS 1분봉({_bos_source_label}) "
                     + (
                         f"| 최신 완료봉 경과={float(_bos_source_age):.1f}분"
                         if _bos_source_age is not None else "| 시각 확인 불가"
                     )
                     + (f" | {_bos_source_context}" if _bos_source_context else "")
                     + "\n"
-                    if mode == "USA" else ""
                 )
                 _direction_engine_label = (
-                    "완료 1분 SOX 가격충격 CHoCH" if _price_action_direction_override
-                    else (
-                        f"SOX(^SOX) 5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}"
-                        if mode == "USA" else
-                        f"5분 BOS | 상태={quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')}"
-                    )
+                    f"EMA5/EMA20 완료 1분봉 | BOS 관리 이벤트={quant_result.get('EMA_PRIMARY_ACTION') or 'HOLD'}"
                 )
                 _price_action_detail = (
                     f"• 가격충격: 1m={float(quant_result.get('SWING_BOS_5M_PRICE_ACTION_1M_PCT') or 0):+.2f}% "
@@ -33831,7 +33827,7 @@ def data_thread():
                     f"• 확정 엔진: {_direction_engine_label}\n"
                     f"{_bos_source_line}"
                     f"{_price_action_detail}"
-                    f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
+                    f"• BOS/CHoCH 관리 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
                     + (
                         "• 구분: 확정 방향 알림 (SOX 추세·눌림목 진입 조건/주문과 별개)"
                         if _usa_day_sox_strategy_active else
@@ -34297,7 +34293,7 @@ def data_thread():
                         )
                         + f"• 판단: {target_word}\n"
                         f"• 최종 방향 엔진: {_timing_direction_engine_label}\\n"
-                        f"• 구조 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
+                        f"• BOS/CHoCH 관리 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
                         f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
                         f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
                         + (f" | {_entry_reason}" if _entry_reason else "")
