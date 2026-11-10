@@ -33694,6 +33694,9 @@ def data_thread():
                 _ema_primary_choch_risk_exit = bool(
                     quant_result.get("EMA_PRIMARY_CHOCH_RISK_EXIT", False)
                 )
+                _ema_primary_bos_add_event = bool(
+                    quant_result.get("EMA_PRIMARY_BOS_ADD", False)
+                )
                 execution_signal = (
                     "NEUTRAL"
                     if _ema_primary_choch_risk_exit
@@ -33841,6 +33844,14 @@ def data_thread():
                             f"• KODEX 200(1배, 069500): {_kor_lev_text}\n"
                             f"• KODEX 인버스(-1배, 114800): {_kor_inv_text}\n"
                             f"• 선택 대상: {_kor_selected_name}"
+                        )
+
+                    if _ema_primary_choch_risk_exit:
+                        signal_selected_ticker = "보유 포지션"
+                        signal_selected_price = None
+                        signal_price_text = (
+                            "💵 청산 대상: KIS 잔고에서 확인되는 현재 보유 레버리지/인버스 포지션 "
+                            "(실제 매도 수량·체결가는 KIS 주문/잔고 확인 결과 기준)"
                         )
 
                     # 10.26.03: Observation mode records a separate paper position at the quoted ETF prices.
