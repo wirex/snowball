@@ -29434,12 +29434,73 @@ def handle_telegram_command(text, chat_id):
         if arg in ("on", "true", "1", "auto", "자동"):
             OBSERVATION_MODE = False
             LIVE_CONFIG["OBSERVATION_MODE"] = False
+
+            # If emergency liquidation left strategy shares behind, permit SELL/stop
+            # protection but keep automated BUYs blocked until a fresh balance is flat.
+            _whipsaw_pending_map = LIVE_CONFIG.get("EMA520_WHIPSAW_LIQUIDATION_PENDING") or {}
+            if not isinstance(_whipsaw_pending_map, dict):
+                _whipsaw_pending_map = {}
+            _whipsaw_pending_mode = (
+                CURRENT_MODE if CURRENT_MODE in _whipsaw_pending_map
+                else next(iter(_whipsaw_pending_map), "")
+            )
+            _whipsaw_pending = _whipsaw_pending_map.get(_whipsaw_pending_mode) if _whipsaw_pending_mode else None
+            if _whipsaw_pending:
+                _whipsaw_pending_mode = str(
+                    (_whipsaw_pending or {}).get("mode") or _whipsaw_pending_mode
+                ).upper()
+
+            _whipsaw_block_remaining = False
+            _whipsaw_remaining_lines = []
+            if _whipsaw_pending and _whipsaw_pending_mode in ("KOR", "USA"):
+                _pending_holdings, _pending_balance_fresh, _pending_balance_ts = _ema_whipsaw_refresh_holdings(
+                    _whipsaw_pending_mode
+                )
+                if _pending_balance_fresh:
+                    _pending_strategy_tickers = _ema_whipsaw_strategy_tickers(_whipsaw_pending_mode)
+                    _pending_remaining = {}
+                    for _pending_ticker in _pending_strategy_tickers:
+                        try:
+                            _pending_qty = int(float(((_pending_holdings.get(_pending_ticker) or {}).get("qty", 0)) or 0))
+                        except (TypeError, ValueError, OverflowError):
+                            _pending_qty = 0
+                        if _pending_qty > 0:
+                            _pending_remaining[_pending_ticker] = _pending_qty
+                    if _pending_remaining:
+                        _whipsaw_block_remaining = True
+                        _whipsaw_pending_map[_whipsaw_pending_mode] = {
+                            "mode": _whipsaw_pending_mode,
+                            "tickers": {
+                                _tk: {"qty": _qty, "verified": True}
+                                for _tk, _qty in _pending_remaining.items()
+                            },
+                            "updated_at": time.time(),
+                        }
+                        _whipsaw_remaining_lines = [
+                            f"• 잔여 보유: {_tk} {_qty}주"
+                            for _tk, _qty in _pending_remaining.items()
+                        ]
+                    else:
+                        _whipsaw_pending_map.pop(_whipsaw_pending_mode, None)
+                else:
+                    _whipsaw_block_remaining = True
+                    _whipsaw_remaining_lines = [
+                        "• 잔고 재확인 실패: 잔여 수량 확인 전 신규매수를 차단합니다."
+                    ]
+                LIVE_CONFIG["EMA520_WHIPSAW_LIQUIDATION_PENDING"] = _whipsaw_pending_map
+
+            _whipsaw_block_remaining = bool(
+                _whipsaw_block_remaining or _whipsaw_pending_map
+            )
+            LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = _whipsaw_block_remaining
             # Manual /auto on is the sole re-arm action after an EMA whipsaw shutdown.
             _whipsaw_guard_states = LIVE_CONFIG.setdefault("_EMA520_WHIPSAW_GUARD_STATE", {})
             if not isinstance(_whipsaw_guard_states, dict):
                 _whipsaw_guard_states = {}
                 LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_guard_states
             for _whipsaw_mode in ("KOR", "USA"):
+                if _whipsaw_block_remaining and _whipsaw_mode in _whipsaw_pending_map:
+                    continue
                 _whipsaw_guard_states[_whipsaw_mode] = {
                     "session_date": _session_date(_whipsaw_mode),
                     "recent_flip_events": [],
@@ -29450,7 +29511,12 @@ def handle_telegram_command(text, chat_id):
                     "shutdown_alerted": False,
                     "shutdown_action_done": False,
                 }
-            log_to_file("🟢 [/auto on] 사용자 수동 재가동 — KOR/USA EMA 휩소 보호 카운터 초기화")
+            log_to_file(
+                "🟢 [/auto on] 사용자 수동 재가동 — "
+                + ("잔여 포지션 확인 전까지 신규 BUY 잠금 유지, 자동 SELL/손절 허용"
+                   if _whipsaw_block_remaining
+                   else "전략 포지션 잔량 없음 확인, KOR/USA EMA 휩소 보호 카운터 초기화")
+            )
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             try:
@@ -29466,9 +29532,16 @@ def handle_telegram_command(text, chat_id):
                     f"⚠️ [/auto on] 세션 상태 초기화 실패: "
                     f"{type(_auto_on_session_error).__name__}: {_auto_on_session_error}"
                 )
+            _auto_on_lock_notice = (
+                "⚠️ 휩소 청산 잔량 또는 잔고 미확인으로 신규 자동매수 잠금 유지\n"
+                + ("\n".join(_whipsaw_remaining_lines) + "\n" if _whipsaw_remaining_lines else "")
+                + "기존 포지션 자동 SELL/손절은 계속 허용됩니다.\n"
+                if _whipsaw_block_remaining else ""
+            )
             send_telegram_message(
                 "🤖 자동매매 ON\n"
-                "USA DAY / PREMARKET / REGULAR / AFTER 전 세션 BUY/SELL 허용\n"
+                + _auto_on_lock_notice
+                + "USA DAY / PREMARKET / REGULAR / AFTER 전 세션 BUY/SELL 허용\n"
                 "USA DAY: KST 10:00~16:50(서머타임) / 10:00~17:50(표준시), 종료 10분 전 전량 청산\n"
                 "USA PREMARKET: 세션 시작부터 BUY/SELL 허용\n"
                 "USA REGULAR: 정규장 BUY/SELL 허용\n"
@@ -29506,6 +29579,8 @@ def handle_telegram_command(text, chat_id):
 
         if not IS_ENGINE_RUNNING:
             buy_status_str = "🔴 전체 정지 (/stop)"
+        elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
+            buy_status_str = "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
         elif BUY_DISABLED:
             buy_status_str = "🟠 신규 매수 금지 중 (/exit)"
         else:
