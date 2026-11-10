@@ -29804,6 +29804,9 @@ def data_thread():
                         LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
                     _timing_telegram_sent = bool(send_telegram_message(timing_msg))
                     if _timing_telegram_sent:
+                        # The [매매] message also fulfills the matching Direction notice.
+                        if _direction_notice_required:
+                            _direction_notice_map[mode] = _direction_notice_record
                         # A successful initial [매매] message already contains the startup direction.
                         if mode == engine_startup_mode and new_signal in ("BULLISH", "BEARISH"):
                             startup_direction_notice_sent = True
