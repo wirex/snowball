@@ -19,6 +19,7 @@ def resolve_ema_primary_bos_actions(
     bos_event_type: object,
     bos_new_event: bool,
     ema_direction_changed: bool,
+    bos_scale_in_already_used: bool = False,
 ) -> dict:
     """Resolve independent actions without allowing BOS to replace EMA direction.
 
@@ -38,6 +39,7 @@ def resolve_ema_primary_bos_actions(
         and bos == ema
         and has_new_bos_event
         and event_type in _BOS_TYPES
+        and not bool(bos_scale_in_already_used)
     )
     choch_exit = bool(
         not ema_entry
