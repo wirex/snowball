@@ -24367,7 +24367,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (10.27.22)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.02)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
