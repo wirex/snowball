@@ -28850,7 +28850,7 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
                 attempted += 1
                 is_flat = False
                 remaining_qty = int(initial_qty)
-                balance_fresh = True
+                balance_fresh = False
 
                 # 1차: 기존 실행 경로 유지(KOR 시장가 / USA 현재 Bid1 지정가).
                 # 2차: 재조회한 현재 Bid1. 3차: 현재 Bid1에서 정확히 1틱 낮춘 지정가.
@@ -28893,6 +28893,8 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
                         f"🚨 [EMA WHIPSAW SELL] {mode} {ticker} {remaining_qty}주 "
                         f"| {stage_label} | limit={retry_price if retry_price else 'MARKET/BID1'}"
                     )
+                    # Until a newer post-order balance confirms the remainder, quantity is unverified.
+                    balance_fresh = False
                     execute_order(
                         ticker,
                         "SELL",
