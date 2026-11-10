@@ -32922,15 +32922,16 @@ def data_thread():
                                 f"🛑 [EMA5/20 휩소 보호 발동] {mode}\n"
                                 f"• 최근 10분 EMA 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
                                 f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\n"
-                                "• 자동매매: OFF — 직접 /auto on 하기 전까지 재개하지 않음\n"
+                                f"• 신규 자동매수: 차단 — /auto on으로 수동 재개\n"
+                                "• 기존 자동 매도/손절: 보호 기능 유지\n"
                                 + (
-                                    "• 보유 포지션: 청산 대상 없음"
+                                    "• 전략 보유 포지션: 청산 대상 없음"
                                     if _whipsaw_liquidation.get("no_positions")
-                                    else f"• 전량 매도 주문: 접수 {int(_whipsaw_liquidation.get('success', 0) or 0)}건 / "
-                                         f"실패 {int(_whipsaw_liquidation.get('failed', 0) or 0)}건"
+                                    else f"• 전략 ETF 청산 완료: {int(_whipsaw_liquidation.get('success', 0) or 0)}종목 / "
+                                         f"미완료: {int(_whipsaw_liquidation.get('failed', 0) or 0)}종목"
                                 )
                                 + (
-                                    "\n• 실패한 매도는 계좌 잔고 확인 후 수동 청산 필요"
+                                    "\n• 잔여 수량은 현재 Bid1 → 1틱 낮은 가격으로 재청산을 시도하며, 미완료 시 매수 잠금/매도 보호를 유지합니다."
                                     if int(_whipsaw_liquidation.get("failed", 0) or 0) > 0
                                     else ""
                                 )
