@@ -30571,7 +30571,7 @@ def data_thread():
             reason = quant_result.get("REASON", "사유 없음")
             _kor_gap_open_entry_ctx = (
                 _claim_kor_preopen_gap_entry()
-                if mode == "KOR" and MAIN_SIGNAL_SOURCE == "EMA520" else None
+                if mode == "KOR" and MAIN_SIGNAL_SOURCE != "EMA520" else None
             )
 
             # 10.27.14: Do not let an unconfirmed/stale internal EMA direction overwrite FINAL KOR direction.
@@ -30907,7 +30907,7 @@ def data_thread():
             # Do not release it merely because the EMA engine still reports its pre-breakout BEARISH direction.
             # The evaluator marks a failure only after the configured number of completed bars closes below the invalidation line.
             usa_resistance_breakout = {"status": "DISABLED", "confirmed": False, "newly_confirmed": False}
-            if mode == "USA":
+            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
                 usa_resistance_breakout = _evaluate_usa_resistance_breakout_1m(df_lev)
 
                 _rb_fresh_confirm = bool(usa_resistance_breakout.get("newly_confirmed", False))
@@ -31778,7 +31778,7 @@ def data_thread():
                 _close_anchor_direction = _close_prefilter_candidate
                 _close_anchor_valid = True
 
-            if _close_prefilter_blocked:
+            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE != "EMA520":
                 _blocked_close_candidate = _close_prefilter_candidate
                 new_signal = (
                     _close_prefilter_previous
@@ -31823,6 +31823,7 @@ def data_thread():
                     log_to_file(_close_prefilter_note)
                     LIVE_CONFIG["_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY"] = _close_prefilter_log_key
             else:
+                _close_prefilter_blocked = False
                 quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
 
             # 공유 실행 경로(KOR early-entry 포함)도 아래에서 이 기준가를 사용한다.
@@ -31917,7 +31918,7 @@ def data_thread():
             # 10.29.07: Use only a fresh, same-day Naver briefing as an optional MA5/MA20 reversal confirmation.
             # Naver never creates a direction on its own; a conflict delays the reversal until
             # strong EMA20/fast-reversal confirmation or three distinct aligned completed bars.
-            if MAIN_SIGNAL_SOURCE != "GAINZALGO" and not kor_gap_open_entry_active:
+            if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "EMA520") and not kor_gap_open_entry_active:
                 _naver_gate_signal_before = str(new_signal or "").upper().strip()
                 new_signal, reason = _apply_naver_cross_direction_gate(
                     new_signal,
@@ -33745,7 +33746,12 @@ def data_thread():
                     not open_quiet
                     and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                     and is_regular_auto_trade_session(mode, execution_side)
-                    and (mode != "USA" or usa_actionable_flip or _ema_primary_choch_risk_exit)
+                    and (
+                        mode != "USA"
+                        or usa_actionable_flip
+                        or _ema_primary_bos_add_event
+                        or _ema_primary_choch_risk_exit
+                    )
                     and "⏳" not in str(reason)
                 )
 
@@ -34332,6 +34338,11 @@ def data_thread():
                     f"ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → "
                     f"재알림/재매매 없음 | direction={new_signal}"
                 )
+
+            if MAIN_SIGNAL_SOURCE == "EMA520":
+                quant_result["DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                quant_result["STRUCTURE_AUTHORITY"] = "KIS_5M_BOS_CHOCH"
+                quant_result["MARKET_DATA_AUTHORITY"] = "KIS_1M_MINUTE_BARS"
 
             # NEUTRAL이면 신규 매매하지 않고 기존 포지션을 유지한다.
 
