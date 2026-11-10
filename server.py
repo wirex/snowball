@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.03
-# 11.10.03: KIS 1m source for EMA/BOS; EMA direction authority with BOS scale-in and CHoCH exit.
+# Version: 11.10.04
+# 11.10.04: EMA520 primary direction; shared KIS 1m bars feed EMA and 5m BOS management.
+# Same-direction BOS adds at most 50% once per EMA trend; opposite CHoCH exits only.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
@@ -358,9 +359,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.03"
-KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.10.03"
+VERSION = "11.10.04"
+KOR_ENGINE_VERSION = "11.10.04"
+USA_ENGINE_VERSION = "11.10.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -396,10 +397,9 @@ from telegram_direction_light import (
     prepend_telegram_direction_light,
 )
 
-# 11.08.03: BOS is the production authority for both market direction and new entries.
-# Ignore the legacy SNOWBALL_MAIN_SIGNAL_SOURCE environment override so GainzAlgo/EMA520
-# cannot silently become the primary entry trigger again.
-MAIN_SIGNAL_SOURCE = "SWING_BOS_5M"
+# 11.10.04: EMA520 owns market direction and first entry; 5m BOS/CHoCH manages held positions.
+# The BOS engine is never permitted to replace the EMA direction.
+MAIN_SIGNAL_SOURCE = "EMA520"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 _GAINZALGO_NAVER_RECHECK_QUEUE = []
@@ -7258,6 +7258,10 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE"), dict) else {}
                 ),
+                "EMA_PRIMARY_BOS_ACTION_STATE": dict(
+                    ((LIVE_CONFIG.get("_EMA_PRIMARY_BOS_ACTION_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_EMA_PRIMARY_BOS_ACTION_STATE"), dict) else {}
+                ),
                 "GOOGLE_AI_OBSERVER_LAST_TS": float(
                     LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0
                 ),
@@ -7778,6 +7782,15 @@ def apply_saved_engine_state(current_mode: str) -> str:
             saved_trend in ("BULLISH", "BEARISH")
         )
         LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = saved_trend
+
+        _saved_ema_action_state = saved.get("EMA_PRIMARY_BOS_ACTION_STATE")
+        if isinstance(_saved_ema_action_state, dict):
+            _ema_action_states = LIVE_CONFIG.get("_EMA_PRIMARY_BOS_ACTION_STATE") or {}
+            if not isinstance(_ema_action_states, dict):
+                _ema_action_states = {}
+            _ema_action_states[mode] = dict(_saved_ema_action_state)
+            LIVE_CONFIG["_EMA_PRIMARY_BOS_ACTION_STATE"] = _ema_action_states
+
 
         _bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
         if not isinstance(_bos_states, dict):
@@ -8356,7 +8369,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # 11.08.05: Recover completed prior-session candles for the USA DAY SOX 15m EMA trend filter.
         # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
         # current-session VWAP, pullback, or BOS entry triggers.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
             _prior_gainz_context_rows = sum(
                 1 for _row in buf
                 if isinstance(_row, dict)
@@ -8503,7 +8516,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
                 _archive_usa_session_bar(ticker, last)
                 _preserve_gainz_context = bool(
                     mode == "USA"
-                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M")
+                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520")
                     and last_session in ("DAY", "PRE", "REG", "AFTER")
                     and current_session in ("DAY", "PRE", "REG", "AFTER")
                 )
@@ -8647,7 +8660,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         )
         # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
         # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M") and ticker == USA_LEV:
+        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520") and ticker == USA_LEV:
             # GainzAlgo's 5-minute VWAP should use as much of the current session as the
             # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
             max_len = max(1000, configured_max_len)
@@ -16009,12 +16022,12 @@ def execute_decision(
         # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
         # Exits, hard/soft stops and other risk-management paths remain independent.
         _bos_authority_enabled = bool(
-            MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+            MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520")
             and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
         _bos_filter_enabled = bool(
-            MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+            MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520")
             and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
             and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", True)
         )
@@ -16482,6 +16495,20 @@ def execute_decision(
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
 
     # ----------------------------------------------------------
+    if scale_in_allowed and not risk_exit_only:
+        _same_direction_position_exists = bool(
+            (trigger_signal == "BULLISH" and lev_qty > 0 and inv_qty <= 0)
+            or (trigger_signal == "BEARISH" and inv_qty > 0 and lev_qty <= 0)
+        )
+        if not _same_direction_position_exists:
+            log_to_file(
+                f"🛑 [EMA PRIMARY BOS ADD BLOCK] {mode} {trigger_signal} "
+                f"| LEV={lev_qty:g} INV={inv_qty:g} "
+                "| 동일 방향 단일 보유 포지션이 없어 추가매수 주문 중단"
+            )
+            return False
+
+
     # 10.04.05 USA FLIP 보호
     #   A) 실제 FLIP 후 12분 동안 반대 FLIP 재전환 금지
     #   B) 보유 120분 이상 + 현재 손익 -2% 미만 + 직전 1분
@@ -16630,7 +16657,8 @@ def execute_decision(
     #    단, 양쪽 동시 보유는 아래 청산 안전경로로 보낸다.
     # ----------------------------------------------------------
     if (
-        trigger_signal == "BULLISH"
+        not risk_exit_only
+        and trigger_signal == "BULLISH"
         and lev_qty > 0
         and inv_qty <= 0
     ):
@@ -16648,6 +16676,23 @@ def execute_decision(
                     LIVE_CONFIG["LAST_BOS_ADD_EVENT_KEY"] = str(
                         (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
                     )
+                    _scale_states = LIVE_CONFIG.setdefault("_EMA_PRIMARY_BOS_ACTION_STATE", {})
+                    if not isinstance(_scale_states, dict):
+                        _scale_states = {}
+                        LIVE_CONFIG["_EMA_PRIMARY_BOS_ACTION_STATE"] = _scale_states
+                    _scale_state = _scale_states.get(mode)
+                    if not isinstance(_scale_state, dict):
+                        _scale_state = {}
+                    _scale_state.update({
+                        "ema_direction": trigger_signal,
+                        "scale_in_used": True,
+                        "last_scale_in_event_key": str(
+                            (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
+                        ),
+                        "scale_in_ts": time.time(),
+                    })
+                    _scale_states[mode] = _scale_state
+                    save_engine_state()
                 return bool(_scale_ok)
         log_to_file(
             f"ℹ️ [DECISION] BULLISH → 이미 {target_lev} "
@@ -16656,7 +16701,8 @@ def execute_decision(
         return True
 
     if (
-        trigger_signal == "BEARISH"
+        not risk_exit_only
+        and trigger_signal == "BEARISH"
         and inv_qty > 0
         and lev_qty <= 0
     ):
@@ -16674,6 +16720,23 @@ def execute_decision(
                     LIVE_CONFIG["LAST_BOS_ADD_EVENT_KEY"] = str(
                         (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
                     )
+                    _scale_states = LIVE_CONFIG.setdefault("_EMA_PRIMARY_BOS_ACTION_STATE", {})
+                    if not isinstance(_scale_states, dict):
+                        _scale_states = {}
+                        LIVE_CONFIG["_EMA_PRIMARY_BOS_ACTION_STATE"] = _scale_states
+                    _scale_state = _scale_states.get(mode)
+                    if not isinstance(_scale_state, dict):
+                        _scale_state = {}
+                    _scale_state.update({
+                        "ema_direction": trigger_signal,
+                        "scale_in_used": True,
+                        "last_scale_in_event_key": str(
+                            (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
+                        ),
+                        "scale_in_ts": time.time(),
+                    })
+                    _scale_states[mode] = _scale_state
+                    save_engine_state()
                 return bool(_scale_ok)
         log_to_file(
             f"ℹ️ [DECISION] BEARISH → 이미 {target_inv} "
@@ -16756,7 +16819,9 @@ def execute_decision(
 
     # 현재 Quant 방향과 반대인 포지션을 먼저 청산한다.
     # 양쪽 동시 보유 등 비정상 상태에서는 두 포지션 모두 청산한다.
-    if trigger_signal in ("BULLISH", "BEARISH"):
+    if risk_exit_only:
+        sell_positions = positions
+    elif trigger_signal in ("BULLISH", "BEARISH"):
         desired_ticker = (
             target_lev if trigger_signal == "BULLISH" else target_inv
         )
@@ -16963,16 +17028,40 @@ def execute_decision(
             return False
 
         send_telegram_message(
-            f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
-            f"→ {trigger_signal} 방향 매수 진행"
+            (
+                f"🛑 [CHoCH 청산] {mode} {sell_ticker} 매도 완료\n"
+                "→ 반대 ETF 신규매수 없이 현금 대기"
+            )
+            if risk_exit_only else
+            (
+                f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
+                f"→ {trigger_signal} 방향 매수 진행"
+            )
         )
 
         if TRADING_SHUTDOWN_TODAY:
             log_to_file(
                 "🚫 [SWITCH] 청산으로 당일 셧다운 발동 → 신규매수 중단"
             )
-            _set_ai_final_direction("NEUTRAL")
+            _set_ai_final_direction(
+                _ai_norm_direction((quant_result or {}).get("EMA_PRIMARY_DIRECTION"))
+                if risk_exit_only and isinstance(quant_result, dict)
+                else "NEUTRAL"
+            )
             return True
+
+    if risk_exit_only:
+        _risk_exit_ema_direction = _ai_norm_direction(
+            (quant_result or {}).get("EMA_PRIMARY_DIRECTION")
+            if isinstance(quant_result, dict) else ""
+        )
+        if _risk_exit_ema_direction in ("BULLISH", "BEARISH"):
+            _set_ai_final_direction(_risk_exit_ema_direction)
+        log_to_file(
+            f"🛑 [CHoCH EXIT ONLY COMPLETE] {mode} "
+            f"| EMA={_risk_exit_ema_direction} | 반대 ETF 신규매수 생략"
+        )
+        return True
 
     # ----------------------------------------------------------
     # 5) 청산 체결 확인 후 즉시 Gemini FINAL 방향으로 신규매수.
@@ -30793,7 +30882,7 @@ def data_thread():
                 bos_source_symbol=_bos_source_symbol,
                 bos_source_meta=_bos_source_meta,
             )
-            if MAIN_SIGNAL_SOURCE == "SWING_BOS_5M" and bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+            if MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520") and bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 _ema_previous_for_primary = normalize_bos_direction(
                     quant_result.get("EMA520_PREVIOUS_DIRECTION")
                     or quant_result.get("MA10_PREVIOUS_DIRECTION")
@@ -32060,7 +32149,7 @@ def data_thread():
                 _close_anchor_direction = _close_prefilter_candidate
                 _close_anchor_valid = True
 
-            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE != "SWING_BOS_5M":
+            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520"):
                 _blocked_close_candidate = _close_prefilter_candidate
                 new_signal = (
                     _close_prefilter_previous
@@ -32143,7 +32232,7 @@ def data_thread():
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
-            if MAIN_SIGNAL_SOURCE == "SWING_BOS_5M" and not ema520_warmup_active:
+            if MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520") and not ema520_warmup_active:
                 entry_filter_allowed = True
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                 quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "EMA520_DIRECTION_PRIMARY"
@@ -32203,7 +32292,7 @@ def data_thread():
             # 10.29.07: Use only a fresh, same-day Naver briefing as an optional MA5/MA20 reversal confirmation.
             # Naver never creates a direction on its own; a conflict delays the reversal until
             # strong EMA20/fast-reversal confirmation or three distinct aligned completed bars.
-            if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "SWING_BOS_5M") and not kor_gap_open_entry_active:
+            if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "SWING_BOS_5M", "EMA520") and not kor_gap_open_entry_active:
                 _naver_gate_signal_before = str(new_signal or "").upper().strip()
                 new_signal, reason = _apply_naver_cross_direction_gate(
                     new_signal,
@@ -32246,7 +32335,7 @@ def data_thread():
             )
             _usa_day_sox_strategy_result = {}
             _bos_entry_trigger = False
-            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
+            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
                 try:
                     if _usa_day_sox_strategy_active:
                         _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
@@ -32300,7 +32389,7 @@ def data_thread():
                                 f"| {_usa_day_sox_strategy_result.get('reason') or '조건 미충족'}",
                                 interval_sec=120,
                             )
-                    elif MAIN_SIGNAL_SOURCE == "SWING_BOS_5M":
+                    elif MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520"):
                         _ema_primary_direction = normalize_bos_direction(
                             quant_result.get("EMA520_CANDIDATE_DIRECTION")
                             or quant_result.get("TREND_DIRECTION")
@@ -32320,6 +32409,21 @@ def data_thread():
                         _action_state = _action_states.get(mode) if isinstance(_action_states, dict) else {}
                         if not isinstance(_action_state, dict):
                             _action_state = {}
+                        if (
+                            _ema_primary_direction in ("BULLISH", "BEARISH")
+                            and str(_action_state.get("ema_direction") or "").upper().strip()
+                            != _ema_primary_direction
+                        ):
+                            _action_state = {
+                                "ema_direction": _ema_primary_direction,
+                                "scale_in_used": False,
+                                "last_event_key": "",
+                                "last_event_type": "",
+                                "last_bos_direction": "NEUTRAL",
+                                "last_bar_key": "",
+                                "consumed_at": 0.0,
+                            }
+                            _action_states[mode] = _action_state
                         _bos_fresh_for_action = bool(
                             quant_result.get("SWING_BOS_5M_NEW_EVENT", False)
                             and _bos_event_key
@@ -32335,9 +32439,13 @@ def data_thread():
                             _bos_event_type,
                             _bos_fresh_for_action,
                             _ema_direction_changed,
+                            bos_scale_in_already_used=bool(
+                                _action_state.get("scale_in_used", False)
+                            ),
                         )
                         if _bos_fresh_for_action:
                             _action_state.update({
+                                "ema_direction": _ema_primary_direction,
                                 "last_event_key": _bos_event_key,
                                 "last_event_type": _bos_event_type,
                                 "last_bos_direction": _bos_direction_for_entry,
@@ -33069,7 +33177,7 @@ def data_thread():
             # EMA520 remains diagnostic only; USA DAY additionally requires SOX pullback confirmation.
             _bos_final_authority_enabled = bool(
                 LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
-                and MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+                and MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520")
             )
             if _bos_final_authority_enabled:
                 _bos_final = apply_bos_final_direction(quant_result, enabled=True)
@@ -33124,8 +33232,8 @@ def data_thread():
                     quant_result["USA_QUANT_DIRECTION"] = _ema_candidate
                     quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_candidate
                 _capture_ai_quant_snapshot(quant_result, mode=mode)
-            elif mode == "USA":
-                # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority.
+            elif mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
+                # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority only for legacy sources.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
                 if _usa_quant_candidate in ("BULLISH", "BEARISH"):
                     new_signal = _usa_quant_candidate
@@ -33888,7 +33996,7 @@ def data_thread():
                 # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
                 execution_signal = (
                     early_trade_signal
-                    if MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
+                    if MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520")
                     and mode == "KOR"
                     and early_trade_signal in ("BULLISH", "BEARISH")
                     else new_signal
