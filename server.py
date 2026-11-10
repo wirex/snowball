@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.04
-# 11.10.04: EMA520 primary direction; shared KIS 1m bars feed EMA and 5m BOS management.
-# Same-direction BOS adds at most 50% once per EMA trend; opposite CHoCH exits only.
+# Version: 11.10.05
+# 11.10.05: Remove BOS scale-ins; enforce EMA5/20 gap and same-session whipsaw guard; require HH/HL and LH/LL structure.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
@@ -359,9 +358,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.04"
-KOR_ENGINE_VERSION = "11.10.04"
-USA_ENGINE_VERSION = "11.10.04"
+VERSION = "11.10.05"
+KOR_ENGINE_VERSION = "11.10.05"
+USA_ENGINE_VERSION = "11.10.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -520,7 +519,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, scale_in_quantity
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from sox_bos_source import prepare_sox_bos_minute_frame
 import requests
@@ -875,6 +874,9 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
+    # 11.10.05: Minimum EMA5/EMA20 distance and session-scoped whipsaw circuit breaker.
+    "EMA520_MIN_GAP_PCT": 0.003,
+    "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
     # 11.09.09: USA EMA early warnings require meaningful same-direction separation on two completed bars after a fresh cross.
@@ -12038,6 +12040,16 @@ def _calculate_ema520_cross_1m(
             or (mode == "KOR" and kor_bearish_fast_active)
         ):
             aligned = "BEARISH"
+        # 11.10.05: weak EMA5/EMA20 separation cannot create a crossover/alignment signal.
+        ema520_min_gap_pct = max(
+            0.0, float(LIVE_CONFIG.get("EMA520_MIN_GAP_PCT", 0.003) or 0.003)
+        )
+        ema520_gap_allowed = is_ema520_gap_actionable(gap_pct, ema520_min_gap_pct)
+        ema520_gap_blocked_direction = ""
+        if not ema520_gap_allowed:
+            ema520_gap_blocked_direction = cross or aligned or raw_cross or "NEUTRAL"
+            cross = ""
+            aligned = ""
         # KOR and USA: a clear multi-bar EMA20 trend takes precedence over an isolated EMA5/EMA20 cross.
         # Flat EMA20 leaves the existing crossover/confirmation rules unchanged.
         if ema20_trend_filter_enabled and ema20_trend_direction in ("BULLISH", "BEARISH"):
@@ -13025,6 +13037,9 @@ def _calculate_ema520_cross_1m(
             "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS":int(usa_bearish_early_confirm_bars),
             "EMA520_RAW_CROSS_DIRECTION":raw_cross or "NONE",
             "EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
+            "EMA520_MIN_GAP_PCT":float(ema520_min_gap_pct),
+            "EMA520_GAP_ALLOWED":bool(ema520_gap_allowed),
+            "EMA520_GAP_BLOCKED_DIRECTION":ema520_gap_blocked_direction,
             "EMA510_GOLDEN_CROSS":bool(ema510_golden),"EMA510_DEAD_CROSS":bool(ema510_dead),
             "EMA510_CROSS_DIRECTION":cross510 or "NONE",
             "EMA510_CANDIDATE_DIRECTION":candidate_direction,"EMA510_CANDIDATE_AGE_BARS":candidate_age,
@@ -15950,8 +15965,6 @@ def execute_decision(
     initial_entry_allowed=True,
     ignore_open_quiet=False,
     entry_filter_allowed=True,
-    scale_in_allowed=False,
-    scale_in_fraction=0.5,
     risk_exit_only=False,
 ) -> bool:
     """
@@ -15974,6 +15987,18 @@ def execute_decision(
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    if (
+        isinstance(quant_result, dict)
+        and bool(quant_result.get("EMA520_WHIPSAW_SHUTDOWN", False))
+        and not risk_exit_only
+    ):
+        log_event_keepalive(
+            f"EMA520_WHIPSAW_ORDER_BLOCK_{mode}",
+            f"🛑 [EMA WHIPSAW] {mode} 당일 자동매매 중단 — 전략 신규 주문 차단, 손절/위험관리 별도 유지",
+            interval_sec=120,
+        )
+        return False
 
     # 10.13.06: 개장 10분은 Quant 계산만 수행하고 매매 의사결정/주문 실행은 유예한다.
     _kor_gap_open_exec = bool(
@@ -16504,35 +16529,6 @@ def execute_decision(
     lev_qty = int(raw_lev_qty) if mode == "KOR" else raw_lev_qty
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
 
-    # A BOS continuation is an add-on only. It must never turn into a first
-    # full-size entry or an opposite-position switch when the matching holding
-    # is missing (or when both legs are held).
-    if scale_in_allowed:
-        _scale_target_qty = lev_qty if trigger_signal == "BULLISH" else inv_qty
-        _scale_opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
-        if _scale_target_qty <= 0 or _scale_opposite_qty > 0:
-            log_to_file(
-                f"⏸️ [EMA PRIMARY BOS ADD WAIT] {mode} {trigger_signal} "
-                f"| same_direction_holding={_scale_target_qty:g} "
-                f"| opposite_holding={_scale_opposite_qty:g} "
-                "| 같은 방향 보유분이 없거나 양쪽 보유 상태이므로 추가진입만 보류"
-            )
-            return True
-
-    # ----------------------------------------------------------
-    if scale_in_allowed and not risk_exit_only:
-        _same_direction_position_exists = bool(
-            (trigger_signal == "BULLISH" and lev_qty > 0 and inv_qty <= 0)
-            or (trigger_signal == "BEARISH" and inv_qty > 0 and lev_qty <= 0)
-        )
-        if not _same_direction_position_exists:
-            log_to_file(
-                f"🛑 [EMA PRIMARY BOS ADD BLOCK] {mode} {trigger_signal} "
-                f"| LEV={lev_qty:g} INV={inv_qty:g} "
-                "| 동일 방향 단일 보유 포지션이 없어 추가매수 주문 중단"
-            )
-            return False
-
 
     # 10.04.05 USA FLIP 보호
     #   A) 실제 FLIP 후 12분 동안 반대 FLIP 재전환 금지
@@ -16687,38 +16683,6 @@ def execute_decision(
         and lev_qty > 0
         and inv_qty <= 0
     ):
-        if scale_in_allowed and entry_allowed and not risk_exit_only:
-            _scale_qty = scale_in_quantity(lev_qty, scale_in_fraction)
-            if _scale_qty > 0:
-                log_to_file(
-                    f"➕ [EMA PRIMARY BOS ADD] {mode} {target_lev} "
-                    f"| 보유={lev_qty:g}주 | 1회 추가 목표={_scale_qty}주"
-                )
-                _scale_ok = execute_buy(
-                    target_lev, mode=mode, fast=True, max_total_qty=_scale_qty
-                )
-                if _scale_ok:
-                    LIVE_CONFIG["LAST_BOS_ADD_EVENT_KEY"] = str(
-                        (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
-                    )
-                    _scale_states = LIVE_CONFIG.setdefault("_EMA_PRIMARY_BOS_ACTION_STATE", {})
-                    if not isinstance(_scale_states, dict):
-                        _scale_states = {}
-                        LIVE_CONFIG["_EMA_PRIMARY_BOS_ACTION_STATE"] = _scale_states
-                    _scale_state = _scale_states.get(mode)
-                    if not isinstance(_scale_state, dict):
-                        _scale_state = {}
-                    _scale_state.update({
-                        "ema_direction": trigger_signal,
-                        "scale_in_used": True,
-                        "last_scale_in_event_key": str(
-                            (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
-                        ),
-                        "scale_in_ts": time.time(),
-                    })
-                    _scale_states[mode] = _scale_state
-                    save_engine_state()
-                return bool(_scale_ok)
         log_to_file(
             f"ℹ️ [DECISION] BULLISH → 이미 {target_lev} "
             f"{lev_qty}주 보유, 유지"
@@ -16731,38 +16695,6 @@ def execute_decision(
         and inv_qty > 0
         and lev_qty <= 0
     ):
-        if scale_in_allowed and entry_allowed and not risk_exit_only:
-            _scale_qty = scale_in_quantity(inv_qty, scale_in_fraction)
-            if _scale_qty > 0:
-                log_to_file(
-                    f"➕ [EMA PRIMARY BOS ADD] {mode} {target_inv} "
-                    f"| 보유={inv_qty:g}주 | 1회 추가 목표={_scale_qty}주"
-                )
-                _scale_ok = execute_buy(
-                    target_inv, mode=mode, fast=True, max_total_qty=_scale_qty
-                )
-                if _scale_ok:
-                    LIVE_CONFIG["LAST_BOS_ADD_EVENT_KEY"] = str(
-                        (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
-                    )
-                    _scale_states = LIVE_CONFIG.setdefault("_EMA_PRIMARY_BOS_ACTION_STATE", {})
-                    if not isinstance(_scale_states, dict):
-                        _scale_states = {}
-                        LIVE_CONFIG["_EMA_PRIMARY_BOS_ACTION_STATE"] = _scale_states
-                    _scale_state = _scale_states.get(mode)
-                    if not isinstance(_scale_state, dict):
-                        _scale_state = {}
-                    _scale_state.update({
-                        "ema_direction": trigger_signal,
-                        "scale_in_used": True,
-                        "last_scale_in_event_key": str(
-                            (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
-                        ),
-                        "scale_in_ts": time.time(),
-                    })
-                    _scale_states[mode] = _scale_state
-                    save_engine_state()
-                return bool(_scale_ok)
         log_to_file(
             f"ℹ️ [DECISION] BEARISH → 이미 {target_inv} "
             f"{inv_qty}주 보유, 유지"
@@ -32342,11 +32274,10 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 11.10.04: EMA520 completed 1m cross owns direction and initial entry.
-            # Same-direction completed 5m BOS manages one 50% add; opposite CHoCH exits only.
+            # 11.10.05: EMA520 completed KIS 1m cross owns direction; opposite completed 5m CHoCH exits only.
+            # Same-direction BOS never adds to an existing position.
             _gainz_event = None
             _gainz_new_signal_event = False
-            _ema_primary_bos_add = False
             _ema_primary_choch_exit = False
             _ema_primary_exit_direction = ""
             _ema_primary_action = ""
@@ -32439,7 +32370,6 @@ def data_thread():
                         ):
                             _action_state = {
                                 "ema_direction": _ema_primary_direction,
-                                "scale_in_used": False,
                                 "last_event_key": "",
                                 "last_event_type": "",
                                 "last_bos_direction": "NEUTRAL",
@@ -32456,15 +32386,61 @@ def data_thread():
                             quant_result.get("EMA520_DIRECTION_CHANGED", False)
                             and not ema520_warmup_active
                         )
+                        _whipsaw_states = LIVE_CONFIG.setdefault("_EMA520_WHIPSAW_GUARD_STATE", {})
+                        if not isinstance(_whipsaw_states, dict):
+                            _whipsaw_states = {}
+                            LIVE_CONFIG["_EMA520_WHIPSAW_GUARD_STATE"] = _whipsaw_states
+                        _whipsaw_previous_state = _whipsaw_states.get(mode)
+                        if not isinstance(_whipsaw_previous_state, dict):
+                            _whipsaw_previous_state = {}
+                        _whipsaw_state = update_ema_whipsaw_state(
+                            _whipsaw_previous_state,
+                            session_date=str(quant_result.get("EMA520_SESSION_DATE") or _session_date(mode)),
+                            previous_direction=quant_result.get("EMA520_PREVIOUS_DIRECTION"),
+                            direction=_ema_primary_direction,
+                            direction_changed=_ema_direction_changed,
+                            bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
+                            window_minutes=int(LIVE_CONFIG.get("EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES", 10) or 10),
+                        )
+                        _whipsaw_states[mode] = _whipsaw_state
+                        quant_result["EMA520_WHIPSAW_RECOVERY_SEEN"] = bool(_whipsaw_state.get("quick_recovery_seen", False))
+                        quant_result["EMA520_WHIPSAW_SHUTDOWN"] = bool(_whipsaw_state.get("shutdown", False))
+                        if _whipsaw_state != _whipsaw_previous_state:
+                            try:
+                                save_engine_state()
+                            except Exception as _whipsaw_save_error:
+                                log_to_file(
+                                    f"⚠️ [EMA WHIPSAW STATE SAVE] {mode} "
+                                    f"{type(_whipsaw_save_error).__name__}: {_whipsaw_save_error}"
+                                )
+                        if _whipsaw_state.get("shutdown") and not _whipsaw_state.get("shutdown_alerted"):
+                            _whipsaw_state["shutdown_alerted"] = True
+                            _whipsaw_states[mode] = _whipsaw_state
+                            _whipsaw_message = (
+                                f"🛑 [EMA 휩소 당일 자동매매 중단] {mode}\\n"
+                                f"• 최초 반전 후 {int(LIVE_CONFIG.get('EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES', 10) or 10)}분 내 원래 방향 복귀 확인\\n"
+                                f"• 이후 재반전 감지: {quant_result.get('EMA520_BAR_KEY') or '-'}\\n"
+                                "• 오늘 해당 시장의 자동매매 신규 주문 중단\\n"
+                                "• 손절·위험관리 감시와 수동 주문은 유지"
+                            )
+                            log_to_file(_whipsaw_message.replace("\\n", " | "))
+                            try:
+                                send_telegram_message(_whipsaw_message)
+                            except Exception as _whipsaw_alert_error:
+                                log_to_file(
+                                    f"⚠️ [EMA WHIPSAW TELEGRAM] {mode} "
+                                    f"{type(_whipsaw_alert_error).__name__}: {_whipsaw_alert_error}"
+                                )
+                            try:
+                                save_engine_state()
+                            except Exception:
+                                pass
                         _ema_bos_actions = resolve_ema_primary_bos_actions(
                             _ema_primary_direction,
                             _bos_direction_for_entry,
                             _bos_event_type,
                             _bos_fresh_for_action,
                             _ema_direction_changed,
-                            bos_scale_in_already_used=bool(
-                                _action_state.get("scale_in_used", False)
-                            ),
                         )
                         if _bos_fresh_for_action:
                             _action_state.update({
@@ -32499,25 +32475,7 @@ def data_thread():
                                 "bar_key": str(quant_result.get("EMA520_BAR_KEY") or ""),
                                 "reason": str(quant_result.get("REASON") or "완료 1분봉 EMA5/EMA20 방향 전환"),
                             }
-                        elif _ema_bos_actions.get("bos_add_entry"):
-                            _ema_primary_action = "BOS_ADD"
-                            _ema_primary_bos_add = True
-                            _gainz_event = {
-                                "market": mode,
-                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
-                                "signal": "BUY" if _ema_primary_direction == "BULLISH" else "SELL",
-                                "direction": _ema_primary_direction,
-                                "ema_direction": _ema_primary_direction,
-                                "interval": "5",
-                                "price": _bos_price,
-                                "bar_close_time_ms": 0,
-                                "event_key": _bos_event_key,
-                                "source": "EMA_PRIMARY_BOS_ADD",
-                                "event_type": "BOS",
-                                "bar_key": _bos_bar_key,
-                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
-                                "reason": str(quant_result.get("SWING_BOS_5M_REASON") or "같은 EMA 방향의 신규 BOS"),
-                            }
+
                         elif _ema_bos_actions.get("choch_exit"):
                             _ema_primary_action = "CHOCH_EXIT"
                             _ema_primary_choch_exit = True
@@ -32912,7 +32870,6 @@ def data_thread():
                         _gainz_new_signal_event = True
                         _event_source = str(_gainz_event.get("source") or "").upper().strip()
                         _is_ema_primary_entry_event = _event_source == "EMA_PRIMARY_ENTRY"
-                        _is_ema_primary_bos_add_event = _event_source == "EMA_PRIMARY_BOS_ADD"
                         _is_ema_primary_choch_exit_event = _event_source == "EMA_PRIMARY_CHOCH_EXIT"
                         if _is_ema_primary_choch_exit_event:
                             _ema_primary_choch_exit = True
@@ -32924,7 +32881,7 @@ def data_thread():
                         else:
                             new_signal = (
                                 normalize_bos_direction(_gainz_event.get("ema_direction"))
-                                if (_is_ema_primary_entry_event or _is_ema_primary_bos_add_event)
+                                if _is_ema_primary_entry_event
                                 else _gainz_direction
                             )
                         _gainz_symbol = str(_gainz_event.get("symbol") or "")
@@ -32951,13 +32908,6 @@ def data_thread():
                                 f"EMA5/EMA20 방향 전환 → {_gainz_event.get('ema_direction')} 최초 진입/방향전환 "
                                 f"| 완료 1분봉={_gainz_event.get('bar_key') or '-'} "
                                 f"| {quant_result.get('REASON') or ''}"
-                            )
-                        elif _is_ema_primary_bos_add_event:
-                            reason = (
-                                f"EMA 방향 일치 신규 BOS → 보유수량 일부 추가진입 "
-                                f"| EMA={_gainz_event.get('ema_direction')} "
-                                f"| 완료 5분봉={_gainz_event.get('bar_key') or '-'} "
-                                f"| {_gainz_event.get('reason') or ''}"
                             )
                         elif _is_ema_primary_choch_exit_event:
                             reason = (
@@ -33005,7 +32955,6 @@ def data_thread():
                         quant_result["REASON"] = reason
                         _event_engine_name = (
                             "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
-                            "EMA_PRIMARY_BOS_ADD" if _is_ema_primary_bos_add_event else
                             "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event else
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
@@ -33028,7 +32977,6 @@ def data_thread():
                             )
                         if (
                             _is_ema_primary_entry_event
-                            or _is_ema_primary_bos_add_event
                             or _is_ema_primary_choch_exit_event
                             or _is_usa_day_sox_event
                             or _is_usa_early_bullish_event
@@ -33104,10 +33052,9 @@ def data_thread():
                         quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
                         quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
                         quant_result["BOS_ENTRY_TRIGGERED"] = bool(
-                            _is_ema_primary_bos_add_event
                         )
                         quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
-                            "EMA_PRIMARY_BOS_ADD" if _is_ema_primary_bos_add_event
+                            "BOS_ADD_DISABLED" if False
                             else "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event
                             else "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event
                             else str(_gainz_event.get("source") or "")
@@ -34217,7 +34164,7 @@ def data_thread():
                         initial_entry_signal=_ema_primary_decision_signal,
                         initial_entry_allowed=_ema_primary_initial_entry_allowed,
                         entry_filter_allowed=entry_filter_allowed,
-                        scale_in_allowed=bool(_ema_primary_bos_add),
+
                         risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif execute_time_allowed:
@@ -34228,7 +34175,7 @@ def data_thread():
                         initial_entry_signal=_ema_primary_decision_signal,
                         initial_entry_allowed=_ema_primary_initial_entry_allowed,
                         entry_filter_allowed=entry_filter_allowed,
-                        scale_in_allowed=bool(_ema_primary_bos_add),
+
                         risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif real_flip or timing_alert_allowed:
@@ -34256,8 +34203,6 @@ def data_thread():
                     action_text = (
                         "🔻 CHoCH 반대구조 확인 → 보유 포지션 청산만 실행 (반대 신규진입 없음)"
                         if _ema_primary_choch_exit else
-                        "➕ 동일방향 BOS 확인 → 보유수량 50% 1회 추가진입"
-                        if _ema_primary_bos_add else
                         signal_action_text(execution_signal, mode)
                     )
                     if is_observation_mode():
