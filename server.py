@@ -13611,11 +13611,10 @@ def master_quant_engine(
         mode = "KOR"
 
     bos_source_symbol = str(
-        bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
+        bos_source_symbol or (CURRENT_LEV if mode == "USA" else "KOR_CURRENT_LEV")
     ).upper().strip()
     if bos_df is None:
-        # Never silently fall back to SOXL for USA BOS when the SOX feed was not supplied.
-        bos_df = df if mode == "KOR" else pd.DataFrame()
+        bos_df = df
     bos_source_meta = dict(bos_source_meta) if isinstance(bos_source_meta, dict) else {}
 
     result = _calculate_ema520_cross_1m(
