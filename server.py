@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.15
-# 11.10.15: Remove the standalone 5-minute USA FINAL DIRECTION heartbeat; keep actual EMA direction-change and CHoCH exit alerts.
+# Version: 11.10.16
+# 11.10.16: Send one confirmed startup direction notice; keep genuine direction-change and CHoCH exit alerts only.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
 # 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
@@ -368,7 +368,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.15"
+VERSION = "11.10.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -25794,6 +25794,9 @@ def data_thread():
     # 이후 같은 방향 반복 알림은 기존 로직대로 억제한다.
     startup_signal_sent_sessions = {}
     startup_restore_attempt_ts = {}
+    # Send exactly one initial direction per process, after EMA direction is confirmed.
+    # A successful [매매] alert can serve as this first direction notice.
+    startup_direction_notice_sent = False
     engine_process_started_ts = time.time()
     engine_startup_mode = None
 
@@ -29218,6 +29221,7 @@ def data_thread():
                 and (
                     _direction_notice_previous_key != _direction_notice_session_key
                     or _direction_notice_previous_direction != new_signal
+                    or (mode == engine_startup_mode and not startup_direction_notice_sent)
                 )
             )
             _direction_notice_record = {
@@ -29259,8 +29263,12 @@ def data_thread():
                     "• 신규 자동매수: 충격봉 추격 진입 금지; 기존 포지션 청산·손절 감시는 유지\n"
                     if _price_action_direction_override else ""
                 )
+                _direction_notice_title = (
+                    "🚀 [시작 방향]" if mode == engine_startup_mode and not startup_direction_notice_sent
+                    else f"🧭 [DIRECTION] {mode} | {_direction_notice_session}"
+                )
                 _direction_notice_message = (
-                    f"🧭 [DIRECTION] {mode} | {_direction_notice_session}\n"
+                    f"{_direction_notice_title}\n"
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                     f"• 시장일: {_session_date(mode)}\n"
                     f"• 이전 방향: {_direction_notice_previous_direction or prev_signal}\n"
@@ -29283,6 +29291,8 @@ def data_thread():
                 _direction_telegram_sent = bool(
                     send_telegram_message(_direction_notice_message)
                 )
+                if _direction_telegram_sent and mode == engine_startup_mode:
+                    startup_direction_notice_sent = True
                 if _direction_sheet_queued or _direction_telegram_sent:
                     _direction_notice_map[mode] = _direction_notice_record
                     save_engine_state()
@@ -29794,6 +29804,9 @@ def data_thread():
                         LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
                     _timing_telegram_sent = bool(send_telegram_message(timing_msg))
                     if _timing_telegram_sent:
+                        # A successful initial [매매] message already contains the startup direction.
+                        if mode == engine_startup_mode and new_signal in ("BULLISH", "BEARISH"):
+                            startup_direction_notice_sent = True
                         # Only mark a direction/release as delivered after Telegram confirms success.
                         timing_alert_map[timing_alert_key] = new_signal
                         if startup_replay_signal:
