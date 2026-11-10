@@ -44,7 +44,7 @@ cd ~/src/trading
 set -a
 source ~/.config/snowball/log-uploader.env
 set +a
-python3 log_uploader.py --log-dir ./logs --once
+python3 scripts/log_uploader.py --log-dir ./logs --once
 ```
 
 Check `logs/YYYY/MM/DD/` on the `main` branch in GitHub. Confirm secrets, account identifiers, email addresses, and phone numbers are redacted before enabling background execution.

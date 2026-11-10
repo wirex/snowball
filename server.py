@@ -379,7 +379,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
 # 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA5/EMA20 cross.
-VERSION = "11.10.28"
+# 11.10.29: Reorganize non-runtime utilities; preserve production imports and trading behavior.
+VERSION = "11.10.29"
 
 # ============================================================
 # 🧪 강제 테스트 시장

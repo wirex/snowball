@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.10.13** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.10.29** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -112,21 +112,35 @@ Google Sheets continues to use Google service-account authentication for spreads
 
 ```text
 snowball/
-├── server.py                 # Current production source
-├── log_uploader.py           # Redacted periodic runtime-log uploader
-├── README.md                 # Project overview and current operating policy
-├── docs/                     # Documentation and CHANGELOG files, including LOG_UPLOADER.md
-├── old/                      # Archived previous server sources
-└── ...
+├── server.py                    # Production runtime entry point
+├── *_*.py                       # Runtime modules imported directly by server.py
+├── usa_buffer.json              # USA minute-bar runtime buffer
+├── README.md
+├── .gitignore
+├── .github/workflows/           # CI validation
+├── deploy/                      # launchd service definition
+├── scripts/
+│   ├── log_uploader.py          # Redacted runtime-log uploader
+│   ├── run_log_uploader.sh
+│   ├── backtests/               # Standalone backtest tools and dependencies
+│   ├── data_collectors/          # Historical market-data collectors
+│   └── dev/                     # Local Git helper scripts
+├── tests/                       # Unit and regression tests
+├── docs/                        # Guides and version notes
+├── kis_csv_data/                # Historical market data
+├── logs/                        # Redacted runtime-log archives
+└── old/                         # Retired or uncertain-use files
 ```
 
-The `old/` directory contains historical source snapshots and is not the production entry point.
+The small Python modules beside `server.py` remain at the repository root because the production entry point imports them directly. Research utilities, collectors, and developer helpers are kept under `scripts/`; files that are retired or have unclear production use belong under `old/`.
 
 ## Current Version
 
-**11.10.11**
+**11.10.29**
 
 ### Recent Version History
+
+- **11.10.29** — Organize standalone backtest, market-data collector, log-uploader and developer scripts under `scripts/`; keep only production runtime modules and required runtime state files at the root. Trading logic is unchanged.
 
 - **11.10.11** — Fix USA heartbeat log string formatting introduced while changing its display label to EMA-primary/BOS-context. No trading decision or order logic changes.
 

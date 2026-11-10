@@ -168,7 +168,8 @@ def run_once(log_dir: Path, state_path: Path, token: str, repo: str, branch: str
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Upload redacted Snowball server logs to a private GitHub branch.")
-    root = Path(__file__).resolve().parent
+    # The uploader now lives in scripts/; defaults must still resolve from the repository root.
+    root = Path(__file__).resolve().parents[1]
     parser.add_argument("--log-dir", default=os.environ.get("SNOWBALL_LOG_DIR", str(root / "logs")))
     parser.add_argument("--state-file", default=os.environ.get("SNOWBALL_LOG_UPLOAD_STATE", str(root / ".snowball_log_upload_state.json")))
     parser.add_argument("--repo", default=os.environ.get("SNOWBALL_GITHUB_REPO", DEFAULT_REPO))

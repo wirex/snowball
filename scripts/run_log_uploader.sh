@@ -9,4 +9,4 @@ fi
 set -a
 source "$ENV_FILE"
 set +a
-exec /usr/local/bin/python3 "$ROOT/log_uploader.py" --log-dir "$ROOT/logs" --interval 900
+exec /usr/local/bin/python3 "$ROOT/scripts/log_uploader.py" --log-dir "$ROOT/logs" --interval 900
