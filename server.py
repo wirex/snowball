@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.17
-# 11.10.17: Limit standalone direction reporting to one confirmed notice per process startup; retain real flip/CHoCH alerts.
+# Version: 11.10.18
+# 11.10.18: Add traffic-light icons to previous/current direction labels in Telegram trade alerts.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
 # 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
@@ -368,7 +368,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.17"
+VERSION = "11.10.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -29695,6 +29695,25 @@ def data_thread():
                         if mode == "KOR" and kor_entry_ready_release_signal and timing_same_direction
                         else prev_signal
                     )
+
+                    def _direction_with_traffic_light(value):
+                        direction = str(value or "").upper().strip()
+                        return {
+                            "BULLISH": "🟢 BULLISH",
+                            "BEARISH": "🔴 BEARISH",
+                            "NEUTRAL": "🟡 NEUTRAL",
+                        }.get(direction, str(value or "-"))
+
+                    _timing_from_signal_display = _direction_with_traffic_light(
+                        _timing_from_signal
+                    )
+                    _current_direction_display = _direction_with_traffic_light(new_signal)
+                    _current_direction_korean = {
+                        "BULLISH": "상승",
+                        "BEARISH": "하락",
+                        "NEUTRAL": "중립",
+                    }.get(str(new_signal or "").upper().strip(), "")
+
                     _entry_score = int(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_SCORE", 0) or 0
                     )
@@ -29761,7 +29780,8 @@ def data_thread():
                         _fresh_timing_msg = (
                             f"📌 [매매] {mode} | {_session_display}\n"
                             f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
-                            f"• 방향: {_timing_from_signal} → {signal_display}\n"
+                            f"• 방향: {_timing_from_signal_display} → {_current_direction_display}"
+                            f"{f' ({_current_direction_korean})' if _current_direction_korean else ''}\n"
                             + (
                                 "• 조기 진입: SOXL 매수가능수량 100% 주문 시도\n"
                                 if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False))
