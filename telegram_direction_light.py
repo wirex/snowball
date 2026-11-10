@@ -19,6 +19,48 @@ def normalize_telegram_direction(value: Any) -> str:
     return "UNKNOWN"
 
 
+_DIRECTION_LABEL_PATTERN = re.compile(
+    r"(?<![\\w])(?P<spacing>[ \\t]*)"
+    r"(?:(?P<existing_light>🟢|🔴|🟡|⚪)[ \\t]*)?"
+    r"(?P<direction>BULLISH|BEARISH|NEUTRAL)\\b",
+    re.IGNORECASE,
+)
+
+
+def format_direction_labels(message: Any) -> str:
+    """Add or repair the correct light immediately before each direction word.
+
+    Existing lights are replaced when their color does not match the label,
+    so a stale red marker can never remain attached to BULLISH (or vice versa).
+    """
+
+    text = str(message or "")
+
+    def _replace(match):
+        direction = match.group("direction")
+        icon = _DIRECTION_LIGHTS[direction.upper()]
+        return f"{match.group('spacing')}{icon} {direction}"
+
+    return _DIRECTION_LABEL_PATTERN.sub(_replace, text)
+
+
+def resolve_telegram_final_direction(
+    market: Any,
+    current_mode: Any,
+    final_direction: Any,
+    usa_last_direction: Any = None,
+) -> str:
+    """Resolve the header light from EMA final state, never from BOS context."""
+
+    market_name = str(market or "").upper().strip()
+    active_mode = str(current_mode or "").upper().strip()
+    if market_name in ("KOR", "USA") and market_name == active_mode:
+        return normalize_telegram_direction(final_direction)
+    if market_name == "USA":
+        return normalize_telegram_direction(usa_last_direction)
+    return "UNKNOWN"
+
+
 def infer_telegram_market(message: Any, current_mode: Any = None) -> str:
     """Infer the market named by a Telegram header; otherwise use the active mode."""
     text = str(message or "")
