@@ -8486,7 +8486,10 @@ def get_buy_qty_with_retry(ticker, price, mode, reserve_cash, retries=3, gap=0.4
 
 
 
-def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None):
+def execute_buy(
+    target_symbol, mode=None, reserve_cash=None, is_manual=False,
+    fast=False, expected_signal=None, max_total_qty=None
+):
     """매수 실행.
 
     자동/수동 모두 전체 목표수량을 먼저 계산한 후 실제 체결수량과
@@ -8507,6 +8510,21 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         )
 
     target_symbol = str(target_symbol).strip().upper()
+    if max_total_qty is not None:
+        try:
+            max_total_qty = int(max_total_qty)
+        except (TypeError, ValueError, OverflowError):
+            log_to_file(
+                f"🛑 [BUY CAP] {target_symbol} 잘못된 최대 수량 "
+                f"| max_total_qty={max_total_qty!r}"
+            )
+            return False
+        if max_total_qty <= 0:
+            log_to_file(
+                f"🛑 [BUY CAP] {target_symbol} 추가 가능 수량 0 "
+                "| KIS 매수 주문 생략"
+            )
+            return False
     if (not is_manual) and is_session_open_quiet(mode):
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
         log_to_file(f"⏳ [BUY] 시초 {qmin}분 관망 — 자동 매수 생략 {target_symbol}")
@@ -8526,6 +8544,8 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     pause = 0.8 if fast else 1.5
 
     for attempt in range(1, max_attempts + 1):
+        if max_total_qty is not None and accumulated_bought_qty >= max_total_qty:
+            break
         update_trading_status(state="BUYING", ticker=target_symbol, side="BUY", attempt=attempt, filled_qty=accumulated_bought_qty, force=True)
         try:
             price = float(fetch_current_price(target_symbol, mode=mode) or 0)
@@ -8616,6 +8636,12 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         except Exception as e:
             log_to_file(f"❌ [BUY] 수량 계산 중 오류: {e}")
             break
+
+        if max_total_qty is not None:
+            remaining_cap = int(max_total_qty - accumulated_bought_qty)
+            if remaining_cap <= 0:
+                break
+            buy_qty = min(buy_qty, remaining_cap)
 
         if buy_qty <= 0:
             if attempt == 1:
@@ -15538,6 +15564,10 @@ def execute_decision(
     trigger_signal = _ai_norm_direction(signal)
     if trigger_signal not in ("BULLISH", "BEARISH", "NEUTRAL"):
         trigger_signal = "NEUTRAL"
+    _ema_primary_choch_risk_exit = bool(
+        isinstance(quant_result, dict)
+        and quant_result.get("EMA_PRIMARY_CHOCH_RISK_EXIT", False)
+    )
 
     entry_signal = _ai_norm_direction(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
@@ -15570,11 +15600,13 @@ def execute_decision(
         # 11.07.04: A confirmed BOS is mandatory for new entries when BOS owns final direction.
         # Exits, hard/soft stops and other risk-management paths remain independent.
         _bos_authority_enabled = bool(
-            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+            MAIN_SIGNAL_SOURCE != "EMA520"
+            and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
         _bos_filter_enabled = bool(
-            LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
+            MAIN_SIGNAL_SOURCE != "EMA520"
+            and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
             and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", True)
         )
         _bos_direction = normalize_bos_direction(
@@ -15866,7 +15898,11 @@ def execute_decision(
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
-    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
+    if (
+        fast_dir in ("BULLISH", "BEARISH")
+        and time.time() < fast_until
+        and not _ema_primary_choch_risk_exit
+    ):
         if trigger_signal == fast_dir:
             LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
             LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
@@ -16175,8 +16211,158 @@ def execute_decision(
 
     # ----------------------------------------------------------
     # 2) 현재 방향과 같은 대표 포지션만 보유 → 유지.
-    #    단, 양쪽 동시 보유는 아래 청산 안전경로로 보낸다.
+    #    EMA-primary permits one capped add on a fresh, aligned 5m BOS.
     # ----------------------------------------------------------
+    _ema_primary_bos_add_event = bool(
+        isinstance(quant_result, dict)
+        and quant_result.get("EMA_PRIMARY_BOS_ADD", False)
+    )
+
+    def _try_ema_primary_bos_scale_in(target_ticker, held_qty):
+        event_key = str(
+            (quant_result or {}).get("EMA_PRIMARY_BOS_ADD_EVENT_KEY") or ""
+        ).strip()
+        if not event_key:
+            log_to_file(
+                f"🛡️ [EMA BOS SCALE-IN] {mode} 이벤트 키 없음 — 중복 방지를 위해 추가매수 차단"
+            )
+            return True
+
+        event_state = LIVE_CONFIG.setdefault("_EMA_PRIMARY_BOS_ADD_EVENTS", {})
+        if not isinstance(event_state, dict):
+            event_state = {}
+            LIVE_CONFIG["_EMA_PRIMARY_BOS_ADD_EVENTS"] = event_state
+        state_key = f"{mode}:{event_key}"
+        previous_state = event_state.get(state_key)
+        previous_status = (
+            str(previous_state.get("status") or "").upper().strip()
+            if isinstance(previous_state, dict)
+            else str(previous_state or "").upper().strip()
+        )
+        if previous_status in (
+            "IN_PROGRESS", "DONE", "FAILED", "SKIPPED_GUARD", "NO_INTEGER_SHARES"
+        ):
+            log_to_file(
+                f"🛡️ [EMA BOS SCALE-IN DEDUPE] {mode} {target_ticker} "
+                f"| event={event_key[:32]} | state={previous_status} "
+                "| 동일 5분 BOS 재주문 차단"
+            )
+            return True
+
+        try:
+            add_pct = float(
+                LIVE_CONFIG.get("EMA_PRIMARY_BOS_ADD_HOLDING_PCT", 25.0) or 25.0
+            )
+        except (TypeError, ValueError, OverflowError):
+            add_pct = 25.0
+        add_pct = max(1.0, min(50.0, add_pct))
+        max_add_qty = int(float(held_qty or 0.0) * add_pct / 100.0)
+
+        if max_add_qty <= 0:
+            event_state[state_key] = {
+                "status": "NO_INTEGER_SHARES",
+                "updated_at": time.time(),
+                "target_ticker": target_ticker,
+                "held_qty": float(held_qty or 0.0),
+                "pct": add_pct,
+            }
+            log_to_file(
+                f"⏸️ [EMA BOS SCALE-IN] {mode} {target_ticker} 추가 수량 0 "
+                f"| 보유={held_qty:g}주 × {add_pct:.1f}% "
+                "| 정수 주식 단위에서 부분 추가 불가"
+            )
+            return True
+
+        if not entry_allowed or not entry_filter_allowed or not auto_buy_allowed:
+            event_state[state_key] = {
+                "status": "SKIPPED_GUARD",
+                "updated_at": time.time(),
+                "target_ticker": target_ticker,
+                "held_qty": float(held_qty or 0.0),
+                "pct": add_pct,
+                "max_add_qty": max_add_qty,
+            }
+            log_to_file(
+                f"🛡️ [EMA BOS SCALE-IN BLOCK] {mode} {target_ticker} "
+                f"| max_add={max_add_qty} | entry_allowed={entry_allowed} "
+                f"| entry_filter={entry_filter_allowed} | auto_buy={auto_buy_allowed}"
+            )
+            return True
+
+        event_state[state_key] = {
+            "status": "IN_PROGRESS",
+            "updated_at": time.time(),
+            "target_ticker": target_ticker,
+            "held_qty": float(held_qty or 0.0),
+            "pct": add_pct,
+            "max_add_qty": max_add_qty,
+        }
+        while len(event_state) > 300:
+            event_state.pop(next(iter(event_state)))
+
+        log_to_file(
+            f"➕ [EMA BOS SCALE-IN] {mode} {target_ticker} "
+            f"| 보유={held_qty:g}주 | 추가 한도={max_add_qty}주 "
+            f"({add_pct:.1f}%) | event={event_key[:32]}"
+        )
+        try:
+            buy_ok = bool(
+                execute_buy(
+                    target_ticker,
+                    mode=mode,
+                    max_total_qty=max_add_qty,
+                )
+            )
+        except Exception as exc:
+            buy_ok = False
+            log_to_file(
+                f"❌ [EMA BOS SCALE-IN] 주문 예외 "
+                f"| {type(exc).__name__}: {exc}"
+            )
+
+        event_state[state_key] = {
+            "status": "DONE" if buy_ok else "FAILED",
+            "updated_at": time.time(),
+            "target_ticker": target_ticker,
+            "held_qty": float(held_qty or 0.0),
+            "pct": add_pct,
+            "max_add_qty": max_add_qty,
+        }
+        log_to_file(
+            f"{'✅' if buy_ok else '❌'} [EMA BOS SCALE-IN RESULT] "
+            f"{mode} {target_ticker} | cap={max_add_qty}주 "
+            f"| result={'ORDER/FILL VERIFIED' if buy_ok else 'FAILED/NO VERIFIED FILL'} "
+            f"| event={event_key[:32]}"
+        )
+        return True
+
+    if trigger_signal == "BULLISH" and lev_qty > 0 and inv_qty <= 0:
+        if _ema_primary_bos_add_event:
+            return _try_ema_primary_bos_scale_in(target_lev, lev_qty)
+        log_to_file(
+            f"ℹ️ [DECISION] BULLISH → 이미 {target_lev} "
+            f"{lev_qty}주 보유, 유지"
+        )
+        return True
+
+    if trigger_signal == "BEARISH" and inv_qty > 0 and lev_qty <= 0:
+        if _ema_primary_bos_add_event:
+            return _try_ema_primary_bos_scale_in(target_inv, inv_qty)
+        log_to_file(
+            f"ℹ️ [DECISION] BEARISH → 이미 {target_inv} "
+            f"{inv_qty}주 보유, 유지"
+        )
+        return True
+
+    if _ema_primary_bos_add_event:
+        # Scale-in events must never create an initial position or switch an opposite holding.
+        log_to_file(
+            f"🛡️ [EMA BOS SCALE-IN BLOCK] {mode} "
+            "| 동일 방향 기존 보유 포지션 없음 — 신규진입/방향전환 없이 무시"
+        )
+        return True
+
+
     if (
         trigger_signal == "BULLISH"
         and lev_qty > 0
@@ -33826,7 +34012,13 @@ def data_thread():
                     # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
                     # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
-                    if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
+                    if _ema_primary_choch_risk_exit:
+                        target_word = "EMA 반대 5분 CHoCH 감지 — 보유 포지션 위험 청산"
+                    elif bool(quant_result.get("EMA_PRIMARY_BOS_ADD", False)):
+                        target_word = "동일 방향 5분 BOS — 기존 보유 수량 일부만 1회 추가"
+                    elif bool(quant_result.get("EMA_PRIMARY_DIRECTION_CHANGE_EVENT", False)):
+                        target_word = "1분 EMA 방향 전환 — 최초 진입/방향 전환"
+                    elif bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
                         target_word = "SOXL 조기 매수 — 매수가능수량 100% 주문"
                     elif mode in ("KOR", "USA") and not entry_filter_allowed:
                         target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
@@ -33843,6 +34035,8 @@ def data_thread():
                     if mode == "USA":
                         if is_observation_mode():
                             usa_action_status = "👁️ 관망모드 → 신호만 알림, 실주문 없음"
+                        elif _ema_primary_choch_risk_exit and exec_ok:
+                            usa_action_status = "✅ 5분 CHoCH 위험 신호 → 보유 포지션 청산 처리"
                         elif usa_actionable_flip and exec_ok:
                             usa_action_status = "✅ 현재 세션의 새로운 방향 → 자동매매 실행"
                         else:
@@ -33877,6 +34071,8 @@ def data_thread():
                         _trade_status = "👁️ 관망모드 — 실제 주문 없음"
                     elif not execute_time_allowed:
                         _trade_status = f"📢 신호만 알림 — {_session_display} 가드 시간/세션, 실제 주문 차단"
+                    elif _ema_primary_choch_risk_exit and exec_ok:
+                        _trade_status = "✅ CHoCH 위험 신호 — KIS 보유 포지션 청산 주문 처리"
                     elif not entry_filter_allowed:
                         _trade_status = "🛡️ ENTRY FILTER WAIT — 신규진입 차단, 기존 반대 포지션 청산만 허용"
                     elif exec_ok:
@@ -33888,6 +34084,8 @@ def data_thread():
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
                     _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
                     _timing_direction_engine_label = (
+                        "1분 EMA5/EMA20 + KIS 5분 BOS/CHoCH"
+                        if MAIN_SIGNAL_SOURCE == "EMA520" else
                         "1분 가격충격 + 5분 BOS"
                         if bool(quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
                         else f"5분 BOS ({quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')})"
