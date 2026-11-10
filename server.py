@@ -16494,6 +16494,21 @@ def execute_decision(
     lev_qty = int(raw_lev_qty) if mode == "KOR" else raw_lev_qty
     inv_qty = int(raw_inv_qty) if mode == "KOR" else raw_inv_qty
 
+    # A BOS continuation is an add-on only. It must never turn into a first
+    # full-size entry or an opposite-position switch when the matching holding
+    # is missing (or when both legs are held).
+    if scale_in_allowed:
+        _scale_target_qty = lev_qty if trigger_signal == "BULLISH" else inv_qty
+        _scale_opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
+        if _scale_target_qty <= 0 or _scale_opposite_qty > 0:
+            log_to_file(
+                f"⏸️ [EMA PRIMARY BOS ADD WAIT] {mode} {trigger_signal} "
+                f"| same_direction_holding={_scale_target_qty:g} "
+                f"| opposite_holding={_scale_opposite_qty:g} "
+                "| 같은 방향 보유분이 없거나 양쪽 보유 상태이므로 추가진입만 보류"
+            )
+            return True
+
     # ----------------------------------------------------------
     if scale_in_allowed and not risk_exit_only:
         _same_direction_position_exists = bool(
