@@ -55,3 +55,18 @@ def resolve_ema_primary_bos_actions(
         "bos_add_entry": bos_add_entry,
         "choch_exit": choch_exit,
     }
+
+
+def scale_in_quantity(existing_quantity: object, fraction: object = 0.5) -> int:
+    """Return one capped, whole-share add-on quantity based on the current position."""
+    try:
+        quantity = float(existing_quantity)
+        ratio = float(fraction)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    if quantity <= 0 or quantity != quantity or abs(quantity) == float("inf"):
+        return 0
+    if ratio <= 0 or ratio != ratio or abs(ratio) == float("inf"):
+        return 0
+    ratio = min(0.95, max(0.05, ratio))
+    return max(1, int(quantity * ratio))
