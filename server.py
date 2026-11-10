@@ -383,8 +383,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA5/EMA20 cross.
 # 11.10.29: Reorganize non-runtime utilities; preserve production imports and trading behavior.
 # 11.11.01: Add correct traffic lights to all logged/Telegram direction labels; keep trade and order logic unchanged.
-# 11.11.02: Add persistent /exit on/off snapshot control and /range-/rg absolute-price liquidation for USA strategy holdings.
-VERSION = "11.11.02"
+# 11.11.02: Add persistent /exit on/off control and /range-/rg absolute-price liquidation for USA strategy holdings.
+# 11.11.03: Remove pre-/exit buy-state snapshot restoration; /exit off now directly disables the control and allows buys.
+VERSION = "11.11.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -738,7 +739,6 @@ MAX_BUFFER_LEN = 180
 LIVE_CONFIG = {
     # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
     "EXIT_CONTROL_ACTIVE": False,
-    "EXIT_PREVIOUS_BUY_DISABLED": False,
     "EXIT_RANGE_HISTORY": False,
     "EXIT_RANGE_MIN": None,
     "EXIT_RANGE_MAX": None,
@@ -6830,9 +6830,6 @@ def _exit_control_state_payload():
 
     return {
         "active": bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False)),
-        "previous_buy_disabled": bool(
-            LIVE_CONFIG.get("EXIT_PREVIOUS_BUY_DISABLED", False)
-        ),
         "range_history": bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)),
         "range_min": range_min,
         "range_max": range_max,
@@ -6898,9 +6895,6 @@ def _restore_exit_control_state():
 
         active = bool(saved.get("active", False))
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = active
-        LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = bool(
-            saved.get("previous_buy_disabled", False)
-        )
         LIVE_CONFIG["EXIT_RANGE_UPDATED_AT"] = str(
             saved.get("range_updated_at") or ""
         )
@@ -6912,8 +6906,7 @@ def _restore_exit_control_state():
         log_to_file(
             f"🔄 [EXIT STATE RESTORE] active={active} "
             f"| range_history={bool(LIVE_CONFIG.get('EXIT_RANGE_HISTORY'))} "
-            f"| range={LIVE_CONFIG.get('EXIT_RANGE_MIN')}~{LIVE_CONFIG.get('EXIT_RANGE_MAX')} "
-            f"| previous_buy_disabled={LIVE_CONFIG.get('EXIT_PREVIOUS_BUY_DISABLED')}"
+            f"| range={LIVE_CONFIG.get('EXIT_RANGE_MIN')}~{LIVE_CONFIG.get('EXIT_RANGE_MAX')}"
         )
         return True
     except Exception as e:
@@ -24385,7 +24378,7 @@ def handle_telegram_command(text, chat_id):
             "• /stop : 엔진 전체 정지 (자동 매수·매도 중지)\n"
             "• /start : 엔진 재개, 신규 매수 허용 및 당일 셧다운 해제\n"
             "• /exit 또는 /exit on : 신규 자동 매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
-            "• /exit off : /exit 실행 직전 매수 차단 상태로 복원, 사용자 범위 감시 해제\n"
+            "• /exit off : 사용자 범위 감시 종료 및 신규 자동매수 허용\n"
             "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산\n\n"
             "🌐 시장 모드\n"
             "• /mode 또는 /mo : 현재 모드/실제 적용 시장 조회\n"
@@ -24421,7 +24414,7 @@ def handle_telegram_command(text, chat_id):
             "• /ai kor, /ai kr, /ai 국장 : KOR 분석\n\n"
             "⚠️ 주의\n"
             "• /exit는 신규 자동매수를 차단합니다. /rg 범위가 저장되어 있으면 USA 전략 보유 종목의 가격이 범위 밖일 때 추가 청산합니다.\n"
-            "• /rg 이력이 없으면 기존 하드/소프트 스탑 조건을 그대로 사용합니다. /exit off는 실행 전 상태로 복원합니다.\n"
+            "• /rg 이력이 없으면 기존 하드/소프트 스탑 조건을 그대로 사용합니다. /exit off는 매수 차단을 해제합니다.\n"
             "• /stop 은 엔진을 정지시킵니다. /start 는 엔진을 재개하고 당일 셧다운 상태도 해제합니다.\n"
             "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
         )
@@ -24630,7 +24623,6 @@ def handle_telegram_command(text, chat_id):
         reset_daily_variables()
         BUY_DISABLED = False
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
-        LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = False
         _persist_exit_control_state()
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
@@ -24982,7 +24974,6 @@ def handle_telegram_command(text, chat_id):
         IS_ENGINE_RUNNING = True
         BUY_DISABLED = False
         LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
-        LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = False
         _persist_exit_control_state()
         TRADING_SHUTDOWN_TODAY = False
         TODAY_LOSS_COUNT = 0
@@ -25159,9 +25150,6 @@ def handle_telegram_command(text, chat_id):
             return
 
         if _exit_action == "on":
-            # 최초 ON 시점의 BUY_DISABLED를 보존한다. 반복 /exit on은 원래 스냅샷을 덮지 않는다.
-            if not bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False)):
-                LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = bool(BUY_DISABLED)
             LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = True
             BUY_DISABLED = True
             _persist_exit_control_state()
@@ -25184,24 +25172,18 @@ def handle_telegram_command(text, chat_id):
                 "<i>※ 기존 청산·손절 감시는 계속 작동합니다.</i>"
             )
         else:
-            _exit_was_active = bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
-            if _exit_was_active:
-                BUY_DISABLED = bool(
-                    LIVE_CONFIG.get("EXIT_PREVIOUS_BUY_DISABLED", False)
-                )
             LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
-            LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = False
+            BUY_DISABLED = False
             _persist_exit_control_state()
 
-            _restored_buy_text = "차단 상태" if BUY_DISABLED else "허용 상태"
             log_to_file(
-                f"🔵 [ENGINE] /exit off | previous active={_exit_was_active} "
-                f"| BUY_DISABLED restored={BUY_DISABLED}"
+                "🔵 [ENGINE] /exit off | 범위 청산 감시 OFF "
+                "| 신규 자동매수 허용"
             )
             send_telegram_message(
-                "🔵 [/exit OFF] 실행 전 설정으로 복원했습니다.\n"
-                f"• 신규 자동매수: {_restored_buy_text}\n"
-                "• 사용자 지정 가격 범위 감시: OFF\n"
+                "🔵 [/exit OFF] 사용자 지정 범위 청산 감시를 종료했습니다.\n"
+                "• 신규 자동매수: 허용\n"
+                "• 마지막 /rg 가격 범위: 저장 유지 (다음 /exit on에서 재사용)\n"
                 "• 기존 기본 하드/소프트 스탑 감시는 계속 작동합니다."
             )
 
