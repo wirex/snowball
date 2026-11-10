@@ -32177,9 +32177,119 @@ def data_thread():
             )
             _usa_day_sox_strategy_result = {}
             _bos_entry_trigger = False
-            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
+            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
                 try:
-                    if _usa_day_sox_strategy_active:
+                    if MAIN_SIGNAL_SOURCE == "EMA520":
+                        _ema_primary_direction = normalize_bos_direction(
+                            quant_result.get("EMA520_CANDIDATE_DIRECTION") or new_signal
+                        )
+                        _ema_primary_bar_key = str(
+                            quant_result.get("EMA520_BAR_KEY")
+                            or quant_result.get("EMA520_SIGNAL_BAR_KEY")
+                            or ""
+                        ).strip()
+                        _ema_primary_price = float(
+                            quant_result.get("EMA520_CLOSE") or 0.0
+                        )
+                        _ema_primary_action_result = resolve_ema_primary_action(
+                            ema_direction=_ema_primary_direction,
+                            bos_direction=quant_result.get("SWING_BOS_5M_DIRECTION"),
+                            bos_event_type=quant_result.get("SWING_BOS_5M_EVENT_TYPE"),
+                            bos_new_event=(
+                                bool(quant_result.get("SWING_BOS_5M_NEW_EVENT", False))
+                                and not ema520_warmup_active
+                            ),
+                            ema_direction_changed=bool(
+                                quant_result.get("EMA520_DIRECTION_CHANGED", False)
+                            ),
+                        )
+                        _ema_primary_action = str(
+                            _ema_primary_action_result.get("action") or "NONE"
+                        ).upper().strip()
+                        _ema_bos_direction = normalize_bos_direction(
+                            quant_result.get("SWING_BOS_5M_DIRECTION")
+                        )
+                        _ema_bos_bar_key = str(
+                            quant_result.get("SWING_BOS_5M_BAR_KEY") or ""
+                        ).strip()
+                        _ema_bos_event_type = str(
+                            quant_result.get("SWING_BOS_5M_EVENT_TYPE") or "NONE"
+                        ).upper().strip()
+                        _ema_bos_event_key = str(
+                            quant_result.get("SWING_BOS_5M_EVENT_KEY")
+                            or f"{mode}:{_ema_bos_bar_key}:{_ema_bos_direction}:{_ema_bos_event_type}"
+                        ).strip()
+
+                        if _ema_primary_action == "EMA_DIRECTION_CHANGE":
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "BUY" if _ema_primary_direction == "BULLISH" else "SELL",
+                                "direction": _ema_primary_direction,
+                                "interval": "1",
+                                "price": _ema_primary_price,
+                                "bar_close_time_ms": 0,
+                                "event_key": (
+                                    f"EMA520:{mode}:{_ema_primary_bar_key}:"
+                                    f"DIRECTION:{_ema_primary_direction}"
+                                ),
+                                "source": "EMA_PRIMARY_DIRECTION_CHANGE",
+                                "bar_key": _ema_primary_bar_key,
+                                "reason": (
+                                    f"완료 KIS 1분 EMA5/EMA20 방향 전환 "
+                                    f"→ {_ema_primary_direction} | "
+                                    f"EMA5={quant_result.get('EMA5_VALUE')} "
+                                    f"EMA20={quant_result.get('EMA20_VALUE')}"
+                                ),
+                            }
+                        elif _ema_primary_action == "BOS_SCALE_IN":
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "BUY" if _ema_primary_direction == "BULLISH" else "SELL",
+                                "direction": _ema_primary_direction,
+                                "interval": "5",
+                                "price": float(
+                                    quant_result.get("SWING_BOS_5M_CLOSE")
+                                    or _ema_primary_price or 0.0
+                                ),
+                                "bar_close_time_ms": 0,
+                                "event_key": _ema_bos_event_key,
+                                "source": "EMA_PRIMARY_BOS_SCALE_IN",
+                                "event_type": "BOS",
+                                "bar_key": _ema_bos_bar_key,
+                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
+                                "reason": (
+                                    str(_ema_primary_action_result.get("reason") or "")
+                                    + f" | EMA={_ema_primary_direction}"
+                                ),
+                            }
+                        elif _ema_primary_action == "CHOCH_RISK_EXIT":
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "SELL",
+                                "direction": _ema_primary_direction,
+                                "interval": "5",
+                                "price": float(
+                                    quant_result.get("SWING_BOS_5M_CLOSE")
+                                    or _ema_primary_price or 0.0
+                                ),
+                                "bar_close_time_ms": 0,
+                                "event_key": _ema_bos_event_key,
+                                "source": "EMA_PRIMARY_CHOCH_RISK_EXIT",
+                                "event_type": "CHOCH",
+                                "bar_key": _ema_bos_bar_key,
+                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
+                                "reason": (
+                                    f"5분 CHoCH={_ema_bos_direction}가 "
+                                    f"1분 EMA 방향={_ema_primary_direction}과 반대 "
+                                    "| 신규 방향 변경이 아닌 보유 포지션 위험 청산 신호"
+                                ),
+                            }
+                        else:
+                            _gainz_event = None
+                    elif _usa_day_sox_strategy_active:
                         _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
                         _macro_snapshot = _macro_snapshot if isinstance(_macro_snapshot, dict) else {}
                         _macro_age = max(
@@ -32603,7 +32713,8 @@ def data_thread():
                 if isinstance(_gainz_event, dict):
                     _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
                     _bos_authority_enabled = bool(
-                        LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                        MAIN_SIGNAL_SOURCE != "EMA520"
+                        and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
                     )
                     if (
                         _bos_authority_enabled
@@ -32648,8 +32759,15 @@ def data_thread():
                             mode == "USA"
                             and str(_gainz_event.get("source") or "") == "SOX_TREND_PULLBACK"
                         )
-                        _is_bos_entry_event = bool(
-                            str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
+                        _event_source = str(_gainz_event.get("source") or "").upper().strip()
+                        _is_bos_entry_event = _event_source == "SWING_BOS_5M"
+                        _is_ema_primary_direction_event = _event_source == "EMA_PRIMARY_DIRECTION_CHANGE"
+                        _is_ema_primary_bos_add = _event_source == "EMA_PRIMARY_BOS_SCALE_IN"
+                        _is_ema_primary_choch_exit = _event_source == "EMA_PRIMARY_CHOCH_RISK_EXIT"
+                        _is_ema_primary_event = bool(
+                            _is_ema_primary_direction_event
+                            or _is_ema_primary_bos_add
+                            or _is_ema_primary_choch_exit
                         )
                         if _is_usa_early_bullish_event:
                             reason = (
@@ -32667,6 +32785,25 @@ def data_thread():
                                 f"| SOX source={_gainz_event.get('sox_source') or 'N/A'} "
                                 f"| SOXL close={_gainz_price:.4f} | bar={_gainz_event.get('bar_key') or '-'} "
                                 f"| RVOL={float(_gainz_event.get('rvol') or 0):.2f} "
+                                f"| {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_direction_event:
+                            reason = (
+                                f"1분 EMA 방향 전환 → {_gainz_direction} "
+                                f"| 완료봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| 종가={_gainz_price:.4f} | {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_bos_add:
+                            reason = (
+                                f"1분 EMA={_gainz_direction} 유지 + 새 5분 BOS "
+                                f"| 기존 보유 수량 일부만 1회 추가 | "
+                                f"완료봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_choch_exit:
+                            reason = (
+                                f"EMA 반대 5분 CHoCH 감지 → {_gainz_direction} EMA 포지션 위험 청산 "
+                                f"| 완료봉={_gainz_event.get('bar_key') or '-'} "
                                 f"| {_gainz_event.get('reason') or ''}"
                             )
                         elif _is_bos_entry_event:
@@ -32688,6 +32825,12 @@ def data_thread():
                         quant_result["SIGNAL"] = new_signal
                         quant_result["REASON"] = reason
                         _event_engine_name = (
+                            "EMA520_CHOCH_RISK_EXIT"
+                            if _is_ema_primary_choch_exit else
+                            "EMA520_BOS_SCALE_IN"
+                            if _is_ema_primary_bos_add else
+                            "EMA520_CROSS_1M"
+                            if _is_ema_primary_direction_event else
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
                             "SOX_TREND_PULLBACK"
@@ -32707,7 +32850,39 @@ def data_thread():
                             quant_result["USA_EARLY_BULLISH_ORDER_EVENT_KEY"] = str(
                                 _gainz_event.get("event_key") or ""
                             )
-                        if _is_usa_day_sox_event or _is_usa_early_bullish_event:
+                        if _is_ema_primary_bos_add:
+                            quant_result["EMA_PRIMARY_BOS_ADD"] = True
+                            quant_result["EMA_PRIMARY_BOS_ADD_EVENT_KEY"] = str(
+                                _gainz_event.get("event_key") or ""
+                            )
+                            quant_result["EMA_PRIMARY_BOS_ADD_DIRECTION"] = _gainz_direction
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
+                                _gainz_event.get("reason") or reason
+                            )
+                            entry_filter_allowed = True
+                        elif _is_ema_primary_choch_exit:
+                            quant_result["EMA_PRIMARY_CHOCH_RISK_EXIT"] = True
+                            quant_result["EMA_PRIMARY_CHOCH_EVENT_KEY"] = str(
+                                _gainz_event.get("event_key") or ""
+                            )
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                "EMA 반대 5분 CHoCH — 신규진입 금지, 보유 포지션 위험 청산"
+                            )
+                            entry_filter_allowed = False
+                        elif _is_ema_primary_direction_event:
+                            quant_result["EMA_PRIMARY_DIRECTION_CHANGE_EVENT"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                "완료 KIS 1분 EMA 방향 전환 — 최초 진입/방향 전환 신호"
+                            )
+                            entry_filter_allowed = True
+                        elif _is_usa_day_sox_event or _is_usa_early_bullish_event:
                             quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                             quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                             quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
@@ -32765,9 +32940,12 @@ def data_thread():
                                 "GainzAlgo completed-bar signal accepted"
                             )
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
-                        if not _is_usa_early_bullish_event:
+                        if (
+                            not _is_usa_early_bullish_event
+                            and MAIN_SIGNAL_SOURCE != "EMA520"
+                        ):
                             quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
-                        if not (_is_bos_entry_event or _is_usa_day_sox_event):
+                        if not (_is_bos_entry_event or _is_usa_day_sox_event or _is_ema_primary_event):
                             quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
                             quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
                             quant_result["GAINZALGO_SOURCE_INTERVAL"] = _gainz_interval
@@ -32799,6 +32977,12 @@ def data_thread():
                             )
                         else:
                             _event_log_label = (
+                                "EMA CHOCH RISK EXIT"
+                                if _is_ema_primary_choch_exit else
+                                "EMA BOS SCALE-IN"
+                                if _is_ema_primary_bos_add else
+                                "EMA DIRECTION CHANGE"
+                                if _is_ema_primary_direction_event else
                                 "USA DAY SOX TREND PULLBACK"
                                 if _is_usa_day_sox_event else
                                 "5M BOS ENTRY"
