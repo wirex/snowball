@@ -82,14 +82,15 @@ class TestBosDirectionAuthority(unittest.TestCase):
         )
         self.assertEqual(result["direction"], "NEUTRAL")
 
-    def test_bullish_break_requires_higher_high_and_higher_low(self):
+    def test_lower_high_reclaim_is_choch_not_a_bullish_bos_entry(self):
         result = evaluate_bos_structure(
             pivots_high=[(3, 101.0), (7, 100.0)],
             pivots_low=[(1, 95.0), (5, 97.0)],
             previous_close=100.8,
             latest_close=101.2,
-            prior_direction="BEARISH",
+            prior_direction="BULLISH",
         )
+        # The reclaim may be a CHoCH risk/exit event, but without HH+HL it is not a bullish BOS.
         self.assertEqual(result["direction"], "NEUTRAL")
 
     def test_lower_high_without_intervening_support_does_not_confirm(self):
