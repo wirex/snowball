@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.21
-# 11.10.21: Keep EMA5/EMA20 as final direction authority; block whipsaw liquidation bypass while AUTO is OFF.
+# Version: 11.10.22
+# 11.10.22: Expose 60-bar structure as context only and disable legacy structure-block outputs.
 # Version: 11.10.20
 # 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
@@ -10365,7 +10365,8 @@ def _calculate_ema520_cross_1m(
             "KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT":float(kor_bearish_early_min_close_gap_pct),
             "KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT":float(kor_bearish_early_min_slope_pct),
             "KOR_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bullish_structure_filter_enabled),
-            "KOR_BULLISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bullish_structure_blocked and trigger in ("KOR_BULLISH_STRUCTURE_WAIT", "KOR_DOWNTREND_LOCK_BEARISH")),
+            "KOR_BULLISH_STRUCTURE_BLOCKED":False,
+            "KOR_BULLISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bullish_structure_blocked),
             "KOR_BULLISH_STRUCTURE_RECOVERY_OVERRIDE":bool(mode == "KOR" and kor_bullish_recovery_override),
             "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
             "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
@@ -10374,19 +10375,22 @@ def _calculate_ema520_cross_1m(
             "KOR_BEARISH_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BEARISH_FAST_1BAR"),
             "KOR_BULLISH_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BULLISH_FAST_1BAR"),
             "KOR_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger in ("KOR_BEARISH_FAST_1BAR", "KOR_BULLISH_FAST_1BAR")),
-            "KOR_BEARISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bearish_structure_blocked and trigger in ("KOR_BEARISH_STRUCTURE_WAIT", "KOR_UPTREND_LOCK_BULLISH")),
+            "KOR_BEARISH_STRUCTURE_BLOCKED":False,
+            "KOR_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bearish_structure_blocked),
             "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "KOR" else None,
             "USA_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bullish_structure_filter_enabled),
-            "USA_BULLISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bullish_structure_blocked and trigger in ("USA_BULLISH_STRUCTURE_WAIT", "USA_DOWNTREND_LOCK_BEARISH")),
+            "USA_BULLISH_STRUCTURE_BLOCKED":False,
+            "USA_BULLISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "USA" and bullish_structure_blocked),
             "USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "USA" else None,
             "USA_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "USA" else None,
             "USA_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bearish_structure_filter_enabled),
-            "USA_BEARISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bearish_structure_blocked and trigger in ("USA_BEARISH_STRUCTURE_WAIT", "USA_UPTREND_LOCK_BULLISH")),
+            "USA_BEARISH_STRUCTURE_BLOCKED":False,
+            "USA_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "USA" and bearish_structure_blocked),
             "USA_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "USA" else None,
             "USA_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "USA" else None,
-            "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT":bool(usa_bullish_reversal_require_breakout),
-            "USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK":bool(mode == "USA" and usa_bullish_reversal_breakout_lock and bullish_structure_blocked),
+            "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT":False,
+            "USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK":False,
             "USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED":bool(usa_bearish_fast_enabled),
             "USA_EMA520_BEARISH_FAST_CONFIRMED":bool(usa_bearish_fast_confirmed),
             "USA_EMA520_BEARISH_FAST_CONFIRM_COUNT":int(usa_bearish_fast_confirm_count),
@@ -23872,12 +23876,12 @@ def _cancel_ema_whipsaw_sell_order(ticker, mode, order_no, order_orgno=""):
 
 
 def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, whipsaw_count=0):
-    """Block fresh automatic buys, keep automated SELL protection active, and liquidate strategy ETFs."""
+    """Latch the whipsaw BUY block; liquidate only when AUTO is ON and session gates allow it."""
     mode = str(mode or LIVE_CONFIG.get("CURRENT_MODE", "KOR")).upper().strip()
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
-    # Do not use OBSERVATION_MODE here: it would also disable automated exits and stop-loss SELLs.
+    # Preserve the BUY lock, but AUTO OFF must still forbid every automatic real order.
     LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK"] = True
     LIVE_CONFIG["EMA520_WHIPSAW_BUY_BLOCK_REASON"] = "EMA520_WHIPSAW"
     LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = 0
