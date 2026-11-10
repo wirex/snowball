@@ -1,8 +1,10 @@
 import unittest
 
 from telegram_direction_light import (
+    format_direction_labels,
     infer_telegram_market,
     prepend_telegram_direction_light,
+    resolve_telegram_final_direction,
 )
 
 
@@ -32,6 +34,54 @@ class TelegramDirectionLightTests(unittest.TestCase):
             prepend_telegram_direction_light("[SYSTEM] ready", "PENDING").startswith(
                 "⚪ [SYSTEM]"
             )
+        )
+
+
+    def test_direction_labels_get_correct_lights(self):
+        message = "BULLISH → BEARISH → NEUTRAL"
+        self.assertEqual(
+            format_direction_labels(message),
+            "🟢 BULLISH → 🔴 BEARISH → 🟡 NEUTRAL",
+        )
+
+    def test_wrong_existing_direction_lights_are_repaired(self):
+        message = "🔴 BULLISH / 🟢 BEARISH / 🔴 NEUTRAL"
+        self.assertEqual(
+            format_direction_labels(message),
+            "🟢 BULLISH / 🔴 BEARISH / 🟡 NEUTRAL",
+        )
+
+    def test_active_market_ema_direction_is_authoritative(self):
+        self.assertEqual(
+            resolve_telegram_final_direction(
+                market="USA",
+                current_mode="USA",
+                final_direction="BULLISH",
+                usa_last_direction="BEARISH",
+            ),
+            "BULLISH",
+        )
+
+    def test_other_market_uses_its_own_ema_direction(self):
+        self.assertEqual(
+            resolve_telegram_final_direction(
+                market="USA",
+                current_mode="KOR",
+                final_direction="BULLISH",
+                usa_last_direction="BEARISH",
+            ),
+            "BEARISH",
+        )
+
+    def test_market_direction_does_not_borrow_another_market_state(self):
+        self.assertEqual(
+            resolve_telegram_final_direction(
+                market="KOR",
+                current_mode="USA",
+                final_direction="BULLISH",
+                usa_last_direction="BEARISH",
+            ),
+            "UNKNOWN",
         )
 
     def test_market_is_inferred_from_header_before_active_mode(self):
