@@ -71,4 +71,4 @@ def scale_in_quantity(existing_quantity: object, fraction: object = 0.5) -> int:
     if ratio <= 0 or ratio != ratio or abs(ratio) == float("inf"):
         return 0
     ratio = min(0.95, max(0.05, ratio))
-    return max(1, int(quantity * ratio))
+    return max(0, int(quantity * ratio))
