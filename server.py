@@ -378,7 +378,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.27"
+# 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA5/EMA20 cross.
+VERSION = "11.10.28"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10204,15 +10205,20 @@ def _calculate_ema520_cross_1m(
                         1,
                         int(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS", 2) or 2),
                     )
+                    # Only the primary EMA5/EMA20 cross may start or re-arm this alert.
+                    # EMA5/EMA10 crosses are auxiliary and must not emit a second
+                    # same-direction candidate alert.
                     _early_cross_event_direction = (
-                        raw_cross if raw_cross in ("BULLISH", "BEARISH")
-                        else cross510 if cross510 in ("BULLISH", "BEARISH")
-                        else ""
+                        raw_cross if raw_cross in ("BULLISH", "BEARISH") else ""
+                    )
+                    _early_cross_event_source = (
+                        "EMA520" if _early_cross_event_direction else "NONE"
                     )
                     _early_cross_eval = update_ema_cross_alert_state(
                         state,
                         bar_key=bar_key,
                         cross_direction=_early_cross_event_direction,
+                        cross_source=_early_cross_event_source,
                         ema5=e5,
                         ema10=e10,
                         ema20=e20,
