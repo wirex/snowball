@@ -7,11 +7,17 @@ class TestEmaCrossAlertState(unittest.TestCase):
     def setUp(self):
         self.state = {}
 
-    def evaluate(self, bar_key, ema5, cross_direction="", ema10=100.0, ema20=100.0):
+    def evaluate(
+        self, bar_key, ema5, cross_direction="", ema10=100.0, ema20=100.0,
+        cross_source=None,
+    ):
+        if cross_source is None:
+            cross_source = "EMA520" if cross_direction else "NONE"
         return update_ema_cross_alert_state(
             self.state,
             bar_key=bar_key,
             cross_direction=cross_direction,
+            cross_source=cross_source,
             ema5=ema5,
             ema10=ema10,
             ema20=ema20,
@@ -93,6 +99,34 @@ class TestEmaCrossAlertState(unittest.TestCase):
         self.assertEqual(reverse_first["streak_count"], 1)
         self.assertTrue(reverse_second["should_alert"])
         self.assertEqual(reverse_second["direction"], "BEARISH")
+
+    def test_secondary_ema510_cross_does_not_rearm_same_bearish_alert(self):
+        first = self.evaluate(
+            "202611101000", 99.94, cross_direction="BEARISH",
+            cross_source="EMA520",
+        )
+        confirmed = self.evaluate("202611101001", 99.94)
+        self.assertFalse(first["should_alert"])
+        self.assertTrue(confirmed["should_alert"])
+
+        # A secondary EMA5/EMA10 golden-cross does not replace the active
+        # primary EMA5/EMA20 bearish candidate.
+        secondary_bullish = self.evaluate(
+            "202611101002", 100.06, cross_direction="BULLISH",
+            cross_source="EMA510",
+        )
+        self.assertEqual(secondary_bullish["direction"], "BEARISH")
+        self.assertFalse(secondary_bullish["should_alert"])
+
+        # A later EMA5/EMA10 dead-cross is not a second primary dead-cross.
+        secondary_bearish = self.evaluate(
+            "202611101003", 99.94, cross_direction="BEARISH",
+            cross_source="EMA510",
+        )
+        continued = self.evaluate("202611101004", 99.94)
+        self.assertEqual(secondary_bearish["direction"], "BEARISH")
+        self.assertFalse(secondary_bearish["should_alert"])
+        self.assertFalse(continued["should_alert"])
 
     def test_candidate_expires_after_lookback(self):
         self.evaluate("202611091800", 100.02, cross_direction="BULLISH")
