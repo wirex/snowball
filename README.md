@@ -13,17 +13,20 @@ The current production entry point is `server.py`. The system combines market-da
 | KOR | KODEX 200 (`069500`) | KODEX Inverse 2X (`114800`) |
 | USA | SOXL | SOXS |
 
-## News sentiment policy — Version 11.10.01
+## News sentiment policy — Version 11.10.02
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for reference, but news sentiment no longer assigns BULLISH/BEARISH or delays Quant signals. The separate price-based PHLX SOX/SOXX and macro monitor remains observation-only.
 
 ## Current Trading Engine
 
-### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.09.11
+### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.10.02
 
 The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
 
 - **Direction authority:** ordered 5-minute swing highs/lows. A BOS continuation or CHoCH reversal is confirmed only by a completed 5-minute close through the relevant structure level; wick touches and forming bars do not confirm a break.
+- **USA BOS source:** the USA 5-minute BOS/CHoCH and its 1-minute price-shock overlay use completed PHLX Semiconductor Index (`^SOX`) candles, not SOXL candles. A SOXL/EMA direction cannot silently replace a missing SOX feed.
+- **USA DAY cash-market closure:** KIS USA DAY runs while the U.S. cash index is closed. During that session, SnowBall carries the latest completed PHLX SOX structure as the directional bias and uses live SOXL DAY-market bars only for pullback/entry timing. The SOX source age is displayed; if there is no usable recent SOX session data, new entries wait.
+- **USA REGULAR freshness:** during NY regular hours, a stale/missing SOX feed blocks fresh BOS/CHoCH events rather than falling back to SOXL.
 - **Fresh-event entry:** a new, deduplicated BOS/CHoCH event is required for a new automatic entry. A carried BULLISH/BEARISH direction alone cannot repeatedly trigger a buy.
 - **KOR entry confirmation:** the BOS direction is primary. The secondary filter requires at least two of three checks to agree: completed close vs EMA20, EMA20 vs EMA50, and RSI(2) direction/momentum.
 - **USA DAY entry confirmation:** the SOX-first 15-minute trend and 5-minute pullback confirmation must agree with the confirmed BOS direction. The other USA sessions use the fresh completed 5-minute BOS/CHoCH event directly.
