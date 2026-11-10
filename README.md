@@ -17,7 +17,7 @@ The current production entry point is `server.py`. The system combines market-da
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for reference, but news sentiment no longer assigns BULLISH/BEARISH or delays Quant signals. The separate price-based PHLX SOX/SOXX and macro monitor remains observation-only.
 
-## Current Trading Engine — Version 11.10.10
+## Current Trading Engine — Version 11.10.11
 
 ### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
@@ -118,9 +118,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.10.10**
+**11.10.11**
 
 ### Recent Version History
+
+- **11.10.11** — Fix USA heartbeat log string formatting introduced while changing its display label to EMA-primary/BOS-context. No trading decision or order logic changes.
 
 - **11.10.10** — Make EMA5/EMA20 the only final direction authority in runtime displays and Google Sheets. Remove `SWING_BOS_5M` from final-direction engine labels while retaining BOS/CHoCH as management-only structure, including opposite-CHoCH exits. No same-direction BOS add-on or reverse entry.
 
