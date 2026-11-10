@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.05
-# 11.10.05: Remove BOS scale-ins; enforce EMA5/20 gap and same-session whipsaw guard; require HH/HL and LH/LL structure.
+# Version: 11.10.06
+# 11.10.06: Fix BOS structure regression test; retain 11.10.05 EMA gap, no-scale-in and whipsaw guards.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
@@ -358,9 +358,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.05"
-KOR_ENGINE_VERSION = "11.10.05"
-USA_ENGINE_VERSION = "11.10.05"
+VERSION = "11.10.06"
+KOR_ENGINE_VERSION = "11.10.06"
+USA_ENGINE_VERSION = "11.10.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
