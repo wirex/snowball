@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.25
+# 11.10.25: Parse the colored direction transition on trade alerts before snapshotting Google Sheets TREND_DIRECTION.
 # Version: 11.10.24
 # 11.10.24: Disable the legacy USA resistance-breakout direction override under EMA520 authority; preserve BOS/CHoCH position management and all order-risk protections.
 # Version: 11.10.23
@@ -372,7 +374,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.24"
+VERSION = "11.10.25"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5010,12 +5012,23 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         log_msg,
         flags=re.IGNORECASE,
     )
+    # Colored direction transitions (e.g. 🔴 BEARISH → 🟢 BULLISH) must
+    # use the destination direction, not the stale LIVE_CONFIG snapshot.
+    _trade_direction_transition_match = re.search(
+        r"•\s*방향\s*:\s*(?:🔴|🟢|🟡|⚪)?\s*"
+        r"(?:BULLISH|BEARISH|NEUTRAL)\s*(?:→|->)\s*"
+        r"(?:🔴|🟢|🟡|⚪)?\s*(BULLISH|BEARISH|NEUTRAL)\b",
+        log_msg,
+        flags=re.IGNORECASE,
+    )
     _final_direction_match = re.search(
         r"(?m)^\s*🧭\s*\[USA FINAL DIRECTION\]\s*(?:🟢|🔴)\s*(BULLISH|BEARISH)\s*$",
         log_msg,
         flags=re.IGNORECASE,
     )
-    if is_final_direction_row and _final_direction_match:
+    if _trade_direction_transition_match:
+        sheet_trend_direction = _trade_direction_transition_match.group(1).upper()
+    elif is_final_direction_row and _final_direction_match:
         sheet_trend_direction = _final_direction_match.group(1).upper()
     elif is_direction_row and _direction_row_match:
         sheet_trend_direction = _direction_row_match.group(1).upper()
