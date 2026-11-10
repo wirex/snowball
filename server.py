@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.14
+# 11.10.14: Fix USA DAY forming-bar timezone (KIS timestamps are New York time), separate CHoCH exit-only alerts from direction changes, and explain EMA transition evidence.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
 # 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
@@ -366,7 +368,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.13"
+VERSION = "11.10.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -522,6 +524,7 @@ from bos_direction_state import (
     resolve_effective_bos_direction,
 )
 from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable
+from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
@@ -7821,7 +7824,8 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
         else "AMS" if ticker in ("SOXL", "SOXS")
         else "NAS"
     )
-    bar_timezone = "Asia/Seoul" if session == "DAY" else "America/New_York"
+    # KIS overseas-stock xhms/minute_key is New York exchange time for BAA DAY as well.
+    bar_timezone = usa_kis_bar_timezone(session)
     cache = LIVE_CONFIG.setdefault("_USA_KIS_MINUTE_DATA_CACHE", {})
     cache_key = f"{ticker}:{exchange}:{bar_timezone}"
     cached = cache.get(cache_key) if isinstance(cache, dict) else None
@@ -7940,7 +7944,7 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
         fresh = pd.DataFrame(rows).drop_duplicates(subset=["minute_key"], keep="last")
         fresh = fresh.sort_values("minute_key").reset_index(drop=True)
 
-        # Keep rolling KIS history across refreshes, but never mix DAY KST with NY-time bars.
+        # Keep KIS timestamps in New York exchange time for every USA session; do not reinterpret DAY as KST.
         previous = cached.get("frame") if isinstance(cached, dict) else None
         if isinstance(previous, pd.DataFrame) and not previous.empty:
             merged = pd.concat([previous, fresh], ignore_index=True)
@@ -7955,7 +7959,7 @@ def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
         log_event_keepalive(
             f"USA_KIS_MINUTE_SOURCE_{ticker}",
             f"📊 [USA KIS MINUTE SOURCE] {ticker} {exchange} 완료 1분봉 "
-            f"| rows={len(fresh)} | timezone={bar_timezone} | session={session}",
+            f"| rows={len(fresh)} | source_timezone={bar_timezone} | session={session}",
             interval_sec=300,
         )
         return fresh.copy()
@@ -8936,10 +8940,10 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
     bar_tz_name = str((getattr(df, "attrs", {}) or {}).get("bar_timezone") or "").strip()
     if bar_tz_name:
         market_tz = ZoneInfo(bar_tz_name)
-    elif market == "USA" and str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip() == "DAY":
-        market_tz = ZoneInfo("Asia/Seoul")
+    elif market == "USA":
+        market_tz = ZoneInfo(usa_kis_bar_timezone(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()))
     else:
-        market_tz = ZoneInfo("America/New_York") if market == "USA" else ZoneInfo("Asia/Seoul")
+        market_tz = ZoneInfo("Asia/Seoul")
     now_hm = datetime.now(market_tz).strftime("%H%M")
     last = df.iloc[-1]
     last_hm = ""
@@ -28361,18 +28365,71 @@ def data_thread():
                             str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
                         )
                         if _is_ema_primary_entry_event:
+                            _ema_bar_key = str(_gainz_event.get("bar_key") or quant_result.get("EMA520_BAR_KEY") or "")
+                            _ema_bar_time_display = (
+                                format_usa_kis_bar_time(_ema_bar_key, interval_minutes=1)
+                                if mode == "USA" else (_ema_bar_key or "-")
+                            )
+                            def _ema_metric_text(value, fmt=".4f", suffix=""):
+                                try:
+                                    return format(float(value), fmt) + suffix
+                                except (TypeError, ValueError, OverflowError):
+                                    return "N/A"
+                            _ema_previous_direction = str(
+                                quant_result.get("EMA520_PREVIOUS_DIRECTION") or prev_signal or "UNKNOWN"
+                            ).upper().strip()
+                            _ema_current_direction = str(
+                                _gainz_event.get("ema_direction") or _ema_primary_direction
+                            ).upper().strip()
+                            _ema_raw_cross = str(
+                                quant_result.get("EMA520_RAW_CROSS_DIRECTION")
+                                or quant_result.get("EMA520_CROSS_DIRECTION") or "NONE"
+                            )
+                            _ema510_cross = str(quant_result.get("EMA510_CROSS_DIRECTION") or "NONE")
+                            _ema_trigger = str(quant_result.get("EMA520_TRIGGER") or "EMA520_CONFIRM")
                             reason = (
-                                f"EMA5/EMA20 방향 전환 → {_gainz_event.get('ema_direction')} 최초 진입/방향전환 "
-                                f"| 완료 1분봉={_gainz_event.get('bar_key') or '-'} "
-                                f"| {quant_result.get('REASON') or ''}"
+                                f"EMA5/EMA20 완료 1분봉 방향전환 확정: {_ema_previous_direction} → {_ema_current_direction}\n"
+                                f"• 완료 1분봉: {_ema_bar_time_display} | 종가={_ema_metric_text(quant_result.get('EMA520_CLOSE'))}\n"
+                                f"• EMA 값: EMA5={_ema_metric_text(quant_result.get('EMA5_VALUE'))}, "
+                                f"EMA10={_ema_metric_text(quant_result.get('EMA10_VALUE'))}, "
+                                f"EMA20={_ema_metric_text(quant_result.get('EMA20_VALUE'))}\n"
+                                f"• 전환 근거: EMA5/20 이격={_ema_metric_text(quant_result.get('EMA5_EMA20_GAP_PCT'), '+.3f', '%')}, "
+                                f"EMA20 기울기={_ema_metric_text(quant_result.get('EMA20_SLOPE_PCT'), '+.3f', '%')}, "
+                                f"EMA5/10 교차={_ema510_cross}, EMA5/20 교차={_ema_raw_cross}\n"
+                                f"• 승인 조건: trigger={_ema_trigger}, "
+                                f"EMA20 추세={quant_result.get('EMA20_TREND_DIRECTION') or 'N/A'}, "
+                                f"EMA20 추세 기울기={_ema_metric_text(quant_result.get('EMA20_TREND_SLOPE_PCT'), '+.3f', '%')}\n"
+                                f"• 세부 판정: {quant_result.get('REASON') or '완료봉 EMA 방향 전환'}"
                             )
                         elif _is_ema_primary_choch_exit_event:
+                            _ema_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
+                            _choch_bar_key = str(_gainz_event.get("bar_key") or "")
+                            _ema_bar_time_display = (
+                                format_usa_kis_bar_time(_ema_bar_key, interval_minutes=1)
+                                if mode == "USA" else (_ema_bar_key or "-")
+                            )
+                            _choch_bar_time_display = (
+                                format_usa_kis_bar_time(_choch_bar_key, interval_minutes=5)
+                                if mode == "USA" else (_choch_bar_key or "-")
+                            )
+                            def _exit_metric_text(value, fmt=".4f", suffix=""):
+                                try:
+                                    return format(float(value), fmt) + suffix
+                                except (TypeError, ValueError, OverflowError):
+                                    return "N/A"
                             reason = (
-                                f"EMA 방향 반대 CHoCH → 보유 포지션 청산만 실행 "
-                                f"| EMA={_gainz_event.get('ema_direction')} "
-                                f"| CHoCH={_gainz_direction} "
-                                f"| 완료 5분봉={_gainz_event.get('bar_key') or '-'} "
-                                f"| 반대방향 신규진입 금지"
+                                "방향 전환 신호가 아닌 CHoCH 청산 전용 이벤트\n"
+                                f"• EMA 최종 방향은 유지: {_ema_primary_direction}\n"
+                                f"• 청산 발생 이유: EMA 방향({_ema_primary_direction})과 반대인 "
+                                f"5분 CHoCH({_gainz_direction}) 확인\n"
+                                f"• 1분 EMA 완료봉: {_ema_bar_time_display} | 종가={_exit_metric_text(quant_result.get('EMA520_CLOSE'))} "
+                                f"| EMA5={_exit_metric_text(quant_result.get('EMA5_VALUE'))} "
+                                f"| EMA20={_exit_metric_text(quant_result.get('EMA20_VALUE'))}\n"
+                                f"• 5분 CHoCH 완료봉: {_choch_bar_time_display} "
+                                f"| 종가={_exit_metric_text(quant_result.get('SWING_BOS_5M_CLOSE') or _gainz_event.get('price'))} "
+                                f"| 기준선={_exit_metric_text(_gainz_event.get('break_level'))}\n"
+                                f"• 구조 근거: {_gainz_event.get('reason') or quant_result.get('SWING_BOS_5M_REASON') or '반대 CHoCH 확인'}\n"
+                                "• 조치: 보유 중인 전략 ETF 청산만 허용; 반대 방향 신규진입 금지"
                             )
                         elif _is_usa_early_bullish_event:
                             reason = (
@@ -29756,7 +29813,9 @@ def data_thread():
                         target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
                     else:
                         target_word = (
-                            "레버리지 매수 타이밍"
+                            "보유 전략 ETF 청산 전용 — 반대 방향 신규진입 없음"
+                            if _ema_primary_choch_exit
+                            else "레버리지 매수 타이밍"
                             if mode == "KOR" and execution_signal == "BULLISH"
                             else "인버스 매수 / 레버리지 청산 타이밍"
                             if mode == "KOR" and execution_signal == "BEARISH"
@@ -29812,24 +29871,58 @@ def data_thread():
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
                     _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
                     _timing_direction_engine_label = "EMA5/EMA20 (KIS 1분 완료봉)"
-                    _fresh_timing_msg = (
-                        f"📌 [매매] {mode} | {_session_display}\n"
-                        f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
-                        f"• 방향: {_timing_from_signal} → {signal_display}\n"
-                        + (
-                            "• 조기 진입: SOXL 매수가능수량 100% 주문 시도\n"
-                            if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False))
-                            else ""
+                    if _ema_primary_choch_exit:
+                        _choch_message_direction = str(
+                            _gainz_event.get("direction") or _ema_primary_exit_direction or "UNKNOWN"
+                        ).upper().strip()
+                        _choch_message_bar = str(_gainz_event.get("bar_key") or "")
+                        _choch_message_bar_display = (
+                            format_usa_kis_bar_time(_choch_message_bar, interval_minutes=5)
+                            if mode == "USA" else (_choch_message_bar or "-")
                         )
-                        + f"• 판단: {target_word}\n"
-                        f"• 최종 방향 엔진: {_timing_direction_engine_label}\\n"
-                        f"• BOS/CHoCH 관리 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
-                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
-                        f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
-                        + (f" | {_entry_reason}" if _entry_reason else "")
-                        + f"\n{_trade_status}\n"
-                        f"{signal_price_text}"
-                    )
+                        _ema_message_bar = str(quant_result.get("EMA520_BAR_KEY") or "")
+                        _ema_message_bar_display = (
+                            format_usa_kis_bar_time(_ema_message_bar, interval_minutes=1)
+                            if mode == "USA" else (_ema_message_bar or "-")
+                        )
+                        _fresh_timing_msg = (
+                            f"🛡️ [CHoCH 청산 전용 알림] {mode} | {_session_display}\n"
+                            f"• 발생 시각: {_timing_signal_event_text} KST\n"
+                            f"• EMA 최종 방향: {signal_display} (방향 전환 알림이 아님)\n"
+                            f"• 반대 구조 이벤트: 5분봉 {_choch_message_direction} CHoCH\n"
+                            f"• 청산 근거: {_gainz_event.get('reason') or quant_result.get('SWING_BOS_5M_REASON') or reason_display}\n"
+                            f"• EMA 완료 1분봉: {_ema_message_bar_display}\n"
+                            f"• CHoCH 완료 5분봉: {_choch_message_bar_display}\n"
+                            "• 실행 범위: 보유 전략 ETF 청산만 허용; 반대 방향 신규진입 금지\n"
+                            f"• 처리 상태: {_trade_status}\n"
+                            f"{str(signal_price_text).replace('선택 종목 기준가:', '청산 참고 기준가:')}"
+                        )
+                    else:
+                        _ema_message_bar = str(quant_result.get("EMA520_BAR_KEY") or "")
+                        _ema_message_bar_display = (
+                            format_usa_kis_bar_time(_ema_message_bar, interval_minutes=1)
+                            if mode == "USA" else (_ema_message_bar or "-")
+                        )
+                        _fresh_timing_msg = (
+                            f"📌 [매매] {mode} | {_session_display}\n"
+                            f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
+                            f"• 방향: {_timing_from_signal} → {signal_display}\n"
+                            + (
+                                "• 조기 진입: SOXL 매수가능수량 100% 주문 시도\n"
+                                if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False))
+                                else ""
+                            )
+                            + f"• 판단: {target_word}\n"
+                            f"• 전환 사유: {reason_display}\n"
+                            f"• 완료 1분봉: {_ema_message_bar_display}\n"
+                            f"• 최종 방향 엔진: {_timing_direction_engine_label}\n"
+                            f"• 5분 BOS/CHoCH 관리 상태: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
+                            f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
+                            f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
+                            + (f" | {_entry_reason}" if _entry_reason else "")
+                            + f"\n{_trade_status}\n"
+                            f"{signal_price_text}"
+                        )
                     if startup_replay_signal:
                         _timing_msg_record = (
                             _startup_record if isinstance(_startup_record, dict) else {}
