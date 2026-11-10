@@ -3,6 +3,8 @@
 server.py - KOR / USA Unified Trading System
 # Version: 11.10.23
 # 11.10.23: Remove all 60-bar structure suppression from EMA direction/initial recovery paths.
+# Version: 11.10.24
+# 11.10.24: Disable the legacy USA resistance-breakout direction override under EMA520 authority; preserve BOS/CHoCH position management and all order-risk protections.
 # Version: 11.10.20
 # 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
@@ -370,7 +372,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.20"
+VERSION = "11.10.24"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -26483,7 +26485,9 @@ def data_thread():
             # Do not release it merely because the EMA engine still reports its pre-breakout BEARISH direction.
             # The evaluator marks a failure only after the configured number of completed bars closes below the invalidation line.
             usa_resistance_breakout = {"status": "DISABLED", "confirmed": False, "newly_confirmed": False}
-            if mode == "USA":
+            # EMA520 is the sole USA/KOR final-direction authority in the active strategy.
+            # The legacy resistance-breakout hold must never rewrite EMA direction or force BULLISH.
+            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
                 usa_resistance_breakout = _evaluate_usa_resistance_breakout_1m(df_lev)
 
                 _rb_fresh_confirm = bool(usa_resistance_breakout.get("newly_confirmed", False))
