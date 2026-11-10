@@ -9,6 +9,7 @@ def update_ema_cross_alert_state(
     *,
     bar_key: str,
     cross_direction: str,
+    cross_source: str = "EMA520",
     ema5: float,
     ema10: float,
     ema20: float,
@@ -19,7 +20,8 @@ def update_ema_cross_alert_state(
 ) -> dict[str, Any]:
     """Track a fresh cross and alert after sustained same-direction EMA gaps.
 
-    A fresh EMA5/EMA10 or EMA5/EMA20 cross must first establish the candidate.
+    Only a fresh primary EMA5/EMA20 cross may establish or re-arm a candidate.
+    EMA5/EMA10 crosses are auxiliary and must never restart an existing candidate.
     EMA5 must then be separated from both EMA10 and EMA20 by the configured
     percentage in the candidate direction for the required consecutive
     completed bars. The candidate expires after its lookback window.
@@ -96,7 +98,11 @@ def update_ema_cross_alert_state(
             "reason": "duplicate completed bar",
         }
 
+    fresh_cross_source = str(cross_source or "").upper().strip()
     fresh_cross = str(cross_direction or "").upper().strip()
+    # EMA5/EMA10 is a secondary alignment signal, not a new primary crossover.
+    if fresh_cross_source != "EMA520":
+        fresh_cross = ""
     if fresh_cross in ("BULLISH", "BEARISH"):
         candidate_direction = fresh_cross
         candidate_age = 0
