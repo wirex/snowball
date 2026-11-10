@@ -7990,6 +7990,168 @@ def apply_saved_engine_state(current_mode: str) -> str:
 #     log_to_file("⚠️ [DATAFRAME] 지원하지 않는 mode")
 #     return pd.DataFrame()
 
+
+def fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
+    """Fetch KIS overseas 1-minute candles; never synthesize EMA/BOS bars from quotes."""
+    ticker = str(ticker or "").upper().strip()
+    if not ticker or ticker.isdigit():
+        return pd.DataFrame()
+
+    session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip()
+    exchange = (
+        "BAA" if session == "DAY" and ticker in ("SOXL", "SOXS")
+        else "AMS" if ticker in ("SOXL", "SOXS")
+        else "NAS"
+    )
+    bar_timezone = "Asia/Seoul" if session == "DAY" else "America/New_York"
+    cache = LIVE_CONFIG.setdefault("_USA_KIS_MINUTE_DATA_CACHE", {})
+    cache_key = f"{ticker}:{exchange}:{bar_timezone}"
+    cached = cache.get(cache_key) if isinstance(cache, dict) else None
+    now_ts = time.time()
+    cache_ttl = max(5.0, float(LIVE_CONFIG.get("USA_KIS_MINUTE_CACHE_TTL_SEC", 15.0) or 15.0))
+
+    if (
+        not force_refresh
+        and isinstance(cached, dict)
+        and isinstance(cached.get("frame"), pd.DataFrame)
+        and not cached["frame"].empty
+        and 0 <= now_ts - float(cached.get("fetched_at") or 0.0) < cache_ttl
+    ):
+        out = cached["frame"].copy()
+        out.attrs["bar_timezone"] = bar_timezone
+        out.attrs["kis_source"] = True
+        return out
+
+    headers = build_headers("HHDFS76950200")
+    if not headers:
+        return pd.DataFrame()
+    url = f"{CONFIG['URL_BASE']}/uapi/overseas-price/v1/quotations/inquire-time-itemchartprice"
+    params = {
+        "AUTH": "",
+        "EXCD": exchange,
+        "SYMB": ticker,
+        "NMIN": "1",
+        "PINC": "1",
+        "NEXT": "",
+        "NREC": "120",
+        "FILL": "",
+        "KEYB": "",
+    }
+
+    try:
+        response = kis_request("GET", url, headers=headers, params=params, timeout=5)
+        payload = response.json() if response is not None else {}
+        if str(payload.get("rt_cd") or "") != "0":
+            log_event_keepalive(
+                f"USA_KIS_MINUTE_FETCH_{ticker}",
+                f"⚠️ [USA KIS MINUTE] {ticker} 조회 실패 "
+                f"| {payload.get('msg_cd') or '-'} {payload.get('msg1') or ''}",
+                interval_sec=60,
+            )
+            return (
+                cached["frame"].copy()
+                if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame)
+                else pd.DataFrame()
+            )
+
+        raw_rows = payload.get("output2") or payload.get("output") or []
+        if isinstance(raw_rows, dict):
+            raw_rows = [raw_rows]
+        if not isinstance(raw_rows, list) or not raw_rows:
+            return (
+                cached["frame"].copy()
+                if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame)
+                else pd.DataFrame()
+            )
+
+        rows = []
+        for raw in raw_rows:
+            if not isinstance(raw, dict):
+                continue
+            row = {str(k).lower(): v for k, v in raw.items()}
+
+            def _pick(keys, default=""):
+                for key in keys:
+                    value = row.get(key.lower())
+                    if value not in (None, ""):
+                        return value
+                return default
+
+            def _num(keys, default=0.0):
+                value = _pick(keys, None)
+                try:
+                    return float(str(value).replace(",", "").strip()) if value not in (None, "") else float(default)
+                except (TypeError, ValueError, OverflowError):
+                    return float(default)
+
+            date_key = "".join(ch for ch in str(_pick(
+                ("xymd", "stck_bsop_date", "date", "trade_date")
+            )) if ch.isdigit())[:8]
+            time_key = "".join(ch for ch in str(_pick(
+                ("xhms", "stck_cntg_hour", "time", "trade_time")
+            )) if ch.isdigit())[:6]
+            if len(date_key) != 8 or len(time_key) < 4:
+                continue
+            minute_key = date_key + time_key[:4]
+            close = _num(("last", "stck_prpr", "close", "clos"), 0.0)
+            if close <= 0:
+                continue
+            open_price = _num(("open", "stck_oprc", "oprc"), close)
+            high_price = _num(("high", "stck_hgpr", "hgpr"), max(open_price, close))
+            low_price = _num(("low", "stck_lwpr", "lwpr"), min(open_price, close))
+            volume = _num(("evol", "cntg_vol", "volume", "tvol"), 0.0)
+            rows.append({
+                "minute_key": minute_key,
+                "stck_bsop_date": date_key,
+                "stck_cntg_hour": time_key[:4] + "00",
+                "stck_oprc": open_price,
+                "stck_hgpr": max(high_price, open_price, close),
+                "stck_lwpr": min(low_price, open_price, close),
+                "stck_prpr": close,
+                "open": open_price,
+                "high": max(high_price, open_price, close),
+                "low": min(low_price, open_price, close),
+                "close": close,
+                "volume": max(0.0, volume),
+                "session": session,
+            })
+
+        if not rows:
+            return pd.DataFrame()
+
+        fresh = pd.DataFrame(rows).drop_duplicates(subset=["minute_key"], keep="last")
+        fresh = fresh.sort_values("minute_key").reset_index(drop=True)
+
+        # Keep rolling KIS history across refreshes, but never mix DAY KST with NY-time bars.
+        previous = cached.get("frame") if isinstance(cached, dict) else None
+        if isinstance(previous, pd.DataFrame) and not previous.empty:
+            merged = pd.concat([previous, fresh], ignore_index=True)
+            merged = merged.drop_duplicates(subset=["minute_key"], keep="last")
+            fresh = merged.sort_values("minute_key").tail(1000).reset_index(drop=True)
+
+        for column in ("stck_oprc", "stck_hgpr", "stck_lwpr", "stck_prpr", "open", "high", "low", "close", "volume"):
+            fresh[column] = pd.to_numeric(fresh[column], errors="coerce")
+        fresh.attrs["bar_timezone"] = bar_timezone
+        fresh.attrs["kis_source"] = True
+        cache[cache_key] = {"fetched_at": now_ts, "frame": fresh.copy()}
+        log_event_keepalive(
+            f"USA_KIS_MINUTE_SOURCE_{ticker}",
+            f"📊 [USA KIS MINUTE SOURCE] {ticker} {exchange} 완료 1분봉 "
+            f"| rows={len(fresh)} | timezone={bar_timezone} | session={session}",
+            interval_sec=300,
+        )
+        return fresh.copy()
+    except Exception as exc:
+        log_event_keepalive(
+            f"USA_KIS_MINUTE_EXCEPTION_{ticker}",
+            f"⚠️ [USA KIS MINUTE] {ticker} 오류: {type(exc).__name__}: {exc}",
+            interval_sec=60,
+        )
+        if isinstance(cached, dict) and isinstance(cached.get("frame"), pd.DataFrame):
+            return cached["frame"].copy()
+        return pd.DataFrame()
+
+
 def fetch_market_dataframe(ticker, mode="KOR"):
     """분봉 데이터프레임 반환
     KOR : KIS API 기반
@@ -8001,6 +8163,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
     global USA_PRICE_BUFFER
 
     mode = str(mode or "KOR").upper().strip()
+    if mode == "USA":
+        return fetch_usa_kis_minute_dataframe(ticker)
 
     # =========================================================
     # KOR
@@ -8936,7 +9100,13 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
             {"DAY", "PRE", "PREMARKET", "REG", "REGULAR", "AFTER"}
         ) else "KOR"
 
-    market_tz = ZoneInfo("America/New_York") if market == "USA" else ZoneInfo("Asia/Seoul")
+    bar_tz_name = str((getattr(df, "attrs", {}) or {}).get("bar_timezone") or "").strip()
+    if bar_tz_name:
+        market_tz = ZoneInfo(bar_tz_name)
+    elif market == "USA" and str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper().strip() == "DAY":
+        market_tz = ZoneInfo("Asia/Seoul")
+    else:
+        market_tz = ZoneInfo("America/New_York") if market == "USA" else ZoneInfo("Asia/Seoul")
     now_hm = datetime.now(market_tz).strftime("%H%M")
     last = df.iloc[-1]
     last_hm = ""
