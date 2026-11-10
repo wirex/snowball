@@ -37,6 +37,10 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("BEARISH_STRUCTURE_OBSERVE_ONLY", source)
         self.assertNotIn("force_bullish_lock", source)
         self.assertNotIn("force_bearish_lock", source)
+        self.assertNotIn("and not bullish_structure_blocked", source)
+        self.assertNotIn("and not bearish_structure_blocked", source)
+        self.assertNotIn('aligned == "BULLISH" and bullish_structure_blocked', source)
+        self.assertNotIn('aligned == "BEARISH" and bearish_structure_blocked', source)
 
     def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
         fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")

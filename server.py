@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.22
-# 11.10.22: Expose 60-bar structure as context only and disable legacy structure-block outputs.
+# Version: 11.10.23
+# 11.10.23: Remove all 60-bar structure suppression from EMA direction/initial recovery paths.
 # Version: 11.10.20
 # 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
@@ -9231,8 +9231,8 @@ def _calculate_ema520_cross_1m(
                 )
                 and not bearish_structure_breakdown_confirmed
             )
-        # 10.23.02: A strong bearish move must persist across completed bars before it can
-        # override the 60-bar uptrend lock. Evaluate each of the latest N completed bars.
+        # 10.23.02: A strong bearish move must persist across completed bars before it
+        # uses the fast EMA direction path. The 60-bar structure is diagnostic only.
         usa_bearish_fast_enabled = bool(
             mode == "USA" and LIVE_CONFIG.get("USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED", True)
         )
@@ -9554,7 +9554,6 @@ def _calculate_ema520_cross_1m(
                 and ema520_fast_gap_allowed
                 and aligned == "BULLISH"
                 and not kor_reversal_blocked
-                and not bullish_structure_blocked
             ):
                 # Fast bullish candidate after a fresh EMA5/EMA10 golden-cross.
                 # Vertex approval is still required for the outer FINAL direction.
@@ -9581,7 +9580,6 @@ def _calculate_ema520_cross_1m(
                 and ema520_fast_gap_allowed
                 and aligned == "BEARISH"
                 and not kor_reversal_blocked
-                and not bearish_structure_blocked
             ):
                 # Fast bearish candidate after a fresh EMA5/EMA10 dead-cross.
                 # Vertex approval is still required for the outer FINAL direction.
@@ -9607,7 +9605,6 @@ def _calculate_ema520_cross_1m(
                 and kor_bearish_early_active
                 and aligned == "BEARISH"
                 and not kor_reversal_blocked
-                and not bearish_structure_blocked
             ):
                 # The two-bar rule above is already the reversal confirmation.
                 # Promote the QUANT candidate now; outer KOR AI approval still controls the final switch.
@@ -9967,10 +9964,6 @@ def _calculate_ema520_cross_1m(
             elif (
                 aligned in ("BULLISH", "BEARISH")
                 and ema20_trend_direction in (aligned, "FLAT")
-                and not (
-                    (aligned == "BULLISH" and bullish_structure_blocked)
-                    or (aligned == "BEARISH" and bearish_structure_blocked)
-                )
                 and len(closes) >= usa_initial_confirm_bars + slope_n
             ):
                 # Symmetric initial-direction recovery: all of the latest N completed bars
@@ -10052,7 +10045,7 @@ def _calculate_ema520_cross_1m(
                 f"EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} "
                 f"close_gap={close_gap_pct:+.3f}% EMA20_slope({slope_n})={slope_pct:+.3f}% "
                 f"confirmed={usa_bearish_fast_confirm_count}/{usa_bearish_fast_confirm_bars}; "
-                "bypassing USA 60-bar uptrend lock"
+                "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
             )
 
         # EMA5/EMA20 is the final direction authority.
