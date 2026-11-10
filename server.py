@@ -33009,7 +33009,36 @@ def data_thread():
                     )
 
                 if not _gainz_new_signal_event:
-                    if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+                    if MAIN_SIGNAL_SOURCE == "EMA520":
+                        new_signal = normalize_bos_direction(
+                            quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                            or quant_result.get("TREND_DIRECTION")
+                        )
+                        reason = str(
+                            quant_result.get("REASON")
+                            or "KIS 완료 1분 EMA 방향 유지 — 새 EMA/BOS/CHoCH 이벤트 대기"
+                        )
+                        quant_result["TREND_DIRECTION"] = new_signal
+                        quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                        quant_result["SIGNAL"] = new_signal
+                        quant_result["REASON"] = reason
+                        quant_result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
+                        quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
+                        quant_result["BOS_ENTRY_TRIGGERED"] = False
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                            "새 KIS 완료 1분 EMA 방향 전환 또는 관리용 5분 구조 이벤트 대기"
+                        )
+                        entry_filter_allowed = False
+                        _waiting_engine = "EMA520_CROSS_1M"
+                        quant_result["ENGINE"] = _waiting_engine
+                        quant_result["RESOLVED_ENGINE"] = _waiting_engine
+                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
+                        LIVE_CONFIG["RESOLVED_ENGINE"] = _waiting_engine
+                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
+                        quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+                        kor_gap_open_entry_active = False
+                    elif bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
                         new_signal = normalize_bos_direction(
                             quant_result.get("SWING_BOS_5M_DIRECTION")
                         )
@@ -33057,7 +33086,8 @@ def data_thread():
             # 11.08.03: The ordered completed 5-minute BOS structure owns final direction and entry.
             # EMA520 remains diagnostic only; USA DAY additionally requires SOX pullback confirmation.
             _bos_final_authority_enabled = bool(
-                LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                MAIN_SIGNAL_SOURCE != "EMA520"
+                and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             )
             if _bos_final_authority_enabled:
                 _bos_final = apply_bos_final_direction(quant_result, enabled=True)
@@ -33112,6 +33142,17 @@ def data_thread():
                     quant_result["USA_QUANT_DIRECTION"] = _ema_candidate
                     quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_candidate
                 _capture_ai_quant_snapshot(quant_result, mode=mode)
+            elif MAIN_SIGNAL_SOURCE == "EMA520":
+                _ema_authority_direction = normalize_bos_direction(new_signal)
+                LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M" if mode == "USA" else LIVE_CONFIG.get("USA_DIRECTION_AUTHORITY")
+                quant_result["DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                quant_result["STRUCTURE_AUTHORITY"] = "KIS_5M_BOS_CHOCH"
+                quant_result["MARKET_DATA_AUTHORITY"] = "KIS_1M_MINUTE_BARS"
+                if mode == "USA":
+                    quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                    quant_result["USA_QUANT_DIRECTION"] = _ema_authority_direction
+                    quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_authority_direction
             elif mode == "USA":
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
