@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.12
+# Version: 11.10.13
+# 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
+# 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
 # 11.10.11: Fix USA heartbeat log string formatting after EMA-primary display cleanup.
 # Version: 11.10.10
 # 11.10.10: Publish EMA5/EMA20 as the only final direction engine; keep 5m BOS/CHoCH for management-only exits.
@@ -364,7 +366,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.12"
+VERSION = "11.10.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -30439,7 +30441,7 @@ if __name__ == "__main__":
     )
     log_to_file(
         f"🧭 [MAIN SIGNAL SOURCE] {MAIN_SIGNAL_SOURCE} | "
-        "Completed 5-minute BOS/CHoCH controls direction; USA BOS input=PHLX ^SOX, KIS DAY uses last cash-session SOX bias plus SOXL pullback timing."
+        "EMA5/EMA20 on completed KIS 1-minute bars controls final direction; 5-minute BOS/CHoCH from the same KIS bars manages held positions only."
     )
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
