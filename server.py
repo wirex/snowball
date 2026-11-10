@@ -385,7 +385,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.01: Add correct traffic lights to all logged/Telegram direction labels; keep trade and order logic unchanged.
 # 11.11.02: Add persistent /exit on/off control and /range-/rg absolute-price liquidation for USA strategy holdings.
 # 11.11.03: Remove pre-/exit buy-state snapshot restoration; /exit off now directly disables the control and allows buys.
-VERSION = "11.11.03"
+# 11.11.04: Align the Telegram /help header with the current code version.
+VERSION = "11.11.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24360,7 +24361,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.02)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.04)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
