@@ -357,9 +357,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.02"
+VERSION = "11.10.03"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.10.02"
+USA_ENGINE_VERSION = "11.10.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -395,10 +395,10 @@ from telegram_direction_light import (
     prepend_telegram_direction_light,
 )
 
-# 11.08.03: BOS is the production authority for both market direction and new entries.
-# Ignore the legacy SNOWBALL_MAIN_SIGNAL_SOURCE environment override so GainzAlgo/EMA520
-# cannot silently become the primary entry trigger again.
-MAIN_SIGNAL_SOURCE = "SWING_BOS_5M"
+# 11.10.03: KIS 1m EMA5/EMA20 owns direction and first entry/switch.
+# KIS 5m BOS/CHoCH manages same-direction scale-ins and contrary risk exits.
+# Ignore legacy environment overrides so the confirmed production design cannot drift.
+MAIN_SIGNAL_SOURCE = "EMA520"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 _GAINZALGO_NAVER_RECHECK_QUEUE = []
@@ -518,6 +518,7 @@ from bos_direction_state import (
     completed_5m_bar_close_key,
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
+    resolve_ema_primary_action,
 )
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from sox_bos_source import prepare_sox_bos_minute_frame
@@ -528,6 +529,8 @@ from google.oauth2.service_account import Credentials
 
 # 11.10.02: Runtime-only cache; DataFrames are deliberately kept outside LIVE_CONFIG persistence.
 _USA_SOX_BOS_DATA_CACHE = {"fetched_at": 0.0, "frame": pd.DataFrame(), "meta": {}}
+# 11.10.03: KIS overseas minute-chart cache; it is never populated from sampled quotes.
+_USA_KIS_MINUTE_CACHE = {}
 
 # 표준 출력 라인 버퍼링
 sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
@@ -7876,7 +7879,269 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
 
 
-# def fetch_market_dataframe(ticker, mode="KOR"):
+# def _fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
+    """Fetch genuine KIS overseas 1-minute candles for EMA and 5m BOS/CHoCH.
+
+    KIS EXCD BAA is used for the US daytime session; AMS is used for the normal
+    US exchange sessions. This function never synthesizes candles from quotes.
+    """
+    global USA_PRICE_BUFFER, _USA_KIS_MINUTE_CACHE
+
+    symbol = str(ticker or "").strip().upper()
+    if not symbol or symbol.isdigit():
+        return pd.DataFrame()
+
+    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    try:
+        session_now = str(get_usa_session(now_ny) or "CLOSED").upper().strip()
+    except Exception:
+        session_now = str(LIVE_CONFIG.get("USA_SESSION") or "CLOSED").upper().strip()
+    if session_now not in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
+        return pd.DataFrame()
+
+    exchange_code = "BAA" if session_now == "DAY" else "AMS"
+    cache_key = f"{symbol}:{exchange_code}"
+    now_ts = time.time()
+    cache_ttl = max(
+        10.0,
+        float(LIVE_CONFIG.get("USA_KIS_MINUTE_CACHE_TTL_SEC", 20.0) or 20.0),
+    )
+    cached = _USA_KIS_MINUTE_CACHE.get(cache_key) or {}
+    cached_frame = cached.get("frame")
+    if not isinstance(cached_frame, pd.DataFrame):
+        cached_frame = pd.DataFrame()
+    cached_age = now_ts - float(cached.get("fetched_at") or 0.0)
+
+    if not force_refresh and not cached_frame.empty and cached_age < cache_ttl:
+        return cached_frame.copy()
+
+    def _use_short_cache(reason):
+        age = now_ts - float(cached.get("fetched_at") or 0.0)
+        if isinstance(cached_frame, pd.DataFrame) and not cached_frame.empty and age <= 60.0:
+            log_event_keepalive(
+                f"USA_KIS_MINUTE_STALE_CACHE_{symbol}",
+                f"⚠️ [USA KIS MINUTE] {symbol} 일시 조회 실패 — "
+                f"KIS 캐시 {age:.1f}초 사용 | {reason}",
+                interval_sec=60,
+            )
+            return cached_frame.copy()
+        log_event_keepalive(
+            f"USA_KIS_MINUTE_UNAVAILABLE_{symbol}",
+            f"🛑 [USA KIS MINUTE] {symbol} KIS 1분봉 사용 불가 — "
+            f"신규 방향/구조 이벤트 계산 보류 | {reason}",
+            interval_sec=60,
+        )
+        return pd.DataFrame()
+
+    try:
+        headers = build_headers("HHDFS76950200")
+        if not headers:
+            return _use_short_cache("KIS 인증 헤더 생성 실패")
+        url = (
+            f"{CONFIG['URL_BASE']}"
+            "/uapi/overseas-price/v1/quotations/"
+            "inquire-time-itemchartprice"
+        )
+        params = {
+            "AUTH": "",
+            "EXCD": exchange_code,
+            "SYMB": symbol,
+            "NMIN": "1",
+            "PINC": "1",
+            "NEXT": "",
+            "NREC": "120",
+            "FILL": "",
+            "KEYB": "",
+        }
+        response = kis_request(
+            "GET", url, headers=headers, params=params, timeout=7
+        ).json()
+        if str(response.get("rt_cd") or "") != "0":
+            error_text = (
+                f"{response.get('msg_cd') or response.get('rt_cd') or 'API_ERROR'} "
+                f"{response.get('msg1') or response.get('msg') or ''}"
+            ).strip()
+            return _use_short_cache(error_text)
+        raw_rows = response.get("output2") or []
+        if isinstance(raw_rows, dict):
+            raw_rows = [raw_rows]
+        if not isinstance(raw_rows, list) or not raw_rows:
+            return _use_short_cache("KIS output2 분봉 데이터 없음")
+    except Exception as exc:
+        return _use_short_cache(f"{type(exc).__name__}: {str(exc)[:180]}")
+
+    try:
+        current_trade_date = str(
+            _usa_trade_date_for_session(now_ny, session_now)
+            or now_ny.strftime("%Y%m%d")
+        ).replace("-", "")
+    except Exception:
+        current_trade_date = now_ny.strftime("%Y%m%d")
+
+    def _first_value(row, keys, default=None):
+        for key in keys:
+            value = row.get(key)
+            if value not in (None, ""):
+                return value
+        return default
+
+    def _float_value(value, default=0.0):
+        try:
+            number = float(str(value).replace(",", "").strip())
+            return number if number == number and abs(number) != float("inf") else default
+        except (TypeError, ValueError, OverflowError):
+            return default
+
+    normalized_rows = []
+    for raw in raw_rows:
+        if not isinstance(raw, dict):
+            continue
+        raw_date = str(
+            _first_value(raw, ("xymd", "stck_bsop_date", "date"), "") or ""
+        ).replace("-", "").strip()
+        raw_time = str(
+            _first_value(raw, ("xhms", "stck_cntg_hour", "time"), "") or ""
+        ).replace(":", "").strip()
+        if len(raw_date) < 8 or len(raw_time) < 4:
+            continue
+        raw_date = raw_date[:8]
+        raw_time = raw_time[:6].ljust(6, "0")
+
+        try:
+            local_naive = datetime.strptime(
+                raw_date + raw_time, "%Y%m%d%H%M%S"
+            )
+            if exchange_code == "BAA":
+                bar_local = local_naive.replace(tzinfo=ZoneInfo("Asia/Seoul"))
+                bar_kst = bar_local
+                bar_ny = bar_local.astimezone(ZoneInfo("America/New_York"))
+                bar_session = "DAY"
+                bar_session_date = current_trade_date
+                data_timezone = "Asia/Seoul"
+            else:
+                bar_local = local_naive.replace(tzinfo=ZoneInfo("America/New_York"))
+                bar_ny = bar_local
+                bar_kst = bar_local.astimezone(ZoneInfo("Asia/Seoul"))
+                hhmm = int(raw_time[:4])
+                if 400 <= hhmm < 930:
+                    bar_session = "PRE"
+                elif 930 <= hhmm < 1600:
+                    bar_session = "REG"
+                elif 1600 <= hhmm < 2000:
+                    bar_session = "AFTER"
+                else:
+                    continue
+                bar_session_date = raw_date
+                data_timezone = "America/New_York"
+        except (TypeError, ValueError, OverflowError):
+            continue
+
+        open_price = _float_value(_first_value(raw, ("open", "stck_oprc")))
+        high_price = _float_value(_first_value(raw, ("high", "stck_hgpr")))
+        low_price = _float_value(_first_value(raw, ("low", "stck_lwpr")))
+        close_price = _float_value(
+            _first_value(raw, ("last", "close", "stck_prpr"))
+        )
+        volume = _float_value(
+            _first_value(raw, ("evol", "cntg_vol", "volume"), 0.0)
+        )
+        if min(open_price, high_price, low_price, close_price) <= 0:
+            continue
+
+        minute_key = raw_date + raw_time[:4]
+        normalized_rows.append({
+            "minute_key": minute_key,
+            "session_date": bar_session_date,
+            "session": bar_session,
+            "stck_bsop_date": raw_date,
+            "stck_cntg_hour": raw_time,
+            "stck_oprc": open_price,
+            "stck_hgpr": high_price,
+            "stck_lwpr": low_price,
+            "stck_prpr": close_price,
+            "open": open_price,
+            "high": high_price,
+            "low": low_price,
+            "close": close_price,
+            "volume": volume,
+            "cntg_vol": volume,
+            "data_source": "KIS_MINUTE_API",
+            "exchange_code": exchange_code,
+            "data_timezone": data_timezone,
+            "ts_ny": bar_ny.isoformat(timespec="seconds"),
+            "ts_kst": bar_kst.isoformat(timespec="seconds"),
+        })
+
+    if not normalized_rows:
+        return _use_short_cache("KIS 분봉의 날짜/시간/OHLC 필드 정규화 실패")
+
+    normalized_rows.sort(key=lambda row: row["minute_key"])
+    unique_rows = {row["minute_key"]: row for row in normalized_rows}
+
+    # Discard legacy quote-sampled rows; retain only candles tagged as KIS chart data.
+    existing_rows = USA_PRICE_BUFFER.get(symbol) or []
+    merged_rows = {}
+    for row in existing_rows:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("data_source") or "").upper() != "KIS_MINUTE_API":
+            continue
+        row_key = str(row.get("minute_key") or "").strip()
+        if row_key:
+            merged_rows[row_key] = row
+
+    previous_keys = set(merged_rows)
+    merged_rows.update(unique_rows)
+    buffer_limit = max(
+        1000, int(LIVE_CONFIG.get("MAX_BUFFER_LEN", 1000) or 1000)
+    )
+    ordered_rows = [
+        merged_rows[key] for key in sorted(merged_rows)
+    ][-buffer_limit:]
+    USA_PRICE_BUFFER[symbol] = ordered_rows
+
+    if set(unique_rows) - previous_keys:
+        try:
+            save_usa_buffer()
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [USA KIS MINUTE] {symbol} 버퍼 저장 실패: "
+                f"{type(exc).__name__}: {exc}"
+            )
+
+    frame = pd.DataFrame(ordered_rows)
+    if frame.empty:
+        return _use_short_cache("정규화된 KIS 분봉 버퍼가 비어 있음")
+    for column in (
+        "stck_oprc", "stck_hgpr", "stck_lwpr", "stck_prpr",
+        "open", "high", "low", "close", "volume", "cntg_vol",
+    ):
+        if column in frame.columns:
+            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    frame = (
+        frame.dropna(subset=["stck_prpr"])
+        .drop_duplicates(subset=["minute_key"], keep="last")
+        .sort_values("minute_key")
+        .reset_index(drop=True)
+    )
+    _USA_KIS_MINUTE_CACHE[cache_key] = {
+        "fetched_at": now_ts,
+        "frame": frame.copy(),
+        "exchange_code": exchange_code,
+        "session": session_now,
+    }
+    log_event_keepalive(
+        f"USA_KIS_MINUTE_SOURCE_{symbol}",
+        f"🇺🇸 [USA KIS MINUTE SOURCE] {symbol} "
+        f"| EXCD={exchange_code} | bars={len(frame)} "
+        f"| last={frame.iloc[-1].get('minute_key')} "
+        "| EMA 1분 + BOS/CHoCH 5분 공통 원본",
+        interval_sec=300,
+    )
+    return frame
+
+
+def fetch_market_dataframe(ticker, mode="KOR"):
 #     """분봉 데이터프레임 반환 (KOR: API, USA: 버퍼 기반)"""
 #     global USA_PRICE_BUFFER
 
@@ -8066,517 +8331,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
     # USA
     # =========================================================
     elif mode == "USA":
-        ticker = str(ticker).strip().upper()
-
-        if not ticker or ticker.isdigit():
-            return pd.DataFrame()
-
-        price = fetch_current_price(
-            ticker,
-            mode="USA",
-        )
-
-        if price <= 0:
-            return pd.DataFrame()
-
-        if ticker not in USA_PRICE_BUFFER:
-            USA_PRICE_BUFFER[ticker] = []
-        # -----------------------------------------------------
-        # 미국 현지시간 사용
-        # -----------------------------------------------------
-        now = datetime.now(
-            ZoneInfo("America/New_York")
-        )
-        now_kst = now.astimezone(
-            ZoneInfo("Asia/Seoul")
-        )
-
-        current_min_key = now.strftime("%Y%m%d%H%M")
-
-        # -----------------------------------------------------
-        # 세션 구분
-        #
-        # PRE   : 04:00 ~ 09:30 NY
-        # REG   : 09:30 ~ 16:00 NY
-        # AFTER : NY 16:00~19:00(DST) / 16:00~18:00(standard), KST 08:00 종료
-        # GAP   : KST 08:00~10:00 주문 중단
-        # DAY   : KST 10:00~17:00(DST) / 18:00(standard)
-        #
-        # ★ 11.05.09:
-        # KST DAY 구간은 직전 미국 거래일의 마지막 구간으로 취급한다.
-        # DAY 종료 직후 NY 04:00 PREMARKET이 시작되면 새 거래일 키로 전환한다.
-        # 따라서 DAY 중 NY 자정이 지나도 버퍼/추세가 초기화되지 않는다.
-        # -----------------------------------------------------
-        # 10.10.06: 모든 USA 데이터 경로에서 get_usa_session()을 단일 기준으로 쓴다.
-        # 기존 else -> DAY 분류는 NY 20:00~04:00 및 주말에도 DAY를 만들어,
-        # 휴장 시간에 잘못된 DAY/PREMARKET baseline 대기 상태를 만들 수 있었다.
-        public_session = get_usa_session(now)
-        current_session = {
-            "DAY": "DAY",
-            "PREMARKET": "PRE",
-            "REGULAR": "REG",
-            "AFTER": "AFTER",
-            "CLOSED": "CLOSED",
-        }.get(public_session, "CLOSED")
-
-        if current_session == "CLOSED":
-            return pd.DataFrame()
-
-        # PREMARKET 시작 전 DAY는 직전 미국 거래일 데이터에 이어 붙인다.
-        # 새 PREMARKET부터 현재 NY 거래일 키를 사용해 새 버퍼를 시작한다.
-        # 11.06.05: Bar dates follow the same USA trade cycle used by
-        # session notices, engine state, direction history and backtest records.
-        current_date = _usa_trade_date_for_session(
-            now, public_session
-        ).replace("-", "")
-
-        # 10.09.19: DAY/PREMARKET 세션이 바뀌어도 가격버퍼·구조상태·추세방향을 리셋하지 않는다.
-        # 기존 흐름을 그대로 이어가며, 직전 확정 방향을 세션 시작에 1회 재알림 기준으로 사용한다.
-        current_analysis_key = f"{current_date}:{current_session}"
-        previous_analysis_key = str(
-            LIVE_CONFIG.get("_USA_ANALYSIS_SESSION_KEY") or ""
-        ).strip()
-        if previous_analysis_key != current_analysis_key:
-            is_session_notice_boundary = current_session in ("DAY", "PRE")
-            if is_session_notice_boundary:
-                previous_session_direction = str(
-                    LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL") or ""
-                ).upper().strip()
-                if previous_session_direction not in ("BULLISH", "BEARISH"):
-                    previous_session_direction = "NEUTRAL"
-                    for _direction_key in (
-                        "FINAL_SIGNAL_DIRECTION",
-                        "LAST_CONFIRMED_SIGNAL",
-                        "TREND_DIRECTION",
-                    ):
-                        _previous_candidate = str(
-                            LIVE_CONFIG.get(_direction_key) or ""
-                        ).upper().strip()
-                        if _previous_candidate in ("BULLISH", "BEARISH"):
-                            previous_session_direction = _previous_candidate
-                            break
-
-                new_session_label = (
-                    "DAY 주간거래 (KST 10:00)"
-                    if current_session == "DAY"
-                    else (
-                        f"PREMARKET (미장 프리마켓 시작 | "
-                        f"{_usa_session_time_range_label('PREMARKET')})"
-                    )
-                )
-
-                if previous_session_direction in ("BULLISH", "BEARISH"):
-                    # 기존 방향을 건드리지 않고 세션 시작에 한 번 재알림한다.
-                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = previous_session_direction
-                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = current_analysis_key
-                    # 직전 방향이 있으므로 첫 확정방향용 알림은 비활성화한다.
-                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = ""
-                else:
-                    # 기존 확정 방향이 없는 경우에만, 이후 처음 확정된 방향을 1회 알린다.
-                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_DIRECTION"] = ""
-                    LIVE_CONFIG["_USA_SESSION_START_REPLAY_PENDING"] = ""
-                    LIVE_CONFIG["_USA_SESSION_SIGNAL_PENDING"] = current_analysis_key
-
-                log_to_file(
-                    f"🔁 [USA SESSION CONTINUITY] {previous_analysis_key or '시작 상태 미기록'} → "
-                    f"{new_session_label} | no buffer/state reset | "
-                    f"baseline={previous_session_direction}"
-                )
-
-            LIVE_CONFIG["_USA_ANALYSIS_SESSION_KEY"] = current_analysis_key
-
-        buf = USA_PRICE_BUFFER[ticker]
-
-        # 11.08.05: Recover completed prior-session candles for the USA DAY SOX 15m EMA trend filter.
-        # Session/date keys remain explicit, so prior bars seed EMA context but do not contaminate
-        # current-session VWAP, pullback, or BOS entry triggers.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
-            _prior_gainz_context_rows = sum(
-                1 for _row in buf
-                if isinstance(_row, dict)
-                and (
-                    str(_row.get("session_date") or "").strip() != current_date
-                    or str(_row.get("session") or "").upper().strip() != current_session
-                )
-            )
-            # 100 prior 1-minute bars are enough to seed twenty 5-minute EMA bars.
-            # A small leftover fragment from an old rollover must not suppress archive recovery.
-            _has_prior_gainz_context = _prior_gainz_context_rows >= 100
-            _recovery_state = LIVE_CONFIG.setdefault("_USA_GAINZ_CONTEXT_RECOVERY_TS", {})
-            _recovery_key = f"{ticker}:{current_date}"
-            _last_recovery_ts = float(_recovery_state.get(_recovery_key, 0.0) or 0.0)
-            if not _has_prior_gainz_context and time.time() - _last_recovery_ts >= 60.0:
-                _recovery_state[_recovery_key] = time.time()
-                _archived_context = _load_usa_recent_context_bars_from_archive(
-                    ticker,
-                    before_minute_key=current_min_key,
-                    max_rows=1000,
-                )
-                if _archived_context:
-                    _merged_by_minute = {
-                        str(_row.get("minute_key") or ""): _row
-                        for _row in _archived_context
-                        if isinstance(_row, dict) and _row.get("minute_key")
-                    }
-                    _merged_by_minute.update({
-                        str(_row.get("minute_key") or ""): _row
-                        for _row in buf
-                        if isinstance(_row, dict) and _row.get("minute_key")
-                    })
-                    buf = [
-                        _merged_by_minute[_key]
-                        for _key in sorted(_merged_by_minute)
-                    ][-1000:]
-                    USA_PRICE_BUFFER[ticker] = buf
-                    log_event_keepalive(
-                        "USA_GAINZ_CONTEXT_RECOVERED",
-                        f"🧩 [USA GAINZ CONTEXT] {ticker} 이전 세션 완료봉 복구 "
-                        f"| restored={len(_archived_context)} | buffer={len(buf)} "
-                        f"| EMA 과거 문맥만 사용 / 현재 세션 VWAP·돌파는 새 데이터",
-                        interval_sec=300,
-                    )
-                    save_usa_buffer()
-
-        # -----------------------------------------------------
-        # 9.24.07: KIS 누적거래량(tvol) → 현재 1분 거래량 복원
-        # -----------------------------------------------------
-        live_quote = USA_LIVE_QUOTE.get(ticker, {})
-        cumulative_volume = live_quote.get("tvol")
-        volume_state = USA_VOLUME_STATE.get(ticker, {})
-        if (
-            volume_state.get("session_date") != current_date
-            or volume_state.get("session") != current_session
-        ):
-            volume_state = {
-                "session_date": current_date,
-                "session": current_session,
-                "last_cum_volume": None,
-                "minute_start_cum_volume": None,
-                "last_minute_key": None,
-            }
-        minute_volume = 0.0
-        if cumulative_volume is not None:
-            try:
-                cumulative_volume = float(cumulative_volume)
-                prev_cum = volume_state.get("last_cum_volume")
-                prev_minute = volume_state.get("last_minute_key")
-
-                if prev_minute != current_min_key or volume_state.get("minute_start_cum_volume") is None:
-                    # 새 1분 시작: 이 시점의 누적거래량을 기준점으로 잡는다.
-                    volume_state["minute_start_cum_volume"] = cumulative_volume
-                    minute_volume = 0.0
-                else:
-                    start_cum = float(volume_state.get("minute_start_cum_volume") or cumulative_volume)
-                    minute_volume = max(0.0, cumulative_volume - start_cum)
-
-                volume_state["last_cum_volume"] = cumulative_volume
-                volume_state["last_minute_key"] = current_min_key
-            except Exception:
-                minute_volume = 0.0
-        USA_VOLUME_STATE[ticker] = volume_state
-
-        # -----------------------------------------------------
-        # ★ 핵심 수정
-        #
-        # 이전 버퍼의 session_date / session과
-        # 현재 세션이 다르면 기존 버퍼 제거.
-        #
-        # 이렇게 하면:
-        #
-        # 전일 AFTER
-        #       ↓
-        # 다음날 PRE
-        #
-        # 데이터가 하나의 연속 분봉으로 계산되지 않는다.
-        # -----------------------------------------------------
-        if buf:
-            last = buf[-1]
-
-            last_date = str(
-                last.get("session_date", "")
-            ).strip()
-
-            last_session = str(
-                last.get("session", "")
-            ).strip().upper()
-
-            # One-time compatibility migration:
-            # older builds stamped KST DAY rows with the current KST date.
-            # Re-key those rows to the immediately preceding USA trading date
-            # instead of throwing away the existing live-day buffer on upgrade.
-            if (
-                current_session == "DAY"
-                and last_session == "DAY"
-                and last_date == now_kst.strftime("%Y%m%d")
-                and last_date != current_date
-            ):
-                _migrated_day_rows = 0
-                for _day_row in buf:
-                    if not isinstance(_day_row, dict):
-                        continue
-                    if (
-                        str(_day_row.get("session") or "").upper().strip() == "DAY"
-                        and str(_day_row.get("session_date") or "").strip() == last_date
-                    ):
-                        _day_row["session_date"] = current_date
-                        if str(_day_row.get("stck_bsop_date") or "").strip() == last_date:
-                            _day_row["stck_bsop_date"] = current_date
-                        _migrated_day_rows += 1
-                if _migrated_day_rows:
-                    last_date = current_date
-                    log_to_file(
-                        f"🔄 [USA BUFFER MIGRATION] {ticker} 구버전 DAY 봉 {_migrated_day_rows}개 "
-                        f"| {now_kst.strftime('%Y%m%d')} → 직전 거래일 {current_date} "
-                        f"| 기존 버퍼 유지"
-                    )
-                    save_usa_buffer()
-
-            # 새 미국 거래일 경계에서는 신호 기준일을 바꾸되, USA DAY SOX 15분 EMA와
-            # BOS 구조 계산에 필요한 완료봉 문맥을 보존한다. 세션별 지표는 별도 session key를 사용한다.
-            if last_date != current_date:
-                _archive_usa_session_bar(ticker, last)
-                _preserve_gainz_context = bool(
-                    mode == "USA"
-                    and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M")
-                    and last_session in ("DAY", "PRE", "REG", "AFTER")
-                    and current_session in ("DAY", "PRE", "REG", "AFTER")
-                )
-                if _preserve_gainz_context:
-                    log_to_file(
-                        f"🧩 [USA GAINZ CONTEXT] 거래일 전환 "
-                        f"| {ticker} 이전={last_date}/{last_session} "
-                        f"현재={current_date}/{current_session} "
-                        "| 완료 과거봉 유지 / 세션 지표는 새 세션 기준"
-                    )
-                else:
-                    log_to_file(
-                        f"🔄 [USA BUFFER] 새 거래일 시작 → "
-                        f"{ticker} 기존 버퍼 초기화 | "
-                        f"이전={last_date}/{last_session} "
-                        f"현재={current_date}/{current_session}"
-                    )
-                    buf = []
-                    USA_PRICE_BUFFER[ticker] = buf
-
-        # -----------------------------------------------------
-        # 현재 분봉 업데이트 / 신규 분봉 생성
-        # -----------------------------------------------------
-        if buf:
-            last = buf[-1]
-
-            last_min_key = str(
-                last.get("minute_key", "")
-            )
-
-            # 같은 1분봉이면 OHLC 갱신
-            if last_min_key == current_min_key:
-
-                last.setdefault("ts_ny", now.isoformat(timespec="seconds"))
-                last.setdefault("ts_kst", now_kst.isoformat(timespec="seconds"))
-                last["stck_prpr"] = price
-
-                try:
-                    prev_h = float(
-                        last.get(
-                            "stck_hgpr",
-                            price,
-                        )
-                        or price
-                    )
-                except Exception:
-                    prev_h = price
-
-                try:
-                    prev_l = float(
-                        last.get(
-                            "stck_lwpr",
-                            price,
-                        )
-                        or price
-                    )
-                except Exception:
-                    prev_l = price
-
-                last["stck_hgpr"] = max(
-                    prev_h,
-                    price,
-                )
-
-                last["stck_lwpr"] = min(
-                    prev_l,
-                    price,
-                )
-
-                # 같은 1분봉에서는 누적 거래량 차이로 현재 분의 누적량을 갱신한다.
-                if "volume" not in last:
-                    last["volume"] = minute_volume
-                else:
-                    last["volume"] = max(
-                        float(last.get("volume", 0) or 0),
-                        minute_volume,
-                    )
-
-                if not last.get("stck_oprc"):
-                    last["stck_oprc"] = price
-
-            # 새로운 1분봉
-            else:
-                # Archive the just-completed minute before opening the next one.
-                _archive_usa_session_bar(ticker, last)
-                buf.append(
-                    {
-                        "minute_key": current_min_key,
-                        "ts_ny": now.isoformat(timespec="seconds"),
-                        "ts_kst": now_kst.isoformat(timespec="seconds"),
-                        "session_date": current_date,
-                        "session": current_session,
-                        "stck_bsop_date": current_date,
-                        "stck_cntg_hour": now.strftime(
-                            "%H%M00"
-                        ),
-                        "stck_oprc": price,
-                        "stck_hgpr": price,
-                        "stck_lwpr": price,
-                        "stck_prpr": price,
-                        "volume": minute_volume,
-                    }
-                )
-
-                save_usa_buffer()
-
-        # -----------------------------------------------------
-        # 최초 데이터
-        # -----------------------------------------------------
-        else:
-            buf.append(
-                {
-                    "minute_key": current_min_key,
-                    "ts_ny": now.isoformat(timespec="seconds"),
-                    "ts_kst": now_kst.isoformat(timespec="seconds"),
-                    "session_date": current_date,
-                    "session": current_session,
-                    "stck_bsop_date": current_date,
-                    "stck_cntg_hour": now.strftime(
-                        "%H%M00"
-                    ),
-                    "stck_oprc": price,
-                    "stck_hgpr": price,
-                    "stck_lwpr": price,
-                    "stck_prpr": price,
-                    "volume": minute_volume,
-                }
-            )
-
-            save_usa_buffer()
-
-        # -----------------------------------------------------
-        # 최대 버퍼 길이
-        # -----------------------------------------------------
-        configured_max_len = int(
-            LIVE_CONFIG.get(
-                "MAX_BUFFER_LEN",
-                180,
-            )
-            or 180
-        )
-        # USA Major Swing 3분 구조는 최소 3시간의 1분봉 문맥을 확보한다.
-        # 설정값이 더 크면 그대로 사용하고, 180보다 작으면 180으로 보정한다.
-        if mode == "USA" and MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M") and ticker == USA_LEV:
-            # GainzAlgo's 5-minute VWAP should use as much of the current session as the
-            # locally sampled KIS buffer can retain, rather than only the legacy 180 minutes.
-            max_len = max(1000, configured_max_len)
-        elif mode == "USA":
-            max_len = max(180, configured_max_len)
-        else:
-            max_len = configured_max_len
-
-        if len(buf) > max_len:
-            buf = buf[-max_len:]
-            USA_PRICE_BUFFER[ticker] = buf
-
-        # -----------------------------------------------------
-        # DataFrame 생성
-        # -----------------------------------------------------
-        df = pd.DataFrame(buf)
-
-        # -----------------------------------------------------
-        # 숫자형 변환
-        # -----------------------------------------------------
-        for col in [
-            "stck_prpr",
-            "stck_oprc",
-            "stck_hgpr",
-            "stck_lwpr",
-            "volume",
-        ]:
-            if col in df.columns:
-                df[col] = pd.to_numeric(
-                    df[col],
-                    errors="coerce",
-                )
-
-            elif (
-                col != "stck_prpr"
-                and "stck_prpr" in df.columns
-            ):
-                df[col] = df["stck_prpr"]
-
-        # -----------------------------------------------------
-        # 결측 OHLC 보정
-        # -----------------------------------------------------
-        if "stck_prpr" in df.columns:
-
-            if "stck_oprc" in df.columns:
-                df["stck_oprc"] = (
-                    df["stck_oprc"]
-                    .fillna(df["stck_prpr"])
-                )
-
-            if "stck_hgpr" in df.columns:
-                df["stck_hgpr"] = (
-                    df["stck_hgpr"]
-                    .fillna(df["stck_prpr"])
-                )
-
-            if "stck_lwpr" in df.columns:
-                df["stck_lwpr"] = (
-                    df["stck_lwpr"]
-                    .fillna(df["stck_prpr"])
-                )
-
-        # -----------------------------------------------------
-        # 데이터가 1개뿐이면 더미 1개 추가
-        # -----------------------------------------------------
-        if len(df) == 1:
-            dummy_row = df.iloc[0].copy()
-
-            dummy_row["minute_key"] = (
-                "000000000000"
-            )
-
-            dummy_row["session_date"] = (
-                "00000000"
-            )
-
-            dummy_row["session"] = "DUMMY"
-
-            dummy_row["stck_bsop_date"] = (
-                "00000000"
-            )
-
-            dummy_row["stck_cntg_hour"] = (
-                "000000"
-            )
-
-            df = pd.concat(
-                [
-                    pd.DataFrame([dummy_row]),
-                    df,
-                ],
-                ignore_index=True,
-            )
-
-        return df
+        # 11.10.03: USA signal candles must come from KIS overseas minute-chart API.
+        return _fetch_usa_kis_minute_dataframe(ticker)
 
     # =========================================================
     # 지원하지 않는 mode
@@ -8934,9 +8690,12 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
             {"DAY", "PRE", "PREMARKET", "REG", "REGULAR", "AFTER"}
         ) else "KOR"
 
-    market_tz = ZoneInfo("America/New_York") if market == "USA" else ZoneInfo("Asia/Seoul")
-    now_hm = datetime.now(market_tz).strftime("%H%M")
     last = df.iloc[-1]
+    last_session = str(last.get("session") or "").upper().strip()
+    # KIS BAA daytime candles are timestamped in KST; AMS candles use New York local time.
+    use_seoul_clock = market == "KOR" or (market == "USA" and last_session == "DAY")
+    market_tz = ZoneInfo("Asia/Seoul") if use_seoul_clock else ZoneInfo("America/New_York")
+    now_hm = datetime.now(market_tz).strftime("%H%M")
     last_hm = ""
     if "stck_cntg_hour" in df.columns:
         last_hm = str(last.get("stck_cntg_hour", "")).replace(":", "")[:4]
@@ -13439,11 +13198,10 @@ def master_quant_engine(
         mode = "KOR"
 
     bos_source_symbol = str(
-        bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
+        bos_source_symbol or "KIS_CURRENT_LEV"
     ).upper().strip()
     if bos_df is None:
-        # Never silently fall back to SOXL for USA BOS when the SOX feed was not supplied.
-        bos_df = df if mode == "KOR" else pd.DataFrame()
+        bos_df = df
     bos_source_meta = dict(bos_source_meta) if isinstance(bos_source_meta, dict) else {}
 
     result = _calculate_ema520_cross_1m(
@@ -13488,7 +13246,8 @@ def master_quant_engine(
         bos_source_meta.get("is_live", mode == "KOR")
     )
     result["SWING_BOS_5M_SOURCE_CONTEXT"] = str(
-        bos_source_meta.get("context") or ("KOR_LIVE_INSTRUMENT" if mode == "KOR" else "SOX_SOURCE_UNAVAILABLE")
+        bos_source_meta.get("context")
+        or ("KIS_DOMESTIC_MINUTE_API" if mode == "KOR" else "KIS_OVERSEAS_MINUTE_API")
     )
     result["SWING_BOS_5M_SOURCE_AVAILABLE"] = bool(
         bos_source_meta.get("available", mode == "KOR")
@@ -13503,14 +13262,19 @@ def master_quant_engine(
         ),
     )
 
-    # 11.08.06: Expose BOS as the master direction immediately; EMA520 remains a candidate only.
-    result.update(apply_bos_final_direction(result, enabled=True))
-    result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
-    result["ENGINE"] = "SWING_BOS_5M"
-    result["RESOLVED_ENGINE"] = "SWING_BOS_5M"
-    result["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
-    LIVE_CONFIG["RESOLVED_ENGINE"] = "SWING_BOS_5M"
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
+    # 11.10.03: In EMA520 mode, BOS is a position-management input, not a direction authority.
+    _bos_final_enabled = bool(
+        MAIN_SIGNAL_SOURCE != "EMA520"
+        and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+    )
+    result.update(apply_bos_final_direction(result, enabled=_bos_final_enabled))
+    _engine_name = "EMA520_CROSS_1M" if MAIN_SIGNAL_SOURCE == "EMA520" else "SWING_BOS_5M"
+    result["SIGNAL_ENGINE"] = _engine_name
+    result["ENGINE"] = _engine_name
+    result["RESOLVED_ENGINE"] = _engine_name
+    result["CURRENT_RESOLVED_MARKET_TYPE"] = _engine_name
+    LIVE_CONFIG["RESOLVED_ENGINE"] = _engine_name
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _engine_name
     return result
 
 
@@ -30534,25 +30298,32 @@ def data_thread():
                 prev_signal = "NEUTRAL"
 
             _bos_source_df = df_lev
-            _bos_source_symbol = str(CURRENT_LEV or "KOR_CURRENT_LEV").upper().strip()
+            _bos_source_symbol = str(CURRENT_LEV or "KIS_CURRENT_LEV").upper().strip()
             _bos_source_meta = {
-                "available": True, "is_live": True,
-                "context": "KOR_LIVE_INSTRUMENT", "data_age_minutes": None,
+                "available": True,
+                "is_live": True,
+                "context": (
+                    "KIS_OVERSEAS_MINUTE_API"
+                    if mode == "USA" else "KIS_DOMESTIC_MINUTE_API"
+                ),
+                "data_age_minutes": None,
             }
             if mode == "USA":
-                _bos_source_symbol = "^SOX"
-                try:
-                    _bos_source_df, _bos_source_meta = fetch_usa_sox_bos_dataframe()
-                except Exception as _sox_bos_source_error:
-                    _bos_source_df = pd.DataFrame()
-                    _bos_source_meta = {
-                        "available": False, "is_live": False,
-                        "context": "SOX_SOURCE_UNAVAILABLE",
-                        "reason": f"{type(_sox_bos_source_error).__name__}: {_sox_bos_source_error}",
-                    }
+                _source_tags = set(
+                    df_lev.get("data_source", pd.Series(dtype=str))
+                    .dropna().astype(str).str.upper().unique().tolist()
+                )
+                if _source_tags != {"KIS_MINUTE_API"}:
+                    _bos_source_meta.update({
+                        "available": False,
+                        "is_live": False,
+                        "context": "KIS_OVERSEAS_MINUTE_API_UNAVAILABLE",
+                        "reason": "KIS 해외주식 원본 분봉이 아닌 데이터가 감지됨",
+                    })
                     log_event_keepalive(
-                        "USA_SOX_BOS_SOURCE_MAIN_ERROR",
-                        f"⚠️ [USA SOX BOS SOURCE] main loop error: {_bos_source_meta['reason']}",
+                        "USA_KIS_MINUTE_SOURCE_GUARD",
+                        "🛑 [USA KIS SOURCE GUARD] KIS 원본 분봉 외 데이터 감지 "
+                        "→ EMA/BOS 신규 이벤트 계산 보류",
                         interval_sec=60,
                     )
             quant_result = master_quant_engine(
@@ -31999,9 +31770,115 @@ def data_thread():
             )
             _usa_day_sox_strategy_result = {}
             _bos_entry_trigger = False
-            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M"):
+            if MAIN_SIGNAL_SOURCE in ("GAINZALGO", "SWING_BOS_5M", "EMA520"):
                 try:
-                    if _usa_day_sox_strategy_active:
+                    if MAIN_SIGNAL_SOURCE == "EMA520":
+                        _ema_primary_direction = normalize_bos_direction(new_signal)
+                        _ema_primary_bar_key = str(
+                            quant_result.get("EMA520_BAR_KEY")
+                            or quant_result.get("EMA520_SIGNAL_BAR_KEY")
+                            or ""
+                        ).strip()
+                        _ema_primary_price = float(quant_result.get("EMA520_CLOSE") or 0.0)
+                        _ema_primary_action_result = resolve_ema_primary_action(
+                            ema_direction=_ema_primary_direction,
+                            bos_direction=quant_result.get("SWING_BOS_5M_DIRECTION"),
+                            bos_event_type=quant_result.get("SWING_BOS_5M_EVENT_TYPE"),
+                            bos_new_event=(
+                                bool(quant_result.get("SWING_BOS_5M_NEW_EVENT", False))
+                                and not ema520_warmup_active
+                            ),
+                            ema_direction_changed=bool(
+                                quant_result.get("EMA520_DIRECTION_CHANGED", False)
+                            ),
+                        )
+                        _ema_primary_action = str(
+                            _ema_primary_action_result.get("action") or "NONE"
+                        ).upper().strip()
+                        _ema_bos_direction = normalize_bos_direction(
+                            quant_result.get("SWING_BOS_5M_DIRECTION")
+                        )
+                        _ema_bos_type = str(
+                            quant_result.get("SWING_BOS_5M_EVENT_TYPE") or "NONE"
+                        ).upper().strip()
+                        _ema_bos_bar_key = str(
+                            quant_result.get("SWING_BOS_5M_BAR_KEY") or ""
+                        ).strip()
+                        _ema_bos_event_key = str(
+                            quant_result.get("SWING_BOS_5M_EVENT_KEY")
+                            or f"{mode}:{_ema_bos_bar_key}:{_ema_bos_direction}:{_ema_bos_type}"
+                        ).strip()
+
+                        if _ema_primary_action == "EMA_DIRECTION_CHANGE":
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "BUY" if _ema_primary_direction == "BULLISH" else "SELL",
+                                "direction": _ema_primary_direction,
+                                "interval": "1",
+                                "price": _ema_primary_price,
+                                "bar_close_time_ms": 0,
+                                "event_key": (
+                                    f"EMA520:{mode}:{_ema_primary_bar_key}:"
+                                    f"DIRECTION:{_ema_primary_direction}"
+                                ),
+                                "source": "EMA_PRIMARY_DIRECTION_CHANGE",
+                                "bar_key": _ema_primary_bar_key,
+                                "reason": (
+                                    f"완료 1분 EMA5/EMA20 방향 전환 "
+                                    f"→ {_ema_primary_direction} | "
+                                    f"EMA5={quant_result.get('EMA5_VALUE')} "
+                                    f"EMA20={quant_result.get('EMA20_VALUE')}"
+                                ),
+                            }
+                        elif _ema_primary_action == "BOS_SCALE_IN":
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "BUY" if _ema_primary_direction == "BULLISH" else "SELL",
+                                "direction": _ema_primary_direction,
+                                "interval": "5",
+                                "price": float(
+                                    quant_result.get("SWING_BOS_5M_CLOSE")
+                                    or _ema_primary_price or 0.0
+                                ),
+                                "bar_close_time_ms": 0,
+                                "event_key": _ema_bos_event_key,
+                                "source": "EMA_PRIMARY_BOS_SCALE_IN",
+                                "event_type": "BOS",
+                                "bar_key": _ema_bos_bar_key,
+                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
+                                "reason": (
+                                    str(_ema_primary_action_result.get("reason") or "")
+                                    + f" | EMA={_ema_primary_direction}"
+                                ),
+                            }
+                        elif _ema_primary_action == "CHOCH_RISK_EXIT":
+                            _gainz_event = {
+                                "market": mode,
+                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
+                                "signal": "SELL",
+                                "direction": _ema_primary_direction,
+                                "interval": "5",
+                                "price": float(
+                                    quant_result.get("SWING_BOS_5M_CLOSE")
+                                    or _ema_primary_price or 0.0
+                                ),
+                                "bar_close_time_ms": 0,
+                                "event_key": _ema_bos_event_key,
+                                "source": "EMA_PRIMARY_CHOCH_RISK_EXIT",
+                                "event_type": "CHOCH",
+                                "bar_key": _ema_bos_bar_key,
+                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
+                                "reason": (
+                                    f"5분 CHoCH={_ema_bos_direction}가 "
+                                    f"1분 EMA 방향={_ema_primary_direction}과 반대 "
+                                    "| 보유 포지션 위험 청산 신호"
+                                ),
+                            }
+                        else:
+                            _gainz_event = None
+                    elif _usa_day_sox_strategy_active:
                         _macro_snapshot = LIVE_CONFIG.get("_SOX_DIRECTION_MONITOR_LAST_SNAPSHOT")
                         _macro_snapshot = _macro_snapshot if isinstance(_macro_snapshot, dict) else {}
                         _macro_age = max(
@@ -32425,7 +32302,8 @@ def data_thread():
                 if isinstance(_gainz_event, dict):
                     _gainz_direction = str(_gainz_event.get("direction") or "").upper().strip()
                     _bos_authority_enabled = bool(
-                        LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                        MAIN_SIGNAL_SOURCE != "EMA520"
+                        and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
                     )
                     if (
                         _bos_authority_enabled
@@ -32470,8 +32348,15 @@ def data_thread():
                             mode == "USA"
                             and str(_gainz_event.get("source") or "") == "SOX_TREND_PULLBACK"
                         )
-                        _is_bos_entry_event = bool(
-                            str(_gainz_event.get("source") or "") == "SWING_BOS_5M"
+                        _event_source = str(_gainz_event.get("source") or "").upper().strip()
+                        _is_bos_entry_event = _event_source == "SWING_BOS_5M"
+                        _is_ema_primary_direction_event = _event_source == "EMA_PRIMARY_DIRECTION_CHANGE"
+                        _is_ema_primary_bos_add = _event_source == "EMA_PRIMARY_BOS_SCALE_IN"
+                        _is_ema_primary_choch_exit = _event_source == "EMA_PRIMARY_CHOCH_RISK_EXIT"
+                        _is_ema_primary_event = bool(
+                            _is_ema_primary_direction_event
+                            or _is_ema_primary_bos_add
+                            or _is_ema_primary_choch_exit
                         )
                         if _is_usa_early_bullish_event:
                             reason = (
@@ -32489,6 +32374,24 @@ def data_thread():
                                 f"| SOX source={_gainz_event.get('sox_source') or 'N/A'} "
                                 f"| SOXL close={_gainz_price:.4f} | bar={_gainz_event.get('bar_key') or '-'} "
                                 f"| RVOL={float(_gainz_event.get('rvol') or 0):.2f} "
+                                f"| {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_direction_event:
+                            reason = (
+                                f"1분 EMA 방향 전환 → {_gainz_direction} "
+                                f"| 완료봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| 종가={_gainz_price:.4f} | {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_bos_add:
+                            reason = (
+                                f"1분 EMA={_gainz_direction} 유지 + 새 5분 BOS "
+                                f"| 보유 수량 일부만 1회 추가 | 완료봉={_gainz_event.get('bar_key') or '-'} "
+                                f"| {_gainz_event.get('reason') or ''}"
+                            )
+                        elif _is_ema_primary_choch_exit:
+                            reason = (
+                                f"5분 CHoCH 반대 구조 감지 → {_gainz_direction} EMA 보유 포지션 위험 청산 "
+                                f"| 완료봉={_gainz_event.get('bar_key') or '-'} "
                                 f"| {_gainz_event.get('reason') or ''}"
                             )
                         elif _is_bos_entry_event:
@@ -32510,6 +32413,12 @@ def data_thread():
                         quant_result["SIGNAL"] = new_signal
                         quant_result["REASON"] = reason
                         _event_engine_name = (
+                            "EMA520_CHOCH_RISK_EXIT"
+                            if _is_ema_primary_choch_exit else
+                            "EMA520_BOS_SCALE_IN"
+                            if _is_ema_primary_bos_add else
+                            "EMA520_CROSS_1M"
+                            if _is_ema_primary_direction_event else
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
                             "SOX_TREND_PULLBACK"
@@ -32529,7 +32438,39 @@ def data_thread():
                             quant_result["USA_EARLY_BULLISH_ORDER_EVENT_KEY"] = str(
                                 _gainz_event.get("event_key") or ""
                             )
-                        if _is_usa_day_sox_event or _is_usa_early_bullish_event:
+                        if _is_ema_primary_bos_add:
+                            quant_result["EMA_PRIMARY_BOS_ADD"] = True
+                            quant_result["EMA_PRIMARY_BOS_ADD_EVENT_KEY"] = str(
+                                _gainz_event.get("event_key") or ""
+                            )
+                            quant_result["EMA_PRIMARY_BOS_ADD_DIRECTION"] = _gainz_direction
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = str(
+                                _gainz_event.get("reason") or reason
+                            )
+                            entry_filter_allowed = True
+                        elif _is_ema_primary_choch_exit:
+                            quant_result["EMA_PRIMARY_CHOCH_RISK_EXIT"] = True
+                            quant_result["EMA_PRIMARY_CHOCH_EVENT_KEY"] = str(
+                                _gainz_event.get("event_key") or ""
+                            )
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                "EMA 반대 5분 CHoCH — 신규진입 금지, 보유 포지션 위험 청산"
+                            )
+                            entry_filter_allowed = False
+                        elif _is_ema_primary_direction_event:
+                            quant_result["EMA_PRIMARY_DIRECTION_CHANGE_EVENT"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
+                            quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                                "완료 1분 EMA 방향 전환 — 방향 전환/최초 진입 신호"
+                            )
+                            entry_filter_allowed = True
+                        elif _is_usa_day_sox_event or _is_usa_early_bullish_event:
                             quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                             quant_result["MAJOR_SWING_ENTRY_FILTER_SCORE"] = 0
                             quant_result["MAJOR_SWING_ENTRY_FILTER_MIN_SCORE"] = 0
@@ -32587,9 +32528,12 @@ def data_thread():
                                 "GainzAlgo completed-bar signal accepted"
                             )
                         quant_result["EMA520_WARMUP_ACTIVE"] = False
-                        if not _is_usa_early_bullish_event:
+                        if (
+                            not _is_usa_early_bullish_event
+                            and MAIN_SIGNAL_SOURCE != "EMA520"
+                        ):
                             quant_result["EMA520_DIRECTION_CHANGED"] = new_signal != prev_signal
-                        if not (_is_bos_entry_event or _is_usa_day_sox_event):
+                        if not (_is_bos_entry_event or _is_usa_day_sox_event or _is_ema_primary_event):
                             quant_result["GAINZALGO_EVENT_KEY"] = str(_gainz_event.get("event_key") or "")
                             quant_result["GAINZALGO_SOURCE_SYMBOL"] = _gainz_symbol
                             quant_result["GAINZALGO_SOURCE_INTERVAL"] = _gainz_interval
@@ -32621,6 +32565,12 @@ def data_thread():
                             )
                         else:
                             _event_log_label = (
+                                "EMA CHOCH RISK EXIT"
+                                if _is_ema_primary_choch_exit else
+                                "EMA BOS SCALE-IN"
+                                if _is_ema_primary_bos_add else
+                                "EMA DIRECTION CHANGE"
+                                if _is_ema_primary_direction_event else
                                 "USA DAY SOX TREND PULLBACK"
                                 if _is_usa_day_sox_event else
                                 "5M BOS ENTRY"
@@ -32647,7 +32597,36 @@ def data_thread():
                     )
 
                 if not _gainz_new_signal_event:
-                    if bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
+                    if MAIN_SIGNAL_SOURCE == "EMA520":
+                        new_signal = normalize_bos_direction(
+                            quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                            or quant_result.get("TREND_DIRECTION")
+                        )
+                        reason = str(
+                            quant_result.get("REASON")
+                            or "완료 1분 EMA 방향 유지 — 신규 EMA/BOS/CHoCH 이벤트 대기"
+                        )
+                        quant_result["TREND_DIRECTION"] = new_signal
+                        quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+                        quant_result["SIGNAL"] = new_signal
+                        quant_result["REASON"] = reason
+                        quant_result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
+                        quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
+                        quant_result["BOS_ENTRY_TRIGGERED"] = False
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+                        quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = (
+                            "새 완료 1분 EMA 방향 전환 또는 관리용 5분 구조 이벤트 대기"
+                        )
+                        entry_filter_allowed = False
+                        _waiting_engine = "EMA520_CROSS_1M"
+                        quant_result["ENGINE"] = _waiting_engine
+                        quant_result["RESOLVED_ENGINE"] = _waiting_engine
+                        quant_result["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
+                        LIVE_CONFIG["RESOLVED_ENGINE"] = _waiting_engine
+                        LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _waiting_engine
+                        quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
+                        kor_gap_open_entry_active = False
+                    elif bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)):
                         new_signal = normalize_bos_direction(
                             quant_result.get("SWING_BOS_5M_DIRECTION")
                         )
@@ -32695,7 +32674,8 @@ def data_thread():
             # 11.08.03: The ordered completed 5-minute BOS structure owns final direction and entry.
             # EMA520 remains diagnostic only; USA DAY additionally requires SOX pullback confirmation.
             _bos_final_authority_enabled = bool(
-                LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+                MAIN_SIGNAL_SOURCE != "EMA520"
+                and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
             )
             if _bos_final_authority_enabled:
                 _bos_final = apply_bos_final_direction(quant_result, enabled=True)
@@ -32750,6 +32730,12 @@ def data_thread():
                     quant_result["USA_QUANT_DIRECTION"] = _ema_candidate
                     quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_candidate
                 _capture_ai_quant_snapshot(quant_result, mode=mode)
+            elif mode == "USA" and MAIN_SIGNAL_SOURCE == "EMA520":
+                _ema_authority_direction = normalize_bos_direction(new_signal)
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                quant_result["USA_QUANT_DIRECTION"] = _ema_authority_direction
+                quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_authority_direction
             elif mode == "USA":
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
@@ -33518,12 +33504,19 @@ def data_thread():
                 # Quant 원신호/상태와 USA 방향은 유지하고, KOR 주문 방향만 반전한다.
                 # execute_decision 내부의 기존 보유종목 청산·리스크 관리 경로는 그대로 사용.
                 # KOR early-confirmed entry overrides direction once; otherwise retain Quant.
+                _ema_primary_choch_risk_exit = bool(
+                    quant_result.get("EMA_PRIMARY_CHOCH_RISK_EXIT", False)
+                )
                 execution_signal = (
-                    early_trade_signal
-                    if MAIN_SIGNAL_SOURCE != "SWING_BOS_5M"
-                    and mode == "KOR"
-                    and early_trade_signal in ("BULLISH", "BEARISH")
-                    else new_signal
+                    "NEUTRAL"
+                    if _ema_primary_choch_risk_exit
+                    else (
+                        early_trade_signal
+                        if MAIN_SIGNAL_SOURCE not in ("SWING_BOS_5M", "EMA520")
+                        and mode == "KOR"
+                        and early_trade_signal in ("BULLISH", "BEARISH")
+                        else new_signal
+                    )
                 )
                 # 사전 필터에 막힌 방향은 KOR early-entry 보조 경로도 우회하지 못하게 한다.
                 if bool(quant_result.get("CLOSE_CHANGE_PREFILTER_BLOCKED", False)):
@@ -33566,7 +33559,7 @@ def data_thread():
                     not open_quiet
                     and (kor_gap_open_entry_active or not is_market_opening_warmup_active(mode))
                     and is_regular_auto_trade_session(mode, execution_side)
-                    and (mode != "USA" or usa_actionable_flip)
+                    and (mode != "USA" or usa_actionable_flip or _ema_primary_choch_risk_exit)
                     and "⏳" not in str(reason)
                 )
 
