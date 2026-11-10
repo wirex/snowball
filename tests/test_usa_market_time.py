@@ -25,5 +25,11 @@ class TestUsaMarketTime(unittest.TestCase):
         )
 
 
+    def test_standard_time_day_close_maps_to_1800_kst(self):
+        self.assertEqual(
+            format_usa_kis_bar_time("202611100400", interval_minutes=1),
+            "NY 2026-11-10 04:00 / KST 2026-11-10 18:00",
+        )
+
 if __name__ == "__main__":
     unittest.main()
