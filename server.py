@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.11
+# 11.10.11: Fix USA heartbeat log string formatting after EMA-primary display cleanup.
 # Version: 11.10.10
 # 11.10.10: Publish EMA5/EMA20 as the only final direction engine; keep 5m BOS/CHoCH for management-only exits.
 # Version: 11.10.09
@@ -362,7 +364,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.10"
+VERSION = "11.10.11"
 KOR_ENGINE_VERSION = "11.10.08"
 USA_ENGINE_VERSION = "11.10.08"
 
@@ -2956,14 +2958,14 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         log_to_file(
             f"🧭 [USA FINAL DIRECTION] sent={sent} | direction={direction} "
             f"| authority={direction_source} "
-            f"| Quant={quant_direction} | Local={local_candidate} | BOS5M_CONTEXT={bos_direction} 
+            f"| Quant={quant_direction} | Local={local_candidate} | BOS5M_CONTEXT={bos_direction} "
             f"| Naver={naver_direction} | MacroContext={macro_alignment} fresh={macro_fresh} "
             f"| SOXX_divergence_context={soxx_divergence} "
             f"| aligned={','.join(aligned) or 'NONE'} "
             f"| opposing={','.join(opposing) or 'NONE'} "
             f"| price_action_override={price_action_override} "
             f"| price_action_reason={str(result.get('SWING_BOS_5M_REASON') or '')[:180]} "
-            f"| news_role=CONTEXT_ONLY 
+            f"| news_role=CONTEXT_ONLY "
             f"| session={str(session or LIVE_CONFIG.get('USA_SESSION') or get_usa_session() or 'UNKNOWN').upper()}"
         )
         return sent
