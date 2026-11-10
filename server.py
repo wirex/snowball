@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.18
-# 11.10.18: Add traffic-light icons to previous/current direction labels in Telegram trade alerts.
+# Version: 11.10.19
+# 11.10.19: Raise EMA5/EMA20 minimum gap to 0.05%; require 0.08% for all fast one-bar reversals.
 # Version: 11.10.13
 # 11.10.13: Correct startup telemetry wording for EMA-primary direction and KIS-only BOS/CHoCH management.
 # 11.10.12: Remove unreachable legacy engines and helpers; retain EMA520 + BOS position-risk path.
@@ -368,7 +368,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.18"
+VERSION = "11.10.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -874,8 +874,9 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
-    # 11.10.07: Rolling 10-minute EMA5/EMA20 reversal count; two whipsaws force liquidation and AUTO OFF.
-    "EMA520_MIN_GAP_PCT": 0.003,
+    # 11.10.19: Ignore EMA5/EMA20 noise below 0.05%; fast one-bar flips need at least 0.08% separation.
+    "EMA520_MIN_GAP_PCT": 0.05,
+    "EMA520_FAST_MIN_GAP_PCT": 0.08,
     "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
@@ -9417,8 +9418,9 @@ def _calculate_ema520_cross_1m(
         ):
             aligned = "BEARISH"
         # 11.10.05: weak EMA5/EMA20 separation cannot create a crossover/alignment signal.
+        # Hard floor prevents a stale persisted config from restoring the old 0.003% margin.
         ema520_min_gap_pct = max(
-            0.0, float(LIVE_CONFIG.get("EMA520_MIN_GAP_PCT", 0.003) or 0.003)
+            0.05, float(LIVE_CONFIG.get("EMA520_MIN_GAP_PCT", 0.05) or 0.05)
         )
         ema520_gap_allowed = is_ema520_gap_actionable(gap_pct, ema520_min_gap_pct)
         ema520_gap_blocked_direction = ""
@@ -9426,6 +9428,15 @@ def _calculate_ema520_cross_1m(
             ema520_gap_blocked_direction = cross or aligned or raw_cross or "NEUTRAL"
             cross = ""
             aligned = ""
+        # FAST keeps its one-bar exception only when the EMA separation is materially stronger.
+        ema520_fast_min_gap_pct = max(
+            0.08,
+            ema520_min_gap_pct,
+            float(LIVE_CONFIG.get("EMA520_FAST_MIN_GAP_PCT", 0.08) or 0.08),
+        )
+        ema520_fast_gap_allowed = is_ema520_gap_actionable(
+            gap_pct, ema520_fast_min_gap_pct
+        )
         # KOR and USA: a clear multi-bar EMA20 trend takes precedence over an isolated EMA5/EMA20 cross.
         # Flat EMA20 leaves the existing crossover/confirmation rules unchanged.
         if ema20_trend_filter_enabled and ema20_trend_direction in ("BULLISH", "BEARISH"):
@@ -9453,7 +9464,15 @@ def _calculate_ema520_cross_1m(
                 if not early_override:
                     ema20_trend_blocked_alignment = aligned
                     aligned = ""
-        fast = bool(cross=="BULLISH" and aligned=="BULLISH" and close_gap_pct>=fast_distance and slope_pct>=fast_slope) or bool(cross=="BEARISH" and aligned=="BEARISH" and close_gap_pct<=-fast_distance and slope_pct<=-fast_slope)
+        fast = bool(
+            ema520_fast_gap_allowed
+            and cross == "BULLISH" and aligned == "BULLISH"
+            and close_gap_pct >= fast_distance and slope_pct >= fast_slope
+        ) or bool(
+            ema520_fast_gap_allowed
+            and cross == "BEARISH" and aligned == "BEARISH"
+            and close_gap_pct <= -fast_distance and slope_pct <= -fast_slope
+        )
 
         # KOR anti-whipsaw: require meaningful EMA20 displacement for opposite-direction flips.
         # Strong countertrend moves retain a fast-confirm exception.
@@ -9477,6 +9496,7 @@ def _calculate_ema520_cross_1m(
         )
         kor_reversal_fast = bool(
             mode == "KOR" and kor_opposite_reversal
+            and ema520_fast_gap_allowed
             and abs(close_gap_pct) >= kor_reversal_fast_gap_pct
             and abs(slope_pct) >= kor_reversal_fast_slope_pct
             and (
@@ -9529,6 +9549,7 @@ def _calculate_ema520_cross_1m(
                 mode == "KOR"
                 and previous_direction == "BEARISH"
                 and kor_bullish_fast_active
+                and ema520_fast_gap_allowed
                 and aligned == "BULLISH"
                 and not kor_reversal_blocked
                 and not bullish_structure_blocked
@@ -9555,6 +9576,7 @@ def _calculate_ema520_cross_1m(
                 mode == "KOR"
                 and previous_direction == "BULLISH"
                 and kor_bearish_fast_active
+                and ema520_fast_gap_allowed
                 and aligned == "BEARISH"
                 and not kor_reversal_blocked
                 and not bearish_structure_blocked
@@ -10415,6 +10437,8 @@ def _calculate_ema520_cross_1m(
             "EMA5_EMA20_GAP_PCT":gap_pct,"EMA520_CLOSE_VS_EMA20_PCT":close_gap_pct,
             "EMA520_MIN_GAP_PCT":float(ema520_min_gap_pct),
             "EMA520_GAP_ALLOWED":bool(ema520_gap_allowed),
+            "EMA520_FAST_MIN_GAP_PCT":float(ema520_fast_min_gap_pct),
+            "EMA520_FAST_GAP_ALLOWED":bool(ema520_fast_gap_allowed),
             "EMA520_GAP_BLOCKED_DIRECTION":ema520_gap_blocked_direction,
             "EMA510_GOLDEN_CROSS":bool(ema510_golden),"EMA510_DEAD_CROSS":bool(ema510_dead),
             "EMA510_CROSS_DIRECTION":cross510 or "NONE",
@@ -17949,6 +17973,8 @@ def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
         "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY",
         "EMA520_CLOSE", "EMA5_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
         "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
+        "EMA520_MIN_GAP_PCT", "EMA520_GAP_ALLOWED",
+        "EMA520_FAST_MIN_GAP_PCT", "EMA520_FAST_GAP_ALLOWED",
         "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS", "EMA520_RAW_CROSS_DIRECTION",
         "EMA520_CROSS_DIRECTION", "EMA20_TREND_DIRECTION", "EMA20_TREND_BLOCKED_CROSS",
         "EMA520_ALIGNED_DIRECTION", "EMA520_DIRECTION_CHANGED",
@@ -19761,6 +19787,8 @@ def _capture_ai_quant_snapshot(quant_result, mode=None):
         "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY", "EMA520_CLOSE",
         "EMA5_VALUE", "EMA10_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
         "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
+        "EMA520_MIN_GAP_PCT", "EMA520_GAP_ALLOWED",
+        "EMA520_FAST_MIN_GAP_PCT", "EMA520_FAST_GAP_ALLOWED",
         "EMA510_GOLDEN_CROSS", "EMA510_DEAD_CROSS", "EMA510_CROSS_DIRECTION",
         "EMA510_CANDIDATE_DIRECTION", "EMA510_CANDIDATE_AGE_BARS",
         "EMA510_CANDIDATE_LOOKBACK_BARS", "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS",

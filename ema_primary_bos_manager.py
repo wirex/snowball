@@ -177,7 +177,7 @@ def update_ema_whipsaw_state(
     return current
 
 
-def is_ema520_gap_actionable(gap_pct: object, minimum_gap_pct: object = 0.003) -> bool:
+def is_ema520_gap_actionable(gap_pct: object, minimum_gap_pct: object = 0.05) -> bool:
     """True when absolute EMA5/EMA20 separation meets the configured percent gap."""
     try:
         gap = abs(float(gap_pct))
