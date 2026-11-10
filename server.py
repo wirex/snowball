@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.21
+# 11.10.21: Keep EMA5/EMA20 as final direction authority; block whipsaw liquidation bypass while AUTO is OFF.
 # Version: 11.10.20
 # 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
@@ -9392,9 +9394,8 @@ def _calculate_ema520_cross_1m(
             and close_now > kor_fast_previous_close
         )
         # 10.28.03: A fast EMA5/EMA10 candidate may bypass the short EMA20 slope
-        # filter for evaluation, but cannot independently bypass the 60-bar structure
-        # lock. Only a long-horizon structure break or the separately computed,
-        # confirmed KOR recovery can release that lock.
+        # filter for evaluation. Long-horizon structure remains informational and
+        # cannot override the final EMA5/EMA20 direction.
 
         golden = e5_prev <= e20_prev and e5 > e20
         dead = e5_prev >= e20_prev and e5 < e20
@@ -9437,8 +9438,9 @@ def _calculate_ema520_cross_1m(
         ema520_fast_gap_allowed = is_ema520_gap_actionable(
             gap_pct, ema520_fast_min_gap_pct
         )
-        # KOR and USA: a clear multi-bar EMA20 trend takes precedence over an isolated EMA5/EMA20 cross.
-        # Flat EMA20 leaves the existing crossover/confirmation rules unchanged.
+        # The 20-bar EMA20 slope remains a confirmation filter for isolated weak crosses.
+        # A sustained early-reversal confirmation may release it; the 60-bar structure
+        # below is diagnostics only and never owns the final EMA5/EMA20 direction.
         if ema20_trend_filter_enabled and ema20_trend_direction in ("BULLISH", "BEARISH"):
             if cross and cross != ema20_trend_direction:
                 early_override = (
@@ -10053,145 +10055,53 @@ def _calculate_ema520_cross_1m(
                 "bypassing USA 60-bar uptrend lock"
             )
 
-        # Apply the market-specific downtrend lock after all EMA/crossover-history recovery paths.
-        # This closes the 10.22.17 failure where HISTORY_RECOVERED_BULLISH bypassed
-        # the short EMA20 gate during a clear medium-term downtrend.
+        # EMA5/EMA20 is the final direction authority.
+        # The 60-bar structure remains diagnostic context only and may not
+        # reverse, suppress, or rewrite a direction already confirmed by EMA.
         bullish_structure_wait_reason = ""
         if bullish_structure_filter_enabled and bullish_structure_blocked and direction == "BULLISH":
-            force_bearish_lock = previous_direction == "BULLISH"
-            state["pending_direction"] = ""
-            state["pending_count"] = 0
-            state["pending_bar_key"] = ""
-            state.pop("pending_required_count", None)
-            if candidate_direction == "BULLISH" or state.get("ema510_candidate_direction") == "BULLISH":
-                state["ema510_candidate_direction"] = "NEUTRAL"
-                state["ema510_candidate_age_bars"] = 0
-                state["ema510_candidate_bar_key"] = ""
-                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-            if force_bearish_lock:
-                # A persisted/stale BULLISH state must not survive a confirmed broad downtrend.
-                state["direction"] = "BEARISH"
-                state["last_signal_bar_key"] = bar_key
-                direction = "BEARISH"
-                changed = True
-                trigger = f"{mode}_DOWNTREND_LOCK_BEARISH"
-            else:
-                # Block a new BULLISH flip; keep the last valid direction (normally BEARISH/NEUTRAL).
-                state["direction"] = previous_direction
-                state["last_signal_bar_key"] = previous_signal_bar_key
-                direction = previous_direction
-                changed = False
-                trigger = f"{mode}_BULLISH_STRUCTURE_WAIT"
-            pending = "NEUTRAL"
-            count = 0
-            state["last_trigger"] = trigger
             _peak_text = (
                 f"{bullish_structure_prior_peak:.4f}"
                 if bullish_structure_prior_peak is not None else "N/A"
             )
-            _lock_label = f"{mode}_DOWNTREND_LOCK_BEARISH" if force_bearish_lock else f"{mode}_BULLISH_STRUCTURE_WAIT"
-            if bullish_structure_trend_slope_pct is not None:
-                bullish_structure_wait_reason = (
-                    f" | {_lock_label} close={close_now:.4f} prior_peak={_peak_text} "
-                    f"lookback={bullish_structure_lookback} "
-                    f"trend_slope={bullish_structure_trend_slope_pct:+.3f}% "
-                    f"buffer={bullish_structure_buffer_pct:.2f}%"
-                )
-            else:
-                bullish_structure_wait_reason = (
-                    f" | {_lock_label} close={close_now:.4f} prior_peak={_peak_text} "
-                    f"lookback={bullish_structure_lookback} trend_slope=N/A"
-                )
+            _long_slope_text = (
+                f"{bullish_structure_trend_slope_pct:+.3f}%"
+                if bullish_structure_trend_slope_pct is not None else "N/A"
+            )
+            bullish_structure_wait_reason = (
+                f" | {mode}_BULLISH_STRUCTURE_OBSERVE_ONLY "
+                f"prior_peak={_peak_text} long_slope={_long_slope_text} "
+                "| EMA5/EMA20 direction retained"
+            )
             if new_bar:
                 log_to_file(
-                    f"🛡️ [{_lock_label}] bar={bar_key} previous={previous_direction} "
-                    f"direction={direction} close={close_now:.4f} prior_peak={_peak_text} "
-                    f"lookback={bullish_structure_lookback} "
-                    f"long_EMA20_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'} "
-                    f"buffer={bullish_structure_buffer_pct:.2f}% "
-                    "| require completed-close breakout before BULLISH"
+                    f"🛡️ [{mode}_BULLISH_STRUCTURE_OBSERVE_ONLY] "
+                    f"bar={bar_key} direction={direction} close={close_now:.4f} "
+                    f"prior_peak={_peak_text} long_EMA20_slope={_long_slope_text} "
+                    "| EMA5/EMA20 final direction retained"
                 )
 
-        # Apply the market-specific uptrend lock after EMA/history recovery paths.
-        # In a confirmed uptrend, shallow EMA20/price dips must not cause BEARISH flips.
         bearish_structure_wait_reason = ""
         if bearish_structure_filter_enabled and bearish_structure_blocked and direction == "BEARISH":
-            # 10.28.02: A KOR fast bearish flip on this completed bar must not be
-            # immediately overwritten by the longer-term uptrend lock. This was the
-            # source of opposing alerts with identical bar/close/EMA values.
-            _kor_recent_bearish_flip_same_bar = bool(
-                mode == "KOR"
-                and previous_direction == "BEARISH"
-                and trigger == "KOR_BEARISH_FAST_1BAR"
-                and str(state.get("last_signal_bar_key") or "") == str(bar_key)
-            )
-            # KOR structure locks block counter-trend candidates; they must not force
-            # an already-active BEARISH state back to BULLISH without a confirmed
-            # bullish reversal. USA's existing lock behavior is unchanged.
-            force_bullish_lock = (
-                previous_direction == "BEARISH"
-                and mode != "KOR"
-                and not _kor_recent_bearish_flip_same_bar
-            )
-            state["pending_direction"] = ""
-            state["pending_count"] = 0
-            state["pending_bar_key"] = ""
-            state.pop("pending_required_count", None)
-            if candidate_direction == "BEARISH" or state.get("ema510_candidate_direction") == "BEARISH":
-                state["ema510_candidate_direction"] = "NEUTRAL"
-                state["ema510_candidate_age_bars"] = 0
-                state["ema510_candidate_bar_key"] = ""
-                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-            if force_bullish_lock:
-                # Do not leave a stale BEARISH state active against a confirmed broad uptrend.
-                state["direction"] = "BULLISH"
-                state["last_signal_bar_key"] = bar_key
-                direction = "BULLISH"
-                changed = True
-                trigger = f"{mode}_UPTREND_LOCK_BULLISH"
-            else:
-                # Block a new BEARISH flip; keep the last valid direction (usually BULLISH/NEUTRAL).
-                # Preserve the already-active KOR BEARISH state on a repeated evaluation
-                # of the same completed bar without creating another direction-change event.
-                if _kor_recent_bearish_flip_same_bar:
-                    state["direction"] = "BEARISH"
-                    direction = "BEARISH"
-                    changed = False
-                    trigger = "KOR_BEARISH_STRUCTURE_WAIT"
-                else:
-                    state["direction"] = previous_direction
-                    state["last_signal_bar_key"] = previous_signal_bar_key
-                    direction = previous_direction
-                    changed = False
-                    trigger = f"{mode}_BEARISH_STRUCTURE_WAIT"
-            pending = "NEUTRAL"
-            count = 0
-            state["last_trigger"] = trigger
             _trough_text = (
                 f"{bearish_structure_prior_trough:.4f}"
                 if bearish_structure_prior_trough is not None else "N/A"
             )
-            _lock_label = f"{mode}_UPTREND_LOCK_BULLISH" if force_bullish_lock else f"{mode}_BEARISH_STRUCTURE_WAIT"
-            if bearish_structure_trend_slope_pct is not None:
-                bearish_structure_wait_reason = (
-                    f" | {_lock_label} close={close_now:.4f} prior_trough={_trough_text} "
-                    f"lookback={bearish_structure_lookback} "
-                    f"trend_slope={bearish_structure_trend_slope_pct:+.3f}% "
-                    f"buffer={bearish_structure_buffer_pct:.2f}%"
-                )
-            else:
-                bearish_structure_wait_reason = (
-                    f" | {_lock_label} close={close_now:.4f} prior_trough={_trough_text} "
-                    f"lookback={bearish_structure_lookback} trend_slope=N/A"
-                )
+            _long_slope_text = (
+                f"{bearish_structure_trend_slope_pct:+.3f}%"
+                if bearish_structure_trend_slope_pct is not None else "N/A"
+            )
+            bearish_structure_wait_reason = (
+                f" | {mode}_BEARISH_STRUCTURE_OBSERVE_ONLY "
+                f"prior_trough={_trough_text} long_slope={_long_slope_text} "
+                "| EMA5/EMA20 direction retained"
+            )
             if new_bar:
                 log_to_file(
-                    f"🛡️ [{_lock_label}] bar={bar_key} previous={previous_direction} "
-                    f"direction={direction} close={close_now:.4f} prior_trough={_trough_text} "
-                    f"lookback={bearish_structure_lookback} "
-                    f"long_EMA20_slope={bearish_structure_trend_slope_pct if bearish_structure_trend_slope_pct is not None else 'NA'} "
-                    f"buffer={bearish_structure_buffer_pct:.2f}% "
-                    "| require completed-close breakdown before BEARISH"
+                    f"🛡️ [{mode}_BEARISH_STRUCTURE_OBSERVE_ONLY] "
+                    f"bar={bar_key} direction={direction} close={close_now:.4f} "
+                    f"prior_trough={_trough_text} long_EMA20_slope={_long_slope_text} "
+                    "| EMA5/EMA20 final direction retained"
                 )
         # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
         if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
@@ -14471,7 +14381,17 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             )
             return False
 
-        # 락 획득 후 재검사
+        # 락 획득 후 재검사: /auto off가 대기 중 주문과 경합해도 자동 실주문은 차단한다.
+        if is_observation_mode() and not is_manual:
+            LIVE_CONFIG["LAST_ORDER_RESULT"].update({
+                "status": "BLOCKED",
+                "reason": "AUTO_OFF_AFTER_ORDER_LOCK",
+            })
+            log_to_file(
+                f"👁️ [관망 모드] 락 획득 후 AUTO OFF 확인 — 자동 {side} 차단: {ticker}"
+            )
+            return False
+
         if side == "BUY" and not is_manual:
             if STOP_LOSS_IN_PROGRESS:
                 log_to_file(f"🛑 [EXECUTE] 락 획득 후 재검사 — 손절 진행 중 매수 차단: {ticker}")
@@ -23965,9 +23885,29 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
     LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_BAR_KEY"] = str(bar_key or "")
     LIVE_CONFIG["EMA520_WHIPSAW_AUTO_OFF_TS"] = time.time()
     log_to_file(
-        f"🛑 [EMA WHIPSAW SELL-ONLY] {mode} | 신규 자동 BUY 차단, 자동 SELL/손절은 유지 "
+        f"🛑 [EMA WHIPSAW SELL-ONLY] {mode} | 신규 자동 BUY 차단, "
+        f"자동매매 상태에 따른 SELL 보호 적용 "
         f"| flips_10m={flip_count} | whipsaws_10m={whipsaw_count} | bar={bar_key or '-'}"
     )
+
+    # AUTO OFF means all automatic real orders are forbidden.
+    # Never bypass this with is_manual/is_market_close inside the emergency path.
+    if is_observation_mode():
+        log_event_keepalive(
+            f"EMA_WHIPSAW_AUTO_OFF_SELL_SKIP_{mode}",
+            f"👁️ [EMA WHIPSAW] {mode} AUTO OFF — 관망모드이므로 강제매도/자동손절 실주문 생략 "
+            "| 신규 자동매수 잠금 상태만 기록",
+            interval_sec=60,
+        )
+        return {
+            "mode": mode,
+            "attempted": 0,
+            "success": 0,
+            "failed": 0,
+            "no_positions": False,
+            "skipped_auto_off": True,
+            "remaining": {},
+        }
 
     attempted = 0
     success_count = 0
@@ -24052,9 +23992,9 @@ def _force_ema_whipsaw_auto_off_and_liquidate(mode, bar_key="", flip_count=0, wh
                         "SELL",
                         remaining_qty,
                         order_price=retry_price,
-                        is_manual=True,
+                        is_manual=False,
                         mode=mode,
-                        is_market_close=True,
+                        is_market_close=False,
                         single_attempt=True,
                     )
                     order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
@@ -24734,7 +24674,11 @@ def handle_telegram_command(text, chat_id):
         if not IS_ENGINE_RUNNING:
             buy_status_str = "🔴 전체 정지 (/stop)"
         elif bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
-            buy_status_str = "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
+            buy_status_str = (
+                "🟠 휩소 보호: 신규매수 잠금 / AUTO OFF — 자동 매도·손절 실주문 없음"
+                if is_observation_mode()
+                else "🟠 휩소 보호: 신규매수 차단 / 자동 매도·손절 허용"
+            )
         elif BUY_DISABLED:
             buy_status_str = "🟠 신규 매수 금지 중 (/exit)"
         else:
@@ -27748,12 +27692,20 @@ def data_thread():
                                 f"• 최근 10분 EMA 방향 전환: {int(_whipsaw_state.get('flip_count_10m', 0) or 0)}회 "
                                 f"(휩소 {int(_whipsaw_state.get('whipsaw_count_10m', 0) or 0)}회)\n"
                                 f"• 신규 자동매수: 차단 — /auto on으로 수동 재개\n"
-                                "• 기존 자동 매도/손절: 보호 기능 유지\n"
+                                + (
+                                    "• AUTO OFF(관망): 강제매도/자동손절 실주문 실행 안 함\n"
+                                    if _whipsaw_liquidation.get("skipped_auto_off")
+                                    else "• AUTO ON: 보유 포지션 위험청산 보호 실행\n"
+                                )
                                 + (
                                     "• 전략 보유 포지션: 청산 대상 없음"
                                     if _whipsaw_liquidation.get("no_positions")
-                                    else f"• 전략 ETF 청산 완료: {int(_whipsaw_liquidation.get('success', 0) or 0)}종목 / "
-                                         f"미완료: {int(_whipsaw_liquidation.get('failed', 0) or 0)}종목"
+                                    else (
+                                        "• AUTO OFF: 실제 청산 주문 생략"
+                                        if _whipsaw_liquidation.get("skipped_auto_off")
+                                        else f"• 전략 ETF 청산 완료: {int(_whipsaw_liquidation.get('success', 0) or 0)}종목 / "
+                                             f"미완료: {int(_whipsaw_liquidation.get('failed', 0) or 0)}종목"
+                                    )
                                 )
                                 + (
                                     "\n• 잔여 수량은 현재 Bid1 → 1틱 낮은 가격으로 재청산을 시도하며, 미완료 시 매수 잠금/매도 보호를 유지합니다."
