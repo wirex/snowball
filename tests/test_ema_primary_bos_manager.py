@@ -21,6 +21,15 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
         self.assertTrue(result["bos_add_entry"])
         self.assertFalse(result["choch_exit"])
 
+
+    def test_second_bos_in_same_ema_trend_is_suppressed(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BULLISH", "BOS", True, False,
+            bos_scale_in_already_used=True,
+        )
+        self.assertFalse(result["bos_add_entry"])
+        self.assertFalse(result["choch_exit"])
+
     def test_opposite_fresh_choch_requests_exit_only(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BEARISH", "CHOCH", True, False
