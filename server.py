@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.11.01
+# 11.11.01: Color direction labels consistently in logs/Telegram and use EMA520 final direction for Telegram status lights.
 # Version: 11.10.27
 # 11.10.27: Add traffic-light markers to the previous direction in startup/final direction notices.
 # Version: 11.10.26
@@ -380,7 +382,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
 # 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA5/EMA20 cross.
 # 11.10.29: Reorganize non-runtime utilities; preserve production imports and trading behavior.
-VERSION = "11.10.29"
+# 11.11.01: Add correct traffic lights to all logged/Telegram direction labels; keep trade and order logic unchanged.
+VERSION = "11.11.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -411,9 +414,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from rapid_move_direction import classify_rapid_move_direction
 from ema_cross_alert import update_ema_cross_alert_state
 from telegram_direction_light import (
+    format_direction_labels,
     infer_telegram_market,
     normalize_telegram_direction,
     prepend_telegram_direction_light,
+    resolve_telegram_final_direction,
 )
 
 # 11.10.04: EMA520 owns market direction and first entry; 5m BOS/CHoCH manages held positions.
@@ -2260,6 +2265,8 @@ def log_to_file(msg):
     now = datetime.now(ZoneInfo("Asia/Seoul"))
     today_key = now.strftime("%Y%m%d")
     ts = now.strftime("%Y-%m-%d %H:%M:%S")
+    # 11.11.01: Every direction token in server.log gets its own correct light.
+    msg = format_direction_labels(msg)
     formatted_msg = f"[{ts}] {msg}"
 
     def _discover_active_date(path):
@@ -2499,7 +2506,9 @@ def send_telegram_message(msg, manual_ai=False):
 
     # 9.28.18: Telegram 전송 시에만 구분자 "|"를 줄바꿈으로 표시한다.
     # 파일/콘솔 로그의 "|"는 그대로 유지하고, Telegram 가독성만 개선한다.
-    telegram_msg = str(msg).replace("|", "\n")
+    # 11.11.01: Correct each BULLISH/BEARISH/NEUTRAL label before adding the
+    # current market's authoritative EMA direction light to the message header.
+    telegram_msg = format_direction_labels(str(msg).replace("|", "\n"))
 
     # 11.04.06: Remove Gemini provider names entirely from outgoing Telegram messages.
     telegram_msg = re.sub(r"(?i)Vertex\s*/\s*Gemini(?:\s+API)?", "", telegram_msg)
@@ -2588,9 +2597,8 @@ def send_telegram_message(msg, manual_ai=False):
             f"{type(_telegram_title_error).__name__}: {_telegram_title_error}"
         )
 
-    # 11.09.06: Every Telegram message starts with the market's current confirmed
-    # BOS direction light. A candidate/reversal label inside the message is kept
-    # unchanged; this leading light always represents the current FINAL direction.
+    # 11.11.01: EMA5/EMA20 is the final direction authority. BOS/CHoCH is
+    # management-only and must never choose the Telegram header color.
     try:
         _telegram_current_mode = str(
             LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
@@ -2599,29 +2607,15 @@ def send_telegram_message(msg, manual_ai=False):
             telegram_msg,
             current_mode=_telegram_current_mode,
         )
-        _telegram_direction = "UNKNOWN"
-
-        _telegram_bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE")
-        if isinstance(_telegram_bos_states, dict):
-            _telegram_market_state = _telegram_bos_states.get(_telegram_market)
-            if isinstance(_telegram_market_state, dict):
-                _telegram_direction = normalize_telegram_direction(
-                    _telegram_market_state.get("direction")
-                )
-
-        # If the market has no per-market BOS snapshot yet, use the active
-        # market's authoritative FINAL direction. Never borrow KOR direction
-        # for a USA-tagged message (or vice versa).
-        if _telegram_direction == "UNKNOWN" and _telegram_market == _telegram_current_mode:
-            _telegram_direction = normalize_telegram_direction(
+        _telegram_direction = resolve_telegram_final_direction(
+            market=_telegram_market,
+            current_mode=_telegram_current_mode,
+            final_direction=(
                 LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
                 or LIVE_CONFIG.get("TREND_DIRECTION")
-            )
-        elif _telegram_direction == "UNKNOWN" and _telegram_market == "USA":
-            _telegram_direction = normalize_telegram_direction(
-                LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL")
-            )
-
+            ),
+            usa_last_direction=LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL"),
+        )
         telegram_msg = prepend_telegram_direction_light(
             telegram_msg,
             _telegram_direction,
@@ -29306,6 +29300,16 @@ def data_thread():
                     "• 조치: 상태 표시 전용; 신규진입/주문 실행 없음\n"
                     if _startup_status_restored else ""
                 )
+                _direction_notice_final_raw = normalize_telegram_direction(new_signal)
+                _direction_notice_final_display = format_direction_labels(
+                    _direction_notice_final_raw
+                )
+                _direction_notice_final_korean = {
+                    "BULLISH": "상승",
+                    "BEARISH": "하락",
+                    "NEUTRAL": "중립",
+                    "UNKNOWN": "확인 불가",
+                }.get(_direction_notice_final_raw, "확인 불가")
                 _direction_notice_previous_raw = str(
                     _direction_notice_previous_direction or prev_signal or "UNKNOWN"
                 ).upper().strip()
@@ -29322,7 +29326,7 @@ def data_thread():
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                     f"• 시장일: {_session_date(mode)}\n"
                     f"• 이전 방향: {_direction_notice_previous_display}\n"
-                    f"• 최종 방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH'} ({'상승' if new_signal == 'BULLISH' else '하락'})\n"
+                    f"• 최종 방향: {_direction_notice_final_display} ({_direction_notice_final_korean})\n"
                     f"{_startup_status_detail}"
                     f"• 확정 엔진: {_direction_engine_label}\n"
                     f"{_bos_source_line}"
