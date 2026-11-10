@@ -383,7 +383,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.10.28: USA early EMA alerts are re-armed only by a fresh primary EMA5/EMA20 cross.
 # 11.10.29: Reorganize non-runtime utilities; preserve production imports and trading behavior.
 # 11.11.01: Add correct traffic lights to all logged/Telegram direction labels; keep trade and order logic unchanged.
-VERSION = "11.11.01"
+# 11.11.02: Add persistent /exit on/off snapshot control and /range-/rg absolute-price liquidation for USA strategy holdings.
+VERSION = "11.11.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -735,6 +736,13 @@ MAX_BUFFER_LEN = 180
 
 # 라이브 설정 (구글 시트에서 동기화)
 LIVE_CONFIG = {
+    # /exit toggles the additional absolute-price exit monitor and blocks new automatic buys.
+    "EXIT_CONTROL_ACTIVE": False,
+    "EXIT_PREVIOUS_BUY_DISABLED": False,
+    "EXIT_RANGE_HISTORY": False,
+    "EXIT_RANGE_MIN": None,
+    "EXIT_RANGE_MAX": None,
+    "EXIT_RANGE_UPDATED_AT": "",
     "HARD_STOP_PERCENT": 0.40,          # 국장 하드스탑 (%)
     "HARD_STOP_PERCENT_USA": 1.00,      # 미장 하드스탑 (%)
     "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
@@ -6808,6 +6816,111 @@ def _load_engine_state_document():
         return default_state
 
 
+
+def _exit_control_state_payload():
+    """사용자 지정 청산 범위와 /exit 이전 매수 차단 상태를 영구 저장한다."""
+    try:
+        range_min = LIVE_CONFIG.get("EXIT_RANGE_MIN")
+        range_max = LIVE_CONFIG.get("EXIT_RANGE_MAX")
+        range_min = float(range_min) if range_min is not None else None
+        range_max = float(range_max) if range_max is not None else None
+    except (TypeError, ValueError, OverflowError):
+        range_min = None
+        range_max = None
+
+    return {
+        "active": bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False)),
+        "previous_buy_disabled": bool(
+            LIVE_CONFIG.get("EXIT_PREVIOUS_BUY_DISABLED", False)
+        ),
+        "range_history": bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)),
+        "range_min": range_min,
+        "range_max": range_max,
+        "range_updated_at": str(LIVE_CONFIG.get("EXIT_RANGE_UPDATED_AT") or ""),
+    }
+
+
+def _persist_exit_control_state():
+    """trading_state.json의 기존 세션 데이터를 보존하면서 청산 설정만 갱신한다."""
+    with STATE_SAVE_LOCK:
+        try:
+            state = _load_engine_state_document()
+            state["exit_control"] = _exit_control_state_payload()
+            state["version"] = state.get("version", 2)
+            state["updated_at"] = datetime.now(
+                ZoneInfo("Asia/Seoul")
+            ).isoformat()
+
+            tmp = STATE_PATH + ".exit.tmp"
+            os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(state, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, STATE_PATH)
+            return True
+        except Exception as e:
+            log_to_file(f"⚠️ [EXIT STATE] 설정 저장 실패: {type(e).__name__}: {e}")
+            return False
+
+
+def _restore_exit_control_state():
+    """서버 재시작 후 마지막 /exit 상태와 /range 설정 이력을 복원한다."""
+    global BUY_DISABLED
+    try:
+        state = _load_engine_state_document()
+        saved = state.get("exit_control") if isinstance(state, dict) else None
+        if not isinstance(saved, dict):
+            return False
+
+        range_history = bool(saved.get("range_history", False))
+        try:
+            range_min = float(saved.get("range_min")) if saved.get("range_min") is not None else None
+            range_max = float(saved.get("range_max")) if saved.get("range_max") is not None else None
+        except (TypeError, ValueError, OverflowError):
+            range_min = None
+            range_max = None
+
+        if (
+            range_history
+            and range_min is not None
+            and range_max is not None
+            and range_min > 0
+            and range_max > range_min
+            and range_min != float("inf")
+            and range_max != float("inf")
+        ):
+            LIVE_CONFIG["EXIT_RANGE_HISTORY"] = True
+            LIVE_CONFIG["EXIT_RANGE_MIN"] = range_min
+            LIVE_CONFIG["EXIT_RANGE_MAX"] = range_max
+        else:
+            LIVE_CONFIG["EXIT_RANGE_HISTORY"] = False
+            LIVE_CONFIG["EXIT_RANGE_MIN"] = None
+            LIVE_CONFIG["EXIT_RANGE_MAX"] = None
+
+        active = bool(saved.get("active", False))
+        LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = active
+        LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = bool(
+            saved.get("previous_buy_disabled", False)
+        )
+        LIVE_CONFIG["EXIT_RANGE_UPDATED_AT"] = str(
+            saved.get("range_updated_at") or ""
+        )
+
+        # /exit가 켜져 있던 상태로 재시작했다면 신규 자동매수 차단도 함께 복원한다.
+        if active:
+            BUY_DISABLED = True
+
+        log_to_file(
+            f"🔄 [EXIT STATE RESTORE] active={active} "
+            f"| range_history={bool(LIVE_CONFIG.get('EXIT_RANGE_HISTORY'))} "
+            f"| range={LIVE_CONFIG.get('EXIT_RANGE_MIN')}~{LIVE_CONFIG.get('EXIT_RANGE_MAX')} "
+            f"| previous_buy_disabled={LIVE_CONFIG.get('EXIT_PREVIOUS_BUY_DISABLED')}"
+        )
+        return True
+    except Exception as e:
+        log_to_file(f"⚠️ [EXIT STATE] 설정 복원 실패: {type(e).__name__}: {e}")
+        return False
+
+
 def save_engine_state(preserve_last_direction=True):
     """KOR/USA 확정 신호를 저장한다.
 
@@ -7105,6 +7218,10 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
     if mode not in ("KOR", "USA"):
         return "invalid_mode"
+
+    # Exit controls are global user settings, so restore them even if this
+    # market has no same-day direction snapshot.
+    _restore_exit_control_state()
 
     if not os.path.exists(STATE_PATH):
         log_to_file(
@@ -15607,6 +15724,30 @@ def stop_loss_thread():
                             f"basis={pprice:.4f} current={_execution_price:.4f} "
                             f"return={_execution_ret:+.2f}% hard={hard_stop_pct:.2f}% soft={soft_stop_pct:.2f}%"
                         )
+                        if why == "range":
+                            _range_min_recheck = LIVE_CONFIG.get("EXIT_RANGE_MIN")
+                            _range_max_recheck = LIVE_CONFIG.get("EXIT_RANGE_MAX")
+                            try:
+                                _range_min_recheck = float(_range_min_recheck)
+                                _range_max_recheck = float(_range_max_recheck)
+                            except (TypeError, ValueError, OverflowError):
+                                _range_min_recheck = None
+                                _range_max_recheck = None
+                            if (
+                                _range_min_recheck is not None
+                                and _range_max_recheck is not None
+                                and _range_min_recheck < _execution_price < _range_max_recheck
+                            ):
+                                hold_timers.pop(ticker, None)
+                                log_event_keepalive(
+                                    f"STOP_RANGE_RECHECK_CANCEL_{ticker}",
+                                    f"🛡️ [RANGE RECHECK CANCEL] {ticker} 최신 가격 "
+                                    f"{_execution_price:.4f}가 {_range_min_recheck:.4f}~"
+                                    f"{_range_max_recheck:.4f} 안으로 복귀해 매도 취소",
+                                    interval_sec=30,
+                                )
+                                return False
+
                         if why == "hard" and _execution_ret > hard_stop_pct:
                             hold_timers.pop(ticker, None)
                             log_event_keepalive(
@@ -15617,7 +15758,7 @@ def stop_loss_thread():
                                 interval_sec=30,
                             )
                             return False
-                        if why != "hard" and _execution_ret > soft_stop_pct:
+                        if why not in ("hard", "range") and _execution_ret > soft_stop_pct:
                             hold_timers.pop(ticker, None)
                             log_event_keepalive(
                                 f"STOP_SOFT_RECHECK_CANCEL_{ticker}",
@@ -15661,6 +15802,38 @@ def stop_loss_thread():
                             )
                         hold_timers.pop(ticker, None)
                     return ok
+
+                # /range 또는 /rg로 등록한 절대 가격 범위는 USA 전략 보유 종목에만 적용한다.
+                # 가격이 하단 이하 또는 상단 이상이면 기존 STOP 주문 경로로 전량 청산한다.
+                _range_exit_active = (
+                    bal_mode == "USA"
+                    and bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
+                    and bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False))
+                )
+                if _range_exit_active:
+                    try:
+                        _range_min = float(LIVE_CONFIG.get("EXIT_RANGE_MIN"))
+                        _range_max = float(LIVE_CONFIG.get("EXIT_RANGE_MAX"))
+                    except (TypeError, ValueError, OverflowError):
+                        _range_min = 0.0
+                        _range_max = 0.0
+
+                    if (
+                        _range_min > 0
+                        and _range_max > _range_min
+                        and _range_min != float("inf")
+                        and _range_max != float("inf")
+                        and (cprice <= _range_min or cprice >= _range_max)
+                    ):
+                        _range_side = "하단 이탈" if cprice <= _range_min else "상단 돌파"
+                        log_to_all(
+                            COL_SUMM,
+                            f"🚨 [RANGE_EXIT] {ticker} {_range_side} — "
+                            f"현재가 ${cprice:.4f} | 허용범위 ${_range_min:.4f}~${_range_max:.4f} "
+                            f"| 수량 {qty:g}주 → 전량 청산",
+                        )
+                        _stop_and_cool("range")
+                        continue
 
                 # Hard Stop은 추세/ST/수동보호보다 우선한다.
                 if current_ret <= hard_stop_pct:
@@ -24211,7 +24384,9 @@ def handle_telegram_command(text, chat_id):
             "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
             "• /stop : 엔진 전체 정지 (자동 매수·매도 중지)\n"
             "• /start : 엔진 재개, 신규 매수 허용 및 당일 셧다운 해제\n"
-            "• /exit 또는 /ex : 신규 자동 매수만 차단; 기존 포지션의 자동 익절·손절·예약 매도는 계속\n\n"
+            "• /exit 또는 /exit on : 신규 자동 매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
+            "• /exit off : /exit 실행 직전 매수 차단 상태로 복원, 사용자 범위 감시 해제\n"
+            "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산\n\n"
             "🌐 시장 모드\n"
             "• /mode 또는 /mo : 현재 모드/실제 적용 시장 조회\n"
             "• /mode kor 또는 /mo kor : KOR 모드 수동 지정\n"
@@ -24245,7 +24420,8 @@ def handle_telegram_command(text, chat_id):
             "• /ai usa, /ai us, /ai 미장, /ai soxl : USA 분석\n"
             "• /ai kor, /ai kr, /ai 국장 : KOR 분석\n\n"
             "⚠️ 주의\n"
-            "• /auto off 는 자동주문을 차단하지만 /exit 는 신규 매수만 차단합니다. 기존 포지션 매도/손절은 계속 감시합니다.\n"
+            "• /exit는 신규 자동매수를 차단합니다. /rg 범위가 저장되어 있으면 USA 전략 보유 종목의 가격이 범위 밖일 때 추가 청산합니다.\n"
+            "• /rg 이력이 없으면 기존 하드/소프트 스탑 조건을 그대로 사용합니다. /exit off는 실행 전 상태로 복원합니다.\n"
             "• /stop 은 엔진을 정지시킵니다. /start 는 엔진을 재개하고 당일 셧다운 상태도 해제합니다.\n"
             "• 수동 /buy, /sell, /sw 명령은 실제 주문을 발생시킬 수 있습니다. 주문 전 시장 모드와 종목을 확인하세요.\n"
         )
@@ -24453,6 +24629,9 @@ def handle_telegram_command(text, chat_id):
     elif cmd in ["/re","/reset"] and len(parts) == 1:
         reset_daily_variables()
         BUY_DISABLED = False
+        LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
+        LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = False
+        _persist_exit_control_state()
         STOP_LOSS_COOLDOWN_UNTIL = 0
         MANUAL_PROTECTED_TICKERS.clear()
         LIVE_CONFIG["_LAST_FLAT_FILL"] = None
@@ -24802,6 +24981,9 @@ def handle_telegram_command(text, chat_id):
     elif cmd in ["/start"]:
         IS_ENGINE_RUNNING = True
         BUY_DISABLED = False
+        LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
+        LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = False
+        _persist_exit_control_state()
         TRADING_SHUTDOWN_TODAY = False
         TODAY_LOSS_COUNT = 0
         log_to_file("▶️ [ENGINE] 텔레그램 명령으로 매매 엔진 재개 및 당일 셧다운 해제")
@@ -24902,15 +25084,126 @@ def handle_telegram_command(text, chat_id):
             send_telegram_message(f"✅ [{ticker}] 지정가 매수 주문 성공 — {price_text} × {buy_qty}주")
         else:
             send_telegram_message(f"❌ [{ticker}] 지정가 매수 주문 실패")
-    elif cmd in ["/exit", "/ex"]:
-        # /exit = 기존 /stop2 동작으로 통일:
-        # 신규 매수만 중지하고, 기존 보유 포지션의 익절/손절/스케줄 매도는 계속한다.
-        BUY_DISABLED = True
-        log_to_file("🟠 [ENGINE] 텔레그램 /exit 명령으로 신규 자동 매수만 중지")
-        send_telegram_message(
-            "🟠 [/exit] 신규 자동 매수가 중지되었습니다.\n"
-            "<i>※ 기존 보유 종목의 자동 익절/손절/스케줄 매도는 계획대로 계속 작동합니다.</i>"
+    elif cmd in ["/range", "/rg"]:
+        if len(parts) == 1:
+            if bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)):
+                _range_min_status = float(LIVE_CONFIG.get("EXIT_RANGE_MIN") or 0)
+                _range_max_status = float(LIVE_CONFIG.get("EXIT_RANGE_MAX") or 0)
+                _range_state_status = (
+                    "감시 중" if bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
+                    else "저장됨 (/exit on 시 적용)"
+                )
+                send_telegram_message(
+                    f"📏 [EXIT RANGE] USA 가격 범위\n"
+                    f"• 하한: ${_range_min_status:g}\n"
+                    f"• 상한: ${_range_max_status:g}\n"
+                    f"• 상태: {_range_state_status}\n"
+                    "• 범위 밖(하한 이하/상한 이상)이면 전략 보유 종목 전량 청산"
+                )
+            else:
+                send_telegram_message(
+                    "📏 [EXIT RANGE] 저장된 /rg 설정 이력이 없습니다.\n"
+                    "• 기존 기본 하드/소프트 스탑 조건을 사용합니다.\n"
+                    "• 설정: /rg 하한 상한 (예: /rg 25 45)"
+                )
+            return
+
+        if len(parts) != 3:
+            send_telegram_message("❌ 사용법: /range 하한 상한 또는 /rg 하한 상한 (예: /rg 25 45)")
+            return
+
+        try:
+            _range_min_new = float(parts[1].replace(",", ""))
+            _range_max_new = float(parts[2].replace(",", ""))
+        except (TypeError, ValueError, OverflowError):
+            send_telegram_message("❌ 가격 범위는 숫자로 입력하세요. 예: /rg 25 45")
+            return
+
+        if not (
+            _range_min_new > 0
+            and _range_max_new > _range_min_new
+            and _range_min_new != float("inf")
+            and _range_max_new != float("inf")
+        ):
+            send_telegram_message("❌ 잘못된 범위입니다. 0보다 큰 하한과 그보다 큰 상한을 입력하세요.")
+            return
+
+        LIVE_CONFIG["EXIT_RANGE_HISTORY"] = True
+        LIVE_CONFIG["EXIT_RANGE_MIN"] = _range_min_new
+        LIVE_CONFIG["EXIT_RANGE_MAX"] = _range_max_new
+        LIVE_CONFIG["EXIT_RANGE_UPDATED_AT"] = datetime.now(
+            ZoneInfo("Asia/Seoul")
+        ).isoformat()
+        _persist_exit_control_state()
+
+        _range_active_text = (
+            "현재 즉시 감시 적용" if bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
+            else "/exit on 실행 후 감시 적용"
         )
+        log_to_file(
+            f"📏 [EXIT RANGE SET] command={cmd} low={_range_min_new:g} "
+            f"high={_range_max_new:g} active={bool(LIVE_CONFIG.get('EXIT_CONTROL_ACTIVE', False))}"
+        )
+        send_telegram_message(
+            f"✅ [EXIT RANGE] 설정 저장 완료\n"
+            f"• 하한: ${_range_min_new:g} 이하 → 전량 청산\n"
+            f"• 상한: ${_range_max_new:g} 이상 → 전량 청산\n"
+            f"• 적용: {_range_active_text}\n"
+            "• 대상: USA 전략 보유 종목(SOXL/SOXS)"
+        )
+
+    elif cmd in ["/exit", "/ex"]:
+        _exit_action = parts[1].lower() if len(parts) >= 2 else "on"
+        if len(parts) > 2 or _exit_action not in ("on", "off"):
+            send_telegram_message("❌ 사용법: /exit 또는 /exit on (활성화), /exit off (이전 상태 복원)")
+            return
+
+        if _exit_action == "on":
+            # 최초 ON 시점의 BUY_DISABLED를 보존한다. 반복 /exit on은 원래 스냅샷을 덮지 않는다.
+            if not bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False)):
+                LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = bool(BUY_DISABLED)
+            LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = True
+            BUY_DISABLED = True
+            _persist_exit_control_state()
+
+            if bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False)):
+                _exit_range_text = (
+                    f"• 사용자 범위: ${float(LIVE_CONFIG.get('EXIT_RANGE_MIN')):g} 이하 "
+                    f"또는 ${float(LIVE_CONFIG.get('EXIT_RANGE_MAX')):g} 이상이면 전량 청산"
+                )
+            else:
+                _exit_range_text = "• /rg 설정 이력 없음: 기존 기본 하드/소프트 스탑 조건 사용"
+
+            log_to_file(
+                f"🟠 [ENGINE] /exit on | 신규 자동매수 차단 "
+                f"| range_history={bool(LIVE_CONFIG.get('EXIT_RANGE_HISTORY', False))}"
+            )
+            send_telegram_message(
+                "🟠 [/exit ON] 신규 자동 매수가 차단되었습니다.\n"
+                f"{_exit_range_text}\n"
+                "<i>※ 기존 청산·손절 감시는 계속 작동합니다.</i>"
+            )
+        else:
+            _exit_was_active = bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
+            if _exit_was_active:
+                BUY_DISABLED = bool(
+                    LIVE_CONFIG.get("EXIT_PREVIOUS_BUY_DISABLED", False)
+                )
+            LIVE_CONFIG["EXIT_CONTROL_ACTIVE"] = False
+            LIVE_CONFIG["EXIT_PREVIOUS_BUY_DISABLED"] = False
+            _persist_exit_control_state()
+
+            _restored_buy_text = "차단 상태" if BUY_DISABLED else "허용 상태"
+            log_to_file(
+                f"🔵 [ENGINE] /exit off | previous active={_exit_was_active} "
+                f"| BUY_DISABLED restored={BUY_DISABLED}"
+            )
+            send_telegram_message(
+                "🔵 [/exit OFF] 실행 전 설정으로 복원했습니다.\n"
+                f"• 신규 자동매수: {_restored_buy_text}\n"
+                "• 사용자 지정 가격 범위 감시: OFF\n"
+                "• 기존 기본 하드/소프트 스탑 감시는 계속 작동합니다."
+            )
 
     elif cmd in ["/se", "/sell"]:
         # 수동 청산은 관망모드/자동매매 OFF에서도 항상 허용한다.
