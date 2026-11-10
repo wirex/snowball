@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.09.12
+# Version: 11.10.03
+# 11.10.03: KIS 1m source for EMA/BOS; EMA direction authority with BOS scale-in and CHoCH exit.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
 # 11.10.02: Use PHLX ^SOX completed 1m data as USA 5m BOS/CHoCH authority; keep SOXL for KIS DAY entry timing.
 # 11.10.01: Remove SNOWBALL SLM news scoring, alerts, cache and background thread; preserve BOS/CHoCH and price-based macro monitoring.
@@ -357,7 +358,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.02"
+VERSION = "11.10.03"
 KOR_ENGINE_VERSION = "10.30.34"
 USA_ENGINE_VERSION = "11.10.02"
 
@@ -519,6 +520,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, scale_in_quantity
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 from sox_bos_source import prepare_sox_bos_minute_frame
 import requests
@@ -768,8 +770,8 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
-    "SWING_BOS_5M_FILTER_ENABLED": True,
-    "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": True,
+    "SWING_BOS_5M_FILTER_ENABLED": False,
+    "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
@@ -798,7 +800,7 @@ LIVE_CONFIG = {
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_3M_PCT_KOR": 0.90,
     "SWING_BOS_PRICE_ACTION_SHOCK_STRONG_RVOL_KOR": 2.00,
     # 11.08.01: USA DAY uses SOX direction + completed 15m trend + 5m pullback/BOS.
-    "USA_DAY_SOX_TREND_PULLBACK_ENABLED": True,
+    "USA_DAY_SOX_TREND_PULLBACK_ENABLED": False,
     "USA_DAY_SOX_INTRADAY_MAX_AGE_MIN": 10.0,
     "USA_DAY_SOX_MAX_LAST_BAR_AGE_MIN": 3.0,
     "USA_DAY_SOX_INTRADAY_MIN_5M_PCT": 0.08,
