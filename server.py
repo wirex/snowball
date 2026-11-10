@@ -30940,10 +30940,9 @@ def data_thread():
                     )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
-            _kor_gap_open_entry_ctx = (
-                _claim_kor_preopen_gap_entry()
-                if mode == "KOR" and MAIN_SIGNAL_SOURCE == "EMA520" else None
-            )
+            # EMA-primary mode: a price-gap estimate is not an EMA direction change.
+            # Do not permit this legacy opening override to create an initial position.
+            _kor_gap_open_entry_ctx = None
 
             # 10.27.14: Do not let an unconfirmed/stale internal EMA direction overwrite FINAL KOR direction.
             # This specifically protects against an old internal BEARISH state being re-emitted while the
@@ -32245,7 +32244,7 @@ def data_thread():
                 quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = False
                 quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
 
-            # 10.23.03: Samsung expected-open gap is a KOR-only /auto-on opening entry override.
+            # 11.10.04: Legacy Samsung gap-open override is disabled; EMA520 alone creates first entries.
             kor_gap_open_entry_active = False
             if isinstance(_kor_gap_open_entry_ctx, dict):
                 _kor_gap_direction = str(_kor_gap_open_entry_ctx.get("direction") or "").upper().strip()
@@ -32318,9 +32317,8 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 11.08.03: BOS owns final direction and the fresh entry trigger.
-            # USA DAY retains the SOX-first pullback confirmation, which must agree
-            # with the already-confirmed 5m BOS. Other sessions enter only on a new BOS/CHoCH.
+            # 11.10.04: EMA520 completed 1m cross owns direction and initial entry.
+            # Same-direction completed 5m BOS manages one 50% add; opposite CHoCH exits only.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_bos_add = False
