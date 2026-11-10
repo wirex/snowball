@@ -15927,6 +15927,9 @@ def execute_decision(
     initial_entry_allowed=True,
     ignore_open_quiet=False,
     entry_filter_allowed=True,
+    scale_in_allowed=False,
+    scale_in_fraction=0.5,
+    risk_exit_only=False,
 ) -> bool:
     """
     자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
@@ -15955,7 +15958,7 @@ def execute_decision(
         and isinstance(quant_result, dict)
         and quant_result.get("KOR_GAP_OPEN_ENTRY", False)
     )
-    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec:
+    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec and not risk_exit_only:
         _warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KOR KST 09:00~09:09"
@@ -15974,8 +15977,12 @@ def execute_decision(
     entry_signal = _ai_norm_direction(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
     )
-    entry_allowed = bool(initial_entry_allowed)
+    entry_allowed = bool(initial_entry_allowed) and not bool(risk_exit_only)
     entry_filter_allowed = bool(entry_filter_allowed)
+    if risk_exit_only:
+        entry_allowed = False
+        if isinstance(quant_result, dict):
+            quant_result["EMA_PRIMARY_RISK_EXIT_ONLY"] = True
     usa_day_after_filter_status = None
     usa_day_after_filter_approved = False
     usa_day_after_filter_signal_alerted = False
@@ -16298,7 +16305,7 @@ def execute_decision(
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
-    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
+    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until and not risk_exit_only:
         if trigger_signal == fast_dir:
             LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
             LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
@@ -16314,17 +16321,28 @@ def execute_decision(
 
     # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
     if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
-        preflight_ticker = (
-            USA_LEV if mode == "USA" and entry_signal == "BULLISH" else
-            USA_INV if mode == "USA" and entry_signal == "BEARISH" else
-            KOR_LEV if mode == "KOR" and entry_signal == "BULLISH" else
-            KOR_INV if mode == "KOR" and entry_signal == "BEARISH" else
-            (USA_LEV if mode == "USA" else KOR_LEV)
-        )
+        if risk_exit_only:
+            # The CHoCH signal is the opposite side of the held position; preflight
+            # must validate a SELL on the currently held leg, never a BUY on the target leg.
+            preflight_ticker = (
+                (USA_INV if mode == "USA" else KOR_INV)
+                if entry_signal == "BULLISH"
+                else (USA_LEV if mode == "USA" else KOR_LEV)
+            )
+            preflight_side = "SELL"
+        else:
+            preflight_ticker = (
+                USA_LEV if mode == "USA" and entry_signal == "BULLISH" else
+                USA_INV if mode == "USA" and entry_signal == "BEARISH" else
+                KOR_LEV if mode == "KOR" and entry_signal == "BULLISH" else
+                KOR_INV if mode == "KOR" and entry_signal == "BEARISH" else
+                (USA_LEV if mode == "USA" else KOR_LEV)
+            )
+            preflight_side = "BUY"
         pf = preflight_trade(
             mode=mode,
             ticker=preflight_ticker,
-            side="BUY",
+            side=preflight_side,
             qty=1,
             signal=entry_signal,
             confidence=0,
@@ -16366,7 +16384,7 @@ def execute_decision(
                     "| 신규 BUY 대기 상태 유지 / 기존 포지션 청산 경로 계속"
                 )
 
-    if is_session_open_quiet(mode) and not ignore_open_quiet:
+    if is_session_open_quiet(mode) and not ignore_open_quiet and not risk_exit_only:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
         log_to_file(
             f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 진입 생략 ({mode})"
@@ -16408,14 +16426,14 @@ def execute_decision(
         return False
 
     now_time = time.time()
-    if now_time < STOP_LOSS_COOLDOWN_UNTIL:
+    if now_time < STOP_LOSS_COOLDOWN_UNTIL and not risk_exit_only:
         log_to_file(
             "🛑 [DECISION] 손절 쿨다운 진행 중 — 신규 진입 신호 무시"
         )
         return False
 
     # 무포지션에서 최초 신규진입을 허용할 방향의 종목 쿨다운 검사.
-    if entry_signal in ("BULLISH", "BEARISH"):
+    if entry_signal in ("BULLISH", "BEARISH") and not risk_exit_only:
         target_entry_ticker = (
             target_lev if entry_signal == "BULLISH" else target_inv
         )
@@ -16467,7 +16485,7 @@ def execute_decision(
     #   B) 보유 120분 이상 + 현재 손익 -2% 미만 + 직전 1분
     #      상대 모멘텀 +0.10% 미만이면 반대 FLIP 자체를 보류
     # ----------------------------------------------------------
-    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH"):
+    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH") and not risk_exit_only:
         current_ticker = None
         target_ticker = None
         current_info = None
@@ -16591,7 +16609,7 @@ def execute_decision(
     # /auto on 직후 기존 포지션을 즉시 뒤집지 않는다.
     # 3분 유예 동안 최신 QUANT 방향이 유지되는지 재확인한 뒤 스위칭한다.
     switch_arm_ts = float(LIVE_CONFIG.get("AUTO_SWITCH_ARM_TS", 0) or 0)
-    if switch_arm_ts and time.time() < switch_arm_ts:
+    if switch_arm_ts and time.time() < switch_arm_ts and not risk_exit_only:
         opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
         if (
             trigger_signal in ("BULLISH", "BEARISH")
@@ -16614,6 +16632,21 @@ def execute_decision(
         and lev_qty > 0
         and inv_qty <= 0
     ):
+        if scale_in_allowed and entry_allowed and not risk_exit_only:
+            _scale_qty = scale_in_quantity(lev_qty, scale_in_fraction)
+            if _scale_qty > 0:
+                log_to_file(
+                    f"➕ [EMA PRIMARY BOS ADD] {mode} {target_lev} "
+                    f"| 보유={lev_qty:g}주 | 1회 추가 목표={_scale_qty}주"
+                )
+                _scale_ok = execute_buy(
+                    target_lev, mode=mode, fast=True, max_total_qty=_scale_qty
+                )
+                if _scale_ok:
+                    LIVE_CONFIG["LAST_BOS_ADD_EVENT_KEY"] = str(
+                        (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
+                    )
+                return bool(_scale_ok)
         log_to_file(
             f"ℹ️ [DECISION] BULLISH → 이미 {target_lev} "
             f"{lev_qty}주 보유, 유지"
@@ -16625,6 +16658,21 @@ def execute_decision(
         and inv_qty > 0
         and lev_qty <= 0
     ):
+        if scale_in_allowed and entry_allowed and not risk_exit_only:
+            _scale_qty = scale_in_quantity(inv_qty, scale_in_fraction)
+            if _scale_qty > 0:
+                log_to_file(
+                    f"➕ [EMA PRIMARY BOS ADD] {mode} {target_inv} "
+                    f"| 보유={inv_qty:g}주 | 1회 추가 목표={_scale_qty}주"
+                )
+                _scale_ok = execute_buy(
+                    target_inv, mode=mode, fast=True, max_total_qty=_scale_qty
+                )
+                if _scale_ok:
+                    LIVE_CONFIG["LAST_BOS_ADD_EVENT_KEY"] = str(
+                        (quant_result or {}).get("EMA_PRIMARY_BOS_ACTION_EVENT_KEY") or ""
+                    )
+                return bool(_scale_ok)
         log_to_file(
             f"ℹ️ [DECISION] BEARISH → 이미 {target_inv} "
             f"{inv_qty}주 보유, 유지"
