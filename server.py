@@ -8896,7 +8896,7 @@ def get_buy_qty_with_retry(ticker, price, mode, reserve_cash, retries=3, gap=0.4
 
 
 
-def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None):
+def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fast=False, expected_signal=None, max_total_qty=None):
     """매수 실행.
 
     자동/수동 모두 전체 목표수량을 먼저 계산한 후 실제 체결수량과
@@ -9026,6 +9026,21 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
         except Exception as e:
             log_to_file(f"❌ [BUY] 수량 계산 중 오류: {e}")
             break
+
+        if max_total_qty is not None:
+            try:
+                _remaining_scale_qty = max(
+                    0, int(max_total_qty) - int(accumulated_bought_qty)
+                )
+            except (TypeError, ValueError, OverflowError):
+                _remaining_scale_qty = 0
+            buy_qty = min(int(buy_qty), _remaining_scale_qty)
+            if buy_qty <= 0:
+                log_to_file(
+                    f"ℹ️ [BUY SCALE CAP] {target_symbol} 추가매수 목표 수량 도달 "
+                    f"| cap={int(max_total_qty)} filled={int(accumulated_bought_qty)}"
+                )
+                break
 
         if buy_qty <= 0:
             if attempt == 1:
@@ -30728,6 +30743,13 @@ def data_thread():
                 bos_source_symbol=_bos_source_symbol,
                 bos_source_meta=_bos_source_meta,
             )
+            if MAIN_SIGNAL_SOURCE == "SWING_BOS_5M" and bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
+                _ema_previous_for_primary = normalize_bos_direction(
+                    quant_result.get("EMA520_PREVIOUS_DIRECTION")
+                    or quant_result.get("MA10_PREVIOUS_DIRECTION")
+                )
+                if _ema_previous_for_primary in ("BULLISH", "BEARISH"):
+                    prev_signal = _ema_previous_for_primary
             _capture_ai_quant_snapshot(quant_result, mode=mode)
             ema520_warmup_active = bool(quant_result.get("EMA520_WARMUP_ACTIVE", False))
             if ema520_warmup_active:
