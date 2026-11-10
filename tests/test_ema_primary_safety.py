@@ -1,0 +1,68 @@
+import ast
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "server.py"
+
+
+def _function(tree, name):
+    return next(
+        node for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and node.name == name
+    )
+
+
+def _contains_call(node, name):
+    return any(
+        isinstance(child, ast.Call)
+        and isinstance(child.func, ast.Name)
+        and child.func.id == name
+        for child in ast.walk(node)
+    )
+
+
+class TestEMAPrimarySafety(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = SERVER.read_text(encoding="utf-8")
+        cls.tree = ast.parse(cls.source)
+
+    def test_long_structure_locks_are_diagnostic_only(self):
+        ema = _function(self.tree, "_calculate_ema520_cross_1m")
+        source = ast.get_source_segment(self.source, ema)
+        self.assertIn("BULLISH_STRUCTURE_OBSERVE_ONLY", source)
+        self.assertIn("BEARISH_STRUCTURE_OBSERVE_ONLY", source)
+        self.assertNotIn("force_bullish_lock", source)
+        self.assertNotIn("force_bearish_lock", source)
+        self.assertNotIn("USA_UPTREND_LOCK_BULLISH", source)
+        self.assertNotIn("DOWNTREND_LOCK_BEARISH", source)
+
+    def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
+        fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")
+        self.assertIn("is_observation_mode()", ast.get_source_segment(self.source, fn))
+        order_calls = [
+            child for child in ast.walk(fn)
+            if isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Name)
+            and child.func.id == "execute_order"
+        ]
+        self.assertTrue(order_calls)
+        for call in order_calls:
+            kwargs = {kw.arg: kw.value for kw in call.keywords}
+            self.assertIsInstance(kwargs.get("is_manual"), ast.Constant)
+            self.assertIs(kwargs["is_manual"].value, False)
+            self.assertIsInstance(kwargs.get("is_market_close"), ast.Constant)
+            self.assertIs(kwargs["is_market_close"].value, False)
+
+    def test_status_does_not_claim_auto_sell_when_auto_is_off(self):
+        self.assertIn(
+            "휩소 보호: 신규매수 잠금 / AUTO OFF — 자동 매도·손절 실주문 없음",
+            self.source,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
