@@ -358,9 +358,9 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.03"
+VERSION = "11.10.04"
 KOR_ENGINE_VERSION = "10.30.34"
-USA_ENGINE_VERSION = "11.10.02"
+USA_ENGINE_VERSION = "11.10.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -390,16 +390,17 @@ from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from rapid_move_direction import classify_rapid_move_direction
 from ema_cross_alert import update_ema_cross_alert_state
+from bos_direction_state import resolve_ema_primary_action
 from telegram_direction_light import (
     infer_telegram_market,
     normalize_telegram_direction,
     prepend_telegram_direction_light,
 )
 
-# 11.08.03: BOS is the production authority for both market direction and new entries.
-# Ignore the legacy SNOWBALL_MAIN_SIGNAL_SOURCE environment override so GainzAlgo/EMA520
-# cannot silently become the primary entry trigger again.
-MAIN_SIGNAL_SOURCE = "SWING_BOS_5M"
+# 11.10.04: KIS 1m EMA5/EMA20 owns direction and first entry/direction switch.
+# KIS 5m BOS/CHoCH is limited to aligned partial adds and opposite-structure risk exits.
+# Ignore legacy environment overrides so the confirmed strategy cannot silently drift.
+MAIN_SIGNAL_SOURCE = "EMA520"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 _GAINZALGO_NAVER_RECHECK_QUEUE = []
@@ -13611,7 +13612,7 @@ def master_quant_engine(
         mode = "KOR"
 
     bos_source_symbol = str(
-        bos_source_symbol or (CURRENT_LEV if mode == "USA" else "KOR_CURRENT_LEV")
+        bos_source_symbol or CURRENT_LEV or "KIS_CURRENT_LEV"
     ).upper().strip()
     if bos_df is None:
         bos_df = df
@@ -13623,8 +13624,8 @@ def master_quant_engine(
     if not isinstance(result, dict):
         result = {}
 
-    # Some EMA520 warmup/error paths return before reaching their normal result
-    # assembly. BOS is the final direction engine, so it must still evaluate.
+    # Some EMA520 warmup/error paths return before normal result assembly.
+    # BOS still evaluates from the exact same KIS 1m source frame for position management.
     if "SWING_BOS_5M_STATUS" not in result:
         bos_5m = _evaluate_5m_swing_bos(
             bos_df, mode, source_symbol=bos_source_symbol
@@ -13659,7 +13660,8 @@ def master_quant_engine(
         bos_source_meta.get("is_live", mode == "KOR")
     )
     result["SWING_BOS_5M_SOURCE_CONTEXT"] = str(
-        bos_source_meta.get("context") or ("KOR_LIVE_INSTRUMENT" if mode == "KOR" else "SOX_SOURCE_UNAVAILABLE")
+        bos_source_meta.get("context")
+        or ("KIS_DOMESTIC_MINUTE_API" if mode == "KOR" else "KIS_OVERSEAS_MINUTE_API")
     )
     result["SWING_BOS_5M_SOURCE_AVAILABLE"] = bool(
         bos_source_meta.get("available", mode == "KOR")
@@ -13674,14 +13676,19 @@ def master_quant_engine(
         ),
     )
 
-    # 11.08.06: Expose BOS as the master direction immediately; EMA520 remains a candidate only.
-    result.update(apply_bos_final_direction(result, enabled=True))
-    result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
-    result["ENGINE"] = "SWING_BOS_5M"
-    result["RESOLVED_ENGINE"] = "SWING_BOS_5M"
-    result["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
-    LIVE_CONFIG["RESOLVED_ENGINE"] = "SWING_BOS_5M"
-    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = "SWING_BOS_5M"
+    # EMA520 owns direction; BOS remains available as a management-only event source.
+    _bos_final_enabled = bool(
+        MAIN_SIGNAL_SOURCE != "EMA520"
+        and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
+    )
+    result.update(apply_bos_final_direction(result, enabled=_bos_final_enabled))
+    _engine_name = "EMA520_CROSS_1M" if MAIN_SIGNAL_SOURCE == "EMA520" else "SWING_BOS_5M"
+    result["SIGNAL_ENGINE"] = _engine_name
+    result["ENGINE"] = _engine_name
+    result["RESOLVED_ENGINE"] = _engine_name
+    result["CURRENT_RESOLVED_MARKET_TYPE"] = _engine_name
+    LIVE_CONFIG["RESOLVED_ENGINE"] = _engine_name
+    LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"] = _engine_name
     return result
 
 
@@ -30705,27 +30712,26 @@ def data_thread():
                 prev_signal = "NEUTRAL"
 
             _bos_source_df = df_lev
-            _bos_source_symbol = str(CURRENT_LEV or "KOR_CURRENT_LEV").upper().strip()
+            _bos_source_symbol = str(CURRENT_LEV or "KIS_CURRENT_LEV").upper().strip()
+            _bos_source_available = bool(
+                isinstance(df_lev, pd.DataFrame) and not df_lev.empty
+            )
             _bos_source_meta = {
-                "available": True, "is_live": True,
-                "context": "KOR_LIVE_INSTRUMENT", "data_age_minutes": None,
+                "available": _bos_source_available,
+                "is_live": _bos_source_available,
+                "context": (
+                    "KIS_OVERSEAS_MINUTE_API"
+                    if mode == "USA" else "KIS_DOMESTIC_MINUTE_API"
+                ),
+                "data_age_minutes": None,
             }
-            if mode == "USA":
-                _bos_source_symbol = "^SOX"
-                try:
-                    _bos_source_df, _bos_source_meta = fetch_usa_sox_bos_dataframe()
-                except Exception as _sox_bos_source_error:
-                    _bos_source_df = pd.DataFrame()
-                    _bos_source_meta = {
-                        "available": False, "is_live": False,
-                        "context": "SOX_SOURCE_UNAVAILABLE",
-                        "reason": f"{type(_sox_bos_source_error).__name__}: {_sox_bos_source_error}",
-                    }
-                    log_event_keepalive(
-                        "USA_SOX_BOS_SOURCE_MAIN_ERROR",
-                        f"⚠️ [USA SOX BOS SOURCE] main loop error: {_bos_source_meta['reason']}",
-                        interval_sec=60,
-                    )
+            if not _bos_source_available:
+                log_event_keepalive(
+                    f"{mode}_KIS_MINUTE_SOURCE_UNAVAILABLE",
+                    f"🛑 [{mode} KIS MINUTE SOURCE] 원본 KIS 1분봉 없음 "
+                    "→ EMA/BOS 신규 이벤트 계산 보류",
+                    interval_sec=60,
+                )
             quant_result = master_quant_engine(
                 df_lev,
                 bos_df=_bos_source_df,
@@ -30785,7 +30791,7 @@ def data_thread():
             reason = quant_result.get("REASON", "사유 없음")
             _kor_gap_open_entry_ctx = (
                 _claim_kor_preopen_gap_entry()
-                if mode == "KOR" and MAIN_SIGNAL_SOURCE == "EMA520" else None
+                if mode == "KOR" and MAIN_SIGNAL_SOURCE != "EMA520" else None
             )
 
             # 10.27.14: Do not let an unconfirmed/stale internal EMA direction overwrite FINAL KOR direction.
@@ -31992,7 +31998,7 @@ def data_thread():
                 _close_anchor_direction = _close_prefilter_candidate
                 _close_anchor_valid = True
 
-            if _close_prefilter_blocked:
+            if _close_prefilter_blocked and MAIN_SIGNAL_SOURCE != "EMA520":
                 _blocked_close_candidate = _close_prefilter_candidate
                 new_signal = (
                     _close_prefilter_previous
@@ -32037,6 +32043,7 @@ def data_thread():
                     log_to_file(_close_prefilter_note)
                     LIVE_CONFIG["_CLOSE_CHANGE_PREFILTER_LAST_LOG_KEY"] = _close_prefilter_log_key
             else:
+                _close_prefilter_blocked = False
                 quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
 
             # 공유 실행 경로(KOR early-entry 포함)도 아래에서 이 기준가를 사용한다.
