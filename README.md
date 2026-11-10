@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.10.29** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.11.01** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -136,9 +136,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.10.29**
+**11.11.01**
 
 ### Recent Version History
+
+- **11.11.01** — Show the correct traffic-light marker before BULLISH/BEARISH/NEUTRAL in log files and Telegram; use the market's EMA final direction, not BOS/CHoCH context, for the Telegram header light. Trading and order logic are unchanged.
 
 - **11.10.29** — Organize standalone backtest, market-data collector, log-uploader and developer scripts under `scripts/`; keep only production runtime modules and required runtime state files at the root. Trading logic is unchanged.
 
