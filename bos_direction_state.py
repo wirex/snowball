@@ -581,3 +581,55 @@ def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
         out["SIGNAL"] = final_direction
         out["SCORE"] = 1 if final_direction == "BULLISH" else -1 if final_direction == "BEARISH" else 0
     return out
+
+
+def resolve_ema_primary_action(
+    ema_direction: Any,
+    bos_direction: Any,
+    bos_event_type: Any,
+    bos_new_event: Any,
+    ema_direction_changed: Any,
+) -> dict:
+    """Resolve EMA-led direction while BOS/CHoCH remains position management."""
+    ema = normalize_bos_direction(ema_direction)
+    bos = normalize_bos_direction(bos_direction)
+    event_type = str(bos_event_type or "").upper().strip()
+
+    if bool(ema_direction_changed) and ema in _VALID_DIRECTIONS:
+        return {
+            "action": "EMA_DIRECTION_CHANGE",
+            "direction": ema,
+            "event_direction": ema,
+            "reason": "1m EMA direction change has priority over same-cycle structure events",
+        }
+
+    if not bool(bos_new_event) or ema not in _VALID_DIRECTIONS or bos not in _VALID_DIRECTIONS:
+        return {
+            "action": "NONE",
+            "direction": ema,
+            "event_direction": bos,
+            "reason": "No fresh aligned BOS or contrary CHoCH event",
+        }
+
+    if event_type == "BOS" and bos == ema:
+        return {
+            "action": "BOS_SCALE_IN",
+            "direction": ema,
+            "event_direction": bos,
+            "reason": "Fresh completed 5m BOS agrees with the 1m EMA direction",
+        }
+
+    if event_type == "CHOCH" and bos != ema:
+        return {
+            "action": "CHOCH_RISK_EXIT",
+            "direction": ema,
+            "event_direction": bos,
+            "reason": "Fresh completed 5m CHoCH opposes the 1m EMA direction",
+        }
+
+    return {
+        "action": "NONE",
+        "direction": ema,
+        "event_direction": bos,
+        "reason": "Structure event does not qualify for EMA-led position management",
+    }
