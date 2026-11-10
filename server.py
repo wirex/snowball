@@ -34280,6 +34280,14 @@ def data_thread():
                                 f"{type(_kor_virtual_signal_error).__name__}: {_kor_virtual_signal_error}"
                             )
 
+                if _ema_primary_choch_risk_exit:
+                    signal_selected_ticker = "보유 포지션"
+                    signal_selected_price = None
+                    signal_price_text = (
+                        "💵 청산 대상: KIS 잔고에서 확인되는 현재 보유 레버리지/인버스 포지션 "
+                        "(실제 매도 수량과 체결가는 KIS 주문·잔고 확인 결과 기준)"
+                    )
+
                 # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
                 # 별도의 close_all_positions_at_market_close() 강제청산은 그대로 유지한다.
                 if mode == "USA":
@@ -34349,17 +34357,30 @@ def data_thread():
                     )
 
                 if timing_alert_allowed:
-                    action_text = signal_action_text(execution_signal, mode)
+                    action_text = (
+                        "EMA 반대 5분 CHoCH 감지 — 보유 포지션 위험 청산"
+                        if _ema_primary_choch_risk_exit
+                        else (
+                            "동일 방향 새 5분 BOS — 보유 수량 일부만 1회 추가"
+                            if _ema_primary_bos_add_event
+                            else signal_action_text(execution_signal, mode)
+                        )
+                    )
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
                     elif not is_regular_auto_trade_session(
                         mode,
-                        "BUY" if new_signal == "BULLISH" else "SELL"
+                        "SELL" if _ema_primary_choch_risk_exit
+                        else ("BUY" if new_signal == "BULLISH" else "SELL")
                     ):
                         session_name = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper() if mode == "USA" else "KOR_NON_REGULAR"
                         exec_result_text = (
                             f"📢 신호만 알림 → {session_name} 세션은 자동주문 없음"
                         )
+                    elif _ema_primary_choch_risk_exit and exec_ok:
+                        exec_result_text = "✅ 5분 CHoCH 위험 신호 — 보유 포지션 청산 처리"
+                    elif _ema_primary_bos_add_event and exec_ok:
+                        exec_result_text = "✅ 새 5분 BOS — 기존 보유 수량 일부 추가 처리"
                     elif exec_ok:
                         exec_result_text = "✅ 자동매매 로직 정상 처리"
                     else:
@@ -34437,7 +34458,13 @@ def data_thread():
                     # 10.01.20: Telegram 매매 알림은 확정된 SIGNAL 전환만 전송한다.
                     # STRUCTURE / EARLY REVERSAL / VOLUME / FINAL EXEC 상세정보는
                     # 파일/시트 로그에만 남기고 Telegram에서는 제거한다.
-                    if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
+                    if _ema_primary_choch_risk_exit:
+                        target_word = "EMA 반대 5분 CHoCH 감지 — 현재 보유 포지션 위험 청산"
+                    elif _ema_primary_bos_add_event:
+                        target_word = "동일 방향 새 5분 BOS — 기존 보유 수량 일부만 1회 추가"
+                    elif bool(quant_result.get("EMA_PRIMARY_DIRECTION_CHANGE_EVENT", False)):
+                        target_word = "1분 EMA 방향 전환 — 최초 진입/방향 전환"
+                    elif bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False)):
                         target_word = "SOXL 조기 매수 — 매수가능수량 100% 주문"
                     elif mode in ("KOR", "USA") and not entry_filter_allowed:
                         target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
@@ -34454,6 +34481,10 @@ def data_thread():
                     if mode == "USA":
                         if is_observation_mode():
                             usa_action_status = "👁️ 관망모드 → 신호만 알림, 실주문 없음"
+                        elif _ema_primary_choch_risk_exit and exec_ok:
+                            usa_action_status = "✅ 5분 CHoCH 위험 신호 → 보유 포지션 청산 처리"
+                        elif _ema_primary_bos_add_event and exec_ok:
+                            usa_action_status = "✅ 새 5분 BOS → 보유 수량 일부 추가 처리"
                         elif usa_actionable_flip and exec_ok:
                             usa_action_status = "✅ 현재 세션의 새로운 방향 → 자동매매 실행"
                         else:
@@ -34488,6 +34519,10 @@ def data_thread():
                         _trade_status = "👁️ 관망모드 — 실제 주문 없음"
                     elif not execute_time_allowed:
                         _trade_status = f"📢 신호만 알림 — {_session_display} 가드 시간/세션, 실제 주문 차단"
+                    elif _ema_primary_choch_risk_exit and exec_ok:
+                        _trade_status = "✅ CHoCH 위험 신호 — KIS 보유 포지션 매도/잔고 확인 처리"
+                    elif _ema_primary_bos_add_event and exec_ok:
+                        _trade_status = "✅ 동일 방향 5분 BOS — 기존 보유 수량 일부 추가 처리"
                     elif not entry_filter_allowed:
                         _trade_status = "🛡️ ENTRY FILTER WAIT — 신규진입 차단, 기존 반대 포지션 청산만 허용"
                     elif exec_ok:
@@ -34499,6 +34534,8 @@ def data_thread():
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
                     _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
                     _timing_direction_engine_label = (
+                        "KIS 1분 EMA5/EMA20 + KIS 5분 BOS/CHoCH"
+                        if MAIN_SIGNAL_SOURCE == "EMA520" else
                         "1분 가격충격 + 5분 BOS"
                         if bool(quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
                         else f"5분 BOS ({quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')})"
