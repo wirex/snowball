@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.09
+# 11.10.09: Suppress only the USA NQ DATA_UNAVAILABLE Telegram notice; preserve NQ checks and all risk/entry logic.
 # Version: 11.10.08
 # 11.10.08: Harden whipsaw liquidation retries, restrict liquidation to strategy ETFs, and preserve sell/stop protection while blocking new buys.
 # 11.09.12: Fix escaped newline and duplicate cross label in USA EMA candidate Telegram alert.
@@ -358,7 +360,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.08"
+VERSION = "11.10.09"
 KOR_ENGINE_VERSION = "11.10.08"
 USA_ENGINE_VERSION = "11.10.08"
 
@@ -15176,14 +15178,6 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
                 "• SOXL 신규 자동 매수: 차단\n"
                 "• SOXS 매수는 별도 Snowball 방향 확정 신호 필요"
             )
-        elif result["level"] == "DATA_UNAVAILABLE":
-            message = (
-                "🛡️ [FUTURES DATA GUARD] USA\n"
-                f"• 나스닥 선물 확인 실패/지연: {result['reason']}\n"
-                "• 안전 조치: NQ 확인 불가 — 퀀트 판단 우선\n"
-                "• 신규 매수: 퀀트 신호 및 별도 위험 차단 조건 확인 후 결정\n"
-                "• 기존 포지션 관리 및 청산 판단은 계속 허용"
-            )
         elif result["level"] == "NORMAL" and previous_level in (
             "RISK_OFF", "STRONG_RISK_OFF", "DATA_UNAVAILABLE", "SCHEDULED_PAUSE"
         ):
@@ -15208,7 +15202,8 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
             f"| 5m={c5_text} 15m={c15_text} | age={age_text} "
             f"| blocked={result['blocked']} | {result['reason']}"
         )
-        if message:
+        # DATA_UNAVAILABLE remains an internal diagnostic state; do not send a Telegram guard notice.
+        if message and result["level"] != "DATA_UNAVAILABLE":
             try:
                 send_telegram_message(message)
             except Exception as send_error:
