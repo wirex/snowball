@@ -17,22 +17,19 @@ The current production entry point is `server.py`. The system combines market-da
 
 SNOWBALL SLM has been removed from runtime, startup threads, Telegram reporting, `/ai` scoring, and Naver cross-direction gating. Naver publication metadata and raw briefing text may remain for reference, but news sentiment no longer assigns BULLISH/BEARISH or delays Quant signals. The separate price-based PHLX SOX/SOXX and macro monitor remains observation-only.
 
-## Current Trading Engine
+## Current Trading Engine — Version 11.10.10
 
-### 5-minute Swing BOS/CHoCH + 1-minute Price Shock CHoCH — Version 11.10.02
+### EMA5/EMA20 Primary Direction + 5-minute BOS/CHoCH Management
 
-The production main signal source is `SWING_BOS_5M`. Direction and automatic-entry timing are based on completed 5-minute market structure. The legacy GainzAlgo implementation remains in the repository for compatibility, but it is not used as the production direction or entry authority.
+The production direction authority is EMA5/EMA20 calculated from completed KIS 1-minute candles for both KOR and USA. A confirmed EMA direction controls the final BULLISH/BEARISH direction and the initial entry or direction-change entry. The forming 1-minute candle is not used.
 
-- **Direction authority:** ordered 5-minute swing highs/lows. A BOS continuation or CHoCH reversal is confirmed only by a completed 5-minute close through the relevant structure level; wick touches and forming bars do not confirm a break.
-- **USA BOS source:** the USA 5-minute BOS/CHoCH and its 1-minute price-shock overlay use completed PHLX Semiconductor Index (`^SOX`) candles, not SOXL candles. A SOXL/EMA direction cannot silently replace a missing SOX feed.
-- **USA DAY cash-market closure:** KIS USA DAY runs while the U.S. cash index is closed. During that session, SnowBall carries the latest completed PHLX SOX structure as the directional bias and uses live SOXL DAY-market bars only for pullback/entry timing. The SOX source age is displayed; if there is no usable recent SOX session data, new entries wait.
-- **USA REGULAR freshness:** during NY regular hours, a stale/missing SOX feed blocks fresh BOS/CHoCH events rather than falling back to SOXL.
-- **Fresh-event entry:** a new, deduplicated BOS/CHoCH event is required for a new automatic entry. A carried BULLISH/BEARISH direction alone cannot repeatedly trigger a buy.
-- **KOR entry confirmation:** the BOS direction is primary. The secondary filter requires at least two of three checks to agree: completed close vs EMA20, EMA20 vs EMA50, and RSI(2) direction/momentum.
-- **USA DAY entry confirmation:** the SOX-first 15-minute trend and 5-minute pullback confirmation must agree with the confirmed BOS direction. The other USA sessions use the fresh completed 5-minute BOS/CHoCH event directly.
-- **EMA520 role:** EMA5/10/20 and RSI values remain available as diagnostics and secondary confirmation; they do not replace or override the BOS direction. USA EMA candidate alerts are observation-only: after a fresh EMA cross, EMA5/EMA10 separation must reach 0.03% and EMA5/EMA20 separation 0.05% in the same direction for two consecutive completed 1-minute bars, within the 10-bar candidate window.
-- **No stale re-entry:** a persisted BOS direction after restart or a repeated polling cycle does not create a new entry event. A fresh completed structure break is required.
-- **Execution safety:** `/auto`, market-session cutoffs, observation mode, preflight, position checks, NQ/macro guards, rapid-move protection, stop-loss/cooldown, re-entry lock, order-fill verification, and market-close liquidation remain in the existing execution path.
+- **Direction authority:** `EMA520_CROSS_1M` owns `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and the direction shown in Telegram and Google Sheets.
+- **Common KIS data source:** the main loop passes the same KIS 1-minute instrument bars into both EMA calculation and the 5-minute BOS/CHoCH management observer. The 5-minute structure is built from completed bars and cannot independently set final direction.
+- **BOS/CHoCH management only:** `SWING_BOS_5M` remains an internal structural observer. It cannot override EMA direction, set final direction, become the Google Sheets `MARKET_TYPE` engine label, or create an independent BOS entry.
+- **Opposite CHoCH exit:** a fresh completed 5-minute CHoCH against the EMA direction can request liquidation of the held strategy position only. It cannot open a reverse position. Same-direction BOS never adds to an existing position.
+- **No duplicate entry:** repeated EMA direction or a carried BOS state does not create another initial entry. Existing re-entry lock, EMA whipsaw guard, and completed-bar confirmation remain in force.
+- **EMA cross confirmation:** USA candidate-alert thresholds (EMA5/EMA10 gap 0.03%, EMA5/EMA20 gap 0.05%, two completed 1-minute bars within the candidate window) remain observation-only and do not replace the production EMA direction logic.
+- **Execution safety:** `/auto`, session cutoffs, observation mode, preflight, position checks, macro/NQ guards, rapid-move protection, stop-loss/cooldown, order-fill verification, and market-close liquidation remain in the existing execution path.
 
 #### KIS Balance / Equity Baseline — Version 10.29.02
 
@@ -41,16 +38,11 @@ The production main signal source is `SWING_BOS_5M`. Direction and automatic-ent
 - If KIS omits the domestic balance total while cash or holdings are available, KOR total equity is reconstructed from cash and holding market value when possible.
 - The Samsung pre-open gap observer falls back to KIS daily-price history (FHKST01010400) to get the most recent prior trading day's close if the quote endpoint omits stck_prdy_clpr.
 
-## Entry Filters
+## Entry & Position Management
 
-- **KOR:** 5-minute BOS direction plus at least 2 of 3 EMA20/EMA50/RSI(2) checks.
-- **USA DAY:** BOS direction plus SOX trend, 15-minute EMA structure, 5-minute pullback/hold and completed-bar trigger.
-- **USA PREMARKET/REGULAR/AFTER:** a fresh completed 5-minute BOS/CHoCH event is the entry trigger.
-- If BOS structure or required confirmation data is missing, new entries wait. Existing position exits and stop management remain active.
-
-### Position / Re-entry Behavior
-
-- A repeated BOS direction does not trigger another automatic buy.
+- **KOR and USA:** EMA5/EMA20 direction from completed KIS 1-minute candles is the primary direction and initial-entry authority, subject to existing session, warmup, and risk controls.
+- **BOS/CHoCH:** 5-minute structure is not an independent entry filter or final direction source. A fresh opposite CHoCH is a management-only exit signal; same-direction BOS does not create an add-on buy.
+- **Exit priority:** existing hard/soft stops, failed-order protection, position checks, and strategy-position-only liquidation remain active independently of the EMA direction.
 - After a full sell, **REENTRY_WAIT** continues to prevent immediate same-direction re-entry until the existing release rule is satisfied.
 - Buy execution continues to use existing order sizing, balance checks, split-buy/fill verification, and risk controls.
 
@@ -89,7 +81,7 @@ Manual Telegram commands use a separate path; market-session rules and execution
 
 ## Local AI Context Engine — Version 11.09.11
 
-SnowBall no longer calls Google Gemini API or Vertex AI. Production direction and entry decisions are driven by completed-bar price structure (BOS/CHoCH) and market-specific Quant filters in `server.py`. No news sentiment engine is loaded.
+SnowBall no longer calls Google Gemini API or Vertex AI. Production direction and initial-entry decisions are driven by completed KIS 1-minute EMA5/EMA20 bars. The 5-minute BOS/CHoCH observer is reserved for structural exit management and cannot override EMA direction. No news sentiment engine is loaded.
 
 - **Manual `/ai` (USA/KOR):** runs the local scoring engine immediately; no Gemini/Vertex request, API key, quota, or retry is involved.
 - **USA context:** SOXL/SOXX/Nasdaq futures completed-bar momentum, VWAP, semiconductor breadth and leaders, VIX, U.S. 10-year yield, WTI, current Quant snapshot, and available news context.
@@ -126,9 +118,11 @@ The `old/` directory contains historical source snapshots and is not the product
 
 ## Current Version
 
-**11.09.11**
+**11.10.10**
 
 ### Recent Version History
+
+- **11.10.10** — Make EMA5/EMA20 the only final direction authority in runtime displays and Google Sheets. Remove `SWING_BOS_5M` from final-direction engine labels while retaining BOS/CHoCH as management-only structure, including opposite-CHoCH exits. No same-direction BOS add-on or reverse entry.
 
 - **11.09.11** — Add targeted Reuters/CNBC NVIDIA governance-risk RSS collection; score CEO, national-security, regulatory and legal investigations as direct SOX downside evidence. A fresh material constituent risk prevents a clean BULLISH news conclusion when positive semiconductor headlines conflict. Telegram SLM reports now show article title, publisher, publication time and per-article SOX contribution. Observation-only; QUANT and order execution are unchanged.
 

@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.10
+# 11.10.10: Publish EMA5/EMA20 as the only final direction engine; keep 5m BOS/CHoCH for management-only exits.
 # Version: 11.10.09
 # 11.10.09: Suppress only the USA NQ DATA_UNAVAILABLE Telegram notice; preserve NQ checks and all risk/entry logic.
 # Version: 11.10.08
@@ -360,7 +362,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.09"
+VERSION = "11.10.10"
 KOR_ENGINE_VERSION = "11.10.08"
 USA_ENGINE_VERSION = "11.10.08"
 
@@ -758,14 +760,14 @@ LIVE_CONFIG = {
     "MARKET_TYPE": "AUTO",
     # 실제 시장 모드는 CURRENT_MODE=KOR/USA, 실제 시그널 엔진은 RESOLVED_ENGINE으로 관리한다.
     # TRADING 표시용 CURRENT_RESOLVED_MARKET_TYPE는 엔진명과 일치시킨다.
-    "CURRENT_RESOLVED_MARKET_TYPE": "SWING_BOS_5M",
+    "CURRENT_RESOLVED_MARKET_TYPE": "EMA520_CROSS_1M",
     # 10.07.01: 동일 방향 [매매 타이밍] 중복 Telegram 방지.
     "_LAST_TIMING_ALERT_DIRECTION": {},
     # 10.20.10: 시장별 마지막 성공 매매 알림 원문/시각을 저장해 재시작 시 복원한다.
     "_LAST_TIMING_ALERT_RECORD": {},
     # 10.08.08: 일일 횟수 제한 없음. 동일 방향 중복 + 10분 재전환 쿨다운만 유지.
     "_TIMING_ALERT_LAST_TS": 0.0,
-    "RESOLVED_ENGINE": "SWING_BOS_5M",
+    "RESOLVED_ENGINE": "EMA520_CROSS_1M",
     # 10.03.07: 가격패턴 CORE. 장중 방향판정에는 레거시 추세엔진/보조필터를 사용하지 않는다.
     "PRICE_PATTERN_ENABLED": True,
     # 10.03.12: 장중 CORE를 3분 Major Swing으로 전환.
@@ -2841,7 +2843,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
 
         result = quant_result if isinstance(quant_result, dict) else {}
 
-        # 11.07.04: Publish the 5-minute BOS final direction; EMA/Quant is diagnostic only.
+        # 11.10.10: EMA5/EMA20 owns final direction; BOS/CHoCH is management context only.
         bos_authority_enabled = bool(
             MAIN_SIGNAL_SOURCE != "EMA520"
             and LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
@@ -2866,7 +2868,7 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
             )
             if now_ts - no_direction_last >= 300.0:
                 log_to_file(
-                    "⏭️ [USA FINAL DIRECTION] 확정 5분 BOS 방향이 없어 "
+                    "⏭️ [USA FINAL DIRECTION] EMA5/EMA20 완료 1분봉 방향이 없어 "
                     "BULLISH/BEARISH 보고를 보류"
                 )
                 LIVE_CONFIG["_USA_DIRECTION_HEARTBEAT_NO_DIRECTION_LOG_TS"] = now_ts
@@ -2924,15 +2926,15 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
 
         price_action_override = bool(result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
         direction_source = (
-            "1M_PRICE_ACTION_SHOCK" if price_action_override
-            else "SWING_BOS_5M" if bos_authority_enabled
+            "SWING_BOS_5M" if bos_authority_enabled
+            else "EMA520_CROSS_1M" if MAIN_SIGNAL_SOURCE == "EMA520"
             else "SOXL_SOXS_QUANT"
         )
 
         cross_checks = {
             "QUANT": quant_direction,
             "LOCAL": local_candidate,
-            ("PRICE_ACTION_1M" if price_action_override else "BOS5M"): bos_direction,
+            "BOS5M_CONTEXT": bos_direction,
             "NAVER": naver_direction,
         }
         aligned = [
@@ -2954,14 +2956,14 @@ def _send_usa_direction_heartbeat(quant_result=None, final_direction=None, sessi
         log_to_file(
             f"🧭 [USA FINAL DIRECTION] sent={sent} | direction={direction} "
             f"| authority={direction_source} "
-            f"| Quant={quant_direction} | Local={local_candidate} | BOS5M={bos_direction} "
+            f"| Quant={quant_direction} | Local={local_candidate} | BOS5M_CONTEXT={bos_direction} 
             f"| Naver={naver_direction} | MacroContext={macro_alignment} fresh={macro_fresh} "
             f"| SOXX_divergence_context={soxx_divergence} "
             f"| aligned={','.join(aligned) or 'NONE'} "
             f"| opposing={','.join(opposing) or 'NONE'} "
             f"| price_action_override={price_action_override} "
             f"| price_action_reason={str(result.get('SWING_BOS_5M_REASON') or '')[:180]} "
-            f"| news_role={'CONTEXT_ONLY' if direction_source == 'SWING_BOS_5M' else 'AUTHORITY_OR_FALLBACK'} "
+            f"| news_role=CONTEXT_ONLY 
             f"| session={str(session or LIVE_CONFIG.get('USA_SESSION') or get_usa_session() or 'UNKNOWN').upper()}"
         )
         return sent
@@ -5340,9 +5342,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         if _status_direction_match:
             sheet_trend_direction = _status_direction_match.group(1).upper()
 
-    # 11.08.02: C열 MARKET_TYPE은 전역 기본 엔진이 아니라 각 행의 실제 메시지 종류/판정 엔진을 표시한다.
-    # 운영 행은 SESSION/SYSTEM/MODE, 방향 행은 5분 BOS, 진입 행은 명시된 진입 알고리즘을 사용한다.
-    # GAINZALGO 문자열은 C열 라벨로 사용하지 않는다.
+    # 11.10.10: C열 MARKET_TYPE은 각 행의 메시지 종류/판정 엔진을 표시한다.
+    # 최종 방향 행은 EMA5/EMA20으로 분류하고, BOS/CHoCH는 구조 관리 근거로만 남긴다.
+    # SWING_BOS_5M은 최종 방향 엔진 라벨로 사용하지 않는다.
     def _sheet_market_type_for_message(message):
         text = str(message or "")
         upper = text.upper()
@@ -5367,8 +5369,8 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
         if is_quant_fallback_row:
             return "QUANT_FALLBACK"
 
-        # 매매 알림은 명시된 진입 알고리즘을 우선하되, 구형 GainzAlgo 표기는
-        # 최종 방향 권한 엔진인 5분 BOS로 분류해 C열에 노출하지 않는다.
+        # 매매 알림은 명시된 EMA 진입/청산 이벤트를 우선한다.
+        # 구형 BOS 표기는 최종 방향 권한 엔진으로 분류하지 않는다.
         entry_match = re.search(
             r"진입\s*신호\s*엔진\s*:\s*([^\n|]+)",
             text,
@@ -5383,24 +5385,23 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None):
                 if "EMA520_EARLY_BULLISH" in entry_label:
                     return "EMA520_EARLY_BULLISH"
                 if "BOS" in entry_label:
-                    return "SWING_BOS_5M"
+                    return "EMA520_CROSS_1M"
                 if re.fullmatch(r"[A-Z0-9_+-]+", entry_label):
                     return entry_label
 
-        # 방향 알림의 권한 엔진은 메시지 본문에 명시된 5분 BOS다.
+        # 최종 방향 행은 EMA5/EMA20을 단일 방향 엔진으로 기록한다.
+        # 구형 메시지에 남은 BOS 문구는 구조 관리 근거일 뿐이다.
         if (
             is_direction_row
             or is_final_direction_row
-            or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*(?:5분\s*)?BOS", text, re.IGNORECASE)
+            or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
             or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
         ):
-            return "SWING_BOS_5M"
+            return "EMA520_CROSS_1M"
 
-        # 세부 진입 방식이 없는 [매매] 행도 최종 방향 권한 엔진을 표시한다.
-        if is_trade_signal_row and MAIN_SIGNAL_SOURCE != "EMA520" and bool(
-            LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
-        ):
-            return "SWING_BOS_5M"
+        # 별도 진입 엔진명이 없는 매매 행도 EMA 방향 엔진으로 분류한다.
+        if is_trade_signal_row and MAIN_SIGNAL_SOURCE == "EMA520":
+            return "EMA520_CROSS_1M"
 
         if "SOX TREND PULLBACK" in upper or "SOX 추세" in text:
             return "SOX_TREND_PULLBACK"
@@ -9164,18 +9165,19 @@ def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
 
 
 def sync_resolved_engine_display(market_mode: str = None) -> str:
-    """현재 시장의 실제 신호 엔진을 TRADING 시트 표시값과 동기화한다."""
+    """현재 시장의 EMA 방향 엔진을 TRADING 시트 표시값과 동기화한다."""
     mode = str(market_mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE").upper().strip()
     if mode in ("KOR", "USA"):
-        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "SWING_BOS_5M") or "SWING_BOS_5M").upper().strip()
-        if signal_source == "SWING_BOS_5M":
-            engine = "SWING_BOS_5M"
-        elif signal_source == "GAINZALGO":
+        signal_source = str(globals().get("MAIN_SIGNAL_SOURCE", "EMA520") or "EMA520").upper().strip()
+        if signal_source == "GAINZALGO":
             engine = "GAINZALGO_PYTHON"
-        elif signal_source == "EMA520":
+        elif signal_source in ("EMA520", "SWING_BOS_5M"):
+            # BOS remains an internal management observer, not the direction authority.
             engine = "EMA520_CROSS_1M"
         else:
-            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "UNKNOWN_ENGINE").upper().strip()
+            engine = str(LIVE_CONFIG.get("RESOLVED_ENGINE") or "EMA520_CROSS_1M").upper().strip()
+            if engine == "SWING_BOS_5M":
+                engine = "EMA520_CROSS_1M"
     else:
         engine = "NONE"
     LIVE_CONFIG["RESOLVED_ENGINE"] = engine
@@ -13680,7 +13682,7 @@ def master_quant_engine(
         result = {}
 
     # Some EMA520 warmup/error paths return before reaching their normal result
-    # assembly. BOS is the final direction engine, so it must still evaluate.
+    # assembly. Keep the BOS/CHoCH management observer available on those paths.
     if "SWING_BOS_5M_STATUS" not in result:
         bos_5m = _evaluate_5m_swing_bos(
             bos_df, mode, source_symbol=bos_source_symbol
@@ -33923,8 +33925,8 @@ def data_thread():
                         f"• 판단시각: {datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                         f"• 세션: {signal_session}\n"
                         f"• 대상: {target_ticker}\n"
-                        f"• 최종 방향 엔진: {quant_result.get('SIGNAL_ENGINE', 'SWING_BOS_5M')}\n"
-                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'SWING_BOS_5M')}\n"
+                        f"• 최종 방향 엔진: {quant_result.get('SIGNAL_ENGINE', 'EMA520_CROSS_1M')}\n"
+                        f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'EMA520_CROSS_1M')}\n"
                         f"• {quant_result.get('ENGINE', 'MAJOR_SWING_3M' if mode == 'KOR' else 'USA_FIXED_TREND_1M')}: {new_signal}\n"
                         f"• Entry Filter: {quant_result.get('MAJOR_SWING_ENTRY_FILTER_SCORE', 0)}/{quant_result.get('MAJOR_SWING_ENTRY_FILTER_MIN_SCORE', 0)} "
                         f"ALLOW | {quant_result.get('MAJOR_SWING_ENTRY_FILTER_REASON', '')}\n"
@@ -34867,11 +34869,7 @@ def data_thread():
                     _timing_signal_event_dt = datetime.now(ZoneInfo("Asia/Seoul"))
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
                     _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
-                    _timing_direction_engine_label = (
-                        "1분 가격충격 + 5분 BOS"
-                        if bool(quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
-                        else f"5분 BOS ({quant_result.get('SWING_BOS_5M_STATUS', 'WAIT')})"
-                    )
+                    _timing_direction_engine_label = "EMA5/EMA20 (KIS 1분 완료봉)"
                     _fresh_timing_msg = (
                         f"📌 [매매] {mode} | {_session_display}\n"
                         f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
