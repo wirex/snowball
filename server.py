@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.10.27
+# 11.10.27: Add traffic-light markers to the previous direction in startup/final direction notices.
 # Version: 11.10.26
 # 11.10.26: Pass the confirmed EMA event direction directly to Google Sheets TREND_DIRECTION.
 # Version: 11.10.25
@@ -376,7 +378,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.04.13: Retain only today and yesterday dated log files; clean older archives once per date.
 # 11.04.14: Enable automatic trading in every USA session except the KST 08:00~10:00 gap; liquidate before DAY close.
 # 11.04.15: Use Naver briefings only when their verified publication date/time is within 60 minutes; suppress missing/stale briefing alerts and analysis.
-VERSION = "11.10.26"
+VERSION = "11.10.27"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -29297,13 +29299,23 @@ def data_thread():
                     "• 조치: 상태 표시 전용; 신규진입/주문 실행 없음\n"
                     if _startup_status_restored else ""
                 )
+                _direction_notice_previous_raw = str(
+                    _direction_notice_previous_direction or prev_signal or "UNKNOWN"
+                ).upper().strip()
+                _direction_notice_previous_display = {
+                    "BULLISH": "🟢 BULLISH",
+                    "BEARISH": "🔴 BEARISH",
+                    "NEUTRAL": "🟡 NEUTRAL",
+                }.get(
+                    _direction_notice_previous_raw,
+                    _direction_notice_previous_raw if _direction_notice_previous_raw else "확인 불가",
+                )
                 _direction_notice_message = (
                     f"{_direction_notice_title}\n"
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
                     f"• 시장일: {_session_date(mode)}\n"
-                    f"• 이전 방향: {_direction_notice_previous_direction or prev_signal}\n"
-                    f"• 최종 방향: {new_signal} ({'상승' if new_signal == 'BULLISH' else '하락'}) "
-                    f"{'🟢' if new_signal == 'BULLISH' else '🔴'}\n"
+                    f"• 이전 방향: {_direction_notice_previous_display}\n"
+                    f"• 최종 방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH'} ({'상승' if new_signal == 'BULLISH' else '하락'})\n"
                     f"{_startup_status_detail}"
                     f"• 확정 엔진: {_direction_engine_label}\n"
                     f"{_bos_source_line}"
