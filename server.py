@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.10.23
-# 11.10.23: Remove all 60-bar structure suppression from EMA direction/initial recovery paths.
 # Version: 11.10.24
 # 11.10.24: Disable the legacy USA resistance-breakout direction override under EMA520 authority; preserve BOS/CHoCH position management and all order-risk protections.
+# Version: 11.10.23
+# 11.10.23: Remove all 60-bar structure suppression from EMA direction/initial recovery paths.
 # Version: 11.10.20
 # 11.10.20: Show EMA_PRIMARY_ENTRY events with their actual label and send a non-trading restored-direction startup status.
 # Version: 11.10.13
