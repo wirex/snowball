@@ -68,7 +68,8 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
 
         self.assertEqual(scale_in_quantity(100, 0.5), 50)
         self.assertEqual(scale_in_quantity(9, 0.5), 4)
-        self.assertEqual(scale_in_quantity(1, 0.5), 1)
+        self.assertEqual(scale_in_quantity(2, 0.5), 1)
+        self.assertEqual(scale_in_quantity(1, 0.5), 0)
 
     def test_scale_in_quantity_rejects_invalid_or_nonpositive_values(self):
         from ema_primary_bos_manager import scale_in_quantity
