@@ -7879,7 +7879,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
 
 
 
-# def _fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
+def _fetch_usa_kis_minute_dataframe(ticker, force_refresh=False):
     """Fetch genuine KIS overseas 1-minute candles for EMA and 5m BOS/CHoCH.
 
     KIS EXCD BAA is used for the US daytime session; AMS is used for the normal
