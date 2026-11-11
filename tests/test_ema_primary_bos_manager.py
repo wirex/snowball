@@ -4,6 +4,7 @@ from ema_primary_bos_manager import (
     is_ema520_gap_actionable,
     resolve_ema_primary_bos_actions,
     update_ema_whipsaw_state,
+    update_final_direction_event_state,
 )
 
 
@@ -93,6 +94,225 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
         self.assertFalse(result["ema_entry"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
+
+
+
+    def test_ema_entry_is_allowed_when_ema_cross_is_the_newest_event(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "CHOCH", True, True,
+            bos_prior_direction="BEARISH",
+            current_final_direction="BEARISH",
+            ema_event_is_latest=True,
+            bos_event_is_latest=False,
+        )
+        self.assertTrue(result["ema_entry"])
+        self.assertFalse(result["choch_exit"])
+
+    def test_opposite_bos_is_an_exit_reversal_against_current_final_direction(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "BOS", True, False,
+            bos_prior_direction="BEARISH",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=True,
+        )
+        self.assertTrue(result["choch_exit"])
+        self.assertFalse(result["ema_entry"])
+
+    def test_same_direction_choch_against_old_bos_state_does_not_exit_current_final(self):
+        result = resolve_ema_primary_bos_actions(
+            "BEARISH", "BEARISH", "CHOCH", True, False,
+            bos_prior_direction="BULLISH",
+            current_final_direction="BEARISH",
+            bos_event_is_latest=True,
+        )
+        self.assertFalse(result["choch_exit"])
+
+
+
+class TestFinalDirectionEventState(unittest.TestCase):
+    def test_choch_overrides_ema_alignment_and_persists_until_a_new_ema_cross(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110900",
+            bos_direction="BEARISH",
+            bos_event_type="CHOCH",
+            bos_new_event=True,
+            bos_event_key="choch-0904",
+            bos_bar_key="202611110900",
+        )
+        self.assertEqual(state["direction"], "BEARISH")
+        self.assertEqual(state["applied_event_source"], "BOS_CHOCH")
+
+        held = update_final_direction_event_state(
+            state,
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110905",
+            bos_direction="BEARISH",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+        )
+        self.assertEqual(held["direction"], "BEARISH")
+        self.assertEqual(held["applied_event_source"], "")
+
+        ema_flip = update_final_direction_event_state(
+            held,
+            session_date="20261111",
+            initial_direction="BEARISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=True,
+            ema_bar_key="202611110906",
+            bos_direction="BEARISH",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+        )
+        self.assertEqual(ema_flip["direction"], "BULLISH")
+        self.assertEqual(ema_flip["applied_event_source"], "EMA520_CROSS")
+
+    def test_newer_five_minute_choch_wins_when_both_events_arrive_together(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=True,
+            ema_bar_key="202611110902",
+            bos_direction="BEARISH",
+            bos_event_type="CHOCH",
+            bos_new_event=True,
+            bos_event_key="choch-0904",
+            bos_bar_key="202611110900",
+        )
+        self.assertEqual(state["direction"], "BEARISH")
+        self.assertEqual(state["applied_event_source"], "BOS_CHOCH")
+
+    def test_newer_ema_cross_wins_over_older_structure_event(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261111",
+            initial_direction="BEARISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=True,
+            ema_bar_key="202611110905",
+            bos_direction="BEARISH",
+            bos_event_type="CHOCH",
+            bos_new_event=True,
+            bos_event_key="choch-0904",
+            bos_bar_key="202611110900",
+        )
+        self.assertEqual(state["direction"], "BULLISH")
+        self.assertEqual(state["applied_event_source"], "EMA520_CROSS")
+
+    def test_same_direction_bos_confirms_but_does_not_flip_direction(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110900",
+            bos_direction="BULLISH",
+            bos_event_type="BOS",
+            bos_new_event=True,
+            bos_event_key="bos-0904",
+            bos_bar_key="202611110900",
+        )
+        self.assertEqual(state["direction"], "BULLISH")
+        self.assertEqual(state["applied_event_source"], "BOS_CHOCH")
+        self.assertFalse(state["direction_changed"])
+
+    def test_opposite_bos_break_reverses_final_even_if_observer_label_is_bos(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110900",
+            bos_direction="BEARISH",
+            bos_event_type="BOS",
+            bos_new_event=True,
+            bos_event_key="bos-bear-0904",
+            bos_bar_key="202611110900",
+        )
+        self.assertEqual(state["direction"], "BEARISH")
+        self.assertTrue(state["direction_changed"])
+
+    def test_consumed_old_structure_event_cannot_replay_after_later_ema_cross(self):
+        state = update_final_direction_event_state(
+            {},
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110900",
+            bos_direction="BEARISH",
+            bos_event_type="CHOCH",
+            bos_new_event=True,
+            bos_event_key="choch-old",
+            bos_bar_key="202611110900",
+        )
+        state = update_final_direction_event_state(
+            state,
+            session_date="20261111",
+            initial_direction="BEARISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=True,
+            ema_bar_key="202611110906",
+            bos_direction="BEARISH",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+        )
+        replay = update_final_direction_event_state(
+            state,
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110907",
+            bos_direction="BEARISH",
+            bos_event_type="CHOCH",
+            bos_new_event=True,
+            bos_event_key="choch-old",
+            bos_bar_key="202611110900",
+        )
+        self.assertEqual(replay["direction"], "BULLISH")
+        self.assertEqual(replay["applied_event_source"], "")
+
+    def test_session_rollover_resets_direction_state_to_new_ema_baseline(self):
+        old = {
+            "session_date": "20261110",
+            "direction": "BEARISH",
+            "last_event_time_key": "202611101500",
+            "last_bos_event_key": "old-choch",
+        }
+        state = update_final_direction_event_state(
+            old,
+            session_date="20261111",
+            initial_direction="BULLISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=False,
+            ema_bar_key="202611110900",
+            bos_direction="NEUTRAL",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+        )
+        self.assertEqual(state["direction"], "BULLISH")
+        self.assertEqual(state["last_bos_event_key"], "")
 
 
 class TestEma520GapFilter(unittest.TestCase):

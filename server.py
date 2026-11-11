@@ -393,7 +393,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
 # 11.11.14: Reset final direction on market-mode switch and compare alerts against prior final, not stale EMA memory.
-VERSION = "11.11.15"
+# 11.11.16: Resolve final direction by the newest confirmed EMA cross or BOS/CHoCH event.
+VERSION = "11.11.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -549,7 +550,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state
 from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -4241,6 +4242,12 @@ def reset_engine_session(mode: str, reason: str):
     LIVE_CONFIG["_STATE_RESTORED"] = False
     LIVE_CONFIG["_STATE_RESTORED_DIRECTION"] = "NEUTRAL"
 
+    _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
+    if not isinstance(_final_direction_event_states, dict):
+        _final_direction_event_states = {}
+    _final_direction_event_states[mode] = {}
+    LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _final_direction_event_states
+
     _bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
     if not isinstance(_bos_states, dict):
         _bos_states = {}
@@ -6978,6 +6985,10 @@ def save_engine_state(preserve_last_direction=True):
                     ((LIVE_CONFIG.get("_EMA_PRIMARY_BOS_ACTION_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_EMA_PRIMARY_BOS_ACTION_STATE"), dict) else {}
                 ),
+                "FINAL_DIRECTION_EVENT_STATE": dict(
+                    ((LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE"), dict) else {}
+                ),
                 "GOOGLE_AI_OBSERVER_LAST_TS": float(
                     LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0
                 ),
@@ -7507,6 +7518,13 @@ def apply_saved_engine_state(current_mode: str) -> str:
             _ema_action_states[mode] = dict(_saved_ema_action_state)
             LIVE_CONFIG["_EMA_PRIMARY_BOS_ACTION_STATE"] = _ema_action_states
 
+        _saved_direction_event_state = saved.get("FINAL_DIRECTION_EVENT_STATE")
+        if isinstance(_saved_direction_event_state, dict):
+            _direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
+            if not isinstance(_direction_event_states, dict):
+                _direction_event_states = {}
+            _direction_event_states[mode] = dict(_saved_direction_event_state)
+            LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
 
         _bos_states = LIVE_CONFIG.get("_SWING_BOS_5M_ALERT_STATE") or {}
         if not isinstance(_bos_states, dict):
@@ -18871,6 +18889,24 @@ def update_hybrid_market_mode():
             old_mode = CURRENT_MODE
             CURRENT_MODE = target_mode
 
+            # Keep each market's processed event keys, but require a fresh baseline
+            # after switching modes so yesterday/other-market direction cannot leak.
+            _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
+            if not isinstance(_final_direction_event_states, dict):
+                _final_direction_event_states = {}
+            _mode_direction_event_state = _final_direction_event_states.get(target_mode)
+            _mode_direction_event_state = (
+                dict(_mode_direction_event_state)
+                if isinstance(_mode_direction_event_state, dict) else {}
+            )
+            _mode_direction_event_state.update({
+                "session_date": str(_session_date(target_mode) or ""),
+                "direction": "NEUTRAL",
+                "direction_source": "MODE_SWITCH_RESET",
+            })
+            _final_direction_event_states[target_mode] = _mode_direction_event_state
+            LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _final_direction_event_states
+
             # =====================================================
             # KOR
             # =====================================================
@@ -27759,8 +27795,8 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 11.11.15: EMA520 owns final direction/entry; opposite completed 5m CHoCH remains exit-only.
-            # Same-direction BOS never adds to an existing position.
+            # 11.11.16: EMA is the baseline; the newest completed EMA or BOS/CHoCH event owns direction.
+            # Same-direction BOS confirms the trend only and never adds to an existing position.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_choch_exit = False
@@ -27871,6 +27907,53 @@ def data_thread():
                             quant_result.get("EMA520_DIRECTION_CHANGED", False)
                             and not ema520_warmup_active
                         )
+
+                        # Persist the final direction as an event stream. A static EMA
+                        # alignment cannot overwrite a later CHoCH; only a new completed
+                        # EMA cross or a fresh completed structural event may change it.
+                        _direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE")
+                        if not isinstance(_direction_event_states, dict):
+                            _direction_event_states = {}
+                        _prior_direction_event_state = _direction_event_states.get(mode)
+                        _initial_event_direction = (
+                            prev_signal
+                            if prev_signal in ("BULLISH", "BEARISH")
+                            else _ema_primary_direction
+                        )
+                        _bos_direction_event_new = bool(
+                            quant_result.get(
+                                "SWING_BOS_5M_DIRECTION_EVENT",
+                                quant_result.get("SWING_BOS_5M_NEW_EVENT", False),
+                            )
+                        )
+                        _bos_confirm_bar_key_for_direction = (
+                            str(quant_result.get("SWING_BOS_5M_PRICE_ACTION_CONFIRM_BAR_KEY") or "")
+                            if bool(quant_result.get("SWING_BOS_5M_PRICE_ACTION_OVERRIDE", False))
+                            else ""
+                        )
+                        _direction_event_state = update_final_direction_event_state(
+                            _prior_direction_event_state,
+                            session_date=str(quant_result.get("EMA520_SESSION_DATE") or _session_date(mode)),
+                            initial_direction=_initial_event_direction,
+                            ema_direction=_ema_primary_direction,
+                            ema_direction_changed=_ema_direction_changed,
+                            ema_bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
+                            bos_direction=_bos_direction_for_entry,
+                            bos_event_type=_bos_event_type,
+                            bos_new_event=_bos_direction_event_new,
+                            bos_event_key=_bos_event_key,
+                            bos_bar_key=_bos_bar_key,
+                            bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
+                        )
+                        _direction_event_states[mode] = _direction_event_state
+                        LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
+                        _ema_event_is_latest = bool(
+                            _direction_event_state.get("ema_event_applied", False)
+                        )
+                        _bos_event_is_latest = bool(
+                            _direction_event_state.get("bos_event_applied", False)
+                        )
+
                         _whipsaw_states = LIVE_CONFIG.setdefault("_EMA520_WHIPSAW_GUARD_STATE", {})
                         if not isinstance(_whipsaw_states, dict):
                             _whipsaw_states = {}
@@ -27971,11 +28054,14 @@ def data_thread():
                             _ema_primary_direction,
                             _bos_direction_for_entry,
                             _bos_event_type,
-                            _bos_fresh_for_action,
+                            bool(_bos_direction_event_new and _bos_event_is_latest),
                             _ema_direction_changed,
                             bos_prior_direction=_bos_prior_direction_for_action,
                             bos_status=_bos_status_for_action,
                             bos_structure_bias=_bos_structure_bias_for_action,
+                            current_final_direction=_direction_event_state.get("previous_direction") or prev_signal,
+                            ema_event_is_latest=_ema_event_is_latest,
+                            bos_event_is_latest=_bos_event_is_latest,
                         )
                         if (
                             _ema_direction_changed
@@ -28750,15 +28836,30 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.11.15: EMA5/EMA20 completed 1m direction is authoritative.
-            # 5m BOS/CHoCH is retained for structural observation and opposite-CHoCH exits only.
-            # It must never replace an EMA-confirmed BULLISH/BEARISH direction or block its entry.
+            # 11.11.16: The latest confirmed EMA cross or BOS/CHoCH event determines direction.
+            # EMA is the baseline; same-direction BOS is confirmation-only, not an add-entry.
             _bos_final_authority_enabled = False
-            _ema_final_direction = normalize_bos_direction(
-                quant_result.get("EMA520_CANDIDATE_DIRECTION")
-                or quant_result.get("TREND_DIRECTION")
-                or quant_result.get("FINAL_SIGNAL_DIRECTION")
+            _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
+            _final_direction_event_state = (
+                _final_direction_event_states.get(mode)
+                if isinstance(_final_direction_event_states, dict) else {}
             )
+            _final_direction_event_state = (
+                _final_direction_event_state
+                if isinstance(_final_direction_event_state, dict) else {}
+            )
+            _ema_final_direction = normalize_bos_direction(
+                _final_direction_event_state.get("direction")
+                or prev_signal
+                or quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                or quant_result.get("TREND_DIRECTION")
+            )
+            if _ema_final_direction not in ("BULLISH", "BEARISH"):
+                _ema_final_direction = normalize_bos_direction(
+                    quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                    or quant_result.get("TREND_DIRECTION")
+                    or quant_result.get("FINAL_SIGNAL_DIRECTION")
+                )
             _bos_observer_direction = normalize_bos_direction(
                 quant_result.get("SWING_BOS_5M_DIRECTION")
             )
@@ -28778,18 +28879,44 @@ def data_thread():
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
+            quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
+                _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
+            )
+            quant_result["FINAL_DIRECTION_EVENT_TYPE"] = str(
+                _final_direction_event_state.get("last_event_type") or "BASELINE"
+            )
+            quant_result["FINAL_DIRECTION_EVENT_KEY"] = str(
+                _final_direction_event_state.get("last_event_key") or ""
+            )
+            quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
+                _final_direction_event_state.get("applied_event_source") or ""
+            )
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
+            _applied_direction_event_source = str(
+                _final_direction_event_state.get("applied_event_source") or ""
+            )
+            if _applied_direction_event_source == "EMA520_CROSS":
+                _direction_event_reason = "새 완료 1분봉 EMA5/EMA20 교차"
+            elif _applied_direction_event_source == "BOS_CHOCH":
+                _direction_event_reason = (
+                    f"새 완료봉 구조 이벤트 "
+                    f"{_final_direction_event_state.get('applied_event_type') or 'BOS/CHoCH'}"
+                )
+            else:
+                _direction_event_reason = (
+                    f"마지막 확정 이벤트 유지 "
+                    f"({quant_result['FINAL_DIRECTION_EVENT_SOURCE']})"
+                )
             _ema_direction_reason = str(quant_result.get("REASON") or reason or "")
             reason = (
-                f"1분 EMA5/EMA20 최종 방향={new_signal} "
-                f"| 5분 BOS 관찰={_bos_observer_direction}/{_bos_observer_status} "
-                f"(방향 덮어쓰기·신규진입 필터 미사용) "
+                f"최종 방향={new_signal} | 방향 근거={_direction_event_reason} "
+                f"| EMA 후보={_ema_final_direction}/{_bos_observer_direction if _bos_observer_status in ('CONFIRMED', 'ACTIVE') else 'BOS 대기'} "
                 f"| {_ema_direction_reason}"
             )
             quant_result["REASON"] = reason
@@ -30342,7 +30469,7 @@ def data_thread():
             # 그래야 구조 데이터 부족 순간마다 BEARISH/BULLISH의 기준점이
             # NEUTRAL로 리셋되어 가짜 방향전환이 만들어지지 않는다.
             if new_signal in ("BULLISH", "BEARISH"):
-                # 11.07.04: Persist only the final BOS direction.
+                # 11.11.16: Persist only the direction chosen by the newest confirmed event.
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 LIVE_CONFIG["TREND_DIRECTION"] = new_signal
                 LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = new_signal
