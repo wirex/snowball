@@ -395,7 +395,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.14: Reset final direction on market-mode switch and compare alerts against prior final, not stale EMA memory.
 # 11.11.16: Resolve final direction by the newest confirmed EMA cross or BOS/CHoCH event.
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
-VERSION = "11.11.17"
+# 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
+VERSION = "11.12.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -551,7 +552,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, fast_reversal_confirmation_bars
 from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -9771,11 +9772,32 @@ def _calculate_ema520_cross_1m(
                         required_confirm = max(confirm_n, usa_bullish_early_confirm_bars)
                     elif cross == "BEARISH" and usa_bearish_early_active:
                         required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
+
+                    # 11.12.01: FAST is an early candidate, not permission to skip
+                    # three completed 1m bars on an opposite USA direction flip.
+                    usa_fast_guard_confirm_bars = fast_reversal_confirmation_bars(
+                        mode,
+                        previous_direction,
+                        cross,
+                        fast,
+                        reversal_confirm_n,
+                    )
+                    if usa_fast_guard_confirm_bars:
+                        required_confirm = max(
+                            required_confirm,
+                            usa_fast_guard_confirm_bars,
+                        )
+
                     fast_candidate_ok = (
                         candidate_matches_direction
                         and candidate_direction == cross
                     )
-                    if (fast or kor_reversal_fast) and (fast_candidate_ok or kor_reversal_fast) and not rapid_opposite:
+                    if (
+                        (fast or kor_reversal_fast)
+                        and (fast_candidate_ok or kor_reversal_fast)
+                        and not rapid_opposite
+                        and not usa_fast_guard_confirm_bars
+                    ):
                         state["direction"]=cross
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                         state.pop("pending_required_count", None)
@@ -9788,7 +9810,9 @@ def _calculate_ema520_cross_1m(
                     else:
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
                         state["pending_required_count"]=required_confirm
-                        if rapid_opposite:
+                        if usa_fast_guard_confirm_bars:
+                            trigger=f"EMA520_FAST_CONFIRM_{cross}_1/{required_confirm}"
+                        elif rapid_opposite:
                             trigger=f"EMA520_REVERSAL_GUARD_{cross}_1/{required_confirm}"
                         else:
                             trigger=f"EMA520_PENDING_{cross}_1/{required_confirm}"

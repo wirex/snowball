@@ -12,6 +12,37 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
+def fast_reversal_confirmation_bars(
+    mode: object,
+    previous_direction: object,
+    target_direction: object,
+    is_fast: object,
+    configured_reversal_bars: object = 3,
+) -> int:
+    """Return required bars for a FAST opposite-direction flip.
+
+    USA FAST reversals must confirm across at least three completed 1m bars,
+    even when the last confirmed direction is older than the normal rapid-flip
+    guard window. Other directions and markets retain their existing policy.
+    """
+    market = str(mode or "").upper().strip()
+    previous = _direction(previous_direction)
+    target = _direction(target_direction)
+    if not (
+        market == "USA"
+        and bool(is_fast)
+        and previous in _DIRECTIONS
+        and target in _DIRECTIONS
+        and previous != target
+    ):
+        return 0
+    try:
+        configured = int(configured_reversal_bars or 3)
+    except (TypeError, ValueError, OverflowError):
+        configured = 3
+    return max(3, configured)
+
+
 def resolve_ema_primary_bos_actions(
     ema_direction: object,
     bos_direction: object,
