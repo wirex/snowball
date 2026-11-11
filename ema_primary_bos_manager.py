@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from math import isfinite, sqrt
 
 _DIRECTIONS = {"BULLISH", "BEARISH"}
 _CHOCH_TYPES = {"CHOCH", "BULLISH_CHOCH", "BEARISH_CHOCH"}
@@ -12,35 +13,161 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
-def fast_reversal_confirmation_bars(
-    mode: object,
-    previous_direction: object,
-    target_direction: object,
-    is_fast: object,
-    configured_reversal_bars: object = 3,
-) -> int:
-    """Return required bars for a FAST opposite-direction flip.
+def evaluate_adaptive_fast_reversal(
+    direction: object,
+    *,
+    move_1m_pct: object,
+    move_3m_pct: object,
+    atr_pct: object,
+    relative_volume: object,
+    ema20_slope_3_pct: object,
+    ema20_slope_20_pct: object,
+    prior_5bar_breakout: object,
+    ema510_aligned: object,
+    directional_bars: object = 0,
+    recent_flip_count: object = 0,
+    metrics_ready: object = True,
+    fast_score_threshold: object = 8,
+) -> dict:
+    """Score a completed-bar USA EMA reversal using volatility, volume and structure.
 
-    USA FAST reversals must confirm across at least three completed 1m bars,
-    even when the last confirmed direction is older than the normal rapid-flip
-    guard window. Other directions and markets retain their existing policy.
+    FAST is allowed only when the data is complete, no recent flip is present,
+    the impulse is large relative to recent ATR, relative volume is elevated,
+    a prior-five-bar boundary is broken, and the short EMA20 slope agrees.
+    Otherwise the caller must retain completed-bar confirmation.
     """
-    market = str(mode or "").upper().strip()
-    previous = _direction(previous_direction)
-    target = _direction(target_direction)
-    if not (
-        market == "USA"
-        and bool(is_fast)
-        and previous in _DIRECTIONS
-        and target in _DIRECTIONS
-        and previous != target
-    ):
-        return 0
+    target = _direction(direction)
+    sign = 1.0 if target == "BULLISH" else -1.0 if target == "BEARISH" else 0.0
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    move_1m = _number(move_1m_pct)
+    move_3m = _number(move_3m_pct)
+    atr = _number(atr_pct)
+    rvol = _number(relative_volume)
+    slope_3 = _number(ema20_slope_3_pct)
+    slope_20 = _number(ema20_slope_20_pct)
     try:
-        configured = int(configured_reversal_bars or 3)
+        flips = max(0, int(recent_flip_count or 0))
     except (TypeError, ValueError, OverflowError):
-        configured = 3
-    return max(3, configured)
+        flips = 0
+    try:
+        bars = max(0, min(3, int(directional_bars or 0)))
+    except (TypeError, ValueError, OverflowError):
+        bars = 0
+    try:
+        threshold = max(1, min(10, int(fast_score_threshold or 8)))
+    except (TypeError, ValueError, OverflowError):
+        threshold = 8
+
+    ready = bool(
+        metrics_ready and sign
+        and move_1m is not None and move_3m is not None
+        and atr is not None and atr > 0
+        and rvol is not None and rvol > 0
+        and slope_3 is not None
+    )
+    signed_1m = move_1m * sign if move_1m is not None else None
+    signed_3m = move_3m * sign if move_3m is not None else None
+    ratio_1m = signed_1m / atr if signed_1m is not None and atr else None
+    ratio_3m = signed_3m / (atr * sqrt(3.0)) if signed_3m is not None and atr else None
+    signed_slope_3 = slope_3 * sign if slope_3 is not None else None
+    signed_slope_20 = slope_20 * sign if slope_20 is not None else None
+
+    score = 0
+    reasons = []
+    if ratio_1m is not None:
+        if ratio_1m >= 1.0:
+            score += 2
+            reasons.append("1M_IMPULSE_STRONG")
+        elif ratio_1m >= 0.60:
+            score += 1
+            reasons.append("1M_IMPULSE_PRESENT")
+    if ratio_3m is not None:
+        if ratio_3m >= 1.20:
+            score += 2
+            reasons.append("3M_IMPULSE_STRONG")
+        elif ratio_3m >= 0.80:
+            score += 1
+            reasons.append("3M_IMPULSE_PRESENT")
+    if rvol is not None:
+        if rvol >= 2.0:
+            score += 2
+            reasons.append("RVOL_SURGE")
+        elif rvol >= 1.5:
+            score += 1
+            reasons.append("RVOL_ELEVATED")
+    breakout = bool(prior_5bar_breakout)
+    if breakout:
+        score += 2
+        reasons.append("PRIOR_5BAR_BREAKOUT")
+    if signed_slope_3 is not None:
+        if signed_slope_3 >= 0.10:
+            score += 2
+            reasons.append("EMA20_SHORT_SLOPE_STRONG")
+        elif signed_slope_3 >= 0.04:
+            score += 1
+            reasons.append("EMA20_SHORT_SLOPE_ALIGNED")
+    if signed_slope_20 is not None and signed_slope_20 > 0:
+        score += 1
+        reasons.append("EMA20_LONG_SLOPE_ALIGNED")
+    if bool(ema510_aligned):
+        score += 1
+        reasons.append("EMA510_ALIGNED")
+    if bars >= 3:
+        score += 1
+        reasons.append("THREE_DIRECTIONAL_CLOSES")
+    if flips:
+        score = max(0, score - min(4, flips * 2))
+        reasons.append(f"RECENT_FLIPS_{flips}")
+    score = max(0, min(10, score))
+
+    short_slope_ok = signed_slope_3 is not None and signed_slope_3 >= 0.04
+    impulse_ok = (
+        ratio_1m is not None and ratio_1m >= 0.80
+        and ratio_3m is not None and ratio_3m >= 0.80
+    )
+    rvol_ok = rvol is not None and rvol >= 1.50
+    fast_allowed = bool(
+        ready and flips == 0 and score >= threshold
+        and short_slope_ok and impulse_ok and rvol_ok and breakout
+    )
+
+    if fast_allowed:
+        mode = "FAST"
+        required_bars = 1
+        reasons.append("FAST_ALL_GATES_PASSED")
+    elif flips > 0 or not ready or score <= 3:
+        mode = "FAST_BLOCKED"
+        required_bars = 3
+        if not ready:
+            reasons.append("INCOMPLETE_STATISTICS")
+        if score <= 3:
+            reasons.append("LOW_CONFIDENCE")
+    else:
+        mode = "CONFIRM_3"
+        required_bars = 3
+        reasons.append("THREE_BAR_CONFIRMATION")
+
+    return {
+        "mode": mode,
+        "score": score,
+        "score_threshold": threshold,
+        "required_bars": required_bars,
+        "metrics_ready": ready,
+        "impulse_1m_atr": ratio_1m,
+        "impulse_3m_atr": ratio_3m,
+        "relative_volume": rvol,
+        "recent_flip_count": flips,
+        "reasons": reasons,
+    }
+
+
 
 
 def resolve_ema_primary_bos_actions(

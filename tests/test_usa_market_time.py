@@ -1,6 +1,13 @@
 import unittest
 
-from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from usa_market_time import (
+    format_usa_kis_bar_time,
+    usa_kis_bar_timezone,
+    usa_after_market_end_times_ny,
+)
 
 
 class TestUsaMarketTime(unittest.TestCase):
@@ -30,6 +37,27 @@ class TestUsaMarketTime(unittest.TestCase):
             format_usa_kis_bar_time("202611100400", interval_minutes=1),
             "NY 2026-11-10 04:00 / KST 2026-11-10 18:00",
         )
+
+
+    def test_after_market_basic_close_is_0700_kst_during_dst(self):
+        now_ny = datetime(2026, 7, 15, 16, 30, tzinfo=ZoneInfo("America/New_York"))
+        after_end, gap_end = usa_after_market_end_times_ny(now_ny)
+        close_kst = datetime(2026, 7, 15, 18, 0, tzinfo=ZoneInfo("America/New_York")).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+        self.assertEqual(after_end, "1800")
+        self.assertEqual(gap_end, "2100")
+        self.assertEqual(close_kst.strftime("%H:%M"), "07:00")
+
+    def test_after_market_basic_close_is_0700_kst_during_standard_time(self):
+        now_ny = datetime(2026, 11, 12, 16, 30, tzinfo=ZoneInfo("America/New_York"))
+        after_end, gap_end = usa_after_market_end_times_ny(now_ny)
+        close_kst = datetime(2026, 11, 12, 17, 0, tzinfo=ZoneInfo("America/New_York")).astimezone(
+            ZoneInfo("Asia/Seoul")
+        )
+        self.assertEqual(after_end, "1700")
+        self.assertEqual(gap_end, "2000")
+        self.assertEqual(close_kst.strftime("%H:%M"), "07:00")
 
 if __name__ == "__main__":
     unittest.main()

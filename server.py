@@ -396,7 +396,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.16: Resolve final direction by the newest confirmed EMA cross or BOS/CHoCH event.
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
-VERSION = "11.12.01"
+# 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
+VERSION = "11.12.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -552,8 +553,8 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, fast_reversal_confirmation_bars
-from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal
+from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone, usa_after_market_end_times_ny
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
 import requests
@@ -922,6 +923,10 @@ LIVE_CONFIG = {
     # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
     "EMA520_REVERSAL_GUARD_BARS": 15,
     "EMA520_REVERSAL_CONFIRM_BARS": 3,
+    # 11.12.02: Adaptive USA FAST reversal scoring; missing stats/recent flips fail closed.
+    "USA_EMA520_ADAPTIVE_FAST_ENABLED": True,
+    "USA_EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+    "USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
     # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
     "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
     "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
@@ -1418,7 +1423,7 @@ def is_trading_day(mode="KOR"):
 
 
 def get_usa_session(now_ny=None) -> str:
-    """USA: DAY / PREMARKET / REGULAR / AFTER / GAP(08~10 KST) / CLOSED."""
+    """USA: DAY / PREMARKET / REGULAR / AFTER / GAP(07~10 KST) / CLOSED."""
     now_ny = now_ny or datetime.now(ZoneInfo("America/New_York"))
     now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
 
@@ -1439,14 +1444,13 @@ def get_usa_session(now_ny=None) -> str:
     if "0930" <= hm < "1600":
         return "REGULAR"
 
-    # KIS AFTER closes at KST 08:00 in both DST and standard time:
-    # NY 16:00~19:00 during DST / NY 16:00~18:00 during standard time.
-    after_end = "1900" if bool(now_ny.dst()) else "1800"
+    # Base KIS AFTER (without extension contract) closes at KST 07:00:
+    # NY 16:00~18:00 during DST / NY 16:00~17:00 during standard time.
+    after_end, gap_end = usa_after_market_end_times_ny(now_ny)
     if "1600" <= hm < after_end:
         return "AFTER"
 
-    # Non-trading gap between KIS AFTER close (KST 08:00) and DAY open (10:00).
-    gap_end = "2100" if bool(now_ny.dst()) else "2000"
+    # Non-trading gap between base KIS AFTER close (KST 07:00) and DAY open (10:00).
     if after_end <= hm < gap_end:
         return "GAP"
     return "CLOSED"
@@ -1493,7 +1497,7 @@ def _usa_session_time_range_label(session) -> str:
     session = str(session or "").upper().strip()
     labels = {
         "DAY": "KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)",
-        "GAP": "KST 08:00~10:00 (AFTER 종료 후 DAY 시작 전, 거래 중단)",
+        "GAP": "KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)",
         "PREMARKET": (
             "NY 04:00~09:30 / KST 17:00~22:30 (서머타임) / "
             "18:00~23:30 (표준시)"
@@ -1503,8 +1507,8 @@ def _usa_session_time_range_label(session) -> str:
             "23:30~06:00 익일 (표준시)"
         ),
         "AFTER": (
-            "NY 16:00~19:00 / KST 05:00~08:00 익일 (서머타임) / "
-            "NY 16:00~18:00 / KST 06:00~08:00 익일 (표준시)"
+            "NY 16:00~18:00 / KST 05:00~07:00 익일 (서머타임) / "
+            "NY 16:00~17:00 / KST 06:00~07:00 익일 (표준시)"
         ),
     }
     return labels.get(session, "")
@@ -1557,7 +1561,7 @@ def notify_market_session_boundaries():
             "session_key": f"USA:{usa_date}:{usa_session}",
             "label": usa_labels.get(usa_session, f"USA {usa_session}"),
             "range": _usa_session_time_range_label(usa_session) or (
-                "KST 08:00~10:00 (AFTER 종료 후 DAY 시작 전, 거래 중단)"
+                "KST 07:00~10:00 (기본 AFTER 종료 후 DAY 시작 전, 거래 중단)"
                 if usa_session == "GAP" else "정규 거래시간 외"
             ),
             "date": usa_date,
@@ -2772,7 +2776,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     """
     /auto ON USA 자동주문 세션 게이트.
     - DAY / PREMARKET / REGULAR / AFTER: 거래 가능한 세션 전체 BUY/SELL 허용.
-    - KST 08:00~10:00 GAP: 거래소/브로커 세션 공백이므로 주문 금지.
+    - KST 07:00~10:00 GAP: 기본 AFTER 종료 후 거래소/브로커 세션 공백이므로 주문 금지.
     - DAY 종료 10분 전부터 일반 주문을 막고 전량 청산 루틴만 허용.
     KOR 세션 정책과 수동 Telegram 주문 경로는 기존대로 유지한다.
     """
@@ -4438,7 +4442,7 @@ def process_market_session_boundaries(mode: str):
     """
     10.08.01:
     - KOR은 기존대로 정규장 시작/종료를 상태 경계로 사용한다.
-    - USA는 정규장 시작/종료와 KST 08:00~10:00 공백에서 신호 상태를 리셋하지 않는다.
+    - USA는 정규장 시작/종료와 KST 07:00~10:00 공백에서 신호 상태를 리셋하지 않는다.
       KIS DAY 마켓 종료(KST 17:00 DST / 18:00 표준시)에서만 다음 거래일을 시작한다.
       따라서 USA PREMARKET → REGULAR → AFTER 동안 QUANT 방향/구조 상태를 연속 유지한다.
     """
@@ -8017,8 +8021,8 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         #
         # PRE   : 04:00 ~ 09:30 NY
         # REG   : 09:30 ~ 16:00 NY
-        # AFTER : NY 16:00~19:00(DST) / 16:00~18:00(standard), KST 08:00 종료
-        # GAP   : KST 08:00~10:00 주문 중단
+        # AFTER : NY 16:00~18:00(DST) / 16:00~17:00(standard), KST 07:00 종료
+        # GAP   : KST 07:00~10:00 주문 중단
         # DAY   : KST 10:00~17:00(DST) / 18:00(standard)
         #
         # ★ 11.05.09:
@@ -9533,6 +9537,157 @@ def _calculate_ema520_cross_1m(
             and close_gap_pct <= -fast_distance and slope_pct <= -fast_slope
         )
 
+
+        # 11.12.02: Score only an opposite-direction USA FAST candidate. Statistics use
+        # completed KIS 1m bars; missing volume/OHLC history blocks skipping confirmation.
+        usa_adaptive_fast_eval = {
+            "mode": "NOT_APPLICABLE", "score": None, "required_bars": 0,
+            "metrics_ready": False, "reasons": [], "relative_volume": None,
+            "impulse_1m_atr": None, "impulse_3m_atr": None, "recent_flip_count": 0,
+        }
+        usa_adaptive_fast_mode = "NOT_APPLICABLE"
+        usa_fast_recent_flip_count = 0
+        usa_fast_move_1m_pct = None
+        usa_fast_move_3m_pct = None
+        usa_fast_atr_pct = None
+        usa_fast_rvol = None
+        usa_fast_prior_5bar_breakout = False
+        usa_fast_directional_bars = 0
+        usa_fast_metrics_ready = False
+        usa_fast_opposite_candidate = bool(
+            mode == "USA" and fast
+            and cross in ("BULLISH", "BEARISH")
+            and previous_direction in ("BULLISH", "BEARISH")
+            and cross != previous_direction
+            and bool(LIVE_CONFIG.get("USA_EMA520_ADAPTIVE_FAST_ENABLED", True))
+        )
+        if usa_fast_opposite_candidate:
+            try:
+                flip_keys = list(state.get("confirmed_flip_history") or [])
+                last_signal_key = str(state.get("last_signal_bar_key") or "").strip()
+                if last_signal_key:
+                    flip_keys.append(last_signal_key)
+                current_bar_ts = pd.to_datetime(
+                    re.sub(r"\D", "", str(bar_key))[:12],
+                    format="%Y%m%d%H%M", errors="coerce",
+                )
+                if not pd.notna(current_bar_ts):
+                    current_bar_ts = pd.to_datetime(bar_key, errors="coerce")
+                chop_window = max(
+                    1, int(LIVE_CONFIG.get("USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES", 10) or 10)
+                )
+                unique_flip_keys = []
+                for _flip_key in flip_keys:
+                    _flip_key = str(_flip_key or "").strip()
+                    if _flip_key and _flip_key not in unique_flip_keys:
+                        unique_flip_keys.append(_flip_key)
+                if pd.notna(current_bar_ts):
+                    for _flip_key in unique_flip_keys:
+                        _flip_ts = pd.to_datetime(
+                            re.sub(r"\D", "", _flip_key)[:12],
+                            format="%Y%m%d%H%M", errors="coerce",
+                        )
+                        if not pd.notna(_flip_ts):
+                            _flip_ts = pd.to_datetime(_flip_key, errors="coerce")
+                        if pd.notna(_flip_ts):
+                            _age_min = (current_bar_ts - _flip_ts).total_seconds() / 60.0
+                            if 0.0 <= _age_min <= chop_window:
+                                usa_fast_recent_flip_count += 1
+
+                if len(closes) >= 4:
+                    usa_fast_move_1m_pct = (
+                        (float(closes.iloc[-1]) / float(closes.iloc[-2]) - 1.0) * 100.0
+                        if float(closes.iloc[-2]) > 0 else None
+                    )
+                    usa_fast_move_3m_pct = (
+                        (float(closes.iloc[-1]) / float(closes.iloc[-4]) - 1.0) * 100.0
+                        if float(closes.iloc[-4]) > 0 else None
+                    )
+
+                high_col = next(
+                    (name for name in ("stck_hgpr", "high", "High") if name in frame.columns), None
+                )
+                low_col = next(
+                    (name for name in ("stck_lwpr", "low", "Low") if name in frame.columns), None
+                )
+                volume_col = next(
+                    (name for name in ("cntg_vol", "evol", "volume", "Volume") if name in frame.columns), None
+                )
+                if high_col and low_col:
+                    high_values = pd.to_numeric(frame[high_col], errors="coerce").reset_index(drop=True)
+                    low_values = pd.to_numeric(frame[low_col], errors="coerce").reset_index(drop=True)
+                    prior_close = closes.shift(1)
+                    true_range_values = pd.concat(
+                        [
+                            high_values - low_values,
+                            (high_values - prior_close).abs(),
+                            (low_values - prior_close).abs(),
+                        ], axis=1,
+                    ).max(axis=1)
+                    _atr_value = true_range_values.rolling(14, min_periods=14).mean().iloc[-1]
+                    if pd.notna(_atr_value) and close_now > 0:
+                        usa_fast_atr_pct = float(_atr_value) / close_now * 100.0
+                    if len(high_values) >= 6 and len(low_values) >= 6:
+                        _prior_high = high_values.iloc[-6:-1].max()
+                        _prior_low = low_values.iloc[-6:-1].min()
+                        if pd.notna(_prior_high) and pd.notna(_prior_low):
+                            usa_fast_prior_5bar_breakout = bool(
+                                close_now > float(_prior_high)
+                                if cross == "BULLISH"
+                                else close_now < float(_prior_low)
+                            )
+
+                if volume_col:
+                    volume_values = pd.to_numeric(frame[volume_col], errors="coerce").reset_index(drop=True)
+                    if len(volume_values) >= 21:
+                        _baseline_volume = float(volume_values.iloc[-21:-1].mean())
+                        _current_volume = float(volume_values.iloc[-1])
+                        if _baseline_volume > 0 and _current_volume > 0:
+                            usa_fast_rvol = _current_volume / _baseline_volume
+
+                if len(closes) >= 4:
+                    _direction_sign = 1.0 if cross == "BULLISH" else -1.0
+                    for _idx in range(len(closes) - 3, len(closes)):
+                        _bar_move = float(closes.iloc[_idx]) - float(closes.iloc[_idx - 1])
+                        if _bar_move * _direction_sign > 0:
+                            usa_fast_directional_bars += 1
+
+                usa_fast_metrics_ready = bool(
+                    usa_fast_move_1m_pct is not None
+                    and usa_fast_move_3m_pct is not None
+                    and usa_fast_atr_pct is not None
+                    and usa_fast_rvol is not None
+                    and high_col and low_col and len(closes) >= 21
+                )
+                usa_adaptive_fast_eval = evaluate_adaptive_fast_reversal(
+                    cross,
+                    move_1m_pct=usa_fast_move_1m_pct,
+                    move_3m_pct=usa_fast_move_3m_pct,
+                    atr_pct=usa_fast_atr_pct,
+                    relative_volume=usa_fast_rvol,
+                    ema20_slope_3_pct=slope_pct,
+                    ema20_slope_20_pct=ema20_trend_slope_pct,
+                    prior_5bar_breakout=usa_fast_prior_5bar_breakout,
+                    ema510_aligned=(ema510_relation == cross),
+                    directional_bars=usa_fast_directional_bars,
+                    recent_flip_count=usa_fast_recent_flip_count,
+                    metrics_ready=usa_fast_metrics_ready,
+                    fast_score_threshold=LIVE_CONFIG.get("USA_EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8),
+                )
+                usa_adaptive_fast_mode = str(usa_adaptive_fast_eval.get("mode") or "FAST_BLOCKED")
+            except Exception as _adaptive_fast_error:
+                usa_adaptive_fast_eval = {
+                    **usa_adaptive_fast_eval,
+                    "mode": "FAST_BLOCKED", "score": 0, "required_bars": 3,
+                    "metrics_ready": False,
+                    "reasons": ["ADAPTIVE_EVALUATION_ERROR", type(_adaptive_fast_error).__name__],
+                }
+                usa_adaptive_fast_mode = "FAST_BLOCKED"
+                log_to_file(
+                    f"⚠️ [USA EMA ADAPTIVE FAST] fail-closed "
+                    f"| bar={bar_key} | {type(_adaptive_fast_error).__name__}: {_adaptive_fast_error}"
+                )
+
         # KOR anti-whipsaw: require meaningful EMA20 displacement for opposite-direction flips.
         # Strong countertrend moves retain a fast-confirm exception.
         kor_opposite_reversal = bool(
@@ -9773,30 +9928,33 @@ def _calculate_ema520_cross_1m(
                     elif cross == "BEARISH" and usa_bearish_early_active:
                         required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
 
-                    # 11.12.01: FAST is an early candidate, not permission to skip
-                    # three completed 1m bars on an opposite USA direction flip.
-                    usa_fast_guard_confirm_bars = fast_reversal_confirmation_bars(
-                        mode,
-                        previous_direction,
-                        cross,
-                        fast,
-                        reversal_confirm_n,
+                    # 11.12.02: Skip the three-bar wait only when adaptive market
+                    # statistics approve FAST. Insufficient/choppy conditions fail closed.
+                    usa_fast_guard_confirm_bars = (
+                        3
+                        if mode == "USA"
+                        and usa_fast_opposite_candidate
+                        and usa_adaptive_fast_mode != "FAST"
+                        else 0
                     )
                     if usa_fast_guard_confirm_bars:
-                        required_confirm = max(
-                            required_confirm,
-                            usa_fast_guard_confirm_bars,
-                        )
+                        required_confirm = max(required_confirm, usa_fast_guard_confirm_bars)
 
                     fast_candidate_ok = (
                         candidate_matches_direction
                         and candidate_direction == cross
                     )
+                    _usa_adaptive_fast_execute = bool(
+                        mode == "USA" and usa_fast_opposite_candidate
+                        and usa_adaptive_fast_mode == "FAST" and not rapid_opposite
+                    )
+                    _kor_fast_execute = bool(
+                        mode == "KOR" and (fast or kor_reversal_fast) and not rapid_opposite
+                    )
                     if (
                         (fast or kor_reversal_fast)
                         and (fast_candidate_ok or kor_reversal_fast)
-                        and not rapid_opposite
-                        and not usa_fast_guard_confirm_bars
+                        and (_usa_adaptive_fast_execute or _kor_fast_execute)
                     ):
                         state["direction"]=cross
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
@@ -9806,12 +9964,23 @@ def _calculate_ema520_cross_1m(
                         state["ema510_candidate_age_bars"] = 0
                         state["ema510_candidate_bar_key"] = ""
                         candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                        trigger,changed=f"EMA520_FAST_{cross}",True
+                        if mode == "USA":
+                            trigger, changed = (
+                                f"EMA520_FAST_{cross}_ADAPTIVE_{int(usa_adaptive_fast_eval.get('score') or 0)}/10",
+                                True,
+                            )
+                        else:
+                            trigger, changed = f"EMA520_FAST_{cross}", True
                     else:
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
                         state["pending_required_count"]=required_confirm
-                        if usa_fast_guard_confirm_bars:
-                            trigger=f"EMA520_FAST_CONFIRM_{cross}_1/{required_confirm}"
+                        if mode == "USA" and usa_fast_opposite_candidate:
+                            if usa_adaptive_fast_mode == "FAST_BLOCKED":
+                                trigger = f"EMA520_FAST_BLOCKED_{cross}_1/{required_confirm}"
+                            elif rapid_opposite and usa_adaptive_fast_mode == "FAST":
+                                trigger = f"EMA520_FAST_RECENT_FLIP_WAIT_{cross}_1/{required_confirm}"
+                            else:
+                                trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"
                         elif rapid_opposite:
                             trigger=f"EMA520_REVERSAL_GUARD_{cross}_1/{required_confirm}"
                         else:
@@ -10128,6 +10297,17 @@ def _calculate_ema520_cross_1m(
                 "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
             )
 
+        if (
+            changed
+            and previous_direction in ("BULLISH", "BEARISH")
+            and direction in ("BULLISH", "BEARISH")
+            and previous_direction != direction
+        ):
+            _confirmed_flip_history = list(state.get("confirmed_flip_history") or [])
+            if not _confirmed_flip_history or str(_confirmed_flip_history[-1]) != str(bar_key):
+                _confirmed_flip_history.append(str(bar_key))
+            state["confirmed_flip_history"] = _confirmed_flip_history[-30:]
+
         # EMA5/EMA20 is the final direction authority.
         # The 60-bar structure remains diagnostic context only and may not
         # reverse, suppress, or rewrite a direction already confirmed by EMA.
@@ -10340,6 +10520,13 @@ def _calculate_ema520_cross_1m(
                 f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
                 f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
                 f"direction={direction} trigger={trigger} "
+                f"adaptive_fast={usa_adaptive_fast_mode}:"
+                f"{usa_adaptive_fast_eval.get('score', '-')}/10 "
+                f"rvol={usa_fast_rvol if usa_fast_rvol is not None else 'NA'} "
+                f"impulse1m={usa_adaptive_fast_eval.get('impulse_1m_atr', 'NA')} "
+                f"impulse3m={usa_adaptive_fast_eval.get('impulse_3m_atr', 'NA')} "
+                f"breakout5={usa_fast_prior_5bar_breakout} "
+                f"recent_flips={usa_fast_recent_flip_count} "
                 f"ema20_trend={ema20_trend_direction} "
                 f"ema20_slope({ema20_trend_lookback})={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
                 f"ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
@@ -10429,6 +10616,17 @@ def _calculate_ema520_cross_1m(
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
             "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
+            "EMA520_ADAPTIVE_FAST_MODE":usa_adaptive_fast_mode,
+            "EMA520_ADAPTIVE_FAST_SCORE":usa_adaptive_fast_eval.get("score"),
+            "EMA520_ADAPTIVE_FAST_REASONS":list(usa_adaptive_fast_eval.get("reasons") or []),
+            "EMA520_ADAPTIVE_FAST_REQUIRED_BARS":int(usa_adaptive_fast_eval.get("required_bars") or 0),
+            "EMA520_ADAPTIVE_FAST_METRICS_READY":bool(usa_adaptive_fast_eval.get("metrics_ready", False)),
+            "EMA520_ADAPTIVE_FAST_RVOL":usa_fast_rvol,
+            "EMA520_ADAPTIVE_FAST_ATR_PCT":usa_fast_atr_pct,
+            "EMA520_ADAPTIVE_FAST_MOVE_1M_PCT":usa_fast_move_1m_pct,
+            "EMA520_ADAPTIVE_FAST_MOVE_3M_PCT":usa_fast_move_3m_pct,
+            "EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR":bool(usa_fast_prior_5bar_breakout),
+            "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(usa_fast_recent_flip_count),
             "KOR_EMA20_BEARISH_EARLY_ENABLED":bool(kor_bearish_early_enabled),
             "KOR_EMA20_BEARISH_EARLY_ACTIVE":bool(kor_bearish_early_active),
             "KOR_EMA20_BEARISH_EARLY_CONFIRM_COUNT":int(kor_bearish_early_confirm_count),
@@ -18770,17 +18968,17 @@ def check_market_time():
                 )
                 return True
 
-            # AUTO ON: AFTER 종료 KST 08:00 직전까지 BUY/SELL 허용.
-            # 일일 전량 청산은 DAY 종료 10분 전(16:50/17:50 KST)에 수행한다.
+            # AUTO ON: 기본 AFTER는 KST 07:00까지 BUY/SELL 허용(연장 신청 미사용).
+            # DAY 종료 전량 청산 정책(17:00/18:00 KST)은 별도로 유지한다.
             LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             return True
 
         if usa_session == "GAP":
-            # AFTER 종료 KST 08:00 ~ DAY 시작 10:00: 방향/상태는 유지하되 주문은 중단.
+            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00: 방향/상태는 유지하되 주문은 중단.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             log_event_keepalive(
                 "USA_AFTER_TO_DAY_GAP",
-                "⏸️ [USA SESSION GAP] KST 08:00~10:00 | AFTER 종료 후 DAY 시작 전 | 자동주문 중단"
+                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | 기본 AFTER 종료 후 DAY 시작 전 | 자동주문 중단"
             )
             return False
 
@@ -18792,7 +18990,7 @@ def check_market_time():
     return True
 
 def resolve_session_mode():
-    """AUTO: KOR 우선, USA는 DAY/PREMARKET/REGULAR/AFTER 및 08~10 KST GAP 모드로 유지."""
+    """AUTO: KOR 우선, USA는 DAY/PREMARKET/REGULAR/AFTER 및 07~10 KST GAP 모드로 유지."""
     # /mode kor|usa로 지정한 수동 모드를 최우선으로 사용한다.
     # Google Sheet 동기화가 CURRENT_MODE를 덮어써도 수동 명령이 유지되도록 한다.
     manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -18970,7 +19168,7 @@ def update_hybrid_market_mode():
                 LIVE_CONFIG["USA_SESSION"] = usa_session
                 session_label = {
                     "DAY": "USA 주간거래 (KST 10:00~17:00/18:00)",
-                    "GAP": "USA 세션 공백 (KST 08:00~10:00, 주문 중단)",
+                    "GAP": "USA 세션 공백 (KST 07:00~10:00, 주문 중단)",
                     "PREMARKET": f"USA 프리마켓 ({_usa_session_time_range_label('PREMARKET')})",
                     "REGULAR": f"USA 정규장 ({_usa_session_time_range_label('REGULAR')})",
                     "AFTER": f"USA 애프터마켓 ({_usa_session_time_range_label('AFTER')})",
@@ -24805,8 +25003,8 @@ def handle_telegram_command(text, chat_id):
                 "USA DAY: KST 10:00~16:50(서머타임) / 10:00~17:50(표준시), 종료 10분 전 전량 청산\n"
                 "USA PREMARKET: 세션 시작부터 BUY/SELL 허용\n"
                 "USA REGULAR: 정규장 BUY/SELL 허용\n"
-                "USA AFTER: KST 05:00~08:00(서머타임) / 06:00~08:00(표준시) BUY/SELL 허용\n"
-                "USA 세션 공백: KST 08:00~10:00 자동주문 중단\n"
+                "USA AFTER: KST 05:00~07:00(서머타임) / 06:00~07:00(표준시) BUY/SELL 허용\n"
+                "USA 세션 공백: KST 07:00~10:00 자동주문 중단\n"
                 "일일 전량 청산: KST 16:50(서머타임) / 17:50(표준시) 시작\n"
                 "KOR: 08:59 삼성전자 예상체결가를 전일 종가와 비교해 09:00 방향 결정 (갭 상승=BULLISH/KODEX 200, 갭 하락=BEARISH/KODEX 인버스)\n"
                 "삼성전자 시세 확인 실패 또는 갭 0%면 09:00 Quant 방향 사용, 정규장 매매 가능 시간은 09:00~15:20\n"
@@ -29732,7 +29930,7 @@ def data_thread():
             _set_ai_final_direction(new_signal)
 
             # 11.04.14: /auto on은 USA DAY/PREMARKET/REGULAR/AFTER 모든 거래 가능 세션에서 BUY/SELL 허용.
-            # 예외는 KST 08:00~10:00 AFTER→DAY 공백과 DAY 종료 직전 10분 청산 구간뿐이다.
+            # 예외는 KST 07:00~10:00 AFTER→DAY 공백과 DAY 종료 직전 10분 청산 구간뿐이다.
             # 10.29.15: 장중 방향/알림/주문은 server.py 내 GainzAlgo Python 계산 결과가 결정한다. Webhook은 사용하지 않는다.
             # KOR/USA 장전 AI 방향·신뢰도와의 일치 여부는 실시간 신호를 차단하거나 바꾸지 않는다.
             if (
