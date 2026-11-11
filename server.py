@@ -388,7 +388,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.04: Align the Telegram /help header with the current code version.
 # 11.11.05: Make /range and /exit strictly runtime-only; remove all file persistence/restoration and clear the range on /exit off.
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
-VERSION = "11.11.06"
+# 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
+VERSION = "11.11.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -901,15 +902,15 @@ LIVE_CONFIG = {
     "USA_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT": 0.15,
     "USA_EMA20_BEARISH_EARLY_CONFIRM_BARS": 3,
     "EMA520_CONFIRM_BARS": 2,
-    # 11.10.19: Ignore EMA5/EMA20 noise below 0.05%; fast one-bar flips need at least 0.08% separation.
-    "EMA520_MIN_GAP_PCT": 0.05,
-    "EMA520_FAST_MIN_GAP_PCT": 0.08,
+    # 11.11.07: No minimum EMA5/EMA20 separation margin for golden/dead cross detection.
+    "EMA520_MIN_GAP_PCT": 0.0,
+    "EMA520_FAST_MIN_GAP_PCT": 0.0,
     "EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES": 10,
     # EMA5/EMA10 is an early candidate only; EMA5/EMA20 remains the final direction engine.
     "EMA510_CANDIDATE_LOOKBACK_BARS": 10,
-    # 11.09.09: USA EMA early warnings require meaningful same-direction separation on two completed bars after a fresh cross.
-    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT": 0.03,
-    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT": 0.05,
+    # 11.11.07: USA EMA golden/dead cross alerts have no minimum percentage separation.
+    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT": 0.0,
+    "USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT": 0.0,
     "USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS": 2,
     # 10.20.14: rapid opposite crosses after a flip need stronger persistence.
     "EMA520_REVERSAL_GUARD_BARS": 15,
@@ -9462,26 +9463,14 @@ def _calculate_ema520_cross_1m(
             or (mode == "KOR" and kor_bearish_fast_active)
         ):
             aligned = "BEARISH"
-        # 11.10.05: weak EMA5/EMA20 separation cannot create a crossover/alignment signal.
-        # Hard floor prevents a stale persisted config from restoring the old 0.003% margin.
-        ema520_min_gap_pct = max(
-            0.05, float(LIVE_CONFIG.get("EMA520_MIN_GAP_PCT", 0.05) or 0.05)
-        )
-        ema520_gap_allowed = is_ema520_gap_actionable(gap_pct, ema520_min_gap_pct)
+        # 11.11.07: EMA5/EMA20 cross requires no additional percentage separation.
+        # The mathematical crossover is accepted on the completed 1-minute bar.
+        ema520_min_gap_pct = 0.0
+        ema520_gap_allowed = is_ema520_gap_actionable(gap_pct, 0.0)
         ema520_gap_blocked_direction = ""
-        if not ema520_gap_allowed:
-            ema520_gap_blocked_direction = cross or aligned or raw_cross or "NEUTRAL"
-            cross = ""
-            aligned = ""
-        # FAST keeps its one-bar exception only when the EMA separation is materially stronger.
-        ema520_fast_min_gap_pct = max(
-            0.08,
-            ema520_min_gap_pct,
-            float(LIVE_CONFIG.get("EMA520_FAST_MIN_GAP_PCT", 0.08) or 0.08),
-        )
-        ema520_fast_gap_allowed = is_ema520_gap_actionable(
-            gap_pct, ema520_fast_min_gap_pct
-        )
+        # FAST and regular cross use the same zero-margin rule.
+        ema520_fast_min_gap_pct = 0.0
+        ema520_fast_gap_allowed = is_ema520_gap_actionable(gap_pct, 0.0)
         # The 20-bar EMA20 slope remains a confirmation filter for isolated weak crosses.
         # A sustained early-reversal confirmation may release it; the 60-bar structure
         # below is diagnostics only and never owns the final EMA5/EMA20 direction.
@@ -10199,14 +10188,9 @@ def _calculate_ema520_cross_1m(
                 and bool(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_ENABLED", True))
             ):
                 try:
-                    _early_cross_min_gap_510 = max(
-                        0.0,
-                        float(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_510_PCT", 0.03) or 0.03),
-                    )
-                    _early_cross_min_gap_520 = max(
-                        0.0,
-                        float(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_MIN_GAP_520_PCT", 0.05) or 0.05),
-                    )
+                    # No minimum EMA gap margin; only the direction/alignment is checked.
+                    _early_cross_min_gap_510 = 0.0
+                    _early_cross_min_gap_520 = 0.0
                     _early_cross_confirm_bars = max(
                         1,
                         int(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS", 2) or 2),
@@ -10261,15 +10245,13 @@ def _calculate_ema520_cross_1m(
                                 else "EMA5 < EMA10 및 EMA20"
                             )
                             _early_cross_message = (
-                                f"{_early_cross_icon} [USA EMA {_early_cross_korean}] 이격 조건 확인\n"
+                                f"{_early_cross_icon} [USA EMA {_early_cross_korean}] 골든/데드 크로스 확인\n"
                                 f"• 감지 시각: {_early_cross_time} KST\n"
                                 f"• 완료봉: {bar_key}\n"
                                 f"• 교차 방향: {'상승(골든크로스)' if _early_cross_direction == 'BULLISH' else '하락(데드크로스)'}\n"
                                 f"• EMA 정렬: {_early_cross_alignment}\n"
-                                f"• EMA5-EMA10 이격: {_early_cross_eval['gap_510_pct']:+.3f}% "
-                                f"(기준 ±{_early_cross_min_gap_510:.3f}%)\n"
-                                f"• EMA5-EMA20 이격: {_early_cross_eval['gap_520_pct']:+.3f}% "
-                                f"(기준 ±{_early_cross_min_gap_520:.3f}%)\n"
+                                f"• EMA5-EMA10 이격: {_early_cross_eval['gap_510_pct']:+.3f}% (최소 마진 없음)\n"
+                                f"• EMA5-EMA20 이격: {_early_cross_eval['gap_520_pct']:+.3f}% (최소 마진 없음)\n"
                                 f"• 유지 확인: {_early_cross_eval['streak_count']}/{_early_cross_confirm_bars}개 완료봉\n"
                                 f"• 교차 후 경과: {_early_cross_eval['candidate_age_bars']}/{candidate_lookback}봉\n"
                                 f"• SOXL 기준가: {close_now:.4f}\n"
@@ -24261,7 +24243,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.06)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.07)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
