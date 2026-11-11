@@ -390,7 +390,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
-VERSION = "11.11.08"
+# 11.11.09: Clarify that early cross alerts use zero EMA gap margin but still require the configured completed bars.
+VERSION = "11.11.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10183,7 +10184,7 @@ def _calculate_ema520_cross_1m(
 
         if new_bar:
             # 11.09.09: A fresh EMA cross starts an observation candidate. Alert only when both
-            # EMA gaps stay beyond their thresholds for two consecutive completed 1-minute bars.
+            # No minimum EMA gap margin; the configured consecutive completed-bar confirmation remains.
             if (
                 mode == "USA"
                 and bool(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_ENABLED", True))
@@ -24244,7 +24245,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.08)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.09)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
