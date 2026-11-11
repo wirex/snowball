@@ -390,8 +390,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
-# 11.11.11: Preserve structure-bias authority labels in final-direction telemetry.
-VERSION = "11.11.11"
+# 11.11.12: Shorten Telegram trade/CHoCH alerts to direction, action, reason, price and order status.
+VERSION = "11.11.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24248,7 +24248,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.11)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.12)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -29695,6 +29695,8 @@ def data_thread():
                 signal_price_text = ""
                 soxl_price = None
                 soxs_price = None
+                kor_lev_price = None
+                kor_inv_price = None
                 if timing_alert_allowed and not startup_replay_signal:
                     if mode == "USA":
                         signal_selected_ticker = "SOXL" if execution_signal == "BULLISH" else "SOXS"
@@ -30010,72 +30012,106 @@ def data_thread():
                     )
                     _trade_status = ""
                     if is_observation_mode():
-                        _trade_status = "👁️ 관망모드 — 실제 주문 없음"
+                        _trade_status = "👁️ 관망모드 · 주문 없음"
                     elif not execute_time_allowed:
-                        _trade_status = f"📢 신호만 알림 — {_session_display} 가드 시간/세션, 실제 주문 차단"
+                        _trade_status = f"⏰ {_session_display} 주문 가능 시간 아님 · 주문 없음"
                     elif not entry_filter_allowed:
-                        _trade_status = "🛡️ ENTRY FILTER WAIT — 신규진입 차단, 기존 반대 포지션 청산만 허용"
+                        _trade_status = "🛡️ 진입 조건 미충족 · 신규진입 차단"
                     elif exec_ok:
-                        _trade_status = "✅ 자동매매 로직 실행 — 실제 체결 여부는 주문/잔고 로그 확인"
+                        _trade_status = "✅ 자동매매 처리 완료 · 체결 여부 확인 필요"
                     else:
-                        _trade_status = "⏸️ 매매 처리 보류/차단"
+                        _trade_status = "⏸️ 매매 보류"
 
                     _timing_signal_event_dt = datetime.now(ZoneInfo("Asia/Seoul"))
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
                     _timing_signal_event_text = _timing_signal_event_dt.strftime("%Y-%m-%d %H:%M:%S")
-                    _timing_direction_engine_label = "EMA5/EMA20 (KIS 1분 완료봉)"
+                    # Telegram: show only the decision essentials. Full EMA/BOS diagnostics
+                    # remain in the server log and quant result for troubleshooting.
+                    def _telegram_price(value, usa=False):
+                        try:
+                            number = float(value)
+                            if number <= 0:
+                                return "미조회"
+                            return "$" + format(number, ",.2f") if usa else format(number, ",.0f") + "원"
+                        except (TypeError, ValueError, OverflowError):
+                            return "미조회"
+
+                    if mode == "USA":
+                        _telegram_price_line = (
+                            f"• 기준가: SOXL {_telegram_price(soxl_price, True)}"
+                            f" | SOXS {_telegram_price(soxs_price, True)}"
+                        )
+                    else:
+                        _telegram_price_line = (
+                            f"• 기준가: KODEX 200 {_telegram_price(kor_lev_price)}"
+                            f" | 인버스 {_telegram_price(kor_inv_price)}"
+                        )
+
+                    _bos_direction_for_message = str(
+                        quant_result.get("SWING_BOS_5M_DIRECTION") or ""
+                    ).upper().strip()
+                    _bos_status_for_message = str(
+                        quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
+                    ).upper().strip()
+                    _bos_event_for_message = str(
+                        quant_result.get("SWING_BOS_5M_EVENT_TYPE") or ""
+                    ).upper().strip()
+                    _bos_structure_for_message = str(
+                        quant_result.get("SWING_BOS_5M_STRUCTURE_BIAS") or ""
+                    ).upper().strip()
+                    _ema_candidate_for_message = str(
+                        quant_result.get("EMA520_CANDIDATE_DIRECTION") or ""
+                    ).upper().strip()
+                    _message_direction_word = (
+                        "상승" if new_signal == "BULLISH"
+                        else "하락" if new_signal == "BEARISH"
+                        else "중립"
+                    )
+                    if _bos_status_for_message in ("CONFIRMED", "ACTIVE"):
+                        if _bos_event_for_message == "CHOCH":
+                            _telegram_reason = f"5분봉 CHoCH로 {_message_direction_word} 전환 확인"
+                        elif _bos_event_for_message == "BOS":
+                            _telegram_reason = f"5분봉 BOS로 {_message_direction_word} 추세 확인"
+                        else:
+                            _telegram_reason = f"5분 BOS {_message_direction_word} 방향 유지"
+                    elif _bos_structure_for_message in ("BULLISH", "BEARISH"):
+                        _structure_word = "상승" if _bos_structure_for_message == "BULLISH" else "하락"
+                        if _ema_candidate_for_message in ("BULLISH", "BEARISH") and _ema_candidate_for_message != _bos_structure_for_message:
+                            _telegram_reason = f"5분봉 {_structure_word} 구조 우선 · EMA 반대 신호 보류"
+                        else:
+                            _telegram_reason = f"5분봉 {_structure_word} 구조 형성 · 돌파 확인 대기"
+                    elif _bos_direction_for_message in ("BULLISH", "BEARISH"):
+                        _bos_word = "상승" if _bos_direction_for_message == "BULLISH" else "하락"
+                        _telegram_reason = f"최근 확정 5분 BOS {_bos_word} 방향 유지"
+                    else:
+                        _telegram_reason = "EMA5/EMA20 완료 1분봉 방향 전환"
+
                     if _ema_primary_choch_exit:
                         _choch_message_direction = str(
                             _gainz_event.get("direction") or _ema_primary_exit_direction or "UNKNOWN"
                         ).upper().strip()
-                        _choch_message_bar = str(_gainz_event.get("bar_key") or "")
-                        _choch_message_bar_display = (
-                            format_usa_kis_bar_time(_choch_message_bar, interval_minutes=5)
-                            if mode == "USA" else (_choch_message_bar or "-")
-                        )
-                        _ema_message_bar = str(quant_result.get("EMA520_BAR_KEY") or "")
-                        _ema_message_bar_display = (
-                            format_usa_kis_bar_time(_ema_message_bar, interval_minutes=1)
-                            if mode == "USA" else (_ema_message_bar or "-")
+                        _choch_word = (
+                            "상승" if _choch_message_direction == "BULLISH"
+                            else "하락" if _choch_message_direction == "BEARISH"
+                            else _choch_message_direction
                         )
                         _fresh_timing_msg = (
-                            f"🛡️ [CHoCH 청산 전용 알림] {mode} | {_session_display}\n"
-                            f"• 발생 시각: {_timing_signal_event_text} KST\n"
-                            f"• EMA 최종 방향: {signal_display} (방향 전환 알림이 아님)\n"
-                            f"• 반대 구조 이벤트: 5분봉 {_choch_message_direction} CHoCH\n"
-                            f"• 청산 근거: {_gainz_event.get('reason') or quant_result.get('SWING_BOS_5M_REASON') or reason_display}\n"
-                            f"• EMA 완료 1분봉: {_ema_message_bar_display}\n"
-                            f"• CHoCH 완료 5분봉: {_choch_message_bar_display}\n"
-                            "• 실행 범위: 보유 전략 ETF 청산만 허용; 반대 방향 신규진입 금지\n"
-                            f"• 처리 상태: {_trade_status}\n"
-                            f"{str(signal_price_text).replace('선택 종목 기준가:', '청산 참고 기준가:')}"
+                            f"📌 [CHoCH 청산] {mode} | {_session_display}\\n"
+                            f"• 시각: {_timing_signal_event_text} KST\\n"
+                            f"• 근거: 5분봉 {_choch_word} CHoCH 확인\\n"
+                            "• 조치: 보유 ETF 청산만 · 반대 방향 신규진입 없음\\n"
+                            f"{_telegram_price_line}\\n"
+                            f"• 상태: {_trade_status}"
                         )
                     else:
-                        _ema_message_bar = str(quant_result.get("EMA520_BAR_KEY") or "")
-                        _ema_message_bar_display = (
-                            format_usa_kis_bar_time(_ema_message_bar, interval_minutes=1)
-                            if mode == "USA" else (_ema_message_bar or "-")
-                        )
                         _fresh_timing_msg = (
-                            f"📌 [매매] {mode} | {_session_display}\n"
-                            f"• 신호 발생 시각: {_timing_signal_event_text} KST\n"
-                            f"• 방향: {_timing_from_signal_display} → {_current_direction_display}"
-                            f"{f' ({_current_direction_korean})' if _current_direction_korean else ''}\n"
-                            + (
-                                "• 조기 진입: SOXL 매수가능수량 100% 주문 시도\n"
-                                if bool(quant_result.get("USA_EARLY_BULLISH_AUTO_ENTRY", False))
-                                else ""
-                            )
-                            + f"• 판단: {target_word}\n"
-                            f"• 전환 사유: {reason_display}\n"
-                            f"• 완료 1분봉: {_ema_message_bar_display}\n"
-                            f"• 최종 방향 엔진: {_timing_direction_engine_label}\n"
-                            f"• 5분 BOS/CHoCH 관리 상태: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
-                            f"• 진입 신호 엔진: {quant_result.get('ENGINE', 'GAINZALGO_PYTHON')}\n"
-                            f"• Entry Filter: {_entry_score}/{_entry_min_score} {_entry_status}"
-                            + (f" | {_entry_reason}" if _entry_reason else "")
-                            + f"\n{_trade_status}\n"
-                            f"{signal_price_text}"
+                            f"📌 [매매] {mode} | {_session_display}\\n"
+                            f"• 시각: {_timing_signal_event_text} KST\\n"
+                            f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\\n"
+                            f"• 판단: {target_word}\\n"
+                            f"• 근거: {_telegram_reason}\\n"
+                            f"{_telegram_price_line}\\n"
+                            f"• 상태: {_trade_status}"
                         )
                     if startup_replay_signal:
                         _timing_msg_record = (
