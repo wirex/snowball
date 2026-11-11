@@ -389,7 +389,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.05: Make /range and /exit strictly runtime-only; remove all file persistence/restoration and clear the range on /exit off.
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
-VERSION = "11.11.07"
+# 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
+VERSION = "11.11.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24243,7 +24244,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.07)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.08)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
