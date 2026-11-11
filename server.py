@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.11.15
+# 11.11.15: Restore EMA5/EMA20 as final direction authority; keep 5m BOS/CHoCH for management only and allow EMA flips independent of BOS bias.
 # Version: 11.11.01
 # 11.11.01: Color direction labels consistently in logs/Telegram and use EMA520 final direction for Telegram status lights.
 # Version: 11.10.27
@@ -391,7 +393,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
 # 11.11.14: Reset final direction on market-mode switch and compare alerts against prior final, not stale EMA memory.
-VERSION = "11.11.14"
+VERSION = "11.11.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -429,7 +431,7 @@ from telegram_direction_light import (
     resolve_telegram_final_direction,
 )
 
-# 11.11.10: EMA520 detects/times candidates; completed 5m BOS controls final direction and countertrend entries are blocked.
+# 11.11.15: Completed 1m EMA5/EMA20 owns final direction; 5m BOS/CHoCH is management-only.
 MAIN_SIGNAL_SOURCE = "EMA520"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
@@ -802,8 +804,9 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
-    "SWING_BOS_5M_FILTER_ENABLED": True,
-    "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": True,
+    # EMA520 is the final direction authority; 5m BOS is a management/CHoCH observer.
+    "SWING_BOS_5M_FILTER_ENABLED": False,
+    "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
     "SWING_BOS_5M_LEFT_BARS": 2,
     "SWING_BOS_5M_RIGHT_BARS": 2,
     "SWING_BOS_5M_BREAK_BUFFER_PCT": 0.0,
@@ -10138,9 +10141,8 @@ def _calculate_ema520_cross_1m(
         price_ema20_ok=ema20_50_ok=rsi_ok=False
         ema50_value=rsi_value=rsi_prev=None
 
-        # 11.08.04: Keep raw EMA50/RSI2 values available even while the EMA candidate
-        # direction is NEUTRAL; BOS owns direction and the KOR secondary filter is
-        # recalculated against that BOS side when an entry event occurs.
+        # 11.11.15: Keep raw EMA50/RSI2 values available; EMA owns direction and the
+        # KOR secondary entry filter is evaluated against the EMA direction.
         ema50=closes.ewm(span=50,adjust=False).mean()
         if len(closes)>=52 and pd.notna(ema50.iloc[-1]):
             ema50_value=float(ema50.iloc[-1])
@@ -10327,7 +10329,7 @@ def _calculate_ema520_cross_1m(
             "EMA520_SESSION_DATE":session_date,
             "EMA520_CANDIDATE_DIRECTION":direction,
             "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
-            "SWING_BOS_5M_FILTER_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)),
+            "SWING_BOS_5M_FILTER_ENABLED":bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
             "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
@@ -11026,7 +11028,7 @@ def master_quant_engine(
         )
         result.update({
             "SWING_BOS_5M_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
-            "SWING_BOS_5M_FILTER_ENABLED": bool(LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)),
+            "SWING_BOS_5M_FILTER_ENABLED": bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
             "SWING_BOS_5M_STATUS": bos_5m.get("status", "WAIT"),
             "SWING_BOS_5M_DIRECTION": bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT": bos_5m.get("event", "NONE"),
@@ -11070,7 +11072,7 @@ def master_quant_engine(
         ),
     )
 
-    # 11.11.10: EMA520 is a candidate/timing signal; BOS direction is the final market bias.
+    # 11.11.15: EMA520 is the sole final direction authority. BOS remains a separate observer.
     _ema_primary_direction = normalize_bos_direction(
         result.get("EMA520_CANDIDATE_DIRECTION") or result.get("TREND_DIRECTION")
     )
@@ -11078,9 +11080,15 @@ def master_quant_engine(
     result["FINAL_SIGNAL_DIRECTION"] = _ema_primary_direction
     result["SIGNAL"] = _ema_primary_direction
     result["BOS_FINAL_DIRECTION"] = normalize_bos_direction(result.get("SWING_BOS_5M_DIRECTION"))
-    result["BOS_FINAL_DIRECTION_ENABLED"] = bool(LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True))
+    result["BOS_FINAL_DIRECTION_ENABLED"] = False if MAIN_SIGNAL_SOURCE == "EMA520" else bool(
+        LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", False)
+    )
     result["BOS_ENTRY_ALLOWED"] = False
-    result["BOS_DIRECTION_AUTHORITY"] = "SWING_BOS_5M" if result["BOS_FINAL_DIRECTION_ENABLED"] else "EMA520_CROSS_1M"
+    result["BOS_DIRECTION_AUTHORITY"] = (
+        "EMA520_CROSS_1M"
+        if MAIN_SIGNAL_SOURCE == "EMA520"
+        else "SWING_BOS_5M" if result["BOS_FINAL_DIRECTION_ENABLED"] else "EMA520_CROSS_1M"
+    )
     result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
     result["ENGINE"] = "EMA520_CROSS_1M"
     result["RESOLVED_ENGINE"] = "EMA520_CROSS_1M"
@@ -12979,9 +12987,10 @@ def execute_decision(
             and quant_result.get("BOS_FINAL_DIRECTION_ENABLED", True)
         )
         _bos_filter_enabled = bool(
-            MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
-            and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", True)
-            and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", True)
+            MAIN_SIGNAL_SOURCE != "EMA520"
+            and MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
+            and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)
+            and quant_result.get("SWING_BOS_5M_FILTER_ENABLED", False)
         )
         _bos_direction = normalize_bos_direction(
             quant_result.get("SWING_BOS_5M_DIRECTION")
@@ -24250,7 +24259,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.14)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.15)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -27750,7 +27759,7 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 11.11.10: EMA520 is a timing candidate under 5m BOS authority; opposite completed 5m CHoCH exits only.
+            # 11.11.15: EMA520 owns final direction/entry; opposite completed 5m CHoCH remains exit-only.
             # Same-direction BOS never adds to an existing position.
             _gainz_event = None
             _gainz_new_signal_event = False
@@ -28741,72 +28750,54 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.11.10: The completed 5m BOS direction is authoritative in EMA520 mode.
-            # EMA remains the candidate/timing signal; confirmed BOS alignment is required for entry.
-            _bos_final_authority_enabled = bool(
-                LIVE_CONFIG.get("SWING_BOS_5M_FINAL_DIRECTION_ENABLED", True)
-                and MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520")
-                and quant_result.get("SWING_BOS_5M_ENABLED", True)
+            # 11.11.15: EMA5/EMA20 completed 1m direction is authoritative.
+            # 5m BOS/CHoCH is retained for structural observation and opposite-CHoCH exits only.
+            # It must never replace an EMA-confirmed BULLISH/BEARISH direction or block its entry.
+            _bos_final_authority_enabled = False
+            _ema_final_direction = normalize_bos_direction(
+                quant_result.get("EMA520_CANDIDATE_DIRECTION")
+                or quant_result.get("TREND_DIRECTION")
+                or quant_result.get("FINAL_SIGNAL_DIRECTION")
             )
-            if _bos_final_authority_enabled:
-                _bos_final = apply_bos_final_direction(quant_result, enabled=True)
-                quant_result.update(_bos_final)
-                _bos_final_direction = normalize_bos_direction(
-                    quant_result.get("BOS_FINAL_DIRECTION")
-                )
-                _bos_final_status = str(
-                    quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
-                ).upper().strip()
-                new_signal = _bos_final_direction
-                quant_result["TREND_DIRECTION"] = new_signal
-                quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
-                quant_result["SIGNAL"] = new_signal
-                _bos_direction_authority = str(
-                    quant_result.get("BOS_DIRECTION_AUTHORITY") or "SWING_BOS_5M"
-                ).upper().strip()
-                quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
-                quant_result["BOS_DIRECTION_AUTHORITY"] = _bos_direction_authority
-                quant_result["BOS_ENTRY_ALLOWED"] = bool(
-                    is_bos_entry_allowed(
-                        _bos_final_status,
-                        normalize_bos_direction(quant_result.get("SWING_BOS_5M_DIRECTION")),
-                        _bos_final_direction,
-                    )
-                )
-                quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = True
-                _ema_candidate = normalize_bos_direction(
-                    quant_result.get("EMA520_CANDIDATE_DIRECTION")
-                )
-                if new_signal in ("BULLISH", "BEARISH"):
-                    _bos_event_type = str(
-                        quant_result.get("SWING_BOS_5M_EVENT_TYPE") or "NONE"
-                    ).upper().strip()
-                    _bos_event_label = (
-                        "CHoCH 추세 반전" if _bos_event_type == "CHOCH"
-                        else "BOS 추세 지속" if _bos_event_type == "BOS"
-                        else "확정 구조 방향 유지" if _bos_final_status in ("CONFIRMED", "ACTIVE")
-                        else "피벗 구조 편향(진입 대기)"
-                    )
-                    reason = (
-                        f"5분 {_bos_event_label} 최종 방향={new_signal} | 상태={_bos_final_status} "
-                        f"| EMA520 후보={_ema_candidate} | "
-                        f"{quant_result.get('SWING_BOS_5M_REASON') or '최근 확정 BOS 방향 유지'}"
-                    )
-                else:
-                    reason = (
-                        f"5분 BOS 방향 미확정 | 상태={_bos_final_status} "
-                        f"| EMA520 후보={_ema_candidate} | 신규 방향 WAIT"
-                    )
-                    entry_filter_allowed = False
-                quant_result["REASON"] = reason
-                LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = _bos_direction_authority
-                if mode == "USA":
-                    LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = _bos_direction_authority
-                    quant_result["USA_DIRECTION_AUTHORITY"] = _bos_direction_authority
-                    quant_result["USA_QUANT_DIRECTION"] = _ema_candidate
-                    quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_candidate
-                _capture_ai_quant_snapshot(quant_result, mode=mode)
-            elif mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
+            _bos_observer_direction = normalize_bos_direction(
+                quant_result.get("SWING_BOS_5M_DIRECTION")
+            )
+            _bos_observer_status = str(
+                quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
+            ).upper().strip()
+            new_signal = _ema_final_direction
+            quant_result["TREND_DIRECTION"] = new_signal
+            quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
+            quant_result["SIGNAL"] = new_signal
+            quant_result["SCORE"] = (
+                1 if new_signal == "BULLISH" else -1 if new_signal == "BEARISH" else 0
+            )
+            quant_result["SIGNAL_ENGINE"] = "EMA520_CROSS_1M"
+            quant_result["BOS_FINAL_DIRECTION_ENABLED"] = False
+            quant_result["BOS_FINAL_DIRECTION"] = _bos_observer_direction
+            quant_result["BOS_ENTRY_ALLOWED"] = False
+            quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
+            quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+            if mode == "USA":
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_CROSS_1M"
+                quant_result["USA_QUANT_DIRECTION"] = new_signal
+                quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
+            _ema_direction_reason = str(quant_result.get("REASON") or reason or "")
+            reason = (
+                f"1분 EMA5/EMA20 최종 방향={new_signal} "
+                f"| 5분 BOS 관찰={_bos_observer_direction}/{_bos_observer_status} "
+                f"(방향 덮어쓰기·신규진입 필터 미사용) "
+                f"| {_ema_direction_reason}"
+            )
+            quant_result["REASON"] = reason
+            if new_signal not in ("BULLISH", "BEARISH"):
+                entry_filter_allowed = False
+                quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = False
+            _capture_ai_quant_snapshot(quant_result, mode=mode)
+            if mode == "USA" and MAIN_SIGNAL_SOURCE != "EMA520":
                 # Explicit rollback switch: restore the previous USA SOXL/SOXS Quant authority only for legacy sources.
                 _usa_quant_candidate = resolve_usa_quant_direction(new_signal)
                 if _usa_quant_candidate in ("BULLISH", "BEARISH"):
