@@ -13,8 +13,8 @@ def update_ema_cross_alert_state(
     ema5: float,
     ema10: float,
     ema20: float,
-    min_gap_510_pct: float = 0.03,
-    min_gap_520_pct: float = 0.05,
+    min_gap_510_pct: float = 0.0,
+    min_gap_520_pct: float = 0.0,
     confirm_bars: int = 2,
     candidate_lookback_bars: int = 10,
 ) -> dict[str, Any]:
@@ -22,9 +22,9 @@ def update_ema_cross_alert_state(
 
     Only a fresh primary EMA5/EMA20 cross may establish or re-arm a candidate.
     EMA5/EMA10 crosses are auxiliary and must never restart an existing candidate.
-    EMA5 must then be separated from both EMA10 and EMA20 by the configured
-    percentage in the candidate direction for the required consecutive
-    completed bars. The candidate expires after its lookback window.
+    EMA5 must then align with EMA10 and EMA20 in the candidate direction;
+    no minimum percentage separation is required. The candidate expires after
+    its lookback window.
     This function only manages an informational alert; it never changes trades.
     """
     if not isinstance(state, dict):
