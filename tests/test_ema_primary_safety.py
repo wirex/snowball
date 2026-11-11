@@ -50,7 +50,10 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("update_final_direction_event_state(", self.source)
         self.assertIn('"FINAL_DIRECTION_EVENT_STATE"', self.source)
         self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"', self.source)
-        self.assertIn('VERSION = "11.11.17"', self.source)
+        self.assertIn('VERSION = "11.12.01"', self.source)
+        self.assertIn("fast_reversal_confirmation_bars(", self.source)
+        self.assertIn("and not usa_fast_guard_confirm_bars", self.source)
+        self.assertIn('trigger=f"EMA520_FAST_CONFIRM_{cross}_1/{required_confirm}"', self.source)
 
     def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
         fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")

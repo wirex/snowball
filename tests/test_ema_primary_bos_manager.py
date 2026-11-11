@@ -5,7 +5,49 @@ from ema_primary_bos_manager import (
     resolve_ema_primary_bos_actions,
     update_ema_whipsaw_state,
     update_final_direction_event_state,
+    fast_reversal_confirmation_bars,
 )
+
+
+
+class TestFastReversalConfirmationPolicy(unittest.TestCase):
+    def test_usa_fast_opposite_direction_requires_at_least_three_completed_bars(self):
+        self.assertEqual(
+            fast_reversal_confirmation_bars(
+                "USA", "BULLISH", "BEARISH", True, configured_reversal_bars=2
+            ),
+            3,
+        )
+        self.assertEqual(
+            fast_reversal_confirmation_bars(
+                "USA", "BEARISH", "BULLISH", True, configured_reversal_bars=4
+            ),
+            4,
+        )
+
+    def test_usa_fast_same_direction_does_not_create_a_reversal_wait(self):
+        self.assertEqual(
+            fast_reversal_confirmation_bars(
+                "USA", "BULLISH", "BULLISH", True, configured_reversal_bars=3
+            ),
+            0,
+        )
+
+    def test_usa_non_fast_cross_keeps_the_existing_confirmation_path(self):
+        self.assertEqual(
+            fast_reversal_confirmation_bars(
+                "USA", "BULLISH", "BEARISH", False, configured_reversal_bars=3
+            ),
+            0,
+        )
+
+    def test_kor_fast_reversal_behavior_is_unchanged(self):
+        self.assertEqual(
+            fast_reversal_confirmation_bars(
+                "KOR", "BULLISH", "BEARISH", True, configured_reversal_bars=3
+            ),
+            0,
+        )
 
 
 class TestEmaPrimaryBosActions(unittest.TestCase):
