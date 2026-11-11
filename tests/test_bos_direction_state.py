@@ -142,6 +142,20 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertEqual(result["TREND_DIRECTION"], "NEUTRAL")
         self.assertEqual(result["BOS_FINAL_DIRECTION"], "NEUTRAL")
 
+    def test_bearish_structure_bias_blocks_ema_bullish_candidate_before_bos_break(self):
+        result = apply_bos_final_direction({
+            "TREND_DIRECTION": "BULLISH",
+            "EMA520_CANDIDATE_DIRECTION": "BULLISH",
+            "SWING_BOS_5M_DIRECTION": "NEUTRAL",
+            "SWING_BOS_5M_STRUCTURE_BIAS": "BEARISH",
+            "SWING_BOS_5M_STATUS": "WATCH",
+        })
+        self.assertEqual(result["TREND_DIRECTION"], "BEARISH")
+        self.assertEqual(result["FINAL_SIGNAL_DIRECTION"], "BEARISH")
+        self.assertEqual(result["EMA520_CANDIDATE_DIRECTION"], "BULLISH")
+        self.assertEqual(result["BOS_DIRECTION_AUTHORITY"], "SWING_BOS_5M_STRUCTURE")
+        self.assertFalse(result["BOS_ENTRY_ALLOWED"])
+
     def test_stale_bos_data_keeps_direction_but_blocks_new_entries(self):
         result = apply_bos_final_direction({
             "TREND_DIRECTION": "BEARISH",
