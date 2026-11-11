@@ -387,7 +387,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.03: Remove pre-/exit buy-state snapshot restoration; /exit off now directly disables the control and allows buys.
 # 11.11.04: Align the Telegram /help header with the current code version.
 # 11.11.05: Make /range and /exit strictly runtime-only; remove all file persistence/restoration and clear the range on /exit off.
-VERSION = "11.11.05"
+# 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
+VERSION = "11.11.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24277,7 +24278,8 @@ def handle_telegram_command(text, chat_id):
             "• /fast off : FAST SWITCH 자동 전환 해제, 경고만 표시\n"
             "• /stop : 엔진 전체 정지 (자동 매수·매도 중지)\n"
             "• /start : 엔진 재개, 신규 매수 허용 및 당일 셧다운 해제\n"
-            "• /exit 또는 /exit on : 신규 자동 매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
+            "• /exit : EXIT 현재 ON/OFF 상태 조회 (상태 변경 없음)\n"
+            "• /exit on : 신규 자동매수 차단 + 등록된 USA 가격 범위 청산 감시 시작\n"
             "• /exit off : 사용자 범위 감시 종료, 범위 초기화 및 신규 자동매수 허용\n"
             "• /range 하한 상한 또는 /rg 하한 상한 : 하한 이하/상한 이상에서 전략 보유 종목 전량 청산 (실행 중에만 유지)\n\n"
             "🌐 시장 모드\n"
@@ -25038,9 +25040,39 @@ def handle_telegram_command(text, chat_id):
         )
 
     elif cmd in ["/exit", "/ex"]:
-        _exit_action = parts[1].lower() if len(parts) >= 2 else "on"
+        # Bare /exit is status-only. State changes require explicit on/off.
+        if len(parts) == 1:
+            _exit_is_on = bool(LIVE_CONFIG.get("EXIT_CONTROL_ACTIVE", False))
+            _exit_range_exists = (
+                bool(LIVE_CONFIG.get("EXIT_RANGE_HISTORY", False))
+                and LIVE_CONFIG.get("EXIT_RANGE_MIN") is not None
+                and LIVE_CONFIG.get("EXIT_RANGE_MAX") is not None
+            )
+            _exit_status_label = "🟢 ON" if _exit_is_on else "🔴 OFF"
+            _exit_buy_label = "신규 자동매수 차단" if BUY_DISABLED else "신규 자동매수 허용"
+            if _exit_range_exists:
+                _exit_range_label = (
+                    f"${float(LIVE_CONFIG.get('EXIT_RANGE_MIN')):g} ~ "
+                    f"${float(LIVE_CONFIG.get('EXIT_RANGE_MAX')):g}"
+                )
+            else:
+                _exit_range_label = "미설정 — 기본 하드/소프트 스탑 사용"
+            _exit_status_message = (
+                f"📊 [EXIT STATUS] {_exit_status_label}\n"
+                f"• 신규 매수: {_exit_buy_label}\n"
+                f"• 사용자 청산 범위: {_exit_range_label}\n"
+                "• 상태 변경: /exit on 또는 /exit off"
+            )
+            log_to_file(
+                f"ℹ️ [EXIT STATUS] {'ON' if _exit_is_on else 'OFF'} "
+                f"| BUY_DISABLED={BUY_DISABLED} | range={_exit_range_label}"
+            )
+            send_telegram_message(_exit_status_message)
+            return
+
+        _exit_action = parts[1].lower()
         if len(parts) > 2 or _exit_action not in ("on", "off"):
-            send_telegram_message("❌ 사용법: /exit 또는 /exit on (활성화), /exit off (이전 상태 복원)")
+            send_telegram_message("❌ 사용법: /exit 는 상태 조회, /exit on 은 활성화, /exit off 는 비활성화")
             return
 
         if _exit_action == "on":
