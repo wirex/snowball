@@ -394,7 +394,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
 # 11.11.14: Reset final direction on market-mode switch and compare alerts against prior final, not stale EMA memory.
 # 11.11.16: Resolve final direction by the newest confirmed EMA cross or BOS/CHoCH event.
-VERSION = "11.11.16"
+# 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
+VERSION = "11.11.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장

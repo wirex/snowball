@@ -129,6 +129,18 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
 
 
 
+
+    def test_neutral_ema_never_creates_structural_exit_without_a_baseline(self):
+        result = resolve_ema_primary_bos_actions(
+            "NEUTRAL", "BULLISH", "CHOCH", True, False,
+            bos_prior_direction="BEARISH",
+            current_final_direction="NEUTRAL",
+            bos_event_is_latest=True,
+        )
+        self.assertFalse(result["ema_entry"])
+        self.assertFalse(result["choch_exit"])
+
+
 class TestFinalDirectionEventState(unittest.TestCase):
     def test_choch_overrides_ema_alignment_and_persists_until_a_new_ema_cross(self):
         state = update_final_direction_event_state(

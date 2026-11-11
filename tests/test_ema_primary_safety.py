@@ -50,7 +50,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("update_final_direction_event_state(", self.source)
         self.assertIn('"FINAL_DIRECTION_EVENT_STATE"', self.source)
         self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"', self.source)
-        self.assertIn('VERSION = "11.11.16"', self.source)
+        self.assertIn('VERSION = "11.11.17"', self.source)
 
     def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
         fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")
