@@ -12,6 +12,20 @@ from zoneinfo import ZoneInfo
 USA_KIS_BAR_TIMEZONE = "America/New_York"
 
 
+def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
+    """Return (AFTER close, non-trading gap end) in NY HHMM.
+
+    The base KIS after-market ends at KST 07:00 without an extension contract.
+    NY wall-clock close is 18:00 during DST and 17:00 during standard time.
+    DAY still opens at KST 10:00, so the gap ends at 21:00/20:00 NY respectively.
+    """
+    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
+        raise ValueError("now_ny must be a timezone-aware New York datetime")
+    if bool(now_ny.dst()):
+        return "1800", "2100"
+    return "1700", "2000"
+
+
 def usa_kis_bar_timezone(session: object = None) -> str:
     """Return the source timezone for all KIS US minute feeds.
 

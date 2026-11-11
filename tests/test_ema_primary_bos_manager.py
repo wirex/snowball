@@ -5,49 +5,92 @@ from ema_primary_bos_manager import (
     resolve_ema_primary_bos_actions,
     update_ema_whipsaw_state,
     update_final_direction_event_state,
-    fast_reversal_confirmation_bars,
+    evaluate_adaptive_fast_reversal,
 )
 
 
 
-class TestFastReversalConfirmationPolicy(unittest.TestCase):
-    def test_usa_fast_opposite_direction_requires_at_least_three_completed_bars(self):
-        self.assertEqual(
-            fast_reversal_confirmation_bars(
-                "USA", "BULLISH", "BEARISH", True, configured_reversal_bars=2
-            ),
-            3,
-        )
-        self.assertEqual(
-            fast_reversal_confirmation_bars(
-                "USA", "BEARISH", "BULLISH", True, configured_reversal_bars=4
-            ),
-            4,
-        )
+class TestAdaptiveFastReversal(unittest.TestCase):
+    def _strong_bearish(self, **overrides):
+        values = {
+            "direction": "BEARISH",
+            "move_1m_pct": -0.45,
+            "move_3m_pct": -0.95,
+            "atr_pct": 0.20,
+            "relative_volume": 2.10,
+            "ema20_slope_3_pct": -0.14,
+            "ema20_slope_20_pct": -0.03,
+            "prior_5bar_breakout": True,
+            "ema510_aligned": True,
+            "directional_bars": 3,
+            "recent_flip_count": 0,
+            "metrics_ready": True,
+            "fast_score_threshold": 8,
+        }
+        values.update(overrides)
+        return evaluate_adaptive_fast_reversal(**values)
 
-    def test_usa_fast_same_direction_does_not_create_a_reversal_wait(self):
-        self.assertEqual(
-            fast_reversal_confirmation_bars(
-                "USA", "BULLISH", "BULLISH", True, configured_reversal_bars=3
-            ),
-            0,
-        )
+    def test_strong_impulse_volume_breakout_allows_fast(self):
+        result = self._strong_bearish()
+        self.assertEqual(result["mode"], "FAST")
+        self.assertEqual(result["required_bars"], 1)
+        self.assertGreaterEqual(result["score"], 8)
 
-    def test_usa_non_fast_cross_keeps_the_existing_confirmation_path(self):
-        self.assertEqual(
-            fast_reversal_confirmation_bars(
-                "USA", "BULLISH", "BEARISH", False, configured_reversal_bars=3
-            ),
-            0,
-        )
+    def test_recent_confirmed_flip_blocks_fast_even_with_strong_statistics(self):
+        result = self._strong_bearish(recent_flip_count=1)
+        self.assertEqual(result["mode"], "FAST_BLOCKED")
+        self.assertEqual(result["required_bars"], 3)
+        self.assertIn("RECENT_FLIPS_1", result["reasons"])
 
-    def test_kor_fast_reversal_behavior_is_unchanged(self):
-        self.assertEqual(
-            fast_reversal_confirmation_bars(
-                "KOR", "BULLISH", "BEARISH", True, configured_reversal_bars=3
-            ),
-            0,
+    def test_missing_volume_or_atr_statistics_fail_closed(self):
+        result = self._strong_bearish(relative_volume=None, metrics_ready=False)
+        self.assertEqual(result["mode"], "FAST_BLOCKED")
+        self.assertEqual(result["required_bars"], 3)
+        self.assertFalse(result["metrics_ready"])
+
+    def test_moderate_candidate_requires_three_completed_bars(self):
+        result = self._strong_bearish(
+            move_1m_pct=-0.16,
+            move_3m_pct=-0.50,
+            relative_volume=1.55,
+            prior_5bar_breakout=False,
+            ema20_slope_3_pct=-0.06,
+            ema20_slope_20_pct=0.02,
+            directional_bars=2,
         )
+        self.assertEqual(result["mode"], "CONFIRM_3")
+        self.assertEqual(result["required_bars"], 3)
+
+    def test_weak_candidate_blocks_fast(self):
+        result = self._strong_bearish(
+            move_1m_pct=-0.02,
+            move_3m_pct=-0.03,
+            relative_volume=0.70,
+            prior_5bar_breakout=False,
+            ema20_slope_3_pct=-0.01,
+            ema20_slope_20_pct=0.10,
+            ema510_aligned=False,
+            directional_bars=0,
+        )
+        self.assertEqual(result["mode"], "FAST_BLOCKED")
+        self.assertEqual(result["required_bars"], 3)
+
+    def test_bullish_fast_uses_symmetric_directional_statistics(self):
+        result = evaluate_adaptive_fast_reversal(
+            "BULLISH",
+            move_1m_pct=0.45,
+            move_3m_pct=0.95,
+            atr_pct=0.20,
+            relative_volume=2.10,
+            ema20_slope_3_pct=0.14,
+            ema20_slope_20_pct=0.03,
+            prior_5bar_breakout=True,
+            ema510_aligned=True,
+            directional_bars=3,
+            recent_flip_count=0,
+            metrics_ready=True,
+        )
+        self.assertEqual(result["mode"], "FAST")
 
 
 class TestEmaPrimaryBosActions(unittest.TestCase):
