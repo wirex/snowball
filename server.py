@@ -390,8 +390,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
-# 11.11.13: Correct line breaks in compact Telegram trade/CHoCH alerts.
-VERSION = "11.11.13"
+# 11.11.14: Reset final direction on market-mode switch and compare alerts against prior final, not stale EMA memory.
+VERSION = "11.11.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -18867,6 +18867,7 @@ def update_hybrid_market_mode():
             # =====================================================
             if target_mode == "KOR":
                 LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
                 LIVE_CONFIG["PENDING_SIGNAL"] = None
                 LIVE_CONFIG["PENDING_COUNT"] = 0
                 LIVE_CONFIG["PENDING_BAR_KEY"] = None
@@ -18887,6 +18888,7 @@ def update_hybrid_market_mode():
             # =====================================================
             elif target_mode == "USA":
                 LIVE_CONFIG["TREND_DIRECTION"] = "NEUTRAL"
+                LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = "NEUTRAL"
                 LIVE_CONFIG["PENDING_SIGNAL"] = None
                 LIVE_CONFIG["PENDING_COUNT"] = 0
                 LIVE_CONFIG["PENDING_BAR_KEY"] = None
@@ -24248,7 +24250,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.13)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.14)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -26315,13 +26317,9 @@ def data_thread():
                 bos_source_symbol=_bos_source_symbol,
                 bos_source_meta=_bos_source_meta,
             )
-            if MAIN_SIGNAL_SOURCE in ("SWING_BOS_5M", "EMA520") and bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
-                _ema_previous_for_primary = normalize_bos_direction(
-                    quant_result.get("EMA520_PREVIOUS_DIRECTION")
-                    or quant_result.get("MA10_PREVIOUS_DIRECTION")
-                )
-                if _ema_previous_for_primary in ("BULLISH", "BEARISH"):
-                    prev_signal = _ema_previous_for_primary
+            # Keep prev_signal anchored to the prior FINAL direction.
+            # EMA520_PREVIOUS_DIRECTION is internal EMA history; using it here can
+            # resurrect a stale BEARISH/BULLISH value after a session reset or BOS override.
             _capture_ai_quant_snapshot(quant_result, mode=mode)
             ema520_warmup_active = bool(quant_result.get("EMA520_WARMUP_ACTIVE", False))
             if ema520_warmup_active:
