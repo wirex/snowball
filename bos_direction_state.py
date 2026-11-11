@@ -553,7 +553,7 @@ def evaluate_bos_secondary_entry_filter(
 
 
 def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
-    """Keep Quant as diagnostics; expose BOS as the sole final direction when enabled."""
+    """Use 5m BOS as final authority, with pivot bias as a non-actionable fallback."""
     out = dict(result or {})
     candidate = normalize_bos_direction(
         out.get("EMA520_CANDIDATE_DIRECTION")
@@ -563,10 +563,21 @@ def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
     )
     out["EMA520_CANDIDATE_DIRECTION"] = candidate
     bos_direction = normalize_bos_direction(out.get("SWING_BOS_5M_DIRECTION"))
+    structure_bias = normalize_bos_direction(out.get("SWING_BOS_5M_STRUCTURE_BIAS"))
     status = str(out.get("SWING_BOS_5M_STATUS") or "WAIT").upper().strip()
     if enabled:
-        final_direction = bos_direction
-        authority = "SWING_BOS_5M"
+        if bos_direction in _VALID_DIRECTIONS:
+            final_direction = bos_direction
+            authority = "SWING_BOS_5M"
+        elif structure_bias in _VALID_DIRECTIONS:
+            # Lower-High/Lower-Low or Higher-High/Higher-Low can guide the
+            # displayed bias before a support/resistance close-break is confirmed.
+            # Entry remains blocked because there is no confirmed BOS direction.
+            final_direction = structure_bias
+            authority = "SWING_BOS_5M_STRUCTURE"
+        else:
+            final_direction = "NEUTRAL"
+            authority = "SWING_BOS_5M"
     else:
         final_direction = candidate
         authority = "EMA520_QUANT_ROLLBACK"
@@ -575,7 +586,9 @@ def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
     out["BOS_DIRECTION_AUTHORITY"] = authority
     out["BOS_FINAL_DIRECTION_STATUS"] = status
     out["BOS_ENTRY_ALLOWED"] = bool(
-        enabled and status in _ENTRY_STATUSES and bos_direction in _VALID_DIRECTIONS
+        enabled
+        and status in _ENTRY_STATUSES
+        and bos_direction in _VALID_DIRECTIONS
     )
     if enabled:
         out["TREND_DIRECTION"] = final_direction
@@ -583,3 +596,4 @@ def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
         out["SIGNAL"] = final_direction
         out["SCORE"] = 1 if final_direction == "BULLISH" else -1 if final_direction == "BEARISH" else 0
     return out
+

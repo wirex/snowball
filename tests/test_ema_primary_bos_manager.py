@@ -8,30 +8,87 @@ from ema_primary_bos_manager import (
 
 
 class TestEmaPrimaryBosActions(unittest.TestCase):
-    def test_ema_entry_has_priority_over_same_bar_opposite_choch(self):
-        result = resolve_ema_primary_bos_actions("BULLISH", "BEARISH", "CHOCH", True, True)
+    def test_countertrend_ema_golden_cross_is_blocked_by_bearish_bos(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "NONE", False, True,
+            bos_prior_direction="BEARISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BEARISH",
+        )
+        self.assertFalse(result["ema_entry"])
+        self.assertTrue(result["ema_entry_blocked_by_bos"])
+        self.assertFalse(result["choch_exit"])
+        self.assertFalse(result["bos_add_entry"])
+
+    def test_ema_entry_requires_matching_confirmed_bos(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BULLISH", "NONE", False, True,
+            bos_prior_direction="BULLISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BULLISH",
+        )
         self.assertTrue(result["ema_entry"])
-        self.assertFalse(result["choch_exit"])
+        self.assertFalse(result["ema_entry_blocked_by_bos"])
         self.assertFalse(result["bos_add_entry"])
 
-    def test_same_direction_bos_never_adds(self):
-        result = resolve_ema_primary_bos_actions("BULLISH", "BULLISH", "BOS", True, False)
-        self.assertFalse(result["bos_add_entry"])
-        self.assertFalse(result["choch_exit"])
+    def test_ema_entry_is_blocked_while_bos_is_unconfirmed(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "NEUTRAL", "NONE", False, True,
+            bos_status="WATCH",
+            bos_structure_bias="BULLISH",
+        )
+        self.assertFalse(result["ema_entry"])
+        self.assertTrue(result["ema_entry_blocked_by_bos"])
 
-    def test_opposite_completed_choch_exits_without_reverse_entry(self):
-        result = resolve_ema_primary_bos_actions("BULLISH", "BEARISH", "CHOCH", True, False)
+    def test_opposing_current_structure_blocks_ema_entry(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BULLISH", "NONE", False, True,
+            bos_prior_direction="BULLISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BEARISH",
+        )
+        self.assertFalse(result["ema_entry"])
+        self.assertTrue(result["ema_entry_blocked_by_bos"])
+
+    def test_fresh_choch_exits_old_position_even_if_ema_already_flipped(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BULLISH", "CHOCH", True, True,
+            bos_prior_direction="BEARISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BULLISH",
+        )
         self.assertFalse(result["ema_entry"])
         self.assertTrue(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
 
-    def test_opposite_bos_does_not_override_ema(self):
-        result = resolve_ema_primary_bos_actions("BULLISH", "BEARISH", "BOS", True, False)
-        self.assertEqual(result["ema_direction"], "BULLISH")
+    def test_same_direction_bos_never_adds_to_position(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BULLISH", "BOS", True, False,
+            bos_prior_direction="BULLISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BULLISH",
+        )
+        self.assertFalse(result["ema_entry"])
+        self.assertFalse(result["choch_exit"])
+        self.assertFalse(result["bos_add_entry"])
+
+    def test_opposite_bos_without_fresh_choch_does_not_create_action(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "BOS", True, False,
+            bos_prior_direction="BEARISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BEARISH",
+        )
+        self.assertFalse(result["ema_entry"])
         self.assertFalse(result["choch_exit"])
 
     def test_neutral_ema_never_creates_action_from_bos(self):
-        result = resolve_ema_primary_bos_actions("NEUTRAL", "BULLISH", "BOS", True, False)
+        result = resolve_ema_primary_bos_actions(
+            "NEUTRAL", "BULLISH", "BOS", True, False,
+            bos_prior_direction="BEARISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BULLISH",
+        )
         self.assertFalse(result["ema_entry"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])

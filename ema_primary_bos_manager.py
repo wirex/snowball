@@ -18,25 +18,56 @@ def resolve_ema_primary_bos_actions(
     bos_event_type: object,
     bos_new_event: bool,
     ema_direction_changed: bool,
+    bos_prior_direction: object = "NEUTRAL",
+    bos_status: object = "WATCH",
+    bos_structure_bias: object = "MIXED",
 ) -> dict:
-    """EMA owns direction/first entry; BOS never adds to an existing position.
+    """Use EMA as an entry-timing candidate under the confirmed 5m BOS direction.
 
-    A fresh opposite 5m CHoCH exits the held position without reverse entry.
+    A countertrend EMA cross never creates an entry. A fresh opposite CHoCH exits
+    the old position only; it does not reverse into the new direction.
     """
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
+    prior_bos = _direction(bos_prior_direction)
+    structure = _direction(bos_structure_bias)
+    status = str(bos_status or "WATCH").upper().strip()
     event_type = str(bos_event_type or "").upper().strip()
-    ema_entry = bool(ema in _DIRECTIONS and ema_direction_changed)
-    opposite = bool(ema in _DIRECTIONS and bos in _DIRECTIONS and bos != ema)
-    choch_exit = bool(not ema_entry and opposite and bos_new_event and event_type in _CHOCH_TYPES)
+
+    bos_ready = bool(bos in _DIRECTIONS and status in {"CONFIRMED", "ACTIVE"})
+    structure_opposes_ema = bool(
+        ema in _DIRECTIONS and structure in _DIRECTIONS and structure != ema
+    )
+    ema_entry = bool(
+        ema in _DIRECTIONS
+        and ema_direction_changed
+        and bos_ready
+        and bos == ema
+        and not structure_opposes_ema
+        and event_type not in _CHOCH_TYPES
+    )
+    # Use the direction before the fresh CHoCH, not the faster EMA candidate:
+    # EMA may already have crossed before the 5m structural reversal is confirmed.
+    choch_exit = bool(
+        bos_new_event
+        and event_type in _CHOCH_TYPES
+        and prior_bos in _DIRECTIONS
+        and bos in _DIRECTIONS
+        and prior_bos != bos
+    )
     return {
         "ema_direction": ema,
         "bos_direction": bos,
+        "bos_prior_direction": prior_bos,
+        "bos_status": status,
+        "bos_structure_bias": structure,
         "ema_entry": ema_entry,
+        "ema_entry_blocked_by_bos": bool(
+            ema in _DIRECTIONS and ema_direction_changed and not ema_entry
+        ),
         "bos_add_entry": False,
         "choch_exit": choch_exit,
     }
-
 
 def _minute_datetime(value: object):
     digits = "".join(ch for ch in str(value or "") if ch.isdigit())[:12]
