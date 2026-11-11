@@ -390,8 +390,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
-# 11.11.12: Shorten Telegram trade/CHoCH alerts to direction, action, reason, price and order status.
-VERSION = "11.11.12"
+# 11.11.13: Correct line breaks in compact Telegram trade/CHoCH alerts.
+VERSION = "11.11.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24248,7 +24248,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.12)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.13)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -30096,21 +30096,21 @@ def data_thread():
                             else _choch_message_direction
                         )
                         _fresh_timing_msg = (
-                            f"📌 [CHoCH 청산] {mode} | {_session_display}\\n"
-                            f"• 시각: {_timing_signal_event_text} KST\\n"
-                            f"• 근거: 5분봉 {_choch_word} CHoCH 확인\\n"
-                            "• 조치: 보유 ETF 청산만 · 반대 방향 신규진입 없음\\n"
-                            f"{_telegram_price_line}\\n"
+                            f"📌 [CHoCH 청산] {mode} | {_session_display}\n"
+                            f"• 시각: {_timing_signal_event_text} KST\n"
+                            f"• 근거: 5분봉 {_choch_word} CHoCH 확인\n"
+                            "• 조치: 보유 ETF 청산만 · 반대 방향 신규진입 없음\n"
+                            f"{_telegram_price_line}\n"
                             f"• 상태: {_trade_status}"
                         )
                     else:
                         _fresh_timing_msg = (
-                            f"📌 [매매] {mode} | {_session_display}\\n"
-                            f"• 시각: {_timing_signal_event_text} KST\\n"
-                            f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\\n"
-                            f"• 판단: {target_word}\\n"
-                            f"• 근거: {_telegram_reason}\\n"
-                            f"{_telegram_price_line}\\n"
+                            f"📌 [매매] {mode} | {_session_display}\n"
+                            f"• 시각: {_timing_signal_event_text} KST\n"
+                            f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
+                            f"• 판단: {target_word}\n"
+                            f"• 근거: {_telegram_reason}\n"
+                            f"{_telegram_price_line}\n"
                             f"• 상태: {_trade_status}"
                         )
                     if startup_replay_signal:
