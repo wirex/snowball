@@ -42,6 +42,12 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertNotIn('aligned == "BULLISH" and bullish_structure_blocked', source)
         self.assertNotIn('aligned == "BEARISH" and bearish_structure_blocked', source)
 
+    def test_ema_primary_direction_cannot_be_overridden_or_filtered_by_bos(self):
+        self.assertIn('"SWING_BOS_5M_FILTER_ENABLED": False', self.source)
+        self.assertIn('"SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False', self.source)
+        self.assertIn('_bos_final_authority_enabled = False', self.source)
+        self.assertIn('MAIN_SIGNAL_SOURCE != "EMA520"', self.source)
+
     def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
         fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")
         self.assertIn("is_observation_mode()", ast.get_source_segment(self.source, fn))

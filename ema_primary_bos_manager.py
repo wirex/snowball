@@ -22,10 +22,10 @@ def resolve_ema_primary_bos_actions(
     bos_status: object = "WATCH",
     bos_structure_bias: object = "MIXED",
 ) -> dict:
-    """Use EMA as an entry-timing candidate under the confirmed 5m BOS direction.
+    """Use a confirmed completed-bar EMA flip as the primary entry direction.
 
-    A countertrend EMA cross never creates an entry. A fresh opposite CHoCH exits
-    the old position only; it does not reverse into the new direction.
+    5m BOS does not veto an EMA direction change. A fresh opposite CHoCH remains
+    an independent exit-only risk event; same-direction BOS does not add size here.
     """
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
@@ -34,16 +34,11 @@ def resolve_ema_primary_bos_actions(
     status = str(bos_status or "WATCH").upper().strip()
     event_type = str(bos_event_type or "").upper().strip()
 
-    bos_ready = bool(bos in _DIRECTIONS and status in {"CONFIRMED", "ACTIVE"})
-    structure_opposes_ema = bool(
-        ema in _DIRECTIONS and structure in _DIRECTIONS and structure != ema
-    )
+    # EMA5/EMA20 owns direction. BOS direction/status/structure are diagnostics
+    # and cannot suppress a freshly confirmed EMA reversal.
     ema_entry = bool(
         ema in _DIRECTIONS
         and ema_direction_changed
-        and bos_ready
-        and bos == ema
-        and not structure_opposes_ema
         and event_type not in _CHOCH_TYPES
     )
     # Use the direction before the fresh CHoCH, not the faster EMA candidate:
@@ -62,9 +57,7 @@ def resolve_ema_primary_bos_actions(
         "bos_status": status,
         "bos_structure_bias": structure,
         "ema_entry": ema_entry,
-        "ema_entry_blocked_by_bos": bool(
-            ema in _DIRECTIONS and ema_direction_changed and not ema_entry
-        ),
+        "ema_entry_blocked_by_bos": False,
         "bos_add_entry": False,
         "choch_exit": choch_exit,
     }
