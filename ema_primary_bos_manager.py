@@ -58,10 +58,12 @@ def resolve_ema_primary_bos_actions(
         and ema_latest
     )
     structural_event = event_type in (_CHOCH_TYPES | {"BOS", "IMPULSE"})
-    # A fresh opposite structural break is a reversal relative to the active final
-    # direction, even if the BOS observer's independent label still says "BOS".
+    # Do not let BOS/CHoCH create an action without a valid EMA baseline.
+    # Once a valid final direction exists, a fresh opposite structure event may
+    # still reverse it even if the current EMA candidate is temporarily unavailable.
     choch_exit = bool(
-        bos_new_event
+        ema in _DIRECTIONS
+        and bos_new_event
         and bos_latest
         and structural_event
         and direction_reference in _DIRECTIONS
