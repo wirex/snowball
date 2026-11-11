@@ -390,8 +390,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.06: Make bare /exit a status-only query; require explicit /exit on or /exit off to change state.
 # 11.11.07: Remove EMA5/EMA20 minimum separation margins from golden/dead cross detection; retain completed-bar confirmation.
 # 11.11.08: Fix the EMA gap helper docstring after the zero-margin update.
-# 11.11.10: Make completed 5m BOS authoritative over EMA candidates; allow entries only when EMA and confirmed BOS agree.
-VERSION = "11.11.10"
+# 11.11.11: Preserve structure-bias authority labels in final-direction telemetry.
+VERSION = "11.11.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -24248,7 +24248,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.10)\n\n"
+            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.11)\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -28763,8 +28763,11 @@ def data_thread():
                 quant_result["TREND_DIRECTION"] = new_signal
                 quant_result["FINAL_SIGNAL_DIRECTION"] = new_signal
                 quant_result["SIGNAL"] = new_signal
+                _bos_direction_authority = str(
+                    quant_result.get("BOS_DIRECTION_AUTHORITY") or "SWING_BOS_5M"
+                ).upper().strip()
                 quant_result["SIGNAL_ENGINE"] = "SWING_BOS_5M"
-                quant_result["BOS_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                quant_result["BOS_DIRECTION_AUTHORITY"] = _bos_direction_authority
                 quant_result["BOS_ENTRY_ALLOWED"] = bool(
                     is_bos_entry_allowed(
                         _bos_final_status,
@@ -28798,10 +28801,10 @@ def data_thread():
                     )
                     entry_filter_allowed = False
                 quant_result["REASON"] = reason
-                LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = _bos_direction_authority
                 if mode == "USA":
-                    LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
-                    quant_result["USA_DIRECTION_AUTHORITY"] = "SWING_BOS_5M"
+                    LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = _bos_direction_authority
+                    quant_result["USA_DIRECTION_AUTHORITY"] = _bos_direction_authority
                     quant_result["USA_QUANT_DIRECTION"] = _ema_candidate
                     quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = _ema_candidate
                 _capture_ai_quant_snapshot(quant_result, mode=mode)
