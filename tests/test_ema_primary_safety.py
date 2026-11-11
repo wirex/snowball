@@ -58,7 +58,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"', self.source)
         self.assertIn('day_end = "1700" if bool(now_ny.dst()) else "1800"', self.source)
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
-        self.assertIn('"KST 05:00~07:00 익일 (서머타임)', self.source)
+        self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
     def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
         fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")
