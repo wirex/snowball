@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.11.01** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.12.03** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -66,8 +66,8 @@ Removed unreachable legacy price-pattern/Major Swing direction engines, obsolete
 - **DAY**: KST 10:00~17:00 during U.S. daylight-saving time / 10:00~18:00 during standard time. With `/auto on`, BUY/SELL are allowed from 10:00 until 10 minutes before close; all SOXL/SOXS holdings are liquidated in the final 10-minute window (KST 16:50 during daylight time / 17:50 during standard time).
 - **PREMARKET**: NY 04:00~09:30; KST 17:00~22:30 during daylight-saving time / 18:00~23:30 during standard time. `/auto on` allows BUY/SELL throughout the session from its start.
 - **REGULAR**: NY 09:30~16:00; KST 22:30~05:00 next day during daylight-saving time / 23:30~06:00 next day during standard time. `/auto on` allows BUY/SELL throughout the session, subject to the configured earliest start and existing signal/risk controls.
-- **AFTER**: KST 05:00~08:00 next day during daylight-saving time / 06:00~08:00 next day during standard time. `/auto on` allows BUY/SELL through the KIS AFTER session close.
-- **GAP**: KST 08:00~10:00, between AFTER close and DAY open. No automatic orders are sent; USA mode and direction state remain active without a session reset.
+- **AFTER**: KST 05:00~07:00 next day during daylight-saving time / 06:00~07:00 next day during standard time. `/auto on` allows BUY/SELL through the KIS AFTER session close.
+- **GAP**: KST 07:00~10:00, between AFTER close and DAY open. No automatic orders are sent; USA mode and direction state remain active without a session reset.
 - **CLOSED**: automatic orders are blocked.
 
 Manual Telegram commands use a separate path; market-session rules and execution checks still apply to actual orders.
@@ -136,9 +136,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.11.01**
+**11.12.03**
 
 ### Recent Version History
+
+- **11.12.03** — Keep KIS minute-bar/EMA/BOS/CHoCH processing running during USA GAP (KST 07:00~10:00) while suppressing routine Telegram notices. Preserve manual command replies, actual fills, stop-loss, and failed-order/liquidation alerts; no calculation or risk/order path is paused.
 
 - **11.11.01** — Show the correct traffic-light marker before BULLISH/BEARISH/NEUTRAL in log files and Telegram; use the market's EMA final direction, not BOS/CHoCH context, for the Telegram header light. Trading and order logic are unchanged.
 
