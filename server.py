@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.22
-# 11.12.22: Remove obsolete automatic Naver EMA-cross/GainzAlgo observer queues and background thread; preserve EMA direction, confirmation, orders, risk controls, and manual /ai context.
+# Version: 11.12.23
+# 11.12.23: Remove unused USA premarket snapshot polling/history and duplicate Yahoo quote batch; retain KOR premarket snapshots and live USA NQ/SOXX/macro entry-risk filters.
 # Version: 11.12.20
 # 11.12.20: Use order payload price for sheet audit to safely handle KOR market SELL orders.
 # Version: 11.12.13
@@ -421,7 +421,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.22"
+VERSION = "11.12.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1252,10 +1252,7 @@ LIVE_CONFIG = {
     # KOR 장전 데이터는 1시간 누적 유지. Telegram 리포트는 개장 30분 전부터 10분 간격.
     "PREMARKET_SNAPSHOT_INTERVAL_SEC": 300,
     "KOR_PREMARKET_REPORT_INTERVAL_SEC": 600,
-    "USA_PREMARKET_OBSERVE_MINUTES": 120,
-    "USA_PREMARKET_SNAPSHOT_INTERVAL_SEC": 600,
     "PREMARKET_HISTORY_MAX": 20,
-    "USA_PREMARKET_HISTORY_MAX": 20,
 
     "PREMARKET_FINAL_SIGNAL": "NEUTRAL",
     "PREMARKET_SIGNAL_STRENGTH": "NEUTRAL",
@@ -1359,9 +1356,9 @@ KOR_NOTIFY_DONE = False
 USA_EARLY_NOTIFY_DONE = False
 USA_OPEN_NOTIFY_DONE = False
 
-# 장전 1시간 관찰 이력 (Gemini 최종판단 시 추세로 전달)
-PREMARKET_HISTORY = {"KOR": [], "USA": []}
-PREMARKET_LAST_SNAPSHOT_TS = {"KOR": 0.0, "USA": 0.0}
+# KOR 장전 관찰 이력. USA 자동 장전 스냅샷은 11.12.23에서 제거.
+PREMARKET_HISTORY = {"KOR": []}
+PREMARKET_LAST_SNAPSHOT_TS = {"KOR": 0.0}
 # 9.23.01: EARLY REVERSAL 후보 상태
 # 4봉 강제전환/후보 로직은 제거하고, 초기 반전 구조 자체를 확인한다.
 EARLY_REVERSAL_CANDIDATE = {
@@ -17473,15 +17470,9 @@ class GeminiDailyLimitReached(RuntimeError):
 
 
 def collect_premarket_snapshot(market):
-    """장전 핵심 데이터를 시장별 설정 간격으로 수집한다.
-
-    Gemini를 호출하지 않고 외부 데이터만 저장한다. 최종판단 시점에
-    누적된 이력을 한 번에 Gemini에 전달한다.
-    KOR: 미국 반도체/리스크 지표 + KOSPI200 선물
-    USA: SOXX/반도체 TOP10 + SOXX 모멘텀을 핵심으로 사용하고, NQ/VIX/SOXL은 보조지표로 사용한다.
-    """
+    """Collect and retain KOR premarket context only; USA uses live risk-filter data paths."""
     market = str(market or "").upper().strip()
-    if market not in ("KOR", "USA"):
+    if market != "KOR":
         return None
 
     now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -17491,129 +17482,65 @@ def collect_premarket_snapshot(market):
         "data": {},
     }
 
-    if market == "USA":
-        symbols = [
-            ("NQ=F", "NQ"),
-            ("SOXX", "SOXX"),
-            ("NVDA", "NVDA"),
-            ("MU", "MU"),
-            ("^VIX", "VIX"),
-            ("^TNX", "US10Y"),
-            ("SOXL", "SOXL"),
-        ]
-        for symbol, label in symbols:
-            try:
-                ref_mode = "futures" if symbol == "NQ=F" else ("index" if symbol in ("^VIX", "^TNX") else "last_rth")
-                price, ref, pct, ts = fetch_yahoo_last_change(
-                    symbol,
-                    reference_mode=ref_mode,
-                )
-                if pct is not None or (symbol == "^TNX" and price is not None):
-                    item = {
-                        "price": float(price) if price is not None else None,
-                        "pct": float(pct) if pct is not None else None,
-                    }
-                    if symbol == "^TNX":
-                        item["yield_pct"] = float(price) if price is not None else None
-                        item["change_pp"] = (
-                            float(price) - float(ref)
-                            if price is not None and ref is not None else None
-                        )
-                        item["change_bp"] = (
-                            (float(price) - float(ref)) * 100.0
-                            if price is not None and ref is not None else None
-                        )
-                    snapshot["data"][label] = item
-            except Exception as e:
-                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
-
+    symbols = [
+        ("SOXX", "SOXX"),
+        ("MU", "MU"),
+        ("SKHY", "SKHY"),
+        ("NVDA", "NVDA"),
+        ("SOXL", "SOXL"),
+        ("VIXY", "VIXY"),
+        ("^TNX", "US10Y"),
+        ("QQQ", "QQQ"),
+    ]
+    for symbol, label in symbols:
         try:
-            nq = fetch_yahoo_intraday_window_changes("NQ=F", (5, 15, 30, 60, 120))
-            if nq:
-                snapshot["data"]["NQ_WINDOW"] = {
-                    k: float(v) for k, v in nq.items()
-                    if isinstance(v, (int, float))
+            ref_mode = "index" if symbol in ("^VIX", "^TNX") else "last_rth"
+            price, ref, pct, ts = fetch_yahoo_last_change(
+                symbol,
+                reference_mode=ref_mode,
+            )
+            if pct is None:
+                pct = fetch_yahoo_daily_change(symbol)
+            if pct is not None or (symbol == "^TNX" and price is not None):
+                item = {
+                    "price": float(price) if price is not None else None,
+                    "pct": float(pct) if pct is not None else None,
                 }
+                if symbol == "^TNX":
+                    item["yield_pct"] = float(price) if price is not None else None
+                    item["change_pp"] = (
+                        float(price) - float(ref)
+                        if price is not None and ref is not None else None
+                    )
+                    item["change_bp"] = (
+                        (float(price) - float(ref)) * 100.0
+                        if price is not None and ref is not None else None
+                    )
+                snapshot["data"][label] = item
         except Exception as e:
-            log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA NQ window 실패: {e}")
+            log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR {symbol} 실패: {e}")
 
-        # 9.23.31: 장전 리포트용 반도체 TOP10 snapshot
-        for symbol, label in SOXX_TOP10_COMPONENTS:
-            try:
-                price, ref, pct, ts = fetch_yahoo_last_change(
-                    symbol,
-                    reference_mode="last_rth",
-                )
-                if pct is not None:
-                    snapshot["data"][f"SEMICON_{symbol}"] = {
-                        "price": float(price) if price is not None else None,
-                        "pct": float(pct),
-                        "label": label,
-                    }
-            except Exception as e:
-                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] USA {symbol} 실패: {e}")
+    try:
+        k200f = fetch_k200_futures_quote()
+        if k200f:
+            snapshot["data"]["K200F"] = {
+                "price": float(k200f.get("price", 0) or 0),
+                "pct": float(k200f.get("pct", 0) or 0),
+                "pt": float(k200f.get("pt", 0) or 0),
+            }
+    except Exception as e:
+        log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR K200F 실패: {e}")
 
-    else:
-        symbols = [
-            ("SOXX", "SOXX"),
-            ("MU", "MU"),
-            ("SKHY", "SKHY"),
-            ("NVDA", "NVDA"),
-            ("SOXL", "SOXL"),
-            ("VIXY", "VIXY"),
-            ("^TNX", "US10Y"),
-            ("QQQ", "QQQ"),
-        ]
-        for symbol, label in symbols:
-            try:
-                ref_mode = "index" if symbol in ("^VIX", "^TNX") else "last_rth"
-                price, ref, pct, ts = fetch_yahoo_last_change(
-                    symbol,
-                    reference_mode=ref_mode,
-                )
-                if pct is None:
-                    pct = fetch_yahoo_daily_change(symbol)
-                if pct is not None or (symbol == "^TNX" and price is not None):
-                    item = {
-                        "price": float(price) if price is not None else None,
-                        "pct": float(pct) if pct is not None else None,
-                    }
-                    if symbol == "^TNX":
-                        item["yield_pct"] = float(price) if price is not None else None
-                        item["change_pp"] = (
-                            float(price) - float(ref)
-                            if price is not None and ref is not None else None
-                        )
-                        item["change_bp"] = (
-                            (float(price) - float(ref)) * 100.0
-                            if price is not None and ref is not None else None
-                        )
-                    snapshot["data"][label] = item
-            except Exception as e:
-                log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR {symbol} 실패: {e}")
-
-        try:
-            k200f = fetch_k200_futures_quote()
-            if k200f:
-                snapshot["data"]["K200F"] = {
-                    "price": float(k200f.get("price", 0) or 0),
-                    "pct": float(k200f.get("pct", 0) or 0),
-                    "pt": float(k200f.get("pt", 0) or 0),
-                }
-        except Exception as e:
-            log_to_file(f"⚠️ [PREMARKET SNAPSHOT] KOR K200F 실패: {e}")
-
-    history = PREMARKET_HISTORY.setdefault(market, [])
+    history = PREMARKET_HISTORY.setdefault("KOR", [])
     history.append(snapshot)
-    max_len_key = ("USA_PREMARKET_HISTORY_MAX" if market == "USA" else "PREMARKET_HISTORY_MAX")
-    max_len = int(LIVE_CONFIG.get(max_len_key, 20) or 20)
+    max_len = int(LIVE_CONFIG.get("PREMARKET_HISTORY_MAX", 20) or 20)
     if len(history) > max_len:
         del history[:-max_len]
 
-    PREMARKET_LAST_SNAPSHOT_TS[market] = time.time()
+    PREMARKET_LAST_SNAPSHOT_TS["KOR"] = time.time()
     log_to_file(
-        f"📡 [PREMARKET {market}] {snapshot['kst']} 데이터 수집 "
-        f"({len(history)}회 / {int(LIVE_CONFIG.get('USA_PREMARKET_OBSERVE_MINUTES', 120) or 120) if market == 'USA' else 60}분 관찰)"
+        f"📡 [PREMARKET KOR] {snapshot['kst']} 데이터 수집 "
+        f"({len(history)}회 / 60분 관찰)"
     )
     return snapshot
 
@@ -18283,8 +18210,6 @@ def check_pre_market_time():
         if str(premarket_cleanup_keys.get("USA") or "") != usa_cleanup_key:
             USA_EARLY_NOTIFY_DONE = False
             USA_OPEN_NOTIFY_DONE = False
-            PREMARKET_HISTORY["USA"] = []
-            PREMARKET_LAST_SNAPSHOT_TS["USA"] = 0.0
             LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
             LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
             LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
@@ -18328,29 +18253,7 @@ def check_pre_market_time():
             name="KORPreOpenVertex",
         ).start()
 
-    # --------------------------------------------------------------
 
-    # USA: 장전 데이터는 스냅샷 용도로만 수집한다.
-    # Vertex API는 정규장 5분 전(뉴욕 09:25)에 하루 1회만 호출하며, 이후 자동 재질의하지 않는다.
-    # --------------------------------------------------------------
-    usa_observe_minutes = int(
-        LIVE_CONFIG.get("USA_PREMARKET_OBSERVE_MINUTES", 120) or 120
-    )
-    usa_open_dt = datetime.combine(
-        now_ny.date(),
-        dtime(hour=9, minute=30),
-        tzinfo=ZoneInfo("America/New_York"),
-    )
-    usa_premarket_start = (usa_open_dt - timedelta(minutes=usa_observe_minutes)).strftime("%H%M")
-
-    if usa_trade_day and usa_premarket_start <= ny_time < "0930":
-        interval = int(
-            LIVE_CONFIG.get("USA_PREMARKET_SNAPSHOT_INTERVAL_SEC", 600) or 600
-        )
-        if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("USA", 0.0) >= interval:
-            collect_premarket_snapshot("USA")
-
-        # USA Vertex API is called once five minutes before regular open (09:25 New York time).
     usa_open_session_date = now_ny.strftime("%Y-%m-%d")
     if (
         usa_trade_day
@@ -30886,8 +30789,6 @@ if __name__ == "__main__":
                 LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = global_premarket_cleanup
                 USA_EARLY_NOTIFY_DONE = False
                 USA_OPEN_NOTIFY_DONE = False
-                PREMARKET_HISTORY["USA"] = []
-                PREMARKET_LAST_SNAPSHOT_TS["USA"] = 0.0
                 LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
                 LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
                 LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
