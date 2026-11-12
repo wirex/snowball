@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.21
-# 11.12.21: Clarify raw EMA5/EMA20 cross candidate alerts with explicit golden/dead-cross wording and EMA5/10/20 alignment status; preserve confirmation and trading paths.
+# Version: 11.12.22
+# 11.12.22: Remove obsolete automatic Naver EMA-cross/GainzAlgo observer queues and background thread; preserve EMA direction, confirmation, orders, risk controls, and manual /ai context.
 # Version: 11.12.20
 # 11.12.20: Use order payload price for sheet audit to safely handle KOR market SELL orders.
 # Version: 11.12.13
@@ -421,7 +421,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.21"
+VERSION = "11.12.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -467,9 +467,6 @@ from telegram_html import escape_telegram_html
 MAIN_SIGNAL_SOURCE = "EMA520"
 _GAINZALGO_LOCAL_STATE = {}
 _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
-_GAINZALGO_NAVER_RECHECK_QUEUE = []
-_GAINZALGO_NAVER_RECHECK_SEEN = {}
-_GAINZALGO_NAVER_RECHECK_LOCK = threading.Lock()
 
 # Telegram command replies are isolated to the polling thread so background alerts
 # cannot accidentally inherit the manual-command bypass during USA GAP.
@@ -7161,18 +7158,6 @@ def save_engine_state(preserve_last_direction=True):
                 "FINAL_DIRECTION_EVENT_STATE": dict(
                     ((LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}).get(mode) or {})
                     if isinstance(LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE"), dict) else {}
-                ),
-                "GOOGLE_AI_OBSERVER_LAST_TS": float(
-                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0
-                ),
-                "GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT": str(
-                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT", "") or ""
-                ),
-                "GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET": dict(
-                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET") or {}
-                ),
-                "GOOGLE_AI_OBSERVER_CROSS_PENDING": dict(
-                    LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING") or {}
                 ),
                 "CURRENT_MODE": mode,
                 "ENGINE_SESSION": LIVE_CONFIG.get(
@@ -18153,532 +18138,6 @@ def _schedule_kor_vertex_observation(
         return False
 
 
-def _restore_naver_cross_briefing_state():
-    """Restore cross-event deduplication data persisted with the trading state."""
-    if bool(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_STATE_RESTORED", False)):
-        return
-    try:
-        doc = _load_engine_state_document()
-        sessions = doc.get("sessions") or {}
-        latest_ts = 0.0
-        latest_event = ""
-        seen_by_market = {}
-        pending = {}
-        pending_ts = -1.0
-        for saved in sessions.values():
-            if not isinstance(saved, dict):
-                continue
-            try:
-                saved_ts = float(saved.get("GOOGLE_AI_OBSERVER_LAST_TS") or 0)
-            except (TypeError, ValueError):
-                saved_ts = 0.0
-            if saved_ts >= latest_ts:
-                latest_ts = saved_ts
-                latest_event = str(saved.get("GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT") or latest_event)
-            saved_seen = saved.get("GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET")
-            if isinstance(saved_seen, dict):
-                seen_by_market.update({
-                    str(k): str(v) for k, v in saved_seen.items() if k and v
-                })
-            saved_pending = saved.get("GOOGLE_AI_OBSERVER_CROSS_PENDING")
-            if isinstance(saved_pending, dict) and saved_pending:
-                try:
-                    created_ts = float(saved_pending.get("created_ts") or 0)
-                except (TypeError, ValueError):
-                    created_ts = 0.0
-                if created_ts >= pending_ts:
-                    pending, pending_ts = dict(saved_pending), created_ts
-
-        try:
-            runtime_ts = float(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_TS", 0) or 0)
-        except (TypeError, ValueError):
-            runtime_ts = 0.0
-        if runtime_ts <= 0 and latest_ts > 0:
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = latest_ts
-        if not str(LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT") or "") and latest_event:
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT"] = latest_event
-        runtime_seen = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET")
-        if not isinstance(runtime_seen, dict):
-            runtime_seen = {}
-        runtime_seen.update(seen_by_market)
-        LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET"] = runtime_seen
-        runtime_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
-        if not isinstance(runtime_pending, dict) or not runtime_pending:
-            if pending:
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = pending
-    except Exception as exc:
-        log_to_file(
-            f"⚠️ [NAVER CROSS BRIEFING] state restore failed: {type(exc).__name__}: {exc}"
-        )
-    finally:
-        LIVE_CONFIG["_GOOGLE_AI_OBSERVER_STATE_RESTORED"] = True
-
-
-def _queue_naver_ai_cross_briefing(quant_result, mode, quant_direction=None):
-    """Queue only a new completed-bar EMA5/EMA20 golden/dead cross; never alters Quant."""
-    if not isinstance(quant_result, dict):
-        return False
-    market = str(mode or "").upper().strip()
-    if market not in ("KOR", "USA"):
-        return False
-
-    golden = bool(quant_result.get("EMA520_GOLDEN_CROSS", False))
-    dead = bool(quant_result.get("EMA520_DEAD_CROSS", False))
-    if golden == dead:
-        return False
-
-    _restore_naver_cross_briefing_state()
-    cross_direction = "BULLISH" if golden else "BEARISH"
-    cross_type = "GOLDEN_CROSS" if golden else "DEAD_CROSS"
-    signal_ticker = str(USA_LEV if market == "USA" else KOR_LEV)
-    # EMA520_GOLDEN_CROSS/DEAD_CROSS preserve the raw mathematical cross.
-    # EMA520_CROSS_DIRECTION is post-filter and becomes NONE when the long EMA20 trend filter blocks it.
-    raw_cross_direction = str(
-        quant_result.get("EMA520_RAW_CROSS_DIRECTION") or cross_direction
-    ).upper().strip()
-    accepted_cross_direction = str(
-        quant_result.get("EMA520_CROSS_DIRECTION") or "NONE"
-    ).upper().strip()
-    trend_blocked_cross = str(
-        quant_result.get("EMA20_TREND_BLOCKED_CROSS") or "NONE"
-    ).upper().strip()
-    cross_filtered = bool(
-        raw_cross_direction == cross_direction
-        and (
-            trend_blocked_cross == cross_direction
-            or accepted_cross_direction != cross_direction
-        )
-    )
-    if cross_filtered:
-        cross_label = (
-            f"⚠️ 원시 {cross_type} 감지 ({cross_direction} 후보) — "
-            f"EMA20 장기추세 필터 차단 (장기추세={quant_result.get('EMA20_TREND_DIRECTION') or 'UNKNOWN'})"
-        )
-    else:
-        cross_icon = "🟢" if cross_direction == "BULLISH" else "🔴"
-        cross_label = f"{cross_icon} {cross_type} ({cross_direction})"
-    session_date = str(quant_result.get("EMA520_SESSION_DATE") or "").strip()
-    bar_key = str(
-        quant_result.get("EMA520_BAR_KEY")
-        or quant_result.get("EMA520_SIGNAL_BAR_KEY")
-        or ""
-    ).strip()
-    if not session_date or not bar_key:
-        return False
-
-    event_key = f"{market}:{session_date}:{bar_key}:{cross_type}"
-    seen = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET")
-    if not isinstance(seen, dict):
-        seen = {}
-        LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT_BY_MARKET"] = seen
-    if str(seen.get(market) or "") == event_key:
-        return False
-
-    seen[market] = event_key
-    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_CROSS_EVENT"] = event_key
-    reference_direction = str(
-        quant_direction
-        or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-        or LIVE_CONFIG.get("TREND_DIRECTION")
-        or "NEUTRAL"
-    ).upper().strip()
-    if reference_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-        reference_direction = "NEUTRAL"
-    trigger = (
-        f"{cross_label} | completed_bar={bar_key} | session={session_date}"
-    )
-    cross_fields = (
-        "EMA520_SESSION_DATE", "EMA520_BAR_KEY", "EMA520_SIGNAL_BAR_KEY",
-        "EMA520_CLOSE", "EMA5_VALUE", "EMA20_VALUE", "EMA20_SLOPE_PCT",
-        "EMA5_EMA20_GAP_PCT", "EMA520_CLOSE_VS_EMA20_PCT",
-        "EMA520_MIN_GAP_PCT", "EMA520_GAP_ALLOWED",
-        "EMA520_FAST_MIN_GAP_PCT", "EMA520_FAST_GAP_ALLOWED",
-        "EMA520_GOLDEN_CROSS", "EMA520_DEAD_CROSS", "EMA520_RAW_CROSS_DIRECTION",
-        "EMA520_CROSS_DIRECTION", "EMA20_TREND_DIRECTION", "EMA20_TREND_BLOCKED_CROSS",
-        "EMA520_ALIGNED_DIRECTION", "EMA520_DIRECTION_CHANGED",
-        "NAVER_CROSS_DIRECTION", "NAVER_CROSS_GATE_BLOCKED",
-        "NAVER_CROSS_GATE_REASON", "NAVER_CROSS_GATE_BEARISH_ALIGNED_BARS",
-        "NAVER_CROSS_GATE_REQUIRED_BARS",
-    )
-    cross_snapshot = {
-        key: quant_result.get(key) for key in cross_fields if key in quant_result
-    }
-    cross_snapshot["EVENT_CROSS_TYPE"] = cross_type
-    cross_snapshot["EVENT_CROSS_DIRECTION"] = cross_direction
-    cross_snapshot["EVENT_CROSS_FILTERED"] = cross_filtered
-    cross_snapshot["EVENT_RAW_CROSS_DIRECTION"] = raw_cross_direction
-    cross_snapshot["EVENT_ACCEPTED_CROSS_DIRECTION"] = accepted_cross_direction
-    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {
-        "event_key": event_key,
-        "market": market,
-        "session": str(LIVE_CONFIG.get("USA_SESSION") or "") if market == "USA" else "REGULAR",
-        "session_date": session_date,
-        "bar_key": bar_key,
-        "cross_direction": cross_direction,
-        "signal_ticker": signal_ticker,
-        "trigger": trigger,
-        "cross_snapshot": cross_snapshot,
-        "quant_direction": reference_direction,
-        "created_ts": time.time(),
-    }
-    log_to_file(
-        f"🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | {event_key} "
-        f"| raw_cross={raw_cross_direction} accepted_cross={accepted_cross_direction} "
-        f"filtered={cross_filtered} | Quant(reference)={reference_direction} | cooldown=300s"
-    )
-    try:
-        save_engine_state()
-    except Exception as exc:
-        log_to_file(
-            f"⚠️ [NAVER CROSS BRIEFING] cross queue persist failed: {type(exc).__name__}: {exc}"
-        )
-    return True
-
-
-def _queue_gainzalgo_naver_recheck(gainz_event, market, direction):
-    """Queue a Naver market-briefing recheck for a fresh GainzAlgo signal; observation only."""
-    if not isinstance(gainz_event, dict):
-        return False
-    market = str(market or "").upper().strip()
-    direction = str(direction or "").upper().strip()
-    if market not in ("KOR", "USA") or direction not in ("BULLISH", "BEARISH"):
-        return False
-
-    event_key = str(gainz_event.get("event_key") or "").strip()
-    if not event_key:
-        return False
-
-    now_ts = time.time()
-    with _GAINZALGO_NAVER_RECHECK_LOCK:
-        if event_key in _GAINZALGO_NAVER_RECHECK_SEEN:
-            return False
-        _GAINZALGO_NAVER_RECHECK_SEEN[event_key] = now_ts
-        if len(_GAINZALGO_NAVER_RECHECK_SEEN) > 200:
-            _oldest = sorted(
-                _GAINZALGO_NAVER_RECHECK_SEEN.items(),
-                key=lambda item: item[1],
-            )[:100]
-            for _old_key, _old_ts in _oldest:
-                _GAINZALGO_NAVER_RECHECK_SEEN.pop(_old_key, None)
-
-        if len(_GAINZALGO_NAVER_RECHECK_QUEUE) >= 20:
-            _dropped = _GAINZALGO_NAVER_RECHECK_QUEUE.pop(0)
-            log_to_file(
-                "⚠️ [GAINZALGO NAVER RECHECK] queue full; dropped oldest queued event "
-                f"event={str(_dropped.get('event_key') or '')[:24]}"
-            )
-        _GAINZALGO_NAVER_RECHECK_QUEUE.append({
-            "event_key": event_key,
-            "market": market,
-            "direction": direction,
-            "signal": str(gainz_event.get("signal") or "").upper().strip(),
-            "symbol": str(gainz_event.get("symbol") or ""),
-            "interval": str(gainz_event.get("interval") or "1"),
-            "price": gainz_event.get("price"),
-            "bar_close_time_ms": gainz_event.get("bar_close_time_ms"),
-            "queued_ts": now_ts,
-        })
-
-    log_to_file(
-        f"🔎 [GAINZALGO NAVER RECHECK] queued | market={market} direction={direction} "
-        f"| symbol={gainz_event.get('symbol') or '-'} "
-        f"| event={event_key[:24]} | Naver refresh in observer thread"
-    )
-    return True
-
-
-def naver_signal_observer_thread():
-    """Refresh Naver briefing metadata for diagnostics; never score news or affect Quant."""
-    log_to_file(
-        "📰 [NAVER SIGNAL OBSERVER] started | raw Naver briefing metadata only; "
-        "news direction scoring and cross-direction gating are disabled"
-    )
-    while True:
-        try:
-            _restore_naver_cross_briefing_state()
-
-            # Naver publication metadata is retained for diagnostics; it cannot vote on direction.
-
-            # 10.29.18: On every fresh GainzAlgo BUY/SELL event, refresh the latest Naver
-            # AI market briefing in this background thread. Never block or change orders.
-            _gainz_naver_recheck = None
-            with _GAINZALGO_NAVER_RECHECK_LOCK:
-                if _GAINZALGO_NAVER_RECHECK_QUEUE:
-                    _gainz_naver_recheck = _GAINZALGO_NAVER_RECHECK_QUEUE.pop(0)
-
-            if isinstance(_gainz_naver_recheck, dict):
-                _gainz_market = str(_gainz_naver_recheck.get("market") or "").upper().strip()
-                _gainz_direction = str(_gainz_naver_recheck.get("direction") or "NEUTRAL").upper().strip()
-                _gainz_event_key = str(_gainz_naver_recheck.get("event_key") or "")
-                try:
-                    _gainz_naver_cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
-                    if not isinstance(_gainz_naver_cache, dict):
-                        _gainz_naver_cache = {}
-                    try:
-                        _gainz_fetch_ts = float(_gainz_naver_cache.get("fetched_ts") or 0.0)
-                        _gainz_cache_age = max(0.0, time.time() - _gainz_fetch_ts)
-                        _gainz_refresh_succeeded = (
-                            _gainz_fetch_ts > 0
-                            and _gainz_cache_age <= 900.0
-                        )
-                    except (TypeError, ValueError):
-                        _gainz_refresh_succeeded = False
-                        _gainz_cache_age = 999999.0
-
-                    _gainz_naver_direction = str(
-                        _gainz_naver_cache.get("direction") or "UNAVAILABLE"
-                    ).upper().strip()
-                    if (
-                        not _gainz_refresh_succeeded
-                        or _gainz_cache_age > 3600.0
-                        or not bool(_naver_briefing_publication_status(
-                            _gainz_naver_cache.get("published_date"),
-                            _gainz_naver_cache.get("published_time"),
-                        ).get("published_fresh"))
-                        or _gainz_naver_direction not in ("BULLISH", "BEARISH", "NEUTRAL")
-                    ):
-                        _gainz_naver_direction = "UNAVAILABLE"
-
-                    _gainz_naver_analysis_cache = dict(_gainz_naver_cache)
-                    _gainz_naver_analysis_cache["direction"] = _gainz_naver_direction
-                    _gainz_news_analysis = _build_gainz_integrated_news_signal(
-                        _gainz_naver_analysis_cache,
-                        market=_gainz_market,
-                    )
-                    _gainz_news_direction = str(
-                        _gainz_news_analysis.get("direction") or "UNAVAILABLE"
-                    ).upper().strip()
-                    _gainz_direction_icons = {
-                        "BULLISH": "🟢", "BEARISH": "🔴",
-                        "MIXED": "🟡", "NEUTRAL": "🟡",
-                        "UNAVAILABLE": "❔",
-                    }
-                    if _gainz_news_direction == _gainz_direction:
-                        _gainz_verdict = "✅ 통합 뉴스와 같은 방향"
-                    elif _gainz_news_direction in ("BULLISH", "BEARISH"):
-                        _gainz_verdict = "⚠️ 통합 뉴스와 방향 불일치 — 참고"
-                    elif _gainz_news_direction == "MIXED":
-                        _gainz_verdict = "🟡 뉴스 출처별 방향 혼조"
-                    elif _gainz_news_direction == "NEUTRAL":
-                        _gainz_verdict = "🟡 뉴스 방향 중립"
-                    else:
-                        _gainz_verdict = "🟡 통합 뉴스 자료 부족"
-
-                    _gainz_source_lines = []
-                    for _gainz_source_row in (_gainz_news_analysis.get("sources") or []):
-                        _gainz_source_name = str(_gainz_source_row.get("source") or "뉴스")
-                        _gainz_source_direction = str(
-                            _gainz_source_row.get("direction") or "UNAVAILABLE"
-                        ).upper().strip()
-                        _gainz_source_icon = _gainz_direction_icons.get(
-                            _gainz_source_direction, "❔"
-                        )
-                        _gainz_source_count = int(_gainz_source_row.get("article_count") or 0)
-                        _gainz_source_count_text = (
-                            f" ({_gainz_source_count}건)" if _gainz_source_count else ""
-                        )
-                        _gainz_source_reason = str(_gainz_source_row.get("reason") or "")
-                        _gainz_source_lines.append(
-                            f"• {_gainz_source_name}: {_gainz_source_icon} "
-                            f"{_gainz_source_direction}{_gainz_source_count_text}"
-                            + (f" — {_gainz_source_reason}" if _gainz_source_reason else "")
-                        )
-                    _gainz_source_text = "\n".join(_gainz_source_lines)
-                    _gainz_headline_lines = [
-                        f"  - [{row.get('source') or '해외 뉴스'}] "
-                        f"{_global_news_clean_text(row.get('title'), 180)} "
-                        f"({row.get('published') or '시각 미확인'})"
-                        for row in (_gainz_news_analysis.get("headlines") or [])[:3]
-                    ]
-                    _gainz_headline_text = "\n".join(_gainz_headline_lines)
-                    _gainz_summary = ""
-                    _gainz_briefing_text = str(_gainz_naver_cache.get("briefing") or "")
-                    _gainz_summary_match = re.search(
-                        r"• 요약:\s*(.+)", _gainz_briefing_text
-                    )
-                    if _gainz_summary_match:
-                        _gainz_summary = _gainz_summary_match.group(1).strip()[:360]
-                    _gainz_published = str(
-                        _gainz_naver_cache.get("published_date") or "확인 불가"
-                    )
-                    _gainz_published_time = str(
-                        _gainz_naver_cache.get("published_time") or "확인 불가"
-                    )
-                    _gainz_reason = str(
-                        _gainz_naver_cache.get("reason") or "분류 근거 없음"
-                    )
-                    _gainz_symbol = str(_gainz_naver_recheck.get("symbol") or "-")
-                    try:
-                        _gainz_price = float(_gainz_naver_recheck.get("price") or 0.0)
-                        _gainz_price_text = f"{_gainz_price:,.4f}" if _gainz_price else "확인 불가"
-                    except (TypeError, ValueError):
-                        _gainz_price_text = "확인 불가"
-                    if _gainz_market == "USA":
-                        try:
-                            _gainz_session = str(
-                                get_usa_session(datetime.now(ZoneInfo("America/New_York"))) or "UNKNOWN"
-                            ).upper()
-                        except Exception:
-                            _gainz_session = "UNKNOWN"
-                    else:
-                        _gainz_session = "REGULAR"
-
-                    _gainz_msg = (
-                        "🔎 [GAINZALGO 신호 + 통합 뉴스 분석]\n"
-                        f"• 시장/세션: {_gainz_market} / {_gainz_session}\n"
-                        f"• GainzAlgo 차트 신호: {_gainz_direction_icons.get(_gainz_direction, '❔')} "
-                        f"{_gainz_direction} ({_gainz_naver_recheck.get('signal') or '-'})\n"
-                        f"• 신호 종목/가격: {_gainz_symbol} / {_gainz_price_text}\n"
-                        f"• 통합 뉴스 방향: {_gainz_direction_icons.get(_gainz_news_direction, '❔')} "
-                        f"{_gainz_news_direction} — {_gainz_news_analysis.get('reason') or '근거 없음'}\n"
-                        f"• GainzAlgo 대비: {_gainz_verdict}\n"
-                        + "• 출처별 뉴스 판단:\n"
-                        + (_gainz_source_text + "\n" if _gainz_source_text else "• 출처별 자료 없음\n")
-                        + f"• 네이버 발행일: {_gainz_published}\n"
-                        + f"• 네이버 발행 시간: {_gainz_published_time}\n"
-                        + (f"• 네이버 브리핑 요약: {_gainz_summary}\n" if _gainz_summary else "")
-                        + "• 방향성 관련 해외 기사:\n"
-                        + (_gainz_headline_text + "\n" if _gainz_headline_text else "  - 최근 분류 가능한 해외 기사 없음\n")
-                        + "ℹ️ 네이버·Reuters·CNBC의 최신 문맥을 통합한 참고 정보입니다. "
-                        "GainzAlgo 신호·자동매매·주문에는 영향을 주지 않습니다."
-                    )
-                    send_telegram_message(_gainz_msg)
-                    log_to_file(
-                        f"✅ [GAINZALGO NAVER RECHECK] completed | market={_gainz_market} "
-                        f"| GainzAlgo={_gainz_direction} | Naver={_gainz_naver_direction} "
-                        f"| verdict={_gainz_verdict} | event={_gainz_event_key[:24]}"
-                    )
-                except Exception as _gainz_naver_exc:
-                    log_to_file(
-                        f"⚠️ [GAINZALGO NAVER RECHECK] failed | event={_gainz_event_key[:24]} "
-                        f"| {type(_gainz_naver_exc).__name__}: {_gainz_naver_exc}"
-                    )
-                    try:
-                        send_telegram_message(
-                            "⚠️ [GAINZALGO 신호 — 통합 뉴스 분석 실패]\n"
-                            f"• 시장: {_gainz_market}\n"
-                            f"• GainzAlgo 방향: {_gainz_direction}\n"
-                            "• 네이버 또는 해외 뉴스 조회/분류에 실패했습니다. "
-                            "기존 GainzAlgo 매매 신호와 주문은 그대로 유지됩니다."
-                        )
-                    except Exception:
-                        pass
-                time.sleep(2)
-                continue
-
-            pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
-            if not isinstance(pending, dict) or not pending:
-                time.sleep(2)
-                continue
-
-            market = str(pending.get("market") or "").upper().strip()
-            if market not in ("KOR", "USA"):
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
-                log_to_file("⏭️ [NAVER CROSS BRIEFING] invalid pending market; dropped")
-                continue
-
-            event_key = str(pending.get("event_key") or "")
-            current_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
-            if not isinstance(current_pending, dict) or not current_pending:
-                continue
-            if str(current_pending.get("event_key") or "") != event_key:
-                pending = dict(current_pending)
-                event_key = str(pending.get("event_key") or "")
-                market = str(pending.get("market") or "").upper().strip()
-                if market not in ("KOR", "USA"):
-                    LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
-                    continue
-
-            trigger = str(pending.get("trigger") or "EMA5/EMA20 CROSS")
-            cross_direction = str(pending.get("cross_direction") or "NEUTRAL").upper().strip()
-            quant_direction = str(
-                pending.get("quant_direction")
-                or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
-                or "NEUTRAL"
-            ).upper().strip()
-            session = str(pending.get("session") or "")
-            session_date = str(pending.get("session_date") or "")
-            bar_key = str(pending.get("bar_key") or "")
-
-            current_pending = LIVE_CONFIG.get("_GOOGLE_AI_OBSERVER_CROSS_PENDING")
-            if isinstance(current_pending, dict) and str(current_pending.get("event_key") or "") == event_key:
-                LIVE_CONFIG["_GOOGLE_AI_OBSERVER_CROSS_PENDING"] = {}
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_MARKET"] = market
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_SESSION"] = session
-            LIVE_CONFIG["_GOOGLE_AI_OBSERVER_LAST_TS"] = time.time()
-            try:
-                save_engine_state()
-            except Exception as state_error:
-                log_to_file(
-                    f"⚠️ [NAVER CROSS BRIEFING] state persist failed: "
-                    f"{type(state_error).__name__}: {state_error}"
-                )
-
-            cache = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
-            if not isinstance(cache, dict):
-                cache = {}
-            publication = _naver_briefing_publication_status(
-                cache.get("published_date"), cache.get("published_time")
-            )
-            details = {
-                "published_fresh": bool(publication.get("published_fresh")),
-                "publication_status": str(publication.get("publication_status") or ""),
-                "published_date": str(cache.get("published_date") or ""),
-                "published_time": str(cache.get("published_time") or ""),
-                "direction": str(cache.get("direction") or "UNAVAILABLE"),
-                "reason": str(cache.get("reason") or ""),
-            }
-            if not details["published_fresh"]:
-                log_to_file(
-                    "⏭️ [NAVER CROSS BRIEFING] skipped — no fresh Naver briefing cache "
-                    f"| status={details.get('publication_status')}"
-                )
-                continue
-            cache_direction = str(details.get("direction") or cache.get("direction") or "UNAVAILABLE")
-            _direction_icons = {"BULLISH": "🟢", "BEARISH": "🔴", "NEUTRAL": "🟡"}
-            _quant_direction_normalized = str(quant_direction or "UNAVAILABLE").upper().strip()
-            _naver_direction_normalized = str(cache_direction or "UNAVAILABLE").upper().strip()
-            _quant_direction_label = f"{_direction_icons.get(_quant_direction_normalized, '❔')} {_quant_direction_normalized}"
-            _naver_direction_label = f"{_direction_icons.get(_naver_direction_normalized, '❔')} {_naver_direction_normalized}"
-            cross_snapshot = pending.get("cross_snapshot") or {}
-            if not isinstance(cross_snapshot, dict):
-                cross_snapshot = {}
-            _gate_blocked = bool(cross_snapshot.get("NAVER_CROSS_GATE_BLOCKED", False))
-            _gate_reason = str(cross_snapshot.get("NAVER_CROSS_GATE_REASON") or "").strip()
-            _gate_status_text = (
-                "⏸️ MA5/MA20 전환 보류 — 네이버 방향과 충돌하여 추가 완료봉 확인 대기"
-                if _gate_blocked
-                else "네이버 판단은 보조 확인으로만 사용; 단독 방향 변경/주문 없음"
-            )
-            message = (
-                "📰 [EMA5/EMA20 전환 — 네이버 AI 브리핑]\n"
-                f"• 시장: {market} / {session or '세션 미확인'}\n"
-                f"• 교차: {trigger}\n"
-                f"• EMA 계산 기준 종목: {pending.get('signal_ticker') or ('SOXL' if market == 'USA' else KOR_LEV)} (완료봉 종가 기준)\n"
-                f"• Quant 방향(참고): {_quant_direction_label}\n"
-                f"• 네이버 브리핑 판단: {_naver_direction_label}\n"
-                f"• 판단 근거: {details.get('reason') or cache.get('reason') or '분류 근거 없음'}\n"
-                f"• 네이버 발행일: {details.get('published_date') or '확인 불가'}\n"
-                f"• 네이버 발행 시간: {details.get('published_time') or '확인 불가'}\n"
-                f"• 전환 반영: {_gate_status_text}\n"
-                + (f"• 확인 사유: {_gate_reason}\n" if _gate_reason else "")
-                + f"• 완료봉: {bar_key} / 거래일: {session_date}\n\n"
-                + f"{cache.get('briefing') or '📰 [네이버 AI 브리핑] 조회 결과 없음'}\n\n"
-                + "ℹ️ 교차 알림 자체에서는 Google/Gemini API를 호출하지 않습니다."
-            )
-            # 11.09.07: Do not send the composite EMA5/EMA20 + Naver briefing
-            # to Telegram. Keep the observer, fresh-publication check and Naver
-            # reversal-confirmation gate processing above unchanged.
-            log_to_file(
-                f"⏭️ [NAVER CROSS BRIEFING] Telegram delivery disabled | "
-                f"market={market} cross={cross_direction} | Naver={cache_direction} "
-                f"| internal confirmation/gate processing retained | event={event_key}"
-            )
-        except Exception as exc:
-            log_to_file(f"⚠️ [NAVER CROSS BRIEFING] loop error: {type(exc).__name__}: {exc}")
-        time.sleep(2)
-
-
 def _run_scheduled_preopen_ai(market, session_date, time_label):
     """Run one explicitly scheduled Vertex analysis five minutes before a market opens."""
     # 10.28.10: Automatic Google AI requests are cross-triggered only; no scheduled pre-open call.
@@ -22624,10 +22083,6 @@ def _build_gainz_integrated_news_signal(naver_cache=None, market="USA"):
         "published_date": str(cache.get("published_date") or ""),
         "published_time": str(cache.get("published_time") or ""),
     }
-
-def _apply_naver_cross_direction_gate(new_signal, previous_signal, mode, quant_result, reason):
-    """Naver news sentiment is disabled and cannot gate a Quant direction change."""
-    return str(new_signal or "").upper().strip(), reason
 
 def _cancel_usa_vertex_reversal_confirmation_timer():
     """Cancel any pending one-minute USA direction-confirmation timer."""
@@ -28090,24 +27545,6 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 10.29.07: Use only a fresh, same-day Naver briefing as an optional MA5/MA20 reversal confirmation.
-            # Naver never creates a direction on its own; a conflict delays the reversal until
-            # strong EMA20/fast-reversal confirmation or three distinct aligned completed bars.
-            if MAIN_SIGNAL_SOURCE not in ("GAINZALGO", "SWING_BOS_5M", "EMA520") and not kor_gap_open_entry_active:
-                _naver_gate_signal_before = str(new_signal or "").upper().strip()
-                new_signal, reason = _apply_naver_cross_direction_gate(
-                    new_signal,
-                    prev_signal,
-                    mode,
-                    quant_result,
-                    reason,
-                )
-                if new_signal != _naver_gate_signal_before:
-                    log_to_file(
-                        f"🛡️ [NAVER MA520 GATE APPLY] {mode} "
-                        f"{_naver_gate_signal_before}→{new_signal} | {reason}"
-                    )
-
             # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
             if (
                 MAIN_SIGNAL_SOURCE != "GAINZALGO"
@@ -29107,17 +28544,6 @@ def data_thread():
                             )
                     else:
                         _gainz_event = None
-
-                if (
-                    _gainz_new_signal_event
-                    and isinstance(_gainz_event, dict)
-                    and str(_gainz_event.get("source") or "") == "GAINZALGO_PYTHON"
-                ):
-                    _queue_gainzalgo_naver_recheck(
-                        _gainz_event,
-                        market=mode,
-                        direction=new_signal,
-                    )
 
                 if not _gainz_new_signal_event:
                     _ema_wait_direction = normalize_bos_direction(
@@ -31020,15 +30446,6 @@ def data_thread():
                 if mode == "USA":
                     LIVE_CONFIG["_USA_LAST_DIRECTIONAL_SIGNAL"] = "NEUTRAL"
 
-            # 10.28.10: The Google AI observer is queued only from a completed EMA5/EMA20 cross.
-            # Its result remains Telegram-only and never feeds back into Quant or orders.
-            if MAIN_SIGNAL_SOURCE != "GAINZALGO":
-                _queue_naver_ai_cross_briefing(
-                    quant_result,
-                    mode=mode,
-                    quant_direction=LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or new_signal,
-                )
-
             # 10.23.03: Opening-order time override must not leak into the following loop.
             if kor_gap_open_entry_active:
                 LIVE_CONFIG.pop("_KOR_GAP_OPEN_ENTRY_IN_PROGRESS", None)
@@ -31383,11 +30800,6 @@ if __name__ == "__main__":
     t_data = threading.Thread(target=data_thread, name="DataThread", daemon=True)
     t_stop = threading.Thread(target=stop_loss_thread, name="StopLossThread", daemon=True)
     t_tele = threading.Thread(target=telegram_command_thread, name="TelegramThread", daemon=True)
-    t_ai_observer = threading.Thread(
-        target=naver_signal_observer_thread,
-        name="NaverSignalObserver",
-        daemon=True,
-    )
     t_macro_monitor = threading.Thread(
         target=usa_macro_mood_monitor_thread,
         name="USAMacroMoodMonitor",
@@ -31396,7 +30808,6 @@ if __name__ == "__main__":
     t_data.start()
     t_stop.start()
     t_tele.start()
-    t_ai_observer.start()
     t_macro_monitor.start()
 
     _system_start_msg = "🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다."
