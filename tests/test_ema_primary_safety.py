@@ -50,7 +50,12 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("update_final_direction_event_state(", self.source)
         self.assertIn('"FINAL_DIRECTION_EVENT_STATE"', self.source)
         self.assertIn('quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"', self.source)
-        self.assertIn('VERSION = "11.12.02"', self.source)
+        version_line = next(
+            line for line in self.source.splitlines()
+            if line.startswith("VERSION = ")
+        )
+        current_version = version_line.split('"')[1]
+        self.assertIn(f"# Version: {current_version}", self.source.splitlines()[:10])
         self.assertIn("evaluate_adaptive_fast_reversal(", self.source)
         self.assertIn('USA_EMA520_ADAPTIVE_FAST_ENABLED', self.source)
         self.assertIn('USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES', self.source)
