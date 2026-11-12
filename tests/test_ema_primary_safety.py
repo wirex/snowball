@@ -65,6 +65,20 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
+    def test_kor_and_usa_share_adaptive_ema_reversal_policy(self):
+        ema = _function(self.tree, "_calculate_ema520_cross_1m")
+        source = ast.get_source_segment(self.source, ema)
+
+        self.assertIn('mode in ("KOR", "USA") and fast', source)
+        self.assertIn('LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_ENABLED", True)', source)
+        self.assertIn('LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8)', source)
+        self.assertIn('LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES", 10)', source)
+        self.assertIn('adaptive_fast_mode != "FAST" or not fast_candidate_ok', source)
+        self.assertIn("kor_reversal_blocked = False", source)
+        self.assertNotIn("KOR_BEARISH_FAST_1BAR", source)
+        self.assertNotIn("KOR_BULLISH_FAST_1BAR", source)
+        self.assertNotIn("KOR_BEARISH_EARLY_2BAR", source)
+
     def test_whipsaw_liquidation_does_not_bypass_auto_off(self):
         fn = _function(self.tree, "_force_ema_whipsaw_auto_off_and_liquidate")
         self.assertIn("is_observation_mode()", ast.get_source_segment(self.source, fn))
