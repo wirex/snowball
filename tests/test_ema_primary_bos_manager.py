@@ -6,6 +6,7 @@ from ema_primary_bos_manager import (
     update_ema_whipsaw_state,
     update_final_direction_event_state,
     evaluate_adaptive_fast_reversal,
+    evaluate_countertrend_structure_gate,
     build_ema_telegram_evidence,
 )
 
@@ -92,6 +93,48 @@ class TestAdaptiveFastReversal(unittest.TestCase):
             metrics_ready=True,
         )
         self.assertEqual(result["mode"], "FAST")
+
+
+class TestCountertrendStructureGate(unittest.TestCase):
+    def test_initial_direction_and_same_direction_continuation_are_not_blocked(self):
+        self.assertTrue(
+            evaluate_countertrend_structure_gate("NEUTRAL", "BULLISH", bullish_structure_blocked=True)["allowed"]
+        )
+        self.assertTrue(
+            evaluate_countertrend_structure_gate("BULLISH", "BULLISH", bullish_structure_blocked=True)["allowed"]
+        )
+
+    def test_bullish_reversal_waits_when_60bar_down_structure_is_blocked(self):
+        result = evaluate_countertrend_structure_gate(
+            "BEARISH", "BULLISH", bullish_structure_blocked=True
+        )
+        self.assertFalse(result["allowed"])
+        self.assertTrue(result["blocked"])
+        self.assertEqual(result["reason"], "COUNTERTREND_60BAR_STRUCTURE_WAIT")
+
+    def test_bearish_reversal_waits_when_60bar_up_structure_is_blocked(self):
+        result = evaluate_countertrend_structure_gate(
+            "BULLISH", "BEARISH", bearish_structure_blocked=True
+        )
+        self.assertFalse(result["allowed"])
+        self.assertTrue(result["blocked"])
+
+    def test_reversal_is_allowed_after_structure_gate_releases(self):
+        self.assertTrue(
+            evaluate_countertrend_structure_gate("BEARISH", "BULLISH")["allowed"]
+        )
+        self.assertTrue(
+            evaluate_countertrend_structure_gate("BULLISH", "BEARISH")["allowed"]
+        )
+
+    def test_only_qualified_adaptive_fast_can_bypass_structure_wait(self):
+        result = evaluate_countertrend_structure_gate(
+            "BEARISH", "BULLISH",
+            bullish_structure_blocked=True,
+            fast_reversal_approved=True,
+        )
+        self.assertTrue(result["allowed"])
+        self.assertEqual(result["reason"], "ADAPTIVE_FAST_APPROVED")
 
 
 class TestTelegramDirectionEvidence(unittest.TestCase):
