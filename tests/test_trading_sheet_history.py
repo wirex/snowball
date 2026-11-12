@@ -1,0 +1,42 @@
+import unittest
+from pathlib import Path
+
+
+class TestTradingSheetHistoryPolicy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = (
+            Path(__file__).resolve().parents[1] / "server.py"
+        ).read_text(encoding="utf-8")
+
+    def test_sheet_allow_list_includes_decision_events(self):
+        for name in (
+            "is_buy_signal_row",
+            "is_buy_attempt_row",
+            "is_order_request_row",
+            "is_telegram_trade_command_row",
+        ):
+            self.assertIn(name, self.source)
+        self.assertIn("or is_buy_signal_row", self.source)
+        self.assertIn("or is_buy_attempt_row", self.source)
+        self.assertIn("or is_order_request_row", self.source)
+        self.assertIn("or is_telegram_trade_command_row", self.source)
+
+    def test_manual_trade_controls_are_written_to_decision_column(self):
+        self.assertIn('"/buy", "/bu", "/sell", "/se", "/sw", "/switch", "/swich"', self.source)
+        self.assertIn("log_to_sheet_col(COL_DECI, _trade_command_message, dedup_sec=0)", self.source)
+
+    def test_actual_order_request_is_logged_before_kis_post(self):
+        marker = 'f"📤 [ORDER REQUEST] {mode}'
+        self.assertIn(marker, self.source)
+        log_pos = self.source.index("log_to_sheet_col(COL_DECI, _order_request_message, dedup_sec=0)")
+        post_pos = self.source.index('res = kis_request("POST", url, headers=headers, json=data, timeout=10).json()', log_pos)
+        self.assertLess(log_pos, post_pos)
+
+    def test_buy_signal_is_still_observation_only_and_logged(self):
+        self.assertIn("log_to_all(COL_DECI, signal_msg)", self.source)
+        self.assertIn(r"\[BUY SIGNAL\]", self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()

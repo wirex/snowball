@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.18
-# 11.12.18: Escape raw comparison symbols before Telegram HTML parsing while preserving intentional <i>/<code> formatting.
+# Version: 11.12.19
+# 11.12.19: Restore Google Sheets DECISION history for BUY signals, KIS order requests and manual trading commands.
 # Version: 11.12.13
 # 11.12.13: Replace direction-only Telegram alerts with KOR/USA EMA candidate lifecycle stories; keep execution/fill alerts independent.
 # Version: 11.12.12
@@ -419,7 +419,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.18"
+VERSION = "11.12.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5135,6 +5135,21 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
+    # 11.12.19: DECISION rows that were already sent here were silently filtered out.
+    # Keep distinct audit events for direction decisions, buy attempts, broker order
+    # requests, manual Telegram trading commands, and verified fills.
+    is_buy_signal_row = bool(
+        re.search(r"(?m)^\s*🎯\s*\[BUY SIGNAL\]\s+(?:KOR|USA)\s+(?:BULLISH|BEARISH)\b", log_msg)
+    )
+    is_buy_attempt_row = bool(
+        re.search(r"(?m)^\s*📈\s*\[BUY\s+\d+\s*/\s*\d+차\]", log_msg)
+    )
+    is_order_request_row = bool(
+        re.search(r"(?m)^\s*📤\s*\[ORDER REQUEST\]\s+(?:KOR|USA)\s+(?:MANUAL|AUTO)\s+(?:BUY|SELL)\s+\S+\s+[\d,.]+주\b", log_msg)
+    )
+    is_telegram_trade_command_row = bool(
+        re.search(r"(?m)^\s*🕹️\s*\[TRADE COMMAND\]\s+(?:KOR|USA)\s+/", log_msg)
+    )
     is_operational_state_row = bool(
         re.search(r"\[(?:MODE|BOOT|SYSTEM|SESSION)\]", log_msg, flags=re.IGNORECASE)
     )
@@ -5158,6 +5173,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     if not (
         is_trade_signal_row
         or is_confirmed_fill_row
+        or is_buy_signal_row
+        or is_buy_attempt_row
+        or is_order_request_row
+        or is_telegram_trade_command_row
         or is_operational_state_row
         or is_ai_api_error_row
         or is_quant_fallback_row
@@ -5273,6 +5292,12 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             return "AI_API"
         if is_quant_fallback_row:
             return "QUANT_FALLBACK"
+        if is_telegram_trade_command_row:
+            return "TELEGRAM_COMMAND"
+        if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row:
+            return "ORDER_EXECUTION"
+        if is_buy_signal_row:
+            return "EMA520_CROSS_1M"
 
         # 매매 알림은 명시된 EMA 진입/청산 이벤트를 우선한다.
         # 구형 BOS 표기는 최종 방향 권한 엔진으로 분류하지 않는다.
@@ -14868,6 +14893,25 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
 
         for attempt in range(1, max_retries + 1):
             try:
+                # 11.12.19: This is written only after all safety/preflight gates pass,
+                # immediately before a real KIS order POST. Failed/blocked signals are
+                # not misrepresented as broker-submitted orders.
+                _order_request_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
+                _order_price_text = (
+                    f"{float(order_price):.2f}" if order_price is not None
+                    else f"{float(price):.2f}" if price is not None
+                    else "MARKET"
+                )
+                _order_request_message = (
+                    f"📤 [ORDER REQUEST] {mode} {'MANUAL' if is_manual else 'AUTO'} "
+                    f"{side} {ticker} {qty:g}주 | 시도 {attempt}/{max_retries} "
+                    f"| 가격 {_order_price_text} | { _order_request_time } KST"
+                )
+                log_to_sheet_col(COL_DECI, _order_request_message, dedup_sec=0)
+                log_to_file(
+                    f"📤 [ORDER REQUEST SHEET] {mode} {'MANUAL' if is_manual else 'AUTO'} "
+                    f"{side} {ticker} {qty:g}주 | attempt={attempt}/{max_retries}"
+                )
                 res = kis_request("POST", url, headers=headers, json=data, timeout=10).json()
                 if res.get("rt_cd") == "0":
                     order_no, order_orgno = _extract_order_number(res)
@@ -24522,6 +24566,27 @@ def handle_telegram_command(text, chat_id):
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    # 11.12.19: Persist manual trading/control commands even when validation,
+    # position checks, or execution gates prevent an actual broker order.
+    _trade_audit_commands = {
+        "/buy", "/bu", "/sell", "/se", "/sw", "/switch", "/swich",
+        "/auto", "/at", "/exit", "/range", "/rg",
+        "/stop", "/start", "/mode", "/mo",
+        "/bullish", "/bull", "/buillish", "/bearish", "/bear", "/be",
+        "/reset", "/re",
+    }
+    if cmd in _trade_audit_commands:
+        _trade_command_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
+        _trade_command_message = (
+            f"🕹️ [TRADE COMMAND] {mode} {text.strip()}\n"
+            f"• 명령 수신: {_trade_command_time} KST\n"
+            "• 구분: 사용자 명령 기록이며 실제 주문·체결 결과는 별도 행에 기록"
+        )
+        log_to_sheet_col(COL_DECI, _trade_command_message, dedup_sec=0)
+        log_to_file(
+            f"📝 [TRADE COMMAND SHEET] {mode} {cmd} 시트 기록 요청"
+        )
 
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV

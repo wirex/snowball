@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.12.18** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.12.19** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -136,10 +136,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.12.18**
+**11.12.19**
 
 ### Recent Version History
 
+- **11.12.19** — Restore Google Sheets `DECISION` history for BUY SIGNAL, buy attempts, broker-bound KIS order requests, and manual Telegram trading/control commands. Verified fills remain separately recorded; blocked signals are not labeled as submitted orders.
 - **11.12.18** — Escape literal comparison/special characters in Telegram message text before HTML parsing while preserving intentional `<i>` and `<code>` tags; prevents EMA5 `<` / `>` alignment text from causing HTML 400 errors.
 - **11.12.17** — Restore actual Telegram delivery of the main `[매매]` direction/trade-opinion alert. Candidate lifecycle stories remain supplemental; the delivery flag is now based on the actual send result, not a forced success value.
 - **11.12.16** — Keep the BUY/WAIT opinion block only on confirmed candidate stories; restore the established observation-only footer wording on STARTED/WAITING/other non-confirmed stories.
