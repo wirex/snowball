@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.07
+# 11.12.07: Suppress the USA DAY boundary notice while the GAP recovery snapshot is pending, so the resumed latest-direction message is the single user-facing update.
 # Version: 11.12.06
 # 11.12.06: Preserve all Telegram command replies during the quiet window and send the USA GAP recovery snapshot after the current USA bar/direction calculation.
 # Version: 11.12.05
@@ -405,7 +407,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.06"
+VERSION = "11.12.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2514,6 +2516,21 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
     _telegram_gap_critical = any(
         marker.lower() in _msg_lower for marker in _telegram_gap_critical_markers
     )
+
+    _telegram_gap_recovery_boundary = bool(
+        LIVE_CONFIG.get("_USA_GAP_TELEGRAM_QUIET_ACTIVE", False)
+        and _telegram_gap_market == "USA"
+        and "[SESSION]" in str(msg)
+        and "USA DAY 주간거래" in str(msg)
+        and "START" in str(msg)
+    )
+    if _telegram_gap_recovery_boundary and not _manual_command_output:
+        log_to_file(
+            "⏭️ [TELEGRAM GAP RECOVERY] USA DAY 경계 알림 억제 "
+            "| 최신 방향 요약 1회로 통합"
+        )
+        # notify_market_session_boundaries treats this as handled, preventing a later replay.
+        return True
 
     if (
         _telegram_usa_gap
