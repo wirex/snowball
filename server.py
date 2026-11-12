@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.08
+# 11.12.08: Use the same evidence-scored EMA FAST-vs-3-completed-bar reversal policy for KOR and USA; remove KOR-only one/two-bar shortcuts.
 # Version: 11.12.07
 # 11.12.07: Suppress the USA DAY boundary notice while the GAP recovery snapshot is pending, so the resumed latest-direction message is the single user-facing update.
 # Version: 11.12.06
@@ -407,7 +409,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.07"
+VERSION = "11.12.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -941,6 +943,10 @@ LIVE_CONFIG = {
     "USA_EMA520_ADAPTIVE_FAST_ENABLED": True,
     "USA_EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
     "USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
+    # 11.12.08: Shared KOR/USA adaptive FAST scoring and chop-window settings.
+    "EMA520_ADAPTIVE_FAST_ENABLED": True,
+    "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+    "EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
     # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
     "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
     "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
@@ -9712,30 +9718,30 @@ def _calculate_ema520_cross_1m(
         )
 
 
-        # 11.12.02: Score only an opposite-direction USA FAST candidate. Statistics use
-        # completed KIS 1m bars; missing volume/OHLC history blocks skipping confirmation.
-        usa_adaptive_fast_eval = {
+        # 11.12.08: Score opposite-direction KOR/USA FAST candidates identically.
+        # Statistics use completed KIS 1m bars; missing volume/OHLC history blocks skipping confirmation.
+        adaptive_fast_eval = {
             "mode": "NOT_APPLICABLE", "score": None, "required_bars": 0,
             "metrics_ready": False, "reasons": [], "relative_volume": None,
             "impulse_1m_atr": None, "impulse_3m_atr": None, "recent_flip_count": 0,
         }
-        usa_adaptive_fast_mode = "NOT_APPLICABLE"
-        usa_fast_recent_flip_count = 0
-        usa_fast_move_1m_pct = None
-        usa_fast_move_3m_pct = None
-        usa_fast_atr_pct = None
-        usa_fast_rvol = None
-        usa_fast_prior_5bar_breakout = False
-        usa_fast_directional_bars = 0
-        usa_fast_metrics_ready = False
-        usa_fast_opposite_candidate = bool(
-            mode == "USA" and fast
+        adaptive_fast_mode = "NOT_APPLICABLE"
+        adaptive_fast_recent_flip_count = 0
+        adaptive_fast_move_1m_pct = None
+        adaptive_fast_move_3m_pct = None
+        adaptive_fast_atr_pct = None
+        adaptive_fast_rvol = None
+        adaptive_fast_prior_5bar_breakout = False
+        adaptive_fast_directional_bars = 0
+        adaptive_fast_metrics_ready = False
+        adaptive_fast_opposite_candidate = bool(
+            mode in ("KOR", "USA") and fast
             and cross in ("BULLISH", "BEARISH")
             and previous_direction in ("BULLISH", "BEARISH")
             and cross != previous_direction
-            and bool(LIVE_CONFIG.get("USA_EMA520_ADAPTIVE_FAST_ENABLED", True))
+            and bool(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_ENABLED", True))
         )
-        if usa_fast_opposite_candidate:
+        if adaptive_fast_opposite_candidate:
             try:
                 flip_keys = list(state.get("confirmed_flip_history") or [])
                 last_signal_key = str(state.get("last_signal_bar_key") or "").strip()
@@ -9748,7 +9754,7 @@ def _calculate_ema520_cross_1m(
                 if not pd.notna(current_bar_ts):
                     current_bar_ts = pd.to_datetime(bar_key, errors="coerce")
                 chop_window = max(
-                    1, int(LIVE_CONFIG.get("USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES", 10) or 10)
+                    1, int(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES", 10) or 10)
                 )
                 unique_flip_keys = []
                 for _flip_key in flip_keys:
@@ -9766,14 +9772,14 @@ def _calculate_ema520_cross_1m(
                         if pd.notna(_flip_ts):
                             _age_min = (current_bar_ts - _flip_ts).total_seconds() / 60.0
                             if 0.0 <= _age_min <= chop_window:
-                                usa_fast_recent_flip_count += 1
+                                adaptive_fast_recent_flip_count += 1
 
                 if len(closes) >= 4:
-                    usa_fast_move_1m_pct = (
+                    adaptive_fast_move_1m_pct = (
                         (float(closes.iloc[-1]) / float(closes.iloc[-2]) - 1.0) * 100.0
                         if float(closes.iloc[-2]) > 0 else None
                     )
-                    usa_fast_move_3m_pct = (
+                    adaptive_fast_move_3m_pct = (
                         (float(closes.iloc[-1]) / float(closes.iloc[-4]) - 1.0) * 100.0
                         if float(closes.iloc[-4]) > 0 else None
                     )
@@ -9800,12 +9806,12 @@ def _calculate_ema520_cross_1m(
                     ).max(axis=1)
                     _atr_value = true_range_values.rolling(14, min_periods=14).mean().iloc[-1]
                     if pd.notna(_atr_value) and close_now > 0:
-                        usa_fast_atr_pct = float(_atr_value) / close_now * 100.0
+                        adaptive_fast_atr_pct = float(_atr_value) / close_now * 100.0
                     if len(high_values) >= 6 and len(low_values) >= 6:
                         _prior_high = high_values.iloc[-6:-1].max()
                         _prior_low = low_values.iloc[-6:-1].min()
                         if pd.notna(_prior_high) and pd.notna(_prior_low):
-                            usa_fast_prior_5bar_breakout = bool(
+                            adaptive_fast_prior_5bar_breakout = bool(
                                 close_now > float(_prior_high)
                                 if cross == "BULLISH"
                                 else close_now < float(_prior_low)
@@ -9817,48 +9823,48 @@ def _calculate_ema520_cross_1m(
                         _baseline_volume = float(volume_values.iloc[-21:-1].mean())
                         _current_volume = float(volume_values.iloc[-1])
                         if _baseline_volume > 0 and _current_volume > 0:
-                            usa_fast_rvol = _current_volume / _baseline_volume
+                            adaptive_fast_rvol = _current_volume / _baseline_volume
 
                 if len(closes) >= 4:
                     _direction_sign = 1.0 if cross == "BULLISH" else -1.0
                     for _idx in range(len(closes) - 3, len(closes)):
                         _bar_move = float(closes.iloc[_idx]) - float(closes.iloc[_idx - 1])
                         if _bar_move * _direction_sign > 0:
-                            usa_fast_directional_bars += 1
+                            adaptive_fast_directional_bars += 1
 
-                usa_fast_metrics_ready = bool(
-                    usa_fast_move_1m_pct is not None
-                    and usa_fast_move_3m_pct is not None
-                    and usa_fast_atr_pct is not None
-                    and usa_fast_rvol is not None
+                adaptive_fast_metrics_ready = bool(
+                    adaptive_fast_move_1m_pct is not None
+                    and adaptive_fast_move_3m_pct is not None
+                    and adaptive_fast_atr_pct is not None
+                    and adaptive_fast_rvol is not None
                     and high_col and low_col and len(closes) >= 21
                 )
-                usa_adaptive_fast_eval = evaluate_adaptive_fast_reversal(
+                adaptive_fast_eval = evaluate_adaptive_fast_reversal(
                     cross,
-                    move_1m_pct=usa_fast_move_1m_pct,
-                    move_3m_pct=usa_fast_move_3m_pct,
-                    atr_pct=usa_fast_atr_pct,
-                    relative_volume=usa_fast_rvol,
+                    move_1m_pct=adaptive_fast_move_1m_pct,
+                    move_3m_pct=adaptive_fast_move_3m_pct,
+                    atr_pct=adaptive_fast_atr_pct,
+                    relative_volume=adaptive_fast_rvol,
                     ema20_slope_3_pct=slope_pct,
                     ema20_slope_20_pct=ema20_trend_slope_pct,
-                    prior_5bar_breakout=usa_fast_prior_5bar_breakout,
+                    prior_5bar_breakout=adaptive_fast_prior_5bar_breakout,
                     ema510_aligned=(ema510_relation == cross),
-                    directional_bars=usa_fast_directional_bars,
-                    recent_flip_count=usa_fast_recent_flip_count,
-                    metrics_ready=usa_fast_metrics_ready,
-                    fast_score_threshold=LIVE_CONFIG.get("USA_EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8),
+                    directional_bars=adaptive_fast_directional_bars,
+                    recent_flip_count=adaptive_fast_recent_flip_count,
+                    metrics_ready=adaptive_fast_metrics_ready,
+                    fast_score_threshold=LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8),
                 )
-                usa_adaptive_fast_mode = str(usa_adaptive_fast_eval.get("mode") or "FAST_BLOCKED")
+                adaptive_fast_mode = str(adaptive_fast_eval.get("mode") or "FAST_BLOCKED")
             except Exception as _adaptive_fast_error:
-                usa_adaptive_fast_eval = {
-                    **usa_adaptive_fast_eval,
+                adaptive_fast_eval = {
+                    **adaptive_fast_eval,
                     "mode": "FAST_BLOCKED", "score": 0, "required_bars": 3,
                     "metrics_ready": False,
                     "reasons": ["ADAPTIVE_EVALUATION_ERROR", type(_adaptive_fast_error).__name__],
                 }
-                usa_adaptive_fast_mode = "FAST_BLOCKED"
+                adaptive_fast_mode = "FAST_BLOCKED"
                 log_to_file(
-                    f"⚠️ [USA EMA ADAPTIVE FAST] fail-closed "
+                    f"⚠️ [{mode} EMA ADAPTIVE FAST] fail-closed "
                     f"| bar={bar_key} | {type(_adaptive_fast_error).__name__}: {_adaptive_fast_error}"
                 )
 
@@ -9892,13 +9898,16 @@ def _calculate_ema520_cross_1m(
                 or (cross == "BEARISH" and aligned == "BEARISH" and slope_pct < 0)
             )
         )
-        kor_reversal_blocked = bool(
+        # 11.12.08: The former KOR minimum-gap veto is diagnostic only.
+        # Weak/choppy opposite crosses now use the shared 3-completed-bar path.
+        kor_reversal_gap_context = bool(
             kor_opposite_reversal
             and abs(close_gap_pct) < kor_reversal_min_gap_pct
             and not kor_reversal_fast
             and not kor_bearish_fast_active
             and not kor_bullish_fast_active
         )
+        kor_reversal_blocked = False
 
         new_bar=bar_key!=str(state.get("last_bar_key") or "")
         changed=False
@@ -9933,86 +9942,7 @@ def _calculate_ema520_cross_1m(
             return max(int(base_required), confirm_n + (1 if not candidate_matches else 0))
         if new_bar:
             state["last_bar_key"]=bar_key
-            if (
-                mode == "KOR"
-                and previous_direction == "BEARISH"
-                and kor_bullish_fast_active
-                and ema520_fast_gap_allowed
-                and aligned == "BULLISH"
-                and not kor_reversal_blocked
-            ):
-                # Fast bullish candidate after a fresh EMA5/EMA10 golden-cross.
-                # Vertex approval is still required for the outer FINAL direction.
-                state["direction"] = "BULLISH"
-                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                state.pop("pending_required_count", None)
-                state["last_signal_bar_key"] = bar_key
-                state["ema510_candidate_direction"] = "NEUTRAL"
-                state["ema510_candidate_age_bars"] = 0
-                state["ema510_candidate_bar_key"] = ""
-                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                trigger = "KOR_BULLISH_FAST_1BAR"
-                changed = True
-                log_to_file(
-                    f"⚡ [KOR BULLISH FAST] bar={bar_key} "
-                    f"| close_gap={close_gap_pct:+.3f}% "
-                    f"| EMA20_slope({slope_n})={slope_pct:+.3f}% "
-                    "| fresh EMA5/EMA10 golden-cross + price/EMA20 recovery; Vertex approval retained"
-                )
-            elif (
-                mode == "KOR"
-                and previous_direction == "BULLISH"
-                and kor_bearish_fast_active
-                and ema520_fast_gap_allowed
-                and aligned == "BEARISH"
-                and not kor_reversal_blocked
-            ):
-                # Fast bearish candidate after a fresh EMA5/EMA10 dead-cross.
-                # Vertex approval is still required for the outer FINAL direction.
-                state["direction"] = "BEARISH"
-                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                state.pop("pending_required_count", None)
-                state["last_signal_bar_key"] = bar_key
-                state["ema510_candidate_direction"] = "NEUTRAL"
-                state["ema510_candidate_age_bars"] = 0
-                state["ema510_candidate_bar_key"] = ""
-                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                trigger = "KOR_BEARISH_FAST_1BAR"
-                changed = True
-                log_to_file(
-                    f"⚡ [KOR BEARISH FAST] bar={bar_key} "
-                    f"| close_gap={close_gap_pct:+.3f}% "
-                    f"| EMA20_slope({slope_n})={slope_pct:+.3f}% "
-                    "| fresh EMA5/EMA10 dead-cross + price/EMA20 downside; Vertex approval retained"
-                )
-            elif (
-                mode == "KOR"
-                and previous_direction == "BULLISH"
-                and kor_bearish_early_active
-                and aligned == "BEARISH"
-                and not kor_reversal_blocked
-            ):
-                # The two-bar rule above is already the reversal confirmation.
-                # Promote the QUANT candidate now; outer KOR AI approval still controls the final switch.
-                state["direction"] = "BEARISH"
-                state["pending_direction"], state["pending_count"], state["pending_bar_key"] = "", 0, ""
-                state.pop("pending_required_count", None)
-                state["last_signal_bar_key"] = bar_key
-                state["ema510_candidate_direction"] = "NEUTRAL"
-                state["ema510_candidate_age_bars"] = 0
-                state["ema510_candidate_bar_key"] = ""
-                candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                trigger = "KOR_BEARISH_EARLY_2BAR"
-                changed = True
-                log_to_file(
-                    f"⚡ [KOR BEARISH EARLY] bar={bar_key} "
-                    f"confirmed={kor_bearish_early_confirm_count}/{kor_bearish_early_confirm_bars} "
-                    f"| close_gap={close_gap_pct:+.3f}% (<=-{kor_bearish_early_min_close_gap_pct:.2f}%) "
-                    f"| EMA20_slope({slope_n})={slope_pct:+.3f}% (<=-{kor_bearish_early_min_slope_pct:.2f}%) "
-                    f"| EMA5<EMA20={e5 < e20} close<EMA20={close_now < e20} "
-                    "| bypassing lagging 15-bar EMA20 trend filter; outer KOR AI approval retained"
-                )
-            elif cross:
+            if cross:
                 if aligned!=cross:
                     # Don't discard a real opposite crossover just because EMA20 slope lags.
                     # If EMA5 and the completed close are already across EMA20, begin
@@ -10102,34 +10032,28 @@ def _calculate_ema520_cross_1m(
                     elif cross == "BEARISH" and usa_bearish_early_active:
                         required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
 
-                    # 11.12.02: Skip the three-bar wait only when adaptive market
-                    # statistics approve FAST. Insufficient/choppy conditions fail closed.
-                    usa_fast_guard_confirm_bars = (
+                    # 11.12.08: KOR/USA share the same evidence-scored FAST gate.
+                    # Missing statistics, recent chop, or no FAST approval => 3 completed bars.
+                    adaptive_fast_guard_confirm_bars = (
                         3
-                        if mode == "USA"
-                        and usa_fast_opposite_candidate
-                        and usa_adaptive_fast_mode != "FAST"
+                        if adaptive_fast_opposite_candidate
+                        and adaptive_fast_mode != "FAST"
                         else 0
                     )
-                    if usa_fast_guard_confirm_bars:
-                        required_confirm = max(required_confirm, usa_fast_guard_confirm_bars)
+                    if adaptive_fast_guard_confirm_bars:
+                        required_confirm = max(required_confirm, adaptive_fast_guard_confirm_bars)
 
                     fast_candidate_ok = (
                         candidate_matches_direction
                         and candidate_direction == cross
                     )
-                    _usa_adaptive_fast_execute = bool(
-                        mode == "USA" and usa_fast_opposite_candidate
-                        and usa_adaptive_fast_mode == "FAST" and not rapid_opposite
+                    _adaptive_fast_execute = bool(
+                        adaptive_fast_opposite_candidate
+                        and adaptive_fast_mode == "FAST"
+                        and fast_candidate_ok
+                        and not rapid_opposite
                     )
-                    _kor_fast_execute = bool(
-                        mode == "KOR" and (fast or kor_reversal_fast) and not rapid_opposite
-                    )
-                    if (
-                        (fast or kor_reversal_fast)
-                        and (fast_candidate_ok or kor_reversal_fast)
-                        and (_usa_adaptive_fast_execute or _kor_fast_execute)
-                    ):
+                    if fast and fast_candidate_ok and _adaptive_fast_execute:
                         state["direction"]=cross
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                         state.pop("pending_required_count", None)
@@ -10138,21 +10062,20 @@ def _calculate_ema520_cross_1m(
                         state["ema510_candidate_age_bars"] = 0
                         state["ema510_candidate_bar_key"] = ""
                         candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
-                        if mode == "USA":
-                            trigger, changed = (
-                                f"EMA520_FAST_{cross}_ADAPTIVE_{int(usa_adaptive_fast_eval.get('score') or 0)}/10",
-                                True,
-                            )
-                        else:
-                            trigger, changed = f"EMA520_FAST_{cross}", True
+                        trigger, changed = (
+                            f"EMA520_FAST_{cross}_ADAPTIVE_{int(adaptive_fast_eval.get('score') or 0)}/10",
+                            True,
+                        )
                     else:
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]=cross,1,bar_key
                         state["pending_required_count"]=required_confirm
-                        if mode == "USA" and usa_fast_opposite_candidate:
-                            if usa_adaptive_fast_mode == "FAST_BLOCKED":
+                        if adaptive_fast_opposite_candidate:
+                            if adaptive_fast_mode == "FAST_BLOCKED":
                                 trigger = f"EMA520_FAST_BLOCKED_{cross}_1/{required_confirm}"
-                            elif rapid_opposite and usa_adaptive_fast_mode == "FAST":
+                            elif rapid_opposite and adaptive_fast_mode == "FAST":
                                 trigger = f"EMA520_FAST_RECENT_FLIP_WAIT_{cross}_1/{required_confirm}"
+                            elif adaptive_fast_mode == "FAST" and not fast_candidate_ok:
+                                trigger = f"EMA520_FAST_CANDIDATE_WAIT_{cross}_1/{required_confirm}"
                             else:
                                 trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"
                         elif rapid_opposite:
@@ -10694,13 +10617,13 @@ def _calculate_ema520_cross_1m(
                 f"cross5/10={cross510 or '-'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} "
                 f"aligned={aligned or '-'} pending={pending}:{count}/{pending_required_for_log} "
                 f"direction={direction} trigger={trigger} "
-                f"adaptive_fast={usa_adaptive_fast_mode}:"
-                f"{usa_adaptive_fast_eval.get('score', '-')}/10 "
-                f"rvol={usa_fast_rvol if usa_fast_rvol is not None else 'NA'} "
-                f"impulse1m={usa_adaptive_fast_eval.get('impulse_1m_atr', 'NA')} "
-                f"impulse3m={usa_adaptive_fast_eval.get('impulse_3m_atr', 'NA')} "
-                f"breakout5={usa_fast_prior_5bar_breakout} "
-                f"recent_flips={usa_fast_recent_flip_count} "
+                f"adaptive_fast={adaptive_fast_mode}:"
+                f"{adaptive_fast_eval.get('score', '-')}/10 "
+                f"rvol={adaptive_fast_rvol if adaptive_fast_rvol is not None else 'NA'} "
+                f"impulse1m={adaptive_fast_eval.get('impulse_1m_atr', 'NA')} "
+                f"impulse3m={adaptive_fast_eval.get('impulse_3m_atr', 'NA')} "
+                f"breakout5={adaptive_fast_prior_5bar_breakout} "
+                f"recent_flips={adaptive_fast_recent_flip_count} "
                 f"ema20_trend={ema20_trend_direction} "
                 f"ema20_slope({ema20_trend_lookback})={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
                 f"ema20_blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or '-'} "
@@ -10790,17 +10713,17 @@ def _calculate_ema520_cross_1m(
             "EMA520_PENDING_DIRECTION":pending,"EMA520_PENDING_COUNT":count,"EMA520_CONFIRM_BARS":confirm_n,
             "EMA520_REQUIRED_CONFIRM_BARS":pending_required_for_log,
             "EMA520_FAST_REVERSAL":bool(fast),"EMA520_DIRECTION_CHANGED":bool(changed),
-            "EMA520_ADAPTIVE_FAST_MODE":usa_adaptive_fast_mode,
-            "EMA520_ADAPTIVE_FAST_SCORE":usa_adaptive_fast_eval.get("score"),
-            "EMA520_ADAPTIVE_FAST_REASONS":list(usa_adaptive_fast_eval.get("reasons") or []),
-            "EMA520_ADAPTIVE_FAST_REQUIRED_BARS":int(usa_adaptive_fast_eval.get("required_bars") or 0),
-            "EMA520_ADAPTIVE_FAST_METRICS_READY":bool(usa_adaptive_fast_eval.get("metrics_ready", False)),
-            "EMA520_ADAPTIVE_FAST_RVOL":usa_fast_rvol,
-            "EMA520_ADAPTIVE_FAST_ATR_PCT":usa_fast_atr_pct,
-            "EMA520_ADAPTIVE_FAST_MOVE_1M_PCT":usa_fast_move_1m_pct,
-            "EMA520_ADAPTIVE_FAST_MOVE_3M_PCT":usa_fast_move_3m_pct,
-            "EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR":bool(usa_fast_prior_5bar_breakout),
-            "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(usa_fast_recent_flip_count),
+            "EMA520_ADAPTIVE_FAST_MODE":adaptive_fast_mode,
+            "EMA520_ADAPTIVE_FAST_SCORE":adaptive_fast_eval.get("score"),
+            "EMA520_ADAPTIVE_FAST_REASONS":list(adaptive_fast_eval.get("reasons") or []),
+            "EMA520_ADAPTIVE_FAST_REQUIRED_BARS":int(adaptive_fast_eval.get("required_bars") or 0),
+            "EMA520_ADAPTIVE_FAST_METRICS_READY":bool(adaptive_fast_eval.get("metrics_ready", False)),
+            "EMA520_ADAPTIVE_FAST_RVOL":adaptive_fast_rvol,
+            "EMA520_ADAPTIVE_FAST_ATR_PCT":adaptive_fast_atr_pct,
+            "EMA520_ADAPTIVE_FAST_MOVE_1M_PCT":adaptive_fast_move_1m_pct,
+            "EMA520_ADAPTIVE_FAST_MOVE_3M_PCT":adaptive_fast_move_3m_pct,
+            "EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR":bool(adaptive_fast_prior_5bar_breakout),
+            "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(adaptive_fast_recent_flip_count),
             "KOR_EMA20_BEARISH_EARLY_ENABLED":bool(kor_bearish_early_enabled),
             "KOR_EMA20_BEARISH_EARLY_ACTIVE":bool(kor_bearish_early_active),
             "KOR_EMA20_BEARISH_EARLY_CONFIRM_COUNT":int(kor_bearish_early_confirm_count),
@@ -10814,10 +10737,19 @@ def _calculate_ema520_cross_1m(
             "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
             "KOR_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bearish_structure_filter_enabled),
-            "KOR_BEARISH_EARLY_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BEARISH_EARLY_2BAR"),
-            "KOR_BEARISH_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BEARISH_FAST_1BAR"),
-            "KOR_BULLISH_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger == "KOR_BULLISH_FAST_1BAR"),
-            "KOR_FAST_REVERSAL_CONFIRMED":bool(mode == "KOR" and trigger in ("KOR_BEARISH_FAST_1BAR", "KOR_BULLISH_FAST_1BAR")),
+            "KOR_BEARISH_EARLY_REVERSAL_CONFIRMED":False,
+            "KOR_BEARISH_FAST_REVERSAL_CONFIRMED":False,
+            "KOR_BULLISH_FAST_REVERSAL_CONFIRMED":False,
+            "KOR_FAST_REVERSAL_CONFIRMED":False,
+            "EMA520_ADAPTIVE_FAST_ENABLED":bool(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_ENABLED", True)),
+            "EMA520_ADAPTIVE_FAST_MODE":adaptive_fast_mode,
+            "EMA520_ADAPTIVE_FAST_SCORE":adaptive_fast_eval.get("score"),
+            "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD":int(LIVE_CONFIG.get("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD", 8) or 8),
+            "EMA520_ADAPTIVE_FAST_REQUIRED_BARS":int(adaptive_fast_eval.get("required_bars") or 0),
+            "EMA520_ADAPTIVE_FAST_METRICS_READY":bool(adaptive_fast_eval.get("metrics_ready", False)),
+            "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(adaptive_fast_recent_flip_count),
+            "EMA520_ADAPTIVE_FAST_RVOL":adaptive_fast_rvol,
+            "KOR_REVERSAL_GAP_CONTEXT":bool(mode == "KOR" and kor_reversal_gap_context),
             "KOR_BEARISH_STRUCTURE_BLOCKED":False,
             "KOR_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bearish_structure_blocked),
             "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
