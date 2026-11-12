@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.03
+# 11.12.03: Keep KIS minute-bar/EMA/BOS/CHoCH processing active during USA GAP; mute routine Telegram notices from KST 07:00~10:00 while preserving manual replies, fills, stops, and failed-order/liquidation alerts.
 # Version: 11.11.15
 # 11.11.15: Restore EMA5/EMA20 as final direction authority; keep 5m BOS/CHoCH for management only and allow EMA flips independent of BOS bias.
 # Version: 11.11.01
@@ -397,7 +399,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.02"
+VERSION = "11.12.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -442,6 +444,10 @@ _GAINZALGO_LOCAL_STATE_LOCK = threading.RLock()
 _GAINZALGO_NAVER_RECHECK_QUEUE = []
 _GAINZALGO_NAVER_RECHECK_SEEN = {}
 _GAINZALGO_NAVER_RECHECK_LOCK = threading.Lock()
+
+# Telegram command replies are isolated to the polling thread so background alerts
+# cannot accidentally inherit the manual-command bypass during USA GAP.
+_TELEGRAM_THREAD_CONTEXT = threading.local()
 
 # 10.01.14: keepalive / Google Sheets 보호 상태.
 MODE_KEEPALIVE_LOG_INTERVAL_SEC = 300
@@ -2421,7 +2427,7 @@ def _is_neutral_ai_telegram_message(msg):
     return any(marker in text for marker in neutral_markers)
 
 
-def send_telegram_message(msg, manual_ai=False):
+def send_telegram_message(msg, manual_ai=False, manual_command=False):
     """3) 텔레그램: 실제 체결/청산/명령 응답 + 유효한 AI 판단만 전송."""
     # 10.27.05: KOR opening guard removed; valid KOR trade signals may be sent from 09:00.
     # Other non-trading/background message policy remains unchanged.
@@ -2453,6 +2459,64 @@ def send_telegram_message(msg, manual_ai=False):
             "/ai" in _msg_lower or "[vertex ai]" in _msg_lower or "수동 /ai" in _msg_lower
         )
     )
+    _manual_command_output = bool(manual_command) or bool(
+        getattr(_TELEGRAM_THREAD_CONTEXT, "manual_command", False)
+    )
+
+    # 11.12.03: USA KST 07:00~10:00 GAP은 계산 공백이 아니라 사용자 알림 공백이다.
+    # KIS 분봉/EMA/BOS/CHoCH 상태 계산은 data_thread에서 계속 진행하며,
+    # 여기서는 일반 방향·관찰·세션 메시지만 차단한다. 실제 체결/주문 및 위험 알림,
+    # 사용자가 직접 입력한 명령 응답은 예외로 보존한다.
+    try:
+        _telegram_gap_market = str(
+            infer_telegram_market(str(msg), current_mode=_opening_warmup_mode) or ""
+        ).upper().strip()
+        if _telegram_gap_market not in ("USA", "KOR"):
+            _telegram_gap_market = _opening_warmup_mode
+        _telegram_usa_gap = (
+            _telegram_gap_market == "USA"
+            and get_usa_session() == "GAP"
+        )
+    except Exception as _telegram_gap_check_error:
+        _telegram_usa_gap = False
+        log_to_file(
+            f"⚠️ [TELEGRAM GAP QUIET] 세션 확인 실패: "
+            f"{type(_telegram_gap_check_error).__name__}: {_telegram_gap_check_error}"
+        )
+
+    _telegram_gap_execution = any(
+        marker in str(msg)
+        for marker in (
+            "[체결]", "[주문 완료]", "[매수 완료]", "[매도 완료]",
+            "[청산 완료]", "[손절 체결]", "[실제 체결]",
+        )
+    )
+    _telegram_gap_critical_markers = (
+        "손절", "STOP LOSS", "STOP-LOSS", "STOP_LOSS", "[HARD STOP]", "[SOFT STOP]",
+        "청산 실패", "청산 확인 실패", "청산 주문 실패", "청산 재시도",
+        "강제 청산", "긴급 청산", "주문 실패", "주문 거부", "주문 오류",
+        "주문 취소 실패", "체결 실패", "매도 실패", "MARKET_CLOSE_FAIL",
+        "ORDER_FAIL", "ORDER_REJECT", "LIQUIDATION_FAIL", "[EXIT FAIL]",
+        "[KIS API ERROR]", "계좌 조회 실패", "잔고 조회 실패", "예수금 조회 실패",
+        "[RISK ALERT]", "[AUTO PROTECTION]",
+    )
+    _telegram_gap_critical = any(
+        marker.lower() in _msg_lower for marker in _telegram_gap_critical_markers
+    )
+
+    if (
+        _telegram_usa_gap
+        and not _manual_ai_output
+        and not _manual_command_output
+        and not _telegram_gap_execution
+        and not _telegram_gap_critical
+    ):
+        log_to_file(
+            f"⏭️ [TELEGRAM GAP QUIET] USA KST 07:00~10:00 일반 알림 억제 "
+            f"| prefix={str(msg).splitlines()[0][:120]}"
+        )
+        # Treat intentional suppression as handled: do not retry or replay it at 10:00.
+        return True
 
     # 10.21.02: Telegram은 매매·실제 실행 결과·수동 요청/명령 응답만 유지한다.
     # 배경 모니터·세션·가격 추적·AI 내부 게이트는 파일 로그에만 남긴다.
@@ -24518,7 +24582,7 @@ def handle_telegram_command(text, chat_id):
 
     if cmd in ["/help"]:
         msg = (
-            "🤖 WaveEngine 텔레그램 명령어 전체 안내 (11.11.15)\n\n"
+            f"🤖 WaveEngine 텔레그램 명령어 전체 안내 ({VERSION})\n\n"
             "📊 상태 / 설정\n"
             "• /help : 이 명령어 안내\n"
             "• /status 또는 /st : 시스템 상태, 계좌 잔고, 보유 포지션 조회\n"
@@ -25600,7 +25664,14 @@ def telegram_command_thread():
                 text = message.get("text", "")
                 chat_id = str(message.get("chat", {}).get("id", ""))
                 if str(chat_id) == str(CONFIG.get("CHAT_ID")):
-                    handle_telegram_command(text, chat_id)
+                    _previous_manual_command = bool(
+                        getattr(_TELEGRAM_THREAD_CONTEXT, "manual_command", False)
+                    )
+                    _TELEGRAM_THREAD_CONTEXT.manual_command = True
+                    try:
+                        handle_telegram_command(text, chat_id)
+                    finally:
+                        _TELEGRAM_THREAD_CONTEXT.manual_command = _previous_manual_command
         except Exception as e:
             log_to_file(f"❌ [TELEGRAM] 폴링 스레드 루프 예외: {e}")
         time.sleep(2)
