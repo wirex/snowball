@@ -276,7 +276,7 @@ class TestEmaCandidateStoryState(unittest.TestCase):
             },
         )
         self.assertIn("상승 후보 발생", message)
-        self.assertIn("왜 후보인지", message)
+        self.assertIn("왜 후보인가", message)
         self.assertIn("60봉", message)
         self.assertIn("다음 단계", message)
         self.assertIn("나스닥 선물", message)
