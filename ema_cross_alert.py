@@ -579,6 +579,7 @@ def build_ema_candidate_story_message(
 
     ema5, ema10, ema20 = _num("ema5"), _num("ema10"), _num("ema20")
     gap510, gap520 = _num("gap_510_pct"), _num("gap_520_pct")
+    fully_aligned = False
     if ema5 is not None and ema10 is not None and ema20 is not None:
         alignment = (
             "EMA5 > EMA10 > EMA20"
