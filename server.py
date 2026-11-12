@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.05
+# 11.12.05: After USA KST 07:00~10:00 GAP, send one latest confirmed USA direction status; never replay suppressed messages.
 # Version: 11.12.04
 # 11.12.04: Recognize the runtime's real 전량체결/부분체결 text plus pending and failed sell-fill verification messages as critical GAP exceptions.
 # Version: 11.12.03
@@ -401,7 +403,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.04"
+VERSION = "11.12.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2479,6 +2481,8 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
             _telegram_gap_market == "USA"
             and get_usa_session() == "GAP"
         )
+        if _telegram_usa_gap:
+            LIVE_CONFIG["_USA_GAP_TELEGRAM_QUIET_ACTIVE"] = True
     except Exception as _telegram_gap_check_error:
         _telegram_usa_gap = False
         log_to_file(
@@ -2755,6 +2759,87 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
     except Exception as e:
         log_to_file(f"❌ [TELEGRAM] 알 수 없는 예외: {e}")
     return False
+
+
+def _notify_usa_gap_recovery_direction():
+    """Send one current USA direction snapshot after GAP; never replay muted alerts."""
+    try:
+        if not bool(LIVE_CONFIG.get("_USA_GAP_TELEGRAM_QUIET_ACTIVE", False)):
+            return False
+        if get_usa_session() != "DAY":
+            return False
+
+        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+        session_key = str(_session_date("USA") or now_kst.strftime("%Y-%m-%d"))
+        if str(LIVE_CONFIG.get("_USA_GAP_RECOVERY_NOTICE_KEY") or "") == session_key:
+            LIVE_CONFIG["_USA_GAP_TELEGRAM_QUIET_ACTIVE"] = False
+            return True
+
+        last_attempt = float(
+            LIVE_CONFIG.get("_USA_GAP_RECOVERY_LAST_ATTEMPT_TS", 0.0) or 0.0
+        )
+        if time.time() - last_attempt < 30.0:
+            return False
+
+        # Use the USA-specific last confirmed direction. Do not read shared FINAL /
+        # TREND fields here because AUTO may already have switched the active engine
+        # to KOR after the USA GAP began.
+        direction = normalize_telegram_direction(
+            LIVE_CONFIG.get("_USA_LAST_DIRECTIONAL_SIGNAL")
+        )
+        usa_snapshots = LIVE_CONFIG.get("_AI_QUANT_SNAPSHOT_BY_MODE") or {}
+        usa_snapshot = (
+            usa_snapshots.get("USA", {})
+            if isinstance(usa_snapshots, dict) else {}
+        )
+        if direction == "UNKNOWN" and isinstance(usa_snapshot, dict):
+            for key in ("FINAL_SIGNAL_DIRECTION", "TREND_DIRECTION", "SIGNAL_DIRECTION"):
+                candidate = normalize_telegram_direction(usa_snapshot.get(key))
+                if candidate in ("BULLISH", "BEARISH", "NEUTRAL"):
+                    direction = candidate
+                    break
+
+        if direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
+            log_event_keepalive(
+                "USA_GAP_RECOVERY_DIRECTION_WAIT",
+                "⏳ [USA GAP RECOVERY] 최신 미국 방향 미확정 — 유효한 방향 스냅샷 대기",
+                interval_sec=60,
+            )
+            return False
+
+        bar_key = ""
+        if isinstance(usa_snapshot, dict):
+            bar_key = str(
+                usa_snapshot.get("EMA520_BAR_KEY")
+                or usa_snapshot.get("LAST_COMPLETED_BAR_KEY")
+                or ""
+            ).strip()
+
+        message = (
+            f"🧭 [USA GAP 재개] 최신 완료봉 방향: {direction}\n"
+            f"• 확인 시각: {now_kst.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+            f"• USA 세션: DAY 시작 (KST 10:00)\n"
+            f"• 기준: GAP 동안 유지·갱신된 USA 최종 방향 상태\n"
+            f"• 완료봉: {bar_key or '방향 스냅샷 기준'}\n"
+            "• GAP 중 억제된 과거 알림은 재전송하지 않습니다."
+        )
+        LIVE_CONFIG["_USA_GAP_RECOVERY_LAST_ATTEMPT_TS"] = time.time()
+        sent = bool(send_telegram_message(message))
+        if sent:
+            LIVE_CONFIG["_USA_GAP_RECOVERY_NOTICE_KEY"] = session_key
+            LIVE_CONFIG["_USA_GAP_TELEGRAM_QUIET_ACTIVE"] = False
+            log_to_file(
+                f"✅ [USA GAP RECOVERY] 최신 방향 1회 전송 "
+                f"| session={session_key} direction={direction} bar={bar_key or 'NA'}"
+            )
+            return True
+        return False
+    except Exception as exc:
+        log_to_file(
+            f"⚠️ [USA GAP RECOVERY] 최신 방향 알림 실패: "
+            f"{type(exc).__name__}: {exc}"
+        )
+        return False
 
 
 def log_to_all(column, log_msgs, trend_direction=None):
@@ -26411,6 +26496,20 @@ def data_thread():
                     state_applied_sessions[mode] = current_session_key
 
                 process_market_session_boundaries(mode)
+
+            # 11.12.05: USA GAP is a Telegram quiet window only. Keep the runtime
+            # calculations alive and emit one latest USA direction after DAY resumes.
+            try:
+                _usa_notice_session = get_usa_session()
+                if _usa_notice_session == "GAP":
+                    LIVE_CONFIG["_USA_GAP_TELEGRAM_QUIET_ACTIVE"] = True
+                elif _usa_notice_session == "DAY":
+                    _notify_usa_gap_recovery_direction()
+            except Exception as _usa_gap_notice_error:
+                log_to_file(
+                    f"⚠️ [USA GAP RECOVERY] session watcher error: "
+                    f"{type(_usa_gap_notice_error).__name__}: {_usa_gap_notice_error}"
+                )
 
             with STATE_LOCK:
                 is_running = IS_ENGINE_RUNNING
