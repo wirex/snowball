@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.12
+# 11.12.12: Apply the same opposing 60-bar trend gate to KOR and USA; allow with-trend reversals while retaining qualified adaptive FAST exception.
 # Version: 11.12.11
 # 11.12.11: Enforce opposing 60-bar structure gates on EMA reversals; allow bypass only for a completed, evidence-qualified adaptive FAST reversal.
 # Version: 11.12.10
@@ -413,7 +415,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.11"
+VERSION = "11.12.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -9396,7 +9398,9 @@ def _calculate_ema520_cross_1m(
             and LIVE_CONFIG.get("USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT", True)
         )
         usa_bullish_reversal_breakout_lock = bool(
-            usa_bullish_reversal_require_breakout and previous_direction == "BEARISH"
+            usa_bullish_reversal_require_breakout
+            and previous_direction == "BEARISH"
+            and bullish_structure_downtrend
         )
         if bullish_structure_filter_enabled:
             if len(closes) > bullish_structure_trend_lookback + 1:
@@ -9472,20 +9476,17 @@ def _calculate_ema520_cross_1m(
                 prior_closes = closes.iloc[-bearish_structure_lookback - 1:-1]
                 if not prior_closes.empty:
                     bearish_structure_prior_trough = float(prior_closes.min())
-            # 10.27.21: For USA BULLISH -> BEARISH reversals, require a completed close
-            # below the prior 60-bar closing trough by the configured buffer, regardless
-            # of whether the long EMA20 slope is still positive. KOR retains its prior
-            # uptrend-only structure lock.
+            # 11.12.12: Apply the same long-horizon countertrend rule to KOR and USA.
+            # A bearish reversal is held only while the 60-bar EMA20 trend is still
+            # materially bullish; a move back in an established long-term downtrend is
+            # with-trend and must not be delayed by an unconditional USA-only lock.
             bearish_structure_breakdown_confirmed = bool(
                 bearish_structure_prior_trough is not None
                 and close_now < bearish_structure_prior_trough
                 * (1.0 - bearish_structure_buffer_pct / 100.0)
             )
             bearish_structure_blocked = bool(
-                (
-                    bearish_structure_uptrend
-                    or (mode == "USA" and previous_direction == "BULLISH")
-                )
+                bearish_structure_uptrend
                 and not bearish_structure_breakdown_confirmed
             )
         # 10.23.02: A strong bearish move must persist across completed bars before it
