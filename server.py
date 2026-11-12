@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.09
-# 11.12.09: Explain direction source, EMA/FAST evidence, FAST hold reasons, and separate 5m BOS/CHoCH position-management context in KOR/USA Telegram alerts; display-only.
+# Version: 11.12.10
+# 11.12.10: Show only the matching GOLDEN CROSS or DEAD CROSS label in the USA EMA early-candidate Telegram title; display-only.
 # Version: 11.12.08
 # 11.12.08: Use the same evidence-scored EMA FAST-vs-3-completed-bar reversal policy for KOR and USA; remove KOR-only one/two-bar shortcuts.
 # Version: 11.12.07
@@ -411,7 +411,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.09"
+VERSION = "11.12.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10569,7 +10569,7 @@ def _calculate_ema520_cross_1m(
                                 else "EMA5 < EMA10 및 EMA20"
                             )
                             _early_cross_message = (
-                                f"{_early_cross_icon} [USA EMA {_early_cross_korean}] 골든/데드 크로스 확인\n"
+                                f"{_early_cross_icon} [USA EMA {_early_cross_korean}] {'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'} 확인\n"
                                 f"• 감지 시각: {_early_cross_time} KST\n"
                                 f"• 완료봉: {bar_key}\n"
                                 f"• 교차 방향: {'상승(골든크로스)' if _early_cross_direction == 'BULLISH' else '하락(데드크로스)'}\n"
