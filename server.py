@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.21
+# 11.12.21: Clarify raw EMA5/EMA20 cross candidate alerts with explicit golden/dead-cross wording and EMA5/10/20 alignment status; preserve confirmation and trading paths.
 # Version: 11.12.20
 # 11.12.20: Use order payload price for sheet audit to safely handle KOR market SELL orders.
 # Version: 11.12.13
@@ -419,7 +421,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.20"
+VERSION = "11.12.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
