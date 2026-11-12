@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.17
-# 11.12.17: Restore actual [매매] Telegram delivery for confirmed EMA direction signals; candidate stories remain supplemental.
+# Version: 11.12.18
+# 11.12.18: Escape raw comparison symbols before Telegram HTML parsing while preserving intentional <i>/<code> formatting.
 # Version: 11.12.13
 # 11.12.13: Replace direction-only Telegram alerts with KOR/USA EMA candidate lifecycle stories; keep execution/fill alerts independent.
 # Version: 11.12.12
@@ -419,7 +419,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.17"
+VERSION = "11.12.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -459,6 +459,7 @@ from telegram_direction_light import (
     prepend_telegram_direction_light,
     resolve_telegram_final_direction,
 )
+from telegram_html import escape_telegram_html
 
 # 11.11.15: Completed 1m EMA5/EMA20 owns final direction; 5m BOS/CHoCH is management-only.
 MAIN_SIGNAL_SOURCE = "EMA520"
@@ -2761,9 +2762,10 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
             f"{_telegram_direction_light_error}"
         )
 
-    # 기본은 HTML 유지. 단, HTML 문법 오류(400)가 나면 parse_mode 없이 1회 재전송한다.
-    # 이렇게 하면 특수문자/가격/로그 문자열 때문에 Telegram이 전체 메시지를 거부해도
-    # 알림 자체는 놓치지 않는다.
+    # 11.12.18: Escape literal <, > and & in message text before HTML parsing.
+    # Intentional Telegram <i>/<code> tags remain intact; EMA5 < EMA10 comparisons
+    # and other plain-text symbols no longer get interpreted as malformed HTML tags.
+    telegram_msg = escape_telegram_html(telegram_msg)
     payload = {"chat_id": chat_id, "text": telegram_msg, "parse_mode": "HTML"}
 
     try:
