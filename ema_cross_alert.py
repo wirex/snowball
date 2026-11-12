@@ -670,8 +670,14 @@ def build_ema_candidate_story_message(
         else:
             lines.append(f"• 강한 반전 조건: 적응형 FAST {int(fast_score) if fast_score is not None else '-'}점 승인 상태")
 
-    lines.append(
-        "• 알림 구분: 매수 의견은 현재 지표에 따른 참고 판단이며 실제 주문 지시가 아닙니다. "
-        "실제 주문·체결·손절·청산은 기존 매매·위험 관리 경로에서 별도 판정·알림됩니다."
-    )
+    if "CONFIRMED" in event_types:
+        lines.append(
+            "• 알림 구분: 매수 의견은 현재 지표에 따른 참고 판단이며 주문·체결 알림이 아닙니다. "
+            "실제 주문·체결·손절·청산은 기존 매매·위험 관리 경로에서 별도 판정·알림됩니다."
+        )
+    else:
+        lines.append(
+            "• 알림 구분: 관찰 후보 보고서이며 매수/매도 지시나 주문·체결 알림이 아닙니다. "
+            "실제 주문·체결·손절·청산은 기존 매매·위험 관리 경로에서 별도 알림으로 전달됩니다."
+        )
     return "\n".join(lines)

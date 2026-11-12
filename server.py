@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.15
-# 11.12.15: Add evidence-based BUY/WAIT advice to confirmed EMA candidate stories; keep advice observation-only and order gates unchanged.
+# Version: 11.12.16
+# 11.12.16: Keep entry-opinion wording exclusive to confirmed stories and retain the established observation-only disclaimer for earlier candidate stages.
 # Version: 11.12.13
 # 11.12.13: Replace direction-only Telegram alerts with KOR/USA EMA candidate lifecycle stories; keep execution/fill alerts independent.
 # Version: 11.12.12
@@ -419,7 +419,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.15"
+VERSION = "11.12.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
