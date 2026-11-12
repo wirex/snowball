@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.13
+# 11.12.13: Replace direction-only Telegram alerts with KOR/USA EMA candidate lifecycle stories; keep execution/fill alerts independent.
 # Version: 11.12.12
 # 11.12.12: Apply the same opposing 60-bar trend gate to KOR and USA; allow with-trend reversals while retaining qualified adaptive FAST exception.
 # Version: 11.12.11
@@ -415,7 +417,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.12"
+VERSION = "11.12.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -444,7 +446,10 @@ from datetime import datetime, time as dtime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from rapid_move_direction import classify_rapid_move_direction
-from ema_cross_alert import update_ema_cross_alert_state
+from ema_cross_alert import (
+    build_ema_candidate_story_message,
+    update_ema_candidate_story_state,
+)
 from telegram_direction_light import (
     format_direction_labels,
     infer_telegram_market,
@@ -10557,111 +10562,8 @@ def _calculate_ema520_cross_1m(
         state["_vertex_recheck_pending_direction"] = str(pending or "NEUTRAL")
 
         if new_bar:
-            # 11.09.09: A fresh EMA cross starts an observation candidate. Alert only when both
-            # No minimum EMA gap margin; the configured consecutive completed-bar confirmation remains.
-            if (
-                mode == "USA"
-                and bool(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_ENABLED", True))
-            ):
-                try:
-                    # No minimum EMA gap margin; only the direction/alignment is checked.
-                    _early_cross_min_gap_510 = 0.0
-                    _early_cross_min_gap_520 = 0.0
-                    _early_cross_confirm_bars = max(
-                        1,
-                        int(LIVE_CONFIG.get("USA_EMA_CROSS_EARLY_ALERT_CONFIRM_BARS", 2) or 2),
-                    )
-                    # Only the primary EMA5/EMA20 cross may start or re-arm this alert.
-                    # EMA5/EMA10 crosses are auxiliary and must not emit a second
-                    # same-direction candidate alert.
-                    _early_cross_event_direction = (
-                        raw_cross if raw_cross in ("BULLISH", "BEARISH") else ""
-                    )
-                    _early_cross_event_source = (
-                        "EMA520" if _early_cross_event_direction else "NONE"
-                    )
-                    _early_cross_eval = update_ema_cross_alert_state(
-                        state,
-                        bar_key=bar_key,
-                        cross_direction=_early_cross_event_direction,
-                        cross_source=_early_cross_event_source,
-                        ema5=e5,
-                        ema10=e10,
-                        ema20=e20,
-                        min_gap_510_pct=_early_cross_min_gap_510,
-                        min_gap_520_pct=_early_cross_min_gap_520,
-                        confirm_bars=_early_cross_confirm_bars,
-                        candidate_lookback_bars=candidate_lookback,
-                    )
-                    if bool(_early_cross_eval.get("should_alert", False)):
-                        _early_cross_direction = str(_early_cross_eval.get("direction") or "NEUTRAL")
-                        _early_cross_korean = (
-                            "상승 후보" if _early_cross_direction == "BULLISH" else "하락 후보"
-                        )
-                        _early_cross_icon = "🟢" if _early_cross_direction == "BULLISH" else "🔴"
-                        _early_cross_filter = (
-                            ema20_trend_blocked_cross
-                            or ema20_trend_blocked_alignment
-                            or "없음"
-                        )
-                        _early_cross_alert_key = (
-                            f"{session_date}:{bar_key}:{_early_cross_direction}"
-                        )
-                        _early_cross_dedupe_state = LIVE_CONFIG.setdefault(
-                            "_USA_EMA_CROSS_EARLY_ALERT_STATE", {}
-                        )
-                        if _early_cross_dedupe_state.get(mode) != _early_cross_alert_key:
-                            _early_cross_dedupe_state[mode] = _early_cross_alert_key
-                            _early_cross_time = datetime.now(
-                                ZoneInfo("Asia/Seoul")
-                            ).strftime("%Y-%m-%d %H:%M:%S")
-                            _early_cross_alignment = (
-                                "EMA5 > EMA10 및 EMA20"
-                                if _early_cross_direction == "BULLISH"
-                                else "EMA5 < EMA10 및 EMA20"
-                            )
-                            _early_cross_message = (
-                                f"{_early_cross_icon} [USA EMA {_early_cross_korean}] {'골든크로스' if _early_cross_direction == 'BULLISH' else '데드크로스'} 확인\n"
-                                f"• 감지 시각: {_early_cross_time} KST\n"
-                                f"• 완료봉: {bar_key}\n"
-                                f"• 교차 방향: {'상승(골든크로스)' if _early_cross_direction == 'BULLISH' else '하락(데드크로스)'}\n"
-                                f"• EMA 정렬: {_early_cross_alignment}\n"
-                                f"• EMA5-EMA10 이격: {_early_cross_eval['gap_510_pct']:+.3f}% (최소 마진 없음)\n"
-                                f"• EMA5-EMA20 이격: {_early_cross_eval['gap_520_pct']:+.3f}% (최소 마진 없음)\n"
-                                f"• 유지 확인: {_early_cross_eval['streak_count']}/{_early_cross_confirm_bars}개 완료봉\n"
-                                f"• 교차 후 경과: {_early_cross_eval['candidate_age_bars']}/{candidate_lookback}봉\n"
-                                f"• SOXL 기준가: {close_now:.4f}\n"
-                                f"• EMA5={e5:.4f} | EMA10={e10:.4f} | EMA20={e20:.4f}\n"
-                                f"• EMA20 단기 기울기({slope_n}봉): {slope_pct:+.3f}%\n"
-                                f"• EMA20 장기 추세: {ema20_trend_direction}\n"
-                                f"• 장기추세 필터 차단: {_early_cross_filter}\n"
-                                f"• 현재 최종 방향: {direction}\n"
-                                "• 의미: 교차 후 이격·지속 조건을 충족한 조기 경고이며 최종 방향·매수/매도·포지션은 변경하지 않음"
-                            )
-                            log_to_file(_early_cross_message.replace("\n", " | "))
-                            try:
-                                send_telegram_message(_early_cross_message)
-                                log_to_file(
-                                    f"✅ [USA EMA EARLY CROSS] Telegram sent "
-                                    f"| bar={bar_key} | direction={_early_cross_direction} "
-                                    f"| gap510={_early_cross_eval['gap_510_pct']:+.3f}% "
-                                    f"| gap520={_early_cross_eval['gap_520_pct']:+.3f}% "
-                                    f"| confirmed={_early_cross_eval['streak_count']}/{_early_cross_confirm_bars} "
-                                    f"| final={direction}"
-                                )
-                            except Exception as _early_cross_send_error:
-                                log_to_file(
-                                    f"⚠️ [USA EMA EARLY CROSS] Telegram failed "
-                                    f"| bar={bar_key} | {type(_early_cross_send_error).__name__}: "
-                                    f"{_early_cross_send_error}"
-                                )
-                except Exception as _early_cross_alert_error:
-                    log_to_file(
-                        f"⚠️ [USA EMA EARLY CROSS] alert build failed "
-                        f"| bar={bar_key} | {type(_early_cross_alert_error).__name__}: "
-                        f"{_early_cross_alert_error}"
-                    )
-
+            # 11.12.13: KOR/USA candidate lifecycle narration is handled after the final
+            # direction event and 5m structure context are available.
             log_to_file(
                 f"📈 [EMA520_CROSS] {mode} bar={bar_key} close={close_now:.4f} "
                 f"EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} "
@@ -29962,6 +29864,215 @@ def data_thread():
                 )
             )
 
+            # 11.12.13: Informational EMA candidate stories replace bare direction Telegrams.
+            # This tracker reads only the existing completed KIS bar/EMA/structure outputs;
+            # it never changes Quant direction, entry permission, orders, or position state.
+            try:
+                _story_runtime_map = LIVE_CONFIG.setdefault("_EMA_CANDIDATE_STORY_RUNTIME", {})
+                if not isinstance(_story_runtime_map, dict):
+                    _story_runtime_map = {}
+                    LIVE_CONFIG["_EMA_CANDIDATE_STORY_RUNTIME"] = _story_runtime_map
+                _story_runtime = _story_runtime_map.setdefault(
+                    mode, {"tracker": {}, "pending_messages": [], "last_attempt_ts": 0.0}
+                )
+                if not isinstance(_story_runtime, dict):
+                    _story_runtime = {"tracker": {}, "pending_messages": [], "last_attempt_ts": 0.0}
+                    _story_runtime_map[mode] = _story_runtime
+                _story_tracker = _story_runtime.setdefault("tracker", {})
+                if not isinstance(_story_tracker, dict):
+                    _story_tracker = {}
+                    _story_runtime["tracker"] = _story_tracker
+
+                _story_now = time.time()
+                _story_pending = _story_runtime.setdefault("pending_messages", [])
+                if not isinstance(_story_pending, list):
+                    _story_pending = []
+                    _story_runtime["pending_messages"] = _story_pending
+                _story_last_attempt = float(_story_runtime.get("last_attempt_ts", 0) or 0)
+                if _story_pending and _story_now - _story_last_attempt >= 30.0:
+                    _pending_story = str(_story_pending[0] or "")
+                    _story_runtime["last_attempt_ts"] = _story_now
+                    if _pending_story and send_telegram_message(_pending_story):
+                        _story_pending.pop(0)
+                        log_to_file(f"✅ [EMA CANDIDATE STORY] {mode} queued report delivered")
+                    else:
+                        log_to_file(f"⏳ [EMA CANDIDATE STORY] {mode} delivery retry queued")
+
+                _story_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "").strip()
+                _story_cross = str(
+                    quant_result.get("EMA520_RAW_CROSS_DIRECTION")
+                    or quant_result.get("EMA520_CROSS_DIRECTION")
+                    or ""
+                ).upper().strip()
+                _story_active_state = _story_tracker.get("ema_candidate_story")
+                _story_active = (
+                    _story_active_state.get("candidate")
+                    if isinstance(_story_active_state, dict) else None
+                )
+                _story_direction = (
+                    _story_cross if _story_cross in ("BULLISH", "BEARISH")
+                    else str((_story_active or {}).get("direction") or "").upper().strip()
+                )
+                _story_structure_blocked = False
+                _story_structure_level = None
+                if _story_direction in ("BULLISH", "BEARISH"):
+                    _story_structure_block_key = (
+                        f"{mode}_BULLISH_STRUCTURE_BLOCKED"
+                        if _story_direction == "BULLISH"
+                        else f"{mode}_BEARISH_STRUCTURE_BLOCKED"
+                    )
+                    _story_structure_level_key = (
+                        f"{mode}_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE"
+                        if _story_direction == "BULLISH"
+                        else f"{mode}_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE"
+                    )
+                    _story_structure_blocked = bool(
+                        quant_result.get(_story_structure_block_key, False)
+                    )
+                    _story_structure_level = quant_result.get(_story_structure_level_key)
+
+                _story_required_bars = max(
+                    1,
+                    int(
+                        quant_result.get("EMA520_REQUIRED_CONFIRM_BARS")
+                        or quant_result.get("EMA520_CONFIRM_BARS")
+                        or 2
+                    ),
+                )
+                _story_lookback_bars = max(
+                    1, int(quant_result.get("EMA510_CANDIDATE_LOOKBACK_BARS") or 10)
+                )
+                _story_update = update_ema_candidate_story_state(
+                    _story_tracker,
+                    market=mode,
+                    session_date=_session_date(mode),
+                    bar_key=_story_bar_key,
+                    cross_direction=_story_cross,
+                    cross_source="EMA520" if _story_cross in ("BULLISH", "BEARISH") else "NONE",
+                    ema5=float(quant_result.get("EMA5_VALUE") or 0),
+                    ema10=float(quant_result.get("EMA10_VALUE") or 0),
+                    ema20=float(quant_result.get("EMA20_VALUE") or 0),
+                    ema20_slope_pct=quant_result.get("EMA20_SLOPE_PCT"),
+                    ema20_trend_direction=str(
+                        quant_result.get("EMA20_TREND_DIRECTION") or "UNKNOWN"
+                    ),
+                    structure_blocked=_story_structure_blocked,
+                    structure_level=_story_structure_level,
+                    adaptive_fast_mode=str(
+                        quant_result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE"
+                    ),
+                    required_bars=_story_required_bars,
+                    lookback_bars=_story_lookback_bars,
+                    final_direction=new_signal,
+                    direction_changed=bool(real_flip),
+                    final_source=str(
+                        quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE")
+                        or quant_result.get("FINAL_DIRECTION_EVENT_SOURCE")
+                        or "EMA520_CROSS"
+                    ),
+                )
+                _story_events = _story_update.get("events") or []
+                if _story_events:
+                    _story_nq_cache = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
+                    _story_macro_cache = LIVE_CONFIG.get("_USA_MACRO_STALL_CACHE") or {}
+
+                    def _story_fresh_cache(item):
+                        if not isinstance(item, dict):
+                            return {}
+                        try:
+                            _age = _story_now - float(item.get("ts", 0) or 0)
+                        except (TypeError, ValueError, OverflowError):
+                            return {}
+                        return dict(item) if 0 <= _age <= 180.0 else {}
+
+                    _story_nq_cache = _story_fresh_cache(_story_nq_cache)
+                    _story_macro_cache = _story_fresh_cache(_story_macro_cache)
+                    _story_nq5 = _story_macro_cache.get("nq_change_5m_pct")
+                    _story_nq15 = _story_macro_cache.get("nq_change_15m_pct")
+                    if _story_nq5 is None:
+                        _story_nq5 = _story_nq_cache.get("change_5m_pct")
+                    if _story_nq15 is None:
+                        _story_nq15 = _story_nq_cache.get("change_15m_pct")
+
+                    _story_result_candidate = _story_update.get("candidate")
+                    _story_report_direction = str(
+                        _story_update.get("direction")
+                        or ((_story_result_candidate or {}).get("direction") if isinstance(_story_result_candidate, dict) else "")
+                        or (_story_events[-1].get("direction") if isinstance(_story_events[-1], dict) else "")
+                        or _story_direction
+                        or "NEUTRAL"
+                    ).upper().strip()
+                    _story_snapshot = {
+                        "candidate_direction": _story_report_direction,
+                        "candidate": _story_result_candidate,
+                        "time_kst": datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S"),
+                        "bar_key": _story_bar_key,
+                        "session": str(
+                            LIVE_CONFIG.get("USA_SESSION") or get_usa_session()
+                        ).upper() if mode == "USA" else "REGULAR",
+                        "close": quant_result.get("EMA520_CLOSE"),
+                        "ema5": quant_result.get("EMA5_VALUE"),
+                        "ema10": quant_result.get("EMA10_VALUE"),
+                        "ema20": quant_result.get("EMA20_VALUE"),
+                        "gap_510_pct": (
+                            (float(quant_result.get("EMA5_VALUE")) / float(quant_result.get("EMA10_VALUE")) - 1.0) * 100.0
+                            if float(quant_result.get("EMA10_VALUE") or 0) > 0
+                            and float(quant_result.get("EMA5_VALUE") or 0) > 0 else None
+                        ),
+                        "gap_520_pct": quant_result.get("EMA5_EMA20_GAP_PCT"),
+                        "ema20_slope_pct": quant_result.get("EMA20_SLOPE_PCT"),
+                        "ema20_trend_slope_pct": quant_result.get("EMA20_TREND_SLOPE_PCT"),
+                        "ema20_trend_direction": quant_result.get("EMA20_TREND_DIRECTION"),
+                        "structure_blocked": _story_structure_blocked,
+                        "structure_level": _story_structure_level,
+                        "adaptive_fast_mode": quant_result.get("EMA520_ADAPTIVE_FAST_MODE"),
+                        "adaptive_fast_score": quant_result.get("EMA520_ADAPTIVE_FAST_SCORE"),
+                        "final_direction": new_signal,
+                        "final_source": (
+                            quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE")
+                            or quant_result.get("FINAL_DIRECTION_EVENT_SOURCE")
+                        ),
+                        "required_bars": _story_required_bars,
+                        "lookback_bars": _story_lookback_bars,
+                        "bos_direction": quant_result.get("SWING_BOS_5M_DIRECTION"),
+                        "bos_status": quant_result.get("SWING_BOS_5M_STATUS"),
+                        "bos_event_type": quant_result.get("SWING_BOS_5M_EVENT_TYPE"),
+                        "bos_reason": quant_result.get("SWING_BOS_5M_REASON"),
+                        "nq_change_5m_pct": _story_nq5 if mode == "USA" else None,
+                        "nq_change_15m_pct": _story_nq15 if mode == "USA" else None,
+                        "soxx_change_15m_pct": (
+                            _story_macro_cache.get("soxx_change_15m_pct") if mode == "USA" else None
+                        ),
+                        "nq_risk_blocked": bool(_story_nq_cache.get("blocked", False)),
+                        "macro_block_all": bool(_story_macro_cache.get("block_all_entries", False)),
+                        "macro_block_bullish": bool(_story_macro_cache.get("block_bullish", False)),
+                    }
+                    _story_message = build_ema_candidate_story_message(
+                        mode, _story_events, _story_snapshot
+                    )
+                    if _story_message:
+                        log_to_file(_story_message.replace("\n", " | "))
+                        if send_telegram_message(_story_message):
+                            log_to_file(
+                                f"✅ [EMA CANDIDATE STORY] {mode} "
+                                f"event={','.join(str(x.get('type') or '') for x in _story_events)} "
+                                f"direction={_story_report_direction} bar={_story_bar_key}"
+                            )
+                        else:
+                            _story_pending.append(_story_message)
+                            _story_pending[:] = _story_pending[-5:]
+                            _story_runtime["last_attempt_ts"] = _story_now
+                            log_to_file(
+                                f"⏳ [EMA CANDIDATE STORY] {mode} delivery queued "
+                                f"direction={_story_report_direction} bar={_story_bar_key}"
+                            )
+            except Exception as _candidate_story_error:
+                log_to_file(
+                    f"⚠️ [EMA CANDIDATE STORY] {mode} build failed: "
+                    f"{type(_candidate_story_error).__name__}: {_candidate_story_error}"
+                )
+
+
             # 11.10.17: Publish one confirmed startup Direction per process only.
             # Later EMA flips are reported by the existing [매매] transition alert.
             _direction_notice_map = LIVE_CONFIG.setdefault("_LAST_DIRECTION_STATUS_NOTICE", {})
@@ -30099,19 +30210,21 @@ def data_thread():
                 _direction_sheet_queued = bool(
                     log_to_sheet_col(COL_SUMM, _direction_notice_message, dedup_sec=30)
                 )
-                _direction_telegram_sent = bool(
-                    send_telegram_message(_direction_notice_message)
-                )
-                if _direction_telegram_sent and mode == engine_startup_mode:
+                _direction_telegram_sent = False
+                _direction_notice_map[mode] = _direction_notice_record
+                if mode == engine_startup_mode:
                     startup_direction_notice_sent = True
-                if _direction_sheet_queued or _direction_telegram_sent:
-                    _direction_notice_map[mode] = _direction_notice_record
+                try:
                     save_engine_state()
-                else:
+                except Exception as _direction_state_save_error:
                     log_to_file(
-                        f"⚠️ [DIRECTION NOTICE] {mode} {new_signal} 전달 실패 "
-                        "→ 다음 루프에서 재시도"
+                        f"⚠️ [DIRECTION NOTICE] 상태 저장 실패: "
+                        f"{type(_direction_state_save_error).__name__}: {_direction_state_save_error}"
                     )
+                log_to_file(
+                    f"📵 [DIRECTION NOTICE TELEGRAM SUPPRESSED] {mode} {new_signal} "
+                    "| 방향 단독 알림 대신 EMA 후보 스토리만 전송"
+                )
 
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
             # 확정된 신규 방향은 정규장 신호와 동일한 단일 [매매] 메시지로만 알린다.
@@ -30637,7 +30750,11 @@ def data_thread():
                         _direction_notice_map[mode] = _direction_notice_record
                     if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
                         LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
-                    _timing_telegram_sent = bool(send_telegram_message(timing_msg))
+                    _timing_telegram_sent = True  # 11.12.13: candidate stories replace direction-only Telegram messages
+                    log_to_file(
+                        f"📵 [TIMING SIGNAL TELEGRAM SUPPRESSED] {mode} {new_signal} "
+                        "| 후보 진행 스토리로 대체; 실제 주문·체결·손절·청산 알림은 유지"
+                    )
                     if _timing_telegram_sent:
                         # The [매매] message also fulfills the matching Direction notice.
                         if _direction_notice_required:
@@ -30659,7 +30776,7 @@ def data_thread():
                                 "session_date": str(_session_date(mode)),
                                 "session": str(_session_display),
                                 "message": str(timing_msg),
-                                "recovered_from": "LIVE_TELEGRAM_ALERT",
+                                "recovered_from": "CANDIDATE_STORY_ONLY",
                             }
                             if mode == engine_startup_mode:
                                 startup_signal_sent_sessions[mode] = _startup_session_key
