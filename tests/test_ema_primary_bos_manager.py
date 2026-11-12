@@ -6,6 +6,7 @@ from ema_primary_bos_manager import (
     update_ema_whipsaw_state,
     update_final_direction_event_state,
     evaluate_adaptive_fast_reversal,
+    build_ema_telegram_evidence,
 )
 
 
@@ -91,6 +92,102 @@ class TestAdaptiveFastReversal(unittest.TestCase):
             metrics_ready=True,
         )
         self.assertEqual(result["mode"], "FAST")
+
+
+class TestTelegramDirectionEvidence(unittest.TestCase):
+    def test_fast_approval_explains_metrics_and_keeps_bos_role_separate(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "EMA520_CROSS",
+                "EMA520_CROSS_DIRECTION": "BULLISH",
+                "EMA5_EMA20_GAP_PCT": 0.12,
+                "EMA20_SLOPE_PCT": 0.10,
+                "EMA20_TREND_SLOPE_PCT": 0.03,
+                "EMA520_ADAPTIVE_FAST_MODE": "FAST",
+                "EMA520_ADAPTIVE_FAST_SCORE": 9,
+                "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+                "EMA520_ADAPTIVE_FAST_METRICS_READY": True,
+                "EMA520_ADAPTIVE_FAST_MOVE_1M_PCT": 0.24,
+                "EMA520_ADAPTIVE_FAST_MOVE_3M_PCT": 0.55,
+                "EMA520_ADAPTIVE_FAST_ATR_PCT": 0.20,
+                "EMA520_ADAPTIVE_FAST_RVOL": 1.8,
+                "EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR": True,
+                "EMA520_ADAPTIVE_FAST_RECENT_FLIPS": 0,
+                "EMA520_ADAPTIVE_FAST_REASONS": [
+                    "1M_IMPULSE_STRONG", "3M_IMPULSE_STRONG",
+                    "RVOL_ELEVATED", "PRIOR_5BAR_BREAKOUT",
+                    "EMA20_SHORT_SLOPE_STRONG", "EMA510_ALIGNED",
+                ],
+                "SWING_BOS_5M_STATUS": "CONFIRMED",
+                "SWING_BOS_5M_EVENT_TYPE": "BOS",
+                "SWING_BOS_5M_DIRECTION": "BULLISH",
+                "SWING_BOS_5M_STRUCTURE_BIAS": "BULLISH",
+            },
+            "BULLISH",
+        )
+        text = "\n".join(lines)
+        self.assertIn("골든크로스", text)
+        self.assertIn("FAST 승인 (9/10점", text)
+        self.assertIn("1분 변화 +0.240%", text)
+        self.assertIn("상대 거래량 1.80배", text)
+        self.assertIn("5분봉 상승 BOS 확인", text)
+        self.assertIn("BOS 자체는 추가매수 신호 아님", text)
+        self.assertIn("1분 EMA=기본 방향 기준", text)
+
+    def test_fast_hold_explains_missing_confirmation_conditions(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "EMA520_CROSS",
+                "EMA520_CROSS_DIRECTION": "BEARISH",
+                "EMA520_ADAPTIVE_FAST_MODE": "CONFIRM_3",
+                "EMA520_ADAPTIVE_FAST_SCORE": 5,
+                "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
+                "EMA520_ADAPTIVE_FAST_METRICS_READY": True,
+                "EMA520_ADAPTIVE_FAST_MOVE_1M_PCT": -0.05,
+                "EMA520_ADAPTIVE_FAST_MOVE_3M_PCT": -0.10,
+                "EMA520_ADAPTIVE_FAST_ATR_PCT": 0.20,
+                "EMA520_ADAPTIVE_FAST_RVOL": 1.10,
+                "EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR": False,
+                "EMA520_ADAPTIVE_FAST_RECENT_FLIPS": 1,
+                "EMA20_SLOPE_PCT": 0.01,
+                "SWING_BOS_5M_STATUS": "WAIT",
+            },
+            "BEARISH",
+        )
+        text = "\n".join(lines)
+        self.assertIn("FAST 보류", text)
+        self.assertIn("완료 1분봉 3개 확인", text)
+        self.assertIn("최근 10분 방향 반전 1회", text)
+        self.assertIn("상대 거래량 1.50배 미달", text)
+        self.assertIn("직전 5봉 고점/저점 돌파 미확인", text)
+
+    def test_latest_choch_is_reported_as_direction_source_not_ema_cross(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "BOS_CHOCH",
+                "FINAL_DIRECTION_EVENT_TYPE": "CHOCH",
+                "EMA520_CROSS_DIRECTION": "BULLISH",
+                "SWING_BOS_5M_STATUS": "CONFIRMED",
+                "SWING_BOS_5M_EVENT_TYPE": "CHOCH",
+                "SWING_BOS_5M_DIRECTION": "BEARISH",
+            },
+            "BEARISH",
+        )
+        text = "\n".join(lines)
+        self.assertIn("최신 완료 5분봉 CHoCH 이벤트로 하락 확정", text)
+        self.assertNotIn("EMA5/EMA20 골든크로스", text)
+
+    def test_restored_status_does_not_claim_a_new_trade_signal(self):
+        lines = build_ema_telegram_evidence(
+            {"SWING_BOS_5M_STATUS": "WAIT"},
+            "BULLISH",
+            status_only=True,
+        )
+        text = "\n".join(lines)
+        self.assertIn("저장된 당일 확정 방향 복원", text)
+        self.assertNotIn("FAST 승인", text)
+        self.assertIn("신규 주문 신호 아님", text)
+
 
 
 class TestEmaPrimaryBosActions(unittest.TestCase):
