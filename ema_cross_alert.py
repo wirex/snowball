@@ -534,8 +534,12 @@ def build_ema_candidate_story_message(
         title = f"{icon} [{mode} {word} 후보 확정]"
         intro = f"관찰 중이던 {word} 후보가 최종 방향 엔진에서 확정 방향으로 승격됐습니다."
     elif "STARTED" in event_types:
-        title = f"🟡 [{mode} {word} 후보 발생]"
-        intro = f"완료 1분봉에서 EMA5/EMA20 교차가 발생해 {word} 후보를 추적하기 시작했습니다."
+        cross_name = "골든크로스" if direction == "BULLISH" else "데드크로스"
+        title = f"🟡 [{mode} EMA5/EMA20 {cross_name} 감지 — {word} 검증 중]"
+        intro = (
+            f"완료 1분봉에서 EMA5/EMA20 {cross_name}가 감지되어 {word} 방향을 관찰합니다. "
+            "아직 최종 방향 확정이 아니며, EMA5/EMA10/EMA20 정렬과 EMA20 기울기를 추가 확인해야 합니다."
+        )
     elif "WAITING" in event_types:
         title = f"🟡 [{mode} {word} 후보 — 장기 구조 확인 대기]"
         intro = "단기 EMA 정렬은 나타났지만, 장기 가격 구조가 후보 방향을 아직 허용하지 않습니다."
@@ -585,6 +589,17 @@ def build_ema_candidate_story_message(
         )
         lines.append(
             f"• 왜 후보인가: {alignment} | EMA5/10 이격 {_pct(gap510)} | EMA5/20 이격 {_pct(gap520)}"
+        )
+        relation_510 = "상승" if ema5 > ema10 else "하락" if ema5 < ema10 else "중립"
+        relation_520 = "상승" if ema5 > ema20 else "하락" if ema5 < ema20 else "중립"
+        fully_aligned = (
+            ema5 > ema10 > ema20 if direction == "BULLISH"
+            else ema5 < ema10 < ema20
+        )
+        lines.append(
+            f"• 교차/정렬 점검: EMA5/20 {('골든크로스' if direction == 'BULLISH' else '데드크로스')} 감지 | "
+            f"EMA5/10 {relation_510} 배열 | EMA5/20 {relation_520} 배열 | "
+            f"{word} 3중 정렬 {'충족' if fully_aligned else '미충족'}"
         )
         lines.append(
             f"• EMA20 기울기: 단기 {_pct(_num('ema20_slope_pct'))} | "
@@ -662,8 +677,16 @@ def build_ema_candidate_story_message(
                 "• 다음 단계: 장기 구조 저항/지지 해소를 확인해야 합니다. 구조가 해소되기 전에는 일반 후보만으로 최종 방향을 바꾸지 않습니다."
             )
         elif streak < required:
+            if not fully_aligned:
+                lines.append(
+                    f"• 미충족 조건: EMA5/EMA10/EMA20의 {word} 3중 정렬이 아직 아닙니다. 교차 감지만으로 방향을 확정하지 않습니다."
+                )
             lines.append(
                 f"• 다음 단계: EMA 정렬을 {required}개 완료봉까지 유지하고, EMA20 단기 기울기도 후보 방향을 지지해야 합니다."
+            )
+        elif str(candidate.get("stage") or "").upper() == "ALIGNED":
+            lines.append(
+                "• 미충족 조건: 3중 EMA 정렬은 유지됐지만 EMA20 기울기 또는 장기 추세 지지가 부족합니다. 최종 방향 확정은 보류합니다."
             )
         elif fast_mode != "FAST":
             lines.append("• 다음 단계: EMA 완료봉 확인과 최종 방향 이벤트 순서를 기다립니다.")
