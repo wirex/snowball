@@ -192,8 +192,8 @@ class TestEmaCandidateStoryState(unittest.TestCase):
 
     def test_alignment_strengthens_once_after_required_completed_bars(self):
         self.update("202611121000", cross="BULLISH")
-        second = self.update("202611121001")
-        third = self.update("202611121002")
+        second = self.update("202611121001", required=3)
+        third = self.update("202611121002", required=3)
         self.assertEqual(second["events"], [])
         self.assertEqual([x["type"] for x in third["events"]], ["STRENGTHENED"])
         self.assertEqual(third["stage"], "SUPPORTED")
@@ -239,8 +239,11 @@ class TestEmaCandidateStoryState(unittest.TestCase):
     def test_candidate_expires_after_lookback(self):
         self.update("202611121000", cross="BULLISH", lookback=2)
         self.update("202611121001", ema5=99.0, ema10=100.0, ema20=100.5, lookback=2)
-        result = self.update(
+        self.update(
             "202611121002", ema5=99.0, ema10=100.0, ema20=100.5, lookback=2
+        )
+        result = self.update(
+            "202611121003", ema5=99.0, ema10=100.0, ema20=100.5, lookback=2
         )
         self.assertEqual([x["type"] for x in result["events"]], ["EXPIRED"])
         self.assertIsNone(result["candidate"])
