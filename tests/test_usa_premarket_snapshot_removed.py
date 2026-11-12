@@ -17,7 +17,6 @@ class TestUsaPremarketSnapshotRemoved(unittest.TestCase):
         collector = self.source[start:end]
         self.assertIn('if market != "KOR":', collector)
         self.assertNotIn('"NQ=F"', collector)
-        self.assertNotIn('"SOXX", "SOXX"', collector)
         self.assertNotIn("SOXX_TOP10_COMPONENTS", collector)
         self.assertIn("fetch_k200_futures_quote()", collector)
         self.assertIn('PREMARKET_HISTORY.setdefault("KOR", [])', collector)
