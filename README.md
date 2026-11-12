@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.12.15** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.12.16** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -136,10 +136,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.12.15**
+**11.12.16**
 
 ### Recent Version History
 
+- **11.12.16** — Keep the BUY/WAIT opinion block only on confirmed candidate stories; restore the established observation-only footer wording on STARTED/WAITING/other non-confirmed stories.
 - **11.12.15** — Add an observation-only BUY/WAIT opinion to confirmed EMA candidate stories. The advice checks EMA alignment and slopes, 60-bar structure, the existing Quant entry filter, USA NQ/SOXX direction and current cached risk blocks. It never creates an order or changes the live direction/entry/exit gates.
 - **11.12.08** — Apply the same adaptive EMA5/EMA20 FAST-vs-3-completed-bar reversal scoring to KOR and USA. One-bar FAST now requires score/RVOL/ATR-impulse/5-bar-breakout evidence, a matching EMA5/EMA10 candidate, no recent chop and no rapid-opposite guard; otherwise the candidate uses completed-bar confirmation. Remove KOR-only one-bar FAST and two-bar bearish shortcuts; retain the KOR entry filter, structure diagnostics, BOS/CHoCH management and order/stop protections.
 - **11.12.07** — Suppress the USA DAY session-boundary Telegram notice while the GAP recovery snapshot is pending, combining the transition into one current-direction update.

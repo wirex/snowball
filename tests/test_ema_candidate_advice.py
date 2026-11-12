@@ -78,7 +78,7 @@ class TestEmaCandidateTradeAdvice(unittest.TestCase):
                 "final_direction": "NEUTRAL",
             },
         )
-        self.assertNotIn("매수 의견", message)
+        self.assertNotIn("매수 의견:", message)
 
 
 if __name__ == "__main__":
