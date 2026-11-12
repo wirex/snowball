@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.24
+# 11.12.24: Send one confirmed current EMA direction to Telegram after process restart; retry failed delivery without duplicate notices or order actions.
 # Version: 11.12.23
 # 11.12.23: Remove unused USA premarket snapshot polling/history and duplicate Yahoo quote batch; retain KOR premarket snapshots and live USA NQ/SOXX/macro entry-risk filters.
 # Version: 11.12.20
@@ -421,7 +423,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.23"
+VERSION = "11.12.24"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2607,6 +2609,8 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
         is_market_opening_warmup_active(_opening_warmup_mode)
         and "[매매]" not in str(msg)
         and "[SESSION]" not in str(msg)
+        and "[시작 방향]" not in str(msg)
+        and "[시작 상태 복원]" not in str(msg)
         and not _manual_ai_output
         and "[USA MACRO MONITOR]" not in str(msg)
         and "[GLOBAL AI MARKET SHIFT]" not in str(msg)
@@ -25708,6 +25712,7 @@ def data_thread():
     # Send exactly one initial direction per process, after EMA direction is confirmed.
     # A successful [매매] alert can serve as this first direction notice.
     startup_direction_notice_sent = False
+    startup_direction_notice_last_attempt_ts = 0.0
     engine_process_started_ts = time.time()
     engine_startup_mode = None
 
@@ -29461,8 +29466,9 @@ def data_thread():
                 and new_signal in ("BULLISH", "BEARISH")
             )
             _direction_notice_required = bool(
+                # Startup direction is informational only, so it may be shown during
+                # the opening warmup even though new entries remain gated.
                 (not ema520_warmup_active or _startup_status_restored)
-                and not _market_open_warmup_quiet
                 and mode == engine_startup_mode
                 and not startup_direction_notice_sent
                 and new_signal in ("BULLISH", "BEARISH")
@@ -29474,7 +29480,11 @@ def data_thread():
                 "direction": str(new_signal),
                 "ts": time.time(),
             }
-            if _direction_notice_required and not timing_alert_allowed:
+            if (
+                _direction_notice_required
+                and not timing_alert_allowed
+                and time.time() - startup_direction_notice_last_attempt_ts >= 30.0
+            ):
                 _direction_notice_dt = datetime.now(ZoneInfo("Asia/Seoul"))
                 _direction_notice_label = (
                     "BULLISH (상승) 🟢" if new_signal == "BULLISH"
@@ -29565,21 +29575,40 @@ def data_thread():
                 _direction_sheet_queued = bool(
                     log_to_sheet_col(COL_SUMM, _direction_notice_message, dedup_sec=30)
                 )
-                _direction_telegram_sent = False
-                _direction_notice_map[mode] = _direction_notice_record
-                if mode == engine_startup_mode:
-                    startup_direction_notice_sent = True
-                try:
-                    save_engine_state()
-                except Exception as _direction_state_save_error:
-                    log_to_file(
-                        f"⚠️ [DIRECTION NOTICE] 상태 저장 실패: "
-                        f"{type(_direction_state_save_error).__name__}: {_direction_state_save_error}"
-                    )
-                log_to_file(
-                    f"📵 [DIRECTION NOTICE TELEGRAM SUPPRESSED] {mode} {new_signal} "
-                    "| 방향 단독 알림 대신 EMA 후보 스토리만 전송"
+                startup_direction_notice_last_attempt_ts = time.time()
+                _startup_notice_usa_gap_quiet = bool(
+                    mode == "USA" and get_usa_session() == "GAP"
                 )
+                if _startup_notice_usa_gap_quiet:
+                    _direction_telegram_sent = False
+                    log_to_file(
+                        f"⏭️ [DIRECTION NOTICE WAIT] USA GAP 알림 공백 "
+                        f"| {mode} {new_signal} | DAY 재개 후 최초 상태 알림 대기"
+                    )
+                else:
+                    _direction_telegram_sent = bool(
+                        send_telegram_message(_direction_notice_message)
+                    )
+
+                if _direction_telegram_sent:
+                    _direction_notice_map[mode] = _direction_notice_record
+                    if mode == engine_startup_mode:
+                        startup_direction_notice_sent = True
+                    try:
+                        save_engine_state()
+                    except Exception as _direction_state_save_error:
+                        log_to_file(
+                            f"⚠️ [DIRECTION NOTICE] 상태 저장 실패: "
+                            f"{type(_direction_state_save_error).__name__}: {_direction_state_save_error}"
+                        )
+                    log_to_file(
+                        f"✅ [DIRECTION NOTICE TELEGRAM] {mode} {new_signal} 최초 상태 전송 완료"
+                    )
+                elif not _startup_notice_usa_gap_quiet:
+                    log_to_file(
+                        f"⚠️ [DIRECTION NOTICE TELEGRAM] {mode} {new_signal} 전송 실패 "
+                        "| 성공 처리하지 않고 30초 후 재시도"
+                    )
 
             # 10.13.12: [PREMARKET SIGNAL] 별도 전송 제거.
             # 확정된 신규 방향은 정규장 신호와 동일한 단일 [매매] 메시지로만 알린다.
