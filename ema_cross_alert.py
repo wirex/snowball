@@ -448,8 +448,90 @@ def build_ema_candidate_story_message(
     icon = "🟢" if direction == "BULLISH" else "🔴" if direction == "BEARISH" else "🟡"
     event_types = [str(item.get("type") or "").upper() for item in items]
 
+    def _confirmed_entry_opinion():
+        """Return an observation-only ETF BUY opinion for confirmed directions."""
+        if "CONFIRMED" not in event_types:
+            return None
+
+        if direction not in ("BULLISH", "BEARISH"):
+            return ("🟡 매수 의견: 판단 보류", ["확정 방향을 확인할 수 없음"])
+
+        sign = 1.0 if direction == "BULLISH" else -1.0
+        asset = (
+            "SOXL" if mode == "USA" and direction == "BULLISH"
+            else "SOXS" if mode == "USA"
+            else "KODEX 200" if direction == "BULLISH"
+            else "KODEX 인버스 2X"
+        )
+        reasons = []
+
+        final_direction = str(data.get("final_direction") or "NEUTRAL").upper()
+        if final_direction != direction:
+            reasons.append("최종 방향과 후보 방향이 일치하지 않음")
+
+        ema5, ema10, ema20 = _num("ema5"), _num("ema10"), _num("ema20")
+        if None in (ema5, ema10, ema20):
+            reasons.append("EMA5/EMA10/EMA20 값 확인 불가")
+        else:
+            aligned = (
+                ema5 > ema10 > ema20 if direction == "BULLISH"
+                else ema5 < ema10 < ema20
+            )
+            if not aligned:
+                reasons.append("EMA5/EMA10/EMA20 정렬이 후보 방향과 일치하지 않음")
+
+        short_slope = _num("ema20_slope_pct")
+        if short_slope is None or short_slope * sign < 0.01:
+            reasons.append("단기 EMA20 기울기가 후보 방향을 충분히 지지하지 않음")
+
+        long_trend = str(data.get("ema20_trend_direction") or "UNKNOWN").upper()
+        if long_trend not in (direction, "FLAT", "OFF", "UNKNOWN", "WARMUP"):
+            reasons.append(f"장기 EMA20 추세가 {long_trend}로 후보 방향과 반대")
+
+        long_slope = _num("ema20_trend_slope_pct")
+        if long_slope is not None and long_slope * sign < -0.01:
+            reasons.append(f"장기 EMA20 기울기({_pct(long_slope)})가 후보 방향과 반대")
+
+        if bool(data.get("structure_blocked", False)):
+            reasons.append("60봉 장기 가격 구조 잠금이 해제되지 않음")
+        if bool(data.get("ema520_warmup_active", False)):
+            reasons.append("EMA 완료봉 워밍업이 아직 끝나지 않음")
+
+        if data.get("entry_filter_allowed") is False:
+            filter_reason = str(data.get("entry_filter_reason") or "").strip()
+            reasons.append(
+                "기존 Quant 진입 필터 미충족"
+                + (f": {filter_reason}" if filter_reason else "")
+            )
+
+        if mode == "USA":
+            if direction == "BULLISH" and bool(data.get("nq_risk_blocked", False)):
+                reasons.append("기존 나스닥 선물 위험 필터가 SOXL 신규 진입을 차단")
+            if bool(data.get("macro_block_all", False)):
+                reasons.append("기존 USA 거시 위험 필터가 신규 진입을 차단")
+            if direction == "BULLISH" and bool(data.get("macro_block_bullish", False)):
+                reasons.append("기존 USA 위험회피 필터가 SOXL 신규 진입을 차단")
+
+            nq5, nq15 = _num("nq_change_5m_pct"), _num("nq_change_15m_pct")
+            nq_opposing = [
+                label for label, value in (("5분", nq5), ("15분", nq15))
+                if value is not None and value * sign < 0
+            ]
+            if len(nq_opposing) == 2:
+                reasons.append("나스닥 선물 5분·15분 흐름이 모두 후보 방향과 반대")
+            elif len(nq_opposing) == 1:
+                reasons.append(f"나스닥 선물 {nq_opposing[0]} 흐름이 후보 방향과 반대")
+
+            soxx15 = _num("soxx_change_15m_pct")
+            if soxx15 is not None and soxx15 * sign < 0:
+                reasons.append("SOXX 15분 흐름이 후보 방향과 반대")
+
+        if reasons:
+            return (f"🟡 매수 의견: {asset} 매수 대기", reasons)
+        return (f"🟢 매수 의견: {asset} 매수 우위 (진입 검토)", [])
+
     if "CONFIRMED" in event_types:
-        title = f"🟢 [{mode} {word} 후보 확정]"
+        title = f"{icon} [{mode} {word} 후보 확정]"
         intro = f"관찰 중이던 {word} 후보가 최종 방향 엔진에서 확정 방향으로 승격됐습니다."
     elif "STARTED" in event_types:
         title = f"🟡 [{mode} {word} 후보 발생]"
@@ -485,9 +567,7 @@ def build_ema_candidate_story_message(
             old_word = "상승" if item.get("direction") == "BULLISH" else "하락"
             lines.append(f"• 이전 {old_word} 후보 종료: {item.get('reason') or '반대 방향 변화'}")
         elif item_type == "CONFIRMED":
-            source = str(item.get("confirmed_by") or data.get("final_source") or "EMA520_CROSS")
-            source_word = "최신 완료 5분봉 BOS/CHoCH" if source == "BOS_CHOCH" else "EMA5/EMA20 완료 1분봉"
-            lines.append(f"• 확정 근거: {source_word}에서 {word} 방향이 확인됨")
+            lines.append(f"• 확정 근거: EMA5/EMA20 최종 방향 엔진에서 {word} 방향이 확인됨")
         elif item_type == "EXPIRED":
             lines.append(f"• 후보 종료 이유: {item.get('reason')}")
         elif item_type in ("WAITING", "WEAKENED", "STRENGTHENED"):
@@ -563,6 +643,14 @@ def build_ema_candidate_story_message(
         ):
             lines.append("• 신규진입 위험: 시장 위험 필터가 현재 매수를 보류하고 있습니다. 방향 판정과 별개입니다.")
 
+    _entry_opinion = _confirmed_entry_opinion()
+    if _entry_opinion:
+        opinion_text, opinion_reasons = _entry_opinion
+        lines.append(opinion_text)
+        for _reason in opinion_reasons:
+            lines.append(f"  - 대기 이유: {_reason}")
+        lines.append("• 주문 실행: 위 의견과 별도이며 /auto·세션·보유/재진입·수량·가격·위험 게이트에서 최종 판정")
+
     candidate = data.get("candidate") if isinstance(data.get("candidate"), dict) else {}
     if candidate:
         streak = int(candidate.get("streak_count", 0) or 0)
@@ -583,7 +671,7 @@ def build_ema_candidate_story_message(
             lines.append(f"• 강한 반전 조건: 적응형 FAST {int(fast_score) if fast_score is not None else '-'}점 승인 상태")
 
     lines.append(
-        "• 알림 구분: 관찰 후보 보고서이며 매수/매도 지시나 주문·체결 알림이 아닙니다. "
-        "실제 주문·체결·손절·청산은 별도 알림으로 전달합니다."
+        "• 알림 구분: 매수 의견은 현재 지표에 따른 참고 판단이며 실제 주문 지시가 아닙니다. "
+        "실제 주문·체결·손절·청산은 기존 매매·위험 관리 경로에서 별도 판정·알림됩니다."
     )
     return "\n".join(lines)
