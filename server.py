@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.04
+# 11.12.04: Recognize the runtime's real 전량체결/부분체결 text plus pending and failed sell-fill verification messages as critical GAP exceptions.
 # Version: 11.12.03
 # 11.12.03: Keep KIS minute-bar/EMA/BOS/CHoCH processing active during USA GAP; mute routine Telegram notices from KST 07:00~10:00 while preserving manual replies, fills, stops, and failed-order/liquidation alerts.
 # Version: 11.11.15
@@ -399,7 +401,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.03"
+VERSION = "11.12.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2489,14 +2491,17 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
         for marker in (
             "[체결]", "[주문 완료]", "[매수 완료]", "[매도 완료]",
             "[청산 완료]", "[손절 체결]", "[실제 체결]",
+            "전량체결", "부분체결", "체결시각:",
         )
     )
     _telegram_gap_critical_markers = (
         "손절", "STOP LOSS", "STOP-LOSS", "STOP_LOSS", "[HARD STOP]", "[SOFT STOP]",
         "청산 실패", "청산 확인 실패", "청산 주문 실패", "청산 재시도",
         "강제 청산", "긴급 청산", "주문 실패", "주문 거부", "주문 오류",
-        "주문 취소 실패", "체결 실패", "매도 실패", "MARKET_CLOSE_FAIL",
-        "ORDER_FAIL", "ORDER_REJECT", "LIQUIDATION_FAIL", "[EXIT FAIL]",
+        "주문 취소 실패", "체결 실패", "체결 확인 실패", "매도 체결 확인 실패",
+        "매도 실패", "매수 실패", "주문 접수됨", "미체결", "체결 확인 중",
+        "MARKET_CLOSE_FAIL", "ORDER_PENDING", "ORDER_FAIL", "ORDER_REJECT",
+        "LIQUIDATION_FAIL", "[EXIT FAIL]",
         "[KIS API ERROR]", "계좌 조회 실패", "잔고 조회 실패", "예수금 조회 실패",
         "[RISK ALERT]", "[AUTO PROTECTION]",
     )
