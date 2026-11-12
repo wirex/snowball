@@ -30024,7 +30024,7 @@ def data_thread():
                 _direction_evidence_lines = build_ema_telegram_evidence(
                     quant_result, new_signal, status_only=_startup_status_restored
                 )
-                _direction_evidence_text = "\\n".join(_direction_evidence_lines)
+                _direction_evidence_text = "\n".join(_direction_evidence_lines)
                 _direction_notice_message = (
                     f"{_direction_notice_title}\n"
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
@@ -30534,7 +30534,7 @@ def data_thread():
                     _timing_evidence_lines = build_ema_telegram_evidence(
                         quant_result, new_signal
                     )
-                    _timing_evidence_text = "\\n".join(_timing_evidence_lines)
+                    _timing_evidence_text = "\n".join(_timing_evidence_lines)
 
                     if _ema_primary_choch_exit:
                         _choch_message_direction = str(
