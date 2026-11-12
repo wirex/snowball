@@ -170,6 +170,213 @@ def evaluate_adaptive_fast_reversal(
 
 
 
+
+def build_ema_telegram_evidence(quant_result, direction, status_only=False):
+    """Build concise, user-readable evidence for confirmed direction Telegram alerts."""
+    result = quant_result if isinstance(quant_result, dict) else {}
+    direction = str(direction or "NEUTRAL").upper().strip()
+    direction_word = "상승" if direction == "BULLISH" else "하락" if direction == "BEARISH" else "중립"
+
+    def _number(key):
+        try:
+            value = float(result.get(key))
+            return value if isfinite(value) else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    def _pct(value):
+        return "미확인" if value is None else f"{value:+.3f}%"
+
+    def _event_word(value):
+        event = str(value or "").upper().strip()
+        if "CHOCH" in event:
+            return "CHoCH"
+        if "BOS" in event:
+            return "BOS"
+        return "구조 이벤트"
+
+    lines = []
+    applied_source = str(result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE") or "").upper().strip()
+    last_source = str(result.get("FINAL_DIRECTION_EVENT_SOURCE") or "").upper().strip()
+    event_type = (
+        result.get("FINAL_DIRECTION_EVENT_TYPE")
+        or result.get("SWING_BOS_5M_EVENT_TYPE")
+        or result.get("SWING_BOS_5M_EVENT")
+    )
+    trigger = str(result.get("EMA520_TRIGGER") or "").upper()
+    cross = str(
+        result.get("EMA520_CROSS_DIRECTION")
+        or result.get("EMA520_RAW_CROSS_DIRECTION")
+        or ""
+    ).upper().strip()
+
+    if status_only:
+        lines.append("• 방향 상태: 저장된 당일 확정 방향 복원 (새 교차·신규 주문 신호 아님)")
+    elif applied_source == "BOS_CHOCH":
+        lines.append(
+            f"• 방향 확정 근거: 최신 완료 5분봉 {_event_word(event_type)} 이벤트로 {direction_word} 확정"
+        )
+    elif applied_source == "EMA520_CROSS":
+        cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
+        lines.append(
+            f"• 방향 확정 근거: EMA5/EMA20 {cross_word} (KIS 완료 1분봉)"
+        )
+    elif last_source == "BOS_CHOCH":
+        lines.append(
+            f"• 방향 유지 근거: 마지막 확정 5분봉 {_event_word(event_type)} 이벤트"
+        )
+    elif cross == direction:
+        cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
+        lines.append(
+            f"• 방향 확정 근거: EMA5/EMA20 {cross_word} (KIS 완료 1분봉)"
+        )
+    elif "CONFIRMED" in trigger:
+        lines.append("• 방향 확정 근거: EMA5/EMA20 교차 후 완료 1분봉 확인 완료")
+    else:
+        lines.append("• 방향 기준: EMA5/EMA20 KIS 완료 1분봉의 확정 상태")
+
+    ema_gap = _number("EMA5_EMA20_GAP_PCT")
+    ema_slope = _number("EMA20_SLOPE_PCT")
+    ema_long_slope = _number("EMA20_TREND_SLOPE_PCT")
+    ema_parts = []
+    if ema_gap is not None:
+        ema_parts.append(f"EMA5/20 이격 {_pct(ema_gap)}")
+    if ema_slope is not None:
+        ema_parts.append(f"EMA20 단기 기울기 {_pct(ema_slope)}")
+    if ema_long_slope is not None:
+        ema_parts.append(f"EMA20 장기 기울기 {_pct(ema_long_slope)}")
+    if ema_parts:
+        lines.append("• EMA 상태: " + " | ".join(ema_parts))
+
+    if not status_only:
+        adaptive_mode = str(result.get("EMA520_ADAPTIVE_FAST_MODE") or "NOT_APPLICABLE").upper().strip()
+        adaptive_score = _number("EMA520_ADAPTIVE_FAST_SCORE")
+        score_threshold = _number("EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD")
+        if score_threshold is None or score_threshold <= 0:
+            score_threshold = 8.0
+        metrics_ready = bool(result.get("EMA520_ADAPTIVE_FAST_METRICS_READY", False))
+        move_1m = _number("EMA520_ADAPTIVE_FAST_MOVE_1M_PCT")
+        move_3m = _number("EMA520_ADAPTIVE_FAST_MOVE_3M_PCT")
+        atr_pct = _number("EMA520_ADAPTIVE_FAST_ATR_PCT")
+        rvol = _number("EMA520_ADAPTIVE_FAST_RVOL")
+        recent_flips = int(_number("EMA520_ADAPTIVE_FAST_RECENT_FLIPS") or 0)
+        breakout = bool(result.get("EMA520_ADAPTIVE_FAST_BREAKOUT_5BAR", False))
+        short_slope = _number("EMA20_SLOPE_PCT")
+        sign = 1.0 if direction == "BULLISH" else -1.0 if direction == "BEARISH" else 0.0
+        reasons = result.get("EMA520_ADAPTIVE_FAST_REASONS") or []
+        if not isinstance(reasons, (list, tuple)):
+            reasons = []
+
+        if adaptive_mode in ("FAST", "CONFIRM_3", "FAST_BLOCKED"):
+            score_text = (
+                f"{int(adaptive_score)}/10점"
+                if adaptive_score is not None and metrics_ready
+                else "점수 계산 불가"
+            )
+            if applied_source == "BOS_CHOCH":
+                prefix = "EMA 반전 후보 평가"
+            else:
+                prefix = "전환 속도 판정"
+
+            if adaptive_mode == "FAST":
+                lines.append(
+                    f"• {prefix}: FAST 승인 ({score_text}, 기준 {int(score_threshold)}점) — 완료 1개 봉으로 확정"
+                )
+            else:
+                lines.append(
+                    f"• {prefix}: FAST 보류 ({score_text}, 기준 {int(score_threshold)}점) — 완료 1분봉 3개 확인"
+                )
+
+            metric_parts = []
+            if move_1m is not None:
+                metric_parts.append(f"1분 변화 {_pct(move_1m)}")
+            if move_3m is not None:
+                metric_parts.append(f"3분 변화 {_pct(move_3m)}")
+            if atr_pct is not None:
+                metric_parts.append(f"ATR {_pct(atr_pct)}")
+            if rvol is not None:
+                metric_parts.append(f"상대 거래량 {rvol:.2f}배")
+            metric_parts.append("직전 5봉 돌파" if breakout else "직전 5봉 돌파 없음")
+            metric_parts.append(f"최근 10분 반전 {recent_flips}회")
+            if short_slope is not None:
+                metric_parts.append(f"EMA20 기울기 {_pct(short_slope)}")
+            lines.append("• 평가 데이터: " + " | ".join(metric_parts))
+
+            if adaptive_mode == "FAST":
+                reason_labels = {
+                    "1M_IMPULSE_STRONG": "1분 가격 충격 강함",
+                    "1M_IMPULSE_PRESENT": "1분 가격 충격 확인",
+                    "3M_IMPULSE_STRONG": "3분 가격 충격 강함",
+                    "3M_IMPULSE_PRESENT": "3분 가격 충격 확인",
+                    "RVOL_SURGE": "거래량 급증",
+                    "RVOL_ELEVATED": "거래량 증가",
+                    "PRIOR_5BAR_BREAKOUT": "직전 5봉 경계 돌파",
+                    "EMA20_SHORT_SLOPE_STRONG": "EMA20 단기 기울기 강함",
+                    "EMA20_SHORT_SLOPE_ALIGNED": "EMA20 단기 기울기 방향 일치",
+                    "EMA20_LONG_SLOPE_ALIGNED": "EMA20 장기 기울기 방향 일치",
+                    "EMA510_ALIGNED": "EMA5/EMA10 정렬 일치",
+                    "THREE_DIRECTIONAL_CLOSES": "최근 완료봉 3개 방향 일치",
+                }
+                passed = [reason_labels[item] for item in reasons if item in reason_labels]
+                if passed:
+                    lines.append("• FAST 승인 근거: " + " · ".join(passed[:5]))
+                else:
+                    lines.append("• FAST 승인 근거: 가격 충격·거래량·돌파·EMA 기울기 필수 조건 통과")
+            else:
+                missing = []
+                if not metrics_ready:
+                    missing.append("가격·거래량·ATR 통계 부족")
+                else:
+                    if recent_flips > 0:
+                        missing.append(f"최근 10분 방향 반전 {recent_flips}회")
+                    if atr_pct is None or atr_pct <= 0:
+                        missing.append("ATR 기준값 부족")
+                    else:
+                        ratio_1m = (move_1m * sign / atr_pct) if move_1m is not None else None
+                        ratio_3m = (
+                            move_3m * sign / (atr_pct * 3.0 ** 0.5)
+                            if move_3m is not None else None
+                        )
+                        if ratio_1m is None or ratio_1m < 0.80:
+                            missing.append("1분 가격 충격 부족")
+                        if ratio_3m is None or ratio_3m < 0.80:
+                            missing.append("3분 가격 충격 부족")
+                    if rvol is None or rvol < 1.50:
+                        missing.append("상대 거래량 1.50배 미달")
+                    if not breakout:
+                        missing.append("직전 5봉 고점/저점 돌파 미확인")
+                    signed_slope = short_slope * sign if short_slope is not None else None
+                    if signed_slope is None or signed_slope < 0.04:
+                        missing.append("EMA20 단기 기울기 약함 또는 반대")
+                if adaptive_score is not None and metrics_ready and adaptive_score < score_threshold:
+                    missing.append(f"가중 점수 {int(adaptive_score)}점으로 기준 미달")
+                if not missing:
+                    missing.append("FAST 필수 조건 일부 미충족")
+                lines.append("• FAST 보류 사유: " + " · ".join(missing[:4]))
+        elif "CONFIRMED" in trigger:
+            lines.append("• 전환 확인: EMA5/EMA20 교차 후 완료 1분봉 확인 완료")
+        else:
+            lines.append("• 전환 확인: FAST 반전 평가 대상이 아닌 기본 EMA 방향 상태")
+
+    bos_status = str(result.get("SWING_BOS_5M_STATUS") or "WAIT").upper().strip()
+    bos_event = str(result.get("SWING_BOS_5M_EVENT_TYPE") or result.get("SWING_BOS_5M_EVENT") or "").upper().strip()
+    bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "").upper().strip()
+    structure_bias = str(result.get("SWING_BOS_5M_STRUCTURE_BIAS") or "").upper().strip()
+    bos_word = "상승" if bos_direction == "BULLISH" else "하락" if bos_direction == "BEARISH" else direction_word
+    if bos_status in ("CONFIRMED", "ACTIVE") and "CHOCH" in bos_event:
+        lines.append(f"• 포지션 관리 근거: 5분봉 {bos_word} CHoCH 확인")
+    elif bos_status in ("CONFIRMED", "ACTIVE") and "BOS" in bos_event:
+        lines.append(f"• 포지션 관리 근거: 5분봉 {bos_word} BOS 확인 (BOS 자체는 추가매수 신호 아님)")
+    elif structure_bias in ("BULLISH", "BEARISH"):
+        structure_word = "상승" if structure_bias == "BULLISH" else "하락"
+        lines.append(f"• 포지션 관리 참고: 5분봉 {structure_word} 구조 형성, 돌파 확정 대기")
+    else:
+        lines.append("• 포지션 관리 참고: 5분봉 BOS/CHoCH 확정 이벤트 대기")
+
+    lines.append("• 역할 구분: 1분 EMA=기본 방향 기준 | 5분 BOS/CHoCH=구조 변화·보유 포지션 관리")
+    return lines
+
+
 def resolve_ema_primary_bos_actions(
     ema_direction: object,
     bos_direction: object,
