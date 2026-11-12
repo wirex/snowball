@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.11
+# 11.12.11: Enforce opposing 60-bar structure gates on EMA reversals; allow bypass only for a completed, evidence-qualified adaptive FAST reversal.
 # Version: 11.12.10
 # 11.12.10: Show only the matching GOLDEN CROSS or DEAD CROSS label in the USA EMA early-candidate Telegram title; display-only.
 # Version: 11.12.08
@@ -411,7 +413,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.10"
+VERSION = "11.12.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -571,7 +573,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, build_ema_telegram_evidence
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence
 from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone, usa_after_market_end_times_ny
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -9736,6 +9738,7 @@ def _calculate_ema520_cross_1m(
         adaptive_fast_prior_5bar_breakout = False
         adaptive_fast_directional_bars = 0
         adaptive_fast_metrics_ready = False
+        adaptive_fast_reversal_approved = False
         adaptive_fast_opposite_candidate = bool(
             mode in ("KOR", "USA") and fast
             and cross in ("BULLISH", "BEARISH")
@@ -10055,6 +10058,7 @@ def _calculate_ema520_cross_1m(
                         and not rapid_opposite
                     )
                     if fast and fast_candidate_ok and _adaptive_fast_execute:
+                        adaptive_fast_reversal_approved = True
                         state["direction"]=cross
                         state["pending_direction"],state["pending_count"],state["pending_bar_key"]="",0,""
                         state.pop("pending_required_count", None)
@@ -10395,6 +10399,55 @@ def _calculate_ema520_cross_1m(
                 "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
             )
 
+        # 11.12.11: A countertrend EMA reversal is provisional until the pre-existing
+        # 60-bar direction/price-structure gate is released. Only the separate adaptive
+        # FAST scorer (completed-bar impulse + ATR + RVOL + 5-bar breakout + EMA alignment,
+        # no recent flips) may bypass this gate. BOS/CHoCH management remains independent.
+        if (
+            changed
+            and previous_direction in ("BULLISH", "BEARISH")
+            and direction in ("BULLISH", "BEARISH")
+            and previous_direction != direction
+        ):
+            _structure_gate = evaluate_countertrend_structure_gate(
+                previous_direction,
+                direction,
+                bullish_structure_blocked=bullish_structure_blocked,
+                bearish_structure_blocked=bearish_structure_blocked,
+                fast_reversal_approved=adaptive_fast_reversal_approved,
+            )
+            if not _structure_gate.get("allowed", True):
+                _held_direction = previous_direction
+                _candidate_direction = direction
+                _required_after_structure = max(
+                    3,
+                    int(state.get("pending_required_count", 0) or 0),
+                    int(state.get("pending_count", 0) or 0),
+                )
+                state["direction"] = _held_direction
+                state["pending_direction"] = _candidate_direction
+                state["pending_count"] = _required_after_structure
+                state["pending_required_count"] = _required_after_structure
+                state["pending_bar_key"] = bar_key
+                state["last_signal_bar_key"] = previous_signal_bar_key
+                direction = _held_direction
+                pending = _candidate_direction
+                count = _required_after_structure
+                changed = False
+                trigger = f"EMA520_STRUCTURE_REVERSAL_WAIT_{_candidate_direction}"
+                state["last_trigger"] = trigger
+                _structure_detail = (
+                    f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
+                    f"prior_trough={bearish_structure_prior_trough if bearish_structure_prior_trough is not None else 'NA'} "
+                    f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
+                )
+                log_to_file(
+                    f"🧱 [EMA520 COUNTERTREND STRUCTURE WAIT] {mode} "
+                    f"{_held_direction} 유지, {_candidate_direction} 반전 보류 "
+                    f"| close={close_now:.4f} | {_structure_detail} "
+                    f"| 승인 조건: 60봉 구조 해제 또는 적응형 FAST 승인"
+                )
+
         if (
             changed
             and previous_direction in ("BULLISH", "BEARISH")
@@ -10422,14 +10475,14 @@ def _calculate_ema520_cross_1m(
             bullish_structure_wait_reason = (
                 f" | {mode}_BULLISH_STRUCTURE_OBSERVE_ONLY "
                 f"prior_peak={_peak_text} long_slope={_long_slope_text} "
-                "| EMA5/EMA20 direction retained"
+                "| countertrend direction held pending structure approval"
             )
             if new_bar:
                 log_to_file(
                     f"🛡️ [{mode}_BULLISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_peak={_peak_text} long_EMA20_slope={_long_slope_text} "
-                    "| EMA5/EMA20 final direction retained"
+                    "| countertrend EMA reversal held pending structure approval"
                 )
 
         bearish_structure_wait_reason = ""
@@ -10445,7 +10498,7 @@ def _calculate_ema520_cross_1m(
             bearish_structure_wait_reason = (
                 f" | {mode}_BEARISH_STRUCTURE_OBSERVE_ONLY "
                 f"prior_trough={_trough_text} long_slope={_long_slope_text} "
-                "| EMA5/EMA20 direction retained"
+                "| EMA reversal held pending structure approval"
             )
             if new_bar:
                 log_to_file(
@@ -10732,7 +10785,7 @@ def _calculate_ema520_cross_1m(
             "KOR_EMA20_BEARISH_EARLY_MIN_CLOSE_GAP_PCT":float(kor_bearish_early_min_close_gap_pct),
             "KOR_EMA20_BEARISH_EARLY_MIN_SLOPE_PCT":float(kor_bearish_early_min_slope_pct),
             "KOR_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "KOR" and bullish_structure_filter_enabled),
-            "KOR_BULLISH_STRUCTURE_BLOCKED":False,
+            "KOR_BULLISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bullish_structure_blocked),
             "KOR_BULLISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bullish_structure_blocked),
             "KOR_BULLISH_STRUCTURE_RECOVERY_OVERRIDE":bool(mode == "KOR" and kor_bullish_recovery_override),
             "KOR_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "KOR" else None,
@@ -10751,22 +10804,22 @@ def _calculate_ema520_cross_1m(
             "EMA520_ADAPTIVE_FAST_RECENT_FLIPS":int(adaptive_fast_recent_flip_count),
             "EMA520_ADAPTIVE_FAST_RVOL":adaptive_fast_rvol,
             "KOR_REVERSAL_GAP_CONTEXT":bool(mode == "KOR" and kor_reversal_gap_context),
-            "KOR_BEARISH_STRUCTURE_BLOCKED":False,
+            "KOR_BEARISH_STRUCTURE_BLOCKED":bool(mode == "KOR" and bearish_structure_blocked),
             "KOR_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "KOR" and bearish_structure_blocked),
             "KOR_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "KOR" else None,
             "KOR_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "KOR" else None,
             "USA_BULLISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bullish_structure_filter_enabled),
-            "USA_BULLISH_STRUCTURE_BLOCKED":False,
+            "USA_BULLISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bullish_structure_blocked),
             "USA_BULLISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "USA" and bullish_structure_blocked),
             "USA_BULLISH_STRUCTURE_PRIOR_PEAK_CLOSE":bullish_structure_prior_peak if mode == "USA" else None,
             "USA_BULLISH_STRUCTURE_TREND_SLOPE_PCT":bullish_structure_trend_slope_pct if mode == "USA" else None,
             "USA_BEARISH_STRUCTURE_FILTER_ENABLED":bool(mode == "USA" and bearish_structure_filter_enabled),
-            "USA_BEARISH_STRUCTURE_BLOCKED":False,
+            "USA_BEARISH_STRUCTURE_BLOCKED":bool(mode == "USA" and bearish_structure_blocked),
             "USA_BEARISH_STRUCTURE_CONTEXT_ACTIVE":bool(mode == "USA" and bearish_structure_blocked),
             "USA_BEARISH_STRUCTURE_PRIOR_TROUGH_CLOSE":bearish_structure_prior_trough if mode == "USA" else None,
             "USA_BEARISH_STRUCTURE_TREND_SLOPE_PCT":bearish_structure_trend_slope_pct if mode == "USA" else None,
-            "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT":False,
-            "USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK":False,
+            "USA_EMA520_BULLISH_REVERSAL_REQUIRE_60BAR_BREAKOUT":bool(usa_bullish_reversal_require_breakout),
+            "USA_EMA520_BULLISH_REVERSAL_BREAKOUT_LOCK":bool(usa_bullish_reversal_breakout_lock),
             "USA_EMA520_BEARISH_FAST_REVERSAL_ENABLED":bool(usa_bearish_fast_enabled),
             "USA_EMA520_BEARISH_FAST_CONFIRMED":bool(usa_bearish_fast_confirmed),
             "USA_EMA520_BEARISH_FAST_CONFIRM_COUNT":int(usa_bearish_fast_confirm_count),
