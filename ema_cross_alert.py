@@ -504,7 +504,7 @@ def build_ema_candidate_story_message(
             else "아직 완전 정렬되지 않음"
         )
         lines.append(
-            f"• 후보 근거: {alignment} | EMA5/10 이격 {_pct(gap510)} | EMA5/20 이격 {_pct(gap520)}"
+            f"• 왜 후보인가: {alignment} | EMA5/10 이격 {_pct(gap510)} | EMA5/20 이격 {_pct(gap520)}"
         )
         lines.append(
             f"• EMA20 기울기: 단기 {_pct(_num('ema20_slope_pct'))} | "
