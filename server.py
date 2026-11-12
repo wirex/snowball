@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.09
+# 11.12.09: Explain direction source, EMA/FAST evidence, FAST hold reasons, and separate 5m BOS/CHoCH position-management context in KOR/USA Telegram alerts; display-only.
 # Version: 11.12.08
 # 11.12.08: Use the same evidence-scored EMA FAST-vs-3-completed-bar reversal policy for KOR and USA; remove KOR-only one/two-bar shortcuts.
 # Version: 11.12.07
@@ -409,7 +411,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.08"
+VERSION = "11.12.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -569,7 +571,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, build_ema_telegram_evidence
 from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone, usa_after_market_end_times_ny
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -30019,6 +30021,10 @@ def data_thread():
                     _direction_notice_previous_raw,
                     _direction_notice_previous_raw if _direction_notice_previous_raw else "확인 불가",
                 )
+                _direction_evidence_lines = build_ema_telegram_evidence(
+                    quant_result, new_signal, status_only=_startup_status_restored
+                )
+                _direction_evidence_text = "\\n".join(_direction_evidence_lines)
                 _direction_notice_message = (
                     f"{_direction_notice_title}\n"
                     f"• 확인 시각: {_direction_notice_dt.strftime('%Y-%m-%d %H:%M:%S')} KST\n"
@@ -30027,6 +30033,7 @@ def data_thread():
                     f"• 최종 방향: {_direction_notice_final_display} ({_direction_notice_final_korean})\n"
                     f"{_startup_status_detail}"
                     f"• 확정 엔진: {_direction_engine_label}\n"
+                    f"{_direction_evidence_text}\n"
                     f"{_bos_source_line}"
                     f"{_price_action_detail}"
                     f"• BOS/CHoCH 관리 근거: {quant_result.get('SWING_BOS_5M_REASON', '')}\n"
@@ -30524,44 +30531,10 @@ def data_thread():
                             f" | 인버스 {_telegram_price(kor_inv_price)}"
                         )
 
-                    _bos_direction_for_message = str(
-                        quant_result.get("SWING_BOS_5M_DIRECTION") or ""
-                    ).upper().strip()
-                    _bos_status_for_message = str(
-                        quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
-                    ).upper().strip()
-                    _bos_event_for_message = str(
-                        quant_result.get("SWING_BOS_5M_EVENT_TYPE") or ""
-                    ).upper().strip()
-                    _bos_structure_for_message = str(
-                        quant_result.get("SWING_BOS_5M_STRUCTURE_BIAS") or ""
-                    ).upper().strip()
-                    _ema_candidate_for_message = str(
-                        quant_result.get("EMA520_CANDIDATE_DIRECTION") or ""
-                    ).upper().strip()
-                    _message_direction_word = (
-                        "상승" if new_signal == "BULLISH"
-                        else "하락" if new_signal == "BEARISH"
-                        else "중립"
+                    _timing_evidence_lines = build_ema_telegram_evidence(
+                        quant_result, new_signal
                     )
-                    if _bos_status_for_message in ("CONFIRMED", "ACTIVE"):
-                        if _bos_event_for_message == "CHOCH":
-                            _telegram_reason = f"5분봉 CHoCH로 {_message_direction_word} 전환 확인"
-                        elif _bos_event_for_message == "BOS":
-                            _telegram_reason = f"5분봉 BOS로 {_message_direction_word} 추세 확인"
-                        else:
-                            _telegram_reason = f"5분 BOS {_message_direction_word} 방향 유지"
-                    elif _bos_structure_for_message in ("BULLISH", "BEARISH"):
-                        _structure_word = "상승" if _bos_structure_for_message == "BULLISH" else "하락"
-                        if _ema_candidate_for_message in ("BULLISH", "BEARISH") and _ema_candidate_for_message != _bos_structure_for_message:
-                            _telegram_reason = f"5분봉 {_structure_word} 구조 우선 · EMA 반대 신호 보류"
-                        else:
-                            _telegram_reason = f"5분봉 {_structure_word} 구조 형성 · 돌파 확인 대기"
-                    elif _bos_direction_for_message in ("BULLISH", "BEARISH"):
-                        _bos_word = "상승" if _bos_direction_for_message == "BULLISH" else "하락"
-                        _telegram_reason = f"최근 확정 5분 BOS {_bos_word} 방향 유지"
-                    else:
-                        _telegram_reason = "EMA5/EMA20 완료 1분봉 방향 전환"
+                    _timing_evidence_text = "\\n".join(_timing_evidence_lines)
 
                     if _ema_primary_choch_exit:
                         _choch_message_direction = str(
@@ -30586,7 +30559,7 @@ def data_thread():
                             f"• 시각: {_timing_signal_event_text} KST\n"
                             f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
                             f"• 판단: {target_word}\n"
-                            f"• 근거: {_telegram_reason}\n"
+                            f"{_timing_evidence_text}\n"
                             f"{_telegram_price_line}\n"
                             f"• 상태: {_trade_status}"
                         )
