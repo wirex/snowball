@@ -1,0 +1,33 @@
+"""Safe HTML text escaping for Telegram's HTML parse mode.
+
+Keep the small set of intentional inline tags used by SnowBall, while escaping
+literal comparison symbols and ampersands in ordinary message text.
+"""
+from __future__ import annotations
+
+import html
+import re
+
+
+_TELEGRAM_HTML_TOKEN = re.compile(
+    r"</?(?:i|code)>|&(?:amp|lt|gt|quot|#\\d+|#x[0-9a-f]+);",
+    flags=re.IGNORECASE,
+)
+
+
+def escape_telegram_html(text: str) -> str:
+    """Escape text for Telegram HTML while preserving intentional i/code tags.
+
+    Existing HTML entities are retained to avoid double-escaping already-safe
+    text. Raw '<', '>', and '&' characters are escaped, including EMA comparison
+    strings such as 'EMA5 < EMA10 < EMA20'.
+    """
+    value = str(text or "")
+    parts: list[str] = []
+    cursor = 0
+    for match in _TELEGRAM_HTML_TOKEN.finditer(value):
+        parts.append(html.escape(value[cursor:match.start()], quote=False))
+        parts.append(match.group(0))
+        cursor = match.end()
+    parts.append(html.escape(value[cursor:], quote=False))
+    return "".join(parts)
