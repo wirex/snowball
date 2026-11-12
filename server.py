@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.16
-# 11.12.16: Keep entry-opinion wording exclusive to confirmed stories and retain the established observation-only disclaimer for earlier candidate stages.
+# Version: 11.12.17
+# 11.12.17: Restore actual [매매] Telegram delivery for confirmed EMA direction signals; candidate stories remain supplemental.
 # Version: 11.12.13
 # 11.12.13: Replace direction-only Telegram alerts with KOR/USA EMA candidate lifecycle stories; keep execution/fill alerts independent.
 # Version: 11.12.12
@@ -419,7 +419,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.16"
+VERSION = "11.12.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -30704,11 +30704,19 @@ def data_thread():
                         _direction_notice_map[mode] = _direction_notice_record
                     if mode == "KOR" and (kor_open_release_signal or kor_entry_ready_release_signal):
                         LIVE_CONFIG["_KOR_OPEN_SIGNAL_LAST_ATTEMPT_TS"] = time.time()
-                    _timing_telegram_sent = True  # 11.12.13: candidate stories replace direction-only Telegram messages
-                    log_to_file(
-                        f"📵 [TIMING SIGNAL TELEGRAM SUPPRESSED] {mode} {new_signal} "
-                        "| 후보 진행 스토리로 대체; 실제 주문·체결·손절·청산 알림은 유지"
-                    )
+                    # 11.12.17: Restore the actual EMA direction/trade-opinion Telegram.
+                    # Candidate stories are supplemental context, not a replacement for [매매].
+                    _timing_telegram_sent = bool(send_telegram_message(timing_msg))
+                    if _timing_telegram_sent:
+                        log_to_file(
+                            f"✅ [TIMING SIGNAL TELEGRAM] {mode} {new_signal} 전송 완료 "
+                            f"| {timing_alert_key}"
+                        )
+                    else:
+                        log_to_file(
+                            f"⚠️ [TIMING SIGNAL TELEGRAM] {mode} {new_signal} 전송 실패 "
+                            f"| {timing_alert_key} | 중복 방지 상태는 성공으로 기록하지 않음"
+                        )
                     if _timing_telegram_sent:
                         # The [매매] message also fulfills the matching Direction notice.
                         if _direction_notice_required:
@@ -30730,7 +30738,7 @@ def data_thread():
                                 "session_date": str(_session_date(mode)),
                                 "session": str(_session_display),
                                 "message": str(timing_msg),
-                                "recovered_from": "CANDIDATE_STORY_ONLY",
+                                "recovered_from": "TIMING_TELEGRAM_SENT",
                             }
                             if mode == engine_startup_mode:
                                 startup_signal_sent_sessions[mode] = _startup_session_key
