@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.12.06
+# 11.12.06: Preserve all Telegram command replies during the quiet window and send the USA GAP recovery snapshot after the current USA bar/direction calculation.
 # Version: 11.12.05
 # 11.12.05: After USA KST 07:00~10:00 GAP, send one latest confirmed USA direction status; never replay suppressed messages.
 # Version: 11.12.04
@@ -403,7 +405,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.05"
+VERSION = "11.12.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2559,6 +2561,7 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
         _background_only
         and not _telegram_trade_or_execution
         and not _manual_ai_output
+        and not _manual_command_output
         and not _telegram_session_boundary
     ):
         log_to_file(
@@ -26503,7 +26506,7 @@ def data_thread():
                 _usa_notice_session = get_usa_session()
                 if _usa_notice_session == "GAP":
                     LIVE_CONFIG["_USA_GAP_TELEGRAM_QUIET_ACTIVE"] = True
-                elif _usa_notice_session == "DAY":
+                elif _usa_notice_session == "DAY" and mode != "USA":
                     _notify_usa_gap_recovery_direction()
             except Exception as _usa_gap_notice_error:
                 log_to_file(
@@ -29372,6 +29375,18 @@ def data_thread():
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 if mode == "USA":
                     LIVE_CONFIG["_USA_LAST_DIRECTIONAL_SIGNAL"] = new_signal
+
+            # 11.12.06: When USA mode is active, announce the latest GAP-resume
+            # state only after this cycle has processed the current completed KIS bar.
+            if mode == "USA":
+                try:
+                    if get_usa_session() == "DAY":
+                        _notify_usa_gap_recovery_direction()
+                except Exception as _usa_gap_recovery_error:
+                    log_to_file(
+                        f"⚠️ [USA GAP RECOVERY] post-Quant notice failed: "
+                        f"{type(_usa_gap_recovery_error).__name__}: {_usa_gap_recovery_error}"
+                    )
 
             # 10.13.12: 세션 baseline은 이전 방향의 반복 알림이므로 별도 Telegram을 보내지 않는다.
             # 실제로 새 방향이 확정된 경우에만 아래 단일 [매매] 알림이 발생한다.
