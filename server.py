@@ -10420,9 +10420,7 @@ def _calculate_ema520_cross_1m(
                 _held_direction = previous_direction
                 _candidate_direction = direction
                 _required_after_structure = max(
-                    3,
-                    int(state.get("pending_required_count", 0) or 0),
-                    int(state.get("pending_count", 0) or 0),
+                    3, int(state.get("pending_required_count", 0) or 0)
                 )
                 state["direction"] = _held_direction
                 state["pending_direction"] = _candidate_direction
