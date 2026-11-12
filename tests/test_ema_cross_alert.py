@@ -138,3 +138,145 @@ class TestEmaCrossAlertState(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEmaCandidateStoryState(unittest.TestCase):
+    def setUp(self):
+        self.state = {}
+
+    def update(
+        self, bar_key, *, cross="", ema5=101.0, ema10=100.5, ema20=100.0,
+        final="NEUTRAL", changed=False, blocked=False, trend="BULLISH",
+        slope=0.05, required=2, lookback=5, cross_source="EMA520",
+    ):
+        from ema_cross_alert import update_ema_candidate_story_state
+        return update_ema_candidate_story_state(
+            self.state,
+            market="USA",
+            session_date="2026-11-12",
+            bar_key=bar_key,
+            cross_direction=cross,
+            cross_source=cross_source,
+            ema5=ema5,
+            ema10=ema10,
+            ema20=ema20,
+            ema20_slope_pct=slope,
+            ema20_trend_direction=trend,
+            structure_blocked=blocked,
+            structure_level=105.0 if cross != "BEARISH" else 95.0,
+            required_bars=required,
+            lookback_bars=lookback,
+            final_direction=final,
+            direction_changed=changed,
+            final_source="EMA520_CROSS",
+        )
+
+    def test_primary_cross_starts_candidate_but_not_trade_signal(self):
+        result = self.update("202611121000", cross="BULLISH")
+        self.assertEqual([x["type"] for x in result["events"]], ["STARTED"])
+        self.assertEqual(result["candidate"]["direction"], "BULLISH")
+
+    def test_secondary_cross_cannot_start_candidate(self):
+        result = self.update(
+            "202611121000", cross="BULLISH", cross_source="EMA510"
+        )
+        self.assertEqual(result["events"], [])
+        self.assertIsNone(result["candidate"])
+
+    def test_duplicate_completed_bar_is_idempotent(self):
+        first = self.update("202611121000", cross="BULLISH")
+        duplicate = self.update("202611121000", cross="BULLISH")
+        self.assertEqual([x["type"] for x in first["events"]], ["STARTED"])
+        self.assertTrue(duplicate["duplicate"])
+        self.assertEqual(duplicate["events"], [])
+
+    def test_alignment_strengthens_once_after_required_completed_bars(self):
+        self.update("202611121000", cross="BULLISH")
+        second = self.update("202611121001")
+        third = self.update("202611121002")
+        self.assertEqual(second["events"], [])
+        self.assertEqual([x["type"] for x in third["events"]], ["STRENGTHENED"])
+        self.assertEqual(third["stage"], "SUPPORTED")
+
+    def test_countertrend_candidate_waits_for_60bar_structure(self):
+        self.update("202611121000", cross="BULLISH", blocked=True, trend="BEARISH")
+        second = self.update("202611121001", blocked=True, trend="BEARISH")
+        self.assertEqual([x["type"] for x in second["events"]], [])
+        self.assertEqual(second["stage"], "STRUCTURE_WAIT")
+
+    def test_alignment_loss_emits_single_weakening_event(self):
+        self.update("202611121000", cross="BULLISH")
+        self.update("202611121001")
+        weakened = self.update(
+            "202611121002", ema5=99.0, ema10=100.0, ema20=100.5
+        )
+        repeated = self.update(
+            "202611121003", ema5=99.0, ema10=100.0, ema20=100.5
+        )
+        self.assertEqual([x["type"] for x in weakened["events"]], ["WEAKENED"])
+        self.assertEqual(repeated["events"], [])
+
+    def test_opposite_cross_invalidates_old_and_starts_new_candidate(self):
+        self.update("202611121000", cross="BULLISH")
+        result = self.update(
+            "202611121001", cross="BEARISH",
+            ema5=99.0, ema10=99.5, ema20=100.0,
+        )
+        self.assertEqual(
+            [x["type"] for x in result["events"]],
+            ["INVALIDATED", "STARTED"],
+        )
+        self.assertEqual(result["candidate"]["direction"], "BEARISH")
+
+    def test_final_direction_change_confirms_candidate(self):
+        self.update("202611121000", cross="BULLISH")
+        result = self.update(
+            "202611121001", final="BULLISH", changed=True
+        )
+        self.assertEqual([x["type"] for x in result["events"]], ["CONFIRMED"])
+        self.assertIsNone(result["candidate"])
+
+    def test_candidate_expires_after_lookback(self):
+        self.update("202611121000", cross="BULLISH", lookback=2)
+        self.update("202611121001", ema5=99.0, ema10=100.0, ema20=100.5, lookback=2)
+        result = self.update(
+            "202611121002", ema5=99.0, ema10=100.0, ema20=100.5, lookback=2
+        )
+        self.assertEqual([x["type"] for x in result["events"]], ["EXPIRED"])
+        self.assertIsNone(result["candidate"])
+
+    def test_candidate_story_explains_why_and_next_step(self):
+        from ema_cross_alert import build_ema_candidate_story_message
+        message = build_ema_candidate_story_message(
+            "USA",
+            [{"type": "STARTED", "direction": "BULLISH", "reason": "cross"}],
+            {
+                "candidate_direction": "BULLISH",
+                "time_kst": "2026-11-12 19:00:00",
+                "bar_key": "202611120500",
+                "ema5": 101.0, "ema10": 100.5, "ema20": 100.0,
+                "gap_510_pct": 0.50, "gap_520_pct": 1.0,
+                "ema20_slope_pct": 0.05,
+                "ema20_trend_slope_pct": -0.50,
+                "ema20_trend_direction": "BEARISH",
+                "structure_blocked": True,
+                "structure_level": 105.0,
+                "final_direction": "BEARISH",
+                "bos_direction": "BEARISH",
+                "bos_status": "CONFIRMED",
+                "bos_event_type": "BOS",
+                "bos_reason": "하락 BOS",
+                "candidate": {"direction": "BULLISH", "age_bars": 0, "streak_count": 1},
+                "required_bars": 3, "lookback_bars": 10,
+                "nq_change_5m_pct": -0.10, "nq_change_15m_pct": -0.30,
+                "soxx_change_15m_pct": -0.20,
+            },
+        )
+        self.assertIn("상승 후보 발생", message)
+        self.assertIn("왜 후보인지", message)
+        self.assertIn("60봉", message)
+        self.assertIn("다음 단계", message)
+        self.assertIn("나스닥 선물", message)
+        self.assertIn("주문·체결 알림이 아닙니다", message)
+
+
