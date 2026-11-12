@@ -248,6 +248,44 @@ class TestEmaCandidateStoryState(unittest.TestCase):
         self.assertEqual([x["type"] for x in result["events"]], ["EXPIRED"])
         self.assertIsNone(result["candidate"])
 
+    def test_bearish_cross_with_bullish_ema510_is_labeled_as_unconfirmed_detection(self):
+        from ema_cross_alert import build_ema_candidate_story_message
+        message = build_ema_candidate_story_message(
+            "USA",
+            [
+                {"type": "INVALIDATED", "direction": "BULLISH", "reason": "반대 방향 교차"},
+                {"type": "STARTED", "direction": "BEARISH", "reason": "데드크로스 감지"},
+            ],
+            {
+                "candidate_direction": "BEARISH",
+                "time_kst": "2026-11-12 22:26:00",
+                "bar_key": "202611120825",
+                "ema5": 99.90, "ema10": 99.80, "ema20": 99.916,
+                "gap_510_pct": 0.103, "gap_520_pct": -0.016,
+                "ema20_slope_pct": 0.015,
+                "ema20_trend_slope_pct": -1.715,
+                "ema20_trend_direction": "BEARISH",
+                "structure_blocked": False,
+                "final_direction": "BEARISH",
+                "bos_direction": "BEARISH",
+                "bos_status": "CONFIRMED",
+                "candidate": {
+                    "direction": "BEARISH", "age_bars": 0,
+                    "streak_count": 0, "stage": "FORMING",
+                },
+                "required_bars": 2, "lookback_bars": 10,
+            },
+        )
+        self.assertIn("EMA5/EMA20 데드크로스 감지 — 하락 검증 중", message)
+        self.assertIn("이전 상승 후보 종료", message)
+        self.assertIn("EMA5/10 상승 배열", message)
+        self.assertIn("EMA5/20 하락 배열", message)
+        self.assertIn("하락 3중 정렬 미충족", message)
+        self.assertIn("교차 감지만으로 방향을 확정하지 않습니다", message)
+        self.assertIn("정렬 확인 0/2개 완료봉", message)
+        self.assertIn("관찰 후보 보고서", message)
+        self.assertNotIn("매수 의견:", message)
+
     def test_candidate_story_explains_why_and_next_step(self):
         from ema_cross_alert import build_ema_candidate_story_message
         message = build_ema_candidate_story_message(
@@ -275,7 +313,8 @@ class TestEmaCandidateStoryState(unittest.TestCase):
                 "soxx_change_15m_pct": -0.20,
             },
         )
-        self.assertIn("상승 후보 발생", message)
+        self.assertIn("EMA5/EMA20 골든크로스 감지 — 상승 검증 중", message)
+        self.assertIn("교차/정렬 점검", message)
         self.assertIn("왜 후보인가", message)
         self.assertIn("60봉", message)
         self.assertIn("다음 단계", message)
