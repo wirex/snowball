@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.12.06** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.12.07** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -136,10 +136,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.12.06**
+**11.12.07**
 
 ### Recent Version History
 
+- **11.12.07** — Suppress the USA DAY session-boundary Telegram notice while the GAP recovery snapshot is pending, combining the transition into one current-direction update.
 - **11.12.06** — Preserve manual Telegram command replies through the quiet-window background filter. For active USA mode, send the one-time GAP recovery status only after the current completed KIS bar and direction have been processed; in another active mode, use the latest saved USA-specific direction.
 - **11.12.05** — After USA KST 07:00~10:00 GAP, send one latest confirmed USA direction status; never replay suppressed messages.
 - **11.12.04** — Preserve actual `전량체결`/`부분체결` fill messages, pending-order status, and failed sell-fill verification as Telegram exceptions during USA GAP.
