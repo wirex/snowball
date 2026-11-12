@@ -10032,21 +10032,20 @@ def _calculate_ema520_cross_1m(
                     elif cross == "BEARISH" and usa_bearish_early_active:
                         required_confirm = max(required_confirm, usa_bearish_early_confirm_bars)
 
-                    # 11.12.08: KOR/USA share the same evidence-scored FAST gate.
-                    # Missing statistics, recent chop, or no FAST approval => 3 completed bars.
-                    adaptive_fast_guard_confirm_bars = (
-                        3
-                        if adaptive_fast_opposite_candidate
-                        and adaptive_fast_mode != "FAST"
-                        else 0
-                    )
-                    if adaptive_fast_guard_confirm_bars:
-                        required_confirm = max(required_confirm, adaptive_fast_guard_confirm_bars)
-
                     fast_candidate_ok = (
                         candidate_matches_direction
                         and candidate_direction == cross
                     )
+                    # 11.12.08: KOR/USA share the same evidence-scored FAST gate.
+                    # Missing statistics, recent chop, or no EMA510 candidate => 3 completed bars.
+                    adaptive_fast_guard_confirm_bars = (
+                        3
+                        if adaptive_fast_opposite_candidate
+                        and (adaptive_fast_mode != "FAST" or not fast_candidate_ok)
+                        else 0
+                    )
+                    if adaptive_fast_guard_confirm_bars:
+                        required_confirm = max(required_confirm, adaptive_fast_guard_confirm_bars)
                     _adaptive_fast_execute = bool(
                         adaptive_fast_opposite_candidate
                         and adaptive_fast_mode == "FAST"
