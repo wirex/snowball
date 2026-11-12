@@ -352,7 +352,7 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
                     missing.append(f"가중 점수 {int(adaptive_score)}점으로 기준 미달")
                 if not missing:
                     missing.append("FAST 필수 조건 일부 미충족")
-                lines.append("• FAST 보류 사유: " + " · ".join(missing[:4]))
+                lines.append("• FAST 보류 사유: " + " · ".join(missing[:6]))
         elif "CONFIRMED" in trigger:
             lines.append("• 전환 확인: EMA5/EMA20 교차 후 완료 1분봉 확인 완료")
         else:
