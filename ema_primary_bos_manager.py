@@ -377,6 +377,52 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     return lines
 
 
+def evaluate_countertrend_structure_gate(
+    previous_direction: object,
+    target_direction: object,
+    *,
+    bullish_structure_blocked: object = False,
+    bearish_structure_blocked: object = False,
+    fast_reversal_approved: object = False,
+) -> dict:
+    """Hold an opposite EMA direction while its 60-bar structure is still hostile.
+
+    Initial direction discovery and continuation signals are unaffected. The
+    evidence-qualified adaptive FAST path is the only EMA-level exception.
+    """
+    previous = _direction(previous_direction)
+    target = _direction(target_direction)
+    countertrend = bool(
+        previous in _DIRECTIONS and target in _DIRECTIONS and previous != target
+    )
+    blocked = bool(
+        countertrend
+        and (
+            (target == "BULLISH" and bullish_structure_blocked)
+            or (target == "BEARISH" and bearish_structure_blocked)
+        )
+    )
+    fast_approved = bool(fast_reversal_approved)
+    allowed = bool(not blocked or fast_approved)
+    if not countertrend:
+        reason = "INITIAL_OR_CONTINUATION"
+    elif not blocked:
+        reason = "STRUCTURE_RELEASED"
+    elif fast_approved:
+        reason = "ADAPTIVE_FAST_APPROVED"
+    else:
+        reason = "COUNTERTREND_60BAR_STRUCTURE_WAIT"
+    return {
+        "allowed": allowed,
+        "blocked": blocked and not fast_approved,
+        "countertrend": countertrend,
+        "fast_reversal_approved": fast_approved,
+        "target_direction": target,
+        "previous_direction": previous,
+        "reason": reason,
+    }
+
+
 def resolve_ema_primary_bos_actions(
     ema_direction: object,
     bos_direction: object,
