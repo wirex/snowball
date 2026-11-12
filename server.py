@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.12.19
-# 11.12.19: Restore Google Sheets DECISION history for BUY signals, KIS order requests and manual trading commands.
+# Version: 11.12.20
+# 11.12.20: Use order payload price for sheet audit to safely handle KOR market SELL orders.
 # Version: 11.12.13
 # 11.12.13: Replace direction-only Telegram alerts with KOR/USA EMA candidate lifecycle stories; keep execution/fill alerts independent.
 # Version: 11.12.12
@@ -419,7 +419,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.19"
+VERSION = "11.12.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14897,20 +14897,23 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 # immediately before a real KIS order POST. Failed/blocked signals are
                 # not misrepresented as broker-submitted orders.
                 _order_request_time = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M:%S")
+                _order_price_raw = str(
+                    data.get("OVRS_ORD_UNPR") or data.get("ORD_UNPR") or ""
+                ).strip()
                 _order_price_text = (
-                    f"{float(order_price):.2f}" if order_price is not None
-                    else f"{float(price):.2f}" if price is not None
-                    else "MARKET"
+                    _order_price_raw
+                    if _order_price_raw not in ("", "0", "0.00")
+                    else "시장가"
                 )
                 _order_request_message = (
                     f"📤 [ORDER REQUEST] {mode} {'MANUAL' if is_manual else 'AUTO'} "
-                    f"{side} {ticker} {qty:g}주 | 시도 {attempt}/{max_retries} "
-                    f"| 가격 {_order_price_text} | { _order_request_time } KST"
+                    f"{side} {ticker} {qty}주 | 시도 {attempt}/{max_retries} "
+                    f"| 가격 {_order_price_text} | {_order_request_time} KST"
                 )
                 log_to_sheet_col(COL_DECI, _order_request_message, dedup_sec=0)
                 log_to_file(
                     f"📤 [ORDER REQUEST SHEET] {mode} {'MANUAL' if is_manual else 'AUTO'} "
-                    f"{side} {ticker} {qty:g}주 | attempt={attempt}/{max_retries}"
+                    f"{side} {ticker} {qty}주 | attempt={attempt}/{max_retries}"
                 )
                 res = kis_request("POST", url, headers=headers, json=data, timeout=10).json()
                 if res.get("rt_cd") == "0":
