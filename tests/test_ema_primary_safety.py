@@ -101,6 +101,11 @@ class TestEMAPrimarySafety(unittest.TestCase):
             self.assertIsInstance(kwargs.get("is_market_close"), ast.Constant)
             self.assertIs(kwargs["is_market_close"].value, False)
 
+    def test_invalid_usa_early_bar_key_cannot_emit_gainz_event(self):
+        self.assertIn("if _early_bar_open_kst is None:", self.source)
+        self.assertIn("_early_candidate_ok = False", self.source)
+        self.assertIn("if _early_candidate_ok and _early_price > 0:", self.source)
+
     def test_status_does_not_claim_auto_sell_when_auto_is_off(self):
         self.assertIn(
             "휩소 보호: 신규매수 잠금 / AUTO OFF — 자동 매도·손절 실주문 없음",
