@@ -535,7 +535,7 @@ def update_final_direction_event_state(
     action CHoCH may instead provide its exact completed one-minute confirmation key.
     The event keys and last direction are returned for persistence across restarts.
     """
-    current = dict(state) if isinstance(state, dict) else {}
+    current = state if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
