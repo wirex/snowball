@@ -461,9 +461,15 @@ def evaluate_usa_sox_trend_pullback(
             result["reason"] = f"동일 완료 5분봉 중복 신호 방지 | {result['reason']}"
             return result
 
-        bucket_ts = pd.Timestamp(trigger["_bucket"]).to_pydatetime().replace(tzinfo=NY)
-        close_ts = bucket_ts + timedelta(minutes=5)
-        close_ms = int(close_ts.timestamp() * 1000)
+        # _bucket is KST-naive by construction after minute preparation.
+        # Localize/convert to KST before deriving the event timestamp.
+        bucket_ts_kst = pd.Timestamp(trigger["_bucket"])
+        if bucket_ts_kst.tzinfo is None:
+            bucket_ts_kst = bucket_ts_kst.tz_localize(KST)
+        else:
+            bucket_ts_kst = bucket_ts_kst.tz_convert(KST)
+        close_ts_kst = bucket_ts_kst + pd.Timedelta(minutes=5)
+        close_ms = int(close_ts_kst.timestamp() * 1000)
         event = {
             "market": "USA",
             "symbol": "SOXL",
