@@ -535,7 +535,7 @@ def update_final_direction_event_state(
     action CHoCH may instead provide its exact completed one-minute confirmation key.
     The event keys and last direction are returned for persistence across restarts.
     """
-    current = state if isinstance(state, dict) else {}
+    current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
     ema = _direction(ema_direction)
@@ -839,7 +839,7 @@ def update_bullish_dead_cross_watch(
     pending confirmation, order, stop, or liquidation state. Age advances only on
     distinct completed one-minute bars.
     """
-    current = dict(state) if isinstance(state, dict) else {}
+    current = state if isinstance(state, dict) else {}
     key = str(bar_key or "").strip()
     previous = _direction(previous_direction)
     final_direction = _direction(direction)
