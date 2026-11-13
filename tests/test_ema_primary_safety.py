@@ -112,6 +112,29 @@ class TestEMAPrimarySafety(unittest.TestCase):
             self.source,
         )
 
+    def test_order_status_distinguishes_time_gate_from_other_execution_guards(self):
+        self.assertIn(
+            "def is_regular_auto_trade_session(mode=None, side=None, now_kst=None)",
+            self.source,
+        )
+        self.assertIn("_order_gate_now_kst = _as_kst_datetime()", self.source)
+        self.assertIn(
+            "mode, execution_side, now_kst=_order_gate_now_kst",
+            self.source,
+        )
+        self.assertIn(
+            "elif not _session_order_time_allowed:",
+            self.source,
+        )
+        self.assertIn(
+            "elif not execute_time_allowed:",
+            self.source,
+        )
+        self.assertNotIn(
+            'f"⏰ {_session_display} 주문 가능 시간 아님 · 주문 없음"',
+            self.source,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
