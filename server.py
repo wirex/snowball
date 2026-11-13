@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.14.04
+# 11.14.04: Fix USA REGULAR auto-order start-time comparison after KST midnight by anchoring to the NY session date.
 # Version: 11.14.03
 # 11.14.03: Count one BUY and one SELL per position transaction; ignore split fills/retries; set MAX_DAILY_TRADES default to 10.
 # 11.13.09: Fix manual /sw USA sell routing to use the shared Bid1/Last policy; verify pending sells by KIS order number and refreshed balance before buying; reset stuck SELLING status.
@@ -438,7 +440,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.03"
+VERSION = "11.14.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3015,8 +3017,21 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
             sm = int(start_kst_hm[2:4])
         except Exception:
             sh, sm = 22, 30
+        # NY REGULAR is an overnight KST session. Anchor the configured
+        # start clock to the KST date on which this NY trading session opens.
+        # Configured times from 00:00 through 05:59 belong to the session's
+        # after-midnight leg; 06:00+ values belong to the opening KST date.
+        regular_open_ny = datetime.combine(
+            now_ny.date(),
+            dtime(9, 30),
+            tzinfo=ZoneInfo("America/New_York"),
+        )
+        regular_open_kst = regular_open_ny.astimezone(ZoneInfo("Asia/Seoul"))
+        auto_start_date = regular_open_kst.date()
+        if dtime(sh, sm) < dtime(6, 0):
+            auto_start_date += timedelta(days=1)
         auto_start_kst = datetime.combine(
-            now_kst.date(),
+            auto_start_date,
             dtime(sh, sm),
             tzinfo=ZoneInfo("Asia/Seoul"),
         )
