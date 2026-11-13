@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.10
-# 11.14.10: Separate the actual KST session-time gate from other execution guards; report the true block reason.
+# Version: 11.14.11
+# 11.14.11: Normalize supplied clock instants to KST before NY/KST display; unify core gate clock reads and add cross-timezone regression tests.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -446,7 +446,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.10"
+VERSION = "11.14.11"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -612,6 +612,7 @@ from bos_direction_state import (
 )
 from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch
 from usa_market_time import (
+    format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
     usa_kis_bar_timezone,
     usa_exchange_clock_to_kst,
@@ -1541,25 +1542,17 @@ def usa_daymarket_close_window_label(now_kst=None) -> str:
     return usa_daymarket_close_window_label_kst(_as_kst_datetime(now_kst))
 
 def _usa_ny_kst_time_label(now_ny=None, include_seconds=False) -> str:
-    """실제 뉴욕 시각과 같은 순간의 한국 시각을 함께 표시한다."""
+    """입력 시간대를 먼저 KST로 정규화한 뒤 동일 순간의 NY/KST를 표시한다."""
     try:
-        ny_tz = ZoneInfo("America/New_York")
-        kst_tz = ZoneInfo("Asia/Seoul")
-        if now_ny is None:
-            current_kst = _as_kst_datetime()
-            current_ny = current_kst.astimezone(ny_tz)
-        else:
-            current_ny = now_ny
-            if current_ny.tzinfo is None:
-                current_ny = current_ny.replace(tzinfo=ny_tz)
-            current_kst = current_ny.astimezone(kst_tz)
+        return format_usa_ny_kst_time_label(now_ny, include_seconds)
+    except Exception:
+        current_kst = _as_kst_datetime()
+        current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
         time_fmt = "%H:%M:%S" if include_seconds else "%H:%M"
         return (
             f"NY {current_ny.strftime(time_fmt)} / "
             f"KST {current_kst.strftime(time_fmt)}"
         )
-    except Exception:
-        return f"KST {_as_kst_datetime().strftime('%H:%M:%S' if include_seconds else '%H:%M')}"
 
 
 def _usa_session_time_range_label(session) -> str:
@@ -4678,7 +4671,7 @@ def process_market_session_boundaries(mode: str):
 
     try:
         if mode == "KOR":
-            now = datetime.now(ZoneInfo("Asia/Seoul"))
+            now = _as_kst_datetime()
             hm = now.strftime("%H%M")
             session_date = now.strftime("%Y-%m-%d")
             open_key = f"KOR:{session_date}:OPEN"
@@ -4733,7 +4726,7 @@ def maybe_rollover_engine_session(mode: str):
         return
 
     if mode == "KOR":
-        now = datetime.now(ZoneInfo("Asia/Seoul"))
+        now = _as_kst_datetime()
         if now.hour < 8 or (now.hour == 8 and now.minute < 30):
             return
     else:
@@ -6140,7 +6133,7 @@ def update_daily_equity_risk(mode=None, force=False, reason="MONITOR"):
     # 정규장 시작 전에는 baseline도 만들지 않고, monitor 로그도 남기지 않는다.
     if not force:
         if mode == "KOR":
-            now_kor = datetime.now(ZoneInfo("Asia/Seoul"))
+            now_kor = _as_kst_datetime()
             kor_sec = (
                 now_kor.hour * 3600
                 + now_kor.minute * 60
@@ -14871,7 +14864,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     close_window = is_usa_daymarket_close_window_kst(_close_now_kst)
                     close_label = usa_daymarket_close_window_label_kst(_close_now_kst)
             else:
-                _kst_now = datetime.now(ZoneInfo("Asia/Seoul"))
+                _kst_now = _as_kst_datetime()
                 _kst_hm = _kst_now.hour * 100 + _kst_now.minute
                 close_window = 1520 <= _kst_hm < 1530
                 close_label = f"KST {_kst_now.strftime('%H:%M')} (15:20~15:30)"

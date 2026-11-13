@@ -305,3 +305,13 @@ def format_usa_kis_bar_time(bar_key: object, interval_minutes: int = 1) -> str:
         f"NY {_clock_range(start, end)} / "
         f"KST {_clock_range(start_kst, end_kst)}"
     )
+
+def format_usa_ny_kst_time_label(now=None, include_seconds: bool = False) -> str:
+    """Format one instant in NY and KST; naive inputs are interpreted as KST."""
+    current_kst = _as_kst(now)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    time_fmt = "%H:%M:%S" if include_seconds else "%H:%M"
+    return (
+        f"NY {current_ny.strftime(time_fmt)} / "
+        f"KST {current_kst.strftime(time_fmt)}"
+    )
