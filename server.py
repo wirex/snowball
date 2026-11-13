@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.02
+# 11.13.02: Record order pending/rejection/failure/cancellation and stop-loss failures in Google Sheets; retain the same single TRADING audit tab.
 # Version: 11.13.01
 # 11.13.01: Record EMA-primary 5m CHoCH exit events as separate Google Sheets TRADING rows; keep order and liquidation logic unchanged.
 # Version: 11.12.24
@@ -425,7 +427,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.01"
+VERSION = "11.13.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5145,6 +5147,22 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
     )
+    # 11.13.02: Keep order lifecycle outcomes beside the request and fill rows.
+    is_order_status_row = bool(
+        re.search(
+            r"(?m)^\s*(?:❌|⚠️|🛑|🟡|🔁|🔄|ℹ️)?\s*"
+            r"\[(?:ORDER_FAIL|ORDER_PENDING|ORDER_EXCEPT|ORDER_CANCELLED|"
+            r"STOP_LOSS_FAIL|SWITCH SELL FAIL|SWITCH BLOCK|SLIPPAGE GUARD|"
+            r"MANUAL SELL REPLACE)\]",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+        or re.search(
+            r"(?m)^\s*(?:❌|⚠️|🛑)\s*\[BUY(?:\s+\d+차)?\]",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+    )
     # 11.12.19: DECISION rows that were already sent here were silently filtered out.
     # Keep distinct audit events for direction decisions, buy attempts, broker order
     # requests, manual Telegram trading commands, and verified fills.
@@ -5184,6 +5202,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         is_trade_signal_row
         or is_choch_exit_row
         or is_confirmed_fill_row
+        or is_order_status_row
         or is_buy_signal_row
         or is_buy_attempt_row
         or is_order_request_row
@@ -5309,7 +5328,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             return "QUANT_FALLBACK"
         if is_telegram_trade_command_row:
             return "TELEGRAM_COMMAND"
-        if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row:
+        if is_order_request_row or is_buy_attempt_row or is_confirmed_fill_row or is_order_status_row:
             return "ORDER_EXECUTION"
         if is_buy_signal_row:
             return "EMA520_CROSS_1M"
@@ -15046,9 +15065,10 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                     BALANCE_REFRESH_REQUESTED=True
 
                     if status == "CANCELLED":
-                        log_to_file(
-                            f"🟡 [SLIPPAGE GUARD] USA {ticker} 중간호가 미체결 "
-                            "→ 지정가 취소, 가격을 추격하지 않고 진입 보류"
+                        log_to_all(
+                            COL_SUMM,
+                            f"🟡 [ORDER_CANCELLED] {mode} {ticker} {side} {qty}주 "
+                            "| USA 중간호가 미체결 → 지정가 취소, 가격 추격 없이 진입 보류"
                         )
                         return False
 
@@ -15321,7 +15341,11 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                         "error": f"{type(e).__name__}: {e}",
                         "requested_qty": float(qty),
                     })
-                log_to_file(f"❌ [ORDER_EXCEPT] 주문 실행 예외 ({ticker}) ({attempt}/{max_retries}차): {e}")
+                log_to_all(
+                    COL_SUMM,
+                    f"❌ [ORDER_EXCEPT] {mode} {side} {ticker} {qty}주 "
+                    f"주문 실행 예외 ({attempt}/{max_retries}차): {type(e).__name__}: {e}"
+                )
                 if attempt < max_retries:
                     time.sleep(0.5)
                     continue
@@ -22983,18 +23007,18 @@ def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
             data = {"CANO": CONFIG.get("CANO"), "ACNT_PRDT_CD": CONFIG.get("ACNT_CD", "01"), "KRX_FWDG_ORD_ORGNO": order_orgno or "", "ORGN_ODNO": order_no, "ORD_DVSN": "00", "RVSE_CNCL_DVSN_CD": "02", "ORD_QTY": "0", "ORD_UNPR": "0", "QTY_ALL_ORD_YN": "Y"}
         res = kis_request("POST", url, headers=build_headers(tr_id), json=data, timeout=10).json()
         if str(res.get("rt_cd")) == "0":
-            log_to_file(f"🔄 [MANUAL SELL REPLACE] 기존 주문 취소 성공 | {mode} {ticker} ODNO={order_no}")
+            log_to_all(COL_SUMM, f"🔄 [MANUAL SELL REPLACE] 기존 주문 취소 성공 | {mode} {ticker} ODNO={order_no}")
             MANUAL_PENDING_SELL_ORDERS.pop(ticker, None)
             state = REENTRY_WAIT_STATE.get(mode) or {}
             if str(state.get("ticker") or "").upper() == ticker:
                 clear_reentry_wait(mode, reason="MANUAL_SELL_CANCELLED")
             return True
         msg = str(res.get("msg1") or res.get("msg_cd") or "취소 실패")
-        log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 실패 | {mode} {ticker} ODNO={order_no} | {msg}")
+        log_to_all(COL_SUMM, f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 실패 | {mode} {ticker} ODNO={order_no} | {msg}")
         send_telegram_message(f"⚠️ [{ticker}] 기존 지정가 매도 주문 취소 실패\n• 기존 주문번호: {order_no}\n• 사유: {msg}")
         return False
     except Exception as e:
-        log_to_file(f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 예외 | {mode} {ticker}: {type(e).__name__}: {e}")
+        log_to_all(COL_SUMM, f"⚠️ [MANUAL SELL REPLACE] 기존 주문 취소 예외 | {mode} {ticker}: {type(e).__name__}: {e}")
         send_telegram_message(f"⚠️ [{ticker}] 기존 지정가 매도 주문 취소 중 오류: {e}")
         return False
 
