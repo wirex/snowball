@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.06
+# 11.13.06: Suppress USA session boundary Telegram notices in explicit KOR-only mode; keep KOR notifications and all market calculations unchanged.
 # Version: 11.13.05
 # 11.13.05: Suppress KOR session boundary Telegram notices in explicit USA-only mode; keep USA notifications and all market calculations unchanged.
 # Version: 11.13.04
@@ -433,7 +435,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.05"
+VERSION = "11.13.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1560,7 +1562,7 @@ def _usa_session_time_range_label(session) -> str:
 
 
 def notify_market_session_boundaries():
-    """KOR/USA 세션 경계를 선택된 CURRENT_MODE와 독립적으로 감지해 START/END를 전송한다."""
+    """KOR/USA 세션을 감지하되, 명시적 단일 시장 모드에서는 반대 시장 알림을 억제한다."""
     try:
         LIVE_CONFIG["_SESSION_BOUNDARY_TELEGRAM_V2"] = True
         now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
@@ -1628,6 +1630,7 @@ def notify_market_session_boundaries():
             else configured_mode
         )
         suppress_kor_session_notice = selected_mode == "USA"
+        suppress_usa_session_notice = selected_mode == "KOR"
 
         notice_state = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_STATE")
         if not isinstance(notice_state, dict):
@@ -1642,10 +1645,13 @@ def notify_market_session_boundaries():
         for market in ("KOR", "USA"):
             current = snapshots[market]
 
-            # Advance the hidden KOR observer state without sending/logging a
-            # KOR notice while USA-only is explicitly selected. This prevents
-            # a stale KOR boundary from being replayed if the mode later changes.
-            if market == "KOR" and suppress_kor_session_notice:
+            # Advance the hidden observer state for the non-selected market
+            # without sending/logging START/END notices. This prevents stale
+            # boundaries from being replayed if the selected mode later changes.
+            if (
+                (market == "KOR" and suppress_kor_session_notice)
+                or (market == "USA" and suppress_usa_session_notice)
+            ):
                 notice_state[market] = current
                 continue
 
