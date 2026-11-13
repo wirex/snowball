@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-VERSION = "10.21.03"
+VERSION = "11.13.01"
 DEFAULT_REPO = "wirex/snowball"
 DEFAULT_BRANCH = "main"
 DEFAULT_INTERVAL_SECONDS = 900
@@ -116,7 +116,9 @@ def archive_destination(source_name: str, start: int, digest: str, today: str | 
 def upload_chunk(token: str, repo: str, branch: str, source_name: str, start: int, raw: bytes) -> str:
     safe = redact(raw.decode("utf-8", errors="replace")).encode("utf-8")
     digest = hashlib.sha256(safe).hexdigest()[:12]
-    destination = archive_destination(source_name, start, digest)
+    date_match = re.fullmatch(r"server_(\\d{8})\\.log", source_name)
+    log_date = date_match.group(1) if date_match else time.strftime("%Y%m%d")
+    destination = archive_destination(source_name, start, digest, today=log_date)
     encoded_path = "/".join(urllib.parse.quote(part, safe="") for part in destination.split("/"))
     api_path = f"/repos/{repo}/contents/{encoded_path}"
     ref = urllib.parse.quote(branch, safe="")
@@ -127,7 +129,7 @@ def upload_chunk(token: str, repo: str, branch: str, source_name: str, start: in
             return destination
         raise RuntimeError(f"Refusing to overwrite different existing chunk: {destination}")
     api_request(token, "PUT", api_path, {
-        "message": f"logs: upload redacted {date} chunk at offset {start}",
+        "message": f"logs: upload redacted {log_date} chunk at offset {start}",
         "content": base64.b64encode(safe).decode("ascii"),
         "branch": branch,
     })
