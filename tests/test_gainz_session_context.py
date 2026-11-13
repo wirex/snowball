@@ -49,6 +49,18 @@ class TestGainzSessionContext(unittest.TestCase):
         self.assertFalse(pd.isna(result.iloc[-1]["ema20"]))
         self.assertAlmostEqual(float(result.iloc[-1]["vwap"]), 110.0, places=6)
 
+    def test_aware_new_york_timestamps_are_compared_after_kst_conversion(self):
+        bars = self._bars()
+        bars["ts"] = bars["ts"].dt.tz_localize("America/New_York")
+        result = build_completed_5m_context(
+            bars,
+            signal_ts=pd.Timestamp("2026-11-05 04:05:00", tz="America/New_York"),
+            current_session_key="20261105|PRE",
+        )
+        self.assertFalse(result.empty)
+        self.assertEqual(result.iloc[-1]["session_key"], "20261105|PRE")
+        self.assertAlmostEqual(float(result.iloc[-1]["vwap"]), 110.0, places=6)
+
     def test_previous_session_vwap_is_not_reused_before_current_session_has_a_closed_five_minute_bar(self):
         bars = self._bars()
         result = build_completed_5m_context(
