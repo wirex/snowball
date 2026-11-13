@@ -3,6 +3,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from math import isfinite, sqrt
+from zoneinfo import ZoneInfo
+
+
+_KST = ZoneInfo("Asia/Seoul")
 
 _DIRECTIONS = {"BULLISH", "BEARISH"}
 _CHOCH_TYPES = {"CHOCH", "BULLISH_CHOCH", "BEARISH_CHOCH"}
@@ -494,13 +498,24 @@ def resolve_ema_primary_bos_actions(
     }
 
 
-def _event_time_key(value: object, offset_minutes: int = 0) -> str:
-    """Normalize a KIS bar key to a sortable minute key."""
+def _event_time_key(
+    value: object,
+    offset_minutes: int = 0,
+    source_timezone: object = "Asia/Seoul",
+) -> str:
+    """Convert a source-local KIS bar key into a sortable KST minute key."""
     digits = "".join(ch for ch in str(value or "") if ch.isdigit())[:12]
     if len(digits) != 12:
         return ""
     try:
-        stamp = datetime.strptime(digits, "%Y%m%d%H%M")
+        source_tz = (
+            source_timezone
+            if isinstance(source_timezone, ZoneInfo)
+            else ZoneInfo(str(source_timezone or "Asia/Seoul"))
+        )
+        stamp = datetime.strptime(digits, "%Y%m%d%H%M").replace(
+            tzinfo=source_tz
+        ).astimezone(_KST)
         if offset_minutes:
             stamp += timedelta(minutes=int(offset_minutes))
         return stamp.strftime("%Y%m%d%H%M")
@@ -522,6 +537,7 @@ def update_final_direction_event_state(
     bos_event_key: object,
     bos_bar_key: object,
     bos_confirm_bar_key: object = "",
+    source_timezone: object = "Asia/Seoul",
 ) -> dict:
     """Resolve final direction from the newest confirmed EMA-cross or structure event.
 
@@ -557,7 +573,17 @@ def update_final_direction_event_state(
             "last_event_direction": "NEUTRAL",
             "last_ema_event_key": "",
             "last_bos_event_key": "",
+            "last_event_time_zone": "KST",
         }
+
+    # Migrate a persisted raw NY-local event clock exactly once. Event identity
+    # keys remain untouched; only the sortable clock key is normalized.
+    if str(current.get("last_event_time_zone") or "") != "KST":
+        current["last_event_time_key"] = _event_time_key(
+            current.get("last_event_time_key"),
+            source_timezone=source_timezone,
+        )
+        current["last_event_time_zone"] = "KST"
 
     # A session/mode reset may leave the direction neutral while retaining event
     # keys. Re-seed from EMA alignment, but never replace a valid CHoCH-derived state.
@@ -585,7 +611,7 @@ def update_final_direction_event_state(
 
     if bool(ema_direction_changed) and ema in _DIRECTIONS and ema_key:
         event_key = f"EMA520_CROSS:{ema_key}:{ema}"
-        event_time = _event_time_key(ema_key)
+        event_time = _event_time_key(ema_key, source_timezone=source_timezone)
         if event_time and event_key != str(current.get("last_ema_event_key") or ""):
             current["last_ema_event_key"] = event_key
             candidates.append({
@@ -600,8 +626,11 @@ def update_final_direction_event_state(
     structural_types = _CHOCH_TYPES | {"BOS", "IMPULSE"}
     if bool(bos_new_event) and bos in _DIRECTIONS and event_type in structural_types:
         if not bos_key:
-            bos_key = f"BOS_EVENT:{_event_time_key(bos_confirm_bar_key) or _event_time_key(bos_bar_key, 4)}:{event_type}:{bos}"
-        bos_time = _event_time_key(bos_confirm_bar_key) or _event_time_key(bos_bar_key, 4)
+            bos_key = f"BOS_EVENT:{_event_time_key(bos_confirm_bar_key, source_timezone=source_timezone) or _event_time_key(bos_bar_key, 4, source_timezone)}:{event_type}:{bos}"
+        bos_time = (
+            _event_time_key(bos_confirm_bar_key, source_timezone=source_timezone)
+            or _event_time_key(bos_bar_key, 4, source_timezone)
+        )
         if bos_time and bos_key != str(current.get("last_bos_event_key") or ""):
             current["last_bos_event_key"] = bos_key
             # CHoCH/impulse events have structural-reversal priority on an equal
@@ -660,17 +689,28 @@ def update_final_direction_event_state(
             "previous_direction": before,
         })
 
+    current["last_event_time_zone"] = "KST"
     current["direction"] = _direction(current.get("direction"))
     return current
 
 
-def _minute_datetime(value: object):
+def _minute_datetime(
+    value: object,
+    source_timezone: object = "Asia/Seoul",
+):
     digits = "".join(ch for ch in str(value or "") if ch.isdigit())[:12]
     if len(digits) != 12:
         return None
     try:
-        return datetime.strptime(digits, "%Y%m%d%H%M")
-    except ValueError:
+        source_tz = (
+            source_timezone
+            if isinstance(source_timezone, ZoneInfo)
+            else ZoneInfo(str(source_timezone or "Asia/Seoul"))
+        )
+        return datetime.strptime(digits, "%Y%m%d%H%M").replace(
+            tzinfo=source_tz
+        ).astimezone(_KST)
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -682,6 +722,7 @@ def update_ema_whipsaw_state(
     direction_changed: bool,
     bar_key: object,
     window_minutes: int = 10,
+    source_timezone: object = "Asia/Seoul",
 ) -> dict:
     """Track completed EMA5/EMA20 direction flips in a rolling time window.
 
@@ -718,7 +759,7 @@ def update_ema_whipsaw_state(
     previous = _direction(previous_direction)
     target = _direction(direction)
     key = str(bar_key or "").strip()
-    current_dt = _minute_datetime(key)
+    current_dt = _minute_datetime(key, source_timezone)
     if previous not in _DIRECTIONS or target not in _DIRECTIONS or previous == target or current_dt is None:
         return current
     if key == str(current.get("last_processed_flip_bar_key") or ""):
@@ -750,18 +791,29 @@ def update_ema_whipsaw_state(
     for event in recent:
         if not isinstance(event, dict):
             continue
-        event_dt = _minute_datetime(event.get("bar_key"))
+        stored_kst_key = str(event.get("time_key_kst") or "").strip()
+        event_dt = (
+            _minute_datetime(stored_kst_key, "Asia/Seoul")
+            if stored_kst_key else
+            _minute_datetime(event.get("bar_key"), source_timezone)
+        )
         if event_dt is None:
             continue
         elapsed = (current_dt - event_dt).total_seconds() / 60.0
         if 0 <= elapsed <= window:
             kept.append({
                 "bar_key": str(event.get("bar_key") or ""),
+                "time_key_kst": event_dt.strftime("%Y%m%d%H%M"),
                 "from": _direction(event.get("from")),
                 "to": _direction(event.get("to")),
             })
 
-    kept.append({"bar_key": key, "from": previous, "to": target})
+    kept.append({
+        "bar_key": key,
+        "time_key_kst": current_dt.strftime("%Y%m%d%H%M"),
+        "from": previous,
+        "to": target,
+    })
     current["recent_flip_events"] = kept
     current["last_processed_flip_bar_key"] = key
     current["flip_count_10m"] = len(kept)
@@ -775,8 +827,8 @@ def update_ema_whipsaw_state(
 
     current["quick_recovery_seen"] = len(kept) >= 2
     if len(kept) >= 2:
-        second_dt = _minute_datetime(kept[1]["bar_key"])
-        first_dt = _minute_datetime(kept[0]["bar_key"])
+        second_dt = _minute_datetime(kept[1]["time_key_kst"], "Asia/Seoul")
+        first_dt = _minute_datetime(kept[0]["time_key_kst"], "Asia/Seoul")
         current["recovery_direction"] = kept[1]["to"]
         current["recovery_bar_key"] = kept[1]["bar_key"]
         current["recovery_elapsed_minutes"] = (
