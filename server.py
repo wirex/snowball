@@ -606,6 +606,8 @@ from bos_direction_state import (
     completed_5m_bar_close_key,
     is_5m_bar_close_after_minute,
     is_minute_key_after,
+    minute_key_to_kst,
+    minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
 from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch
@@ -6702,12 +6704,22 @@ def _load_usa_recent_context_bars_from_archive(ticker, before_minute_key=None, m
                             minute_key = str(row.get("minute_key") or "").strip()
                             if not re.fullmatch(r"\d{12}", minute_key):
                                 continue
-                            if minute_key >= before_minute_key or minute_key in recovered:
+                            stamp_kst = minute_key_to_kst(
+                                minute_key, "America/New_York"
+                            )
+                            before_key_kst = minute_key_to_kst(
+                                before_minute_key, "America/New_York"
+                            )
+                            if (
+                                stamp_kst is None
+                                or before_key_kst is None
+                                or stamp_kst >= before_key_kst
+                                or minute_key in recovered
+                            ):
                                 continue
-                            stamp = datetime.strptime(minute_key, "%Y%m%d%H%M").replace(tzinfo=ny_tz)
-                            stamp_kst = stamp.astimezone(kst_tz)
                             if stamp_kst >= now_kst:
                                 continue
+                            stamp = stamp_kst.astimezone(ny_tz)
 
                             close = _usa_archive_number(row.get("close"))
                             if close is None or close <= 0:
@@ -27250,20 +27262,14 @@ def data_thread():
                             _consecutive_completed_bar = False
                             if _candidate_direction == new_signal and _candidate_count > 0:
                                 try:
-                                    # minute_key 형식은 YYYYMMDDHHMM이며 NY 현지시각 기준이다.
-                                    if re.fullmatch(r"\d{12}", _previous_seen_bar_key) and re.fullmatch(r"\d{12}", _completed_bar_key):
-                                        _previous_bar_ts = datetime.strptime(
-                                            _previous_seen_bar_key, "%Y%m%d%H%M"
-                                        )
-                                        _current_bar_ts = datetime.strptime(
-                                            _completed_bar_key, "%Y%m%d%H%M"
-                                        )
-                                    else:
-                                        _previous_bar_ts = pd.Timestamp(_previous_seen_bar_key)
-                                        _current_bar_ts = pd.Timestamp(_completed_bar_key)
-                                    _bar_delta = _current_bar_ts - _previous_bar_ts
+                                    # KIS minute_key는 NY 현지 시각이므로 두 봉을 KST로 변환해 간격을 계산한다.
+                                    _bar_delta_minutes = minute_key_elapsed_minutes(
+                                        _previous_seen_bar_key,
+                                        _completed_bar_key,
+                                        source_timezone="America/New_York",
+                                    )
                                     _consecutive_completed_bar = (
-                                        _bar_delta == pd.Timedelta(minutes=1)
+                                        _bar_delta_minutes == 1
                                     )
                                 except Exception:
                                     _consecutive_completed_bar = False
@@ -31084,15 +31090,20 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         # Convert source-zone bar timestamps to KST for the forming-bar comparison.
         # Keep bars["ts"] in its original exchange timezone for source/session keys.
         source_bar_times = pd.to_datetime(bars["ts"], errors="coerce")
-        comparison_times_kst = (
-            source_bar_times.dt.tz_localize(
-                ZoneInfo(tz_name),
-                ambiguous="NaT",
-                nonexistent="shift_forward",
+        if source_bar_times.dt.tz is None:
+            source_bar_times_kst = (
+                source_bar_times.dt.tz_localize(
+                    ZoneInfo(tz_name),
+                    ambiguous="NaT",
+                    nonexistent="shift_forward",
+                )
+                .dt.tz_convert(ZoneInfo("Asia/Seoul"))
             )
-            .dt.tz_convert(ZoneInfo("Asia/Seoul"))
-            .dt.tz_localize(None)
-        )
+        else:
+            source_bar_times_kst = source_bar_times.dt.tz_convert(
+                ZoneInfo("Asia/Seoul")
+            )
+        comparison_times_kst = source_bar_times_kst.dt.tz_localize(None)
         now_kst_naive = (
             _as_kst_datetime()
             .replace(second=0, microsecond=0, tzinfo=None)
