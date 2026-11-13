@@ -529,6 +529,37 @@ class TestFinalDirectionEventState(unittest.TestCase):
         self.assertEqual(replay["direction"], "BULLISH")
         self.assertEqual(replay["applied_event_source"], "")
 
+    def test_legacy_new_york_event_time_is_migrated_to_kst_before_comparison(self):
+        old_state = {
+            "session_date": "20261113",
+            "direction": "BEARISH",
+            "last_event_source": "EMA520_CROSS",
+            "last_event_type": "EMA_CROSS",
+            "last_event_key": "EMA520_CROSS:202611131030:BEARISH",
+            "last_event_time_key": "202611131030",
+            "last_event_priority": 1,
+            "last_event_direction": "BEARISH",
+            "last_ema_event_key": "EMA520_CROSS:202611131030:BEARISH",
+            "last_bos_event_key": "",
+        }
+        state = update_final_direction_event_state(
+            old_state,
+            session_date="20261113",
+            initial_direction="BEARISH",
+            ema_direction="BULLISH",
+            ema_direction_changed=True,
+            ema_bar_key="202611131031",
+            bos_direction="NEUTRAL",
+            bos_event_type="NONE",
+            bos_new_event=False,
+            bos_event_key="",
+            bos_bar_key="",
+            source_timezone="America/New_York",
+        )
+        self.assertEqual(state["direction"], "BULLISH")
+        self.assertEqual(state["last_event_time_key"], "202611140031")
+        self.assertEqual(state["last_event_time_zone"], "KST")
+
     def test_session_rollover_resets_direction_state_to_new_ema_baseline(self):
         old = {
             "session_date": "20261110",
@@ -617,6 +648,38 @@ class TestEmaWhipsawGuard(unittest.TestCase):
         self.assertFalse(state["shutdown"])
         self.assertEqual(state["flip_count_10m"], 1)
         self.assertEqual(state["whipsaw_count_10m"], 0)
+
+    def test_new_york_whipsaw_window_uses_kst_elapsed_minutes_across_midnight(self):
+        state = update_ema_whipsaw_state(
+            {},
+            "20261113",
+            "BULLISH",
+            "BEARISH",
+            True,
+            "202611131059",
+            10,
+            source_timezone="America/New_York",
+        )
+        state = update_ema_whipsaw_state(
+            state,
+            "20261113",
+            "BEARISH",
+            "BULLISH",
+            True,
+            "202611131105",
+            10,
+            source_timezone="America/New_York",
+        )
+        self.assertTrue(state["quick_recovery_seen"])
+        self.assertEqual(state["recovery_elapsed_minutes"], 6)
+        self.assertEqual(
+            state["recent_flip_events"][0]["time_key_kst"],
+            "202611140059",
+        )
+        self.assertEqual(
+            state["recent_flip_events"][1]["time_key_kst"],
+            "202611140105",
+        )
 
     def test_session_rollover_clears_guard(self):
         state = {
