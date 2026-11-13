@@ -13230,8 +13230,8 @@ def update_rapid_move_guard(mode, source_df=None):
         h = nums(["stck_hgpr", "high", "High"])
         l = nums(["stck_lwpr", "low", "Low"])
         h = h.fillna(c); l = l.fillna(c)
-        tz = "America/New_York" if mode == "USA" else "Asia/Seoul"
-        now_min = datetime.now(ZoneInfo(tz)).replace(second=0, microsecond=0).replace(tzinfo=None)
+        source_tz = ZoneInfo("America/New_York" if mode == "USA" else "Asia/Seoul")
+        now_min = _as_kst_datetime().replace(second=0, microsecond=0, tzinfo=None)
         stamps = []
         for i in range(len(raw)):
             row = raw.iloc[i]; stamp = pd.NaT
@@ -13252,13 +13252,19 @@ def update_rapid_move_guard(mode, source_df=None):
                     if v is not None and not isinstance(v, (int, float)):
                         stamp = pd.to_datetime(v, errors="coerce")
                         if pd.notna(stamp):
-                            if getattr(stamp, "tzinfo", None) is not None:
-                                stamp = stamp.tz_convert(ZoneInfo(tz)).tz_localize(None)
+                            # Normalize the source timestamp to KST after parsing.
                             break
             if pd.isna(stamp) and isinstance(source_df.index[i], (datetime, pd.Timestamp)):
                 stamp = pd.to_datetime(source_df.index[i], errors="coerce")
-                if pd.notna(stamp) and getattr(stamp, "tzinfo", None) is not None:
-                    stamp = stamp.tz_convert(ZoneInfo(tz)).tz_localize(None)
+                # Normalize the source timestamp to KST after parsing.
+            if pd.notna(stamp):
+                stamp = pd.Timestamp(stamp)
+                if stamp.tzinfo is None:
+                    stamp = stamp.tz_localize(
+                        source_tz, ambiguous="NaT", nonexistent="shift_forward"
+                    )
+                if pd.notna(stamp) and stamp.tzinfo is not None:
+                    stamp = stamp.tz_convert(ZoneInfo("Asia/Seoul")).tz_localize(None)
             stamps.append(stamp)
         w = pd.DataFrame({"ts": pd.to_datetime(stamps, errors="coerce"), "c": c, "h": h, "l": l})
         w = w.dropna(subset=["ts", "c", "h", "l"])
@@ -18406,7 +18412,11 @@ def _run_scheduled_preopen_ai(market, session_date, time_label):
     if market not in ("KOR", "USA"):
         return False
     tz_name = "Asia/Seoul" if market == "KOR" else "America/New_York"
-    now_local = datetime.now(ZoneInfo(tz_name))
+    now_kst = _as_kst_datetime()
+    now_local = (
+        now_kst if market == "KOR"
+        else now_kst.astimezone(ZoneInfo("America/New_York"))
+    )
     if now_local.strftime("%Y-%m-%d") != str(session_date or "").strip():
         log_to_file(
             f"⏭️ [{market} PREOPEN AI] stale request skipped | requested={session_date} "
