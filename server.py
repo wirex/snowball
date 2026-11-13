@@ -3812,9 +3812,9 @@ def _usa_observation_virtual_slippage_pct():
 
 
 def _usa_observation_virtual_new_day(trade_date=None):
-    trade_date = str(
-        trade_date or datetime.now(ZoneInfo("America/New_York")).date().isoformat()
-    )
+    now_kst = _as_kst_datetime()
+    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+    trade_date = str(trade_date or now_ny.date().isoformat())
     capital = _usa_observation_virtual_initial_capital()
     return {
         "version": 1,
@@ -3823,7 +3823,7 @@ def _usa_observation_virtual_new_day(trade_date=None):
         "equity": capital,
         "open_position": None,
         "trades": [],
-        "updated_at": datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
+        "updated_at": now_kst.isoformat(),
         "pricing_method": "KIS_USA_ETF_REFERENCE_PRICE_WITH_ASSUMED_SLIPPAGE",
         "slippage_pct_per_side": _usa_observation_virtual_slippage_pct(),
     }
@@ -3831,7 +3831,8 @@ def _usa_observation_virtual_new_day(trade_date=None):
 
 def _usa_observation_virtual_load(create=False):
     """Load the persistent USA paper portfolio for the current New York trading date."""
-    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    now_kst = _as_kst_datetime()
+    today = now_kst.astimezone(ZoneInfo("America/New_York")).date().isoformat()
     try:
         if not os.path.exists(USA_OBSERVATION_TRADE_JOURNAL_PATH):
             return _usa_observation_virtual_new_day(today) if create else None
@@ -4082,7 +4083,8 @@ def record_usa_observation_virtual_signal(
 
 def format_usa_observation_virtual_daily_summary(close_open_position=True):
     """Close any open USA paper position at the regular-session close and report the day's simulated P&L."""
-    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    now_kst = _as_kst_datetime()
+    today = now_kst.astimezone(ZoneInfo("America/New_York")).date().isoformat()
     state = _usa_observation_virtual_load(create=False)
     if not isinstance(state, dict):
         state = _usa_observation_virtual_new_day(today)
@@ -6795,7 +6797,8 @@ def collect_usa_session_history(force=False):
             return False
         LIVE_CONFIG["_USA_SESSION_HISTORY_COLLECT_TS"] = now_ts
 
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_kst = _as_kst_datetime()
+        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         current_minute_key = now_ny.strftime("%Y%m%d%H%M")
         current_mode = str(
             LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or ""
@@ -11580,7 +11583,7 @@ def _evaluate_usa_resistance_breakout_1m(df):
         except (TypeError, ValueError):
             max_overshoot_pct = 0.75
         max_overshoot_pct = max(0.10, min(2.00, max_overshoot_pct))
-        session_date = str(_session_date("USA") or datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d"))
+        session_date = str(_session_date("USA") or _as_kst_datetime().astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d"))
 
         state_map = LIVE_CONFIG.setdefault("_USA_RESISTANCE_BREAKOUT_STATE", {})
         if not isinstance(state_map, dict):
@@ -15685,7 +15688,7 @@ def close_all_positions_at_market_close(close_reason=""):
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
         if mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
-            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = datetime.now(
+            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = _as_kst_datetime().astimezone(
                 ZoneInfo("America/New_York")
             ).strftime("%Y%m%d")
             log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 관망 모드 청산 처리 완료 — 07:00 일일 초기화 가능")
@@ -15890,7 +15893,7 @@ def close_all_positions_at_market_close(close_reason=""):
     finally:
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
         if mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
-            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = datetime.now(
+            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = _as_kst_datetime().astimezone(
                 ZoneInfo("America/New_York")
             ).strftime("%Y%m%d")
             log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 전량 청산 처리 시도 완료 — 07:00 일일 초기화 가능")
@@ -23171,7 +23174,8 @@ def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
         ai_source = "PREMARKET_VERTEX"
         premarket_direction = ""
         if market == "USA":
-            now_local = datetime.now(ZoneInfo("America/New_York"))
+            now_local_kst = _as_kst_datetime()
+            now_local = now_local_kst.astimezone(ZoneInfo("America/New_York"))
             expected_date = now_local.strftime("%Y-%m-%d")
 
             premarket_date = str(
