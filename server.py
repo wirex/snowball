@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.14.06
+# 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
 # 11.14.05: Normalize market/session wall-clock comparisons to KST; retain NY only for exchange-date and source-time conversion.
 # Version: 11.14.04
@@ -442,7 +444,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.05"
+VERSION = "11.14.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -607,11 +609,15 @@ from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_
 from usa_market_time import (
     format_usa_kis_bar_time,
     usa_kis_bar_timezone,
-    usa_after_market_end_times_ny,
-    is_usa_after_market_close_window,
-    usa_after_market_close_window_label,
-    usa_ny_clock_to_kst,
-    usa_kst_window_for_ny_clock,
+    usa_exchange_clock_to_kst,
+    usa_kst_window_for_exchange_clock,
+    usa_session_from_kst,
+    usa_regular_session_bounds_kst,
+    usa_regular_auto_trade_start_kst,
+    is_usa_daymarket_close_window_kst,
+    usa_daymarket_close_window_label_kst,
+    is_usa_after_market_close_window_kst,
+    usa_after_market_close_window_label_kst,
 )
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -1458,22 +1464,16 @@ def _as_kst_datetime(value=None):
 
 
 def _usa_kst_window(now_kst, start_ny_hhmm, end_ny_hhmm):
-    """Compare NY exchange-clock boundaries after converting both boundaries and now to KST."""
+    """Compare exchange-clock boundaries against an aware KST instant."""
     current_kst = _as_kst_datetime(now_kst)
-    current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
-    return usa_kst_window_for_ny_clock(
-        current_ny, start_ny_hhmm, end_ny_hhmm
+    return usa_kst_window_for_exchange_clock(
+        current_kst, start_ny_hhmm, end_ny_hhmm
     )
 
 
 def _usa_regular_session_bounds_kst(now_kst=None):
-    """Return NY regular open/close instants represented as aware KST datetimes."""
-    current_kst = _as_kst_datetime(now_kst)
-    current_ny = current_kst.astimezone(ZoneInfo("America/New_York"))
-    return (
-        usa_ny_clock_to_kst(current_ny, "0930"),
-        usa_ny_clock_to_kst(current_ny, "1600"),
-    )
+    """Return the NY regular-session boundaries as KST instants."""
+    return usa_regular_session_bounds_kst(_as_kst_datetime(now_kst))
 
 
 
@@ -1508,34 +1508,10 @@ def is_trading_day(mode="KOR"):
         return False, "거래일 확인 실패"
 
 
-def get_usa_session(now_ny=None) -> str:
-    """USA 세션을 KST 시각 경계로 판정한다. NY는 경계 변환/DST/거래일 식별에만 사용한다."""
+def get_usa_session(now_kst=None) -> str:
+    """KST 현재시각으로 USA 세션을 판정한다. NY는 거래일/DST 식별에만 사용한다."""
     try:
-        now_kst = _as_kst_datetime(now_ny)
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        kst_hm = now_kst.strftime("%H%M")
-
-        # KIS DAY: 한국 거래일 10:00부터 DST 17:00 / 표준시 18:00까지.
-        if now_kst.weekday() < 5:
-            day_end = "1700" if bool(now_ny.dst()) else "1800"
-            if "1000" <= kst_hm < day_end:
-                return "DAY"
-
-        # NY 날짜가 주말이면 PRE/REGULAR/AFTER는 닫힌다.
-        if now_ny.weekday() >= 5:
-            return "CLOSED"
-
-        if _usa_kst_window(now_kst, "0400", "0930"):
-            return "PREMARKET"
-        if _usa_kst_window(now_kst, "0930", "1600"):
-            return "REGULAR"
-
-        after_end, gap_end = usa_after_market_end_times_ny(now_ny)
-        if _usa_kst_window(now_kst, "1600", after_end):
-            return "AFTER"
-        if _usa_kst_window(now_kst, after_end, gap_end):
-            return "GAP"
-        return "CLOSED"
+        return usa_session_from_kst(_as_kst_datetime(now_kst))
     except Exception as exc:
         log_event_keepalive(
             "USA_SESSION_TIME_ERROR",
@@ -1545,25 +1521,19 @@ def get_usa_session(now_ny=None) -> str:
         return "CLOSED"
 
 
-def is_usa_daymarket_close_window(now_ny=None, guard_minutes=10) -> bool:
-    """KIS DAY 마지막 guard_minutes분을 KST 기준으로 판정한다."""
+def is_usa_daymarket_close_window(now_kst=None, guard_minutes=10) -> bool:
+    """KIS DAY 마감 보호 구간을 KST 인스턴트로 판정한다."""
     try:
-        now_kst = _as_kst_datetime(now_ny)
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        end_hour = 17 if bool(now_ny.dst()) else 18
-        close_at = now_kst.replace(
-            hour=end_hour, minute=0, second=0, microsecond=0
+        return is_usa_daymarket_close_window_kst(
+            _as_kst_datetime(now_kst), guard_minutes
         )
-        close_start = close_at - timedelta(minutes=max(1, int(guard_minutes or 10)))
-        return close_start <= now_kst < close_at
     except Exception:
         return False
 
 
-def usa_daymarket_close_window_label(now_ny=None) -> str:
-    now_kst = _as_kst_datetime(now_ny)
-    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    return "KST 16:50~17:00 (서머타임)" if bool(now_ny.dst()) else "KST 17:50~18:00 (표준시)"
+def usa_daymarket_close_window_label(now_kst=None) -> str:
+    """KIS DAY 마감 보호 구간을 KST로 표시한다."""
+    return usa_daymarket_close_window_label_kst(_as_kst_datetime(now_kst))
 
 def _usa_ny_kst_time_label(now_ny=None, include_seconds=False) -> str:
     """실제 뉴욕 시각과 같은 순간의 한국 시각을 함께 표시한다."""
@@ -1634,7 +1604,7 @@ def notify_market_session_boundaries():
         }
 
         # USA 세션은 KIS DAY(한국 거래일)와 NY 기준 세션을 기존 판정 함수로 통일한다.
-        usa_session = get_usa_session(now_ny)
+        usa_session = get_usa_session(now_kst)
         if usa_session != "CLOSED":
             usa_open, _usa_reason = is_trading_day(mode="USA")
             if not usa_open:
@@ -3048,24 +3018,16 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
         start_kst_hm = str(
             LIVE_CONFIG.get("USA_AUTO_TRADE_START_KST", "2230") or "2230"
         ).strip()
-        if not re.fullmatch(r"\d{4}", start_kst_hm):
-            start_kst_hm = "2230"
         try:
-            sh, sm = int(start_kst_hm[:2]), int(start_kst_hm[2:])
-            if sh > 23 or sm > 59:
-                raise ValueError("invalid HHMM")
-        except Exception:
-            sh, sm = 22, 30
-
-        regular_open_kst, _regular_close_kst = _usa_regular_session_bounds_kst(now_kst)
-        start_date = regular_open_kst.date()
-        if sh < 12:
-            start_date += timedelta(days=1)
-        auto_start_kst = datetime.combine(
-            start_date,
-            dtime(sh, sm),
-            tzinfo=ZoneInfo("Asia/Seoul"),
-        )
+            auto_start_kst = usa_regular_auto_trade_start_kst(
+                now_kst, start_kst_hm
+            )
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [USA AUTO TIME] 시작시각 설정 오류 {start_kst_hm!r}: {exc} "
+                "→ 22:30 KST 기본값 사용"
+            )
+            auto_start_kst = usa_regular_auto_trade_start_kst(now_kst, "2230")
         return now_kst >= auto_start_kst
 
     if session == "AFTER":
@@ -6914,7 +6876,7 @@ def _session_date_for_timestamp(mode: str, when_kst: datetime) -> str:
         if str(mode or "").upper().strip() == "USA":
             when_ny = when_kst.astimezone(ny)
             return _usa_trade_date_for_session(
-                when_ny, get_usa_session(when_ny)
+                when_ny, get_usa_session(when_kst)
             )
         return when_kst.strftime("%Y-%m-%d")
     except Exception:
@@ -6988,7 +6950,7 @@ def _recover_legacy_timing_alert_from_logs(mode: str, session_date: str, expecte
                 session_name = (
                     "REGULAR"
                     if mode == "KOR"
-                    else get_usa_session(event_time.astimezone(ZoneInfo("America/New_York")))
+                    else get_usa_session(event_time)
                 )
                 direction_label = (
                     "BULLISH (상승)" if found_direction == "BULLISH" else "BEARISH (하락)"
@@ -7709,7 +7671,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
                         ):
                             _legacy_session = (
                                 "REGULAR" if mode == "KOR"
-                                else get_usa_session(_legacy_dt.astimezone(ZoneInfo("America/New_York")))
+                                else get_usa_session(_legacy_dt)
                             )
                             _legacy_time = _legacy_dt.strftime("%Y-%m-%d %H:%M:%S")
                             _legacy_label = (
@@ -8325,7 +8287,7 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         # 10.10.06: 모든 USA 데이터 경로에서 get_usa_session()을 단일 기준으로 쓴다.
         # 기존 else -> DAY 분류는 NY 20:00~04:00 및 주말에도 DAY를 만들어,
         # 휴장 시간에 잘못된 DAY/PREMARKET baseline 대기 상태를 만들 수 있었다.
-        public_session = get_usa_session(now)
+        public_session = get_usa_session(now_kst)
         current_session = {
             "DAY": "DAY",
             "PREMARKET": "PRE",
@@ -12363,8 +12325,8 @@ def _evaluate_usa_nq_soxl_entry_risk(force_refresh=False):
     # stale 5m bars are not a data outage and must not trigger a Telegram guard alert.
     _nq_now_kst = _as_kst_datetime()
     _nq_ny_now = _nq_now_kst.astimezone(ZoneInfo("America/New_York"))
-    _nq_pause_start_kst = usa_ny_clock_to_kst(_nq_ny_now, "1700")
-    _nq_pause_end_kst = usa_ny_clock_to_kst(_nq_ny_now, "1800")
+    _nq_pause_start_kst = usa_exchange_clock_to_kst(_nq_now_kst, "1700")
+    _nq_pause_end_kst = usa_exchange_clock_to_kst(_nq_now_kst, "1800")
     _nq_in_scheduled_pause = (
         _nq_ny_now.weekday() <= 4
         and _nq_pause_start_kst <= _nq_now_kst < _nq_pause_end_kst
@@ -14876,13 +14838,12 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         try:
             if mode == "USA":
                 _close_now_kst = _as_kst_datetime()
-                _ny_now = _close_now_kst.astimezone(ZoneInfo("America/New_York"))
-                if is_usa_after_market_close_window(_ny_now):
+                if is_usa_after_market_close_window_kst(_close_now_kst):
                     close_window = True
-                    close_label = usa_after_market_close_window_label(_ny_now)
+                    close_label = usa_after_market_close_window_label_kst(_close_now_kst)
                 else:
-                    close_window = is_usa_daymarket_close_window(_ny_now)
-                    close_label = usa_daymarket_close_window_label(_ny_now)
+                    close_window = is_usa_daymarket_close_window_kst(_close_now_kst)
+                    close_label = usa_daymarket_close_window_label_kst(_close_now_kst)
             else:
                 _kst_now = datetime.now(ZoneInfo("Asia/Seoul"))
                 _kst_hm = _kst_now.hour * 100 + _kst_now.minute
@@ -15912,7 +15873,7 @@ def close_all_positions_at_market_close(close_reason=""):
             else:
                 now_kst = _as_kst_datetime()
                 now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-                close_review_at_kst = usa_ny_clock_to_kst(now_ny, "1601")
+                close_review_at_kst = usa_exchange_clock_to_kst(now_kst, "1601")
                 review_delay = max(
                     5.0,
                     (close_review_at_kst - now_kst).total_seconds(),
@@ -15987,7 +15948,7 @@ def stop_loss_thread():
                 if "0900" <= kst_hm < "1520":
                     bal_mode = "KOR"
                 else:
-                    _auto_usa_session = get_usa_session(ny)
+                    _auto_usa_session = get_usa_session(now)
                     if _auto_usa_session in ("DAY", "PREMARKET", "REGULAR", "AFTER"):
                         bal_mode = "USA"
                     else:
@@ -16540,8 +16501,8 @@ def fetch_yahoo_last_change(
             bar_ny = bar_utc.astimezone(ny_tz)
             bar_kst = bar_utc.astimezone(kst_tz)
             valid.append((ts, px))
-            rth_start_kst = usa_ny_clock_to_kst(bar_ny, "0930")
-            rth_end_kst = usa_ny_clock_to_kst(bar_ny, "1600")
+            rth_start_kst = usa_exchange_clock_to_kst(bar_kst, "0930")
+            rth_end_kst = usa_exchange_clock_to_kst(bar_kst, "1600")
             if rth_start_kst <= bar_kst <= rth_end_kst:
                 rth.append((ts, px))
 
@@ -16580,9 +16541,9 @@ def fetch_yahoo_last_change(
         latest_utc = datetime.fromtimestamp(latest_ts, tz=timezone.utc)
         latest_ny = latest_utc.astimezone(ny_tz)
         latest_kst = latest_utc.astimezone(kst_tz)
-        pre_start_kst = usa_ny_clock_to_kst(latest_ny, "0400")
-        rth_start_kst = usa_ny_clock_to_kst(latest_ny, "0930")
-        rth_end_kst = usa_ny_clock_to_kst(latest_ny, "1600")
+        pre_start_kst = usa_exchange_clock_to_kst(latest_kst, "0400")
+        rth_start_kst = usa_exchange_clock_to_kst(latest_kst, "0930")
+        rth_end_kst = usa_exchange_clock_to_kst(latest_kst, "1600")
         if pre_start_kst <= latest_kst < rth_start_kst:
             sess = "장전"
         elif rth_start_kst <= latest_kst <= rth_end_kst:
@@ -18542,7 +18503,7 @@ def check_pre_market_time():
 
     # USA premarket begins at NY 04:00 (KST 17:00 DST / 18:00 standard).
     # The new trade-date data starts here, after the prior DAY session has ended.
-    if usa_trade_day and get_usa_session(now_ny) == "PREMARKET":
+    if usa_trade_day and get_usa_session(now_kst) == "PREMARKET":
         usa_cleanup_key = _session_date("USA")
         if str(premarket_cleanup_keys.get("USA") or "") != usa_cleanup_key:
             USA_EARLY_NOTIFY_DONE = False
@@ -18652,9 +18613,9 @@ def check_market_time():
 
         if usa_session == "DAY":
             LIVE_CONFIG["USA_SESSION"] = usa_session
-            if is_usa_daymarket_close_window(now_ny):
+            if is_usa_daymarket_close_window_kst(now_kst):
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                    close_label = usa_daymarket_close_window_label(now_ny)
+                    close_label = usa_daymarket_close_window_label_kst(now_kst)
                     close_msg = (
                         f"⏰ [USA DAY 일일 청산] 주간거래 종료 전 전량 청산 개시\n"
                         f"• 청산 구간: {close_label}\n"
@@ -18717,9 +18678,9 @@ def check_market_time():
                 LIVE_CONFIG["_USA_REGULAR_CLOSE_STATS_DATE"] = regular_close_date
 
             # USA AFTER 종료 10분 전(KST 06:50~07:00): 자동 주문을 막고 전략 ETF를 전량 청산한다.
-            if is_usa_after_market_close_window(now_ny):
+            if is_usa_after_market_close_window_kst(now_kst):
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
-                    close_label = usa_after_market_close_window_label(now_ny)
+                    close_label = usa_after_market_close_window_label_kst(now_kst)
                     close_msg = (
                         f"⏰ [USA AFTER 장마감 청산] 애프터마켓 종료 전 전량 청산 개시\n"
                         f"• 청산 구간: {close_label}\n"
@@ -23570,7 +23531,7 @@ def _usa_market_session_close_is_complete(summary, session):
         end_ny = summary["end"].astimezone(ZoneInfo("America/New_York"))
         end_kst = summary["end"].astimezone(ZoneInfo("Asia/Seoul"))
         expected_hhmm = "1600" if session == "REG" else "2000"
-        expected_close_kst = usa_ny_clock_to_kst(end_ny, expected_hhmm)
+        expected_close_kst = usa_exchange_clock_to_kst(end_kst, expected_hhmm)
         gap_seconds = (expected_close_kst - end_kst).total_seconds()
         return 0.0 <= gap_seconds <= 180.0
     except Exception:
@@ -23614,7 +23575,7 @@ def _get_usa_daymarket_after_filter_status(force=False):
             float(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT", 1.50) or 1.50),
         )
 
-        if get_usa_session(now_ny) != "DAY":
+        if get_usa_session(now_kst) != "DAY":
             return {
                 "ready": False,
                 "reason": "NOT_DAY_SESSION",
@@ -24954,11 +24915,13 @@ def handle_telegram_command(text, chat_id):
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             try:
                 _auto_on_kst = _as_kst_datetime()
-                _auto_on_ny = _auto_on_kst.astimezone(ZoneInfo("America/New_York"))
                 _auto_on_session = get_usa_session(_auto_on_kst)
                 if (
                     _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
-                    and not (_auto_on_session == "DAY" and is_usa_daymarket_close_window(_auto_on_ny))
+                    and not (
+                        _auto_on_session == "DAY"
+                        and is_usa_daymarket_close_window_kst(_auto_on_kst)
+                    )
                 ):
                     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
             except Exception as _auto_on_session_error:
@@ -29468,7 +29431,7 @@ def data_thread():
                     if (
                         _fixed_open_state_valid
                         and not ema520_warmup_active
-                        and _open_release_kst >= usa_ny_clock_to_kst(_open_release_ny, "0935")
+                        and _open_release_kst >= usa_exchange_clock_to_kst(_open_release_kst, "0935")
                         and not usa_open_warmup_active
                         and _open_released_date != _open_release_date
                     ):
