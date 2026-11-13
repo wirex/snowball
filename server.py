@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.05
+# 11.13.05: Suppress KOR session boundary Telegram notices in explicit USA-only mode; keep USA notifications and all market calculations unchanged.
 # Version: 11.13.04
 # 11.13.04: Record confirmed [시작 방향] startup direction notices in Google Sheets TRADING with their message direction; no trading behavior changes.
 # Version: 11.13.03
@@ -431,7 +433,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.04"
+VERSION = "11.13.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1611,6 +1613,22 @@ def notify_market_session_boundaries():
         }
 
         snapshots = {"KOR": kor_snapshot, "USA": usa_snapshot}
+
+        # 11.13.05: Explicit USA-only selection must not emit unrelated KOR
+        # session START/END notices. AUTO remains dual-market aware and still
+        # reports KOR when AUTO actually selects the Korean market.
+        manual_mode = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").upper().strip()
+        configured_mode = str(
+            LIVE_CONFIG.get("RAW_CURRENT_MODE")
+            or LIVE_CONFIG.get("MarketType")
+            or ""
+        ).upper().strip()
+        selected_mode = (
+            manual_mode if manual_mode in ("KOR", "USA", "NONE")
+            else configured_mode
+        )
+        suppress_kor_session_notice = selected_mode == "USA"
+
         notice_state = LIVE_CONFIG.get("_MARKET_SESSION_NOTICE_STATE")
         if not isinstance(notice_state, dict):
             notice_state = {}
@@ -1623,6 +1641,14 @@ def notify_market_session_boundaries():
         )
         for market in ("KOR", "USA"):
             current = snapshots[market]
+
+            # Advance the hidden KOR observer state without sending/logging a
+            # KOR notice while USA-only is explicitly selected. This prevents
+            # a stale KOR boundary from being replayed if the mode later changes.
+            if market == "KOR" and suppress_kor_session_notice:
+                notice_state[market] = current
+                continue
+
             previous = notice_state.get(market)
             current_session = str(current.get("session") or "CLOSED").upper()
             current_key = str(current.get("session_key") or "")
