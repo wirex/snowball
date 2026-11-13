@@ -4,6 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from usa_market_time import (
+    format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
     usa_kis_bar_timezone,
     usa_after_market_end_times_ny,
@@ -219,6 +220,52 @@ class TestKstFirstMarketWindows(unittest.TestCase):
         self.assertLess(before_custom_start, custom_start)
         self.assertEqual(after_custom_start, custom_start)
 
+
+
+class TestCrossTimezoneNormalization(unittest.TestCase):
+    kst = ZoneInfo("Asia/Seoul")
+    ny = ZoneInfo("America/New_York")
+    utc = ZoneInfo("UTC")
+
+    def test_same_instant_has_identical_session_and_auto_start(self):
+        kst_instant = datetime(2026, 11, 14, 0, 30, tzinfo=self.kst)
+        equivalent_inputs = (
+            kst_instant,
+            kst_instant.astimezone(self.ny),
+            kst_instant.astimezone(self.utc),
+        )
+        expected_start = datetime(2026, 11, 13, 22, 30, tzinfo=self.kst)
+
+        for value in equivalent_inputs:
+            with self.subTest(value=value):
+                self.assertEqual(usa_session_from_kst(value), "REGULAR")
+                self.assertTrue(
+                    usa_kst_window_for_exchange_clock(value, "0930", "1600")
+                )
+                self.assertEqual(
+                    usa_regular_auto_trade_start_kst(value, "2230"),
+                    expected_start,
+                )
+
+    def test_ny_kst_label_normalizes_kst_ny_and_utc_inputs(self):
+        kst_instant = datetime(2026, 11, 14, 0, 30, tzinfo=self.kst)
+        expected = "NY 10:30 / KST 00:30"
+
+        for value in (
+            kst_instant,
+            kst_instant.astimezone(self.ny),
+            kst_instant.astimezone(self.utc),
+            datetime(2026, 11, 14, 0, 30),  # naive means KST
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(format_usa_ny_kst_time_label(value), expected)
+
+    def test_ny_kst_label_includes_seconds_from_same_instant(self):
+        value = datetime(2026, 11, 14, 0, 30, 45, tzinfo=self.kst)
+        self.assertEqual(
+            format_usa_ny_kst_time_label(value, include_seconds=True),
+            "NY 10:30:45 / KST 00:30:45",
+        )
 
 
 if __name__ == "__main__":
