@@ -1,7 +1,28 @@
 import unittest
+from unittest.mock import patch
 
-from scripts.log_uploader import redact
+from scripts.log_uploader import redact, upload_chunk
 
+
+class UploadChunkTests(unittest.TestCase):
+    @patch("scripts.log_uploader.api_request")
+    def test_upload_commit_message_uses_source_log_date(self, api_request_mock):
+        api_request_mock.side_effect = [None, {}]
+
+        destination = upload_chunk(
+            "test-token",
+            "wirex/snowball",
+            "main",
+            "server_20261113.log",
+            0,
+            b"safe log line\\n",
+        )
+
+        self.assertTrue(destination.startswith("logs/2026/11/13/"))
+        put_call = api_request_mock.call_args_list[1]
+        payload = put_call.args[3]
+        self.assertIn("20261113", payload["message"])
+        self.assertEqual(payload["branch"], "main")
 
 class RedactionTests(unittest.TestCase):
     def test_json_credentials_and_account_fields(self):
