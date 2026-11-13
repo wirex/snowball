@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.11
-# 11.14.11: Normalize supplied clock instants to KST before NY/KST display; unify core gate clock reads and add cross-timezone regression tests.
+# Version: 11.14.12
+# 11.14.12: Verify post-sell holdings only from fresh, rate-limit-safe broker snapshots; prevent stale balance from producing false partial-sell alerts.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -446,7 +446,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.11"
+VERSION = "11.14.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -595,6 +595,7 @@ from snowball_gainz_context import (
     should_release_first_session_direction,
 )
 from usa_direction_state import resolve_usa_quant_direction
+from sell_balance_verification import observe_sell_balance_snapshot
 from bos_direction_state import (
     apply_bos_final_direction,
     evaluate_bos_structure,
@@ -9095,16 +9096,73 @@ def execute_buy(target_symbol, mode=None, reserve_cash=None, is_manual=False, fa
     update_trading_status(state="READY" if bought_any else "WAIT", ticker=target_symbol, side="BUY", attempt=max_attempts if bought_any else 0, filled_qty=accumulated_bought_qty, force=True)
     return bought_any
 
-def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
-    """해당 종목 보유수량이 0이 될 때까지 잔고 폴링"""
+def wait_until_sold(
+    ticker, mode, timeout=25.0, interval=0.4, after_ts=None
+):
+    """매도 체결 이후 실제로 새로 조회된 잔고만으로 청산/부분잔여를 판정한다."""
+    mode = str(mode or "").upper().strip()
+    ticker = str(ticker or "").upper().strip()
+    if mode not in ("KOR", "USA") or not ticker:
+        return {"status": "UNVERIFIED", "remaining_qty": None, "samples": 0}
+
+    filled_at = float(after_ts or time.time())
+    min_interval = max(1.0, float(BALANCE_MIN_REQUEST_INTERVAL_SEC or 5.0))
+    try:
+        timeout = max(float(timeout or 25.0), min_interval * 2.0 + 2.0)
+    except (TypeError, ValueError):
+        timeout = max(25.0, min_interval * 2.0 + 2.0)
     deadline = time.time() + timeout
+    verification_state = {}
+    last_result = {"status": "UNVERIFIED", "remaining_qty": None, "samples": 0}
+
     while time.time() < deadline:
-        _, _, holdings = account_balance(mode=mode, force=True)
-        qty = float(holdings.get(ticker, {}).get("qty", 0) or 0)
-        if qty <= 0:
-            return True
-        time.sleep(interval)
-    return False
+        try:
+            account_balance(mode=mode, force=True)
+        except Exception as exc:
+            log_to_file(
+                f"⚠️ [SWITCH VERIFY] {ticker} 잔고 새로고침 예외: "
+                f"{type(exc).__name__}: {exc}"
+            )
+
+        # force=True bypasses the 45s cache TTL, but not the minimum ledger
+        # request interval. A skipped refresh returns old cached holdings.
+        request_ts = float(BALANCE_LAST_REQUEST_TS.get(mode, 0.0) or 0.0)
+        balance_cache = BALANCE_CACHE.get(mode, {}) or {}
+        cache_ts = float(balance_cache.get("timestamp", 0.0) or 0.0)
+        holdings = balance_cache.get("holdings") or {}
+        ticker_info = holdings.get(ticker) or holdings.get(ticker.upper()) or {}
+        try:
+            remaining_qty = max(0.0, float(ticker_info.get("qty", 0) or 0))
+        except (TypeError, ValueError):
+            remaining_qty = 0.0
+
+        status, verification_state = observe_sell_balance_snapshot(
+            verification_state,
+            request_ts=request_ts,
+            cache_timestamp=cache_ts,
+            filled_at=filled_at,
+            remaining_qty=remaining_qty,
+            min_interval=min_interval,
+        )
+        last_result = {
+            "status": status,
+            "remaining_qty": verification_state.get("remaining_qty"),
+            "samples": int(verification_state.get("samples", 0) or 0),
+        }
+        if status in ("SOLD", "PARTIAL"):
+            return last_result
+
+        now_ts = time.time()
+        if now_ts >= deadline:
+            break
+        next_allowed = request_ts + min_interval if request_ts > 0 else now_ts
+        wait_for_slot = max(0.0, next_allowed - now_ts)
+        sleep_for = max(float(interval or 0.4), min(wait_for_slot, 1.0))
+        time.sleep(min(sleep_for, max(0.0, deadline - now_ts)))
+
+    # One positive/stale/failed snapshot is not enough to call a sell partial.
+    last_result["status"] = "UNVERIFIED"
+    return last_result
 
 
 # ==============================================================================
@@ -14369,28 +14427,48 @@ def execute_decision(
                 )
                 return False
 
-        # 부분체결/잔여 보유가 있으면 스위칭을 완료로 취급하지 않는다.
-        # 잔여 인버스/레버리지를 둔 채 반대방향 신규매수로 넘어가는 것을 차단.
-        try:
-            _, _, verified_holdings = account_balance(mode=mode, force=True)
-            remaining_qty = float(
-                (verified_holdings or {}).get(sell_ticker, {}).get("qty", 0) or 0
-            )
-        except Exception as verify_e:
-            log_to_file(
-                f"⚠️ [SWITCH VERIFY] {sell_ticker} 잔여수량 확인 실패: {verify_e}"
-            )
-            return False
+        # 매도 직후 account_balance(force=True)는 5초 최소 호출 간격 때문에
+        # 이전 잔고 캐시를 반환할 수 있다. 매도 이후 완료된 새 잔고조회만 인정한다.
+        _sell_fill_confirmed_ts = time.time()
+        _sell_balance_verification = wait_until_sold(
+            sell_ticker,
+            mode,
+            timeout=25.0,
+            interval=0.4,
+            after_ts=_sell_fill_confirmed_ts,
+        )
+        _sell_verify_status = str(
+            _sell_balance_verification.get("status") or "UNVERIFIED"
+        ).upper()
+        _sell_remaining_qty = _sell_balance_verification.get("remaining_qty")
 
-        if remaining_qty > 0:
+        if _sell_verify_status == "PARTIAL":
+            remaining_qty = max(0.0, float(_sell_remaining_qty or 0.0))
             log_to_file(
-                f"🟡 [SWITCH PARTIAL] {mode} {sell_ticker} 일부 매도만 확인 "
-                f"| 잔여={remaining_qty:g}주 → 추가 매수 보류"
+                f"🟡 [SWITCH PARTIAL] {mode} {sell_ticker} 매도 후 잔여수량 2회 확인 "
+                f"| 잔여={remaining_qty:g}주 "
+                f"| fresh_samples={_sell_balance_verification.get('samples', 0)} "
+                "→ 추가 매수 보류"
             )
             send_telegram_message(
                 f"🟡 [SWITCH 부분매도] {sell_ticker}\n"
-                f"• 잔여 보유: {remaining_qty:g}주\n"
+                f"• 매도 후 잔여: {remaining_qty:g}주 (새 잔고 2회 확인)\n"
                 f"• 반대방향 신규매수는 보류합니다."
+            )
+            return False
+
+        if _sell_verify_status != "SOLD":
+            log_to_file(
+                f"🛑 [SWITCH VERIFY PENDING] {mode} {sell_ticker} "
+                "매도 이후 최신 잔고 확인이 완료되지 않음 "
+                f"| last_qty={_sell_remaining_qty} "
+                f"| fresh_samples={_sell_balance_verification.get('samples', 0)} "
+                "→ 신규매수 보류"
+            )
+            send_telegram_message(
+                f"⏳ [SWITCH 잔고확인 지연] {sell_ticker}\n"
+                "• 매도 주문은 체결 확인됐지만 최신 잔고 응답이 아직 확인되지 않았습니다.\n"
+                "• 잔여 수량을 부분매도로 단정하지 않고 반대방향 신규매수는 보류합니다."
             )
             return False
 
@@ -14401,22 +14479,6 @@ def execute_decision(
             source="AI_SWITCH",
         )
         time.sleep(base_wait)
-
-        if not wait_until_sold(
-            sell_ticker,
-            mode,
-            timeout=5.0,
-            interval=0.4,
-        ):
-            log_to_file(
-                f"⚠️ [SWITCH SELL] {sell_ticker} 매도 확인 실패 "
-                f"→ 신규 매수 중단"
-            )
-            send_telegram_message(
-                f"🛑 [SWITCH BLOCK] {mode} {sell_ticker} "
-                f"청산 확인 실패\n→ 신규 매수 중단"
-            )
-            return False
 
         send_telegram_message(
             (
