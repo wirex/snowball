@@ -446,7 +446,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.12"
+# 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
+VERSION = "11.14.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -611,7 +612,7 @@ from bos_direction_state import (
     minute_key_elapsed_minutes,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch, resolve_trade_alert_previous_direction
 from usa_market_time import (
     format_usa_ny_kst_time_label,
     format_usa_kis_bar_time,
@@ -13441,11 +13442,51 @@ def execute_decision(
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
+    decision_block_codes = []
+    decision_block_reasons = []
+    if isinstance(quant_result, dict):
+        quant_result.pop("TRADE_BLOCK_CODE", None)
+        quant_result.pop("TRADE_BLOCK_REASON", None)
+        quant_result.pop("TRADE_BLOCK_REASONS", None)
+
+    def _mark_trade_block(code, reason):
+        code_text = str(code or "TRADE_WAIT").strip().upper()
+        reason_text = " ".join(str(reason or "").split()).strip()
+        if not reason_text:
+            return
+        if code_text and code_text not in decision_block_codes:
+            decision_block_codes.append(code_text)
+        if reason_text not in decision_block_reasons:
+            decision_block_reasons.append(reason_text)
+        if isinstance(quant_result, dict):
+            quant_result["TRADE_BLOCK_CODE"] = "+".join(decision_block_codes[:3])
+            quant_result["TRADE_BLOCK_REASON"] = " / ".join(decision_block_reasons[:2])[:320]
+            quant_result["TRADE_BLOCK_REASONS"] = list(decision_block_reasons[:5])
+
+    def _order_failure_reason(ticker):
+        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        if not isinstance(order_result, dict):
+            order_result = {}
+        detail = (
+            order_result.get("reason")
+            or order_result.get("msg1")
+            or order_result.get("message")
+            or order_result.get("error")
+            or order_result.get("msg_cd")
+        )
+        status = str(order_result.get("status") or "").upper().strip()
+        if detail:
+            return f"{ticker} 주문 실패: {str(detail).strip()[:160]}"
+        if status:
+            return f"{ticker} 주문 처리 결과={status}"
+        return f"{ticker} 주문 실행 실패 (상세 응답 미기록)"
+
     if (
         isinstance(quant_result, dict)
         and bool(quant_result.get("EMA520_WHIPSAW_SHUTDOWN", False))
         and not risk_exit_only
     ):
+        _mark_trade_block("EMA_WHIPSAW_SHUTDOWN", "EMA5/EMA20 휩소 보호 발동 — 당일 신규 자동주문 중단")
         log_event_keepalive(
             f"EMA520_WHIPSAW_ORDER_BLOCK_{mode}",
             f"🛑 [EMA WHIPSAW] {mode} 당일 자동매매 중단 — 전략 신규 주문 차단, 손절/위험관리 별도 유지",
@@ -13489,6 +13530,7 @@ def execute_decision(
     usa_day_after_filter_signal_alerted = False
     _rapid_state = update_rapid_move_guard(mode, df)
     if _rapid_state.get("active") and entry_allowed:
+        _mark_trade_block("RAPID_MOVE_GUARD", f"급변동 보호 대기 — {str(_rapid_state.get('reason') or '안정 완료봉 확인 필요')}")
         entry_allowed = False
         log_event_keepalive(
             f"RAPID_MOVE_ENTRY_BLOCK_{mode}",
@@ -13534,6 +13576,7 @@ def execute_decision(
             and bool(quant_result.get("BOS_ENTRY_TRIGGER_REQUIRED", False))
             and not bool(quant_result.get("BOS_ENTRY_TRIGGERED", False))
         ):
+            _mark_trade_block("BOS_EVENT_REQUIRED", "완료 5분봉 신규 BOS/CHoCH 이벤트 미확인")
             entry_allowed = False
             entry_filter_allowed = False
             log_event_keepalive(
@@ -13554,11 +13597,12 @@ def execute_decision(
                 )
             )
         ):
-            entry_allowed = False
-            entry_filter_allowed = False
             _bos_reason = str(
                 quant_result.get("SWING_BOS_5M_REASON") or "BOS 방향/확정 상태 미충족"
             )
+            _mark_trade_block("BOS_DIRECTION_FILTER", f"5분봉 BOS 방향/확정 조건 미충족 — BOS={_bos_direction} status={_bos_status}; {_bos_reason}")
+            entry_allowed = False
+            entry_filter_allowed = False
             log_event_keepalive(
                 f"SWING_BOS_5M_ENTRY_BLOCK_{mode}_{entry_signal}",
                 f"🛡️ [5M BOS ENTRY BLOCK] {mode} {entry_signal} 신규진입 보류 "
@@ -13568,6 +13612,7 @@ def execute_decision(
                 interval_sec=60,
             )
         if bool(quant_result.get("EMA520_WARMUP_ACTIVE", False)):
+            _mark_trade_block("EMA520_WARMUP", f"EMA 완료봉 워밍업 — {quant_result.get('EMA520_COMPLETED_BARS', 0)}/{quant_result.get('EMA520_REQUIRED_BARS', 24)}개 확보 전")
             entry_allowed = False
             entry_filter_allowed = False
             log_event_keepalive(
@@ -13747,6 +13792,11 @@ def execute_decision(
         and trigger_signal in ("BULLISH", "BEARISH")
         and not entry_filter_allowed
     ):
+        _filter_data_for_block = quant_result if isinstance(quant_result, dict) else {}
+        _mark_trade_block(
+            "ENTRY_FILTER",
+            str(_filter_data_for_block.get("MAJOR_SWING_ENTRY_FILTER_REASON") or "신규진입 필터 조건 미충족"),
+        )
         entry_allowed = False
         _filter_data = quant_result if isinstance(quant_result, dict) else {}
         _filter_score = _filter_data.get("MAJOR_SWING_ENTRY_FILTER_SCORE", "N/A")
@@ -13770,8 +13820,9 @@ def execute_decision(
     ):
         _nq_entry_risk = _evaluate_usa_nq_soxl_entry_risk()
         if bool(_nq_entry_risk.get("blocked", False)):
-            entry_allowed = False
             _nq_level = str(_nq_entry_risk.get("level") or "DATA_UNAVAILABLE")
+            _mark_trade_block("NQ_SOXL_RISK", f"나스닥 선물 위험 필터가 SOXL 신규매수를 차단 — {_nq_level}: {str(_nq_entry_risk.get('reason') or '위험 조건 확인')}")
+            entry_allowed = False
             _nq_reason = str(_nq_entry_risk.get("reason") or "위험 데이터 미확인")
             _nq_pct = _nq_entry_risk.get("nq_pct")
             _nq_pct_text = f"{float(_nq_pct):+.2f}%" if _nq_pct is not None else "N/A"
@@ -13788,6 +13839,7 @@ def execute_decision(
         _macro_level = str(_macro_risk.get("level") or "DATA_UNAVAILABLE")
         _macro_reason = str(_macro_risk.get("reason") or "")
         if bool(_macro_risk.get("block_all_entries", False)):
+            _mark_trade_block("USA_MACRO_STALL", f"거시지표 혼조/정체 필터 — {_macro_reason or _macro_level}")
             entry_allowed = False
             log_event_keepalive(
                 "USA_MACRO_STALL_ENTRY_BLOCK",
@@ -13796,6 +13848,7 @@ def execute_decision(
                 interval_sec=60,
             )
         elif entry_signal == "BULLISH" and bool(_macro_risk.get("block_bullish", False)):
+            _mark_trade_block("USA_MACRO_BULLISH", f"거시 위험 필터가 BULLISH 신규진입 차단 — {_macro_reason or _macro_level}")
             entry_allowed = False
             log_event_keepalive(
                 "USA_MACRO_RISK_OFF_BULLISH_BLOCK",
@@ -13818,6 +13871,7 @@ def execute_decision(
             LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
             LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
         else:
+            _mark_trade_block("FAST_SWITCH_HOLD", f"빠른 방향 재전환 잠금 — {fast_dir} 유지, {max(0, int(fast_until - time.time()))}초 후 재평가")
             log_event_keepalive(
                 "FAST_SWITCH_HOLD",
                 f"⚡ [FAST SWITCH] {fast_dir} 유지 | Quant={trigger_signal} "
@@ -13879,9 +13933,11 @@ def execute_decision(
             # entry_allowed=False인 경우, 여기서 조기 반환하면 반대 포지션 청산까지
             # 건너뛸 수 있으므로 보유 포지션 관리 경로를 계속 진행한다.
             if hard_blocks:
+                _mark_trade_block("PREFLIGHT_HARD_BLOCK", "PRE-FLIGHT 전역 안전 차단 — " + ", ".join(sorted(hard_blocks)))
                 return False
 
             if entry_allowed:
+                _mark_trade_block("PREFLIGHT_ENTRY_BLOCK", "PRE-FLIGHT 신규진입 차단 — " + ", ".join(sorted(block_names or {"안전 조건 미충족"})))
                 entry_allowed = False
                 log_to_file(
                     "🟡 [DECISION] PRE-FLIGHT 차단 → 신규진입만 보류, "
@@ -13895,12 +13951,14 @@ def execute_decision(
 
     if is_session_open_quiet(mode) and not ignore_open_quiet and not risk_exit_only:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
+        _mark_trade_block("OPEN_QUIET", f"장 시작 후 관망 구간 — {qmin}분 동안 신규진입 유예")
         log_to_file(
             f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 진입 생략 ({mode})"
         )
         return False
 
     if TRADING_SHUTDOWN_TODAY and not risk_exit_only:
+        _mark_trade_block("DAILY_SHUTDOWN", "당일 거래 셧다운 발동 — /reset 전까지 신규 자동진입 중단")
         log_to_file(
             "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
         )
@@ -13917,6 +13975,7 @@ def execute_decision(
         ):
             clear_reentry_wait(mode, reason=f"{blocked_direction}->{trigger_signal}")
         else:
+            _mark_trade_block("REENTRY_WAIT", f"매도 후 동일 방향 재진입 잠금 — 기존 매도 방향={blocked_direction or '-'} / 현재={trigger_signal}")
             log_event_keepalive(
                 "REENTRY_WAIT",
                 f"🛡️ [REENTRY WAIT] {mode} 기존 매도방향={blocked_direction or '-'} "
@@ -13929,6 +13988,7 @@ def execute_decision(
 
     # 손절 진행 / 쿨다운 검사
     if STOP_LOSS_IN_PROGRESS:
+        _mark_trade_block("STOP_LOSS_IN_PROGRESS", "손절 주문 진행 중 — 신규매수 잠금")
         log_to_file(
             "🛑 [DECISION] 손절 진행 중 — 신규 진입 신호 무시"
         )
@@ -13936,6 +13996,7 @@ def execute_decision(
 
     now_time = time.time()
     if now_time < STOP_LOSS_COOLDOWN_UNTIL and not risk_exit_only:
+        _mark_trade_block("STOP_LOSS_COOLDOWN", f"손절 후 쿨다운 진행 중 — {max(0, int(STOP_LOSS_COOLDOWN_UNTIL - now_time))}초 남음")
         log_to_file(
             "🛑 [DECISION] 손절 쿨다운 진행 중 — 신규 진입 신호 무시"
         )
@@ -13951,6 +14012,7 @@ def execute_decision(
             0,
         )
         if now_time < ticker_cooldown:
+            _mark_trade_block("TICKER_STOP_COOLDOWN", f"{target_entry_ticker} 손절 쿨다운 — {max(0, int(ticker_cooldown - now_time))}초 남음")
             log_to_file(
                 f"🛑 [DECISION] {target_entry_ticker} 종목 쿨다운 진행 중 "
                 f"({int(ticker_cooldown - now_time)}초 남음)"
@@ -13959,12 +14021,18 @@ def execute_decision(
 
     # 10.24.01: If confirmed direction changes churn twice in 45 minutes, pause all new entries for this market date.
     # This gate only changes entry_allowed; opposite-position exits, hard/soft stops and risk monitoring still run.
+    _entry_allowed_before_chop = entry_allowed
     entry_allowed = _apply_trade_chop_breaker(
         mode=mode,
         signal=entry_signal,
         quant_result=quant_result,
         entry_allowed=entry_allowed,
     )
+    if _entry_allowed_before_chop and not entry_allowed:
+        _mark_trade_block(
+            "TRADE_CHOP_BREAKER",
+            str((quant_result or {}).get("TRADE_CHOP_BREAKER_REASON") or "최근 방향 전환이 잦아 당일 신규진입이 일시 중단됨"),
+        )
 
     base_wait = 0.5 if mode == "KOR" else 1.0
 
@@ -14032,6 +14100,7 @@ def execute_decision(
                 and trigger_signal != last_flip_dir
                 and elapsed_min < lock_min
             ):
+                _mark_trade_block("USA_REFLIP_LOCK", f"USA 실제 전환 후 재전환 잠금 — {last_flip_dir} 방향으로 {elapsed_min:.1f}/{lock_min:.0f}분 경과")
                 log_event_keepalive(
                     "USA_REFLIP_LOCK",
                     f"🛡️ [USA REFLIP LOCK] {last_flip_dir} 전환 후 "
@@ -14088,6 +14157,7 @@ def execute_decision(
                         current_ticker,
                     )
                     if pre1_rel is not None and pre1_rel < pre1_thr:
+                        _mark_trade_block("USA_REFLIP_GUARD", f"장기 보유 손실·상대모멘텀 약세로 전환 대기 — 손익={old_pnl:+.2f}% / 보유={hold_min:.0f}분 / 상대모멘텀={pre1_rel:+.3f}%p")
                         log_event_keepalive(
                             "USA_REFLIP_GUARD",
                             f"🛡️ [USA REFLIP GUARD] {current_ticker}→{target_ticker} "
@@ -14204,12 +14274,22 @@ def execute_decision(
                 _set_ai_final_direction(entry_signal)
                 return True
 
+            _mark_trade_block("INITIAL_BUY_FAILED", _order_failure_reason(buy_ticker))
             log_to_all(
                 COL_SUMM,
                 f"❌ [ENTRY FAIL] {mode} {buy_ticker} 매수 실패"
             )
             return False
 
+        if not entry_allowed:
+            _mark_trade_block(
+                "ENTRY_NOT_ALLOWED",
+                "무포지션 신규진입 대기 — " + (
+                    " / ".join(decision_block_reasons[:2])
+                    if decision_block_reasons else
+                    str((quant_result or {}).get("MAJOR_SWING_ENTRY_FILTER_REASON") or "진입 허용 조건 미충족")
+                ),
+            )
         log_to_file(
             f"⏸️ [ENTRY WAIT] {mode} 무포지션 → "
             f"FINAL={entry_signal if entry_signal in ('BULLISH','BEARISH') else 'WAIT'} "
@@ -14399,6 +14479,7 @@ def execute_decision(
                     )
 
                 if not recovered:
+                    _mark_trade_block("SWITCH_SELL_FILL_UNCONFIRMED", f"{sell_ticker} 매도 체결 확인 실패 — 체결 확인 전 반대 ETF 매수 금지")
                     log_to_all(
                         COL_DECI,
                         f"🛑 [SWITCH BLOCK] {mode} {sell_ticker} "
@@ -14416,6 +14497,7 @@ def execute_decision(
                 sell_ok = True
 
             if not sell_ok:
+                _mark_trade_block("SWITCH_SELL_FAILED", f"{sell_ticker} 매도 주문 실패 — {_order_failure_reason(sell_ticker)}")
                 log_to_all(
                     COL_DECI,
                     f"❌ [SWITCH SELL FAIL] {mode} {sell_ticker} 매도 실패\n"
@@ -14444,6 +14526,10 @@ def execute_decision(
 
         if _sell_verify_status == "PARTIAL":
             remaining_qty = max(0.0, float(_sell_remaining_qty or 0.0))
+            _mark_trade_block(
+                "SWITCH_PARTIAL_SELL",
+                f"{sell_ticker} 매도 후 잔여 {remaining_qty:g}주 — 새 잔고 2회 확인, 반대 ETF 매수 잠금",
+            )
             log_to_file(
                 f"🟡 [SWITCH PARTIAL] {mode} {sell_ticker} 매도 후 잔여수량 2회 확인 "
                 f"| 잔여={remaining_qty:g}주 "
@@ -14458,6 +14544,10 @@ def execute_decision(
             return False
 
         if _sell_verify_status != "SOLD":
+            _mark_trade_block(
+                "SWITCH_SELL_BALANCE_UNVERIFIED",
+                f"{sell_ticker} 매도 후 최신 잔고 검증 미완료 — 잔여수량 확인 전 반대 ETF 매수 잠금",
+            )
             log_to_file(
                 f"🛑 [SWITCH VERIFY PENDING] {mode} {sell_ticker} "
                 "매도 이후 최신 잔고 확인이 완료되지 않음 "
@@ -14548,6 +14638,7 @@ def execute_decision(
         )
 
         if opposite_qty > 0:
+            _mark_trade_block("OPPOSITE_POSITION_REMAINS", f"반대 ETF 잔량 {opposite_qty:g}주 — 잔고 0 확인 전 신규매수 금지")
             log_to_file(
                 f"🛑 [SWITCH BLOCK] {mode} 반대 포지션이 아직 "
                 f"남아 있음 → 신규매수 중단"
@@ -14602,6 +14693,7 @@ def execute_decision(
                 )
             return True
 
+        _mark_trade_block("SWITCH_BUY_FAILED", _order_failure_reason(buy_ticker))
         log_to_all(
             COL_SUMM,
             f"❌ [SWITCH BUY FAIL] {mode} {buy_ticker} 매수 실패"
@@ -14610,6 +14702,11 @@ def execute_decision(
 
     # Gemini가 WAIT/NEUTRAL 또는 Risk Gate가 신규매수를 막은 경우:
     # 기존 포지션은 이미 필요한 경우 청산했지만, 신규매수는 하지 않는다.
+    if not entry_allowed and not decision_block_reasons:
+        _mark_trade_block(
+            "ENTRY_WAIT",
+            str((quant_result or {}).get("MAJOR_SWING_ENTRY_FILTER_REASON") or "진입 안전조건 미충족 — 신규매수 대기"),
+        )
     log_to_file(
         f"⏸️ [SWITCH WAIT] {mode} FINAL={trigger_signal} "
         f"entry_allowed={entry_allowed} → 신규매수 없음"
@@ -30459,6 +30556,24 @@ def data_thread():
                         risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif real_flip or timing_alert_allowed:
+                    if not _session_order_time_allowed:
+                        quant_result["TRADE_BLOCK_CODE"] = "SESSION_ORDER_TIME"
+                        quant_result["TRADE_BLOCK_REASON"] = f"{_order_gate_session} 자동주문 가능 시간이 아님"
+                    elif open_quiet:
+                        quant_result["TRADE_BLOCK_CODE"] = "OPEN_QUIET"
+                        quant_result["TRADE_BLOCK_REASON"] = "장 시작 관망 구간 — 신규주문 유예"
+                    elif is_market_opening_warmup_active(mode):
+                        quant_result["TRADE_BLOCK_CODE"] = "OPEN_WARMUP"
+                        quant_result["TRADE_BLOCK_REASON"] = "장 시작 워밍업 구간 — 완료봉 계산만 진행"
+                    elif mode == "USA" and not (usa_actionable_flip or _ema_primary_choch_exit):
+                        quant_result["TRADE_BLOCK_CODE"] = "NO_ACTIONABLE_SESSION_EVENT"
+                        quant_result["TRADE_BLOCK_REASON"] = f"{_order_gate_session} 세션의 새 실행 가능 방향 이벤트가 아님"
+                    elif "⏳" in str(reason):
+                        quant_result["TRADE_BLOCK_CODE"] = "DIRECTION_CONFIRMATION_WAIT"
+                        quant_result["TRADE_BLOCK_REASON"] = "완료봉 방향 확정 대기 조건이 남아 있음"
+                    else:
+                        quant_result["TRADE_BLOCK_CODE"] = "EXECUTION_TIME_GATE"
+                        quant_result["TRADE_BLOCK_REASON"] = "실행 시간/안전 게이트 미충족"
                     _signal_only_price_log = (
                         f"{signal_selected_ticker}={float(signal_selected_price):.4f} "
                         f"(조회 {signal_price_lookup_kst} KST)"
@@ -30606,6 +30721,13 @@ def data_thread():
                         if mode == "KOR" and kor_entry_ready_release_signal and timing_same_direction
                         else prev_signal
                     )
+                    if (
+                        str(quant_result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE") or "").upper().strip()
+                        == "EMA520_CROSS"
+                    ):
+                        _timing_from_signal = resolve_trade_alert_previous_direction(
+                            prev_signal, quant_result, new_signal
+                        )
 
                     def _direction_with_traffic_light(value):
                         direction = str(value or "").upper().strip()
@@ -30635,6 +30757,13 @@ def data_thread():
                     _entry_reason = str(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON", "") or ""
                     ).strip()
+                    _trade_block_reason = str(quant_result.get("TRADE_BLOCK_REASON") or "").strip()
+                    _trade_block_code = str(quant_result.get("TRADE_BLOCK_CODE") or "").strip()
+                    if not _trade_block_reason and not exec_ok and not is_observation_mode():
+                        _trade_block_reason = "주문 실행 경로가 보류를 반환했습니다. 세부 안전 게이트 로그를 확인해야 합니다."
+                        _trade_block_code = "UNCLASSIFIED_EXECUTION_HOLD"
+                        quant_result["TRADE_BLOCK_CODE"] = _trade_block_code
+                        quant_result["TRADE_BLOCK_REASON"] = _trade_block_reason
                     # Report the live session calculated from the same KST instant as the order gate.
                     _session_display = _order_gate_session
                     _trade_status = ""
@@ -30650,12 +30779,21 @@ def data_thread():
                             "🛡️ 신호/안전 조건 미충족 · 주문 없음 "
                             f"(KST {_order_gate_now_kst:%H:%M:%S})"
                         )
+                    elif _trade_block_code == "POSITION_ALREADY_HELD":
+                        _trade_status = "ℹ️ 기존 포지션 유지 · 중복주문 없음"
                     elif not entry_filter_allowed:
                         _trade_status = "🛡️ 진입 조건 미충족 · 신규진입 차단"
+                    elif _trade_block_reason:
+                        _trade_status = "⏸️ 신규매수 보류"
                     elif exec_ok:
                         _trade_status = "✅ 자동매매 처리 완료 · 체결 여부 확인 필요"
                     else:
-                        _trade_status = "⏸️ 매매 보류"
+                        _trade_status = "⏸️ 주문 실행 보류"
+                    _trade_reason_line = (
+                        f"• 보류 사유: {_trade_block_reason}\n"
+                        if _trade_block_reason and not is_observation_mode()
+                        else ""
+                    )
 
                     _timing_signal_event_dt = datetime.now(ZoneInfo("Asia/Seoul"))
                     _timing_signal_event_ts = _timing_signal_event_dt.timestamp()
@@ -30749,6 +30887,7 @@ def data_thread():
                             f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
                             f"• 판단: {target_word}\n"
                             f"{_timing_evidence_text}\n"
+                            f"{_trade_reason_line}"
                             f"{_telegram_price_line}\n"
                             f"• 상태: {_trade_status}"
                         )

@@ -17,6 +17,39 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
+def resolve_trade_alert_previous_direction(
+    previous_final_direction: object,
+    quant_result: object,
+    current_direction: object = None,
+) -> str:
+    """Choose the left side of a trade alert's direction transition.
+
+    A newly confirmed EMA520 event carries its own pre-cross direction. The
+    persisted FINAL signal may already have been synchronized to the new value
+    by the time Telegram is composed, so only a fresh changed EMA event may
+    override the previous FINAL direction.
+    """
+    result = quant_result if isinstance(quant_result, dict) else {}
+    source = str(
+        result.get("FINAL_DIRECTION_EVENT_APPLIED_SOURCE") or ""
+    ).upper().strip()
+    prior_ema = _direction(result.get("EMA520_PREVIOUS_DIRECTION"))
+    current = _direction(
+        current_direction
+        if current_direction is not None
+        else result.get("FINAL_SIGNAL_DIRECTION")
+    )
+    if (
+        source == "EMA520_CROSS"
+        and bool(result.get("EMA520_DIRECTION_CHANGED", False))
+        and prior_ema in _DIRECTIONS
+        and current in _DIRECTIONS
+        and prior_ema != current
+    ):
+        return prior_ema
+    return _direction(previous_final_direction)
+
+
 def evaluate_adaptive_fast_reversal(
     direction: object,
     *,
