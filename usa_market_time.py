@@ -26,6 +26,44 @@ def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
     return "1700", "2000"
 
 
+def usa_ny_clock_to_kst(now_ny: datetime, hhmm: str) -> datetime:
+    """Convert a New York session-clock boundary into an aware KST datetime.
+
+    The supplied datetime identifies the NY trading date/DST rule. All
+    boundary comparisons are then performed using KST datetimes.
+    """
+    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
+        raise ValueError("now_ny must be a timezone-aware New York datetime")
+    ny_tz = ZoneInfo("America/New_York")
+    kst_tz = ZoneInfo("Asia/Seoul")
+    now_ny = now_ny.astimezone(ny_tz)
+    digits = "".join(ch for ch in str(hhmm or "") if ch.isdigit())
+    if len(digits) != 4:
+        raise ValueError(f"invalid NY clock value: {hhmm!r}")
+    hour, minute = int(digits[:2]), int(digits[2:])
+    if hour > 23 or minute > 59:
+        raise ValueError(f"invalid NY clock value: {hhmm!r}")
+    boundary_ny = datetime(
+        now_ny.year, now_ny.month, now_ny.day,
+        hour, minute, tzinfo=ny_tz,
+    )
+    return boundary_ny.astimezone(kst_tz)
+
+
+def usa_kst_window_for_ny_clock(
+    now_ny: datetime,
+    start_hhmm: str,
+    end_hhmm: str,
+) -> bool:
+    """Compare a live instant against NY market-clock boundaries in KST."""
+    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
+        raise ValueError("now_ny must be a timezone-aware New York datetime")
+    now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
+    start_kst = usa_ny_clock_to_kst(now_ny, start_hhmm)
+    end_kst = usa_ny_clock_to_kst(now_ny, end_hhmm)
+    return start_kst <= now_kst < end_kst
+
+
 def is_usa_after_market_close_window(
     now_ny: datetime,
     guard_minutes: int = 10,
@@ -35,16 +73,15 @@ def is_usa_after_market_close_window(
         raise ValueError("now_ny must be a timezone-aware New York datetime")
 
     ny_tz = ZoneInfo("America/New_York")
+    kst_tz = ZoneInfo("Asia/Seoul")
     now_ny = now_ny.astimezone(ny_tz)
+    now_kst = now_ny.astimezone(kst_tz)
     after_end, _ = usa_after_market_end_times_ny(now_ny)
-    close_at = now_ny.replace(
-        hour=int(after_end[:2]),
-        minute=int(after_end[2:]),
-        second=0,
-        microsecond=0,
+    close_at_kst = usa_ny_clock_to_kst(now_ny, after_end)
+    close_start_kst = close_at_kst - timedelta(
+        minutes=max(1, int(guard_minutes or 10))
     )
-    close_start = close_at - timedelta(minutes=max(1, int(guard_minutes or 10)))
-    return close_start <= now_ny < close_at
+    return close_start_kst <= now_kst < close_at_kst
 
 
 def usa_after_market_close_window_label(
