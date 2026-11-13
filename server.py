@@ -1609,8 +1609,8 @@ def notify_market_session_boundaries():
     """KOR/USA 세션을 감지하되, 명시적 단일 시장 모드에서는 반대 시장 알림을 억제한다."""
     try:
         LIVE_CONFIG["_SESSION_BOUNDARY_TELEGRAM_V2"] = True
-        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_kst = _as_kst_datetime()
+        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         now_kst_hm = now_kst.strftime("%H%M")
 
         # KOR 정규장: 국내 거래일의 09:00~15:30 KST.
@@ -4765,8 +4765,8 @@ def maybe_rollover_engine_session(mode: str):
             return
     else:
         # USA는 KIS DAY 종료 KST 17:00(DST) / 18:00(표준시) 이후 새 거래일로 전환한다.
-        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
+        now_kst = _as_kst_datetime()
+        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         day_end_hm = "1700" if bool(now_ny.dst()) else "1800"
         if now_kst.strftime("%H%M") < day_end_hm:
             return
@@ -16495,6 +16495,7 @@ def fetch_yahoo_last_change(
         closes = (quote_list[0] or {}).get("close") or []
 
         ny_tz = ZoneInfo("America/New_York")
+        kst_tz = ZoneInfo("Asia/Seoul")
         valid = []
         rth = []
         for ts, px in zip(timestamps, closes):
@@ -16507,9 +16508,13 @@ def fetch_yahoo_last_change(
             if px <= 0:
                 continue
             ts = int(ts)
+            bar_utc = datetime.fromtimestamp(ts, tz=timezone.utc)
+            bar_ny = bar_utc.astimezone(ny_tz)
+            bar_kst = bar_utc.astimezone(kst_tz)
             valid.append((ts, px))
-            hhmm = datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(ny_tz).strftime("%H%M")
-            if "0930" <= hhmm <= "1600":
+            rth_start_kst = usa_ny_clock_to_kst(bar_ny, "0930")
+            rth_end_kst = usa_ny_clock_to_kst(bar_ny, "1600")
+            if rth_start_kst <= bar_kst <= rth_end_kst:
                 rth.append((ts, px))
 
         if not valid:
@@ -16517,7 +16522,8 @@ def fetch_yahoo_last_change(
         latest_ts, latest_price = valid[-1]
         rth_by_day = {}
         for ts, px in rth:
-            day = datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(ny_tz).strftime("%Y%m%d")
+            bar_ny = datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(ny_tz)
+            day = bar_ny.strftime("%Y%m%d")
             rth_by_day[day] = px
         rth_days = sorted(rth_by_day)
         last_rth = float(rth_by_day[rth_days[-1]]) if rth_days else None
@@ -16543,10 +16549,15 @@ def fetch_yahoo_last_change(
                     prev_rth = value
                     break
 
-        hhmm = datetime.fromtimestamp(latest_ts, tz=timezone.utc).astimezone(ny_tz).strftime("%H%M")
-        if "0400" <= hhmm < "0930":
+        latest_utc = datetime.fromtimestamp(latest_ts, tz=timezone.utc)
+        latest_ny = latest_utc.astimezone(ny_tz)
+        latest_kst = latest_utc.astimezone(kst_tz)
+        pre_start_kst = usa_ny_clock_to_kst(latest_ny, "0400")
+        rth_start_kst = usa_ny_clock_to_kst(latest_ny, "0930")
+        rth_end_kst = usa_ny_clock_to_kst(latest_ny, "1600")
+        if pre_start_kst <= latest_kst < rth_start_kst:
             sess = "장전"
-        elif "0930" <= hhmm <= "1600":
+        elif rth_start_kst <= latest_kst <= rth_end_kst:
             sess = "정규"
         else:
             sess = "애프터"
@@ -23518,20 +23529,18 @@ def _usa_session_group_summary(rows):
     }
 
 
+
 def _usa_market_session_close_is_complete(summary, session):
-    """Require an observed final minute close near the official NY session boundary."""
+    """Require the last observed close near NY boundary, compared on KST instants."""
     try:
-        ny_tz = ZoneInfo("America/New_York")
-        end_ny = summary["end"].astimezone(ny_tz)
-        expected_hour = 16 if session == "REG" else 20
-        expected_close = end_ny.replace(
-            hour=expected_hour, minute=0, second=0, microsecond=0
-        )
-        gap_seconds = (expected_close - end_ny).total_seconds()
+        end_ny = summary["end"].astimezone(ZoneInfo("America/New_York"))
+        end_kst = summary["end"].astimezone(ZoneInfo("Asia/Seoul"))
+        expected_hhmm = "1600" if session == "REG" else "2000"
+        expected_close_kst = usa_ny_clock_to_kst(end_ny, expected_hhmm)
+        gap_seconds = (expected_close_kst - end_kst).total_seconds()
         return 0.0 <= gap_seconds <= 180.0
     except Exception:
         return False
-
 
 def _usa_day_session_is_complete(summary, day_date):
     """Require DAY data to begin at 10:00 KST and reach the scheduled 17/18 close."""
@@ -23564,8 +23573,8 @@ def _get_usa_daymarket_after_filter_status(force=False):
     do not issue additional market-data API requests.
     """
     try:
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
-        now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
+        now_kst = _as_kst_datetime()
+        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
         threshold = max(
             0.0,
             float(LIVE_CONFIG.get("USA_DAYMARKET_AFTER_DROP_THRESHOLD_PCT", 1.50) or 1.50),
@@ -26311,7 +26320,7 @@ def data_thread():
 
             if not is_running or is_shutdown:
                 why = "셧다운" if is_shutdown else "엔진 정지"
-                log_to_file(f"ℹ️ [LOOP] {why} | {datetime.now().strftime('%H:%M:%S')}")
+                log_to_file(f"ℹ️ [LOOP] {why} | {_as_kst_datetime().strftime('%H:%M:%S')}")
                 time.sleep(10)
                 continue
 
@@ -26485,7 +26494,7 @@ def data_thread():
                 mode == "USA" and is_usa_open_warmup_active()
             )
             _usa_open_warmup_now_ny = (
-                datetime.now(ZoneInfo("America/New_York")) if mode == "USA" else None
+                _as_kst_datetime().astimezone(ZoneInfo("America/New_York")) if mode == "USA" else None
             )
             _usa_open_warmup_date_key = (
                 _usa_open_warmup_now_ny.strftime("%Y-%m-%d")
