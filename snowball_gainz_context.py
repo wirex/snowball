@@ -8,6 +8,11 @@ session, preventing KIS DAY/AFTER prices from contaminating a fresh PREMARKET VW
 from __future__ import annotations
 
 import pandas as pd
+from zoneinfo import ZoneInfo
+
+
+_NEW_YORK = ZoneInfo("America/New_York")
+_KST = ZoneInfo("Asia/Seoul")
 
 
 def _empty_context() -> pd.DataFrame:
@@ -59,7 +64,19 @@ def build_completed_5m_context(
 
     try:
         work = bars[list(required)].copy()
-        work["ts"] = pd.to_datetime(work["ts"], errors="coerce")
+        source_times = pd.to_datetime(work["ts"], errors="coerce")
+        if source_times.dt.tz is None:
+            source_times_kst = (
+                source_times.dt.tz_localize(
+                    _NEW_YORK,
+                    ambiguous="NaT",
+                    nonexistent="shift_forward",
+                )
+                .dt.tz_convert(_KST)
+            )
+        else:
+            source_times_kst = source_times.dt.tz_convert(_KST)
+        work["ts"] = source_times_kst.dt.tz_localize(None)
         for column in ("open", "high", "low", "close", "volume"):
             work[column] = pd.to_numeric(work[column], errors="coerce")
         work = work.dropna(subset=["ts", "high", "low", "close"]).copy()
@@ -93,8 +110,13 @@ def build_completed_5m_context(
 
         five = pd.concat(pieces).sort_index()
         signal_time = pd.Timestamp(signal_ts)
-        if signal_time.tzinfo is not None:
-            signal_time = signal_time.tz_convert("America/New_York").tz_localize(None)
+        if signal_time.tzinfo is None:
+            signal_time = signal_time.tz_localize(
+                _NEW_YORK,
+                ambiguous="NaT",
+                nonexistent="shift_forward",
+            )
+        signal_time = signal_time.tz_convert(_KST).tz_localize(None)
         completed_until = signal_time.floor("5min")
         completed = five[five.index < completed_until].copy()
         if completed.empty:
