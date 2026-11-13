@@ -9,6 +9,7 @@ from ema_primary_bos_manager import (
     evaluate_countertrend_structure_gate,
     build_ema_telegram_evidence,
     update_bullish_dead_cross_watch,
+    resolve_trade_alert_previous_direction,
 )
 
 
@@ -820,6 +821,56 @@ class TestBullishDeadCrossWatch(unittest.TestCase):
         )
         self.assertEqual(result["event"], "BOS_TURNED_BEARISH")
         self.assertFalse(result["active"])
+
+
+class TestTradeAlertPreviousDirection(unittest.TestCase):
+    def test_new_ema_transition_uses_actual_pre_cross_direction(self):
+        result = resolve_trade_alert_previous_direction(
+            "BEARISH",
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "EMA520_CROSS",
+                "EMA520_DIRECTION_CHANGED": True,
+                "EMA520_PREVIOUS_DIRECTION": "BULLISH",
+            },
+            "BEARISH",
+        )
+        self.assertEqual(result, "BULLISH")
+
+    def test_persisted_ema_source_without_fresh_change_keeps_previous_final(self):
+        result = resolve_trade_alert_previous_direction(
+            "BULLISH",
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "EMA520_CROSS",
+                "EMA520_DIRECTION_CHANGED": False,
+                "EMA520_PREVIOUS_DIRECTION": "BEARISH",
+            },
+            "BEARISH",
+        )
+        self.assertEqual(result, "BULLISH")
+
+    def test_structural_event_keeps_previous_final_direction(self):
+        result = resolve_trade_alert_previous_direction(
+            "BULLISH",
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "BOS_CHOCH",
+                "EMA520_DIRECTION_CHANGED": True,
+                "EMA520_PREVIOUS_DIRECTION": "BEARISH",
+            },
+            "BEARISH",
+        )
+        self.assertEqual(result, "BULLISH")
+
+    def test_invalid_ema_previous_direction_falls_back_to_previous_final(self):
+        result = resolve_trade_alert_previous_direction(
+            "BULLISH",
+            {
+                "FINAL_DIRECTION_EVENT_APPLIED_SOURCE": "EMA520_CROSS",
+                "EMA520_DIRECTION_CHANGED": True,
+                "EMA520_PREVIOUS_DIRECTION": "UNKNOWN",
+            },
+            "BEARISH",
+        )
+        self.assertEqual(result, "BULLISH")
 
 
 if __name__ == "__main__":
