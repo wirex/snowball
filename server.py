@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.02
-# 11.14.02: Reset USA daily counters at KST 07:00, after the AFTER-market liquidation window ends.
+# Version: 11.14.03
+# 11.14.03: Count one BUY and one SELL per position transaction; ignore split fills/retries; set MAX_DAILY_TRADES default to 10.
 # 11.13.09: Fix manual /sw USA sell routing to use the shared Bid1/Last policy; verify pending sells by KIS order number and refreshed balance before buying; reset stuck SELLING status.
 # Version: 11.13.06
 # 11.13.06: Suppress USA session boundary Telegram notices in explicit KOR-only mode; keep KOR notifications and all market calculations unchanged.
@@ -438,7 +438,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.02"
+VERSION = "11.14.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -804,7 +804,7 @@ LIVE_CONFIG = {
     "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
     "SOFT_STOP_PERCENT_USA": 0.50,      # 미장 소프트스탑 (%)
     "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
-    "MAX_DAILY_TRADES": 100,
+    "MAX_DAILY_TRADES": 10,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
     "MAX_CONSECUTIVE_LOSS": 3,
@@ -3161,6 +3161,7 @@ def record_trade_journal_fill(
     is_manual=False,
     order_no="",
     order_price=0.0,
+    pre_position_qty=0.0,
 ):
     """
     실제 체결된 BUY/SELL만 저널에 반영한다.
@@ -3198,13 +3199,16 @@ def record_trade_journal_fill(
     event_id = f"{mode}:{ticker}:{side}:{now.strftime('%Y%m%d')}:{str(order_no or '')}" if order_no else f"{mode}:{ticker}:{side}:{time.time_ns()}"
     if any(isinstance(e, dict) and e.get("event_id") == event_id for e in fills):
         log_to_file(f"ℹ️ [TRADE JOURNAL] duplicate fill ignored: {event_id}")
-        return True
+        return False
     fill_event = {"event_id": event_id, "mode": mode, "ticker": ticker, "side": side, "fill_time": now_iso, "filled_qty": qty, "avg_fill_price": price, "gross_amount": qty * price, "currency": "USD" if mode == "USA" else "KRW", "order_no": str(order_no or ""), "is_manual": bool(is_manual), "accounting_version": 2}
     data["fill_events"] = _append_journal(fills, fill_event)
 
     if side == "BUY":
         p = positions.get(key)
-        if not isinstance(p, dict) or float(p.get("open_qty", 0) or 0) <= 0:
+        new_position_transaction = (
+            not isinstance(p, dict) or float(p.get("open_qty", 0) or 0) <= 0
+        )
+        if new_position_transaction:
             ctx = _trade_journal_context_from_live()
             positions[key] = {
                 "mode": mode,
@@ -3225,10 +3229,15 @@ def record_trade_journal_fill(
                 "cost_basis_known": True,
                 "accounting_version": 2,
                 "position_cycle_id": f"{mode}:{ticker}:{int(time.time()*1000)}",
+                "daily_buy_counted": True,
+                "daily_sell_counted": False,
                 "last_update_time": now_iso,
             }
         else:
             p = _normalize_journal_position(p, mode, ticker)
+            # Existing open position means this BUY belongs to the same position transaction.
+            p.setdefault("daily_buy_counted", True)
+            p.setdefault("daily_sell_counted", False)
             old_qty = float(p.get("open_qty", 0) or 0)
             old_cost = float(p.get("entry_cost", 0) or 0)
             new_qty = old_qty + qty
@@ -3245,39 +3254,54 @@ def record_trade_journal_fill(
         _trade_journal_save(data)
         log_to_file(
             f"🧠 [TRADE JOURNAL] BUY 반영 {mode}/{ticker} "
-            f"{qty:g}주 @ {price:.4f} | open={float(positions[key].get('open_qty', 0) or 0):g}"
+            f"{qty:g}주 @ {price:.4f} | open={float(positions[key].get('open_qty', 0) or 0):g} "
+            f"| transaction_count={'1' if new_position_transaction else '0'}"
         )
-        return True
+        return bool(new_position_transaction)
 
     p = positions.get(key)
     if not isinstance(p, dict) or float(p.get("open_qty", 0) or 0) <= 0:
-        # 9.20.3 이전에 이미 보유하던 종목은 진입정보가 저널에 없을 수 있다.
-        # 이 경우 허위 P&L을 만들지 않고 unmatched exit만 남긴다.
-        unmatched = {
-            "id": f"UNMATCHED-{int(time.time()*1000)}",
+        # Existing broker holdings may predate the journal. Seed a cost-unknown
+        # position so multiple partial SELL fills/retries are still one transaction.
+        try:
+            _pre_qty = max(0.0, float(pre_position_qty or 0))
+        except (TypeError, ValueError, OverflowError):
+            _pre_qty = 0.0
+        _seed_qty = max(qty, _pre_qty)
+        p = {
             "mode": mode,
             "ticker": ticker,
-            "entry_missing": True,
-            "exit_time": now_iso,
-            "exit_qty": qty,
-            "exit_avg_price": price,
-            "exit_source": "MANUAL" if is_manual else "AUTO",
-            "order_no": str(order_no or ""),
-            "result": "EXIT_ONLY",
-            "realized_pnl_pct": None,
+            "entry_ts": time.time(),
+            "entry_time": "",
+            "entry_qty": _seed_qty,
+            "open_qty": _seed_qty,
+            "entry_cost": 0.0,
+            "entry_avg_price": 0.0,
+            "entry_source": "UNTRACKED",
+            "entry_order_no": "",
+            "entry_order_price": 0.0,
+            "entry_context": {},
+            "exit_qty_accum": 0.0,
+            "exit_proceeds_accum": 0.0,
+            "exit_cost_basis_accum": 0.0,
+            "cost_basis_known": False,
+            "accounting_version": 2,
+            "position_cycle_id": f"{mode}:{ticker}:UNTRACKED:{int(time.time()*1000)}",
+            "daily_buy_counted": True,
+            "daily_sell_counted": False,
+            "last_update_time": now_iso,
         }
-        trades.append(unmatched)
-        if len(trades) > TRADE_JOURNAL_MAX_TRADES:
-            del trades[:-TRADE_JOURNAL_MAX_TRADES]
-        data["realized_events"] = _append_journal(exits, {"event_id": event_id + ":UNMATCHED", "mode": mode, "ticker": ticker, "exit_time": now_iso, "exit_qty": qty, "exit_avg_price": price, "exit_proceeds": qty * price, "entry_cost_basis": None, "basis_known": False, "realized_pnl_amount": None, "realized_return_pct": None, "accounting_version": 2})
-        _trade_journal_save(data)
+        positions[key] = p
         log_to_file(
-            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 기존 보유 진입정보 없음 → "
-            f"손익 없이 EXIT_ONLY 기록"
+            f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 진입 저널 없는 보유분 "
+            f"{_seed_qty:g}주를 원가 미확인 포지션으로 추적 시작"
         )
-        return True
 
     p = _normalize_journal_position(p, mode, ticker)
+    p.setdefault("daily_buy_counted", True)
+    p.setdefault("daily_sell_counted", False)
+    new_sell_transaction = not bool(p.get("daily_sell_counted", False))
+    p["daily_sell_counted"] = True
     open_qty = float(p.get("open_qty", 0) or 0)
     sell_qty = min(qty, open_qty)
     if sell_qty <= 0:
@@ -3323,9 +3347,10 @@ def record_trade_journal_fill(
         _trade_journal_save(data)
         log_to_file(
             f"🧠 [TRADE JOURNAL] SELL 부분청산 반영 {mode}/{ticker} "
-            f"{sell_qty:g}주 @ {price:.4f} | 잔여={p['open_qty']:g}"
+            f"{sell_qty:g}주 @ {price:.4f} | 잔여={p['open_qty']:g} "
+            f"| transaction_count={'1' if new_sell_transaction else '0'}"
         )
-        return True
+        return bool(new_sell_transaction)
 
     exit_qty = float(p.get("exit_qty_accum", 0) or 0)
     exit_proceeds = float(p.get("exit_proceeds_accum", 0) or 0)
@@ -3375,9 +3400,10 @@ def record_trade_journal_fill(
     )
     log_to_file(
         f"✅ [TRADE JOURNAL] {mode}/{ticker} 거래완료 "
-        f"진입={entry_avg:.4f} → 청산={exit_avg:.4f} | PNL={pnl_text}"
+        f"진입={entry_avg:.4f} → 청산={exit_avg:.4f} | PNL={pnl_text} "
+        f"| transaction_count={'1' if new_sell_transaction else '0'}"
     )
-    return True
+    return bool(new_sell_transaction)
 
 
 
@@ -4976,7 +5002,7 @@ def sync_sheet_settings():
 
         # MAX_DAILY_TRADES
         if "MAX_DAILY_TRADES" in row:
-            val = int(parse_num(row["MAX_DAILY_TRADES"], 20))
+            val = int(parse_num(row["MAX_DAILY_TRADES"], 10))
             if LIVE_CONFIG.get("MAX_DAILY_TRADES") != val:
                 LIVE_CONFIG["MAX_DAILY_TRADES"] = val
                 updated_keys.append(f"MaxTrades={val}")
@@ -5507,7 +5533,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
                 # 9.22.14: B/E 컬럼 제거에 따라 설정/로그 컬럼을 2칸 왼쪽으로 이동
                 new_row_data[5] = actual_hard_stop
-                new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 100)
+                new_row_data[8] = LIVE_CONFIG.get("MAX_DAILY_TRADES", 10)
                 new_row_data[9] = LIVE_CONFIG.get("MAX_CONSECUTIVE_LOSS", 3)
                 new_row_data[10] = LIVE_CONFIG.get("STOP_LOSS_COOLDOWN_SEC", 180)
                 new_row_data[11] = LIVE_CONFIG.get("MAX_DAILY_LOSS_PERCENT", 1.5)
@@ -11920,7 +11946,7 @@ def build_trade_intent(
     return intent
 
 
-def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market_close=False, check_equity=False):
+def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market_close=False, check_equity=False, existing_position=False):
     """주문 직전 중앙 Risk Gate. 상세 차단 사유를 반환한다."""
     mode = str(mode or "").upper().strip()
     ticker = str(ticker or "").upper().strip()
@@ -12013,12 +12039,16 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
                 if now < ticker_cd else "clear",
             )
             max_day_trades = int(
-                LIVE_CONFIG.get("MAX_DAILY_TRADES", 100) or 100
+                LIVE_CONFIG.get("MAX_DAILY_TRADES", 10) or 10
             )
             check(
                 "MAX_DAILY_TRADES",
-                TODAY_TRADE_COUNT < max_day_trades,
-                f"{TODAY_TRADE_COUNT}/{max_day_trades}",
+                bool(existing_position) or TODAY_TRADE_COUNT < max_day_trades,
+                (
+                    f"{TODAY_TRADE_COUNT}/{max_day_trades} | existing position transaction"
+                    if existing_position
+                    else f"{TODAY_TRADE_COUNT}/{max_day_trades}"
+                ),
             )
 
     if not is_manual and not is_market_close:
@@ -12074,7 +12104,7 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
 def preflight_trade(
     mode, ticker, side, qty=0, signal="NEUTRAL",
     confidence=0, source="AUTO", reason="", is_manual=False, df=None,
-    is_market_close=False, check_equity=False
+    is_market_close=False, check_equity=False, existing_position=False
 ):
     """주문 전 기본검사 + Risk Gate. 주문 API는 호출하지 않는다."""
     mode = str(mode or "").upper().strip()
@@ -12175,6 +12205,7 @@ def preflight_trade(
             intent=intent,
             is_market_close=is_market_close,
             check_equity=check_equity,
+            existing_position=existing_position,
         )
     else:
         gate = {
@@ -14812,7 +14843,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
             )
             return False
 
-    max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 100))
+    max_day_tr = int(LIVE_CONFIG.get("MAX_DAILY_TRADES", 10))
 
     if side == "BUY":
         if not is_manual and bool(LIVE_CONFIG.get("EMA520_WHIPSAW_BUY_BLOCK", False)):
@@ -14846,9 +14877,15 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         if not is_usa and datetime.now().time() >= dtime(15, 20) and not is_manual:
             log_to_file("⏳ [EXECUTE] 장 마감 직전(15:20 이후) 매수 제한")
             return False
-        if TODAY_TRADE_COUNT >= max_day_tr:
-            log_to_file(f"🛑 [EXECUTE] 당일 최대 거래 횟수 초과 ({TODAY_TRADE_COUNT}/{max_day_tr})")
+        _has_existing_position = float(pre_snapshot.get("qty", 0) or 0) > 0
+        if TODAY_TRADE_COUNT >= max_day_tr and not _has_existing_position:
+            log_to_file(f"🛑 [EXECUTE] 당일 최대 신규 거래 횟수 초과 ({TODAY_TRADE_COUNT}/{max_day_tr})")
             return False
+        elif TODAY_TRADE_COUNT >= max_day_tr and _has_existing_position:
+            log_to_file(
+                f"ℹ️ [TRADE LIMIT] 기존 포지션의 동일 거래 트랜잭션 연속 주문 허용 "
+                f"({TODAY_TRADE_COUNT}/{max_day_tr})"
+            )
 
     if not ORDER_LOCK.acquire(timeout=10):
         log_to_file(f"⚠️ [EXECUTE] 주문 락 획득 실패(timeout): {ticker} {side}")
@@ -15048,6 +15085,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                 df=None,
                 is_market_close=is_market_close,
                 check_equity=True,
+                existing_position=float(pre_snapshot.get("qty", 0) or 0) > 0,
             )
             if not pf.get("allowed", False):
                 LIVE_CONFIG["LAST_ORDER_RESULT"].update({"status": "BLOCKED", "reason": "PREFLIGHT"})
@@ -15248,13 +15286,15 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                                     "entry_qty": float(p_before.get("entry_qty", 0) or 0),
                                     "open_qty": float(p_before.get("open_qty", 0) or 0),
                                     "entry_avg_price": float(p_before.get("entry_avg_price", 0) or 0),
+                                    "position_cycle_id": str(p_before.get("position_cycle_id") or ""),
+                                    "daily_sell_counted": bool(p_before.get("daily_sell_counted", False)),
                                 }
                         except Exception as journal_read_e:
                             log_to_file(
                                 f"⚠️ [TRADE JOURNAL] {mode}/{ticker} 체결 전 진입정보 조회 실패: {journal_read_e}"
                             )
                         try:
-                            record_trade_journal_fill(
+                            _journal_count_event = record_trade_journal_fill(
                                 mode=mode,
                                 ticker=ticker,
                                 side=side,
@@ -15263,6 +15303,7 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                                 is_manual=is_manual,
                                 order_no=order_no,
                                 order_price=order_price or 0.0,
+                                pre_position_qty=float(pre_snapshot.get("qty", 0) or 0),
                             )
                         except Exception as journal_e:
                             log_to_file(
@@ -15284,7 +15325,24 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
                                 f"⚠️ [ORDER_PENDING] {ticker} {side} {qty}주 주문 접수됨 but 실제 체결 미확인 | ODNO={pending_odno} → 추가주문 중단"
                             )
                         return False
-                    TODAY_TRADE_COUNT += 1
+                    if (
+                        status in ("FILLED", "PARTIAL")
+                        and filled_qty > 0
+                        and avg_fill_price > 0
+                        and bool(locals().get("_journal_count_event", False))
+                    ):
+                        with STATE_LOCK:
+                            TODAY_TRADE_COUNT += 1
+                            _trade_count_after = TODAY_TRADE_COUNT
+                        log_to_file(
+                            f"🧮 [TRADE COUNT] {mode} {ticker} {side} transaction +1 "
+                            f"| one count per position cycle | daily={_trade_count_after}"
+                        )
+                    else:
+                        log_to_file(
+                            f"ℹ️ [TRADE COUNT] {mode} {ticker} {side} split fill/retry "
+                            "or same position transaction — additional count ignored"
+                        )
                     LAST_ORDER_TIMESTAMP=time.time()
                     LIVE_CONFIG["LAST_ORDER_TIME"]=LAST_ORDER_TIMESTAMP
                     if side=="BUY":
