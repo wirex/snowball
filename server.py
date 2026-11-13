@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.12
-# 11.14.12: Verify post-sell holdings only from fresh, rate-limit-safe broker snapshots; prevent stale balance from producing false partial-sell alerts.
+# Version: 11.14.14
+# 11.14.14: Keep the current version in the source header and report additional BUY-entry holds explicitly.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -447,7 +447,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-VERSION = "11.14.13"
+VERSION = "11.14.14"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13505,6 +13505,7 @@ def execute_decision(
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KOR KST 09:00~09:09"
         )
+        _mark_trade_block("OPEN_WARMUP", f"장 시작 워밍업 — {_warmup_label}")
         log_event_keepalive(
             f"{mode}_OPEN_WARMUP_DECISION_BLOCK",
             f"⏳ [{mode} OPEN WARMUP] {_warmup_label} — execute_decision 보류, Quant 계산만 계속",
@@ -13521,6 +13522,11 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed) and not bool(risk_exit_only)
     entry_filter_allowed = bool(entry_filter_allowed)
+    if not entry_allowed and not risk_exit_only:
+        _mark_trade_block(
+            "INITIAL_ENTRY_NOT_ALLOWED",
+            str((quant_result or {}).get("REASON") or "상위 방향/신규진입 판정에서 주문 실행을 허용하지 않음"),
+        )
     if risk_exit_only:
         entry_allowed = False
         if isinstance(quant_result, dict):
@@ -13628,6 +13634,10 @@ def execute_decision(
     auto_buy_allowed = is_regular_auto_trade_session(mode, "BUY")
     auto_sell_allowed = is_regular_auto_trade_session(mode, "SELL")
     if not is_observation_mode() and not auto_buy_allowed and not auto_sell_allowed:
+        _mark_trade_block(
+            "SESSION_ORDER_TIME",
+            f"{get_usa_session() if mode == 'USA' else 'REGULAR'} 세션 BUY/SELL 자동주문 시간이 아님",
+        )
         log_event_keepalive(
             "AUTO_TRADE_SESSION_BLOCK",
             f"🛑 [AUTO] 현재 BUY/SELL 가능 시간이 아님 → 자동주문 차단 | "
@@ -13637,6 +13647,10 @@ def execute_decision(
 
     # 매수 가능 시간이 아니면 신규진입만 보류한다.
     if not auto_buy_allowed:
+        _mark_trade_block(
+            "BUY_SESSION_CUTOFF",
+            f"{get_usa_session() if mode == 'USA' else 'REGULAR'} 세션 신규매수 허용 시간이 아님",
+        )
         entry_allowed = False
 
     # 10.30.08: USA DAY AFTER signal detection/Telegram is independent of AUTO state.
@@ -14196,6 +14210,10 @@ def execute_decision(
             and not _kor_gap_open_exec
         ):
             remain = max(0, int(switch_arm_ts - time.time()))
+            _mark_trade_block(
+                "AUTO_ON_GRACE",
+                f"/auto on 직후 전환 유예 중 — 반대 포지션 유지, {remain}초 후 재평가",
+            )
             log_to_file(
                 f"🛡️ [AUTO ON GRACE] {mode} FINAL={trigger_signal} "
                 f"반대 포지션 유지 중 | {remain}s 후 재평가, 자동청산 보류"
@@ -14212,6 +14230,7 @@ def execute_decision(
         and lev_qty > 0
         and inv_qty <= 0
     ):
+        _mark_trade_block("POSITION_ALREADY_HELD", f"이미 {target_lev} {lev_qty:g}주 보유 — 중복매수하지 않고 유지")
         log_to_file(
             f"ℹ️ [DECISION] BULLISH → 이미 {target_lev} "
             f"{lev_qty}주 보유, 유지"
@@ -14224,6 +14243,7 @@ def execute_decision(
         and inv_qty > 0
         and lev_qty <= 0
     ):
+        _mark_trade_block("POSITION_ALREADY_HELD", f"이미 {target_inv} {inv_qty:g}주 보유 — 중복매수하지 않고 유지")
         log_to_file(
             f"ℹ️ [DECISION] BEARISH → 이미 {target_inv} "
             f"{inv_qty}주 보유, 유지"
@@ -14583,6 +14603,7 @@ def execute_decision(
         )
 
         if TRADING_SHUTDOWN_TODAY:
+            _mark_trade_block("DAILY_SHUTDOWN_AFTER_SELL", "청산 손익 반영 후 당일 셧다운 발동 — 신규매수 중단")
             log_to_file(
                 "🚫 [SWITCH] 청산으로 당일 셧다운 발동 → 신규매수 중단"
             )
@@ -14646,6 +14667,7 @@ def execute_decision(
             return False
 
         if target_qty > 0:
+            _mark_trade_block("POSITION_ALREADY_HELD", f"목표 종목 이미 {target_qty:g}주 보유 — 중복매수 생략")
             log_to_file(
                 f"ℹ️ [SWITCH] {mode} 목표 포지션 {trigger_signal} "
                 f"이미 보유 → 추가매수하지 않음"
