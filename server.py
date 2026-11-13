@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.10
+# 11.13.10: Require 5m BOS agreement with 1m/15m/60m for direction flips and entries; fix multiline midterm alerts.
 # Version: 11.13.09
 # 11.13.09: Enforce 15m/60m agreement for entries and reversals, defer direction flips during 07:00-10:00 KST, make 5m CHoCH warning-only, and retain positions overnight.
 # Version: 11.13.08
@@ -441,7 +443,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.09"
+VERSION = "11.13.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -11505,27 +11507,59 @@ def _apply_midterm_context_to_quant_result(df, mode, quant_result):
     context["MIDTERM_RAW_1M_PREVIOUS_DIRECTION"] = raw_previous
     context["MIDTERM_TICKER"] = ticker
 
-    candidate_direction = normalize_bos_direction(context.get("MIDTERM_DIRECTION"))
-    if candidate_direction not in ("BULLISH", "BEARISH"):
-        candidate_direction = previous_direction
+    frame_candidate_direction = normalize_bos_direction(context.get("MIDTERM_DIRECTION"))
+    frame_agreement = bool(context.get("MIDTERM_ENTRY_ALLOWED", False))
+    if frame_candidate_direction not in ("BULLISH", "BEARISH"):
+        frame_candidate_direction = previous_direction
+
+    # 11.13.10: 15m/60m/1m agreement alone is not enough. A confirmed 5m
+    # structure direction must agree before changing the held/trading direction.
+    bos_5m_direction = normalize_bos_direction(
+        quant_result.get("SWING_BOS_5M_DIRECTION")
+    )
+    bos_5m_status = str(
+        quant_result.get("SWING_BOS_5M_STATUS") or "WAIT"
+    ).upper().strip()
+    bos_5m_aligned = bool(
+        frame_agreement
+        and frame_candidate_direction in ("BULLISH", "BEARISH")
+        and bos_5m_status == "CONFIRMED"
+        and bos_5m_direction == frame_candidate_direction
+    )
+    context["MIDTERM_15M_60M_1M_AGREED"] = frame_agreement
+    context["MIDTERM_5M_BOS_DIRECTION"] = bos_5m_direction
+    context["MIDTERM_5M_BOS_STATUS"] = bos_5m_status
+    context["MIDTERM_5M_BOS_ALIGNED"] = bos_5m_aligned
+    context["MIDTERM_CANDIDATE_DIRECTION"] = frame_candidate_direction
+    context["MIDTERM_WAITING_FOR_5M_BOS"] = bool(frame_agreement and not bos_5m_aligned)
+    if frame_agreement and not bos_5m_aligned:
+        context["MIDTERM_ENTRY_ALLOWED"] = False
+        context["MIDTERM_DIRECTION"] = previous_direction
+        context["MIDTERM_REASON"] = (
+            f"{context.get('MIDTERM_REASON') or '15m/60m/1m 합의'} "
+            f"| 5m BOS={bos_5m_status}/{bos_5m_direction} 불일치 — 구조 확인 대기"
+        )
+
+    candidate_direction = (
+        frame_candidate_direction if bos_5m_aligned else previous_direction
+    )
     direction_deferred = bool(
         candidate_direction in ("BULLISH", "BEARISH")
         and candidate_direction != previous_direction
         and is_midterm_no_trade_window_kst()
     )
-    context["MIDTERM_CANDIDATE_DIRECTION"] = candidate_direction
     context["MIDTERM_DIRECTION_DEFERRED"] = direction_deferred
     if direction_deferred:
         accepted = previous_direction
         context["MIDTERM_ENTRY_ALLOWED"] = False
         context["MIDTERM_DIRECTION"] = previous_direction
         context["MIDTERM_REASON"] = (
-            f"{context.get('MIDTERM_REASON') or '15m/60m 합의'} "
+            f"{context.get('MIDTERM_REASON') or '15m/60m/5m 합의'} "
             "| KST 07:00~10:00 자동매매 제외 시간 — 방향 전환은 10:00 이후 재확인"
         )
     else:
         accepted = candidate_direction
-        context["MIDTERM_DIRECTION_DEFERRED"] = False
+    context["MIDTERM_CANDIDATE_DIRECTION"] = frame_candidate_direction
     changed = bool(accepted in ("BULLISH", "BEARISH") and accepted != previous_direction)
     context["MIDTERM_DIRECTION"] = accepted
     context["MIDTERM_PREVIOUS_DIRECTION"] = previous_direction
@@ -11559,6 +11593,7 @@ def _apply_midterm_context_to_quant_result(df, mode, quant_result):
             f"🧭 [MIDTERM DIRECTION CONFIRMED] {mode} {previous_direction}→{accepted} "
             f"| 60m={context.get('MIDTERM_60M_DIRECTION')} "
             f"| 15m={context.get('MIDTERM_15M_DIRECTION')} | 1m={raw_direction} "
+            f"| 5m BOS={context.get('MIDTERM_5M_BOS_STATUS')}/{context.get('MIDTERM_5M_BOS_DIRECTION')} "
             f"| 15m_bar={context.get('MIDTERM_15M_BAR_KEY')} "
             f"| 60m_bar={context.get('MIDTERM_60M_BAR_KEY')}"
         )
@@ -11581,7 +11616,8 @@ def _apply_midterm_context_to_quant_result(df, mode, quant_result):
             f"🛡️ [MIDTERM ALIGNMENT WAIT] {mode} 유지={accepted} "
             f"| 60m={context.get('MIDTERM_60M_DIRECTION')} "
             f"| 15m={context.get('MIDTERM_15M_DIRECTION')} | 1m={raw_direction} "
-            "| 상위 시간봉 합의 전 방향 전환/신규진입 보류",
+            f"| 5m BOS={context.get('MIDTERM_5M_BOS_STATUS')}/{context.get('MIDTERM_5M_BOS_DIRECTION')} "
+            "| 상위 시간봉 및 5분 구조 합의 전 방향 전환/신규진입 보류",
             interval_sec=120,
         )
     return quant_result
@@ -15774,9 +15810,9 @@ def close_all_positions_at_market_close():
 
     if bool(LIVE_CONFIG.get("MIDTERM_HOLD_OVERNIGHT_ENABLED", True)):
         hold_message = (
-            f"🌙 [MIDTERM OVERNIGHT HOLD] {mode} 세션 종료 — 전략 ETF 보유분 유지\\n"
-            "• 장마감 전량청산 생략\\n"
-            "• 다음 거래 세션에서 15분/60분 추세를 재평가\\n"
+            f"🌙 [MIDTERM OVERNIGHT HOLD] {mode} 세션 종료 — 전략 ETF 보유분 유지\n"
+            "• 장마감 전량청산 생략\n"
+            "• 다음 거래 세션에서 15분/60분 추세를 재평가\n"
             "• 기존 하드스탑/소프트스탑 및 긴급 위험청산 보호 유지"
         )
         if not bool(LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED", False)):
@@ -28046,11 +28082,11 @@ def data_thread():
                             if str(_warning_states.get(mode) or "") != _bos_event_key:
                                 _warning_states[mode] = _bos_event_key
                                 _warning_message = (
-                                    f"🟡 [5분 CHoCH 경고] {mode}\\n"
-                                    f"• 5분 구조 반전: {_bos_direction_for_entry}\\n"
-                                    f"• 현재 중기 방향: {_ema_primary_direction}\\n"
-                                    "• 조치: 즉시 청산/반대 진입하지 않음\\n"
-                                    "• 확인: 15분 EMA5/20 + 60분 EMA20/50 방향 전환 대기\\n"
+                                    f"🟡 [5분 CHoCH 경고] {mode}\n"
+                                    f"• 5분 구조 반전: {_bos_direction_for_entry}\n"
+                                    f"• 현재 중기 방향: {_ema_primary_direction}\n"
+                                    "• 조치: 즉시 청산/반대 진입하지 않음\n"
+                                    "• 확인: 15분 EMA5/20 + 60분 EMA20/50 + 5분 BOS 재확인\n"
                                     "• 보호: 기존 손절 및 긴급 위험청산은 계속 작동"
                                 )
                                 try:
