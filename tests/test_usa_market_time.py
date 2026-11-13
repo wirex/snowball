@@ -7,6 +7,9 @@ from usa_market_time import (
     format_usa_kis_bar_time,
     usa_kis_bar_timezone,
     usa_after_market_end_times_ny,
+    usa_ny_clock_to_kst,
+    usa_kst_window_for_ny_clock,
+    is_usa_after_market_close_window,
 )
 
 
@@ -58,6 +61,32 @@ class TestUsaMarketTime(unittest.TestCase):
         self.assertEqual(after_end, "1700")
         self.assertEqual(gap_end, "2000")
         self.assertEqual(close_kst.strftime("%H:%M"), "07:00")
+
+
+    def test_regular_session_boundaries_are_compared_in_kst_after_midnight(self):
+        now_ny = datetime(2026, 11, 12, 10, 30, tzinfo=ZoneInfo("America/New_York"))
+        now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
+        self.assertEqual(now_kst.strftime("%Y-%m-%d %H:%M"), "2026-11-13 00:30")
+        self.assertTrue(usa_kst_window_for_ny_clock(now_ny, "0930", "1600"))
+
+    def test_regular_open_kst_boundary_respects_dst(self):
+        summer_ny = datetime(2026, 7, 15, 9, 30, tzinfo=ZoneInfo("America/New_York"))
+        winter_ny = datetime(2026, 11, 12, 9, 30, tzinfo=ZoneInfo("America/New_York"))
+        self.assertEqual(usa_ny_clock_to_kst(summer_ny, "0930").strftime("%H:%M"), "22:30")
+        self.assertEqual(usa_ny_clock_to_kst(winter_ny, "0930").strftime("%H:%M"), "23:30")
+
+    def test_after_close_guard_is_kst_based_in_dst_and_standard_time(self):
+        cases = (
+            (datetime(2026, 7, 15, 16, 55, tzinfo=ZoneInfo("America/New_York")), True),
+            (datetime(2026, 7, 15, 16, 49, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 7, 15, 18, 0, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 11, 12, 16, 55, tzinfo=ZoneInfo("America/New_York")), True),
+            (datetime(2026, 11, 12, 16, 49, tzinfo=ZoneInfo("America/New_York")), False),
+            (datetime(2026, 11, 12, 17, 0, tzinfo=ZoneInfo("America/New_York")), False),
+        )
+        for now_ny, expected in cases:
+            with self.subTest(now_ny=now_ny):
+                self.assertEqual(is_usa_after_market_close_window(now_ny), expected)
 
 if __name__ == "__main__":
     unittest.main()
