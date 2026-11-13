@@ -1,7 +1,7 @@
 """Prepare Yahoo PHLX SOX 1-minute bars for the production BOS/CHoCH engine."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
@@ -9,6 +9,7 @@ import pandas as pd
 
 
 NEW_YORK = ZoneInfo("America/New_York")
+KST = ZoneInfo("Asia/Seoul")
 
 
 def prepare_sox_bos_minute_frame(
@@ -81,15 +82,16 @@ def prepare_sox_bos_minute_frame(
         meta["reason"] = "유효한 PHLX SOX OHLC 행 없음"
         return empty, meta
 
-    now_ts = pd.Timestamp(now or datetime.now(timezone.utc))
-    if now_ts.tzinfo is None:
-        now_ts = now_ts.tz_localize("UTC")
+    now_kst = pd.Timestamp(now or datetime.now(KST))
+    if now_kst.tzinfo is None:
+        now_kst = now_kst.tz_localize(KST)
     else:
-        now_ts = now_ts.tz_convert("UTC")
-    current_minute = now_ts.floor("min")
+        now_kst = now_kst.tz_convert(KST)
+    current_minute_kst = now_kst.floor("min")
+    work["timestamp_kst"] = work["timestamp_utc"].dt.tz_convert(KST)
 
-    # Include only fully closed one-minute observations.
-    work = work[work["timestamp_utc"] < current_minute]
+    # Include only fully closed one-minute observations, comparing instants in KST.
+    work = work[work["timestamp_kst"] < current_minute_kst]
     work = (
         work.sort_values("timestamp_utc")
         .drop_duplicates(subset=["timestamp_utc"], keep="last")
@@ -110,7 +112,8 @@ def prepare_sox_bos_minute_frame(
         "timestamp_utc": work["timestamp_utc"],
     })
     latest = work["timestamp_utc"].iloc[-1]
-    age_minutes = max(0.0, (now_ts - latest).total_seconds() / 60.0)
+    latest_kst = work["timestamp_kst"].iloc[-1]
+    age_minutes = max(0.0, (now_kst - latest_kst).total_seconds() / 60.0)
     meta.update({
         "available": True,
         "bars": int(len(result)),
