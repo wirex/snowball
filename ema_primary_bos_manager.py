@@ -811,3 +811,200 @@ def is_ema520_gap_actionable(gap_pct: object, minimum_gap_pct: object = 0.05) ->
     except (TypeError, ValueError, OverflowError):
         return False
     return gap == gap and gap != float("inf") and gap >= minimum
+
+
+
+def update_bullish_dead_cross_watch(
+    state: object,
+    *,
+    bar_key: object,
+    new_bar: object,
+    dead_cross: object,
+    golden_cross: object,
+    previous_direction: object,
+    direction: object,
+    ema20_trend_direction: object,
+    ema20_trend_slope_pct: object,
+    ema20_short_slope_pct: object,
+    gap_pct: object,
+    bos_status: object,
+    bos_direction: object,
+    bos_structure_bias: object = "MIXED",
+    enabled: object = True,
+    window_bars: object = 5,
+) -> dict:
+    """Observe a bearish EMA5/EMA20 cross that opposes a confirmed bullish regime.
+
+    This helper is diagnostic only. It never changes the caller's final direction,
+    pending confirmation, order, stop, or liquidation state. Age advances only on
+    distinct completed one-minute bars.
+    """
+    current = dict(state) if isinstance(state, dict) else {}
+    key = str(bar_key or "").strip()
+    previous = _direction(previous_direction)
+    final_direction = _direction(direction)
+    long_trend = str(ema20_trend_direction or "").upper().strip()
+    bos_state = str(bos_status or "").upper().strip()
+    bos_dir = _direction(bos_direction)
+    bos_bias = _direction(bos_structure_bias)
+
+    def _number(value):
+        try:
+            number = float(value)
+            return number if isfinite(number) else None
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    long_slope = _number(ema20_trend_slope_pct)
+    short_slope = _number(ema20_short_slope_pct)
+    gap = _number(gap_pct)
+    try:
+        window = max(1, min(20, int(window_bars or 5)))
+    except (TypeError, ValueError, OverflowError):
+        window = 5
+
+    watch = current.get("bullish_dead_cross_watch")
+    if not isinstance(watch, dict):
+        watch = {}
+
+    def _result(event=""):
+        return {
+            "active": bool(watch.get("active", False)),
+            "status": str(watch.get("status") or "IDLE"),
+            "event": event,
+            "age_bars": max(0, int(watch.get("age_bars", 0) or 0)),
+            "window_bars": window,
+            "start_bar_key": str(watch.get("start_bar_key") or ""),
+            "last_bar_key": str(watch.get("last_bar_key") or ""),
+            "gap_pct": gap if gap is not None else watch.get("last_gap_pct"),
+            "gap_change_pct": watch.get("last_gap_change_pct"),
+            "gap_trend": str(watch.get("gap_trend") or "UNKNOWN"),
+            "ema20_short_slope_pct": short_slope,
+            "ema20_long_slope_pct": long_slope,
+            "reason": str(watch.get("reason") or ""),
+        }
+
+    if not bool(enabled):
+        if watch.get("active") and bool(new_bar) and key and key != str(
+            current.get("bullish_dead_cross_watch_last_bar_key") or ""
+        ):
+            watch.update({
+                "active": False,
+                "status": "DISABLED",
+                "reason": "WATCH_DISABLED_BY_CONFIG",
+                "last_bar_key": key,
+            })
+            current["bullish_dead_cross_watch"] = watch
+            current["bullish_dead_cross_watch_last_bar_key"] = key
+            return _result("DISABLED")
+        return _result()
+
+    if not bool(new_bar) or not key:
+        return _result()
+
+    if key == str(current.get("bullish_dead_cross_watch_last_bar_key") or ""):
+        return _result()
+    current["bullish_dead_cross_watch_last_bar_key"] = key
+
+    bullish_bos_confirmed = bool(
+        bos_state == "CONFIRMED"
+        and (bos_dir == "BULLISH" or bos_bias == "BULLISH")
+    )
+    bearish_bos_confirmed = bool(
+        bos_state == "CONFIRMED"
+        and (bos_dir == "BEARISH" or bos_bias == "BEARISH")
+    )
+
+    if bool(watch.get("active")):
+        age = max(0, int(watch.get("age_bars", 0) or 0))
+        prior_gap = _number(watch.get("last_gap_pct"))
+        gap_change = gap - prior_gap if gap is not None and prior_gap is not None else None
+        if gap_change is None or abs(gap_change) <= 0.005:
+            gap_trend = "STABLE"
+        elif gap_change > 0:
+            gap_trend = "RECOVERING"
+        else:
+            gap_trend = "WIDENING"
+
+        age += 1
+        watch.update({
+            "age_bars": age,
+            "last_bar_key": key,
+            "last_gap_pct": gap if gap is not None else watch.get("last_gap_pct"),
+            "last_gap_change_pct": gap_change,
+            "gap_trend": gap_trend,
+            "last_short_slope_pct": short_slope,
+            "last_long_slope_pct": long_slope,
+        })
+
+        if bool(golden_cross):
+            watch.update({
+                "active": False,
+                "status": "GOLDEN_CROSS_RETURNED",
+                "reason": "EMA520_GOLDEN_CROSS_RETURNED_WITHIN_WATCH_WINDOW",
+            })
+            current["bullish_dead_cross_watch"] = watch
+            return _result("GOLDEN_CROSS_RETURNED")
+        if final_direction == "BEARISH":
+            watch.update({
+                "active": False,
+                "status": "BEARISH_CONFIRMED",
+                "reason": "EMA_FINAL_DIRECTION_CONFIRMED_BEARISH",
+            })
+            current["bullish_dead_cross_watch"] = watch
+            return _result("BEARISH_DIRECTION_CONFIRMED")
+        if long_trend != "BULLISH":
+            watch.update({
+                "active": False,
+                "status": "LONG_TREND_LOST",
+                "reason": f"EMA20_LONG_TREND_{long_trend or 'UNKNOWN'}",
+            })
+            current["bullish_dead_cross_watch"] = watch
+            return _result("LONG_TREND_LOST")
+        if bearish_bos_confirmed:
+            watch.update({
+                "active": False,
+                "status": "BOS_TURNED_BEARISH",
+                "reason": "CONFIRMED_5M_BOS_STRUCTURE_TURNED_BEARISH",
+            })
+            current["bullish_dead_cross_watch"] = watch
+            return _result("BOS_TURNED_BEARISH")
+        if age >= window:
+            watch.update({
+                "active": False,
+                "status": "EXPIRED",
+                "reason": f"NO_GOLDEN_CROSS_WITHIN_{window}_COMPLETED_BARS",
+            })
+            current["bullish_dead_cross_watch"] = watch
+            return _result("NO_GOLDEN_WITHIN_WINDOW")
+
+        watch.update({"active": True, "status": "WATCHING"})
+        current["bullish_dead_cross_watch"] = watch
+        return _result("BAR_UPDATE")
+
+    if (
+        bool(dead_cross)
+        and previous == "BULLISH"
+        and final_direction == "BULLISH"
+        and long_trend == "BULLISH"
+        and bullish_bos_confirmed
+    ):
+        watch = {
+            "active": True,
+            "status": "WATCHING",
+            "start_bar_key": key,
+            "last_bar_key": key,
+            "age_bars": 0,
+            "start_gap_pct": gap,
+            "last_gap_pct": gap,
+            "last_gap_change_pct": None,
+            "gap_trend": "INITIAL",
+            "last_short_slope_pct": short_slope,
+            "last_long_slope_pct": long_slope,
+            "reason": "BEARISH_CROSS_OPPOSES_BULLISH_EMA20_AND_CONFIRMED_5M_STRUCTURE",
+        }
+        current["bullish_dead_cross_watch"] = watch
+        return _result("STARTED")
+
+    current["bullish_dead_cross_watch"] = watch
+    return _result()
