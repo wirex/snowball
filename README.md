@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.12.20** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.13.08** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
@@ -66,7 +66,7 @@ Removed unreachable legacy price-pattern/Major Swing direction engines, obsolete
 - **DAY**: KST 10:00~17:00 during U.S. daylight-saving time / 10:00~18:00 during standard time. With `/auto on`, BUY/SELL are allowed from 10:00 until 10 minutes before close; all SOXL/SOXS holdings are liquidated in the final 10-minute window (KST 16:50 during daylight time / 17:50 during standard time).
 - **PREMARKET**: NY 04:00~09:30; KST 17:00~22:30 during daylight-saving time / 18:00~23:30 during standard time. `/auto on` allows BUY/SELL throughout the session from its start.
 - **REGULAR**: NY 09:30~16:00; KST 22:30~05:00 next day during daylight-saving time / 23:30~06:00 next day during standard time. `/auto on` allows BUY/SELL throughout the session, subject to the configured earliest start and existing signal/risk controls.
-- **AFTER**: KST 05:00~07:00 next day during daylight-saving time / 06:00~07:00 next day during standard time. `/auto on` allows BUY/SELL through the KIS AFTER session close.
+- **AFTER**: KST 05:00~07:00 next day during daylight-saving time / 06:00~07:00 next day during standard time. `/auto on` allows BUY/SELL until 10 minutes before close; automatic strategy-position liquidation starts at 06:50 KST and is completed before the 07:00 KST close.
 - **GAP**: KST 07:00~10:00, between AFTER close and DAY open. No automatic orders are sent; USA mode and direction state remain active without a session reset.
 - **CLOSED**: automatic orders are blocked.
 
