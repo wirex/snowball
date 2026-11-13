@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.07
+# 11.13.07: CHoCH exit closes only the ETF opposite the CHoCH direction; show the selected exit ticker and cached holding quantity.
 # Version: 11.13.06
 # 11.13.06: Suppress USA session boundary Telegram notices in explicit KOR-only mode; keep KOR notifications and all market calculations unchanged.
 # Version: 11.13.05
@@ -435,7 +437,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.06"
+VERSION = "11.13.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13269,6 +13271,23 @@ def update_rapid_move_guard(mode, source_df=None):
         return dict(st)
 
 
+def _choch_exit_target_ticker(mode, choch_direction):
+    """Return the held ETF that a confirmed CHoCH is allowed to close.
+
+    BEARISH CHoCH closes the bullish/leveraged leg; BULLISH CHoCH closes
+    the bearish/inverse leg. The other leg is never touched by this exit.
+    """
+    mode = str(mode or "").upper().strip()
+    direction = _ai_norm_direction(choch_direction)
+    if mode not in ("KOR", "USA"):
+        return ""
+    if direction == "BEARISH":
+        return USA_LEV if mode == "USA" else KOR_LEV
+    if direction == "BULLISH":
+        return USA_INV if mode == "USA" else KOR_INV
+    return ""
+
+
 def execute_decision(
     signal: str,
     df=None,
@@ -13685,13 +13704,14 @@ def execute_decision(
     # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
     if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
         if risk_exit_only:
-            # The CHoCH signal is the opposite side of the held position; preflight
-            # must validate a SELL on the currently held leg, never a BUY on the target leg.
-            preflight_ticker = (
-                (USA_INV if mode == "USA" else KOR_INV)
-                if entry_signal == "BULLISH"
-                else (USA_LEV if mode == "USA" else KOR_LEV)
-            )
+            # Preflight must validate SELL on the one ETF selected by the CHoCH side.
+            preflight_ticker = _choch_exit_target_ticker(mode, entry_signal)
+            if not preflight_ticker:
+                log_to_file(
+                    f"🛑 [CHoCH EXIT BLOCK] {mode} 방향값 확인 불가 "
+                    f"| direction={entry_signal} | 주문 차단"
+                )
+                return False
             preflight_side = "SELL"
         else:
             preflight_ticker = (
@@ -14019,6 +14039,13 @@ def execute_decision(
     #    여기서는 이미 상위 AI 판단을 거쳤으므로 즉시 매수한다.
     # ----------------------------------------------------------
     if lev_qty <= 0 and inv_qty <= 0:
+        if risk_exit_only:
+            _no_position_exit_ticker = _choch_exit_target_ticker(mode, entry_signal)
+            log_to_file(
+                f"ℹ️ [CHoCH EXIT] {mode} 청산 대상 "
+                f"{_no_position_exit_ticker or '-'} 미보유 → 매도 주문 없음"
+            )
+            return True
         if (
             entry_allowed
             and entry_signal in ("BULLISH", "BEARISH")
@@ -14087,10 +14114,29 @@ def execute_decision(
     if inv_qty > 0:
         positions.append((target_inv, inv_info, inv_qty))
 
-    # 현재 Quant 방향과 반대인 포지션을 먼저 청산한다.
-    # 양쪽 동시 보유 등 비정상 상태에서는 두 포지션 모두 청산한다.
+    # 일반 SWITCH는 기존처럼 최종 방향과 반대 포지션을 정리한다.
+    # CHoCH EXIT는 방향에 대응하는 단 하나의 ETF만 정리하고 다른 ETF는 건드리지 않는다.
     if risk_exit_only:
-        sell_positions = positions
+        _choch_exit_ticker = _choch_exit_target_ticker(mode, entry_signal)
+        if not _choch_exit_ticker:
+            log_to_file(
+                f"🛑 [CHoCH EXIT BLOCK] {mode} 잘못된 청산 방향 "
+                f"| direction={entry_signal} | 주문 차단"
+            )
+            return False
+        sell_positions = [p for p in positions if p[0] == _choch_exit_ticker]
+        if not sell_positions:
+            log_to_file(
+                f"ℹ️ [CHoCH EXIT] {mode} {_choch_exit_ticker} 미보유 "
+                "| 다른 ETF는 유지하고 매도 주문 생략"
+            )
+        else:
+            _choch_qty = sum(float(p[2] or 0) for p in sell_positions)
+            _other_choch_ticker = target_inv if _choch_exit_ticker == target_lev else target_lev
+            log_to_file(
+                f"🛑 [CHoCH EXIT TARGET] {mode} {_choch_exit_ticker} "
+                f"{_choch_qty:g}주만 청산 | {_other_choch_ticker} 보유분은 유지"
+            )
     elif trigger_signal in ("BULLISH", "BEARISH"):
         desired_ticker = (
             target_lev if trigger_signal == "BULLISH" else target_inv
@@ -14115,10 +14161,17 @@ def execute_decision(
         cur_p = float(sell_info.get("current_price", 0) or 0)
         order_qty = int(sell_qty) if mode == "KOR" else sell_qty
 
-        log_to_file(
-            f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
-            f"→ FINAL={trigger_signal}"
-        )
+        if risk_exit_only:
+            _untouched_ticker = target_inv if sell_ticker == target_lev else target_lev
+            log_to_file(
+                f"🛑 [CHoCH EXIT SELL] {mode} {sell_ticker} {order_qty}주 "
+                f"| {trigger_signal} CHoCH | {_untouched_ticker} 유지"
+            )
+        else:
+            log_to_file(
+                f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
+                f"→ FINAL={trigger_signal}"
+            )
 
         sell_ok = execute_order(
             sell_ticker,
@@ -14299,8 +14352,8 @@ def execute_decision(
 
         send_telegram_message(
             (
-                f"🛑 [CHoCH 청산] {mode} {sell_ticker} 매도 완료\n"
-                "→ 반대 ETF 신규매수 없이 현금 대기"
+                f"🛑 [CHoCH 청산] {mode} {sell_ticker} {order_qty:g}주 매도 완료\n"
+                f"→ {target_inv if sell_ticker == target_lev else target_lev}는 유지 · 반대 방향 신규매수 없음"
             )
             if risk_exit_only else
             (
@@ -30222,11 +30275,49 @@ def data_thread():
                             else "하락" if _choch_message_direction == "BEARISH"
                             else _choch_message_direction
                         )
+                        _choch_target_ticker = _choch_exit_target_ticker(
+                            mode, _choch_message_direction
+                        )
+                        _choch_cache = BALANCE_CACHE.get(mode, {}) or {}
+                        _choch_cache_ts = float(_choch_cache.get("timestamp", 0) or 0)
+                        _choch_cache_age = (
+                            max(0.0, time.time() - _choch_cache_ts)
+                            if _choch_cache_ts > 0 else None
+                        )
+                        _choch_holdings = _choch_cache.get("holdings", {}) or {}
+                        _choch_target_info = (
+                            _choch_holdings.get(_choch_target_ticker, {}) or {}
+                            if isinstance(_choch_holdings, dict) else {}
+                        )
+                        _choch_cached_qty = float(
+                            _choch_target_info.get("qty", 0) or 0
+                        )
+                        if _choch_target_ticker and _choch_cache_age is not None and _choch_cache_age <= 120:
+                            _choch_target_line = (
+                                f"• 청산 대상: {_choch_target_ticker} | 캐시 보유 {_choch_cached_qty:g}주 "
+                                f"(조회 {int(_choch_cache_age)}초 전)"
+                                if _choch_cached_qty > 0 else
+                                f"• 청산 대상: {_choch_target_ticker} | 최근 잔고 조회상 미보유"
+                            )
+                        elif _choch_target_ticker:
+                            _choch_target_line = (
+                                f"• 청산 대상: {_choch_target_ticker} "
+                                "| 보유 수량은 주문 직전 잔고로 확인"
+                            )
+                        else:
+                            _choch_target_line = "• 청산 대상: 방향 확인 필요 — 주문 차단"
+                        _choch_other_ticker = (
+                            USA_INV if mode == "USA" and _choch_target_ticker == USA_LEV else
+                            USA_LEV if mode == "USA" and _choch_target_ticker == USA_INV else
+                            KOR_INV if mode == "KOR" and _choch_target_ticker == KOR_LEV else
+                            KOR_LEV if mode == "KOR" and _choch_target_ticker == KOR_INV else ""
+                        )
                         _fresh_timing_msg = (
                             f"📌 [CHoCH 청산] {mode} | {_session_display}\n"
                             f"• 시각: {_timing_signal_event_text} KST\n"
                             f"• 근거: 5분봉 {_choch_word} CHoCH 확인\n"
-                            "• 조치: 보유 ETF 청산만 · 반대 방향 신규진입 없음\n"
+                            f"{_choch_target_line}\n"
+                            f"• 조치: {_choch_target_ticker or '-'}만 청산 · {_choch_other_ticker or '반대 ETF'}는 유지 · 신규매수 없음\n"
                             f"{_telegram_price_line}\n"
                             f"• 상태: {_trade_status}"
                         )
