@@ -3624,7 +3624,7 @@ def record_kor_observation_virtual_signal(
     if direction not in ("BULLISH", "BEARISH") or not isinstance(prices, dict):
         return False
     now = _as_kst_datetime()
-    if not ("0900" <= now.strftime("%H%M") < "1530")
+    if not ("0900" <= now.strftime("%H%M") < "1530"):
         return False
     ticker = str(KOR_LEV if direction == "BULLISH" else KOR_INV).upper().strip()
     try:
