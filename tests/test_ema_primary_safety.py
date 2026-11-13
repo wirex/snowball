@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SERVER = ROOT / "server.py"
+USA_TIME = ROOT / "usa_market_time.py"
 
 
 def _function(tree, name):
@@ -28,6 +29,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.source = SERVER.read_text(encoding="utf-8")
+        cls.time_source = USA_TIME.read_text(encoding="utf-8")
         cls.tree = ast.parse(cls.source)
 
     def test_long_structure_locks_are_diagnostic_only(self):
@@ -61,7 +63,10 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('USA_EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES', self.source)
         self.assertIn('trigger = f"EMA520_FAST_BLOCKED_{cross}_1/{required_confirm}"', self.source)
         self.assertIn('trigger = f"EMA520_ADAPTIVE_CONFIRM_{cross}_1/{required_confirm}"', self.source)
-        self.assertIn('day_end = "1700" if bool(now_ny.dst()) else "1800"', self.source)
+        self.assertIn("usa_session_from_kst", self.source)
+        self.assertIn("def usa_session_from_kst(now_kst: datetime)", self.time_source)
+        self.assertIn('day_end = "1700" if bool(current_ny.dst()) else "1800"', self.time_source)
+        self.assertIn('if "1000" <= kst_hm < day_end', self.time_source)
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
