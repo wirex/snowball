@@ -98,8 +98,14 @@ def usa_after_market_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime, 
     """
     current_kst = _as_kst(now_kst)
     current_ny = current_kst.astimezone(NEW_YORK)
-    close_at_kst = current_kst.replace(
-        hour=7, minute=0, second=0, microsecond=0
+    # 07:00 KST belongs to the current KST date during the overnight
+    # AFTER/GAP leg (00:00~09:59). From the DAY/PRE/REGULAR side (10:00+),
+    # the next AFTER close is on the following KST date.
+    close_date = current_kst.date()
+    if current_kst.hour >= 10:
+        close_date += timedelta(days=1)
+    close_at_kst = datetime.combine(
+        close_date, dtime(7, 0), tzinfo=KST
     )
     after_duration_hours = 2 if bool(current_ny.dst()) else 1
     after_start_kst = close_at_kst - timedelta(hours=after_duration_hours)
