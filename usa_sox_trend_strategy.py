@@ -14,6 +14,7 @@ import pandas as pd
 
 
 NY = ZoneInfo("America/New_York")
+KST = ZoneInfo("Asia/Seoul")
 
 DEFAULT_CONFIG = {
     "sox_intraday_max_age_min": 10.0,
@@ -66,14 +67,18 @@ def _prepare_minutes(source_df: pd.DataFrame, now: datetime) -> pd.DataFrame:
     else:
         return pd.DataFrame()
 
-    # KIS minute_key is New York local time and is deliberately timezone-naive.
+    # KIS minute_key values are source-local New York wall time.
+    # Convert every timestamp to KST before any recency/completion comparisons.
     if isinstance(stamps, pd.Series):
         stamps = pd.to_datetime(stamps, errors="coerce")
         try:
-            if stamps.dt.tz is not None:
-                stamps = stamps.dt.tz_convert(NY).dt.tz_localize(None)
-        except (AttributeError, TypeError):
-            pass
+            if stamps.dt.tz is None:
+                stamps = stamps.dt.tz_localize(
+                    NY, ambiguous="NaT", nonexistent="shift_forward"
+                )
+            stamps = stamps.dt.tz_convert(KST).dt.tz_localize(None)
+        except (AttributeError, TypeError, ValueError):
+            return pd.DataFrame()
 
     out = pd.DataFrame(index=raw.index)
     out["_ts"] = stamps
@@ -109,7 +114,9 @@ def _prepare_minutes(source_df: pd.DataFrame, now: datetime) -> pd.DataFrame:
 
     now_ts = pd.Timestamp(now)
     if now_ts.tzinfo is not None:
-        now_ts = now_ts.tz_convert(NY).tz_localize(None)
+        now_ts = now_ts.tz_convert(KST).tz_localize(None)
+    # Naive caller timestamps are interpreted as KST; all bar timestamps above
+    # have already been normalized to KST-naive values.
     now_minute = now_ts.floor("min")
     # Never use a currently-forming one-minute observation.
     out = out[out["_ts"] < now_minute]
@@ -252,7 +259,7 @@ def evaluate_usa_sox_trend_pullback(
         result["reason"] = "SOXL 분봉 데이터 없음"
         return result
 
-    now_value = now or datetime.now(NY)
+    now_value = now or datetime.now(KST)
     try:
         minutes = _prepare_minutes(source_df, now_value)
         if minutes.empty:
@@ -266,7 +273,7 @@ def evaluate_usa_sox_trend_pullback(
             return result
         now_ts = pd.Timestamp(now_value)
         if now_ts.tzinfo is not None:
-            now_ts = now_ts.tz_convert(NY).tz_localize(None)
+            now_ts = now_ts.tz_convert(KST).tz_localize(None)
         latest_bar_age_min = (
             now_ts.floor("min") - pd.Timestamp(day_minutes["_ts"].iloc[-1])
         ).total_seconds() / 60.0
