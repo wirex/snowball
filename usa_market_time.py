@@ -1,53 +1,78 @@
-"""Timestamp helpers for KIS overseas-stock minute bars.
+"""KST-first time helpers for KIS overseas-stock session and bar handling.
 
-KIS overseas-stock xhms/minute_key values use the US exchange's New York
-wall-clock time for both the BAA DAY feed and the regular/extended-hours feeds.
-Do not reinterpret DAY bars as Seoul timestamps; convert only for display.
+KIS overseas-stock xhms/minute_key values are New York exchange-wall-clock
+source data. They must be localized as New York source timestamps, then
+converted to KST before any live-time comparison. New York dates are retained
+only as U.S. exchange trading-date identifiers.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, time as dtime, timedelta
 from zoneinfo import ZoneInfo
 
 USA_KIS_BAR_TIMEZONE = "America/New_York"
+KST = ZoneInfo("Asia/Seoul")
+NEW_YORK = ZoneInfo("America/New_York")
 
 
-def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
-    """Return (AFTER close, non-trading gap end) in NY HHMM.
+def _as_kst(value: datetime) -> datetime:
+    """Normalize an aware instant to KST; interpret a naive value as KST."""
+    if value is None or not isinstance(value, datetime):
+        raise TypeError("a datetime value is required")
+    if value.tzinfo is None:
+        return value.replace(tzinfo=KST)
+    return value.astimezone(KST)
 
-    The base KIS after-market ends at KST 07:00 without an extension contract.
-    NY wall-clock close is 18:00 during DST and 17:00 during standard time.
-    DAY still opens at KST 10:00, so the gap ends at 21:00/20:00 NY respectively.
+
+def _hhmm(value: str) -> tuple[int, int]:
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if len(digits) != 4:
+        raise ValueError(f"invalid HHMM value: {value!r}")
+    hour, minute = int(digits[:2]), int(digits[2:])
+    if hour > 23 or minute > 59:
+        raise ValueError(f"invalid HHMM value: {value!r}")
+    return hour, minute
+
+
+def usa_exchange_clock_to_kst(now_kst: datetime, hhmm: str) -> datetime:
+    """Create an NY exchange-clock boundary and return it as an aware KST instant.
+
+    The input instant is normalized to KST first. New York is used only to
+    identify the exchange trading date and its DST rule; comparisons are KST.
     """
-    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
-        raise ValueError("now_ny must be a timezone-aware New York datetime")
-    if bool(now_ny.dst()):
-        return "1800", "2100"
-    return "1700", "2000"
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    hour, minute = _hhmm(hhmm)
+    boundary_ny = datetime(
+        current_ny.year,
+        current_ny.month,
+        current_ny.day,
+        hour,
+        minute,
+        tzinfo=NEW_YORK,
+    )
+    return boundary_ny.astimezone(KST)
 
 
 def usa_ny_clock_to_kst(now_ny: datetime, hhmm: str) -> datetime:
-    """Convert a New York session-clock boundary into an aware KST datetime.
+    """Backward-compatible wrapper; normalize the supplied instant to KST first."""
+    if now_ny is None or not isinstance(now_ny, datetime):
+        raise TypeError("a datetime value is required")
+    if now_ny.tzinfo is None:
+        now_ny = now_ny.replace(tzinfo=NEW_YORK)
+    return usa_exchange_clock_to_kst(now_ny.astimezone(KST), hhmm)
 
-    The supplied datetime identifies the NY trading date/DST rule. All
-    boundary comparisons are then performed using KST datetimes.
-    """
-    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
-        raise ValueError("now_ny must be a timezone-aware New York datetime")
-    ny_tz = ZoneInfo("America/New_York")
-    kst_tz = ZoneInfo("Asia/Seoul")
-    now_ny = now_ny.astimezone(ny_tz)
-    digits = "".join(ch for ch in str(hhmm or "") if ch.isdigit())
-    if len(digits) != 4:
-        raise ValueError(f"invalid NY clock value: {hhmm!r}")
-    hour, minute = int(digits[:2]), int(digits[2:])
-    if hour > 23 or minute > 59:
-        raise ValueError(f"invalid NY clock value: {hhmm!r}")
-    boundary_ny = datetime(
-        now_ny.year, now_ny.month, now_ny.day,
-        hour, minute, tzinfo=ny_tz,
-    )
-    return boundary_ny.astimezone(kst_tz)
+
+def usa_kst_window_for_exchange_clock(
+    now_kst: datetime,
+    start_hhmm: str,
+    end_hhmm: str,
+) -> bool:
+    """Compare NY exchange-clock boundaries against the current instant in KST."""
+    current_kst = _as_kst(now_kst)
+    start_kst = usa_exchange_clock_to_kst(current_kst, start_hhmm)
+    end_kst = usa_exchange_clock_to_kst(current_kst, end_hhmm)
+    return start_kst <= current_kst < end_kst
 
 
 def usa_kst_window_for_ny_clock(
@@ -55,55 +80,186 @@ def usa_kst_window_for_ny_clock(
     start_hhmm: str,
     end_hhmm: str,
 ) -> bool:
-    """Compare a live instant against NY market-clock boundaries in KST."""
+    """Backward-compatible wrapper for callers that still supply an NY datetime."""
+    if now_ny is None or not isinstance(now_ny, datetime):
+        raise TypeError("a datetime value is required")
+    if now_ny.tzinfo is None:
+        now_ny = now_ny.replace(tzinfo=NEW_YORK)
+    return usa_kst_window_for_exchange_clock(
+        now_ny.astimezone(KST), start_hhmm, end_hhmm
+    )
+
+
+def usa_after_market_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime, datetime]:
+    """Return AFTER start, AFTER close, and GAP end as KST datetimes.
+
+    The KIS base AFTER session always closes at 07:00 KST; GAP ends at 10:00.
+    Its KST start is 05:00 during U.S. DST and 06:00 during standard time.
+    """
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    close_at_kst = current_kst.replace(
+        hour=7, minute=0, second=0, microsecond=0
+    )
+    after_duration_hours = 2 if bool(current_ny.dst()) else 1
+    after_start_kst = close_at_kst - timedelta(hours=after_duration_hours)
+    gap_end_kst = close_at_kst + timedelta(hours=3)
+    return after_start_kst, close_at_kst, gap_end_kst
+
+
+def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
+    """Legacy NY labels for the AFTER/GAP boundary; do not use for comparisons."""
     if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
         raise ValueError("now_ny must be a timezone-aware New York datetime")
-    now_kst = now_ny.astimezone(ZoneInfo("Asia/Seoul"))
-    start_kst = usa_ny_clock_to_kst(now_ny, start_hhmm)
-    end_kst = usa_ny_clock_to_kst(now_ny, end_hhmm)
-    return start_kst <= now_kst < end_kst
+    now_ny = now_ny.astimezone(NEW_YORK)
+    if bool(now_ny.dst()):
+        return "1800", "2100"
+    return "1700", "2000"
+
+
+def usa_session_from_kst(now_kst: datetime) -> str:
+    """Classify DAY/PREMARKET/REGULAR/AFTER/GAP/CLOSED using KST comparisons only."""
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    kst_hm = current_kst.strftime("%H%M")
+
+    # KIS DAY is anchored to the Korean weekday and local KST clock.
+    if current_kst.weekday() < 5:
+        day_end = "1700" if bool(current_ny.dst()) else "1800"
+        if "1000" <= kst_hm < day_end:
+            return "DAY"
+
+    # NY weekday is used only as the U.S. exchange calendar identifier.
+    if current_ny.weekday() >= 5:
+        return "CLOSED"
+
+    if usa_kst_window_for_exchange_clock(current_kst, "0400", "0930"):
+        return "PREMARKET"
+    if usa_kst_window_for_exchange_clock(current_kst, "0930", "1600"):
+        return "REGULAR"
+
+    after_start_kst, after_close_kst, gap_end_kst = usa_after_market_bounds_kst(current_kst)
+    if after_start_kst <= current_kst < after_close_kst:
+        return "AFTER"
+    if after_close_kst <= current_kst < gap_end_kst:
+        return "GAP"
+    return "CLOSED"
+
+
+def usa_regular_session_bounds_kst(now_kst: datetime) -> tuple[datetime, datetime]:
+    """Return NY regular open/close boundaries as aware KST datetimes."""
+    current_kst = _as_kst(now_kst)
+    return (
+        usa_exchange_clock_to_kst(current_kst, "0930"),
+        usa_exchange_clock_to_kst(current_kst, "1600"),
+    )
+
+
+def usa_regular_auto_trade_start_kst(
+    now_kst: datetime,
+    configured_hhmm: str = "2230",
+) -> datetime:
+    """Resolve the configured earliest regular-session start as a KST datetime.
+
+    Clock values before 12:00 are treated as the after-midnight leg of the
+    same NY regular session. Evening values remain on the KST date on which
+    that NY session opens.
+    """
+    current_kst = _as_kst(now_kst)
+    hour, minute = _hhmm(configured_hhmm)
+    regular_open_kst, _ = usa_regular_session_bounds_kst(current_kst)
+    start_date = regular_open_kst.date()
+    if hour < 12:
+        start_date += timedelta(days=1)
+    return datetime.combine(
+        start_date,
+        dtime(hour, minute),
+        tzinfo=KST,
+    )
+
+
+def is_usa_daymarket_close_window_kst(
+    now_kst: datetime,
+    guard_minutes: int = 10,
+) -> bool:
+    """Return True during the final KIS DAY guard window, compared in KST."""
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    end_hour = 17 if bool(current_ny.dst()) else 18
+    close_at_kst = current_kst.replace(
+        hour=end_hour, minute=0, second=0, microsecond=0
+    )
+    close_start_kst = close_at_kst - timedelta(
+        minutes=max(1, int(guard_minutes or 10))
+    )
+    return close_start_kst <= current_kst < close_at_kst
+
+
+def is_usa_daymarket_close_window(
+    now_ny: datetime,
+    guard_minutes: int = 10,
+) -> bool:
+    """Backward-compatible wrapper; all comparisons are performed in KST."""
+    return is_usa_daymarket_close_window_kst(_as_kst(now_ny), guard_minutes)
+
+
+def usa_daymarket_close_window_label_kst(
+    now_kst: datetime,
+    guard_minutes: int = 10,
+) -> str:
+    """Return the KIS DAY close guard interval in KST."""
+    current_kst = _as_kst(now_kst)
+    current_ny = current_kst.astimezone(NEW_YORK)
+    end_hour = 17 if bool(current_ny.dst()) else 18
+    close_at_kst = current_kst.replace(
+        hour=end_hour, minute=0, second=0, microsecond=0
+    )
+    close_start_kst = close_at_kst - timedelta(
+        minutes=max(1, int(guard_minutes or 10))
+    )
+    return f"KST {close_start_kst:%H:%M}~{close_at_kst:%H:%M}"
+
+
+def is_usa_after_market_close_window_kst(
+    now_kst: datetime,
+    guard_minutes: int = 10,
+) -> bool:
+    """Return True during the final KIS AFTER guard window, compared in KST."""
+    current_kst = _as_kst(now_kst)
+    _, close_at_kst, _ = usa_after_market_bounds_kst(current_kst)
+    close_start_kst = close_at_kst - timedelta(
+        minutes=max(1, int(guard_minutes or 10))
+    )
+    return close_start_kst <= current_kst < close_at_kst
 
 
 def is_usa_after_market_close_window(
     now_ny: datetime,
     guard_minutes: int = 10,
 ) -> bool:
-    """Return True during the final guard window before KIS AFTER closes at KST 07:00."""
-    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
-        raise ValueError("now_ny must be a timezone-aware New York datetime")
+    """Backward-compatible wrapper; all comparisons are performed in KST."""
+    return is_usa_after_market_close_window_kst(_as_kst(now_ny), guard_minutes)
 
-    ny_tz = ZoneInfo("America/New_York")
-    kst_tz = ZoneInfo("Asia/Seoul")
-    now_ny = now_ny.astimezone(ny_tz)
-    now_kst = now_ny.astimezone(kst_tz)
-    after_end, _ = usa_after_market_end_times_ny(now_ny)
-    close_at_kst = usa_ny_clock_to_kst(now_ny, after_end)
+
+def usa_after_market_close_window_label_kst(
+    now_kst: datetime,
+    guard_minutes: int = 10,
+) -> str:
+    """Return the KIS AFTER close guard interval in KST."""
+    current_kst = _as_kst(now_kst)
+    _, close_at_kst, _ = usa_after_market_bounds_kst(current_kst)
     close_start_kst = close_at_kst - timedelta(
         minutes=max(1, int(guard_minutes or 10))
     )
-    return close_start_kst <= now_kst < close_at_kst
+    return f"KST {close_start_kst:%H:%M}~{close_at_kst:%H:%M}"
 
 
 def usa_after_market_close_window_label(
     now_ny: datetime,
     guard_minutes: int = 10,
 ) -> str:
-    """Return the AFTER close guard window in Korea Standard Time."""
-    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
-        raise ValueError("now_ny must be a timezone-aware New York datetime")
-
-    ny_tz = ZoneInfo("America/New_York")
-    now_ny = now_ny.astimezone(ny_tz)
-    after_end, _ = usa_after_market_end_times_ny(now_ny)
-    close_at_ny = now_ny.replace(
-        hour=int(after_end[:2]),
-        minute=int(after_end[2:]),
-        second=0,
-        microsecond=0,
-    )
-    close_at_kst = close_at_ny.astimezone(ZoneInfo("Asia/Seoul"))
-    close_start_kst = close_at_kst - timedelta(minutes=max(1, int(guard_minutes or 10)))
-    return f"KST {close_start_kst:%H:%M}~{close_at_kst:%H:%M}"
+    """Backward-compatible wrapper; return KST wall-clock labels."""
+    return usa_after_market_close_window_label_kst(_as_kst(now_ny), guard_minutes)
 
 
 def usa_kis_bar_timezone(session: object = None) -> str:
@@ -122,16 +278,15 @@ def format_usa_kis_bar_time(bar_key: object, interval_minutes: int = 1) -> str:
         return str(bar_key or "-")
     try:
         start = datetime.strptime(digits, "%Y%m%d%H%M").replace(
-            tzinfo=ZoneInfo(USA_KIS_BAR_TIMEZONE)
+            tzinfo=NEW_YORK
         )
     except ValueError:
         return str(bar_key or "-")
 
     interval = max(1, min(60, int(interval_minutes or 1)))
     end = start + timedelta(minutes=interval - 1)
-    kst_tz = ZoneInfo("Asia/Seoul")
-    start_kst = start.astimezone(kst_tz)
-    end_kst = end.astimezone(kst_tz)
+    start_kst = start.astimezone(KST)
+    end_kst = end.astimezone(KST)
 
     def _clock_range(left: datetime, right: datetime) -> str:
         if interval == 1:
