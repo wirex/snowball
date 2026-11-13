@@ -169,6 +169,14 @@ class TestKstFirstMarketWindows(unittest.TestCase):
             ("06:00", "07:00", "10:00"),
         )
 
+    def test_next_after_bounds_roll_to_the_following_kst_date_before_the_next_session(self):
+        start, close, gap_end = usa_after_market_bounds_kst(
+            datetime(2026, 11, 13, 23, 30, tzinfo=self.kst)
+        )
+        self.assertEqual(start.strftime("%Y-%m-%d %H:%M"), "2026-11-14 06:00")
+        self.assertEqual(close.strftime("%Y-%m-%d %H:%M"), "2026-11-14 07:00")
+        self.assertEqual(gap_end.strftime("%Y-%m-%d %H:%M"), "2026-11-14 10:00")
+
     def test_after_close_guard_uses_kst_in_both_dst_modes(self):
         cases = (
             (datetime(2026, 7, 16, 6, 50, tzinfo=self.kst), True),
