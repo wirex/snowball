@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.01
+# 11.13.01: Record EMA-primary 5m CHoCH exit events as separate Google Sheets TRADING rows; keep order and liquidation logic unchanged.
 # Version: 11.12.24
 # 11.12.24: Send one confirmed current EMA direction to Telegram after process restart; retry failed delivery without duplicate notices or order actions.
 # Version: 11.12.23
@@ -423,7 +425,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.12.24"
+VERSION = "11.13.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5131,6 +5133,14 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # 10.14.12: TRADING 탭은 매매 신호/체결 + 요청된 운영 상태 태그만 기록한다.
     # 그 외 AI 분석/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 계속 제외한다.
     is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
+    # 11.13.01: Record CHoCH position-management exits independently from EMA direction signals.
+    is_choch_exit_row = bool(
+        re.search(
+            r"(?m)^\s*📌\s*\[CHoCH 청산\]\s+(?:KOR|USA)\b",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+    )
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
@@ -5172,6 +5182,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     if not (
         is_trade_signal_row
+        or is_choch_exit_row
         or is_confirmed_fill_row
         or is_buy_signal_row
         or is_buy_attempt_row
@@ -5287,6 +5298,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 "SESSION": "SESSION",
                 "MODE": "MODE_CONTROL",
             }.get(operational_tag, "SYSTEM")
+
+        # CHoCH is a 5m position-management/exit event, not the EMA final-direction engine.
+        if is_choch_exit_row:
+            return "BOS_CHOCH_EXIT_5M"
 
         if is_ai_api_error_row:
             return "AI_API"
