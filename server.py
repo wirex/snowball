@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.03
+# 11.13.03: Observe bearish EMA5/EMA20 crosses for five completed bars only when EMA20 and confirmed 5m structure remain bullish; diagnostics only.
 # Version: 11.13.02
 # 11.13.02: Record order pending/rejection/failure/cancellation and stop-loss failures in Google Sheets; retain the same single TRADING audit tab.
 # Version: 11.13.01
@@ -427,7 +429,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.02"
+VERSION = "11.13.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -588,7 +590,7 @@ from bos_direction_state import (
     is_5m_bar_close_after_minute,
     resolve_effective_bos_direction,
 )
-from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence
+from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch
 from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone, usa_after_market_end_times_ny
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
@@ -966,6 +968,9 @@ LIVE_CONFIG = {
     "EMA520_ADAPTIVE_FAST_ENABLED": True,
     "EMA520_ADAPTIVE_FAST_SCORE_THRESHOLD": 8,
     "EMA520_ADAPTIVE_FAST_CHOP_WINDOW_MINUTES": 10,
+    # 11.13.03: Observation-only five-completed-bar watch for bearish crosses against a bullish regime.
+    "EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED": True,
+    "EMA520_BULLISH_DEAD_CROSS_WATCH_BARS": 5,
     # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
     "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
     "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
@@ -10598,6 +10603,41 @@ def _calculate_ema520_cross_1m(
         _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
         _bos_source = str(bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
         bos_5m = _evaluate_5m_swing_bos(_bos_frame, mode, source_symbol=_bos_source)
+        dead_cross_watch = update_bullish_dead_cross_watch(
+            state,
+            bar_key=bar_key,
+            new_bar=new_bar,
+            dead_cross=bool(dead),
+            golden_cross=bool(golden),
+            previous_direction=previous_direction,
+            direction=direction,
+            ema20_trend_direction=ema20_trend_direction,
+            ema20_trend_slope_pct=ema20_trend_slope_pct,
+            ema20_short_slope_pct=slope_pct,
+            gap_pct=gap_pct,
+            bos_status=bos_5m.get("status", "WAIT"),
+            bos_direction=bos_5m.get("direction", "NEUTRAL"),
+            bos_structure_bias=bos_5m.get("structure_bias", "MIXED"),
+            enabled=bool(LIVE_CONFIG.get("EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED", True)),
+            window_bars=int(LIVE_CONFIG.get("EMA520_BULLISH_DEAD_CROSS_WATCH_BARS", 5) or 5),
+        )
+        if new_bar and dead_cross_watch.get("event"):
+            _watch_gap = dead_cross_watch.get("gap_pct")
+            _watch_gap_delta = dead_cross_watch.get("gap_change_pct")
+            log_to_file(
+                f"👁️ [EMA520 BULLISH DEAD-CROSS WATCH] {mode} "
+                f"event={dead_cross_watch.get('event')} "
+                f"status={dead_cross_watch.get('status')} "
+                f"bar={bar_key} age={dead_cross_watch.get('age_bars')}/"
+                f"{dead_cross_watch.get('window_bars')} "
+                f"gap5/20={_watch_gap if _watch_gap is not None else 'NA'} "
+                f"gap_delta={_watch_gap_delta if _watch_gap_delta is not None else 'NA'} "
+                f"gap_trend={dead_cross_watch.get('gap_trend')} "
+                f"EMA20_short_slope={slope_pct:+.3f}% "
+                f"EMA20_long_slope={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} "
+                f"BOS_5M={bos_5m.get('status', 'WAIT')}/{bos_5m.get('direction', 'NEUTRAL')} "
+                f"final_direction={direction} | OBSERVATION_ONLY"
+            )
         LIVE_CONFIG["CURRENT_RESOLVED_MARKET_TYPE"]="EMA520_CROSS_1M"
         return {
             "MARKET_STATE":"EMA520_CROSS_1M","TREND_DIRECTION":direction,"FINAL_SIGNAL_DIRECTION":direction,"SIGNAL":direction,
@@ -10628,6 +10668,15 @@ def _calculate_ema520_cross_1m(
             "SWING_BOS_5M_PRICE_ACTION_CONFIRMATION":str(bos_5m.get("price_action_confirmation") or ""),
             "SWING_BOS_5M_EVENT_KEY":str(bos_5m.get("event_key") or ""),
             "SWING_BOS_5M_CLOSE":bos_5m.get("close"),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED":bool(LIVE_CONFIG.get("EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED", True)),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_ACTIVE":bool(dead_cross_watch.get("active", False)),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_STATUS":str(dead_cross_watch.get("status") or "IDLE"),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_EVENT":str(dead_cross_watch.get("event") or ""),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_AGE_BARS":int(dead_cross_watch.get("age_bars") or 0),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_WINDOW_BARS":int(dead_cross_watch.get("window_bars") or 5),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_GAP_PCT":dead_cross_watch.get("gap_pct"),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_GAP_CHANGE_PCT":dead_cross_watch.get("gap_change_pct"),
+            "EMA520_BULLISH_DEAD_CROSS_WATCH_GAP_TREND":str(dead_cross_watch.get("gap_trend") or "UNKNOWN"),
             "MA10_SESSION_DATE":session_date,"EMA520_BAR_KEY":bar_key,"EMA520_SIGNAL_BAR_KEY":str(state.get("last_signal_bar_key") or bar_key),"EMA520_CLOSE":close_now,
             "EMA5_VALUE":e5,"EMA10_VALUE":e10,"EMA20_VALUE":e20,
             "EMA20_SLOPE_PCT":slope_pct,
