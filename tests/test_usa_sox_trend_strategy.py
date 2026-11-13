@@ -109,20 +109,6 @@ class TestCompletedBarAggregation(unittest.TestCase):
 
 
 class TestStrategyGates(unittest.TestCase):
-    def test_event_bar_close_epoch_uses_kst_for_kst_naive_bucket(self):
-        import time
-        from unittest.mock import patch
-
-        import usa_sox_trend_strategy as strategy
-
-        event = {"_bucket": pd.Timestamp("2026-11-06 10:00:00")}
-        with patch.object(strategy, "_sox_direction", return_value=("BULLISH", "test", {})):
-            # This is a direct invariant check for the timestamp conversion helper
-            # used by the strategy's emitted event.
-            bucket = pd.Timestamp(event["_bucket"]).tz_localize(ZoneInfo("Asia/Seoul"))
-            expected = int((bucket + pd.Timedelta(minutes=5)).timestamp() * 1000)
-        self.assertEqual(expected, int(pd.Timestamp("2026-11-06 10:05:00", tz="Asia/Seoul").timestamp() * 1000))
-
     def test_stale_completed_minute_blocks_any_entry_signal(self):
         stamps = pd.date_range("2026-11-06 10:00", periods=60, freq="min")
         frame = pd.DataFrame({
@@ -198,6 +184,16 @@ class TestStrategyGates(unittest.TestCase):
         self.assertEqual(result["direction"], "BULLISH")
         self.assertEqual(result["event"]["source"], "SOX_TREND_PULLBACK")
         self.assertGreaterEqual(result["event"]["rvol"], 1.10)
+        # Source minute_key values are NY wall time, but the strategy's
+        # prepared _bucket is KST-naive. The event close epoch must represent
+        # 2026-11-07 05:00 KST (2026-11-06 15:00 New York).
+        expected_close_kst = pd.Timestamp(
+            "2026-11-07 05:00:00", tz=ZoneInfo("Asia/Seoul")
+        )
+        self.assertEqual(
+            result["event"]["bar_close_time_ms"],
+            int(expected_close_kst.timestamp() * 1000),
+        )
 
     def test_bos_direction_must_match_sox_direction(self):
         stamps = pd.date_range("2026-11-06 10:00", periods=60, freq="min")
