@@ -8,6 +8,7 @@ from ema_primary_bos_manager import (
     evaluate_adaptive_fast_reversal,
     evaluate_countertrend_structure_gate,
     build_ema_telegram_evidence,
+    update_bullish_dead_cross_watch,
 )
 
 
@@ -638,6 +639,124 @@ class TestEmaWhipsawGuard(unittest.TestCase):
         )
         self.assertEqual(replay["flip_count_10m"], 1)
         self.assertFalse(replay["shutdown"])
+
+
+
+class TestBullishDeadCrossWatch(unittest.TestCase):
+    def _start(self, **overrides):
+        values = {
+            "state": {"direction": "BULLISH"},
+            "bar_key": "202611130900",
+            "new_bar": True,
+            "dead_cross": True,
+            "golden_cross": False,
+            "previous_direction": "BULLISH",
+            "direction": "BULLISH",
+            "ema20_trend_direction": "BULLISH",
+            "ema20_trend_slope_pct": 0.42,
+            "ema20_short_slope_pct": -0.08,
+            "gap_pct": -0.12,
+            "bos_status": "CONFIRMED",
+            "bos_direction": "BULLISH",
+            "bos_structure_bias": "BULLISH",
+            "enabled": True,
+            "window_bars": 5,
+        }
+        values.update(overrides)
+        state = values.pop("state")
+        return state, update_bullish_dead_cross_watch(state, **values)
+
+    def _step(self, state, bar_key, **overrides):
+        values = {
+            "bar_key": bar_key,
+            "new_bar": True,
+            "dead_cross": False,
+            "golden_cross": False,
+            "previous_direction": "BULLISH",
+            "direction": "BULLISH",
+            "ema20_trend_direction": "BULLISH",
+            "ema20_trend_slope_pct": 0.40,
+            "ema20_short_slope_pct": 0.02,
+            "gap_pct": -0.08,
+            "bos_status": "CONFIRMED",
+            "bos_direction": "BULLISH",
+            "bos_structure_bias": "BULLISH",
+            "enabled": True,
+            "window_bars": 5,
+        }
+        values.update(overrides)
+        return update_bullish_dead_cross_watch(state, **values)
+
+    def test_starts_only_when_bullish_ema20_and_5m_structure_are_confirmed(self):
+        state, result = self._start()
+        self.assertTrue(result["active"])
+        self.assertEqual(result["event"], "STARTED")
+        self.assertEqual(result["age_bars"], 0)
+        self.assertEqual(state["direction"], "BULLISH")
+
+        _, no_bos = self._start(bos_status="WAIT")
+        _, no_long_trend = self._start(ema20_trend_direction="BEARISH")
+        _, no_prior_bull = self._start(previous_direction="BEARISH")
+        self.assertFalse(no_bos["active"])
+        self.assertFalse(no_long_trend["active"])
+        self.assertFalse(no_prior_bull["active"])
+
+    def test_counts_distinct_completed_bars_and_tracks_gap_recovery(self):
+        state, _ = self._start()
+        progress = self._step(state, "202611130901", gap_pct=-0.08)
+        self.assertEqual(progress["age_bars"], 1)
+        self.assertEqual(progress["gap_trend"], "RECOVERING")
+        self.assertAlmostEqual(progress["gap_change_pct"], 0.04)
+
+        duplicate = self._step(state, "202611130901", gap_pct=-0.06)
+        self.assertEqual(duplicate["age_bars"], 1)
+        self.assertEqual(duplicate["event"], "")
+
+        progress_2 = self._step(state, "202611130902", gap_pct=-0.10)
+        self.assertEqual(progress_2["age_bars"], 2)
+        self.assertEqual(progress_2["gap_trend"], "WIDENING")
+
+    def test_golden_cross_ends_watch_and_is_recorded(self):
+        state, _ = self._start()
+        result = self._step(
+            state, "202611130901", golden_cross=True, gap_pct=0.03
+        )
+        self.assertFalse(result["active"])
+        self.assertEqual(result["status"], "GOLDEN_CROSS_RETURNED")
+        self.assertEqual(result["event"], "GOLDEN_CROSS_RETURNED")
+        self.assertEqual(result["age_bars"], 1)
+
+    def test_watch_expires_after_five_completed_bars_without_golden_cross(self):
+        state, _ = self._start()
+        result = None
+        for minute in range(1, 6):
+            result = self._step(
+                state, f"2026111309{minute:02d}",
+                gap_pct=-0.12 - (minute * 0.01),
+            )
+        self.assertFalse(result["active"])
+        self.assertEqual(result["age_bars"], 5)
+        self.assertEqual(result["status"], "EXPIRED")
+        self.assertEqual(result["event"], "NO_GOLDEN_WITHIN_WINDOW")
+
+    def test_confirmed_bearish_direction_ends_observer_without_overriding_it(self):
+        state, _ = self._start()
+        result = self._step(
+            state, "202611130901", direction="BEARISH"
+        )
+        self.assertEqual(result["status"], "BEARISH_CONFIRMED")
+        self.assertEqual(result["event"], "BEARISH_DIRECTION_CONFIRMED")
+        self.assertEqual(state["direction"], "BULLISH")
+
+    def test_confirmed_bearish_five_minute_structure_ends_observer(self):
+        state, _ = self._start()
+        result = self._step(
+            state, "202611130901",
+            bos_direction="BEARISH",
+            bos_structure_bias="BEARISH",
+        )
+        self.assertEqual(result["event"], "BOS_TURNED_BEARISH")
+        self.assertFalse(result["active"])
 
 
 if __name__ == "__main__":
