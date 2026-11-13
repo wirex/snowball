@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.13.09** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.14.02** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`.
 
@@ -138,10 +138,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.12.20**
+**11.14.02**
 
 ### Recent Version History
 
+- **11.14.02** — Reset USA daily counters at KST 07:00, after the AFTER-market liquidation window ends; keep 06:50~07:00 liquidation and all trading/entry logic unchanged.
 - **11.12.20** — Make the order-audit price read from the prepared KIS request payload, including KOR market-sell orders, so logging cannot interrupt a broker order.
 - **11.12.19** — Restore Google Sheets `DECISION` history for BUY SIGNAL, buy attempts, broker-bound KIS order requests, and manual Telegram trading/control commands. Verified fills remain separately recorded; blocked signals are not labeled as submitted orders.
 - **11.12.18** — Escape literal comparison/special characters in Telegram message text before HTML parsing while preserving intentional `<i>` and `<code>` tags; prevents EMA5 `<` / `>` alignment text from causing HTML 400 errors.
