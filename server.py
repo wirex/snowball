@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.01
-# 11.14.01: Reset USA daily counters after the DAY full-liquidation attempt at KST 16:50 DST / 17:50 standard.
+# Version: 11.14.02
+# 11.14.02: Reset USA daily counters at KST 07:00, after the AFTER-market liquidation window ends.
 # 11.13.09: Fix manual /sw USA sell routing to use the shared Bid1/Last policy; verify pending sells by KIS order number and refreshed balance before buying; reset stuck SELLING status.
 # Version: 11.13.06
 # 11.13.06: Suppress USA session boundary Telegram notices in explicit KOR-only mode; keep KOR notifications and all market calculations unchanged.
@@ -438,7 +438,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.01"
+VERSION = "11.14.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -15579,11 +15579,11 @@ def close_all_positions_at_market_close(close_reason=""):
         LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
         LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-        if mode == "USA" and str(close_reason or "").upper() == "USA_DAY":
-            LIVE_CONFIG["_USA_DAY_LIQUIDATION_DONE_DATE"] = datetime.now(
+        if mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
+            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = datetime.now(
                 ZoneInfo("America/New_York")
             ).strftime("%Y%m%d")
-            log_to_file("🇺🇸 [USA DAY LIQUIDATION] 관망 모드 전량 청산 처리 완료 — 일일 초기화 가능")
+            log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 관망 모드 청산 처리 완료 — 07:00 일일 초기화 가능")
         return True
 
     target_lev = str(USA_LEV if mode == "USA" else KOR_LEV).strip().upper()
@@ -15784,11 +15784,11 @@ def close_all_positions_at_market_close(close_reason=""):
 
     finally:
         LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
-        if mode == "USA" and str(close_reason or "").upper() == "USA_DAY":
-            LIVE_CONFIG["_USA_DAY_LIQUIDATION_DONE_DATE"] = datetime.now(
+        if mode == "USA" and str(close_reason or "").upper() == "USA_AFTER":
+            LIVE_CONFIG["_USA_AFTER_LIQUIDATION_DONE_DATE"] = datetime.now(
                 ZoneInfo("America/New_York")
             ).strftime("%Y%m%d")
-            log_to_file("🇺🇸 [USA DAY LIQUIDATION] 전량 청산 처리 시도 완료 — 일일 초기화 가능")
+            log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 전량 청산 처리 시도 완료 — 07:00 일일 초기화 가능")
         BALANCE_REFRESH_REQUESTED = True
         # 장마감 후 시장별 1회 AI 복기.
         # USA는 정규장 종료 직후, KOR는 동시호가 체결 확정 이후 실행한다.
@@ -31235,26 +31235,24 @@ if __name__ == "__main__":
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
-            # USA daily counters roll after the DAY full-liquidation attempt.
-            # DAY liquidation starts 10 minutes before close: 16:50 DST / 17:50 standard KST.
+            # USA daily counters reset only after the AFTER-market liquidation window
+            # has ended at KST 07:00 (06:50~07:00 liquidation is unchanged).
             now_kst_us = datetime.now(ZoneInfo("Asia/Seoul"))
             kst_hm = now_kst_us.strftime("%H%M")
-            day_reset_hm = "1650" if bool(now_ny.dst()) else "1750"
-            usa_liquidation_done_date = str(
-                LIVE_CONFIG.get("_USA_DAY_LIQUIDATION_DONE_DATE") or ""
+            after_liquidation_done_date = str(
+                LIVE_CONFIG.get("_USA_AFTER_LIQUIDATION_DONE_DATE") or ""
             )
             usa_is_open_day, _usa_open_reason = is_trading_day(mode="USA")
             if (
-                kst_hm >= day_reset_hm
-                and usa_liquidation_done_date == now_ny.strftime("%Y%m%d")
+                kst_hm >= "0700"
+                and after_liquidation_done_date == now_ny.strftime("%Y%m%d")
                 and usa_is_open_day
                 and not us_reset_done_today
             ):
                 log_to_all(
                     COL_SUMM,
-                    f"🇺🇸 [SYSTEM] 미국 DAY 전량 청산 후 일일 변수 초기화 "
-                    f"(청산 시작 KST {day_reset_hm[:2]}:{day_reset_hm[2:]}, "
-                    f"처리 완료 {now_kst_us.strftime('%H:%M')})"
+                    f"🇺🇸 [SYSTEM] 미국 AFTER 종료(07:00 KST) 및 전량 청산 처리 후 일일 변수 초기화 "
+                    f"(처리 완료 {now_kst_us.strftime('%H:%M')})"
                 )
                 reset_daily_variables()
                 maybe_rollover_engine_session("USA")
