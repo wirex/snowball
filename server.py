@@ -31083,8 +31083,23 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
 
         bars["session_key"] = bars.apply(_session_key_for_row, axis=1)
 
-        now_local = datetime.now(ZoneInfo(tz_name)).replace(second=0, microsecond=0).replace(tzinfo=None)
-        bars = bars[bars["ts"] < now_local].reset_index(drop=True)
+        # Convert source-zone bar timestamps to KST for the forming-bar comparison.
+        # Keep bars["ts"] in its original exchange timezone for source/session keys.
+        source_bar_times = pd.to_datetime(bars["ts"], errors="coerce")
+        comparison_times_kst = (
+            source_bar_times.dt.tz_localize(
+                ZoneInfo(tz_name),
+                ambiguous="NaT",
+                nonexistent="shift_forward",
+            )
+            .dt.tz_convert(ZoneInfo("Asia/Seoul"))
+            .dt.tz_localize(None)
+        )
+        now_kst_naive = (
+            _as_kst_datetime()
+            .replace(second=0, microsecond=0, tzinfo=None)
+        )
+        bars = bars[comparison_times_kst < now_kst_naive].reset_index(drop=True)
         # Pine barstate.isconfirmed equivalent: never evaluate a forming 1-minute bar.
         # Prior sessions remain in bars only for ATR/EMA history; current-session
         # volume and breakout comparisons are isolated below.
