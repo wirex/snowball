@@ -9138,44 +9138,58 @@ def wait_until_sold(ticker, mode, timeout=5.0, interval=0.4):
 # ==============================================================================
 # 10. Quant Engine
 # ==============================================================================
+
 def drop_forming_bar(df: pd.DataFrame, mode: str = None) -> pd.DataFrame:
-    """현재 진행 중인 1분봉을 해당 시장의 현지시간으로 식별해 제거한다."""
+    """Drop the forming minute bar by converting its source timestamp to KST first."""
     if df is None or len(df) < 3:
         return df
-
     market = str(mode or "").upper().strip()
     if market not in ("KOR", "USA"):
-        # USA buffer rows carry their own session label; infer the timezone for legacy callers.
         try:
             session_values = (
                 set(df["session"].dropna().astype(str).str.upper().str.strip().tail(20))
                 if "session" in df.columns else set()
             )
+            market = "USA" if session_values.intersection(
+                {"DAY", "PRE", "PREMARKET", "REG", "REGULAR", "AFTER"}
+            ) else "KOR"
         except Exception:
-            session_values = set()
-        market = "USA" if session_values.intersection(
-            {"DAY", "PRE", "PREMARKET", "REG", "REGULAR", "AFTER"}
-        ) else "KOR"
+            market = "KOR"
+    try:
+        now_kst = _as_kst_datetime().replace(second=0, microsecond=0)
+        last = df.iloc[-1]
+        bar_kst = None
+        bar_tz_name = str((getattr(df, "attrs", {}) or {}).get("bar_timezone") or "").strip()
+        if not bar_tz_name:
+            bar_tz_name = "America/New_York" if market == "USA" else "Asia/Seoul"
+        bar_tz = ZoneInfo(bar_tz_name)
 
-    bar_tz_name = str((getattr(df, "attrs", {}) or {}).get("bar_timezone") or "").strip()
-    if bar_tz_name:
-        market_tz = ZoneInfo(bar_tz_name)
-    elif market == "USA":
-        market_tz = ZoneInfo(usa_kis_bar_timezone(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()))
-    else:
-        market_tz = ZoneInfo("Asia/Seoul")
-    now_hm = datetime.now(market_tz).strftime("%H%M")
-    last = df.iloc[-1]
-    last_hm = ""
-    if "stck_cntg_hour" in df.columns:
-        last_hm = str(last.get("stck_cntg_hour", "")).replace(":", "")[:4]
-    elif "minute_key" in df.columns:
-        last_hm = str(last.get("minute_key", ""))[-4:]
-    if last_hm == now_hm or last_hm == "":
-        # USA minute_key/stck_cntg_hour are New York local time; KOR rows are Seoul local time.
-        return df.iloc[:-1].copy()
-    return df
+        if "minute_key" in df.columns:
+            digits = re.sub(r"\D", "", str(last.get("minute_key", "") or ""))[:12]
+            if len(digits) == 12:
+                bar_naive = datetime.strptime(digits, "%Y%m%d%H%M")
+                bar_kst = bar_naive.replace(tzinfo=bar_tz).astimezone(ZoneInfo("Asia/Seoul"))
 
+        if bar_kst is None and "stck_bsop_date" in df.columns and "stck_cntg_hour" in df.columns:
+            date_digits = re.sub(r"\D", "", str(last.get("stck_bsop_date", "") or ""))[:8]
+            time_digits = re.sub(r"\D", "", str(last.get("stck_cntg_hour", "") or ""))
+            if len(date_digits) == 8 and time_digits:
+                time_digits = time_digits[:6].zfill(6)
+                bar_naive = datetime.strptime(date_digits + time_digits, "%Y%m%d%H%M%S")
+                bar_kst = bar_naive.replace(tzinfo=bar_tz).astimezone(ZoneInfo("Asia/Seoul"))
+
+        if bar_kst is None:
+            return df.iloc[:-1].copy()
+        if bar_kst.strftime("%Y%m%d%H%M") == now_kst.strftime("%Y%m%d%H%M"):
+            return df.iloc[:-1].copy()
+        return df
+    except Exception as exc:
+        log_event_keepalive(
+            f"FORMING_BAR_TIME_CHECK_{market or 'KOR'}",
+            f"⚠️ [FORMING BAR] KST 시각 비교 실패: {type(exc).__name__}: {exc}",
+            interval_sec=120,
+        )
+        return df
 
 def sync_resolved_engine_display(market_mode: str = None) -> str:
     """현재 시장의 EMA 방향 엔진을 TRADING 시트 표시값과 동기화한다."""
@@ -12647,9 +12661,10 @@ def _evaluate_usa_macro_stall_filter(force_refresh=False):
         }
 
     now_ts = time.time()
-    now_ny = datetime.now(ZoneInfo("America/New_York"))
+    now_kst = _as_kst_datetime()
+    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     session_date = _session_date("USA")
-    session = get_usa_session(now_ny)
+    session = get_usa_session(now_kst)
     cached = LIVE_CONFIG.get("_USA_MACRO_STALL_CACHE") or {}
     cache_ttl = max(15.0, float(LIVE_CONFIG.get("USA_MACRO_STALL_CACHE_TTL_SEC", 60.0) or 60.0))
     if (
@@ -14847,7 +14862,8 @@ def execute_order(ticker, side, qty, order_price=None, is_manual=False, mode=Non
         close_label = ""
         try:
             if mode == "USA":
-                _ny_now = datetime.now(ZoneInfo("America/New_York"))
+                _close_now_kst = _as_kst_datetime()
+                _ny_now = _close_now_kst.astimezone(ZoneInfo("America/New_York"))
                 if is_usa_after_market_close_window(_ny_now):
                     close_window = True
                     close_label = usa_after_market_close_window_label(_ny_now)
