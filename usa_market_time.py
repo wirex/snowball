@@ -26,6 +26,49 @@ def usa_after_market_end_times_ny(now_ny: datetime) -> tuple[str, str]:
     return "1700", "2000"
 
 
+def is_usa_after_market_close_window(
+    now_ny: datetime,
+    guard_minutes: int = 10,
+) -> bool:
+    """Return True during the final guard window before KIS AFTER closes at KST 07:00."""
+    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
+        raise ValueError("now_ny must be a timezone-aware New York datetime")
+
+    ny_tz = ZoneInfo("America/New_York")
+    now_ny = now_ny.astimezone(ny_tz)
+    after_end, _ = usa_after_market_end_times_ny(now_ny)
+    close_at = now_ny.replace(
+        hour=int(after_end[:2]),
+        minute=int(after_end[2:]),
+        second=0,
+        microsecond=0,
+    )
+    close_start = close_at - timedelta(minutes=max(1, int(guard_minutes or 10)))
+    return close_start <= now_ny < close_at
+
+
+def usa_after_market_close_window_label(
+    now_ny: datetime,
+    guard_minutes: int = 10,
+) -> str:
+    """Return the AFTER close guard window in Korea Standard Time."""
+    if now_ny is None or getattr(now_ny, "tzinfo", None) is None:
+        raise ValueError("now_ny must be a timezone-aware New York datetime")
+
+    ny_tz = ZoneInfo("America/New_York")
+    now_ny = now_ny.astimezone(ny_tz)
+    after_end, _ = usa_after_market_end_times_ny(now_ny)
+    close_at_ny = now_ny.replace(
+        hour=int(after_end[:2]),
+        minute=int(after_end[2:]),
+        second=0,
+        microsecond=0,
+    )
+    close_at_kst = close_at_ny.astimezone(ZoneInfo("Asia/Seoul"))
+    close_start_kst = close_at_kst - timedelta(minutes=max(1, int(guard_minutes or 10)))
+    return f"KST {close_start_kst:%H:%M}~{close_at_kst:%H:%M}"
+
+
 def usa_kis_bar_timezone(session: object = None) -> str:
     """Return the source timezone for all KIS US minute feeds.
 
