@@ -11395,6 +11395,130 @@ def _evaluate_5m_swing_bos(
         return _wait_result(f"{type(exc).__name__}: {exc}", status="ERROR")
 
 
+
+def _apply_midterm_context_to_quant_result(df, mode, quant_result):
+    """Overlay stable 15m/60m trend agreement on the raw completed-1m EMA candidate."""
+    if not isinstance(quant_result, dict):
+        return quant_result
+    if not bool(LIVE_CONFIG.get("MIDTERM_TREND_ENABLED", True)):
+        quant_result["MIDTERM_ENABLED"] = False
+        return quant_result
+
+    mode = str(mode or "KOR").upper().strip()
+    raw_direction = normalize_bos_direction(
+        quant_result.get("EMA520_CANDIDATE_DIRECTION") or quant_result.get("TREND_DIRECTION")
+    )
+    raw_previous = normalize_bos_direction(quant_result.get("EMA520_PREVIOUS_DIRECTION"))
+    raw_changed = bool(quant_result.get("EMA520_DIRECTION_CHANGED", False))
+
+    runtime_map = LIVE_CONFIG.setdefault("_MIDTERM_TREND_RUNTIME", {})
+    if not isinstance(runtime_map, dict):
+        runtime_map = {}
+        LIVE_CONFIG["_MIDTERM_TREND_RUNTIME"] = runtime_map
+    runtime = runtime_map.get(mode)
+    if not isinstance(runtime, dict):
+        runtime = {}
+        runtime_map[mode] = runtime
+
+    previous_direction = normalize_bos_direction(runtime.get("direction"))
+    if previous_direction not in ("BULLISH", "BEARISH"):
+        event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
+        event_state = event_states.get(mode) if isinstance(event_states, dict) else {}
+        event_direction = normalize_bos_direction(
+            event_state.get("direction") if isinstance(event_state, dict) else ""
+        )
+        restored_direction = normalize_bos_direction(
+            LIVE_CONFIG.get("_STATE_RESTORED_DIRECTION")
+            or LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION")
+            or LIVE_CONFIG.get("TREND_DIRECTION")
+        )
+        previous_direction = (
+            event_direction if event_direction in ("BULLISH", "BEARISH")
+            else restored_direction if restored_direction in ("BULLISH", "BEARISH")
+            else raw_previous
+        )
+        if previous_direction not in ("BULLISH", "BEARISH"):
+            previous_direction = "NEUTRAL"
+        runtime["direction"] = previous_direction
+
+    try:
+        completed = drop_forming_bar(df.copy(), mode=mode) if df is not None else pd.DataFrame()
+    except Exception:
+        completed = pd.DataFrame()
+
+    ticker = str(USA_LEV if mode == "USA" else KOR_LEV)
+    context = evaluate_midterm_context(
+        completed,
+        mode=mode,
+        ticker=ticker,
+        previous_direction=previous_direction,
+        archive_dir=os.path.join(SYS_DIR, "midterm_data"),
+        minimum_15m_bars=int(LIVE_CONFIG.get("MIDTERM_MIN_15M_BARS", 30) or 30),
+        minimum_60m_bars=int(LIVE_CONFIG.get("MIDTERM_MIN_60M_BARS", 50) or 50),
+        raw_1m_direction=raw_direction,
+    )
+    context["MIDTERM_ENABLED"] = True
+    context["MIDTERM_RAW_1M_DIRECTION_CHANGED"] = raw_changed
+    context["MIDTERM_RAW_1M_PREVIOUS_DIRECTION"] = raw_previous
+    context["MIDTERM_TICKER"] = ticker
+
+    accepted = normalize_bos_direction(context.get("MIDTERM_DIRECTION"))
+    if accepted not in ("BULLISH", "BEARISH"):
+        accepted = previous_direction
+    changed = bool(accepted in ("BULLISH", "BEARISH") and accepted != previous_direction)
+    context["MIDTERM_DIRECTION"] = accepted
+    context["MIDTERM_PREVIOUS_DIRECTION"] = previous_direction
+    context["MIDTERM_DIRECTION_CHANGED"] = changed
+
+    if accepted in ("BULLISH", "BEARISH"):
+        runtime["direction"] = accepted
+        runtime["last_update_ts"] = time.time()
+        if changed:
+            runtime["last_transition_bar_key"] = str(
+                context.get("MIDTERM_SIGNAL_BAR_KEY") or quant_result.get("EMA520_BAR_KEY") or ""
+            )
+
+    quant_result["EMA520_RAW_CANDIDATE_DIRECTION"] = raw_direction
+    quant_result["EMA520_RAW_PREVIOUS_DIRECTION"] = raw_previous
+    quant_result["EMA520_RAW_DIRECTION_CHANGED"] = raw_changed
+    quant_result["EMA520_CANDIDATE_DIRECTION"] = accepted
+    quant_result["EMA520_PREVIOUS_DIRECTION"] = previous_direction
+    quant_result["EMA520_DIRECTION_CHANGED"] = changed
+    quant_result["TREND_DIRECTION"] = accepted
+    quant_result["FINAL_SIGNAL_DIRECTION"] = accepted
+    quant_result["SIGNAL"] = accepted
+    quant_result.update(context)
+
+    raw_reason = str(quant_result.get("REASON") or "").strip()
+    mtf_reason = str(context.get("MIDTERM_REASON") or "")
+    quant_result["REASON"] = f"{raw_reason}\n• 중기 추세 확인: {mtf_reason}" if raw_reason else mtf_reason
+
+    if changed:
+        log_to_file(
+            f"🧭 [MIDTERM DIRECTION CONFIRMED] {mode} {previous_direction}→{accepted} "
+            f"| 60m={context.get('MIDTERM_60M_DIRECTION')} "
+            f"| 15m={context.get('MIDTERM_15M_DIRECTION')} | 1m={raw_direction} "
+            f"| 15m_bar={context.get('MIDTERM_15M_BAR_KEY')} "
+            f"| 60m_bar={context.get('MIDTERM_60M_BAR_KEY')}"
+        )
+    elif not bool(context.get("MIDTERM_READY", False)):
+        log_event_keepalive(
+            f"MIDTERM_WARMUP_{mode}",
+            f"⏳ [MIDTERM WARMUP] {mode} {mtf_reason}",
+            interval_sec=300,
+        )
+    elif not bool(context.get("MIDTERM_ENTRY_ALLOWED", False)):
+        log_event_keepalive(
+            f"MIDTERM_ALIGNMENT_WAIT_{mode}",
+            f"🛡️ [MIDTERM ALIGNMENT WAIT] {mode} 유지={accepted} "
+            f"| 60m={context.get('MIDTERM_60M_DIRECTION')} "
+            f"| 15m={context.get('MIDTERM_15M_DIRECTION')} | 1m={raw_direction} "
+            "| 상위 시간봉 합의 전 방향 전환/신규진입 보류",
+            interval_sec=120,
+        )
+    return quant_result
+
+
 def master_quant_engine(
     df: pd.DataFrame,
     bos_df: pd.DataFrame = None,
@@ -11461,6 +11585,9 @@ def master_quant_engine(
     result["SWING_BOS_5M_SOURCE_AVAILABLE"] = bool(
         bos_source_meta.get("available", mode == "KOR")
     )
+
+    # 11.13.08: persist completed 1m observations and confirm direction on 15m/60m agreement.
+    result = _apply_midterm_context_to_quant_result(df, mode, result)
 
     result.setdefault(
         "EMA520_CANDIDATE_DIRECTION",
