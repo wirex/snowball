@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.13.08
-# 11.13.08: Keep 11.13.07 short-term EMA trading; move USA final liquidation from regular close to KIS AFTER close (06:50~07:00 KST).
+# Version: 11.13.09
+# 11.13.09: Fix manual /sw USA sell routing to use the shared Bid1/Last policy; verify pending sells by KIS order number and refreshed balance before buying; reset stuck SELLING status.
 # Version: 11.13.06
 # 11.13.06: Suppress USA session boundary Telegram notices in explicit KOR-only mode; keep KOR notifications and all market calculations unchanged.
 # Version: 11.13.05
@@ -437,7 +437,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.08"
+VERSION = "11.13.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -19009,12 +19009,130 @@ def get_telegram_updates(offset=None):
     return []
 
 
-def run_switch(mode, buy_ticker, label, source="SWITCH"):
-    """전량 매도 후 buy_ticker 매수. /sw 수동 전환 공용.
+def _wait_switch_sell_fully_closed(
+    ticker,
+    mode,
+    requested_qty,
+    order_result=None,
+    timeout=30.0,
+    interval=1.0,
+):
+    """기존 SELL 주문번호와 실제 잔고를 함께 확인해 전량 청산을 검증한다.
 
-    ★ 9.22.2: 자동매매 대상 LEV/INV 두 종목만 전환한다.
-    계좌의 다른 보유종목(NVDA/AAPL/삼성전자 등)은 절대 매도하지 않는다.
+    주문이 PENDING이어도 새 SELL 주문을 재전송하지 않는다.
+    KIS 체결조회가 FILLED여도 잔고가 남아 있으면 신규 BUY로 진행하지 않는다.
     """
+    ticker = str(ticker or "").upper().strip()
+    mode = str(mode or "").upper().strip()
+    requested_qty = max(0.0, float(requested_qty or 0))
+    order_result = dict(order_result or {})
+    order_no = str(order_result.get("order_no") or "").strip()
+    deadline = time.time() + max(1.0, float(timeout or 1.0))
+    interval = max(0.4, float(interval or 1.0))
+    next_fill_query = 0.0
+    last_fill = {
+        "status": str(order_result.get("status") or "UNKNOWN").upper(),
+        "filled_qty": float(order_result.get("filled_qty", 0) or 0),
+        "avg_fill_price": float(order_result.get("avg_fill_price", 0) or 0),
+        "source": "",
+    }
+    last_remaining = None
+
+    while True:
+        now = time.time()
+        if order_no and now >= next_fill_query:
+            try:
+                fill = _query_order_fill(
+                    ticker, "SELL", mode, order_no, requested_qty
+                ) or {}
+                fill_status = str(fill.get("status") or "UNKNOWN").upper()
+                if fill_status in ("FILLED", "PARTIAL", "NO_FILL", "UNKNOWN"):
+                    last_fill = {
+                        "status": fill_status,
+                        "filled_qty": float(fill.get("filled_qty", 0) or 0),
+                        "avg_fill_price": float(fill.get("avg_fill_price", 0) or 0),
+                        "source": str(fill.get("source") or ""),
+                    }
+                    current_order = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                    if (
+                        isinstance(current_order, dict)
+                        and str(current_order.get("order_no") or "").strip() == order_no
+                    ):
+                        current_order.update({
+                            "status": fill_status,
+                            "filled_qty": last_fill["filled_qty"],
+                            "avg_fill_price": last_fill["avg_fill_price"],
+                            "verify_source": last_fill["source"],
+                            "fully_filled": fill_status == "FILLED",
+                        })
+                log_to_file(
+                    f"🔎 [SWITCH SELL VERIFY] {ticker} ODNO={order_no} "
+                    f"| KIS={last_fill['status']} "
+                    f"| filled={last_fill['filled_qty']:g}/{requested_qty:g}"
+                )
+            except Exception as fill_error:
+                log_to_file(
+                    f"⚠️ [SWITCH SELL VERIFY] {ticker} ODNO={order_no} "
+                    f"체결조회 예외: {type(fill_error).__name__}: {fill_error}"
+                )
+            # KIS 조회 API를 과도하게 두드리지 않도록 동일 주문을 2.5초 간격으로 확인한다.
+            next_fill_query = time.time() + 2.5
+
+        try:
+            _, _, holdings = account_balance(mode=mode, force=True)
+            holdings = holdings or {}
+            info = holdings.get(ticker) or {}
+            if not info:
+                info = next(
+                    (
+                        value for key, value in holdings.items()
+                        if str(key).upper().strip() == ticker
+                    ),
+                    {},
+                )
+            remaining = max(0.0, float((info or {}).get("qty", 0) or 0))
+            if last_remaining is None or abs(remaining - last_remaining) > 1e-9:
+                log_to_file(
+                    f"📊 [SWITCH SELL VERIFY] {ticker} 잔여수량={remaining:g}주 "
+                    f"| ODNO={order_no or '-'}"
+                )
+                last_remaining = remaining
+            if remaining <= 0:
+                log_to_file(
+                    f"✅ [SWITCH SELL VERIFY] {ticker} 전량 청산 확인 "
+                    f"| KIS={last_fill['status']} filled={last_fill['filled_qty']:g} "
+                    f"| balance=0 | ODNO={order_no or '-'}"
+                )
+                return {
+                    "ok": True,
+                    "remaining_qty": 0.0,
+                    "filled_qty": last_fill["filled_qty"],
+                    "fill_status": last_fill["status"],
+                    "order_no": order_no,
+                    "source": "BALANCE_ZERO",
+                }
+        except Exception as balance_error:
+            log_to_file(
+                f"⚠️ [SWITCH SELL VERIFY] {ticker} 잔고 재확인 실패: "
+                f"{type(balance_error).__name__}: {balance_error}"
+            )
+
+        if time.time() >= deadline:
+            break
+        time.sleep(interval)
+
+    return {
+        "ok": False,
+        "remaining_qty": last_remaining,
+        "filled_qty": last_fill["filled_qty"],
+        "fill_status": last_fill["status"],
+        "order_no": order_no,
+        "source": last_fill.get("source") or "UNVERIFIED",
+    }
+
+
+def run_switch(mode, buy_ticker, label, source="SWITCH"):
+    """전략 LEV/INV 포지션을 전량 청산 확인한 뒤 반대 종목을 수동 매수한다."""
     global STOP_LOSS_COOLDOWN_UNTIL, MANUAL_PROTECTED_TICKERS
 
     mode = mode if mode in ("KOR", "USA") else (
@@ -19024,6 +19142,23 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
     target_lev = USA_LEV if mode == "USA" else KOR_LEV
     target_inv = USA_INV if mode == "USA" else KOR_INV
     managed_tickers = {str(target_lev).upper(), str(target_inv).upper()}
+
+    def _switch_wait_status(reason, ticker_for_status=None):
+        try:
+            update_trading_status(
+                state="WAIT",
+                ticker=ticker_for_status or buy_ticker,
+                side="SWITCH",
+                attempt=0,
+                filled_qty=0,
+                force=True,
+            )
+        except Exception as status_error:
+            log_to_file(
+                f"⚠️ [{source}] SWITCH 상태 복구 실패: "
+                f"{type(status_error).__name__}: {status_error}"
+            )
+        log_to_file(f"⏸️ [{source}] SWITCH 대기 상태 복구 | {reason}")
 
     # 호출자가 다른 종목을 지정해도 현재 시장의 LEV/INV 외 종목은 차단한다.
     requested_ticker = str(buy_ticker or "").strip().upper()
@@ -19055,85 +19190,121 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         if sell_qty <= 0:
             continue
 
-        order_price = fetch_current_price(ticker, mode=mode) if mode == "USA" else None
+        # 중요: USA 수동 SWITCH에서 Last 가격을 명시적으로 전달하지 않는다.
+        # 기존 execute_order의 공통 정책(Bid1 우선, 유효 호가 없으면 Last fallback)을
+        # 그대로 사용해 Last가 Bid1보다 높아 SELL 지정가가 미체결로 남는 문제를 피한다.
+        # fetch_usa_bid_ask() 및 기존 Bid1/Ask1 조회 구현 자체는 변경하지 않는다.
         res = execute_order(
             ticker,
             "SELL",
             sell_qty,
-            order_price=order_price,
             is_manual=True,
             mode=mode,
         )
-        order_result = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+        order_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+        order_status = str(order_result.get("status") or "").upper()
+        order_no = str(order_result.get("order_no") or "").strip()
         pending_manual_sell = (
             not res
-            and str(order_result.get("status") or "").upper() == "PENDING"
+            and order_status == "PENDING"
             and str(order_result.get("side") or "SELL").upper() == "SELL"
-            and bool(order_result.get("order_no"))
+            and bool(order_no)
         )
 
         log_to_file(
-            f"💰 [{source}][{ticker}] 매도 {sell_qty}주 "
-            f"{'OK' if res else ('PENDING' if pending_manual_sell else 'FAIL')}"
+            f"💰 [{source}][{ticker}] 매도 {sell_qty:g}주 "
+            f"{'OK' if res else ('PENDING' if pending_manual_sell else 'FAIL')} "
+            f"| status={order_status or '-'} | ODNO={order_no or '-'}"
         )
 
-        # 9.23.33:
-        # /sw 수동 전환에서 KIS가 정상적으로 주문을 접수했지만
-        # execute_order()의 6초 체결확인 창 안에 체결이 확인되지 않는 경우가 있다.
-        # 이때 즉시 전환을 실패시키면 실제 미체결 주문을 남긴 채
-        # 반대 포지션 매수를 막아 /sw가 "안 되는 것처럼" 보인다.
-        # 중복 주문은 절대 보내지 않고, 기존 주문번호 하나만 최대 30초까지 추적한다.
+        if not res and not pending_manual_sell:
+            error_text = str(
+                order_result.get("error")
+                or order_result.get("reason")
+                or order_status
+                or "ORDER_NOT_ACCEPTED"
+            )
+            _switch_wait_status(f"{ticker} 매도 주문 실패: {error_text}", ticker)
+            send_telegram_message(
+                f"❌ [{source}] {ticker} 매도 주문 실패\n"
+                f"• 주문상태: {order_status or 'NOT_SENT'}\n"
+                f"• 사유: {error_text}\n"
+                f"• 반대 종목 매수는 진행하지 않았습니다."
+            )
+            return False
+
+        # 접수 응답 또는 부분체결 응답만으로 다음 BUY 단계로 넘어가지 않는다.
+        # 기존 주문번호의 체결정보와 실제 계좌 잔고 0을 최대 30초간 함께 검증한다.
+        wait_timeout = (
+            max(
+                5.0,
+                float(LIVE_CONFIG.get("ORDER_SWITCH_SELL_WAIT_SEC", 30.0) or 30.0),
+            )
+            if pending_manual_sell
+            else 8.0
+        )
         if pending_manual_sell:
             log_to_file(
                 f"⏳ [{source}] {ticker} SELL 기존 주문 체결 대기 "
-                f"| ODNO={order_result.get('order_no')} | 최대 30초"
+                f"| ODNO={order_no} | 최대 {wait_timeout:.0f}초"
             )
             send_telegram_message(
                 f"⏳ [{source}] {ticker} 매도 주문 접수됨\n"
-                f"• 주문번호: {order_result.get('order_no')}\n"
-                f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\n"
-                f"• 체결 전에는 {buy_ticker} 매수를 하지 않습니다."
+                f"• 주문번호: {order_no}\n"
+                f"• KIS 주문번호 체결조회와 실제 잔고 0을 최대 {wait_timeout:.0f}초 확인\n"
+                f"• 확인 전에는 {buy_ticker} 매수를 하지 않습니다."
             )
-            sold_ok = wait_until_sold(
-                ticker,
-                mode,
-                timeout=30.0,
-                interval=1.0,
-            )
-            if sold_ok:
-                sold_any = True
-                log_to_file(
-                    f"✅ [{source}] {ticker} 기존 주문 체결 확인 "
-                    f"→ {buy_ticker} 전환 계속"
-                )
-            else:
-                send_telegram_message(
-                    f"🛑 [{source}] {ticker} 매도 체결 확인 실패 "
-                    f"→ 기존 주문은 중복전송하지 않고 전환 매수 보류"
-                )
-                return False
 
-        elif res:
-            sold_any = True
-            sold_ok = wait_until_sold(
-                ticker,
-                mode,
-                timeout=8.0 if not bool(order_result.get("fully_filled", False)) else 5.0,
-                interval=0.5,
+        verify = _wait_switch_sell_fully_closed(
+            ticker=ticker,
+            mode=mode,
+            requested_qty=sell_qty,
+            order_result=order_result,
+            timeout=wait_timeout,
+            interval=1.0,
+        )
+        if not verify.get("ok"):
+            remaining = verify.get("remaining_qty")
+            remaining_text = (
+                f"{float(remaining):g}주" if remaining is not None else "조회 불가"
             )
-            if not sold_ok:
-                send_telegram_message(
-                    f"🛑 [{source}] {ticker} 전량 매도 체결 확인 실패 "
-                    f"→ {buy_ticker} 신규 매수 금지"
-                )
-                return False
+            _switch_wait_status(
+                f"{ticker} 매도 체결 미확인; remaining={remaining_text}",
+                ticker,
+            )
+            send_telegram_message(
+                f"🛑 [{source}] {ticker} 매도 체결 확인 실패\n"
+                f"• 주문번호: {order_no or '-'}\n"
+                f"• KIS 체결조회: {verify.get('fill_status', 'UNKNOWN')}\n"
+                f"• 잔여 보유: {remaining_text}\n"
+                f"• 기존 주문은 중복 전송하지 않았습니다.\n"
+                f"• 전량 청산 확인 전 {buy_ticker} 매수는 보류합니다."
+            )
+            return False
+
+        sold_any = True
+        log_to_file(
+            f"✅ [{source}] {ticker} 전량 매도 확인 "
+            f"| ODNO={order_no or '-'} | source={verify.get('source', '-')}"
+        )
 
     if sold_any:
         time.sleep(0.35)
 
     # 매도 체결 후 같은 LEV/INV 계열만 다시 확인한다.
-    _, _, post_holdings = account_balance(mode=mode, force=True)
-    post_holdings = post_holdings or {}
+    try:
+        _, _, post_holdings = account_balance(mode=mode, force=True)
+        post_holdings = post_holdings or {}
+    except Exception as verify_error:
+        _switch_wait_status(
+            f"매도 후 잔고 확인 실패: {type(verify_error).__name__}: {verify_error}"
+        )
+        send_telegram_message(
+            f"🛑 [{source}] 매도 후 잔고 확인 실패\n"
+            "• 안전을 위해 신규 매수는 진행하지 않았습니다."
+        )
+        return False
+
     residuals = []
     for ticker in (target_lev, target_inv):
         info = post_holdings.get(ticker) or post_holdings.get(str(ticker).upper()) or {}
@@ -19142,6 +19313,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
             residuals.append(f"{ticker}:{q:g}")
 
     if residuals:
+        _switch_wait_status(
+            f"전략 종목 잔량 확인: {', '.join(residuals)}"
+        )
         send_telegram_message(
             f"🛑 [{source}] 전환 중단\n"
             f"• LEV/INV 잔량 확인: {', '.join(residuals)}\n"
@@ -19149,8 +19323,9 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         )
         return False
 
+    # 매도 전량 체결과 양쪽 잔고 0을 확인한 후에만 반대 종목 매수를 실행한다.
     res = execute_buy(buy_ticker, mode=mode, is_manual=True, fast=True)
-    LIVE_CONFIG["HUMAN_ASK_AGAINST"] = True
+    LIVE_CONFIG["HUMAN_ASK_AGAIN"] = True
     if res:
         protect_sec = float(LIVE_CONFIG.get("MANUAL_PROTECT_SEC", 180) or 180)
         protected = LIVE_CONFIG.get("MANUAL_PROTECTED_UNTIL") or {}
@@ -19163,12 +19338,25 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
         )
         return True
 
+    buy_result = dict(LIVE_CONFIG.get("LAST_ORDER_RESULT") or {})
+    buy_reason = str(
+        buy_result.get("error")
+        or buy_result.get("reason")
+        or buy_result.get("status")
+        or "KIS_BUY_NOT_FILLED"
+    )
+    _switch_wait_status(
+        f"{buy_ticker} 매수 미완료: {buy_reason}",
+        buy_ticker,
+    )
     send_telegram_message(
         f"⚠️ [{source}] {buy_ticker} 매수 실패\n"
-        f"• 수동 전환 매수 경로 종료\n"
-        f"• KIS 주문가능수량/주문 결과를 확인하세요."
+        f"• 주문상태: {buy_result.get('status', 'UNKNOWN')}\n"
+        f"• 사유: {buy_reason}\n"
+        f"• KIS 주문가능수량/예수금 및 주문 결과를 확인하세요."
     )
     return False
+
 
 def _gemini_provider_display_label(provider=None):
     return "로컬 문맥 점수 엔진 (Google AI 미사용)"
