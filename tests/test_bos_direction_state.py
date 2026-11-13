@@ -7,6 +7,8 @@ from bos_direction_state import (
     evaluate_bos_structure,
     is_5m_bar_close_after_minute,
     is_minute_key_after,
+    minute_key_to_kst,
+    minute_key_elapsed_minutes,
     is_bos_entry_allowed,
     is_bos_entry_trigger,
     evaluate_price_action_shock,
@@ -73,6 +75,22 @@ class TestBosDirectionAuthority(unittest.TestCase):
                 "202611131035",
                 source_timezone="America/New_York",
             )
+        )
+
+    def test_minute_key_conversion_and_elapsed_minutes_return_kst_wall_time(self):
+        stamp = minute_key_to_kst(
+            "202611131030",
+            source_timezone="America/New_York",
+        )
+        self.assertEqual(stamp.strftime("%Y-%m-%d %H:%M"), "2026-11-14 00:30")
+        self.assertEqual(stamp.tzinfo.key, "Asia/Seoul")
+        self.assertEqual(
+            minute_key_elapsed_minutes(
+                "202611131059",
+                "202611131105",
+                source_timezone="America/New_York",
+            ),
+            6,
         )
 
     def test_price_shock_accepts_new_york_source_bar_keys_with_kst_time_math(self):
