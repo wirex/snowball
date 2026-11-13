@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.08
-# 11.14.08: Normalize remaining USA event timestamps and strategy bar-close epochs through KST; keep NY only for exchange source keys/date conversion.
+# Version: 11.14.09
+# 11.14.09: Prevent invalid USA early-bar timestamps from emitting events; retain KST-normalized event epoch handling.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -446,7 +446,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.08"
+VERSION = "11.14.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -28619,7 +28619,7 @@ def data_thread():
                             _early_price = float(
                                 quant_result.get("EMA520_CLOSE") or 0.0
                             )
-                            if _early_price > 0:
+                            if _early_candidate_ok and _early_price > 0:
                                 _early_event_raw = (
                                     f"EMA520_EARLY_BULLISH|USA|{_session_date('USA')}|"
                                     f"{_early_bar_key}"
