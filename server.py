@@ -31264,8 +31264,12 @@ def calculate_gainzalgo_python_signal(source_df, market="USA"):
         state["last_trend"] = trend_5m
 
         try:
-            bar_close_dt = signal_ts.to_pydatetime().replace(tzinfo=ZoneInfo(tz_name)) + timedelta(minutes=1)
-            bar_close_time_ms = int(bar_close_dt.timestamp() * 1000)
+            signal_bar_dt = signal_ts.to_pydatetime()
+            if signal_bar_dt.tzinfo is None:
+                signal_bar_dt = signal_bar_dt.replace(tzinfo=ZoneInfo(tz_name))
+            signal_bar_kst = signal_bar_dt.astimezone(ZoneInfo("Asia/Seoul"))
+            bar_close_dt_kst = signal_bar_kst + timedelta(minutes=1)
+            bar_close_time_ms = int(bar_close_dt_kst.timestamp() * 1000)
         except Exception:
             bar_close_time_ms = int(time.time() * 1000)
 
