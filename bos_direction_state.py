@@ -47,15 +47,35 @@ def _minute_key_datetime_kst(value: Any, source_timezone: Any = "Asia/Seoul"):
         return None
 
 
+def minute_key_to_kst(
+    value: Any,
+    source_timezone: Any = "Asia/Seoul",
+):
+    """Return a source-local minute key as an aware KST datetime."""
+    return _minute_key_datetime_kst(value, source_timezone)
+
+
+def minute_key_elapsed_minutes(
+    start_key: Any,
+    end_key: Any,
+    source_timezone: Any = "Asia/Seoul",
+):
+    """Return elapsed whole minutes between two source keys after KST conversion."""
+    start = _minute_key_datetime_kst(start_key, source_timezone)
+    end = _minute_key_datetime_kst(end_key, source_timezone)
+    if start is None or end is None:
+        return None
+    return int((end - start).total_seconds() // 60)
+
+
 def is_minute_key_after(
     left_key: Any,
     right_key: Any,
     source_timezone: Any = "Asia/Seoul",
 ) -> bool:
     """Compare two source-local minute keys by converting both instants to KST."""
-    left = _minute_key_datetime_kst(left_key, source_timezone)
-    right = _minute_key_datetime_kst(right_key, source_timezone)
-    return bool(left is not None and right is not None and left > right)
+    elapsed = minute_key_elapsed_minutes(right_key, left_key, source_timezone)
+    return bool(elapsed is not None and elapsed > 0)
 
 
 def is_5m_bar_close_after_minute(
