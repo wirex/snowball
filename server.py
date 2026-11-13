@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.04
+# 11.13.04: Record confirmed [시작 방향] startup direction notices in Google Sheets TRADING with their message direction; no trading behavior changes.
 # Version: 11.13.03
 # 11.13.03: Observe bearish EMA5/EMA20 crosses for five completed bars only when EMA20 and confirmed 5m structure remain bullish; diagnostics only.
 # Version: 11.13.02
@@ -429,7 +431,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.03"
+VERSION = "11.13.04"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5195,6 +5197,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     is_direction_row = bool(
         re.search(r"(?m)^\s*🧭\s*\[DIRECTION\]\s", log_msg, flags=re.IGNORECASE)
     )
+    # 11.13.04: A confirmed startup direction is a first-class direction audit row.
+    is_start_direction_row = bool(
+        re.search(r"(?m)^\s*🚀\s*\[시작 방향\]\s*$", log_msg)
+    )
     # 11.06.16: The consolidated binary USA direction is also a first-class TRADING row.
     is_final_direction_row = bool(
         re.search(
@@ -5216,6 +5222,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         or is_ai_api_error_row
         or is_quant_fallback_row
         or is_direction_row
+        or is_start_direction_row
         or is_final_direction_row
     ):
         return False
@@ -5236,7 +5243,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         flags=re.IGNORECASE,
     )
     _direction_row_match = re.search(
-        r"(?m)^\s*•\s*최종 방향\s*:\s*(BULLISH|BEARISH|NEUTRAL)\b",
+        r"(?m)^\s*•\s*최종 방향\s*:\s*(?:🔴|🟢|🟡|⚪)?\s*(BULLISH|BEARISH|NEUTRAL)\b",
         log_msg,
         flags=re.IGNORECASE,
     )
@@ -5362,6 +5369,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         # 구형 메시지에 남은 BOS 문구는 구조 관리 근거일 뿐이다.
         if (
             is_direction_row
+            or is_start_direction_row
             or is_final_direction_row
             or re.search(r"(?:최종\s*방향\s*엔진|확정\s*엔진)\s*:\s*[^\n]*BOS", text, re.IGNORECASE)
             or re.search(r"\bBOS\s*(?:FINAL|5M|5분)", upper)
