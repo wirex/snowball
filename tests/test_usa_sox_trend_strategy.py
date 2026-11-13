@@ -7,6 +7,7 @@ import pandas as pd
 from usa_sox_trend_strategy import (
     DEFAULT_CONFIG,
     _aggregate_completed_bars,
+    _prepare_minutes,
     _sox_direction,
     evaluate_usa_sox_trend_pullback,
 )
@@ -68,6 +69,27 @@ class TestSoxDirection(unittest.TestCase):
 
 
 class TestCompletedBarAggregation(unittest.TestCase):
+    def test_kis_new_york_source_bars_are_converted_to_kst_before_forming_bar_filter(self):
+        source = pd.DataFrame({
+            "minute_key": ["202611052005", "202611052007"],
+            "stck_oprc": [100.0, 100.0],
+            "stck_hgpr": [100.1, 100.1],
+            "stck_lwpr": [99.9, 99.9],
+            "stck_prpr": [100.0, 100.0],
+            "volume": [10.0, 10.0],
+            "session": ["DAY", "DAY"],
+            "session_date": ["2026-11-06", "2026-11-06"],
+        })
+        now_ny = datetime(2026, 11, 5, 20, 7, tzinfo=ZoneInfo("America/New_York"))
+        completed = _prepare_minutes(source, now_ny)
+
+        self.assertEqual(len(completed), 1)
+        self.assertEqual(
+            pd.Timestamp(completed.iloc[-1]["_ts"]),
+            pd.Timestamp("2026-11-06 10:05"),
+        )
+
+
     def test_only_five_complete_contiguous_minutes_make_a_five_minute_bar(self):
         stamps = pd.date_range("2026-11-06 10:00", periods=9, freq="min")
         frame = pd.DataFrame({
