@@ -1570,10 +1570,14 @@ def _usa_ny_kst_time_label(now_ny=None, include_seconds=False) -> str:
     try:
         ny_tz = ZoneInfo("America/New_York")
         kst_tz = ZoneInfo("Asia/Seoul")
-        current_ny = now_ny or datetime.now(ny_tz)
-        if current_ny.tzinfo is None:
-            current_ny = current_ny.replace(tzinfo=ny_tz)
-        current_kst = current_ny.astimezone(kst_tz)
+        if now_ny is None:
+            current_kst = _as_kst_datetime()
+            current_ny = current_kst.astimezone(ny_tz)
+        else:
+            current_ny = now_ny
+            if current_ny.tzinfo is None:
+                current_ny = current_ny.replace(tzinfo=ny_tz)
+            current_kst = current_ny.astimezone(kst_tz)
         time_fmt = "%H:%M:%S" if include_seconds else "%H:%M"
         return (
             f"NY {current_ny.strftime(time_fmt)} / "
@@ -13074,7 +13078,7 @@ def update_usa_early_reversal_warning(ticker, current_price=None):
             return None
 
         last_direction = str(history.get("last_direction") or "").upper().strip()
-        warning_session_date = datetime.now(
+        warning_session_date = _as_kst_datetime().astimezone(
             ZoneInfo("America/New_York")
         ).strftime("%Y-%m-%d")
         last_session_date = str(history.get("last_session_date") or "").strip()
@@ -21120,13 +21124,13 @@ def usa_macro_mood_monitor_thread():
 
 def _build_ai_usa_session_context():
     """Provide explicit New York/KST session context so Vertex can distinguish regular and extended hours."""
-    now_ny = datetime.now(ZoneInfo("America/New_York"))
-    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    now_kst = _as_kst_datetime()
+    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     session = "UNKNOWN"
     trading_day_open = False
     trading_day_reason = ""
     try:
-        session = str(get_usa_session(now_ny) or "UNKNOWN").upper().strip()
+        session = str(get_usa_session(now_kst) or "UNKNOWN").upper().strip()
     except Exception as exc:
         trading_day_reason = f"session lookup failed: {type(exc).__name__}"
     try:
@@ -21155,7 +21159,7 @@ def _build_ai_usa_session_context():
 def _manual_ai_forecast_window(market):
     """Choose a transparent direction-forecast window from the actual session at /ai time."""
     market = str(market or "").upper().strip()
-    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
+    now_kst = _as_kst_datetime()
     result = {
         "market": market,
         "analysis_time_kst": now_kst.isoformat(timespec="seconds"),
@@ -21163,8 +21167,8 @@ def _manual_ai_forecast_window(market):
         "label": "현재 시점의 데이터로 단기 방향을 판단; 데이터가 불명확하면 NEUTRAL",
     }
     if market == "USA":
-        now_ny = datetime.now(ZoneInfo("America/New_York"))
-        session = str(get_usa_session(now_ny) or "UNKNOWN").upper().strip()
+        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+        session = str(get_usa_session(now_kst) or "UNKNOWN").upper().strip()
         result["analysis_time_new_york"] = now_ny.isoformat(timespec="seconds")
         result["session"] = session
         labels = {
@@ -22721,10 +22725,11 @@ def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trig
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
         try:
             try:
-                _auto_now_ny = datetime.now(ZoneInfo("America/New_York"))
+                _auto_now_kst = _as_kst_datetime()
+                _auto_now_ny = _auto_now_kst.astimezone(ZoneInfo("America/New_York"))
                 log_to_file(
-                    f"🧭 [USA AUTO AI ROUTE] reason={reason} session={get_usa_session(_auto_now_ny)} "
-                    f"| provider=VERTEX_AI | local={_auto_now_ny.strftime('%Y-%m-%d %H:%M:%S %Z')}"
+                    f"🧭 [USA AUTO AI ROUTE] reason={reason} session={get_usa_session(_auto_now_kst)} "
+                    f"| provider=VERTEX_AI | local={_auto_now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}"
                 )
             except Exception:
                 log_to_file(f"🧭 [USA AUTO AI ROUTE] reason={reason} | provider=VERTEX_AI")
@@ -24934,8 +24939,9 @@ def handle_telegram_command(text, chat_id):
             LIVE_CONFIG["STOP_ARM_TS"] = time.time() + 180
             LIVE_CONFIG["AUTO_SWITCH_ARM_TS"] = time.time() + 180
             try:
-                _auto_on_ny = datetime.now(ZoneInfo("America/New_York"))
-                _auto_on_session = get_usa_session(_auto_on_ny)
+                _auto_on_kst = _as_kst_datetime()
+                _auto_on_ny = _auto_on_kst.astimezone(ZoneInfo("America/New_York"))
+                _auto_on_session = get_usa_session(_auto_on_kst)
                 if (
                     _auto_on_session in ("DAY", "PREMARKET", "REGULAR", "AFTER")
                     and not (_auto_on_session == "DAY" and is_usa_daymarket_close_window(_auto_on_ny))
