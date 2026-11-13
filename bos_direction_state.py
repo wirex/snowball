@@ -2,6 +2,10 @@
 
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Sequence
+from zoneinfo import ZoneInfo
+
+
+_KST = ZoneInfo("Asia/Seoul")
 
 
 _VALID_DIRECTIONS = {"BULLISH", "BEARISH"}
@@ -26,17 +30,45 @@ def completed_5m_bar_close_key(bar_key: Any) -> str:
         return ""
 
 
-def is_5m_bar_close_after_minute(bar_key: Any, minute_key: Any) -> bool:
-    """True only when the 5m candle's fifth minute closes after the given 1m bar."""
-    close_key = completed_5m_bar_close_key(bar_key)
-    minute_digits = "".join(ch for ch in str(minute_key or "") if ch.isdigit())[:12]
-    if not close_key or len(minute_digits) != 12:
-        return False
+def _minute_key_datetime_kst(value: Any, source_timezone: Any = "Asia/Seoul"):
+    """Interpret a source-local minute key, then return its instant in KST."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())[:12]
+    if len(digits) != 12:
+        return None
     try:
-        datetime.strptime(minute_digits, "%Y%m%d%H%M")
-    except ValueError:
+        source_naive = datetime.strptime(digits, "%Y%m%d%H%M")
+        source_tz = (
+            source_timezone
+            if isinstance(source_timezone, ZoneInfo)
+            else ZoneInfo(str(source_timezone or "Asia/Seoul"))
+        )
+        return source_naive.replace(tzinfo=source_tz).astimezone(_KST)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def is_minute_key_after(
+    left_key: Any,
+    right_key: Any,
+    source_timezone: Any = "Asia/Seoul",
+) -> bool:
+    """Compare two source-local minute keys by converting both instants to KST."""
+    left = _minute_key_datetime_kst(left_key, source_timezone)
+    right = _minute_key_datetime_kst(right_key, source_timezone)
+    return bool(left is not None and right is not None and left > right)
+
+
+def is_5m_bar_close_after_minute(
+    bar_key: Any,
+    minute_key: Any,
+    source_timezone: Any = "Asia/Seoul",
+) -> bool:
+    """Compare a 5m close and a 1m confirmation after converting both to KST."""
+    bar_open_kst = _minute_key_datetime_kst(bar_key, source_timezone)
+    minute_kst = _minute_key_datetime_kst(minute_key, source_timezone)
+    if bar_open_kst is None or minute_kst is None:
         return False
-    return close_key > minute_digits
+    return bar_open_kst + timedelta(minutes=4) > minute_kst
 
 
 def resolve_effective_bos_direction(
@@ -262,6 +294,7 @@ def evaluate_price_action_shock(
     strong_relative_volume: float = 2.00,
     lookback_bars: int = 5,
     breakout_buffer_pct: float = 0.03,
+    source_timezone: Any = "Asia/Seoul",
 ) -> dict:
     """Confirm a fast direction change from completed 1-minute price action.
 
@@ -291,10 +324,11 @@ def evaluate_price_action_shock(
 
     def _minute_key(value):
         key = str(value or "").strip()
-        try:
-            return key[:12], datetime.strptime(key[:12], "%Y%m%d%H%M")
-        except (TypeError, ValueError):
+        digits = "".join(ch for ch in key if ch.isdigit())[:12]
+        if len(digits) != 12:
             return "", None
+        stamp_kst = _minute_key_datetime_kst(digits, source_timezone)
+        return (digits, stamp_kst) if stamp_kst is not None else ("", None)
 
     def _minutes_between(left, right):
         _, left_dt = _minute_key(left)
