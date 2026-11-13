@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.08
+# 11.13.08: Add persistent 15m/60m trend agreement, reduce 5m CHoCH whipsaw exits, block automated trades 07:00-10:00 KST, and carry positions overnight.
 # Version: 11.13.07
 # 11.13.07: CHoCH exit closes only the ETF opposite the CHoCH direction; show the selected exit ticker and cached holding quantity.
 # Version: 11.13.06
@@ -437,7 +439,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.07"
+VERSION = "11.13.08"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -602,6 +604,7 @@ from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_
 from usa_market_time import format_usa_kis_bar_time, usa_kis_bar_timezone, usa_after_market_end_times_ny
 from strategy_liquidation import strategy_sell_retry_prices
 from usa_sox_trend_strategy import evaluate_usa_sox_trend_pullback
+from midterm_trend import evaluate_midterm_context
 import requests
 import pytz
 import gspread
@@ -803,6 +806,13 @@ LIVE_CONFIG = {
     "SOFT_STOP_PERCENT": 0.20,          # 국장 소프트스탑 (%)
     "SOFT_STOP_PERCENT_USA": 0.50,      # 미장 소프트스탑 (%)
     "SOFT_STOP_HOLD_SEC": 180,          # 소프트 유예 초
+    # 11.13.08: Multi-timeframe trend-following and overnight holding profile.
+    "MIDTERM_TREND_ENABLED": True,
+    "MIDTERM_HOLD_OVERNIGHT_ENABLED": True,
+    "MIDTERM_MIN_15M_BARS": 30,
+    "MIDTERM_MIN_60M_BARS": 30,
+    "MIDTERM_NO_TRADE_START_KST": "07:00",
+    "MIDTERM_NO_TRADE_END_KST": "10:00",
     "MAX_DAILY_TRADES": 100,
     "RESERVE_CASH": 0.0,
     "RESERVE_CASH_USD": 10.0,
