@@ -6,6 +6,7 @@ from bos_direction_state import (
     evaluate_bos_secondary_entry_filter,
     evaluate_bos_structure,
     is_5m_bar_close_after_minute,
+    is_minute_key_after,
     is_bos_entry_allowed,
     is_bos_entry_trigger,
     evaluate_price_action_shock,
@@ -49,6 +50,43 @@ class TestBosDirectionAuthority(unittest.TestCase):
             ),
             "BEARISH",
         )
+
+    def test_new_york_bar_keys_are_converted_to_kst_before_event_order_comparison(self):
+        # NY 10:30 on Nov 13 is KST 00:30 on Nov 14 (standard time).
+        self.assertTrue(
+            is_5m_bar_close_after_minute(
+                "202611131030",
+                "202611131033",
+                source_timezone="America/New_York",
+            )
+        )
+        self.assertTrue(
+            is_minute_key_after(
+                "202611131035",
+                "202611131034",
+                source_timezone="America/New_York",
+            )
+        )
+        self.assertFalse(
+            is_minute_key_after(
+                "202611131034",
+                "202611131035",
+                source_timezone="America/New_York",
+            )
+        )
+
+    def test_price_shock_accepts_new_york_source_bar_keys_with_kst_time_math(self):
+        result = evaluate_price_action_shock(
+            self._shock_bars(),
+            prior_direction="BEARISH",
+            min_1m_pct=0.80,
+            min_3m_pct=0.90,
+            min_relative_volume=1.20,
+            source_timezone="America/New_York",
+        )
+        self.assertTrue(result["confirmed"])
+        self.assertEqual(result["trigger_bar_key"], "202611091005")
+        self.assertEqual(result["confirm_bar_key"], "202611091006")
 
     def test_ordered_lower_high_then_support_break_confirms_bearish(self):
         result = evaluate_bos_structure(
