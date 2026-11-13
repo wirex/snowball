@@ -1,0 +1,1805 @@
+• 전환 근거: EMA5/20 이격=-0.333%, EMA20 기울기=-0.163%, EMA5/10 교차=NONE (보조 판단 없음), EMA5/20 교차=NONE (보조 판단 없음)
+• 승인 조건: trigger=EMA520_CONFIRMED_BEARISH, EMA20 추세=🟢 BULLISH (상승), EMA20 추세 기울기=+1.079%
+• 세부 판정: EMA510_CANDIDATE + EMA520_CONFIRM | 🔴 BEARISH (하락) close=60.1700 EMA5=60.3534 EMA10=60.5169 EMA20=60.5553 | EMA510=NONE (보조 판단 없음) candidate=🟡 NEUTRAL (중립):0/10 | EMA20_slope=-0.163% gap5/20=-0.333% cross20=NONE (보조 판단 없음) | pending=🟡 NEUTRAL (중립):0/2 trigger=EMA520_CONFIRMED_BEARISH | EMA20_TREND=🟢 BULLISH (상승) slope=1.0786337270582314 blocked=NONE (보조 판단 없음) | USA_BULLISH_EARLY=N slope5=-0.2713408518259519 | entry_filter=0/0 ALLOW | USA_BEARISH_STRUCTURE_OBSERVE_ONLY prior_trough=N/A long_slope=N/A | EMA5/EMA20 direction retained
+• 완료 1분봉: NY 2026-11-10 20:59 / KST 2026-11-11 10:59
+• 최종 방향 엔진: EMA5/EMA20 (KIS 1분 완료봉)
+• 5분 BOS/CHoCH 관리 상태: 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+• 진입 신호 엔진: EMA_PRIMARY_ENTRY
+• Entry Filter: 0/0 ALLOW | EMA510_CANDIDATE + EMA520_CONFIRM | 🔴 BEARISH close=60.1700 EMA5=60.3534 EMA10=60.5169 EMA20=60.5553 | EMA510=NONE candidate=🟡 NEUTRAL:0/10 | EMA20_slope=-0.163% gap5/20=-0.333% cross20=NONE | pending=🟡 NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | EMA20_TREND=🟢 BULLISH slope=1.0786337270582314 blocked=NONE | USA_BULLISH_EARLY=N slope5=-0.2713408518259519 | entry_filter=0/0 ALLOW | USA_BEARISH_STRUCTURE_OBSERVE_ONLY prior_trough=N/A long_slope=N/A | EMA5/EMA20 direction retained
+👁️ 관망모드 — 실제 주문 없음
+💵 선택 종목 기준가: SOXS $51.24 (주문 처리 전 조회 2026-11-11 11:00:01 KST · 실제 체결가 아님)
+• 참고 현재가: SOXL=$60.19 | SOXS=$51.24
+[2026-11-11 11:00:03] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=🔴 BEARISH | 선택기준가=SOXS=51.2400 | 가격조회시각=2026-11-11 11:00:01 KST | 체결가는 별도 체결로그 참조
+[2026-11-11 11:00:06] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:00:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=60 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:11] 📡 [USA DATA] NQ=F 애프터 현재=28122.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+1.014% 합계=+0.456% 시각=2026-11-11 10:50:09 KST
+[2026-11-11 11:00:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:34] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:00:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:00:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:01] 📈 [EMA520_CROSS] USA bar=202611102100 close=60.3000 EMA5=60.3356 EMA10=60.4775 EMA20=60.5310 gap5/20=-0.323% close/EMA20=-0.382% EMA20_slope(3)=-0.164% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.8983568341322856 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.26131482837282727 usa_bearish_early=Y usa_bearish_slope5=-0.26131482837282727 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=NA
+[2026-11-11 11:01:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102100 direction=🔴 BEARISH close=60.3000 REFERENCE=60.5310 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:01:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:06] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:01:06] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟡 NEUTRAL(OBSERVATION_ONLY) | SOXX=🟡 NEUTRAL(CONTEXT) | NQ=뚜렷한 변화 없음 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-11 11:01:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=61 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:13] 📡 [USA DATA] NQ=F 애프터 현재=28113.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.982% 합계=+0.424% 시각=2026-11-11 10:51:11 KST
+[2026-11-11 11:01:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:31] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=62 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:01:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:37] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:01:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:01:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:00] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102101 direction=🔴 BEARISH close=60.4700 prior_trough=57.9500 long_EMA20_slope=+2.941% | EMA5/EMA20 final direction retained
+[2026-11-11 11:02:00] 📈 [EMA520_CROSS] USA bar=202611102101 close=60.4700 EMA5=60.3759 EMA10=60.4732 EMA20=60.5234 gap5/20=-0.244% close/EMA20=-0.088% EMA20_slope(3)=-0.119% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA20_TREND_WAIT_BEARISH ema20_trend=🟢 BULLISH ema20_slope(20)=0.734208394900171 ema20_blocked=🔴 BEARISH usa_bullish_early=N usa_bullish_slope5=-0.21585351367353622 usa_bearish_early=N usa_bearish_slope5=-0.21585351367353622 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.9405930790251444
+[2026-11-11 11:02:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102101 direction=🔴 BEARISH close=60.4700 REFERENCE=60.5234 trigger=EMA20_TREND_WAIT_BEARISH
+[2026-11-11 11:02:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=62 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:08] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:02:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:15] 📡 [USA DATA] NQ=F 애프터 현재=28120.2500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+1.008% 합계=+0.450% 시각=2026-11-11 10:52:13 KST
+[2026-11-11 11:02:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:39] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:02:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:02:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102102 direction=🔴 BEARISH close=60.3900 prior_trough=57.9500 long_EMA20_slope=+2.944% | EMA5/EMA20 final direction retained
+[2026-11-11 11:03:01] 📈 [EMA520_CROSS] USA bar=202611102102 close=60.3900 EMA5=60.4051 EMA10=60.4744 EMA20=60.5202 gap5/20=-0.190% close/EMA20=-0.215% EMA20_slope(3)=-0.058% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.5300094177070225 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.18131162949683866 usa_bearish_early=Y usa_bearish_slope5=-0.18131162949683866 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.9438402635820315
+[2026-11-11 11:03:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102102 direction=🔴 BEARISH close=60.3900 REFERENCE=60.5202 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:03:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=63 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:10] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:03:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:17] 📡 [USA DATA] NQ=F 애프터 현재=28117.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.998% 합계=+0.440% 시각=2026-11-11 10:53:14 KST
+[2026-11-11 11:03:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:41] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:03:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:03:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=64 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102103 direction=🔴 BEARISH close=60.3100 prior_trough=57.9500 long_EMA20_slope=+3.004% | EMA5/EMA20 final direction retained
+[2026-11-11 11:04:01] 📈 [EMA520_CROSS] USA bar=202611102103 close=60.3100 EMA5=60.3778 EMA10=60.4475 EMA20=60.5019 gap5/20=-0.205% close/EMA20=-0.317% EMA20_slope(3)=-0.045% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.3569096147309603 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.1550059184580732 usa_bearish_early=Y usa_bearish_slope5=-0.1550059184580732 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.0043239472491434
+[2026-11-11 11:04:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102103 direction=🔴 BEARISH close=60.3100 REFERENCE=60.5019 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:04:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:12] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:04:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:19] 📡 [USA DATA] NQ=F 애프터 현재=28108.2500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.964% 합계=+0.407% 시각=2026-11-11 10:54:15 KST
+[2026-11-11 11:04:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:42] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:04:46] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=65 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:04:46] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:65
+[2026-11-11 11:04:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:04:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102104 direction=🔴 BEARISH close=60.2200 prior_trough=57.9500 long_EMA20_slope=+3.045% | EMA5/EMA20 final direction retained
+[2026-11-11 11:05:01] 📈 [EMA520_CROSS] USA bar=202611102104 close=60.2200 EMA5=60.3252 EMA10=60.4061 EMA20=60.4751 gap5/20=-0.248% close/EMA20=-0.422% EMA20_slope(3)=-0.097% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.2105418979317708 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.1324736462098408 usa_bearish_early=Y usa_bearish_slope5=-0.1324736462098408 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.044580005127284
+[2026-11-11 11:05:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102104 direction=🔴 BEARISH close=60.2200 REFERENCE=60.4751 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:05:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:07] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:05:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=65 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:14] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:05:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:21] 📡 [USA DATA] NQ=F 애프터 현재=28098.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.929% 합계=+0.372% 시각=2026-11-11 10:55:19 KST
+[2026-11-11 11:05:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:48] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:05:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:05:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102105 direction=🔴 BEARISH close=60.1500 prior_trough=57.9600 long_EMA20_slope=+3.132% | EMA5/EMA20 final direction retained
+[2026-11-11 11:06:01] 📈 [EMA520_CROSS] USA bar=202611102105 close=60.1500 EMA5=60.2735 EMA10=60.3640 EMA20=60.4467 gap5/20=-0.287% close/EMA20=-0.491% EMA20_slope(3)=-0.125% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.062146429316389806 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.13609284846599623 usa_bearish_early=Y usa_bearish_slope5=-0.13609284846599623 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.131576042619022
+[2026-11-11 11:06:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102105 direction=🔴 BEARISH close=60.1500 REFERENCE=60.4467 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:06:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=66 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:16] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟡 NEUTRAL(OBSERVATION_ONLY) | SOXX=🟡 NEUTRAL(CONTEXT) | NQ=5·15분 동반 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-11 11:06:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:20] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:06:23] 📡 [USA DATA] NQ=F 애프터 현재=28083.7500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.876% 합계=+0.320% 시각=2026-11-11 10:56:21 KST
+[2026-11-11 11:06:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:32] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=67 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:06:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:52] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:06:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:06:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:00] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102106 direction=🔴 BEARISH close=60.0800 prior_trough=57.9600 long_EMA20_slope=+3.137% | EMA5/EMA20 final direction retained
+[2026-11-11 11:07:00] 📈 [EMA520_CROSS] USA bar=202611102106 close=60.0800 EMA5=60.2134 EMA10=60.3154 EMA20=60.4135 gap5/20=-0.331% close/EMA20=-0.552% EMA20_slope(3)=-0.146% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.07014235821173331 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.19893989808260626 usa_bearish_early=Y usa_bearish_slope5=-0.19893989808260626 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.137097291299784
+[2026-11-11 11:07:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102106 direction=🔴 BEARISH close=60.0800 REFERENCE=60.4135 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:07:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=67 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:22] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:07:25] 📡 [USA DATA] NQ=F 애프터 현재=28082.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.870% 합계=+0.313% 시각=2026-11-11 10:57:22 KST
+[2026-11-11 11:07:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:54] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:07:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:07:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:00] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102107 direction=🔴 BEARISH close=59.7600 prior_trough=57.9600 long_EMA20_slope=+3.111% | EMA5/EMA20 final direction retained
+[2026-11-11 11:08:00] 📈 [EMA520_CROSS] USA bar=202611102107 close=59.7600 EMA5=60.0334 EMA10=60.1950 EMA20=60.3401 gap5/20=-0.508% close/EMA20=-0.961% EMA20_slope(3)=-0.228% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.25354478346869547 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.30082149617347564 usa_bearish_early=Y usa_bearish_slope5=-0.30082149617347564 usa_bearish_fast=N fast_confirm=2/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.1113605223418217
+[2026-11-11 11:08:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102107 direction=🔴 BEARISH close=59.7600 REFERENCE=60.3401 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:08:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=68 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:26] 📡 [USA DATA] NQ=F 애프터 현재=28085.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.883% 합계=+0.326% 시각=2026-11-11 10:58:25 KST
+[2026-11-11 11:08:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:27] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:08:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:08:57] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:08:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:01] 📈 [EMA520_CROSS] USA bar=202611102108 close=59.7900 EMA5=59.9434 EMA10=60.1154 EMA20=60.2842 gap5/20=-0.565% close/EMA20=-0.820% EMA20_slope(3)=-0.272% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.37823855919855154 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.35981451699024225 usa_bearish_early=Y usa_bearish_slope5=-0.35981451699024225 usa_bearish_fast=Y fast_confirm=3/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.0489628641531707
+[2026-11-11 11:09:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102108 direction=🔴 BEARISH close=59.7900 REFERENCE=60.2842 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:09:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=69 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:28] 📡 [USA DATA] NQ=F 애프터 현재=28081.2500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.867% 합계=+0.311% 시각=2026-11-11 10:59:24 KST
+[2026-11-11 11:09:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:29] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:09:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:09:59] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:10:01] 📈 [EMA520_CROSS] USA bar=202611102109 close=59.8500 EMA5=59.9123 EMA10=60.0672 EMA20=60.2429 gap5/20=-0.549% close/EMA20=-0.652% EMA20_slope(3)=-0.262% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.5259358319822716 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.3886659347017041 usa_bearish_early=Y usa_bearish_slope5=-0.3886659347017041 usa_bearish_fast=Y fast_confirm=3/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.0222892617538077
+[2026-11-11 11:10:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102109 direction=🔴 BEARISH close=59.8500 REFERENCE=60.2429 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:10:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=70 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:08] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:10:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:23] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=71 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:10:23] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:71
+[2026-11-11 11:10:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:31] 📡 [USA DATA] NQ=F 애프터 현재=28091.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.902% 합계=+0.346% 시각=2026-11-11 11:00:29 KST
+[2026-11-11 11:10:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:31] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:10:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:10:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:01] 📈 [EMA520_CROSS] USA bar=202611102110 close=59.8200 EMA5=59.8971 EMA10=60.0327 EMA20=60.2086 gap5/20=-0.517% close/EMA20=-0.645% EMA20_slope(3)=-0.212% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.6790982882458052 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.3969856950261752 usa_bearish_early=Y usa_bearish_slope5=-0.3969856950261752 usa_bearish_fast=Y fast_confirm=3/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.041111841874611
+[2026-11-11 11:11:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102110 direction=🔴 BEARISH close=59.8200 REFERENCE=60.2086 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:11:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:01] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:11:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=71 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:25] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟡 NEUTRAL(OBSERVATION_ONLY) | SOXX=🟡 NEUTRAL(CONTEXT) | NQ=5분 단기 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-11 11:11:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:32] 📡 [USA DATA] NQ=F 애프터 현재=28095.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.919% 합계=+0.362% 시각=2026-11-11 11:01:30 KST
+[2026-11-11 11:11:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:33] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:11:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:43] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=72 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:11:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:11:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:00] 📈 [EMA520_CROSS] USA bar=202611102111 close=59.7700 EMA5=59.8547 EMA10=59.9849 EMA20=60.1669 gap5/20=-0.519% close/EMA20=-0.660% EMA20_slope(3)=-0.195% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.8149677050095727 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.38784159911698923 usa_bearish_early=Y usa_bearish_slope5=-0.38784159911698923 usa_bearish_fast=Y fast_confirm=3/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=3.0569849371150815
+[2026-11-11 11:12:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102111 direction=🔴 BEARISH close=59.7700 REFERENCE=60.1669 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:12:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:03] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:12:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=72 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:34] 📡 [USA DATA] NQ=F 애프터 현재=28092.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.908% 합계=+0.351% 시각=2026-11-11 11:02:32 KST
+[2026-11-11 11:12:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:35] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:12:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:12:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102112 direction=🔴 BEARISH close=59.9500 prior_trough=58.6500 long_EMA20_slope=+2.993% | EMA5/EMA20 final direction retained
+[2026-11-11 11:13:01] 📈 [EMA520_CROSS] USA bar=202611102112 close=59.9500 EMA5=59.8865 EMA10=59.9786 EMA20=60.1462 gap5/20=-0.432% close/EMA20=-0.326% EMA20_slope(3)=-0.172% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.906386911921242 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.31497707963843435 usa_bearish_early=Y usa_bearish_slope5=-0.31497707963843435 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.9926434164339044
+[2026-11-11 11:13:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102112 direction=🔴 BEARISH close=59.9500 REFERENCE=60.1462 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:13:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=73 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:05] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:13:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:36] 📡 [USA DATA] NQ=F 애프터 현재=28091.2500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.903% 합계=+0.346% 시각=2026-11-11 11:03:28 KST
+[2026-11-11 11:13:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:36] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:13:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:13:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102113 direction=🔴 BEARISH close=59.8000 prior_trough=58.7900 long_EMA20_slope=+2.923% | EMA5/EMA20 final direction retained
+[2026-11-11 11:14:01] 📈 [EMA520_CROSS] USA bar=202611102113 close=59.8000 EMA5=59.8643 EMA10=59.9506 EMA20=60.1158 gap5/20=-0.418% close/EMA20=-0.525% EMA20_slope(3)=-0.154% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.9865365494299172 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.27935729488020034 usa_bearish_early=Y usa_bearish_slope5=-0.27935729488020034 usa_bearish_fast=N fast_confirm=1/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.9233528494193584
+[2026-11-11 11:14:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102113 direction=🔴 BEARISH close=59.8000 REFERENCE=60.1158 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:14:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=74 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:09] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:14:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:38] 📡 [USA DATA] NQ=F 애프터 현재=28088.2500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.893% 합계=+0.336% 시각=2026-11-11 11:04:31 KST
+[2026-11-11 11:14:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:40] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:14:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:14:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=75 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102114 direction=🔴 BEARISH close=59.7800 prior_trough=58.7900 long_EMA20_slope=+2.794% | EMA5/EMA20 final direction retained
+[2026-11-11 11:15:01] 📈 [EMA520_CROSS] USA bar=202611102114 close=59.7800 EMA5=59.8451 EMA10=59.9255 EMA20=60.0873 gap5/20=-0.403% close/EMA20=-0.511% EMA20_slope(3)=-0.132% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-1.042106378378893 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.26930681320972427 usa_bearish_early=Y usa_bearish_slope5=-0.26930681320972427 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.794358819473408
+[2026-11-11 11:15:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102114 direction=🔴 BEARISH close=59.7800 REFERENCE=60.0873 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:15:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:10] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:15:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:11] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:15:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:40] 📡 [USA DATA] NQ=F 애프터 현재=28085.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.883% 합계=+0.326% 시각=2026-11-11 11:05:37 KST
+[2026-11-11 11:15:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:42] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:15:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:15:57] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=76 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:15:57] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:76
+[2026-11-11 11:15:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:00] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102115 direction=🔴 BEARISH close=59.5800 prior_trough=58.7900 long_EMA20_slope=+2.680% | EMA5/EMA20 final direction retained
+[2026-11-11 11:16:00] 📈 [EMA520_CROSS] USA bar=202611102115 close=59.5800 EMA5=59.7567 EMA10=59.8627 EMA20=60.0390 gap5/20=-0.470% close/EMA20=-0.764% EMA20_slope(3)=-0.183% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-1.0720115350301374 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.2817873322808362 usa_bearish_early=Y usa_bearish_slope5=-0.2817873322808362 usa_bearish_fast=N fast_confirm=1/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.6797522645013894
+[2026-11-11 11:16:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102115 direction=🔴 BEARISH close=59.5800 REFERENCE=60.0390 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:16:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=76 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:15] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:16:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:36] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟡 NEUTRAL(OBSERVATION_ONLY) | SOXX=🟡 NEUTRAL(CONTEXT) | NQ=15분 우세 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-11 11:16:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:42] 📡 [USA DATA] NQ=F 애프터 현재=28080.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.863% 합계=+0.306% 시각=2026-11-11 11:06:38 KST
+[2026-11-11 11:16:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:47] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:16:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:55] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=77 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:16:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:16:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102116 direction=🔴 BEARISH close=59.7800 prior_trough=58.8300 long_EMA20_slope=+2.583% | EMA5/EMA20 final direction retained
+[2026-11-11 11:17:01] 📈 [EMA520_CROSS] USA bar=202611102116 close=59.7800 EMA5=59.8067 EMA10=59.8759 EMA20=60.0307 gap5/20=-0.373% close/EMA20=-0.418% EMA20_slope(3)=-0.148% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-1.0282754910593495 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.22633375515285215 usa_bearish_early=Y usa_bearish_slope5=-0.22633375515285215 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.582891114951802
+[2026-11-11 11:17:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102116 direction=🔴 BEARISH close=59.7800 REFERENCE=60.0307 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:17:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=77 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:17] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:17:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:44] 📡 [USA DATA] NQ=F 애프터 현재=28073.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.840% 합계=+0.283% 시각=2026-11-11 11:07:41 KST
+[2026-11-11 11:17:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:49] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:17:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:17:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=78 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102117 direction=🔴 BEARISH close=59.9300 prior_trough=58.8400 long_EMA20_slope=+2.494% | EMA5/EMA20 final direction retained
+[2026-11-11 11:18:01] 📈 [EMA520_CROSS] USA bar=202611102117 close=59.9300 EMA5=59.8523 EMA10=59.8887 EMA20=60.0228 gap5/20=-0.284% close/EMA20=-0.155% EMA20_slope(3)=-0.107% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-1.001701621789186 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.20989044218019393 usa_bearish_early=Y usa_bearish_slope5=-0.20989044218019393 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.4935400722588597
+[2026-11-11 11:18:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102117 direction=🔴 BEARISH close=59.9300 REFERENCE=60.0228 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:18:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:20] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:18:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:46] 📡 [USA DATA] NQ=F 애프터 현재=28070.7500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.830% 합계=+0.273% 시각=2026-11-11 11:08:45 KST
+[2026-11-11 11:18:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:51] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:18:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:18:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102118 direction=🔴 BEARISH close=59.8100 prior_trough=59.1500 long_EMA20_slope=+2.432% | EMA5/EMA20 final direction retained
+[2026-11-11 11:19:01] 📈 [EMA520_CROSS] USA bar=202611102118 close=59.8100 EMA5=59.8382 EMA10=59.8744 EMA20=60.0025 gap5/20=-0.274% close/EMA20=-0.321% EMA20_slope(3)=-0.091% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.979112367128232 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.19474627952201784 usa_bearish_early=Y usa_bearish_slope5=-0.19474627952201784 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.4322342759620863
+[2026-11-11 11:19:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102118 direction=🔴 BEARISH close=59.8100 REFERENCE=60.0025 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:19:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=79 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:22] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:19:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:49] 📡 [USA DATA] NQ=F 애프터 현재=28074.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.841% 합계=+0.285% 시각=2026-11-11 11:09:45 KST
+[2026-11-11 11:19:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:54] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:19:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:19:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=80 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102119 direction=🔴 BEARISH close=59.9900 prior_trough=59.2900 long_EMA20_slope=+2.314% | EMA5/EMA20 final direction retained
+[2026-11-11 11:20:01] 📈 [EMA520_CROSS] USA bar=202611102119 close=59.9900 EMA5=59.8999 EMA10=59.9029 EMA20=60.0057 gap5/20=-0.176% close/EMA20=-0.026% EMA20_slope(3)=-0.045% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.9076514981219641 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.13583872629342464 usa_bearish_early=N usa_bearish_slope5=-0.13583872629342464 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.313911016851544
+[2026-11-11 11:20:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102119 direction=🔴 BEARISH close=59.9900 REFERENCE=60.0057 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:20:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:10] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:20:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:24] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:20:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:50] 📡 [USA DATA] NQ=F 애프터 현재=28075.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.847% 합계=+0.290% 시각=2026-11-11 11:10:47 KST
+[2026-11-11 11:20:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:55] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:20:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:20:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:03] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102120 direction=🔴 BEARISH close=59.9400 prior_trough=59.2900 long_EMA20_slope=+2.185% | EMA5/EMA20 final direction retained
+[2026-11-11 11:21:03] 📈 [EMA520_CROSS] USA bar=202611102120 close=59.9400 EMA5=59.9133 EMA10=59.9096 EMA20=59.9994 gap5/20=-0.144% close/EMA20=-0.099% EMA20_slope(3)=-0.039% cross20=- cross5/10=🟢 BULLISH candidate=🟢 BULLISH:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.8750607308675051 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.09600505178422036 usa_bearish_early=N usa_bearish_slope5=-0.09600505178422036 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.185024941857816
+[2026-11-11 11:21:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102120 direction=🔴 BEARISH close=59.9400 REFERENCE=59.9994 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:21:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=81 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:28] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:21:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:34] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=82 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:21:34] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:82
+[2026-11-11 11:21:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:45] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟡 NEUTRAL(OBSERVATION_ONLY) | SOXX=🟡 NEUTRAL(CONTEXT) | NQ=뚜렷한 변화 없음 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-11 11:21:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:52] 📡 [USA DATA] NQ=F 애프터 현재=28074.7500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.844% 합계=+0.288% 시각=2026-11-11 11:11:49 KST
+[2026-11-11 11:21:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:57] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=82 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:21:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:21:59] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:22:03] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102121 direction=🔴 BEARISH close=59.9300 prior_trough=59.3800 long_EMA20_slope=+2.084% | EMA5/EMA20 final direction retained
+[2026-11-11 11:22:03] 📈 [EMA520_CROSS] USA bar=202611102121 close=59.9300 EMA5=59.9233 EMA10=59.9163 EMA20=59.9945 gap5/20=-0.119% close/EMA20=-0.108% EMA20_slope(3)=-0.021% cross20=- cross5/10=- candidate=🟢 BULLISH:1/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.8910758324637502 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.06340271291024324 usa_bearish_early=N usa_bearish_slope5=-0.06340271291024324 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=2.083672438238793
+[2026-11-11 11:22:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102121 direction=🔴 BEARISH close=59.9300 REFERENCE=59.9945 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:22:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=82 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:30] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:22:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:54] 📡 [USA DATA] NQ=F 애프터 현재=28085.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.883% 합계=+0.326% 시각=2026-11-11 11:12:51 KST
+[2026-11-11 11:22:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:22:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=83 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102122 direction=🔴 BEARISH close=60.1800 prior_trough=59.3800 long_EMA20_slope=+1.953% | EMA5/EMA20 final direction retained
+[2026-11-11 11:23:01] 📈 [EMA520_CROSS] USA bar=202611102122 close=60.1800 EMA5=60.0022 EMA10=59.9598 EMA20=60.0096 gap5/20=-0.012% close/EMA20=+0.284% EMA20_slope(3)=+0.007% cross20=- cross5/10=- candidate=🟢 BULLISH:2/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.8468328877553555 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.022012988762387664 usa_bearish_early=N usa_bearish_slope5=-0.022012988762387664 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.9527081159550486
+[2026-11-11 11:23:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102122 direction=🔴 BEARISH close=60.1800 REFERENCE=60.0096 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:23:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:01] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:23:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:32] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:23:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:56] 📡 [USA DATA] NQ=F 애프터 현재=28077.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.854% 합계=+0.297% 시각=2026-11-11 11:13:50 KST
+[2026-11-11 11:23:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:23:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611102123 direction=🔴 BEARISH close=60.3000 prior_trough=59.3800 long_EMA20_slope=+1.858% | EMA5/EMA20 final direction retained
+[2026-11-11 11:24:01] 📈 [EMA520_CROSS] USA bar=202611102123 close=60.3000 EMA5=60.1015 EMA10=60.0216 EMA20=60.0373 gap5/20=+0.107% close/EMA20=+0.438% EMA20_slope(3)=+0.060% cross20=🟢 BULLISH cross5/10=- candidate=🟢 BULLISH:3/10 aligned=🟢 BULLISH pending=🟢 BULLISH:1/2 direction=🔴 BEARISH trigger=EMA520_PENDING_BULLISH_1/2 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.7680120992599848 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.04991110949090771 usa_bearish_early=N usa_bearish_slope5=0.04991110949090771 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.8583322195570018
+[2026-11-11 11:24:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102123 direction=🔴 BEARISH close=60.3000 REFERENCE=60.0373 trigger=EMA520_PENDING_BULLISH_1/2
+[2026-11-11 11:24:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:01] 🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | USA:2026-11-10:202611102123:GOLDEN_CROSS | raw_cross=🟢 BULLISH accepted_cross=🟢 BULLISH filtered=False | Quant(reference)=🔴 BEARISH | cooldown=300s
+[2026-11-11 11:24:02] ⏭️ [NAVER CROSS BRIEFING] skipped — no fresh Naver briefing cache | status=PUBLICATION_DATE_UNAVAILABLE
+[2026-11-11 11:24:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=84 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:03] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:24:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:36] 📌 [TRADING STATUS] USA | DAY | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:24:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:24:58] 📡 [USA DATA] NQ=F 애프터 현재=28076.5000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.850% 합계=+0.294% 시각=2026-11-11 11:14:56 KST
+[2026-11-11 11:24:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:00] 🛡️ [USA_BULLISH_STRUCTURE_OBSERVE_ONLY] bar=202611102124 direction=🟢 BULLISH close=60.2000 prior_peak=61.3300 long_EMA20_slope=+1.801% | EMA5/EMA20 final direction retained
+[2026-11-11 11:25:00] 🟢 [USA EMA 상승 후보] 이격 조건 확인 | • 감지 시각: 2026-11-11 11:25:00 KST | • 완료봉: 202611102124 | • 교차 방향: 상승(골든크로스) | • EMA 정렬: EMA5 > EMA10 및 EMA20 | • EMA5-EMA10 이격: +0.130% (기준 ±0.030%) | • EMA5-EMA20 이격: +0.129% (기준 ±0.050%) | • 유지 확인: 2/2개 완료봉 | • 교차 후 경과: 1/10봉 | • SOXL 기준가: 60.2000 | • EMA5=60.1276 | EMA10=60.0496 | EMA20=60.0502 | • EMA20 단기 기울기(3봉): +0.098% | • EMA20 장기 추세: 🔴 BEARISH | • 장기추세 필터 차단: 없음 | • 현재 최종 방향: 🟢 BULLISH | • 의미: 교차 후 이격·지속 조건을 충족한 조기 경고이며 최종 방향·매수/매도·포지션은 변경하지 않음
+[2026-11-11 11:25:01] ✅ [USA EMA EARLY CROSS] Telegram sent | bar=202611102124 | direction=🟢 BULLISH | gap510=+0.130% | gap520=+0.129% | confirmed=2/2 | final=🟢 BULLISH
+[2026-11-11 11:25:01] 📈 [EMA520_CROSS] USA bar=202611102124 close=60.2000 EMA5=60.1276 EMA10=60.0496 EMA20=60.0502 gap5/20=+0.129% close/EMA20=+0.250% EMA20_slope(3)=+0.098% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_CONFIRMED_BULLISH ema20_trend=🔴 BEARISH ema20_slope(20)=-0.707291881717087 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.07418111838093377 usa_bearish_early=N usa_bearish_slope5=0.07418111838093377 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.80082681955136
+[2026-11-11 11:25:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102124 direction=🟢 BULLISH close=60.2000 REFERENCE=60.0502 trigger=EMA520_CONFIRMED_BULLISH
+[2026-11-11 11:25:01] ✅ [EMA_PRIMARY_ENTRY] USA 🔴 BEARISH→🟢 BULLISH | chart=SOXL interval=1m price=60.2000 | event=EMA_PRIMARY_ENTR | existing risk/order gates retained
+[2026-11-11 11:25:01] 🔍 [GAINZALGO] 🔴 BEARISH → 🟢 BULLISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 완료 1분봉 방향전환 확정: 🔴 BEARISH → 🟢 BULLISH
+• 완료 1분봉: NY 2026-11-10 21:24 / KST 2026-11-11 11:24 | 종가=60.2000
+• EMA 값: EMA5=60.1276, EMA10=60.0496, EMA20=60.0502
+• 전환 근거: EMA5/20 이격=+0.129%, EMA20 기울기=+0.098%, EMA5/10 교차=NONE, EMA5/20 교차=NONE
+• 승인 조건: trigger=EMA520_CONFIRMED_BULLISH, EMA20 추세=🔴 BEARISH, EMA20 추세 기울기=-0.707%
+• 세부 판정: EMA510_CANDIDATE + EMA520_CONFIRM | 🟢 BULLISH close=60.2000 EMA5=60.1276 EMA10=60.0496 EMA20=60.0502 | EMA510=NONE candidate=🟡 NEUTRAL:0/10 | EMA20_slope=+0.098% gap5/20=+0.129% cross20=NONE | pending=🟡 NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BULLISH | EMA20_TREND=🔴 BEARISH slope=-0.707291881717087 blocked=NONE | USA_BULLISH_EARLY=Y slope5=0.07418111838093377 | entry_filter=0/0 ALLOW | USA_BULLISH_STRUCTURE_OBSERVE_ONLY prior_peak=61.3300 long_slope=+1.801% | EMA5/EMA20 direction retained
+[2026-11-11 11:25:02] 🧭 [SWITCH AUDIT] USA 🔴 BEARISH→🟢 BULLISH | KODEX5=0.3500583430571691% 15m=0.4672897196261738% range15=1.3096037609133582% eff15=0.19178082191780982 | K200F5=NA% basis=NA% USDKRW5=0.10771017499138225% DIV=N/A | count=3
+[2026-11-11 11:25:03] ℹ️ [USA DAY AFTER CONTEXT] 특별 AFTER 조건 미충족(참고 전용) | 데이터=NO_COMPLETE_REG_AFTER_PAIR | QUANT=🟢 BULLISH/🟢 BULLISH | 일반 DAY BUY는 이 조건으로 차단하지 않음
+[2026-11-11 11:25:03] 👁️ [관망 모드] 🟢 BULLISH 진입 후보
+• 최초 FINAL=🟢 BULLISH
+• LEV=0 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-11-11 11:25:03] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:25:03] 📌 [매매] USA | DAY
+• 신호 발생 시각: 2026-11-11 11:25:03 KST
+• 방향: 🔴 BEARISH → 🟢 BULLISH (상승)
+• 판단: SOXL 매수 타이밍
+• 전환 사유: EMA5/EMA20 완료 1분봉 방향전환 확정: 🔴 BEARISH (하락) → 🟢 BULLISH (상승)
+• 완료 1분봉: NY 2026-11-10 21:24 / KST 2026-11-11 11:24 | 종가=60.2000
+• EMA 값: EMA5=60.1276, EMA10=60.0496, EMA20=60.0502
+• 전환 근거: EMA5/20 이격=+0.129%, EMA20 기울기=+0.098%, EMA5/10 교차=NONE (보조 판단 없음), EMA5/20 교차=NONE (보조 판단 없음)
+• 승인 조건: trigger=EMA520_CONFIRMED_BULLISH, EMA20 추세=🔴 BEARISH (하락), EMA20 추세 기울기=-0.707%
+• 세부 판정: EMA510_CANDIDATE + EMA520_CONFIRM | 🟢 BULLISH (상승) close=60.2000 EMA5=60.1276 EMA10=60.0496 EMA20=60.0502 | EMA510=NONE (보조 판단 없음) candidate=🟡 NEUTRAL (중립):0/10 | EMA20_slope=+0.098% gap5/20=+0.129% cross20=NONE (보조 판단 없음) | pending=🟡 NEUTRAL (중립):0/2 trigger=EMA520_CONFIRMED_BULLISH | EMA20_TREND=🔴 BEARISH (하락) slope=-0.707291881717087 blocked=NONE (보조 판단 없음) | USA_BULLISH_EARLY=Y slope5=0.07418111838093377 | entry_filter=0/0 ALLOW | USA_BULLISH_STRUCTURE_OBSERVE_ONLY prior_peak=61.3300 long_slope=+1.801% | EMA5/EMA20 direction retained
+• 완료 1분봉: NY 2026-11-10 21:24 / KST 2026-11-11 11:24
+• 최종 방향 엔진: EMA5/EMA20 (KIS 1분 완료봉)
+• 5분 BOS/CHoCH 관리 상태: 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+• 진입 신호 엔진: EMA_PRIMARY_ENTRY
+• Entry Filter: 0/0 ALLOW | EMA510_CANDIDATE + EMA520_CONFIRM | 🟢 BULLISH close=60.2000 EMA5=60.1276 EMA10=60.0496 EMA20=60.0502 | EMA510=NONE candidate=🟡 NEUTRAL:0/10 | EMA20_slope=+0.098% gap5/20=+0.129% cross20=NONE | pending=🟡 NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BULLISH | EMA20_TREND=🔴 BEARISH slope=-0.707291881717087 blocked=NONE | USA_BULLISH_EARLY=Y slope5=0.07418111838093377 | entry_filter=0/0 ALLOW | USA_BULLISH_STRUCTURE_OBSERVE_ONLY prior_peak=61.3300 long_slope=+1.801% | EMA5/EMA20 direction retained
+👁️ 관망모드 — 실제 주문 없음
+💵 선택 종목 기준가: SOXL $60.23 (주문 처리 전 조회 2026-11-11 11:25:03 KST · 실제 체결가 아님)
+• 참고 현재가: SOXL=$60.23 | SOXS=$51.21
+[2026-11-11 11:25:04] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=🟢 BULLISH | 선택기준가=SOXL=60.2300 | 가격조회시각=2026-11-11 11:25:03 KST | 체결가는 별도 체결로그 참조
+[2026-11-11 11:25:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:11] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:25:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=85 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:29] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:33] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:33] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:25:36] 🧩 [LOCAL AI] Google Gemini/Vertex 호출 제거 — 로컬 문맥 점수 엔진만 사용
+[2026-11-11 11:25:36] 🧭 [LOCAL CONTEXT] STARTUP | engine=QUANT_CONTEXT_ONLY | news_sentiment=DISABLED | external_llm=DISABLED
+[2026-11-11 11:25:36] 🧭 [MAIN SIGNAL SOURCE] EMA520 | EMA5/EMA20 on completed KIS 1-minute bars controls final direction; 5-minute BOS/CHoCH from the same KIS bars manages held positions only.
+[2026-11-11 11:25:36] 🛡️ [MONITOR] 손절 전용 리스크 감시 스레드 가동 시작 (15초 주기)
+[2026-11-11 11:25:36] 📰 [NAVER SIGNAL OBSERVER] started | raw Naver briefing metadata only; news direction scoring and cross-direction gating are disabled
+[2026-11-11 11:25:36] 📱 [TELEGRAM] 대화형 폴링 멀티스레드 가동 시작
+
+[2026-11-11 11:25:36] 🌎 [USA MARKET CONTEXT] started | decision=SOXL/SOXS_QUANT | PHLX_SOX=OBSERVATION_ONLY | SOXX/NQ/VIX/TNX/OIL=context_only | data_poll=60s | no direction veto/override
+[2026-11-11 11:25:36] 🚀 [SYSTEM] SnowBall Engine의 모든 백그라운드 멀티스레드가 정상 가동되었습니다.
+[2026-11-11 11:25:36] 🚀 [BOOT] Snowball Engine 시작 | VERSION=11.11.09
+[2026-11-11 11:25:36] 🇰🇷 [SYSTEM] 한국장 당일 일일 변수 초기화
+[2026-11-11 11:25:37] 🔄 [SYSTEM] 일일 매매 누적 데이터 및 리스크 제어 변수가 초기화되었습니다.
+[2026-11-11 11:25:37] ℹ️ [SESSION] KOR 장중 재시작 — 해당 시장 신호 유지 예정 (KOR:2026-11-11)
+[2026-11-11 11:25:39] 🔄 [SETTING] 시트 설정 변경 반영됨: HardStopKOR=2.0%, HardStopUSA=2.0%, SoftStopKOR=1.0%, SoftStopUSA=1.0%, MaxTrades=600, ReserveUSD=$0.0, ExchangeRate=1350.0, MaxConsLoss=5, MaxDailyLoss=5.0%
+[2026-11-11 11:25:39] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟡 NEUTRAL(OBSERVATION_ONLY) | SOXX=🟡 NEUTRAL(CONTEXT) | NQ=뚜렷한 변화 없음 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-11 11:25:39] 🔑 [AUTH] 한국투자증권 API AccessToken 발급 완료
+[2026-11-11 11:25:40] 📊 [KOR] 잔고 조회 완료: total=44,408원, cash=44,408원, holdings=[]
+[2026-11-11 11:25:40] 📌 [EQUITY BASELINE] KOR 거래일 기준 평가금액 = ₩44,408 | KOR_LATE_START
+[2026-11-11 11:25:40] 🔵 [KOR] [SESSION] ACTIVE — KOR 정규장 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 09:00~15:30
+• 감지 시각: 2026-11-11 11:25:39 KST
+[2026-11-11 11:25:40] ✅ [SESSION NOTICE] KOR Telegram 전송 성공 | session=REGULAR key=KOR:2026-11-11:REGULAR
+[2026-11-11 11:25:41] 🔵 [USA] [SESSION] ACTIVE — USA DAY 주간거래 진행 중 (서버 시작 시 감지)
+• 세션 시간: KST 10:00~17:00 (서머타임) / 10:00~18:00 (표준시)
+• 감지 시각: 2026-11-11 11:25:39 KST
+[2026-11-11 11:25:41] ✅ [SESSION NOTICE] USA Telegram 전송 성공 | session=DAY key=USA:2026-11-10:DAY
+[2026-11-11 11:25:41] ✅ [STATE] 8초 전 상태 복원 | USA 🟢 BULLISH | 2026-11-10 | from=FINAL_SIGNAL_DIRECTION
+[2026-11-11 11:25:41] ℹ️ [STATE] 저장 방향 Telegram 알림 생략 | USA 🟢 BULLISH | 최신 Quant 확인 후 현재 방향 알림
+[2026-11-11 11:25:42] 📡 [USA DATA] NQ=F 애프터 현재=28067.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.816% 합계=+0.260% 시각=2026-11-11 11:15:39 KST
+[2026-11-11 11:25:42] 🧭 [NQ SOXL RISK] NORMAL | NQ=+4.92% | 5m=+0.01% 15m=-0.03% | age=10.7분 전 | blocked=False | NQ 위험 기준 미충족
+[2026-11-11 11:25:44] 🛡️ [USA MACRO STALL] level=WARMUP | ZN=F price=106.08 CL=F price=86.44 | ^TNX yield=+4.98% | NQ 5/15m=+0.01%/-0.03% SOXX 15m=+0.56% | block_all=False block_bullish=False | 고점 정체 감시용 20분 이상 이력 수집 중 (ZN samples=1, CL samples=1)
+[2026-11-11 11:25:44] 📊 [USA KIS MINUTE SOURCE] SOXS BAA 완료 1분봉 | rows=86 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:25:44] 🗃️ [USA SESSION HISTORY] session=DAY | sampled=SOXS:86
+[2026-11-11 11:25:45] 📊 [USA KIS MINUTE SOURCE] SOXL BAA 완료 1분봉 | rows=86 | source_timezone=America/New_York | session=DAY
+[2026-11-11 11:25:45] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102124 direction=🟢 BULLISH close=60.2000 REFERENCE=60.0502 trigger=EMA520_CONFIRMED_BULLISH
+[2026-11-11 11:25:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:45] 🚀 [시작 방향]
+• 확인 시각: 2026-11-11 11:25:45 KST
+• 시장일: 2026-11-10
+• 이전 방향: 🔴 BEARISH
+• 최종 방향: 🟢 BULLISH (상승)
+• 확정 엔진: EMA5/EMA20 완료 1분봉 | BOS 관리 이벤트=HOLD
+• BOS 데이터: KIS 1분봉(SOXL) | 시각 확인 불가 | KIS_1M_SHARED_SOURCE
+• BOS/CHoCH 관리 근거: 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+• 구분: 확정 방향 알림 (방향 전환과 신규 진입/주문은 분리)
+[2026-11-11 11:25:46] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:25:48] ℹ️ [MODE] 유지: USA | SESSION=DAY (MarketType=USA)
+[2026-11-11 11:25:48] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:50] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:52] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:54] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:25:59] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=86 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:01] 📈 [EMA520_CROSS] USA bar=202611102125 close=60.2400 EMA5=60.1651 EMA10=60.0842 EMA20=60.0682 gap5/20=+0.161% close/EMA20=+0.286% EMA20_slope(3)=+0.098% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.6292125526743741 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.11156458974632688 usa_bearish_early=N usa_bearish_slope5=0.11156458974632688 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.7507344273117953
+[2026-11-11 11:26:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102125 direction=🟢 BULLISH close=60.2400 REFERENCE=60.0682 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:26:01] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:13] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:18] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:26:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:22] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:24] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:26] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:28] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:30] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:32] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:35] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:38] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:44] 📡 [USA DATA] NQ=F 애프터 현재=28075.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.845% 합계=+0.288% 시각=2026-11-11 11:16:41 KST
+[2026-11-11 11:26:46] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:48] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:48] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:26:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:53] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:55] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:57] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:26:59] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:01] 📈 [EMA520_CROSS] USA bar=202611102126 close=60.4700 EMA5=60.2667 EMA10=60.1544 EMA20=60.1065 gap5/20=+0.267% close/EMA20=+0.605% EMA20_slope(3)=+0.120% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.48774355179471707 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.19144439440954564 usa_bearish_early=N usa_bearish_slope5=0.19144439440954564 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.7201302992527978
+[2026-11-11 11:27:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102126 direction=🟢 BULLISH close=60.4700 REFERENCE=60.1065 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:27:01] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=87 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:08] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:10] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:12] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:20] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:27:22] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:29] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:33] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:35] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:39] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:43] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:46] 📡 [USA DATA] NQ=F 애프터 현재=28075.2500 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.846% 합계=+0.289% 시각=2026-11-11 11:17:42 KST
+[2026-11-11 11:27:48] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:50] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:52] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:52] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:27:54] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:27:59] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:01] 📈 [EMA520_CROSS] USA bar=202611102127 close=60.6100 EMA5=60.3723 EMA10=60.2313 EMA20=60.1510 gap5/20=+0.368% close/EMA20=+0.763% EMA20_slope(3)=+0.168% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3069961603373472 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.23565927311945956 usa_bearish_early=N usa_bearish_slope5=0.23565927311945956 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.709982887376671
+[2026-11-11 11:28:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102127 direction=🟢 BULLISH close=60.6100 REFERENCE=60.1510 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:28:01] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=88 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:13] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:22] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:24] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:24] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:28:26] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:28] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:30] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:33] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:35] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:37] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:40] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:42] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:48] 📡 [USA DATA] NQ=F 애프터 현재=28078.0000 정규종가=27839.7500 정규=-0.552% 애프터/장전=+0.856% 합계=+0.299% 시각=2026-11-11 11:18:44 KST
+[2026-11-11 11:28:50] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:52] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:54] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:54] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-11 11:28:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:28:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:00] 📈 [EMA520_CROSS] USA bar=202611102128 close=60.5500 EMA5=60.4337 EMA10=60.2907 EMA20=60.1899 gap5/20=+0.405% close/EMA20=+0.598% EMA20_slope(3)=+0.202% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.156502603045805 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.25898174019944875 usa_bearish_early=N usa_bearish_slope5=0.25898174019944875 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=61.33 long_slope=1.746166522134729
+[2026-11-11 11:29:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611102128 direction=🟢 BULLISH close=60.5500 REFERENCE=60.1899 trigger=EMA520_WAIT_CROSS
+[2026-11-11 11:29:01] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=89 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:13] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:15] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:17] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:22] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:24] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:26] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=90 | mode=USA | entry_filter=0/0 ALLOW
+EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 확정 5분 스윙 고점/저점 형성 대기 — 1분 가격충격 확인 중
+[2026-11-11 11:29:26] 📌 [TRADING STATUS] USA | DAY | 🟢 BULLISH | 목표=SOXL | 단계=WAIT | 체결누적=0주 | 자동매매=OFF(관망)
