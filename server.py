@@ -15897,13 +15897,12 @@ def close_all_positions_at_market_close(close_reason=""):
             if mode == "KOR":
                 review_delay = 5.0
             else:
-                now_ny = datetime.now(ZoneInfo("America/New_York"))
-                close_review_at = now_ny.replace(
-                    hour=16, minute=1, second=0, microsecond=0
-                )
+                now_kst = _as_kst_datetime()
+                now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
+                close_review_at_kst = usa_ny_clock_to_kst(now_ny, "1601")
                 review_delay = max(
                     5.0,
-                    (close_review_at - now_ny).total_seconds(),
+                    (close_review_at_kst - now_kst).total_seconds(),
                 )
             _schedule_post_close_ai_review(mode, delay_sec=review_delay)
         except Exception as review_e:
