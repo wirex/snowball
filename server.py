@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.14.07
+# 11.14.07: Normalize remaining USA bar-event ordering and SOX forming-bar checks to KST; retain NY only for source bar keys and exchange dates.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -444,7 +446,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.06"
+VERSION = "11.14.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -603,6 +605,7 @@ from bos_direction_state import (
     normalize_bos_direction,
     completed_5m_bar_close_key,
     is_5m_bar_close_after_minute,
+    is_minute_key_after,
     resolve_effective_bos_direction,
 )
 from ema_primary_bos_manager import resolve_ema_primary_bos_actions, update_ema_whipsaw_state, is_ema520_gap_actionable, update_final_direction_event_state, evaluate_adaptive_fast_reversal, evaluate_countertrend_structure_gate, build_ema_telegram_evidence, update_bullish_dead_cross_watch
@@ -8259,15 +8262,10 @@ def fetch_market_dataframe(ticker, mode="KOR"):
         if ticker not in USA_PRICE_BUFFER:
             USA_PRICE_BUFFER[ticker] = []
         # -----------------------------------------------------
-        # 미국 현지시간 사용
-        # -----------------------------------------------------
-        now = datetime.now(
-            ZoneInfo("America/New_York")
-        )
-        now_kst = now.astimezone(
-            ZoneInfo("Asia/Seoul")
-        )
-
+        # Use KST as the live clock; convert only to encode the KIS source bar key.
+        # KIS overseas minute_key is New York exchange wall time, not a KST value.
+        now_kst = _as_kst_datetime()
+        now = now_kst.astimezone(ZoneInfo("America/New_York"))
         current_min_key = now.strftime("%Y%m%d%H%M")
 
         # -----------------------------------------------------
@@ -10980,6 +10978,7 @@ def _evaluate_5m_swing_bos(
         shock = evaluate_price_action_shock(
             minute_bars,
             prior_direction=base_direction,
+            source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
             last_event_key=str(saved_state.get("price_action_event_key") or ""),
             min_1m_pct=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_1M_PCT_{suffix}", 0.80 if mode == "USA" else 0.30),
             min_3m_pct=LIVE_CONFIG.get(f"SWING_BOS_PRICE_ACTION_SHOCK_3M_PCT_{suffix}", 1.00 if mode == "USA" else 0.50),
@@ -11226,7 +11225,11 @@ def _evaluate_5m_swing_bos(
         _pa_confirm_before_bos = str(saved_state.get("price_action_confirm_bar_key") or "")
         _pa_is_newer_than_bos = (
             not _pa_active_before_bos
-            or is_5m_bar_close_after_minute(latest_key, _pa_confirm_before_bos)
+            or is_5m_bar_close_after_minute(
+                latest_key,
+                _pa_confirm_before_bos,
+                source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
+            )
         )
         structure = evaluate_bos_structure(
             pivots_high=pivots_high,
@@ -11259,7 +11262,11 @@ def _evaluate_5m_swing_bos(
             latest_close_key
             and (
                 not _last_bos_bar_close_key
-                or latest_close_key > _last_bos_bar_close_key
+                or is_minute_key_after(
+                    latest_close_key,
+                    _last_bos_bar_close_key,
+                    source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
+                )
             )
         )
 
@@ -12916,9 +12923,12 @@ def _apply_trade_chop_breaker(mode, signal, quant_result=None, entry_allowed=Tru
             or ""
         ).strip()
     if not bar_key:
-        bar_key = datetime.now(
-            ZoneInfo("Asia/Seoul") if mode == "KOR" else ZoneInfo("America/New_York")
-        ).strftime("%Y%m%d%H%M")
+        _bar_now_kst = _as_kst_datetime()
+        bar_key = (
+            _bar_now_kst.strftime("%Y%m%d%H%M")
+            if mode == "KOR"
+            else _bar_now_kst.astimezone(ZoneInfo("America/New_York")).strftime("%Y%m%d%H%M")
+        )
 
     last_direction = str(state.get("last_direction") or "").upper().strip()
     if last_direction not in ("BULLISH", "BEARISH"):
@@ -13559,8 +13569,12 @@ def execute_decision(
                 interval_sec=120,
             )
             # Exactly once per session/date key; retry if Telegram delivery fails.
+            _day_alert_now_kst = _as_kst_datetime()
+            _day_alert_ny_date = _day_alert_now_kst.astimezone(
+                ZoneInfo("America/New_York")
+            ).strftime("%Y-%m-%d")
             _day_alert_key = (
-                f"{datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d')}:"
+                f"{_day_alert_ny_date}:"
                 f"{usa_day_after_filter_status.get('session_date') or 'AFTER'}:BEARISH"
             )
             _day_alert_state = LIVE_CONFIG.setdefault(
@@ -26419,7 +26433,7 @@ def data_thread():
                     log_event_keepalive(
                         "USA_PREMARKET_ACTIVE",
                         f"🟢 [USA 프리마켓] 분석 및 /auto ON 자동 BUY/SELL 허용 | "
-                        f"{_usa_ny_kst_time_label(datetime.now(ZoneInfo('America/New_York')))} | "
+                        f"{_usa_ny_kst_time_label(_as_kst_datetime())} | "
                         f"USA_FIXED_TREND_1M 통합 추세 계산"
                     )
 
@@ -28112,6 +28126,7 @@ def data_thread():
                             bos_event_key=_bos_event_key,
                             bos_bar_key=_bos_bar_key,
                             bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
+                            source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
                         )
                         _direction_event_states[mode] = _direction_event_state
                         LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
@@ -28137,6 +28152,7 @@ def data_thread():
                             direction_changed=_ema_direction_changed,
                             bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
                             window_minutes=int(LIVE_CONFIG.get("EMA520_WHIPSAW_RECOVERY_WINDOW_MINUTES", 10) or 10),
+                            source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
                         )
                         _whipsaw_states[mode] = _whipsaw_state
                         quant_result["EMA520_WHIPSAW_RECOVERY_SEEN"] = bool(_whipsaw_state.get("quick_recovery_seen", False))
