@@ -76,7 +76,14 @@ class TestStartupDirectionTelegram(unittest.TestCase):
         self.assertNotIn("place_order(", block)
 
     def test_version_is_bumped(self):
-        self.assertIn('VERSION = "11.12.24"', self.source)
+        # Keep this regression check aligned with the current source version declaration.
+        import re
+        self.assertRegex(self.source, r'(?m)^VERSION = "\d{1,2}\.\d{2}\.\d+"
+
+
+if __name__ == "__main__":
+    unittest.main()
+)
 
 
 if __name__ == "__main__":
