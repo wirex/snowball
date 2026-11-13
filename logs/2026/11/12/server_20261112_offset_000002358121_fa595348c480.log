@@ -1,0 +1,1206 @@
+[2026-11-12 03:08:00] 📈 [EMA520_CROSS] USA bar=202611111307 close=68.7400 EMA5=68.7522 EMA10=68.8388 EMA20=68.9624 gap5/20=-0.305% close/EMA20=-0.322% EMA20_slope(3)=-0.116% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3791288661131764 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.21021022674406753 usa_bearish_early=Y usa_bearish_slope5=-0.21021022674406753 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.603115277516153
+[2026-11-12 03:08:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111307 direction=🔴 BEARISH close=68.7400 REFERENCE=68.9624 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:08:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=333 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=333 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=333 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:19] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:08:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:31] 📡 [USA DATA] NQ=F 정규 현재=28644.0000 정규종가=28644.0000 정규=+2.889% 애프터/장전=+0.000% 합계=+2.889% 시각=2026-11-12 02:58:29 KST
+[2026-11-12 03:08:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:50] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:08:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:08:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111308 direction=🔴 BEARISH close=68.7650 prior_trough=68.2100 long_EMA20_slope=+0.599% | EMA5/EMA20 final direction retained
+[2026-11-12 03:09:01] 📈 [EMA520_CROSS] USA bar=202611111308 close=68.7650 EMA5=68.7564 EMA10=68.8253 EMA20=68.9435 gap5/20=-0.271% close/EMA20=-0.259% EMA20_slope(3)=-0.112% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.40705443812809605 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.18690196538116988 usa_bearish_early=Y usa_bearish_slope5=-0.18690196538116988 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.5985598758759814
+[2026-11-12 03:09:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111308 direction=🔴 BEARISH close=68.7650 REFERENCE=68.9435 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:09:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=334 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:21] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:09:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:25] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=335 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:09:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:33] 📡 [USA DATA] NQ=F 정규 현재=28637.0000 정규종가=28637.0000 정규=+2.864% 애프터/장전=+0.000% 합계=+2.864% 시각=2026-11-12 02:59:31 KST
+[2026-11-12 03:09:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:52] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:09:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:09:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Higher Low 구조 형성 — 중간 저항 69.7286 종가 돌파 대기
+[2026-11-12 03:10:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111309 direction=🔴 BEARISH close=68.8100 prior_trough=68.2100 long_EMA20_slope=+0.613% | EMA5/EMA20 final direction retained
+[2026-11-12 03:10:01] 📈 [EMA520_CROSS] USA bar=202611111309 close=68.8100 EMA5=68.7667 EMA10=68.8175 EMA20=68.9279 gap5/20=-0.234% close/EMA20=-0.171% EMA20_slope(3)=-0.084% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.43166885381210607 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.1662455688921094 usa_bearish_early=Y usa_bearish_slope5=-0.1662455688921094 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.612829170619511
+[2026-11-12 03:10:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111309 direction=🔴 BEARISH close=68.8100 REFERENCE=68.9279 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:10:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:03] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=🔴 BEARISH
+[2026-11-12 03:10:05] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-12 03:10:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=335 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:23] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:10:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:35] 📡 [USA DATA] NQ=F 정규 현재=28629.7500 정규종가=28629.7500 정규=+2.838% 애프터/장전=+0.000% 합계=+2.838% 시각=2026-11-12 03:00:33 KST
+[2026-11-12 03:10:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:39] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟢 BULLISH(OBSERVATION_ONLY) | SOXX=🟢 BULLISH(CONTEXT) | NQ=뚜렷한 변화 없음 | VIX=5분 단기 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-12 03:10:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:53] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:10:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:10:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:00] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111310 direction=🔴 BEARISH close=68.9599 prior_trough=68.2750 long_EMA20_slope=+0.636% | EMA5/EMA20 final direction retained
+[2026-11-12 03:11:00] 📈 [EMA520_CROSS] USA bar=202611111310 close=68.9599 EMA5=68.8278 EMA10=68.8412 EMA20=68.9296 gap5/20=-0.148% close/EMA20=+0.044% EMA20_slope(3)=-0.047% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.4049321971240416 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.13233863603479 usa_bearish_early=N usa_bearish_slope5=-0.13233863603479 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.636049411437023
+[2026-11-12 03:11:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111310 direction=🔴 BEARISH close=68.9599 REFERENCE=68.9296 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:11:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=336 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:25] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:25] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:11:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:37] 📡 [USA DATA] NQ=F 정규 현재=28633.2500 정규종가=28633.2500 정규=+2.850% 애프터/장전=+0.000% 합계=+2.850% 시각=2026-11-12 03:01:35 KST
+[2026-11-12 03:11:38] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:11:55] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:11:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:00] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111311 direction=🔴 BEARISH close=69.1850 prior_trough=68.2750 long_EMA20_slope=+0.656% | EMA5/EMA20 final direction retained
+[2026-11-12 03:12:00] 📈 [EMA520_CROSS] USA bar=202611111311 close=69.1850 EMA5=68.9502 EMA10=68.9059 EMA20=68.9553 gap5/20=-0.007% close/EMA20=+0.333% EMA20_slope(3)=+0.022% cross20=- cross5/10=🟢 BULLISH candidate=🟢 BULLISH:0/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3535296679789357 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.04424399705466042 usa_bearish_early=N usa_bearish_slope5=-0.04424399705466042 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.6555111590565987
+[2026-11-12 03:12:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111311 direction=🔴 BEARISH close=69.1850 REFERENCE=68.9553 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:12:00] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=337 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:09] 🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | USA:2026-11-11:202611111311:GOLDEN_CROSS | raw_cross=🟢 BULLISH accepted_cross=NONE filtered=True | Quant(reference)=🔴 BEARISH | cooldown=300s
+[2026-11-12 03:12:11] ⏭️ [NAVER CROSS BRIEFING] skipped — no fresh Naver briefing cache | status=PUBLICATION_DATE_UNAVAILABLE
+[2026-11-12 03:12:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:27] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:27] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:12:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:34] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:38] 📡 [USA DATA] NQ=F 정규 현재=28612.0000 정규종가=28612.0000 정규=+2.774% 애프터/장전=+0.000% 합계=+2.774% 시각=2026-11-12 03:02:37 KST
+[2026-11-12 03:12:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:12:57] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:12:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111312 direction=🔴 BEARISH close=69.0950 prior_trough=68.3350 long_EMA20_slope=+0.723% | EMA5/EMA20 final direction retained
+[2026-11-12 03:13:01] 📈 [EMA520_CROSS] USA bar=202611111312 close=69.0950 EMA5=69.0040 EMA10=68.9440 EMA20=68.9707 gap5/20=+0.048% close/EMA20=+0.180% EMA20_slope(3)=+0.064% cross20=- cross5/10=- candidate=🟢 BULLISH:1/10 aligned=🟢 BULLISH pending=🟢 BULLISH:1/3 direction=🔴 BEARISH trigger=EMA520_RECONCILE_BULLISH_1/3 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3352992818702827 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.012174950683707664 usa_bearish_early=N usa_bearish_slope5=0.012174950683707664 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.7233202835618124
+[2026-11-12 03:13:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111312 direction=🔴 BEARISH close=69.0950 REFERENCE=68.9707 trigger=EMA520_RECONCILE_BULLISH_1/3
+[2026-11-12 03:13:02] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:11] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:13] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=339 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:13:13] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:339
+[2026-11-12 03:13:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=338 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:18] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:28] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:13:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:40] 📡 [USA DATA] NQ=F 정규 현재=28617.0000 정규종가=28617.0000 정규=+2.792% 애프터/장전=+0.000% 합계=+2.792% 시각=2026-11-12 03:03:39 KST
+[2026-11-12 03:13:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:45] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:13:59] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:14:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111313 direction=🔴 BEARISH close=69.0912 prior_trough=68.6100 long_EMA20_slope=+0.760% | EMA5/EMA20 final direction retained
+[2026-11-12 03:14:01] 📈 [EMA520_CROSS] USA bar=202611111313 close=69.0912 EMA5=69.0320 EMA10=68.9700 EMA20=68.9818 gap5/20=+0.073% close/EMA20=+0.159% EMA20_slope(3)=+0.074% cross20=- cross5/10=- candidate=🟢 BULLISH:2/10 aligned=🟢 BULLISH pending=🟢 BULLISH:2/3 direction=🔴 BEARISH trigger=EMA520_CONFIRM_BULLISH_2/3 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3232292785210533 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.06015410407669286 usa_bearish_early=N usa_bearish_slope5=0.06015410407669286 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.7595953407329548
+[2026-11-12 03:14:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111313 direction=🔴 BEARISH close=69.0912 REFERENCE=68.9818 trigger=EMA520_CONFIRM_BULLISH_2/3
+[2026-11-12 03:14:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=339 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:30] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:14:32] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:35] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=340 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:14:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:42] 📡 [USA DATA] NQ=F 정규 현재=28616.7500 정규종가=28616.7500 정규=+2.791% 애프터/장전=+0.000% 합계=+2.791% 시각=2026-11-12 03:04:41 KST
+[2026-11-12 03:14:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:47] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:14:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:00] 🛡️ [USA_BULLISH_STRUCTURE_OBSERVE_ONLY] bar=202611111314 direction=🟢 BULLISH close=69.0800 prior_peak=69.6850 long_EMA20_slope=+0.749% | EMA5/EMA20 final direction retained
+[2026-11-12 03:15:00] 📈 [EMA520_CROSS] USA bar=202611111314 close=69.0800 EMA5=69.0399 EMA10=68.9846 EMA20=68.9880 gap5/20=+0.075% close/EMA20=+0.133% EMA20_slope(3)=+0.044% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_CONFIRMED_BULLISH ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3306144446786341 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.08929000015909239 usa_bearish_early=N usa_bearish_slope5=0.08929000015909239 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.7490014277152124
+[2026-11-12 03:15:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111314 direction=🟢 BULLISH close=69.0800 REFERENCE=68.9880 trigger=EMA520_CONFIRMED_BULLISH
+[2026-11-12 03:15:01] ✅ [EMA_PRIMARY_ENTRY] USA 🔴 BEARISH→🟢 BULLISH | chart=SOXL interval=1m price=69.0800 | event=EMA_PRIMARY_ENTR | existing risk/order gates retained
+[2026-11-12 03:15:01] 🔍 [GAINZALGO] 🔴 BEARISH → 🟢 BULLISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=새 완료 1분봉 EMA5/EMA20 교차 | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 완료 1분봉 방향전환 확정: 🔴 BEARISH → 🟢 BULLISH
+• 완료 1분봉: NY 2026-11-11 13:14 / KST 2026-11-12 03:14 | 종가=69.0800
+• EMA 값: EMA5=69.0399, EMA10=68.9846, EMA20=68.9880
+• 전환 근거: EMA5/20 이격=+0.075%, EMA20 기울기=+0.044%, EMA5/10 교차=NONE, EMA5/20 교차=NONE
+• 승인 조건: trigger=EMA520_CONFIRMED_BULLISH, EMA20 추세=🔴 BEARISH, EMA20 추세 기울기=-0.331%
+• 세부 판정: EMA510_CANDIDATE + EMA520_CONFIRM | 🟢 BULLISH close=69.0800 EMA5=69.0399 EMA10=68.9846 EMA20=68.9880 | EMA510=NONE candidate=🟡 NEUTRAL:0/10 | EMA20_slope=+0.044% gap5/20=+0.075% cross20=NONE | pending=🟡 NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BULLISH | EMA20_TREND=🔴 BEARISH slope=-0.3306144446786341 blocked=NONE | USA_BULLISH_EARLY=Y slope5=0.08929000015909239 | entry_filter=0/0 ALLOW | USA_BULLISH_STRUCTURE_OBSERVE_ONLY prior_peak=69.6850 long_slope=+0.749% | EMA5/EMA20 direction retained
+[2026-11-12 03:15:01] 🧭 [SWITCH AUDIT] USA 🔴 BEARISH→🟢 BULLISH | KODEX5=0.41427429318989795% 15m=0.028815481008570565% range15=0.903790087463574% eff15=0.014375496640896159 | K200F5=NA% basis=NA% USDKRW5=-0.18002257326051874% DIV=N/A | count=5
+[2026-11-12 03:15:02] 🧪 [USA OBS VIRTUAL CLOSE] SOXS 42.5650→42.3300 | simulated_sell=42.3088 buy=10628.72 sell=10559.48 pnl=-69.25 | reason=SIGNAL_SWITCH slippage=0.050%/side
+[2026-11-12 03:15:02] 🧪 [USA OBS VIRTUAL BUY] SOXL direction=🟢 BULLISH reference=69.1050 simulated_buy=69.1396 qty=152.727002 amount=10559.48 | entry_filter=ALLOW slippage=0.050%/side
+[2026-11-12 03:15:02] 👁️ [관망 모드] 🟢 BULLISH 진입 후보
+• 최초 FINAL=🟢 BULLISH
+• LEV=26 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-11-12 03:15:02] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:15:02] 📌 [매매] USA | REGULAR
+• 시각: 2026-11-12 03:15:02 KST
+• 방향: 🔴 BEARISH → 🟢 BULLISH (상승)
+• 판단: SOXL 매수 타이밍
+• 근거: 5분 BOS 상승 방향 유지
+• 기준가: SOXL $69.11 | SOXS $42.33
+• 상태: 👁️ 관망모드 · 주문 없음
+[2026-11-12 03:15:03] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=🟢 BULLISH | 선택기준가=SOXL=69.1050 | 가격조회시각=2026-11-12 03:15:02 KST | 체결가는 별도 체결로그 참조
+[2026-11-12 03:15:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=340 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:05] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=🟢 BULLISH
+[2026-11-12 03:15:07] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-12 03:15:08] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:10] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:12] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:17] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:19] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:30] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:32] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:32] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:15:34] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:36] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:39] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:44] 📡 [USA DATA] NQ=F 정규 현재=28615.0000 정규종가=28615.0000 정규=+2.785% 애프터/장전=+0.000% 합계=+2.785% 시각=2026-11-12 03:05:43 KST
+[2026-11-12 03:15:44] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:48] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟢 BULLISH(OBSERVATION_ONLY) | SOXX=🟢 BULLISH(CONTEXT) | NQ=뚜렷한 변화 없음 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-12 03:15:49] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:53] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:15:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:00] 📈 [EMA520_CROSS] USA bar=202611111315 close=69.0050 EMA5=69.0338 EMA10=68.9921 EMA20=68.9918 gap5/20=+0.061% close/EMA20=+0.019% EMA20_slope(3)=+0.031% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.34547845836347957 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.08805084262404339 usa_bearish_early=N usa_bearish_slope5=0.08805084262404339 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.7449731842151364
+[2026-11-12 03:16:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111315 direction=🟢 BULLISH close=69.0050 REFERENCE=68.9918 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:16:00] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:02] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:03] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:16:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:12] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=341 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:29] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:32] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:34] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:34] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:16:37] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:39] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:44] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:46] 📡 [USA DATA] NQ=F 정규 현재=28607.7500 정규종가=28607.7500 정규=+2.759% 애프터/장전=+0.000% 합계=+2.759% 시각=2026-11-12 03:06:45 KST
+[2026-11-12 03:16:47] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:53] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:16:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:00] 📈 [EMA520_CROSS] USA bar=202611111316 close=68.9800 EMA5=69.0081 EMA10=68.9847 EMA20=68.9876 gap5/20=+0.030% close/EMA20=-0.011% EMA20_slope(3)=+0.014% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.37325229632346746 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=0.043495317348707374 usa_bearish_early=N usa_bearish_slope5=0.043495317348707374 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.7213543241892495
+[2026-11-12 03:17:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111316 direction=🟢 BULLISH close=68.9800 REFERENCE=68.9876 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:17:00] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=342 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:02] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:05] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:17:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:29] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:34] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:36] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:36] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:17:38] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:43] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:48] 📡 [USA DATA] NQ=F 정규 현재=28614.5000 정규종가=28614.5000 정규=+2.783% 애프터/장전=+0.000% 합계=+2.783% 시각=2026-11-12 03:07:47 KST
+[2026-11-12 03:17:49] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:53] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:55] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:17:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:00] 📈 [EMA520_CROSS] USA bar=202611111317 close=68.8450 EMA5=68.9626 EMA10=68.9652 EMA20=68.9775 gap5/20=-0.022% close/EMA20=-0.192% EMA20_slope(3)=-0.019% cross20=🔴 BEARISH cross5/10=🔴 BEARISH candidate=🔴 BEARISH:0/10 aligned=🔴 BEARISH pending=🔴 BEARISH:1/3 direction=🟢 BULLISH trigger=EMA520_REVERSAL_GUARD_BEARISH_1/3 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.39120787962919623 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=0.01051209410412035 usa_bearish_early=N usa_bearish_slope5=0.01051209410412035 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.687851583054333
+[2026-11-12 03:18:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111317 direction=🟢 BULLISH close=68.8450 REFERENCE=68.9775 trigger=EMA520_REVERSAL_GUARD_BEARISH_1/3
+[2026-11-12 03:18:00] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:00] 🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | USA:2026-11-11:202611111317:DEAD_CROSS | raw_cross=🔴 BEARISH accepted_cross=🔴 BEARISH filtered=False | Quant(reference)=🟢 BULLISH | cooldown=300s
+[2026-11-12 03:18:02] ⏭️ [NAVER CROSS BRIEFING] skipped — no fresh Naver briefing cache | status=PUBLICATION_DATE_UNAVAILABLE
+[2026-11-12 03:18:02] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:04] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=343 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:07] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:18:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:33] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:36] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:38] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:38] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:18:40] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:43] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:47] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:50] 📡 [USA DATA] NQ=F 정규 현재=28614.5000 정규종가=28614.5000 정규=+2.783% 애프터/장전=+0.000% 합계=+2.783% 시각=2026-11-12 03:08:48 KST
+[2026-11-12 03:18:50] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=344 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:18:50] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:344
+[2026-11-12 03:18:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:54] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:57] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:18:59] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:01] 🔴 [USA EMA 하락 후보] 골든/데드 크로스 확인 | • 감지 시각: 2026-11-12 03:19:01 KST | • 완료봉: 202611111318 | • 교차 방향: 하락(데드크로스) | • EMA 정렬: EMA5 < EMA10 및 EMA20 | • EMA5-EMA10 이격: -0.011% (최소 마진 없음) | • EMA5-EMA20 이격: -0.033% (최소 마진 없음) | • 유지 확인: 2/2개 완료봉 | • 교차 후 경과: 1/10봉 | • SOXL 기준가: 68.9299 | • EMA5=68.9495 | EMA10=68.9573 | EMA20=68.9721 | • EMA20 단기 기울기(3봉): -0.024% | • EMA20 장기 추세: 🔴 BEARISH | • 장기추세 필터 차단: 없음 | • 현재 최종 방향: 🟢 BULLISH | • 의미: 교차 후 이격·지속 조건을 충족한 조기 경고이며 최종 방향·매수/매도·포지션은 변경하지 않음
+[2026-11-12 03:19:02] ⚠️ [TELEGRAM] HTML 발송 실패 400 | {"ok":false,"error_code":400,"description":"Bad Request: can't parse entities: Unsupported start tag \"\" at byte offset 200"}
+[2026-11-12 03:19:03] ✅ [TELEGRAM] HTML 실패 → 일반 텍스트 재전송 성공
+[2026-11-12 03:19:03] ✅ [USA EMA EARLY CROSS] Telegram sent | bar=202611111318 | direction=🔴 BEARISH | gap510=-0.011% | gap520=-0.033% | confirmed=2/2 | final=🟢 BULLISH
+[2026-11-12 03:19:03] 📈 [EMA520_CROSS] USA bar=202611111318 close=68.9299 EMA5=68.9495 EMA10=68.9573 EMA20=68.9721 gap5/20=-0.033% close/EMA20=-0.061% EMA20_slope(3)=-0.024% cross20=- cross5/10=- candidate=🔴 BEARISH:1/10 aligned=🔴 BEARISH pending=🔴 BEARISH:2/3 direction=🟢 BULLISH trigger=EMA520_CONFIRM_BEARISH_2/3 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.39373757389383757 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.009011877973053029 usa_bearish_early=N usa_bearish_slope5=-0.009011877973053029 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.6388480215521852
+[2026-11-12 03:19:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111318 direction=🟢 BULLISH close=68.9299 REFERENCE=68.9721 trigger=EMA520_CONFIRM_BEARISH_2/3
+[2026-11-12 03:19:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:10] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=344 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:10] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:19:12] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:17] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:19] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:26] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:28] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:30] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:34] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:36] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:39] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:41] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:19:43] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=345 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:19:43] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:46] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:48] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:50] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:53] 📡 [USA DATA] NQ=F 정규 현재=28622.7500 정규종가=28622.7500 정규=+2.813% 애프터/장전=+0.000% 합계=+2.813% 시각=2026-11-12 03:09:51 KST
+[2026-11-12 03:19:55] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:19:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=345 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111319 direction=🔴 BEARISH close=68.9550 prior_trough=68.6514 long_EMA20_slope=+0.593% | EMA5/EMA20 final direction retained
+[2026-11-12 03:20:01] 📈 [EMA520_CROSS] USA bar=202611111319 close=68.9550 EMA5=68.9525 EMA10=68.9576 EMA20=68.9709 gap5/20=-0.027% close/EMA20=-0.023% EMA20_slope(3)=-0.030% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_CONFIRMED_BEARISH ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3701534045112531 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.028222014565804088 usa_bearish_early=N usa_bearish_slope5=-0.028222014565804088 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.5930544887650768
+[2026-11-12 03:20:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111319 direction=🔴 BEARISH close=68.9550 REFERENCE=68.9709 trigger=EMA520_CONFIRMED_BEARISH
+[2026-11-12 03:20:01] ✅ [EMA_PRIMARY_ENTRY] USA 🟢 BULLISH→🔴 BEARISH | chart=SOXL interval=1m price=68.9550 | event=EMA_PRIMARY_ENTR | existing risk/order gates retained
+[2026-11-12 03:20:01] 🔍 [GAINZALGO] 🟢 BULLISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=새 완료 1분봉 EMA5/EMA20 교차 | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 완료 1분봉 방향전환 확정: 🟢 BULLISH → 🔴 BEARISH
+• 완료 1분봉: NY 2026-11-11 13:19 / KST 2026-11-12 03:19 | 종가=68.9550
+• EMA 값: EMA5=68.9525, EMA10=68.9576, EMA20=68.9709
+• 전환 근거: EMA5/20 이격=-0.027%, EMA20 기울기=-0.030%, EMA5/10 교차=NONE, EMA5/20 교차=NONE
+• 승인 조건: trigger=EMA520_CONFIRMED_BEARISH, EMA20 추세=🔴 BEARISH, EMA20 추세 기울기=-0.370%
+• 세부 판정: EMA510_CANDIDATE + EMA520_CONFIRM | 🔴 BEARISH close=68.9550 EMA5=68.9525 EMA10=68.9576 EMA20=68.9709 | EMA510=NONE candidate=🟡 NEUTRAL:0/10 | EMA20_slope=-0.030% gap5/20=-0.027% cross20=NONE | pending=🟡 NEUTRAL:0/2 trigger=EMA520_CONFIRMED_BEARISH | EMA20_TREND=🔴 BEARISH slope=-0.3701534045112531 blocked=NONE | USA_BULLISH_EARLY=N slope5=-0.028222014565804088 | entry_filter=0/0 ALLOW | USA_BEARISH_STRUCTURE_OBSERVE_ONLY prior_trough=68.6514 long_slope=+0.593% | EMA5/EMA20 direction retained
+[2026-11-12 03:20:01] 🧭 [SWITCH AUDIT] USA 🟢 BULLISH→🔴 BEARISH | KODEX5=-0.21706099413936197% 15m=0.2865121149538963% range15=0.84498834498834% eff15=0.13210836909871246 | K200F5=NA% basis=NA% USDKRW5=0.15116173382909714% DIV=N/A | count=6
+[2026-11-12 03:20:02] 🧪 [USA OBS VIRTUAL CLOSE] SOXL 69.1050→68.9550 | simulated_sell=68.9205 buy=10559.48 sell=10526.02 pnl=-33.45 | reason=SIGNAL_SWITCH slippage=0.050%/side
+[2026-11-12 03:20:02] 🧪 [USA OBS VIRTUAL BUY] SOXS direction=🔴 BEARISH reference=42.5000 simulated_buy=42.5212 qty=247.547398 amount=10526.02 | entry_filter=ALLOW slippage=0.050%/side
+[2026-11-12 03:20:02] 👁️ [관망 모드] 🔴 BEARISH 진입 후보
+• 최초 FINAL=🔴 BEARISH
+• LEV=26 / INV=0
+• 자동 매도/매수는 실행되지 않습니다.
+[2026-11-12 03:20:02] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:20:02] 📌 [매매] USA | REGULAR
+• 시각: 2026-11-12 03:20:02 KST
+• 방향: 🟢 BULLISH → 🔴 BEARISH (하락)
+• 판단: SOXS 매수 / SOXL 청산 타이밍
+• 근거: 5분 BOS 하락 방향 유지
+• 기준가: SOXL $68.95 | SOXS $42.50
+• 상태: 👁️ 관망모드 · 주문 없음
+[2026-11-12 03:20:03] ✅ [매매] USA 단일 매매 Telegram 전송 | direction=🔴 BEARISH | 선택기준가=SOXS=42.5000 | 가격조회시각=2026-11-12 03:20:02 KST | 체결가는 별도 체결로그 참조
+[2026-11-12 03:20:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:05] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=🔴 BEARISH
+[2026-11-12 03:20:07] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-12 03:20:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:33] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:20:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:54] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:20:57] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟢 BULLISH(OBSERVATION_ONLY) | SOXX=🟢 BULLISH(CONTEXT) | NQ=5분 단기 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-12 03:20:57] 📡 [USA DATA] NQ=F 정규 현재=28636.5000 정규종가=28636.5000 정규=+2.862% 애프터/장전=+0.000% 합계=+2.862% 시각=2026-11-12 03:10:55 KST
+[2026-11-12 03:20:58] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111320 direction=🔴 BEARISH close=68.9513 prior_trough=68.6514 long_EMA20_slope=+0.552% | EMA5/EMA20 final direction retained
+[2026-11-12 03:21:01] 📈 [EMA520_CROSS] USA bar=202611111320 close=68.9513 EMA5=68.9521 EMA10=68.9565 EMA20=68.9691 gap5/20=-0.025% close/EMA20=-0.026% EMA20_slope(3)=-0.011% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🔴 BEARISH pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.3231891509432372 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.028116445001302726 usa_bearish_early=N usa_bearish_slope5=-0.028116445001302726 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.5523363639190482
+[2026-11-12 03:21:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111320 direction=🔴 BEARISH close=68.9513 REFERENCE=68.9691 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:21:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=346 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:04] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:04] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:21:06] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:13] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:15] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:20] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:22] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:29] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:36] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:36] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:21:40] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:42] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:49] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:51] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:56] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:21:59] 📡 [USA DATA] NQ=F 정규 현재=28647.2500 정규종가=28647.2500 정규=+2.901% 애프터/장전=+0.000% 합계=+2.901% 시각=2026-11-12 03:11:57 KST
+[2026-11-12 03:21:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:03] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111321 direction=🔴 BEARISH close=68.9900 prior_trough=68.6514 long_EMA20_slope=+0.490% | EMA5/EMA20 final direction retained
+[2026-11-12 03:22:03] 📈 [EMA520_CROSS] USA bar=202611111321 close=68.9900 EMA5=68.9522 EMA10=68.9542 EMA20=68.9662 gap5/20=-0.020% close/EMA20=+0.035% EMA20_slope(3)=-0.009% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=- pending=🟡 NEUTRAL:0/2 direction=🔴 BEARISH trigger=EMA520_WAIT_CROSS ema20_trend=🔴 BEARISH ema20_slope(20)=-0.26586200795575277 ema20_blocked=- usa_bullish_early=N usa_bullish_slope5=-0.036610544052517735 usa_bearish_early=N usa_bearish_slope5=-0.036610544052517735 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.49049911416341185
+[2026-11-12 03:22:03] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111321 direction=🔴 BEARISH close=68.9900 REFERENCE=68.9662 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:22:03] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=347 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:08] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:08] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:22:10] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:17] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:24] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:31] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:41] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:41] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:22:44] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:53] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:22:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:00] 📡 [USA DATA] NQ=F 정규 현재=28642.2500 정규종가=28642.2500 정규=+2.883% 애프터/장전=+0.000% 합계=+2.883% 시각=2026-11-12 03:12:59 KST
+[2026-11-12 03:23:01] 🛡️ [USA_BEARISH_STRUCTURE_OBSERVE_ONLY] bar=202611111322 direction=🔴 BEARISH close=69.1950 prior_trough=68.6514 long_EMA20_slope=+0.451% | EMA5/EMA20 final direction retained
+[2026-11-12 03:23:01] 📈 [EMA520_CROSS] USA bar=202611111322 close=69.1950 EMA5=69.0454 EMA10=69.0062 EMA20=68.9927 gap5/20=+0.076% close/EMA20=+0.293% EMA20_slope(3)=+0.032% cross20=🟢 BULLISH cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟢 BULLISH:1/2 direction=🔴 BEARISH trigger=EMA520_REVERSAL_GUARD_BULLISH_1/2 ema20_trend=🔴 BEARISH ema20_slope(20)=-0.16630410227151948 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.023446133529936297 usa_bearish_early=N usa_bearish_slope5=0.023446133529936297 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.4511903634802472
+[2026-11-12 03:23:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111322 direction=🔴 BEARISH close=69.1950 REFERENCE=68.9927 trigger=EMA520_REVERSAL_GUARD_BULLISH_1/2
+[2026-11-12 03:23:01] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:01] 🔔 [NAVER CROSS BRIEFING] EMA5/EMA20 cross queued | USA:2026-11-11:202611111322:GOLDEN_CROSS | raw_cross=🟢 BULLISH accepted_cross=🟢 BULLISH filtered=False | Quant(reference)=🔴 BEARISH | cooldown=300s
+[2026-11-12 03:23:03] ⏭️ [NAVER CROSS BRIEFING] skipped — no fresh Naver briefing cache | status=PUBLICATION_DATE_UNAVAILABLE
+[2026-11-12 03:23:05] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:07] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:09] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:12] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=348 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:12] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:23:14] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:16] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:19] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:21] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:23] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:26] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:28] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:30] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:33] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:35] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:37] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:39] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:43] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:43] 📌 [TRADING STATUS] USA | REGULAR | 🔴 BEARISH | 목표=SOXS | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:23:46] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:48] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:50] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:52] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:55] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:57] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:23:59] 🔍 [QUANT] 🔴 BEARISH → 🔴 BEARISH | bars=349 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🔴 BEARISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🔴 BEARISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🔴 BEARISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:02] 📡 [USA DATA] NQ=F 정규 현재=28641.5000 정규종가=28641.5000 정규=+2.880% 애프터/장전=+0.000% 합계=+2.880% 시각=2026-11-12 03:14:00 KST
+[2026-11-12 03:24:03] 🛡️ [USA_BULLISH_STRUCTURE_OBSERVE_ONLY] bar=202611111323 direction=🟢 BULLISH close=69.2550 prior_peak=69.6850 long_EMA20_slope=+0.380% | EMA5/EMA20 final direction retained
+[2026-11-12 03:24:03] 🟢 [USA EMA 상승 후보] 골든/데드 크로스 확인 | • 감지 시각: 2026-11-12 03:24:03 KST | • 완료봉: 202611111323 | • 교차 방향: 상승(골든크로스) | • EMA 정렬: EMA5 > EMA10 및 EMA20 | • EMA5-EMA10 이격: +0.092% (최소 마진 없음) | • EMA5-EMA20 이격: +0.140% (최소 마진 없음) | • 유지 확인: 2/2개 완료봉 | • 교차 후 경과: 1/10봉 | • SOXL 기준가: 69.2550 | • EMA5=69.1141 | EMA10=69.0507 | EMA20=69.0173 | • EMA20 단기 기울기(3봉): +0.078% | • EMA20 장기 추세: 🔴 BEARISH | • 장기추세 필터 차단: 없음 | • 현재 최종 방향: 🟢 BULLISH | • 의미: 교차 후 이격·지속 조건을 충족한 조기 경고이며 최종 방향·매수/매도·포지션은 변경하지 않음
+[2026-11-12 03:24:04] ✅ [USA EMA EARLY CROSS] Telegram sent | bar=202611111323 | direction=🟢 BULLISH | gap510=+0.092% | gap520=+0.140% | confirmed=2/2 | final=🟢 BULLISH
+[2026-11-12 03:24:04] 📈 [EMA520_CROSS] USA bar=202611111323 close=69.2550 EMA5=69.1141 EMA10=69.0507 EMA20=69.0173 gap5/20=+0.140% close/EMA20=+0.344% EMA20_slope(3)=+0.078% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_CONFIRMED_BULLISH ema20_trend=🔴 BEARISH ema20_slope(20)=-0.08016936209275238 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.06476318127650593 usa_bearish_early=N usa_bearish_slope5=0.06476318127650593 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=Y bull_structure=OBSERVE kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.3800946193778021
+[2026-11-12 03:24:04] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111323 direction=🟢 BULLISH close=69.2550 REFERENCE=69.0173 trigger=EMA520_CONFIRMED_BULLISH
+[2026-11-12 03:24:04] 🛑 [EMA WHIPSAW SELL-ONLY] USA | 신규 자동 BUY 차단, 자동매매 상태에 따른 SELL 보호 적용 | flips_10m=3 | whipsaws_10m=2 | bar=202611111323
+[2026-11-12 03:24:04] 👁️ [EMA WHIPSAW] USA AUTO OFF — 관망모드이므로 강제매도/자동손절 실주문 생략 | 신규 자동매수 잠금 상태만 기록
+[2026-11-12 03:24:04] 🛑 [EMA5/20 휩소 보호 발동] USA | • 최근 10분 EMA 방향 전환: 3회 (휩소 2회) | • 신규 자동매수: 차단 — /auto on으로 수동 재개 | • AUTO OFF(관망): 강제매도/자동손절 실주문 실행 안 함 | • AUTO OFF: 실제 청산 주문 생략
+[2026-11-12 03:24:05] 🔍 [QUANT] 🔴 BEARISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=새 완료 1분봉 EMA5/EMA20 교차 | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:05] 🧭 [SWITCH AUDIT] USA 🔴 BEARISH→🟢 BULLISH | KODEX5=0.4642054108943139% 15m=0.7623925157498102% range15=0.8513425016371867% eff15=0.3287327478042678 | K200F5=NA% basis=NA% USDKRW5=0.22525629320846452% DIV=N/A | count=7
+[2026-11-12 03:24:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:14] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:14] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:24:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:27] 📊 [USA KIS MINUTE SOURCE] SOXS AMS 완료 1분봉 | rows=350 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:24:27] 🗃️ [USA SESSION HISTORY] session=REGULAR | sampled=SOXS:350
+[2026-11-12 03:24:28] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:30] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:32] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:35] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:37] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:39] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:45] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:24:48] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:50] 📊 [USA KIS MINUTE SOURCE] SOXL AMS 완료 1분봉 | rows=350 | source_timezone=America/New_York | session=REGULAR
+[2026-11-12 03:24:50] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:52] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:55] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:57] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:24:59] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:01] 📈 [EMA520_CROSS] USA bar=202611111324 close=69.2250 EMA5=69.1511 EMA10=69.0824 EMA20=69.0370 gap5/20=+0.165% close/EMA20=+0.272% EMA20_slope(3)=+0.095% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=FLAT ema20_slope(20)=-0.008147258937984958 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.09587947662270668 usa_bearish_early=N usa_bearish_slope5=0.09587947662270668 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.31933670041288664
+[2026-11-12 03:25:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111324 direction=🟢 BULLISH close=69.2250 REFERENCE=69.0370 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:25:01] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:04] 📡 [USA DATA] NQ=F 정규 현재=28642.5000 정규종가=28642.5000 정규=+2.883% 애프터/장전=+0.000% 합계=+2.883% 시각=2026-11-12 03:15:01 KST
+[2026-11-12 03:25:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=350 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:07] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:07] ℹ️ [USA SIGNAL HOLD] REGULAR 동일 신호 유지 → 재알림/재매매 없음 | direction=🟢 BULLISH
+[2026-11-12 03:25:10] ℹ️ [MODE] 유지: USA | SESSION=REGULAR (MarketType=USA)
+[2026-11-12 03:25:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:13] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:15] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:17] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:17] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:25:20] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:22] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:29] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:34] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:36] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:38] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:43] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:49] 🛡️ [USA MACRO STALL] level=MACRO_STALL_WATCH | ZN=F price=106.05 CL=F price=87.27 | ^TNX yield=+5.00% | NQ 5/15m=+0.03%/+0.12% SOXX 15m=+0.17% | block_all=False block_bullish=False | 10Y 선물·WTI 동시 고점 정체 감지; NQ/SOXX의 약세 또는 횡보 확인 대기
+[2026-11-12 03:25:49] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:49] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:25:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:54] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:25:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:00] 📈 [EMA520_CROSS] USA bar=202611111325 close=69.2514 EMA5=69.1856 EMA10=69.1138 EMA20=69.0579 gap5/20=+0.185% close/EMA20=+0.280% EMA20_slope(3)=+0.095% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.05346689534049265 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.13660037347633658 usa_bearish_early=N usa_bearish_slope5=0.13660037347633658 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.294925539451496
+[2026-11-12 03:26:00] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111325 direction=🟢 BULLISH close=69.2514 REFERENCE=69.0579 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:26:00] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:05] 🌎 [USA MARKET CONTEXT] refreshed | PHLX_SOX=🟢 BULLISH(OBSERVATION_ONLY) | SOXX=🟢 BULLISH(CONTEXT) | NQ=5·15분 동반 | VIX=뚜렷한 변화 없음 | final/trade direction remains SOXL/SOXS QUANT
+[2026-11-12 03:26:06] 📡 [USA DATA] NQ=F 정규 현재=28648.2500 정규종가=28648.2500 정규=+2.904% 애프터/장전=+0.000% 합계=+2.904% 시각=2026-11-12 03:16:03 KST
+[2026-11-12 03:26:06] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=351 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:09] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:13] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:15] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:17] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:19] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:19] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:26:22] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:24] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:26] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:29] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:33] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:36] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:38] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:43] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:45] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:47] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:51] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:26:54] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:56] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:26:58] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:00] 📈 [EMA520_CROSS] USA bar=202611111326 close=69.3200 EMA5=69.2390 EMA10=69.1571 EMA20=69.0862 gap5/20=+0.221% close/EMA20=+0.338% EMA20_slope(3)=+0.100% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.1455242283348257 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.16637226899727242 usa_bearish_early=N usa_bearish_slope5=0.16637226899727242 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.29471011302635297
+[2026-11-12 03:27:01] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111326 direction=🟢 BULLISH close=69.3200 REFERENCE=69.0862 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:27:01] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:03] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:05] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:08] 📡 [USA DATA] NQ=F 정규 현재=28645.2500 정규종가=28645.2500 정규=+2.893% 애프터/장전=+0.000% 합계=+2.893% 시각=2026-11-12 03:17:07 KST
+[2026-11-12 03:27:08] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:11] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=352 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:15] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:17] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:19] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:21] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:27:24] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:26] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:28] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:31] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:33] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:35] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:37] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:40] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:42] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:44] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:47] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:49] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:55] 🛡️ [USA MACRO STALL] level=MACRO_STALL_CHOP | ZN=F price=106.05 CL=F price=87.10 | ^TNX yield=+5.00% | NQ 5/15m=+0.03%/+0.12% SOXX 15m=+0.12% | block_all=True block_bullish=True | 10Y 선물·WTI 동시 고점 정체 + NQ/SOXX 횡보 | 방향성이 확인될 때까지 모든 신규진입 보류
+[2026-11-12 03:27:55] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:27:55] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:27:57] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:00] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=353 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:02] 📈 [EMA520_CROSS] USA bar=202611111327 close=69.3150 EMA5=69.2654 EMA10=69.1865 EMA20=69.1084 gap5/20=+0.227% close/EMA20=+0.299% EMA20_slope(3)=+0.103% cross20=- cross5/10=- candidate=🟡 NEUTRAL:0/10 aligned=🟢 BULLISH pending=🟡 NEUTRAL:0/2 direction=🟢 BULLISH trigger=EMA520_WAIT_CROSS ema20_trend=🟢 BULLISH ema20_slope(20)=0.2118117835418598 ema20_blocked=- usa_bullish_early=Y usa_bullish_slope5=0.1683753932519627 usa_bearish_early=N usa_bearish_slope5=0.1683753932519627 usa_bearish_fast=N fast_confirm=0/3 bull_reversal_lock=N bull_structure=OK kor_recovery_override=N kor_bearish_early=N kor_bearish_early_confirm=0/2 kor_fast_bearish=N kor_fast_bullish=N prior_peak=69.685 long_slope=0.29766277168703503
+[2026-11-12 03:28:02] 🧭 [USA_FIXED_TREND_TRACK] USA bar=202611111327 direction=🟢 BULLISH close=69.3150 REFERENCE=69.1084 trigger=EMA520_WAIT_CROSS
+[2026-11-12 03:28:02] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:04] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:06] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:09] 📡 [USA DATA] NQ=F 정규 현재=28646.0000 정규종가=28646.0000 정규=+2.896% 애프터/장전=+0.000% 합계=+2.896% 시각=2026-11-12 03:18:06 KST
+[2026-11-12 03:28:10] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:12] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:16] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:18] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:21] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:23] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:25] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:25] 📌 [TRADING STATUS] USA | REGULAR | 🟢 BULLISH | 목표=SOXL | 단계=OBSERVATION | 체결누적=0주 | 자동매매=OFF(관망)
+[2026-11-12 03:28:27] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:30] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:32] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:34] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:37] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:39] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:41] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:44] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:46] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:48] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:51] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:53] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
+[2026-11-12 03:28:57] 🔍 [QUANT] 🟢 BULLISH → 🟢 BULLISH | bars=354 | mode=USA | entry_filter=0/0 ALLOW
+최종 방향=🟢 BULLISH | 방향 근거=마지막 확정 이벤트 유지 (EMA520_CROSS) | EMA 후보=🟢 BULLISH/🟢 BULLISH | EMA5/EMA20 1분 방향=🟢 BULLISH | BOS/CHoCH 관리 이벤트 대기 | 최근 확정 BOS 상승 방향 유지 | Lower High 구조 형성 — 중간 지지 68.9300 종가 이탈 대기
