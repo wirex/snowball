@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.13.09
+# 11.13.09: Enforce 15m/60m agreement for entries and reversals, defer direction flips during 07:00-10:00 KST, make 5m CHoCH warning-only, and retain positions overnight.
 # Version: 11.13.08
 # 11.13.08: Add persistent 15m/60m trend agreement, reduce 5m CHoCH whipsaw exits, block automated trades 07:00-10:00 KST, and carry positions overnight.
 # Version: 11.13.07
@@ -439,7 +441,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.13.08"
+VERSION = "11.13.09"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -3036,6 +3038,47 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
 
     # GAP / CLOSED never permit automatic orders.
     return False
+
+
+def is_midterm_no_trade_window_kst(now_kst=None) -> bool:
+    """Return True inside the configured KST no-automatic-trading window.
+
+    Quant/data processing continues during this window. Emergency stop and
+    risk-liquidation paths are independent and are not gated by this helper.
+    """
+    try:
+        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
+        current_minute = int(now_kst.hour) * 60 + int(now_kst.minute)
+
+        def _to_minute(value, default):
+            text = str(value or default).strip()
+            if not re.fullmatch(r"\d{2}:\d{2}", text):
+                text = default
+            hour, minute = (int(part) for part in text.split(":"))
+            if hour > 23 or minute > 59:
+                text = default
+                hour, minute = (int(part) for part in text.split(":"))
+            return hour * 60 + minute
+
+        start_minute = _to_minute(
+            LIVE_CONFIG.get("MIDTERM_NO_TRADE_START_KST"), "07:00"
+        )
+        end_minute = _to_minute(
+            LIVE_CONFIG.get("MIDTERM_NO_TRADE_END_KST"), "10:00"
+        )
+        if start_minute == end_minute:
+            return False
+        if start_minute < end_minute:
+            return start_minute <= current_minute < end_minute
+        return current_minute >= start_minute or current_minute < end_minute
+    except Exception as exc:
+        log_event_keepalive(
+            "MIDTERM_NO_TRADE_WINDOW_CHECK_ERROR",
+            f"⚠️ [MIDTERM TIME GATE] KST 시간 확인 실패: {type(exc).__name__}: {exc}",
+            interval_sec=300,
+        )
+        # Fail closed for automated decision execution when time parsing fails.
+        return True
 
 
 def is_observation_mode() -> bool:
@@ -11462,9 +11505,27 @@ def _apply_midterm_context_to_quant_result(df, mode, quant_result):
     context["MIDTERM_RAW_1M_PREVIOUS_DIRECTION"] = raw_previous
     context["MIDTERM_TICKER"] = ticker
 
-    accepted = normalize_bos_direction(context.get("MIDTERM_DIRECTION"))
-    if accepted not in ("BULLISH", "BEARISH"):
+    candidate_direction = normalize_bos_direction(context.get("MIDTERM_DIRECTION"))
+    if candidate_direction not in ("BULLISH", "BEARISH"):
+        candidate_direction = previous_direction
+    direction_deferred = bool(
+        candidate_direction in ("BULLISH", "BEARISH")
+        and candidate_direction != previous_direction
+        and is_midterm_no_trade_window_kst()
+    )
+    context["MIDTERM_CANDIDATE_DIRECTION"] = candidate_direction
+    context["MIDTERM_DIRECTION_DEFERRED"] = direction_deferred
+    if direction_deferred:
         accepted = previous_direction
+        context["MIDTERM_ENTRY_ALLOWED"] = False
+        context["MIDTERM_DIRECTION"] = previous_direction
+        context["MIDTERM_REASON"] = (
+            f"{context.get('MIDTERM_REASON') or '15m/60m 합의'} "
+            "| KST 07:00~10:00 자동매매 제외 시간 — 방향 전환은 10:00 이후 재확인"
+        )
+    else:
+        accepted = candidate_direction
+        context["MIDTERM_DIRECTION_DEFERRED"] = False
     changed = bool(accepted in ("BULLISH", "BEARISH") and accepted != previous_direction)
     context["MIDTERM_DIRECTION"] = accepted
     context["MIDTERM_PREVIOUS_DIRECTION"] = previous_direction
@@ -11500,6 +11561,13 @@ def _apply_midterm_context_to_quant_result(df, mode, quant_result):
             f"| 15m={context.get('MIDTERM_15M_DIRECTION')} | 1m={raw_direction} "
             f"| 15m_bar={context.get('MIDTERM_15M_BAR_KEY')} "
             f"| 60m_bar={context.get('MIDTERM_60M_BAR_KEY')}"
+        )
+    elif bool(context.get("MIDTERM_DIRECTION_DEFERRED", False)):
+        log_event_keepalive(
+            f"MIDTERM_DIRECTION_DEFERRED_{mode}",
+            f"⏸️ [MIDTERM DIRECTION DEFERRED] {mode} 후보={context.get('MIDTERM_CANDIDATE_DIRECTION')} "
+            "| KST 07:00~10:00 거래 제외 — 10:00 이후 상위 시간봉 합의 재확인",
+            interval_sec=120,
         )
     elif not bool(context.get("MIDTERM_READY", False)):
         log_event_keepalive(
@@ -13456,6 +13524,17 @@ def execute_decision(
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
 
+    if not risk_exit_only and is_midterm_no_trade_window_kst():
+        log_event_keepalive(
+            f"MIDTERM_AUTO_TRADE_TIME_BLOCK_{mode}",
+            f"⏸️ [MIDTERM AUTO TRADE BLOCK] {mode} KST "
+            f"{LIVE_CONFIG.get('MIDTERM_NO_TRADE_START_KST', '07:00')}~"
+            f"{LIVE_CONFIG.get('MIDTERM_NO_TRADE_END_KST', '10:00')} "
+            "| 계산/추세 추적은 계속, 일반 자동 BUY/SELL은 보류",
+            interval_sec=120,
+        )
+        return True
+
     if (
         isinstance(quant_result, dict)
         and bool(quant_result.get("EMA520_WHIPSAW_SHUTDOWN", False))
@@ -13495,6 +13574,31 @@ def execute_decision(
     )
     entry_allowed = bool(initial_entry_allowed) and not bool(risk_exit_only)
     entry_filter_allowed = bool(entry_filter_allowed)
+    if (
+        not risk_exit_only
+        and mode in ("KOR", "USA")
+        and bool(LIVE_CONFIG.get("MIDTERM_TREND_ENABLED", True))
+    ):
+        _midterm_ready = bool(
+            quant_result.get("MIDTERM_READY", False)
+            if isinstance(quant_result, dict) else False
+        )
+        _midterm_aligned = bool(
+            quant_result.get("MIDTERM_ENTRY_ALLOWED", False)
+            if isinstance(quant_result, dict) else False
+        )
+        if not (_midterm_ready and _midterm_aligned):
+            entry_allowed = False
+            log_event_keepalive(
+                f"MIDTERM_ENTRY_BLOCK_{mode}",
+                f"🛡️ [MIDTERM ENTRY BLOCK] {mode} 신규진입 보류 "
+                f"| ready={'Y' if _midterm_ready else 'N'} "
+                f"| 15m={quant_result.get('MIDTERM_15M_DIRECTION', 'N/A') if isinstance(quant_result, dict) else 'N/A'} "
+                f"| 60m={quant_result.get('MIDTERM_60M_DIRECTION', 'N/A') if isinstance(quant_result, dict) else 'N/A'} "
+                f"| 1m={quant_result.get('MIDTERM_RAW_1M_DIRECTION', 'N/A') if isinstance(quant_result, dict) else 'N/A'} "
+                "| 상위 시간봉과 단기 방향 합의 전 신규진입 금지",
+                interval_sec=120,
+            )
     if risk_exit_only:
         entry_allowed = False
         if isinstance(quant_result, dict):
@@ -13716,7 +13820,7 @@ def execute_decision(
                 record_usa_observation_virtual_signal(
                     direction=trigger_signal,
                     prices={},
-                    entry_allowed=bool(initial_entry_allowed and entry_filter_allowed),
+                    entry_allowed=bool(entry_allowed and entry_filter_allowed),
                     signal_time=datetime.now(ZoneInfo("Asia/Seoul")).isoformat(),
                 )
             except Exception as _usa_obs_virtual_error:
@@ -15667,6 +15771,25 @@ def close_all_positions_at_market_close():
     mode = LIVE_CONFIG.get("CURRENT_MODE", "KOR")
     if mode not in ("KOR", "USA"):
         mode = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
+
+    if bool(LIVE_CONFIG.get("MIDTERM_HOLD_OVERNIGHT_ENABLED", True)):
+        hold_message = (
+            f"🌙 [MIDTERM OVERNIGHT HOLD] {mode} 세션 종료 — 전략 ETF 보유분 유지\\n"
+            "• 장마감 전량청산 생략\\n"
+            "• 다음 거래 세션에서 15분/60분 추세를 재평가\\n"
+            "• 기존 하드스탑/소프트스탑 및 긴급 위험청산 보호 유지"
+        )
+        if not bool(LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED", False)):
+            log_to_all(COL_SUMM, hold_message)
+            send_telegram_message(hold_message)
+        LIVE_CONFIG["MARKET_CLOSE_DONE"] = True
+        LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
+        LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = False
+        LIVE_CONFIG["MARKET_CLOSE_TS"] = time.time()
+        log_to_file(
+            f"🌙 [MIDTERM OVERNIGHT HOLD] {mode} 강제 전량청산 생략 — 보유상태 유지"
+        )
+        return True
 
     # 장마감 처리 중임을 다른 스레드에 명시한다.
     LIVE_CONFIG["MARKET_CLOSE_IN_PROGRESS"] = True
@@ -18612,7 +18735,11 @@ def check_market_time():
             # Quant 분석/매매 신호 처리는 계속한다. 일반 매매는 주문 시간 게이트가 막는다.
             if not LIVE_CONFIG.get("MARKET_CLOSE_DONE"):
                 if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED"):
-                    close_msg = "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시"
+                    close_msg = (
+                        "🌙 [국내장 마감] 15:20 — 중기 보유 정책에 따라 포지션 익일 유지"
+                        if bool(LIVE_CONFIG.get("MIDTERM_HOLD_OVERNIGHT_ENABLED", True))
+                        else "⏰ [장마감 청산] 국내장 마감 임박 (15:20) → 보유 포지션 전량 청산 개시"
+                    )
                     log_to_all(COL_SUMM, close_msg)
                     send_telegram_message(close_msg)
                     LIVE_CONFIG["MARKET_CLOSE_NOTIFIED"] = True
@@ -18642,9 +18769,17 @@ def check_market_time():
                 if not LIVE_CONFIG.get("MARKET_CLOSE_DONE", False):
                     close_label = usa_daymarket_close_window_label(now_ny)
                     close_msg = (
-                        f"⏰ [USA DAY 일일 청산] 주간거래 종료 전 전량 청산 개시\n"
-                        f"• 청산 구간: {close_label}\n"
-                        "• 신규 자동매수/매도는 중단하고 보유 SOXL/SOXS를 정리합니다."
+                        (
+                            f"🌙 [USA DAY 세션 종료] 중기 보유 정책 — 익일 세션까지 포지션 유지\n"
+                            f"• 세션 종료 구간: {close_label}\n"
+                            "• 전량청산은 생략하며, 다음 거래 세션에서 추세를 재평가합니다."
+                        )
+                        if bool(LIVE_CONFIG.get("MIDTERM_HOLD_OVERNIGHT_ENABLED", True))
+                        else (
+                            f"⏰ [USA DAY 일일 청산] 주간거래 종료 전 전량 청산 개시\n"
+                            f"• 청산 구간: {close_label}\n"
+                            "• 신규 자동매수/매도는 중단하고 보유 SOXL/SOXS를 정리합니다."
+                        )
                     )
                     if not LIVE_CONFIG.get("MARKET_CLOSE_NOTIFIED", False):
                         log_to_all(COL_SUMM, close_msg)
@@ -18676,7 +18811,7 @@ def check_market_time():
                 if is_observation_mode():
                     try:
                         virtual_summary = format_usa_observation_virtual_daily_summary(
-                            close_open_position=True
+                            close_open_position=not bool(LIVE_CONFIG.get('MIDTERM_HOLD_OVERNIGHT_ENABLED', True))
                         )
                         stats_msg += "\n" + virtual_summary
                     except Exception as _usa_virtual_summary_error:
@@ -18717,13 +18852,13 @@ def check_market_time():
             return True
 
         if usa_session == "GAP":
-            # 기본 AFTER 종료 KST 07:00 ~ DAY 시작 10:00: 방향/상태는 유지하되 주문은 중단.
+            # KST 07:00~10:00은 데이터/추세 상태를 계속 계산하되 자동 주문만 금지한다.
             LIVE_CONFIG["USA_SESSION"] = usa_session
             log_event_keepalive(
                 "USA_AFTER_TO_DAY_GAP",
-                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | 기본 AFTER 종료 후 DAY 시작 전 | 자동주문 중단"
+                "⏸️ [USA SESSION GAP] KST 07:00~10:00 | 계산/상태 추적 계속 · 자동 BUY/SELL 중단"
             )
-            return False
+            return True
 
         # CLOSED는 분석/자동주문 모두 중지한다.
         LIVE_CONFIG["USA_SESSION"] = usa_session
@@ -27890,6 +28025,47 @@ def data_thread():
                             and _bos_event_key
                             and _bos_event_key != str(_action_state.get("last_event_key") or "")
                         )
+                        _midterm_active_for_actions = bool(
+                            LIVE_CONFIG.get("MIDTERM_TREND_ENABLED", True)
+                            and quant_result.get("MIDTERM_ENABLED", False)
+                        )
+                        if (
+                            _midterm_active_for_actions
+                            and _bos_fresh_for_action
+                            and "CHOCH" in _bos_event_type
+                            and _bos_direction_for_entry in ("BULLISH", "BEARISH")
+                            and _ema_primary_direction in ("BULLISH", "BEARISH")
+                            and _bos_direction_for_entry != _ema_primary_direction
+                        ):
+                            _warning_states = LIVE_CONFIG.setdefault(
+                                "_MIDTERM_5M_CHOCH_WARNING_STATE", {}
+                            )
+                            if not isinstance(_warning_states, dict):
+                                _warning_states = {}
+                                LIVE_CONFIG["_MIDTERM_5M_CHOCH_WARNING_STATE"] = _warning_states
+                            if str(_warning_states.get(mode) or "") != _bos_event_key:
+                                _warning_states[mode] = _bos_event_key
+                                _warning_message = (
+                                    f"🟡 [5분 CHoCH 경고] {mode}\\n"
+                                    f"• 5분 구조 반전: {_bos_direction_for_entry}\\n"
+                                    f"• 현재 중기 방향: {_ema_primary_direction}\\n"
+                                    "• 조치: 즉시 청산/반대 진입하지 않음\\n"
+                                    "• 확인: 15분 EMA5/20 + 60분 EMA20/50 방향 전환 대기\\n"
+                                    "• 보호: 기존 손절 및 긴급 위험청산은 계속 작동"
+                                )
+                                try:
+                                    send_telegram_message(_warning_message)
+                                except Exception as _midterm_choch_alert_error:
+                                    log_to_file(
+                                        f"⚠️ [MIDTERM 5M CHOCH ALERT] {mode} "
+                                        f"{type(_midterm_choch_alert_error).__name__}: {_midterm_choch_alert_error}"
+                                    )
+                                log_to_file(
+                                    f"🟡 [MIDTERM 5M CHOCH WARNING] {mode} "
+                                    f"| CHoCH={_bos_direction_for_entry} "
+                                    f"| held_direction={_ema_primary_direction} "
+                                    "| exit order suppressed pending 15m/60m confirmation"
+                                )
                         _ema_direction_changed = bool(
                             quant_result.get("EMA520_DIRECTION_CHANGED", False)
                             and not ema520_warmup_active
@@ -27927,7 +28103,7 @@ def data_thread():
                             ema_bar_key=str(quant_result.get("EMA520_BAR_KEY") or ""),
                             bos_direction=_bos_direction_for_entry,
                             bos_event_type=_bos_event_type,
-                            bos_new_event=_bos_direction_event_new,
+                            bos_new_event=(_bos_direction_event_new and not _midterm_active_for_actions),
                             bos_event_key=_bos_event_key,
                             bos_bar_key=_bos_bar_key,
                             bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
@@ -28041,7 +28217,11 @@ def data_thread():
                             _ema_primary_direction,
                             _bos_direction_for_entry,
                             _bos_event_type,
-                            bool(_bos_direction_event_new and _bos_event_is_latest),
+                            bool(
+                                _bos_direction_event_new
+                                and _bos_event_is_latest
+                                and not _midterm_active_for_actions
+                            ),
                             _ema_direction_changed,
                             bos_prior_direction=_bos_prior_direction_for_action,
                             bos_status=_bos_status_for_action,
@@ -30024,6 +30204,7 @@ def data_thread():
                 )
                 execute_time_allowed = (
                     (_ema_primary_choch_exit or not open_quiet)
+                    and (_ema_primary_choch_exit or not is_midterm_no_trade_window_kst())
                     and (
                         _ema_primary_choch_exit
                         or kor_gap_open_entry_active
@@ -30137,7 +30318,11 @@ def data_thread():
                                     str(KOR_LEV).upper(): float(kor_lev_price or 0.0),
                                     str(KOR_INV).upper(): float(kor_inv_price or 0.0),
                                 },
-                                entry_allowed=bool(entry_filter_allowed),
+                                entry_allowed=bool(
+                                    entry_filter_allowed
+                                    and quant_result.get("MIDTERM_READY", False)
+                                    and quant_result.get("MIDTERM_ENTRY_ALLOWED", False)
+                                ),
                                 signal_time=signal_price_lookup_kst,
                             )
                         except Exception as _kor_virtual_signal_error:
@@ -30208,6 +30393,11 @@ def data_thread():
                     )
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
+                    elif is_midterm_no_trade_window_kst() and not _ema_primary_choch_exit:
+                        exec_result_text = (
+                            f"⏸️ KST {LIVE_CONFIG.get('MIDTERM_NO_TRADE_START_KST', '07:00')}~"
+                            f"{LIVE_CONFIG.get('MIDTERM_NO_TRADE_END_KST', '10:00')} 거래 제외 시간 — 신호만 기록"
+                        )
                     elif not is_regular_auto_trade_session(
                         mode,
                         "SELL" if _ema_primary_choch_exit
