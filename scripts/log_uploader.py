@@ -116,7 +116,7 @@ def archive_destination(source_name: str, start: int, digest: str, today: str | 
 def upload_chunk(token: str, repo: str, branch: str, source_name: str, start: int, raw: bytes) -> str:
     safe = redact(raw.decode("utf-8", errors="replace")).encode("utf-8")
     digest = hashlib.sha256(safe).hexdigest()[:12]
-    date_match = re.fullmatch(r"server_(\\d{8})\\.log", source_name)
+    date_match = re.fullmatch(r"server_(\d{8})\.log", source_name)
     log_date = date_match.group(1) if date_match else time.strftime("%Y%m%d")
     destination = archive_destination(source_name, start, digest, today=log_date)
     encoded_path = "/".join(urllib.parse.quote(part, safe="") for part in destination.split("/"))
