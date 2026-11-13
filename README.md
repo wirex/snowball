@@ -4,9 +4,12 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.14.04** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
+Current source version is **11.14.05** (`VERSION` in `server.py`). The runtime direction engine is EMA5/EMA20 on completed KIS 1-minute candles; 5-minute BOS/CHoCH is retained for position management and opposite-CHoCH exits.
 
 The current production entry point is `server.py`.
+
+### Time-zone policy
+All market-session, order-window, opening/closing, daily-monitor, and forming-bar time comparisons use aware **KST timestamps**. For U.S. markets, New York clock labels are converted to KST boundaries using the applicable DST rule before comparisons. New York dates and source bar keys are retained only where needed to identify the U.S. exchange trading date and preserve raw KIS bar timestamps; elapsed durations and cooldowns continue to use epoch time.
 
 Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (without forcing a stale Last trade as a limit price). A direction switch proceeds to the opposite BUY only after KIS order-number fill verification and a fresh zero-balance check; failed or pending sells remain blocked without duplicate SELL submission. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
 
