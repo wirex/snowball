@@ -45,6 +45,24 @@ class TestSoxBosSourceAdapter(unittest.TestCase):
         )
         self.assertEqual(frame["minute_key"].tolist(), ["202611101034"])
 
+    def test_forming_bar_filter_accepts_kst_aware_current_time(self):
+        raw = pd.DataFrame({
+            "Timestamp": pd.to_datetime([
+                "2026-11-10T15:34:00Z",
+                "2026-11-10T15:35:00Z",
+            ], utc=True),
+            "Open": [100.0, 101.0],
+            "High": [101.0, 102.0],
+            "Low": [99.0, 100.0],
+            "Close": [100.5, 101.5],
+        })
+        # 15:35:30 UTC == 2026-11-11 00:35:30 KST.
+        frame, meta = prepare_sox_bos_minute_frame(
+            raw, now=pd.Timestamp("2026-11-11T00:35:30+09:00")
+        )
+        self.assertEqual(frame["minute_key"].tolist(), ["202611101034"])
+        self.assertAlmostEqual(meta["data_age_minutes"], 1.5)
+
     def test_missing_volume_does_not_discard_price_structure_rows(self):
         raw = pd.DataFrame({
             "Timestamp": pd.to_datetime([
