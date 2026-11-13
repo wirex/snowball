@@ -39,11 +39,11 @@ def _parse_frame_rows(frame, mode):
 
     raw = frame.copy()
     if "minute_key" in raw.columns:
-        keys = raw["minute_key"].astype(str).str.replace(r"\\D", "", regex=True).str[:12]
+        keys = raw["minute_key"].astype(str).str.replace(r"\D", "", regex=True).str[:12]
     elif "stck_bsop_date" in raw.columns and "stck_cntg_hour" in raw.columns:
         keys = (
-            raw["stck_bsop_date"].astype(str).str.replace(r"\\D", "", regex=True).str[:8]
-            + raw["stck_cntg_hour"].astype(str).str.replace(r"\\D", "", regex=True).str[:4]
+            raw["stck_bsop_date"].astype(str).str.replace(r"\D", "", regex=True).str[:8]
+            + raw["stck_cntg_hour"].astype(str).str.replace(r"\D", "", regex=True).str[:4]
         )
     elif isinstance(raw.index, pd.DatetimeIndex):
         keys = pd.Series(
@@ -70,7 +70,7 @@ def _parse_frame_rows(frame, mode):
     mode = str(mode or "KOR").upper().strip()
     for position, (_, row) in enumerate(raw.iterrows()):
         key = str(keys.iloc[position] if hasattr(keys, "iloc") else keys[position]).strip()
-        if not re.fullmatch(r"\\d{12}", key):
+        if not re.fullmatch(r"\d{12}", key):
             continue
         try:
             stamp = datetime.strptime(key, "%Y%m%d%H%M")
@@ -104,7 +104,7 @@ def _parse_frame_rows(frame, mode):
             str(row.get(session_date_col) or "").strip()
             if session_date_col else ""
         )
-        supplied_date = re.sub(r"\\D", "", supplied_date)[:8]
+        supplied_date = re.sub(r"\D", "", supplied_date)[:8]
         if len(supplied_date) == 8:
             session_date = supplied_date
         elif mode == "USA" and session == "DAY":
@@ -151,7 +151,7 @@ def _load_archive(path):
             except Exception:
                 continue
             if isinstance(item, dict) and re.fullmatch(
-                r"\\d{12}", str(item.get("bar_key") or "")
+                r"\d{12}", str(item.get("bar_key") or "")
             ):
                 records.append(item)
     except Exception:
@@ -190,7 +190,7 @@ def _get_archived_records(frame, mode, ticker, archive_dir):
                 os.makedirs(archive_dir, exist_ok=True)
                 with open(path, "a", encoding="utf-8") as handle:
                     for record in new_rows:
-                        handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\\n")
+                        handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
             except Exception:
                 # Keep the current process usable, but a restart will need to warm up again.
                 pass
@@ -202,7 +202,7 @@ def _get_archived_records(frame, mode, ticker, archive_dir):
                 os.makedirs(archive_dir, exist_ok=True)
                 with open(path, "w", encoding="utf-8") as handle:
                     for record in cache["records"]:
-                        handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\\n")
+                        handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
             except Exception:
                 pass
 
