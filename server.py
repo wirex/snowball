@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.09
-# 11.14.09: Prevent invalid USA early-bar timestamps from emitting events; retain KST-normalized event epoch handling.
+# Version: 11.14.10
+# 11.14.10: Separate the actual KST session-time gate from other execution guards; report the true block reason.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -446,7 +446,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.11.17: Require a valid EMA baseline before structural events can create trade actions.
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
-VERSION = "11.14.09"
+VERSION = "11.14.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2979,8 +2979,8 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
         log_to_file(f"⚠️ [TRADING STATUS] 기록 실패: {e}")
 
 
-def is_regular_auto_trade_session(mode=None, side=None) -> bool:
-    """모든 자동주문 세션 경계는 KST로 비교한다."""
+def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
+    """모든 자동주문 세션 경계는 KST로 비교한다. 선택적 now_kst는 동일 판정 시각을 공유한다."""
     if is_observation_mode():
         return False
 
@@ -2991,7 +2991,7 @@ def is_regular_auto_trade_session(mode=None, side=None) -> bool:
     if side not in ("", "BUY", "SELL"):
         return False
 
-    now_kst = _as_kst_datetime()
+    now_kst = _as_kst_datetime(now_kst)
     kst_hm = now_kst.strftime("%H%M")
 
     if mode == "KOR":
@@ -30235,6 +30235,16 @@ def data_thread():
                     "SELL" if _ema_primary_choch_exit
                     else "BUY" if execution_signal == "BULLISH" else "SELL"
                 )
+                # Capture one KST instant and use it for both the order-time decision
+                # and the user-facing status. Do not label non-time guards as a time block.
+                _order_gate_now_kst = _as_kst_datetime()
+                _order_gate_session = (
+                    get_usa_session(_order_gate_now_kst)
+                    if mode == "USA" else "REGULAR"
+                )
+                _session_order_time_allowed = is_regular_auto_trade_session(
+                    mode, execution_side, now_kst=_order_gate_now_kst
+                )
                 execute_time_allowed = (
                     (_ema_primary_choch_exit or not open_quiet)
                     and (
@@ -30242,7 +30252,7 @@ def data_thread():
                         or kor_gap_open_entry_active
                         or not is_market_opening_warmup_active(mode)
                     )
-                    and is_regular_auto_trade_session(mode, execution_side)
+                    and _session_order_time_allowed
                     and (
                         mode != "USA"
                         or usa_actionable_flip
@@ -30570,16 +30580,21 @@ def data_thread():
                     _entry_reason = str(
                         quant_result.get("MAJOR_SWING_ENTRY_FILTER_REASON", "") or ""
                     ).strip()
-                    _session_display = (
-                        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper()
-                        if mode == "USA"
-                        else "REGULAR"
-                    )
+                    # Report the live session calculated from the same KST instant as the order gate.
+                    _session_display = _order_gate_session
                     _trade_status = ""
                     if is_observation_mode():
                         _trade_status = "👁️ 관망모드 · 주문 없음"
+                    elif not _session_order_time_allowed:
+                        _trade_status = (
+                            f"⏰ {_session_display} 자동주문 시간 제한 · 주문 없음 "
+                            f"(KST {_order_gate_now_kst:%H:%M:%S})"
+                        )
                     elif not execute_time_allowed:
-                        _trade_status = f"⏰ {_session_display} 주문 가능 시간 아님 · 주문 없음"
+                        _trade_status = (
+                            "🛡️ 신호/안전 조건 미충족 · 주문 없음 "
+                            f"(KST {_order_gate_now_kst:%H:%M:%S})"
+                        )
                     elif not entry_filter_allowed:
                         _trade_status = "🛡️ 진입 조건 미충족 · 신규진입 차단"
                     elif exec_ok:
