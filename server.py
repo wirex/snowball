@@ -449,7 +449,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-VERSION = "11.14.18"
+# 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
+VERSION = "11.14.19"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -997,6 +998,9 @@ LIVE_CONFIG = {
     # 11.13.03: Observation-only five-completed-bar watch for bearish crosses against a bullish regime.
     "EMA520_BULLISH_DEAD_CROSS_WATCH_ENABLED": True,
     "EMA520_BULLISH_DEAD_CROSS_WATCH_BARS": 5,
+    # 11.14.19: 5m confirmed swing bias protects the active direction from countertrend 1m EMA whipsaws.
+    "EMA520_5M_COUNTERTREND_STRUCTURE_GATE_ENABLED": True,
+    "EMA520_5M_STRUCTURE_REVERSAL_CONFIRM_BARS": 3,
     # KOR opposite reversals require EMA20 displacement unless strong momentum is present.
     "KOR_EMA520_REVERSAL_MIN_CLOSE_GAP_PCT": 0.15,
     "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
@@ -10565,6 +10569,60 @@ def _calculate_ema520_cross_1m(
         _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
         _bos_source = str(bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
         bos_5m = _evaluate_5m_swing_bos(_bos_frame, mode, source_symbol=_bos_source)
+
+        # 11.14.19: A confirmed 5m swing structure protects the current direction
+        # from an opposing 1m EMA flip. The opposite direction is released only
+        # after the completed 5m structure itself confirms the reversal.
+        ema520_5m_structure_gate_blocked = False
+        ema520_5m_structure_gate_bias = "NEUTRAL"
+        ema520_5m_structure_gate_status = str(bos_5m.get("status") or "WAIT").upper().strip()
+        ema520_5m_structure_gate_event = str(bos_5m.get("event_type") or bos_5m.get("event") or "NONE").upper().strip()
+        ema520_5m_structure_gate_enabled = bool(
+            LIVE_CONFIG.get("EMA520_5M_COUNTERTREND_STRUCTURE_GATE_ENABLED", True)
+        )
+        _bos_bias = normalize_bos_direction(bos_5m.get("structure_bias"))
+        _bos_direction = normalize_bos_direction(bos_5m.get("direction"))
+        if _bos_bias in ("BULLISH", "BEARISH"):
+            ema520_5m_structure_gate_bias = _bos_bias
+        elif _bos_direction in ("BULLISH", "BEARISH"):
+            ema520_5m_structure_gate_bias = _bos_direction
+
+        if (
+            ema520_5m_structure_gate_enabled
+            and ema520_5m_structure_gate_status in ("CONFIRMED", "ACTIVE")
+            and changed
+            and previous_direction in ("BULLISH", "BEARISH")
+            and direction in ("BULLISH", "BEARISH")
+            and direction != previous_direction
+            and ema520_5m_structure_gate_bias == previous_direction
+        ):
+            _blocked_target = direction
+            _structure_confirm_bars = max(
+                3,
+                int(LIVE_CONFIG.get("EMA520_5M_STRUCTURE_REVERSAL_CONFIRM_BARS", 3) or 3),
+            )
+            state["direction"] = previous_direction
+            state["pending_direction"] = _blocked_target
+            state["pending_count"] = 0
+            state["pending_required_count"] = _structure_confirm_bars
+            state["pending_bar_key"] = bar_key
+            state["last_signal_bar_key"] = previous_signal_bar_key
+            direction = previous_direction
+            pending = _blocked_target
+            count = 0
+            changed = False
+            trigger = f"EMA520_5M_STRUCTURE_WAIT_{_blocked_target}"
+            state["last_trigger"] = trigger
+            ema520_5m_structure_gate_blocked = True
+            log_to_file(
+                f"🧱 [EMA520 5M STRUCTURE GATE] {mode} "
+                f"{previous_direction} 유지, 1m EMA {_blocked_target} 반전 보류 "
+                f"| 5m_status={ema520_5m_structure_gate_status} "
+                f"5m_bias={ema520_5m_structure_gate_bias} "
+                f"5m_event={ema520_5m_structure_gate_event} "
+                f"| bar={bar_key} | 완료 5분봉 반대 구조 확정 대기"
+            )
+
         dead_cross_watch = update_bullish_dead_cross_watch(
             state,
             bar_key=bar_key,
@@ -10611,6 +10669,11 @@ def _calculate_ema520_cross_1m(
             "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
             "SWING_BOS_5M_FILTER_ENABLED":bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
+            "EMA520_5M_STRUCTURE_GATE_ENABLED":ema520_5m_structure_gate_enabled,
+            "EMA520_5M_STRUCTURE_GATE_BLOCKED":ema520_5m_structure_gate_blocked,
+            "EMA520_5M_STRUCTURE_GATE_BIAS":ema520_5m_structure_gate_bias,
+            "EMA520_5M_STRUCTURE_GATE_STATUS":ema520_5m_structure_gate_status,
+            "EMA520_5M_STRUCTURE_GATE_EVENT":ema520_5m_structure_gate_event,
             "SWING_BOS_5M_DIRECTION":bos_5m.get("direction", "NEUTRAL"),
             "SWING_BOS_5M_EVENT":bos_5m.get("event", "NONE"),
             "SWING_BOS_5M_EVENT_TYPE":bos_5m.get("event_type", "NONE"),
