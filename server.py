@@ -451,7 +451,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
 # 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
-VERSION = "11.14.22"
+# 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
+VERSION = "11.14.23"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -28519,10 +28520,6 @@ def data_thread():
                 )
                 execute_time_allowed = (
                     _session_order_time_allowed
-                    and (mode != "USA" or usa_actionable_flip)
-                    and "⏳" not in str(reason)
-                )
-                    and _session_order_time_allowed
                     and (mode != "USA" or usa_actionable_flip)
                     and "⏳" not in str(reason)
                 )
