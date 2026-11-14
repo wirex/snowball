@@ -37,6 +37,12 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("log_to_all(COL_DECI, signal_msg)", self.source)
         self.assertIn(r"\[BUY SIGNAL\]", self.source)
 
+    def test_choch_rows_are_observation_only_not_exit_attempts(self):
+        self.assertIn(r"\[CHoCH 구조 관찰\]", self.source)
+        self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
+        self.assertIn("자동 매도/매수 주문 없음", self.source)
+        self.assertIn("or is_choch_observation_row", self.source)
+
 
 if __name__ == "__main__":
     unittest.main()

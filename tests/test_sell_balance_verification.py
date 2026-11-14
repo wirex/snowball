@@ -43,6 +43,20 @@ class TestSellBalanceVerification(unittest.TestCase):
         self.assertEqual(state["samples"], 2)
         self.assertEqual(state["remaining_qty"], 29)
 
+    def test_stale_pre_fill_positive_snapshot_then_fresh_zero_confirms_sold(self):
+        status, state = observe_sell_balance_snapshot(
+            {}, request_ts=99.0, cache_timestamp=106.2, filled_at=100.0,
+            remaining_qty=29, min_interval=5.0,
+        )
+        self.assertEqual(status, "PENDING")
+        self.assertEqual(state, {})
+        status, state = observe_sell_balance_snapshot(
+            state, request_ts=106.0, cache_timestamp=106.2, filled_at=100.0,
+            remaining_qty=0, min_interval=5.0,
+        )
+        self.assertEqual(status, "SOLD")
+        self.assertEqual(state["remaining_qty"], 0.0)
+
     def test_fresh_zero_confirms_sold_even_after_positive_snapshot(self):
         status, state = observe_sell_balance_snapshot(
             {}, request_ts=106.0, cache_timestamp=106.2, filled_at=100.0,
