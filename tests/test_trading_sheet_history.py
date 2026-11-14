@@ -66,21 +66,21 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
 
     def test_sheet_row_classifier_has_no_undefined_is_row_variables(self):
         start = self.source.index("def log_to_sheet_col(")
-        end = self.source.find("\\ndef ", start + 1)
+        end = self.source.find("\ndef ", start + 1)
         body = self.source[start:end if end >= 0 else None]
-        referenced = set(re.findall(r"\\b(is_[A-Za-z0-9_]*_row)\\b", body))
-        defined = set(re.findall(r"^\\s*(is_[A-Za-z0-9_]*_row)\\s*=", body, re.MULTILINE))
+        referenced = set(re.findall(r"\b(is_[A-Za-z0-9_]*_row)\b", body))
+        defined = set(re.findall(r"^\s*(is_[A-Za-z0-9_]*_row)\s*=", body, re.MULTILINE))
         self.assertEqual(referenced - defined, set())
 
     def test_choch_sheet_row_predicate_matches_only_observation_notice(self):
         start = self.source.index("def log_to_sheet_col(")
-        end = self.source.find("\\ndef ", start + 1)
+        end = self.source.find("\ndef ", start + 1)
         body = self.source[start:end if end >= 0 else None]
         self.assertIn("is_choch_observation_row = bool(", body)
         self.assertLess(body.index("is_choch_observation_row = bool("), body.index("or is_choch_observation_row"))
-        self.assertIn(r"\\[CHoCH 구조 관찰\\]", body)
-        pattern = re.compile(r"(?m)^\\s*📌\\s*\\[CHoCH 구조 관찰\\]\\s+(?:KOR|USA)\\b", re.IGNORECASE)
-        self.assertIsNotNone(pattern.search("📌 [CHoCH 구조 관찰] USA | REGULAR\\n• 조치: 관찰·기록 전용 — 자동 매도/매수 주문 없음"))
+        self.assertIn(r"\[CHoCH 구조 관찰\]", body)
+        pattern = re.compile(r"(?m)^\s*📌\s*\[CHoCH 구조 관찰\]\s+(?:KOR|USA)\b", re.IGNORECASE)
+        self.assertIsNotNone(pattern.search("📌 [CHoCH 구조 관찰] USA | REGULAR\n• 조치: 관찰·기록 전용 — 자동 매도/매수 주문 없음"))
         self.assertIsNone(pattern.search("📌 [CHoCH 청산] USA | REGULAR"))
 
 if __name__ == "__main__":
