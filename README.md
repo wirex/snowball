@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.14.17** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH events are observation-only and never create automatic exit or entry orders.
+Current source version is **11.14.18** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH events are observation-only and never create automatic exit or entry orders.
 
 The current production entry point is `server.py`.
 
@@ -141,9 +141,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.14.17**
+**11.14.18**
 
 ### Recent Version History
+
+- **11.14.18** — Restore the missing CHoCH observation-row predicate used by the Google Sheets allow-list and MARKET_TYPE classifier. Add regression coverage ensuring every `is_*_row` reference in `log_to_sheet_col()` is defined.
 
 - **11.14.17** — Restore the local-analysis serialization decorator backed by the existing re-entrant lock; fix startup `NameError` without changing Quant, orders, or external-AI removal.
 

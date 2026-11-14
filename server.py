@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.17
-# 11.14.17: Restore the local-analysis serialization decorator and prevent startup NameError.
+# Version: 11.14.18
+# 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
 # Version: 11.14.06
@@ -449,7 +449,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-VERSION = "11.14.17"
+VERSION = "11.14.18"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5089,6 +5089,15 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
 
     # 10.14.12: TRADING 탭은 매매 신호/체결 + 요청된 운영 상태 태그만 기록한다.
     # 그 외 AI 분석/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 계속 제외한다.
+    # 11.14.18: Keep 5m CHoCH structure notices in Sheets as WATCH rows only.
+    # This observer must never be interpreted as an actual SELL/BUY order event.
+    is_choch_observation_row = bool(
+        re.search(
+            r"(?m)^\s*📌\s*\[CHoCH 구조 관찰\]\s+(?:KOR|USA)\b",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+    )
     is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
@@ -5270,7 +5279,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 "MODE": "MODE_CONTROL",
             }.get(operational_tag, "SYSTEM")
 
-        # New CHoCH notices are observation-only. Keep the legacy EXIT type for historical rows.
+        # New CHoCH notices are classified as observation-only WATCH rows.
         if is_choch_observation_row:
             return "BOS_CHOCH_WATCH_5M"
 
