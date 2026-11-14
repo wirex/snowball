@@ -4,14 +4,14 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.14.15** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH events are observation-only and never create automatic exit or entry orders.
+Current source version is **11.14.16** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH events are observation-only and never create automatic exit or entry orders.
 
 The current production entry point is `server.py`.
 
 ### Time-zone policy
 All live clock comparisons use aware **KST timestamps**: market sessions, regular-session start, order windows, opening/closing guards, daily resets, scheduled monitors, forming-bar cutoffs, archive cutoffs, EMA/BOS event ordering, CHoCH confirmation ordering, and whipsaw elapsed-minute windows. For U.S. markets, New York clock labels are converted to KST boundaries with the applicable DST rule before comparison. New York-local dates and raw bar keys remain only as exchange/session identifiers; bar-key comparisons and elapsed-minute calculations convert those keys to KST first. Epoch timestamps remain appropriate for elapsed cooldowns, API backoffs, and latency because they represent absolute instants rather than local wall-clock times.
 
-Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (without forcing a stale Last trade as a limit price). A direction switch proceeds to the opposite BUY only after KIS order-number fill verification and a fresh zero-balance check; failed or pending sells remain blocked without duplicate SELL submission. Post-sell position verification accepts only fresh account-ledger snapshots requested after the confirmed fill; a stale pre-fill positive cache is not treated as a partial sale. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring (including SNOWBALL SLM) is disabled; direction and automatic entries remain price/structure-driven. Google Gemini API and Vertex AI are not used.
+Manual `/sw` sell routing uses the existing centralized USA Bid1/Last fallback (without forcing a stale Last trade as a limit price). A direction switch proceeds to the opposite BUY only after KIS order-number fill verification and a fresh zero-balance check; failed or pending sells remain blocked without duplicate SELL submission. Post-sell position verification accepts only fresh account-ledger snapshots requested after the confirmed fill; a stale pre-fill positive cache is not treated as a partial sale. The system combines market-data analysis, market-specific Quant signal generation, risk controls, order execution, execution verification, Google Sheets configuration/logging, and Telegram control. News sentiment scoring is disabled; direction and automatic entries remain completed-bar EMA520-driven. External Google AI provider schedulers and the CHoCH exit-only route are removed; manual `/ai` remains local-context diagnostics only. Google Sheets service-account authentication remains enabled.
 
 ## Supported Markets
 
@@ -141,10 +141,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.14.02**
+**11.14.16**
 
 ### Recent Version History
 
+- **11.14.16** — Remove dormant external Google AI scheduling/approval paths and Sheet-D AI-direction recovery; remove the unused CHoCH exit-only order route and `BOS_CHOCH_EXIT_5M` label; classify 5-minute CHoCH as observation-only `BOS_CHOCH_WATCH_5M`. Preserve EMA520 direction, KIS execution, stops, risk gates, balance verification, sessions and Google Sheets logging.
 - **11.14.02** — Reset USA daily counters at KST 07:00, after the AFTER-market liquidation window ends; keep 06:50~07:00 liquidation and all trading/entry logic unchanged.
 - **11.12.20** — Make the order-audit price read from the prepared KIS request payload, including KOR market-sell orders, so logging cannot interrupt a broker order.
 - **11.12.19** — Restore Google Sheets `DECISION` history for BUY SIGNAL, buy attempts, broker-bound KIS order requests, and manual Telegram trading/control commands. Verified fills remain separately recorded; blocked signals are not labeled as submitted orders.

@@ -1,3 +1,4 @@
+import re
 import unittest
 from pathlib import Path
 
@@ -43,6 +44,18 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("자동 매도/매수 주문 없음", self.source)
         self.assertIn("or is_choch_observation_row", self.source)
 
+
+    def test_choch_exit_only_path_and_exit_sheet_type_are_removed(self):
+        self.assertNotIn("risk_exit_only", self.source)
+        self.assertNotIn("BOS_CHOCH_EXIT_5M", self.source)
+        self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
+
+    def test_external_google_ai_provider_code_is_removed(self):
+        self.assertNotRegex(self.source, re.compile(r"vertex|gemini", re.IGNORECASE))
+        self.assertNotIn("google.generativeai", self.source)
+        self.assertNotIn("generativelanguage", self.source)
+        self.assertIn("def run_local_ai_brain", self.source)
+        self.assertIn('VERSION = "11.14.16"', self.source)
 
 if __name__ == "__main__":
     unittest.main()
