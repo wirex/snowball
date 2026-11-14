@@ -177,7 +177,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("상대 거래량 1.80배", text)
         self.assertIn("구조 관찰: 완료 5분봉 상승 BOS 확인", text)
         self.assertIn("자동청산 신호 아님", text)
-        self.assertIn("1분 EMA=기본 방향 기준", text)
+        self.assertIn("완료 1분 EMA5/EMA20=최종 방향·진입 기준", text)
 
     def test_fast_hold_explains_missing_confirmation_conditions(self):
         lines = build_ema_telegram_evidence(
@@ -280,6 +280,7 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
         self.assertFalse(result["ema_entry_blocked_by_bos"])
 
 
+
     def test_fresh_opposite_choch_is_observation_not_an_exit(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BEARISH", "CHOCH", True, False,
@@ -291,6 +292,17 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
         self.assertTrue(result["choch_observation"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
+
+    def test_choch_observation_does_not_suppress_same_cycle_ema_entry(self):
+        result = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "CHOCH", True, True,
+            bos_prior_direction="BULLISH",
+            bos_status="CONFIRMED",
+            bos_structure_bias="BEARISH",
+        )
+        self.assertTrue(result["ema_entry"])
+        self.assertTrue(result["choch_observation"])
+        self.assertFalse(result["choch_exit"])
     def test_same_direction_bos_never_adds_to_position(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BULLISH", "BOS", True, False,
