@@ -451,7 +451,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
 # 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
-VERSION = "11.14.20"
+VERSION = "11.14.21"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10576,8 +10576,22 @@ def _calculate_ema520_cross_1m(
         elif _bos_direction in ("BULLISH", "BEARISH"):
             ema520_5m_structure_gate_bias = _bos_direction
 
+        # 11.14.21: A completed-bar high-conviction FAST reversal must bypass
+        # the slower 5m structure hold. In particular, a confirmed USA downside
+        # impulse (three completed bearish bars) must be able to flip BULLISH to
+        # BEARISH even while the prior 5m swing bias is still marked bullish.
+        ema520_5m_fast_reversal_override = bool(
+            adaptive_fast_reversal_approved
+            or (
+                mode == "USA"
+                and direction == "BEARISH"
+                and usa_bearish_fast_confirmed
+            )
+        )
+
         if (
             ema520_5m_structure_gate_enabled
+            and not ema520_5m_fast_reversal_override
             and ema520_5m_structure_gate_status in ("CONFIRMED", "ACTIVE")
             and changed
             and previous_direction in ("BULLISH", "BEARISH")
