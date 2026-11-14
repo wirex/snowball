@@ -450,7 +450,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
 # 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
-VERSION = "11.14.19"
+# 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
+VERSION = "11.14.20"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5162,22 +5163,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    if not (
-        is_trade_signal_row
-        or is_choch_observation_row
-        or is_confirmed_fill_row
-        or is_order_status_row
-        or is_buy_signal_row
-        or is_buy_attempt_row
-        or is_order_request_row
-        or is_telegram_trade_command_row
-        or is_operational_state_row
-        or is_ai_api_error_row
-        or is_quant_fallback_row
-        or is_direction_row
-        or is_start_direction_row
-        or is_final_direction_row
-    ):
+    # 11.14.20: TRADING tab is a transaction ledger, not a signal/operations log.
+    # Keep every verified execution summary (manual/auto, BUY/SELL, full/partial);
+    # drop direction alerts, candidate notices, order requests/pending/failures and system rows.
+    if not is_confirmed_fill_row:
         return False
 
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
