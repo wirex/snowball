@@ -28439,6 +28439,11 @@ def data_thread():
                             ema_event_is_latest=_ema_event_is_latest,
                             bos_event_is_latest=_bos_event_is_latest,
                         )
+                        # Keep the CHoCH observer active even when an EMA entry
+                        # is selected in this same completed-bar polling cycle.
+                        _ema_primary_choch_observation = bool(
+                            _ema_bos_actions.get("choch_observation")
+                        )
                         if (
                             _ema_direction_changed
                             and _ema_bos_actions.get("ema_entry_blocked_by_bos")
