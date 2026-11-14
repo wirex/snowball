@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.14.17
+# 11.14.17: Restore the local-analysis serialization decorator and prevent startup NameError.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
 # Version: 11.14.06
@@ -447,7 +449,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-VERSION = "11.14.16"
+VERSION = "11.14.17"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -469,6 +471,7 @@ from email.utils import parsedate_to_datetime
 from html import unescape as html_unescape
 import socket
 import threading
+from functools import wraps
 import traceback
 import random
 import hashlib
@@ -511,6 +514,15 @@ SHEET_QUOTA_LAST_LOG_TS = 0.0
 SHEET_QUOTA_LOCK = threading.Lock()
 
 LOCAL_AI_ANALYSIS_LOCK = threading.RLock()
+
+
+def _serialize_local_ai_analysis(func):
+    """Serialize local context analysis to protect shared analysis state."""
+    @wraps(func)
+    def _wrapped(*args, **kwargs):
+        with LOCAL_AI_ANALYSIS_LOCK:
+            return func(*args, **kwargs)
+    return _wrapped
 
 # 10.01.15: 아래 런타임 상태가 없으면 log_to_all / 장전 / 괴리 / EARLY REVERSAL이
 # NameError로 죽어서, 신호 루프가 주문 전에 반복 중단된다.

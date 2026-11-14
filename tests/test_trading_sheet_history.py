@@ -55,7 +55,14 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("google.generativeai", self.source)
         self.assertNotIn("generativelanguage", self.source)
         self.assertIn("def run_local_ai_brain", self.source)
-        self.assertIn('VERSION = "11.14.16"', self.source)
+        self.assertIn('VERSION = "11.14.17"', self.source)
+
+    def test_local_ai_serialization_decorator_is_defined_and_backed_by_lock(self):
+        self.assertIn("LOCAL_AI_ANALYSIS_LOCK = threading.RLock()", self.source)
+        self.assertIn("def _serialize_local_ai_analysis(func):", self.source)
+        self.assertIn("@wraps(func)", self.source)
+        self.assertEqual(self.source.count("@_serialize_local_ai_analysis"), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
