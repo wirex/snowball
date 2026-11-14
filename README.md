@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.14.16** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH events are observation-only and never create automatic exit or entry orders.
+Current source version is **11.14.17** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH events are observation-only and never create automatic exit or entry orders.
 
 The current production entry point is `server.py`.
 
@@ -33,7 +33,7 @@ The production direction authority is EMA5/EMA20 calculated from completed KIS 1
 - **Direction authority:** `EMA520_CROSS_1M` owns `TREND_DIRECTION`, `FINAL_SIGNAL_DIRECTION`, and the direction shown in Telegram and Google Sheets.
 - **Common KIS data source:** the main loop passes the same KIS 1-minute instrument bars into both EMA calculation and the 5-minute BOS/CHoCH management observer. The 5-minute structure is built from completed bars and cannot independently set final direction.
 - **BOS/CHoCH management only:** `SWING_BOS_5M` remains an internal structural observer. It cannot override EMA direction, set final direction, become the Google Sheets `MARKET_TYPE` engine label, or create an independent BOS entry.
-- **Opposite CHoCH exit:** a fresh completed 5-minute CHoCH against the EMA direction can request liquidation of the held strategy position only. It cannot open a reverse position. Same-direction BOS never adds to an existing position.
+- **BOS/CHoCH observation only:** completed 5-minute structure events may be logged and reported, but cannot independently create BUY/SELL orders, liquidate positions, or override EMA direction.
 - **No duplicate entry:** repeated EMA direction or a carried BOS state does not create another initial entry. Existing re-entry lock, EMA whipsaw guard, and completed-bar confirmation remain in force.
 - **EMA cross confirmation:** USA candidate-alert thresholds (EMA5/EMA10 gap 0.03%, EMA5/EMA20 gap 0.05%, two completed 1-minute bars within the candidate window) remain observation-only and do not replace the production EMA direction logic.
 - **Execution safety:** `/auto`, session cutoffs, observation mode, preflight, position checks, macro/NQ guards, rapid-move protection, stop-loss/cooldown, order-fill verification, and market-close liquidation remain in the existing execution path.
@@ -52,7 +52,7 @@ Removed unreachable legacy price-pattern/Major Swing direction engines, obsolete
 ## Entry & Position Management
 
 - **KOR and USA:** EMA5/EMA20 direction from completed KIS 1-minute candles is the primary direction and initial-entry authority, subject to existing session, warmup, and risk controls.
-- **BOS/CHoCH:** 5-minute structure is not an independent entry filter or final direction source. A fresh opposite CHoCH is a management-only exit signal; same-direction BOS does not create an add-on buy.
+- **BOS/CHoCH:** 5-minute structure is observation-only. It does not create an independent entry, exit, liquidation, or final-direction change.
 - **Exit priority:** existing hard/soft stops, failed-order protection, position checks, and strategy-position-only liquidation remain active independently of the EMA direction.
 - After a full sell, **REENTRY_WAIT** continues to prevent immediate same-direction re-entry until the existing release rule is satisfied.
 - Buy execution continues to use existing order sizing, balance checks, split-buy/fill verification, and risk controls.
@@ -141,9 +141,11 @@ The small Python modules beside `server.py` remain at the repository root becaus
 
 ## Current Version
 
-**11.14.16**
+**11.14.17**
 
 ### Recent Version History
+
+- **11.14.17** — Restore the local-analysis serialization decorator backed by the existing re-entrant lock; fix startup `NameError` without changing Quant, orders, or external-AI removal.
 
 - **11.14.16** — Remove dormant external Google AI scheduling/approval paths and Sheet-D AI-direction recovery; remove the unused CHoCH exit-only order route and `BOS_CHOCH_EXIT_5M` label; classify 5-minute CHoCH as observation-only `BOS_CHOCH_WATCH_5M`. Preserve EMA520 direction, KIS execution, stops, risk gates, balance verification, sessions and Google Sheets logging.
 - **11.14.02** — Reset USA daily counters at KST 07:00, after the AFTER-market liquidation window ends; keep 06:50~07:00 liquidation and all trading/entry logic unchanged.
