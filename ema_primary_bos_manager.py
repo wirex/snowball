@@ -249,18 +249,10 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
 
     if status_only:
         lines.append("• 방향 상태: 저장된 당일 확정 방향 복원 (새 교차·신규 주문 신호 아님)")
-    elif applied_source == "BOS_CHOCH":
-        lines.append(
-            f"• 방향 확정 근거: 최신 완료 5분봉 {_event_word(event_type)} 이벤트로 {direction_word} 확정"
-        )
     elif applied_source == "EMA520_CROSS":
         cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
         lines.append(
             f"• 방향 확정 근거: EMA5/EMA20 {cross_word} (KIS 완료 1분봉)"
-        )
-    elif last_source == "BOS_CHOCH":
-        lines.append(
-            f"• 방향 유지 근거: 마지막 확정 5분봉 {_event_word(event_type)} 이벤트"
         )
     elif cross == direction:
         cross_word = "골든크로스" if direction == "BULLISH" else "데드크로스"
@@ -399,18 +391,18 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     bos_event = str(result.get("SWING_BOS_5M_EVENT_TYPE") or result.get("SWING_BOS_5M_EVENT") or "").upper().strip()
     bos_direction = str(result.get("SWING_BOS_5M_DIRECTION") or "").upper().strip()
     structure_bias = str(result.get("SWING_BOS_5M_STRUCTURE_BIAS") or "").upper().strip()
-    bos_word = "상승" if bos_direction == "BULLISH" else "하락" if bos_direction == "BEARISH" else direction_word
+    bos_word = "상승" if bos_direction == "BULLISH" else "하락" if bos_direction == "BEARISH" else "중립"
     if bos_status in ("CONFIRMED", "ACTIVE") and "CHOCH" in bos_event:
-        lines.append(f"• 포지션 관리 근거: 5분봉 {bos_word} CHoCH 확인")
+        lines.append(f"• 구조 관찰: 완료 5분봉 {bos_word} CHoCH 확인 (EMA 방향 확정·자동청산과 별도)")
     elif bos_status in ("CONFIRMED", "ACTIVE") and "BOS" in bos_event:
-        lines.append(f"• 포지션 관리 근거: 5분봉 {bos_word} BOS 확인 (BOS 자체는 추가매수 신호 아님)")
+        lines.append(f"• 구조 관찰: 완료 5분봉 {bos_word} BOS 확인 (추가매수·자동청산 신호 아님)")
     elif structure_bias in ("BULLISH", "BEARISH"):
         structure_word = "상승" if structure_bias == "BULLISH" else "하락"
-        lines.append(f"• 포지션 관리 참고: 5분봉 {structure_word} 구조 형성, 돌파 확정 대기")
+        lines.append(f"• 구조 관찰: 5분봉 {structure_word} 구조 형성, 확정 이벤트 대기")
     else:
-        lines.append("• 포지션 관리 참고: 5분봉 BOS/CHoCH 확정 이벤트 대기")
+        lines.append("• 구조 관찰: 5분봉 BOS/CHoCH 확정 이벤트 대기")
 
-    lines.append("• 역할 구분: 1분 EMA=기본 방향 기준 | 5분 BOS/CHoCH=구조 변화·보유 포지션 관리")
+    lines.append("• 역할 구분: 완료 1분 EMA5/EMA20=최종 방향·진입 기준 | 5분 BOS/CHoCH=구조 관찰 전용, 자동청산 미사용")
     return lines
 
 
@@ -460,6 +452,7 @@ def evaluate_countertrend_structure_gate(
     }
 
 
+
 def resolve_ema_primary_bos_actions(
     ema_direction: object,
     bos_direction: object,
@@ -473,11 +466,7 @@ def resolve_ema_primary_bos_actions(
     ema_event_is_latest: object = None,
     bos_event_is_latest: object = None,
 ) -> dict:
-    """Use a confirmed completed-bar EMA flip as the primary entry direction.
-
-    5m BOS does not veto an EMA direction change. A fresh opposite CHoCH remains
-    an independent exit-only risk event; same-direction BOS does not add size here.
-    """
+    """EMA520 alone controls entries; 5m CHoCH is an observation event only."""
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
     prior_bos = _direction(bos_prior_direction)
@@ -485,38 +474,14 @@ def resolve_ema_primary_bos_actions(
     status = str(bos_status or "WATCH").upper().strip()
     event_type = str(bos_event_type or "").upper().strip()
 
-    current_final = _direction(current_final_direction)
-    direction_reference = current_final if current_final in _DIRECTIONS else prior_bos
-    ema_latest = (
-        bool(ema_event_is_latest)
-        if ema_event_is_latest is not None
-        else event_type not in _CHOCH_TYPES
-    )
-    bos_latest = (
-        bool(bos_event_is_latest)
-        if bos_event_is_latest is not None
-        else True
-    )
-
-    # A fresh EMA cross may create an entry only when it is the newest confirmed
-    # direction event in this polling cycle. A later CHoCH must not be overridden.
-    ema_entry = bool(
-        ema in _DIRECTIONS
-        and ema_direction_changed
-        and ema_latest
-    )
-    structural_event = event_type in (_CHOCH_TYPES | {"BOS", "IMPULSE"})
-    # Do not let BOS/CHoCH create an action without a valid EMA baseline.
-    # Once a valid final direction exists, a fresh opposite structure event may
-    # still reverse it even if the current EMA candidate is temporarily unavailable.
-    choch_exit = bool(
+    ema_entry = bool(ema in _DIRECTIONS and ema_direction_changed)
+    choch_observation = bool(
         ema in _DIRECTIONS
         and bos_new_event
-        and bos_latest
-        and structural_event
-        and direction_reference in _DIRECTIONS
+        and status in ("CONFIRMED", "ACTIVE")
+        and event_type in _CHOCH_TYPES
         and bos in _DIRECTIONS
-        and direction_reference != bos
+        and bos != ema
     )
     return {
         "ema_direction": ema,
@@ -527,10 +492,9 @@ def resolve_ema_primary_bos_actions(
         "ema_entry": ema_entry,
         "ema_entry_blocked_by_bos": False,
         "bos_add_entry": False,
-        "choch_exit": choch_exit,
+        "choch_observation": choch_observation,
+        "choch_exit": False,
     }
-
-
 def _event_time_key(
     value: object,
     offset_minutes: int = 0,
@@ -556,6 +520,7 @@ def _event_time_key(
         return ""
 
 
+
 def update_final_direction_event_state(
     state: object,
     *,
@@ -571,19 +536,9 @@ def update_final_direction_event_state(
     bos_bar_key: object,
     bos_confirm_bar_key: object = "",
     source_timezone: object = "Asia/Seoul",
+    allow_structural_direction: bool = False,
 ) -> dict:
-    """Resolve final direction from the newest confirmed EMA-cross or structure event.
-
-    EMA supplies the initial direction and each fresh EMA5/EMA20 cross is a new
-    directional event. A fresh completed-bar BOS/CHoCH can update that direction;
-    a same-direction BOS only confirms it. A structural event opposite the current
-    final direction is treated as a reversal even when the BOS observer's internal
-    label is still BOS because its own saved direction has not caught up.
-
-    Five-minute BOS timestamps are normalized to the fifth-minute close. A price-
-    action CHoCH may instead provide its exact completed one-minute confirmation key.
-    The event keys and last direction are returned for persistence across restarts.
-    """
+    """Persist EMA direction events; keep 5m BOS/CHoCH as observation-only by default."""
     current = dict(state) if isinstance(state, dict) else {}
     session = str(session_date or "").strip()
     initial = _direction(initial_direction)
@@ -592,42 +547,92 @@ def update_final_direction_event_state(
     event_type = str(bos_event_type or "").upper().strip()
     bos_key = str(bos_event_key or "").strip()
     ema_key = str(ema_bar_key or "").strip()
+    baseline = ema if ema in _DIRECTIONS else initial
 
     if current.get("session_date") != session:
         current = {
             "session_date": session,
-            "direction": initial,
-            "direction_source": "EMA_BASELINE" if initial in _DIRECTIONS else "NONE",
+            "direction": baseline,
+            "direction_source": "EMA_BASELINE" if baseline in _DIRECTIONS else "NONE",
             "last_event_source": "",
             "last_event_type": "",
             "last_event_key": "",
             "last_event_time_key": "",
             "last_event_priority": 0,
-            "last_event_direction": "NEUTRAL",
+            "last_event_direction": baseline,
             "last_ema_event_key": "",
+            "last_ema_event_time_key": "",
             "last_bos_event_key": "",
+            "last_bos_event_time_key": "",
             "last_event_time_zone": "KST",
+            "direction_policy": "EMA520_ONLY",
         }
 
-    # Migrate a persisted raw NY-local event clock exactly once. Event identity
-    # keys remain untouched; only the sortable clock key is normalized.
     if str(current.get("last_event_time_zone") or "") != "KST":
         current["last_event_time_key"] = _event_time_key(
             current.get("last_event_time_key"),
             source_timezone=source_timezone,
         )
+        if current.get("last_event_source") == "EMA520_CROSS":
+            current["last_ema_event_time_key"] = current["last_event_time_key"]
+        if current.get("last_bos_event_time_key"):
+            current["last_bos_event_time_key"] = _event_time_key(
+                current.get("last_bos_event_time_key"),
+                source_timezone=source_timezone,
+            )
         current["last_event_time_zone"] = "KST"
 
-    # A session/mode reset may leave the direction neutral while retaining event
-    # keys. Re-seed from EMA alignment, but never replace a valid CHoCH-derived state.
-    previous_direction = _direction(current.get("direction"))
-    if previous_direction not in _DIRECTIONS and initial in _DIRECTIONS:
-        current["direction"] = initial
-        current["direction_source"] = "EMA_BASELINE"
-        previous_direction = initial
+    if (
+        current.get("last_event_source") == "EMA520_CROSS"
+        and not current.get("last_ema_event_time_key")
+    ):
+        stored_ema_key = str(current.get("last_ema_event_key") or "")
+        stored_parts = stored_ema_key.split(":")
+        if len(stored_parts) >= 3:
+            current["last_ema_event_time_key"] = _event_time_key(
+                stored_parts[1],
+                source_timezone=source_timezone,
+            )
+        if not current.get("last_ema_event_time_key"):
+            current["last_ema_event_time_key"] = str(
+                current.get("last_event_time_key") or ""
+            )
 
-    # These fields describe only events accepted during this call; clear them on
-    # every poll so a prior event is never mistaken for a fresh event.
+    # Migrate older saved states where CHoCH was persisted as the final direction.
+    legacy_direction_source = str(current.get("direction_source") or "").upper().strip()
+    legacy_event_source = str(current.get("last_event_source") or "").upper().strip()
+    if (
+        not allow_structural_direction
+        and ("BOS_CHOCH" in (legacy_direction_source, legacy_event_source))
+    ):
+        if baseline in _DIRECTIONS:
+            current["direction"] = baseline
+            current["direction_source"] = "EMA_BASELINE"
+            current["last_event_direction"] = baseline
+        current["last_event_source"] = (
+            "EMA520_CROSS" if current.get("last_ema_event_key") else "EMA_BASELINE"
+        )
+        current["last_event_type"] = (
+            "EMA_CROSS" if current.get("last_ema_event_key") else "BASELINE"
+        )
+        current["last_event_key"] = str(current.get("last_ema_event_key") or "")
+        current["last_event_time_key"] = str(
+            current.get("last_ema_event_time_key") or ""
+        )
+        current["last_event_priority"] = (
+            1 if current.get("last_ema_event_key") else 0
+        )
+
+    current["direction_policy"] = (
+        "EMA520_BOS_CHOCH_EVENT_ORDER"
+        if allow_structural_direction else "EMA520_ONLY"
+    )
+    previous_direction = _direction(current.get("direction"))
+    if previous_direction not in _DIRECTIONS and baseline in _DIRECTIONS:
+        current["direction"] = baseline
+        current["direction_source"] = "EMA_BASELINE"
+        previous_direction = baseline
+
     current.update({
         "applied_event_source": "",
         "applied_event_type": "",
@@ -636,17 +641,20 @@ def update_final_direction_event_state(
         "applied_event_direction": "NEUTRAL",
         "ema_event_applied": False,
         "bos_event_applied": False,
+        "bos_observation_event_type": "",
+        "bos_observation_event_key": "",
+        "bos_observation_direction": "NEUTRAL",
         "direction_changed": False,
         "previous_direction": previous_direction,
     })
 
     candidates = []
-
     if bool(ema_direction_changed) and ema in _DIRECTIONS and ema_key:
         event_key = f"EMA520_CROSS:{ema_key}:{ema}"
         event_time = _event_time_key(ema_key, source_timezone=source_timezone)
         if event_time and event_key != str(current.get("last_ema_event_key") or ""):
             current["last_ema_event_key"] = event_key
+            current["last_ema_event_time_key"] = event_time
             candidates.append({
                 "source": "EMA520_CROSS",
                 "type": "EMA_CROSS",
@@ -656,36 +664,47 @@ def update_final_direction_event_state(
                 "priority": 1,
             })
 
+    # A new 5m structure event is consumed and reported, but does not join the
+    # executable/final-direction event candidates unless explicitly enabled.
+    bos_observed = False
     structural_types = _CHOCH_TYPES | {"BOS", "IMPULSE"}
     if bool(bos_new_event) and bos in _DIRECTIONS and event_type in structural_types:
         if not bos_key:
-            bos_key = f"BOS_EVENT:{_event_time_key(bos_confirm_bar_key, source_timezone=source_timezone) or _event_time_key(bos_bar_key, 4, source_timezone)}:{event_type}:{bos}"
+            bos_key = (
+                f"BOS_EVENT:{_event_time_key(bos_confirm_bar_key, source_timezone=source_timezone) or _event_time_key(bos_bar_key, 4, source_timezone=source_timezone)}:"
+                f"{event_type}:{bos}"
+            )
         bos_time = (
             _event_time_key(bos_confirm_bar_key, source_timezone=source_timezone)
-            or _event_time_key(bos_bar_key, 4, source_timezone)
+            or _event_time_key(bos_bar_key, 4, source_timezone=source_timezone)
         )
         if bos_time and bos_key != str(current.get("last_bos_event_key") or ""):
             current["last_bos_event_key"] = bos_key
-            # CHoCH/impulse events have structural-reversal priority on an equal
-            # timestamp. A BOS opposite to the active final direction is also a
-            # reversal relative to that direction; same-direction BOS is confirm-only.
-            structural_reversal = (
-                event_type in _CHOCH_TYPES | {"IMPULSE"}
-                or (
-                    previous_direction in _DIRECTIONS
-                    and bos != previous_direction
+            current["last_bos_event_time_key"] = bos_time
+            bos_observed = True
+            if allow_structural_direction:
+                structural_reversal = (
+                    event_type in (_CHOCH_TYPES | {"IMPULSE"})
+                    or (previous_direction in _DIRECTIONS and bos != previous_direction)
                 )
-            )
-            candidates.append({
-                "source": "BOS_CHOCH",
-                "type": event_type,
-                "key": bos_key,
-                "time_key": bos_time,
-                "direction": bos,
-                "priority": 2 if structural_reversal else 0,
-            })
+                candidates.append({
+                    "source": "BOS_CHOCH",
+                    "type": event_type,
+                    "key": bos_key,
+                    "time_key": bos_time,
+                    "direction": bos,
+                    "priority": 2 if structural_reversal else 0,
+                })
 
-    last_time = str(current.get("last_event_time_key") or "")
+    last_time = str(
+        current.get("last_ema_event_time_key")
+        or (
+            current.get("last_event_time_key")
+            if current.get("last_event_source") == "EMA520_CROSS"
+            else ""
+        )
+        or ""
+    )
     try:
         last_priority = int(current.get("last_event_priority", 0) or 0)
     except (TypeError, ValueError, OverflowError):
@@ -696,10 +715,7 @@ def update_final_direction_event_state(
         if not last_time or (item["time_key"], item["priority"]) >= (last_time, last_priority)
     ]
     if eligible:
-        winner = max(
-            eligible,
-            key=lambda item: (item["time_key"], item["priority"]),
-        )
+        winner = max(eligible, key=lambda item: (item["time_key"], item["priority"]))
         before = _direction(current.get("direction"))
         target = winner["direction"]
         current.update({
@@ -721,12 +737,24 @@ def update_final_direction_event_state(
             "direction_changed": before != target,
             "previous_direction": before,
         })
+        if winner["source"] == "EMA520_CROSS":
+            current["last_ema_event_time_key"] = winner["time_key"]
+
+    if bos_observed:
+        current.update({
+            "bos_event_applied": True,
+            "bos_observation_event_type": event_type,
+            "bos_observation_event_key": bos_key,
+            "bos_observation_direction": bos,
+        })
 
     current["last_event_time_zone"] = "KST"
     current["direction"] = _direction(current.get("direction"))
+    current["direction_policy"] = (
+        "EMA520_BOS_CHOCH_EVENT_ORDER"
+        if allow_structural_direction else "EMA520_ONLY"
+    )
     return current
-
-
 def _minute_datetime(
     value: object,
     source_timezone: object = "Asia/Seoul",

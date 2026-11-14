@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.14
-# 11.14.14: Keep the current version in the source header and report additional BUY-entry holds explicitly.
+# Version: 11.14.15
+# 11.14.15: Make EMA520 the sole direction/order authority; record 5m BOS/CHoCH as observation-only.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -447,7 +447,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-VERSION = "11.14.14"
+VERSION = "11.14.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5206,10 +5206,18 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # 10.14.12: TRADING 탭은 매매 신호/체결 + 요청된 운영 상태 태그만 기록한다.
     # 그 외 AI 분석/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 계속 제외한다.
     is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
-    # 11.13.01: Record CHoCH position-management exits independently from EMA direction signals.
+    # Legacy CHoCH exit rows remain recognizable in historical records.
     is_choch_exit_row = bool(
         re.search(
             r"(?m)^\s*📌\s*\[CHoCH 청산\]\s+(?:KOR|USA)\b",
+            log_msg,
+            flags=re.IGNORECASE,
+        )
+    )
+    # 11.14.15: New 5m CHoCH events are structure observations, never order attempts.
+    is_choch_observation_row = bool(
+        re.search(
+            r"(?m)^\s*📌\s*\[CHoCH 구조 관찰\]\s+(?:KOR|USA)\b",
             log_msg,
             flags=re.IGNORECASE,
         )
@@ -5276,6 +5284,7 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     if not (
         is_trade_signal_row
         or is_choch_exit_row
+        or is_choch_observation_row
         or is_confirmed_fill_row
         or is_order_status_row
         or is_buy_signal_row
@@ -5394,7 +5403,9 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
                 "MODE": "MODE_CONTROL",
             }.get(operational_tag, "SYSTEM")
 
-        # CHoCH is a 5m position-management/exit event, not the EMA final-direction engine.
+        # New CHoCH notices are observation-only. Keep the legacy EXIT type for historical rows.
+        if is_choch_observation_row:
+            return "BOS_CHOCH_WATCH_5M"
         if is_choch_exit_row:
             return "BOS_CHOCH_EXIT_5M"
 
@@ -28157,12 +28168,12 @@ def data_thread():
                 # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
                 _schedule_vertex_recheck_on_mismatch(mode, new_signal)
 
-            # 11.11.16: EMA is the baseline; the newest completed EMA or BOS/CHoCH event owns direction.
-            # Same-direction BOS confirms the trend only and never adds to an existing position.
+            # 11.14.15: EMA520 completed 1m events exclusively own final direction; 5m BOS/CHoCH is observation-only.
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_choch_exit = False
             _ema_primary_exit_direction = ""
+            _ema_primary_choch_observation = False
             _ema_primary_action = ""
             _usa_day_sox_strategy_active = bool(
                 MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
@@ -28307,6 +28318,7 @@ def data_thread():
                             bos_bar_key=_bos_bar_key,
                             bos_confirm_bar_key=_bos_confirm_bar_key_for_direction,
                             source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
+                            allow_structural_direction=False,
                         )
                         _direction_event_states[mode] = _direction_event_state
                         LIVE_CONFIG["_FINAL_DIRECTION_EVENT_STATE"] = _direction_event_states
@@ -28474,30 +28486,66 @@ def data_thread():
                                 "reason": str(quant_result.get("REASON") or "완료 1분봉 EMA5/EMA20 방향 전환"),
                             }
 
-                        elif _ema_bos_actions.get("choch_exit"):
-                            _ema_primary_action = "CHOCH_EXIT"
-                            _ema_primary_choch_exit = True
-                            _ema_primary_exit_direction = _bos_direction_for_entry
-                            _gainz_event = {
-                                "market": mode,
-                                "symbol": "SOXL" if mode == "USA" else str(KOR_LEV),
-                                "signal": "SELL",
-                                "direction": _bos_direction_for_entry,
-                                "ema_direction": _ema_primary_direction,
-                                "interval": "5",
-                                "price": _bos_price,
-                                "bar_close_time_ms": 0,
-                                "event_key": _bos_event_key,
-                                "source": "EMA_PRIMARY_CHOCH_EXIT",
-                                "event_type": "CHOCH",
-                                "bar_key": _bos_bar_key,
-                                "break_level": quant_result.get("SWING_BOS_5M_BREAK_LEVEL"),
-                                "reason": str(quant_result.get("SWING_BOS_5M_REASON") or "EMA 방향 반대 CHoCH"),
-                            }
+                        elif _ema_bos_actions.get("choch_observation"):
+                            _ema_primary_action = "CHOCH_OBSERVATION"
+                            _ema_primary_choch_observation = True
+                            _gainz_event = None
                         else:
                             _gainz_event = None
+                        if _ema_primary_choch_observation and _bos_fresh_for_action:
+                            _choch_observation_word = (
+                                "상승" if _bos_direction_for_entry == "BULLISH"
+                                else "하락" if _bos_direction_for_entry == "BEARISH"
+                                else str(_bos_direction_for_entry or "미확인")
+                            )
+                            _choch_observation_time = _as_kst_datetime().strftime("%Y-%m-%d %H:%M:%S")
+                            _choch_observation_session = (
+                                str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper()
+                                if mode == "USA" else "REGULAR"
+                            )
+                            _choch_observation_close = float(_bos_price or 0.0)
+                            _choch_observation_level = quant_result.get("SWING_BOS_5M_BREAK_LEVEL")
+                            _choch_observation_level_text = (
+                                f"{float(_choch_observation_level):.4f}"
+                                if _choch_observation_level is not None else "미확인"
+                            )
+                            _choch_observation_message = (
+                                f"📌 [CHoCH 구조 관찰] {mode} | {_choch_observation_session}\n"
+                                f"• 감지 시각: {_choch_observation_time} KST\n"
+                                f"• 근거: 완료 5분봉 {_choch_observation_word} CHoCH 확인\n"
+                                f"• 완료봉 종가: {_choch_observation_close:.4f} | 돌파 기준선: {_choch_observation_level_text}\n"
+                                f"• EMA520 최종 방향: {_ema_primary_direction}\n"
+                                "• 의미: EMA520과 반대되는 구조 변화 가능성 관찰\n"
+                                "• 조치: 관찰·기록 전용 — 자동 매도/매수 주문 없음\n"
+                                "• 보호: 기존 EMA 매매·손절·위험청산 규칙은 그대로 유지"
+                            )
+                            try:
+                                log_to_all(
+                                    COL_SUMM,
+                                    _choch_observation_message,
+                                    trend_direction=_ema_primary_direction,
+                                )
+                            except Exception as _choch_sheet_error:
+                                log_to_file(
+                                    f"⚠️ [CHoCH OBSERVATION SHEET] {mode} "
+                                    f"{type(_choch_sheet_error).__name__}: {_choch_sheet_error}"
+                                )
+                            try:
+                                send_telegram_message(_choch_observation_message)
+                            except Exception as _choch_telegram_error:
+                                log_to_file(
+                                    f"⚠️ [CHoCH OBSERVATION TELEGRAM] {mode} "
+                                    f"{type(_choch_telegram_error).__name__}: {_choch_telegram_error}"
+                                )
+                            log_to_file(
+                                f"👁️ [CHoCH OBSERVATION] {mode} {_bos_direction_for_entry} "
+                                f"| EMA={_ema_primary_direction} | no order"
+                            )
                         quant_result["EMA_PRIMARY_ACTION"] = _ema_primary_action or "HOLD"
                         quant_result["EMA_PRIMARY_DIRECTION"] = _ema_primary_direction
+                        quant_result["EMA_PRIMARY_CHOCH_OBSERVATION"] = bool(
+                            _ema_primary_choch_observation and _bos_fresh_for_action
+                        )
                         quant_result["EMA_PRIMARY_BOS_ACTION_EVENT_KEY"] = (
                             _bos_event_key if _bos_fresh_for_action else ""
                         )
@@ -28877,7 +28925,7 @@ def data_thread():
                         _gainz_new_signal_event = True
                         _event_source = str(_gainz_event.get("source") or "").upper().strip()
                         _is_ema_primary_entry_event = _event_source == "EMA_PRIMARY_ENTRY"
-                        _is_ema_primary_choch_exit_event = _event_source == "EMA_PRIMARY_CHOCH_EXIT"
+                        _is_ema_primary_choch_exit_event = False  # 11.14.15: legacy CHoCH exit source disabled.
                         if _is_ema_primary_choch_exit_event:
                             _ema_primary_choch_exit = True
                             _ema_primary_exit_direction = _gainz_direction
@@ -29241,7 +29289,7 @@ def data_thread():
             quant_result["BOS_ENTRY_ALLOWED"] = False
             quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = False
             quant_result["SWING_BOS_5M_FILTER_ENABLED"] = False
-            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
+            quant_result["BOS_DIRECTION_AUTHORITY"] = "EMA520_ONLY_BOS_CHOCH_OBSERVATION"
             quant_result["FINAL_DIRECTION_EVENT_SOURCE"] = str(
                 _final_direction_event_state.get("last_event_source") or "EMA_BASELINE"
             )
@@ -29254,10 +29302,10 @@ def data_thread():
             quant_result["FINAL_DIRECTION_EVENT_APPLIED_SOURCE"] = str(
                 _final_direction_event_state.get("applied_event_source") or ""
             )
-            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
+            LIVE_CONFIG["BOS_DIRECTION_AUTHORITY"] = "EMA520_ONLY_BOS_CHOCH_OBSERVATION"
             if mode == "USA":
-                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
-                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_BOS_CHOCH_EVENT_ORDER"
+                LIVE_CONFIG["USA_DIRECTION_AUTHORITY"] = "EMA520_ONLY_BOS_CHOCH_OBSERVATION"
+                quant_result["USA_DIRECTION_AUTHORITY"] = "EMA520_ONLY_BOS_CHOCH_OBSERVATION"
                 quant_result["USA_QUANT_DIRECTION"] = new_signal
                 quant_result["USA_LOCAL_CANDIDATE_DIRECTION"] = new_signal
             _applied_direction_event_source = str(
@@ -29265,11 +29313,6 @@ def data_thread():
             )
             if _applied_direction_event_source == "EMA520_CROSS":
                 _direction_event_reason = "새 완료 1분봉 EMA5/EMA20 교차"
-            elif _applied_direction_event_source == "BOS_CHOCH":
-                _direction_event_reason = (
-                    f"새 완료봉 구조 이벤트 "
-                    f"{_final_direction_event_state.get('applied_event_type') or 'BOS/CHoCH'}"
-                )
             else:
                 _direction_event_reason = (
                     f"마지막 확정 이벤트 유지 "
@@ -30394,20 +30437,15 @@ def data_thread():
                 # AI와의 방향 일치 여부는 주문 실행에 관여하지 않는다.
                 # 자동주문 가능 여부는 관망모드/세션시간/리스크 및 기존 주문 게이트만 적용한다.
                 exec_ok = False
-                _ema_primary_decision_signal = (
-                    _ema_primary_exit_direction
-                    if _ema_primary_choch_exit else execution_signal
-                )
+                _ema_primary_decision_signal = execution_signal
                 _ema_primary_initial_entry_allowed = (
-                    False if _ema_primary_choch_exit
-                    else (
+                    (
                         bool(volume_gate.get("allowed", True))
                         if execution_signal == "BULLISH" else True
                     ) and not startup_replay_signal
                 )
                 execution_side = (
-                    "SELL" if _ema_primary_choch_exit
-                    else "BUY" if execution_signal == "BULLISH" else "SELL"
+                    "BUY" if execution_signal == "BULLISH" else "SELL"
                 )
                 # Capture one KST instant and use it for both the order-time decision
                 # and the user-facing status. Do not label non-time guards as a time block.
@@ -30420,19 +30458,14 @@ def data_thread():
                     mode, execution_side, now_kst=_order_gate_now_kst
                 )
                 execute_time_allowed = (
-                    (_ema_primary_choch_exit or not open_quiet)
+                    not open_quiet
                     and (
-                        _ema_primary_choch_exit
-                        or kor_gap_open_entry_active
+                        kor_gap_open_entry_active
                         or not is_market_opening_warmup_active(mode)
                     )
                     and _session_order_time_allowed
-                    and (
-                        mode != "USA"
-                        or usa_actionable_flip
-                        or _ema_primary_choch_exit
-                    )
-                    and (_ema_primary_choch_exit or "⏳" not in str(reason))
+                    and (mode != "USA" or usa_actionable_flip)
+                    and "⏳" not in str(reason)
                 )
 
                 # 10.15.08: 주문 판단 전에 가격을 조회해 선택 대상의 기준가로 기록한다.
@@ -30564,7 +30597,6 @@ def data_thread():
                         initial_entry_allowed=_ema_primary_initial_entry_allowed,
                         entry_filter_allowed=entry_filter_allowed,
 
-                        risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif execute_time_allowed:
                     exec_ok = execute_decision(
@@ -30575,7 +30607,6 @@ def data_thread():
                         initial_entry_allowed=_ema_primary_initial_entry_allowed,
                         entry_filter_allowed=entry_filter_allowed,
 
-                        risk_exit_only=bool(_ema_primary_choch_exit),
                     )
                 elif real_flip or timing_alert_allowed:
                     if not _session_order_time_allowed:
@@ -30587,7 +30618,7 @@ def data_thread():
                     elif is_market_opening_warmup_active(mode):
                         quant_result["TRADE_BLOCK_CODE"] = "OPEN_WARMUP"
                         quant_result["TRADE_BLOCK_REASON"] = "장 시작 워밍업 구간 — 완료봉 계산만 진행"
-                    elif mode == "USA" and not (usa_actionable_flip or _ema_primary_choch_exit):
+                    elif mode == "USA" and not usa_actionable_flip:
                         quant_result["TRADE_BLOCK_CODE"] = "NO_ACTIONABLE_SESSION_EVENT"
                         quant_result["TRADE_BLOCK_REASON"] = f"{_order_gate_session} 세션의 새 실행 가능 방향 이벤트가 아님"
                     elif "⏳" in str(reason):
@@ -30617,18 +30648,10 @@ def data_thread():
                     )
 
                 if timing_alert_allowed:
-                    action_text = (
-                        "🔻 CHoCH 반대구조 확인 → 보유 포지션 청산만 실행 (반대 신규진입 없음)"
-                        if _ema_primary_choch_exit else
-                        signal_action_text(execution_signal, mode)
-                    )
+                    action_text = signal_action_text(execution_signal, mode)
                     if is_observation_mode():
                         exec_result_text = "👁️ 관망모드 → 자동매매 주문 미실행"
-                    elif not is_regular_auto_trade_session(
-                        mode,
-                        "SELL" if _ema_primary_choch_exit
-                        else "BUY" if new_signal == "BULLISH" else "SELL"
-                    ):
+                    elif not _session_order_time_allowed:
                         session_name = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session()).upper() if mode == "USA" else "KOR_NON_REGULAR"
                         exec_result_text = (
                             f"📢 신호만 알림 → {session_name} 세션은 자동주문 없음"
@@ -30716,9 +30739,7 @@ def data_thread():
                         target_word = "기존 포지션 청산 / 신규진입 대기 (ENTRY FILTER WAIT)"
                     else:
                         target_word = (
-                            "보유 전략 ETF 청산 전용 — 반대 방향 신규진입 없음"
-                            if _ema_primary_choch_exit
-                            else "레버리지 매수 타이밍"
+                            "레버리지 매수 타이밍"
                             if mode == "KOR" and execution_signal == "BULLISH"
                             else "인버스 매수 / 레버리지 청산 타이밍"
                             if mode == "KOR" and execution_signal == "BEARISH"
@@ -30847,72 +30868,16 @@ def data_thread():
                     )
                     _timing_evidence_text = "\n".join(_timing_evidence_lines)
 
-                    if _ema_primary_choch_exit:
-                        _choch_message_direction = str(
-                            _gainz_event.get("direction") or _ema_primary_exit_direction or "UNKNOWN"
-                        ).upper().strip()
-                        _choch_word = (
-                            "상승" if _choch_message_direction == "BULLISH"
-                            else "하락" if _choch_message_direction == "BEARISH"
-                            else _choch_message_direction
-                        )
-                        _choch_target_ticker = _choch_exit_target_ticker(
-                            mode, _choch_message_direction
-                        )
-                        _choch_cache = BALANCE_CACHE.get(mode, {}) or {}
-                        _choch_cache_ts = float(_choch_cache.get("timestamp", 0) or 0)
-                        _choch_cache_age = (
-                            max(0.0, time.time() - _choch_cache_ts)
-                            if _choch_cache_ts > 0 else None
-                        )
-                        _choch_holdings = _choch_cache.get("holdings", {}) or {}
-                        _choch_target_info = (
-                            _choch_holdings.get(_choch_target_ticker, {}) or {}
-                            if isinstance(_choch_holdings, dict) else {}
-                        )
-                        _choch_cached_qty = float(
-                            _choch_target_info.get("qty", 0) or 0
-                        )
-                        if _choch_target_ticker and _choch_cache_age is not None and _choch_cache_age <= 120:
-                            _choch_target_line = (
-                                f"• 청산 대상: {_choch_target_ticker} | 캐시 보유 {_choch_cached_qty:g}주 "
-                                f"(조회 {int(_choch_cache_age)}초 전)"
-                                if _choch_cached_qty > 0 else
-                                f"• 청산 대상: {_choch_target_ticker} | 최근 잔고 조회상 미보유"
-                            )
-                        elif _choch_target_ticker:
-                            _choch_target_line = (
-                                f"• 청산 대상: {_choch_target_ticker} "
-                                "| 보유 수량은 주문 직전 잔고로 확인"
-                            )
-                        else:
-                            _choch_target_line = "• 청산 대상: 방향 확인 필요 — 주문 차단"
-                        _choch_other_ticker = (
-                            USA_INV if mode == "USA" and _choch_target_ticker == USA_LEV else
-                            USA_LEV if mode == "USA" and _choch_target_ticker == USA_INV else
-                            KOR_INV if mode == "KOR" and _choch_target_ticker == KOR_LEV else
-                            KOR_LEV if mode == "KOR" and _choch_target_ticker == KOR_INV else ""
-                        )
-                        _fresh_timing_msg = (
-                            f"📌 [CHoCH 청산] {mode} | {_session_display}\n"
-                            f"• 시각: {_timing_signal_event_text} KST\n"
-                            f"• 근거: 5분봉 {_choch_word} CHoCH 확인\n"
-                            f"{_choch_target_line}\n"
-                            f"• 조치: {_choch_target_ticker or '-'}만 청산 · {_choch_other_ticker or '반대 ETF'}는 유지 · 신규매수 없음\n"
-                            f"{_telegram_price_line}\n"
-                            f"• 상태: {_trade_status}"
-                        )
-                    else:
-                        _fresh_timing_msg = (
-                            f"📌 [매매] {mode} | {_session_display}\n"
-                            f"• 시각: {_timing_signal_event_text} KST\n"
-                            f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
-                            f"• 판단: {target_word}\n"
-                            f"{_timing_evidence_text}\n"
-                            f"{_trade_reason_line}"
-                            f"{_telegram_price_line}\n"
-                            f"• 상태: {_trade_status}"
-                        )
+                    _fresh_timing_msg = (
+                        f"📌 [매매] {mode} | {_session_display}\n"
+                        f"• 시각: {_timing_signal_event_text} KST\n"
+                        f"• 방향: {_timing_from_signal_display} → {_current_direction_display} ({_current_direction_korean})\n"
+                        f"• 판단: {target_word}\n"
+                        f"{_timing_evidence_text}\n"
+                        f"{_trade_reason_line}"
+                        f"{_telegram_price_line}\n"
+                        f"• 상태: {_trade_status}"
+                    )
                     if startup_replay_signal:
                         _timing_msg_record = (
                             _startup_record if isinstance(_startup_record, dict) else {}
