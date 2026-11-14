@@ -451,7 +451,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
 # 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
-VERSION = "11.14.21"
+VERSION = "11.14.22"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -1179,10 +1179,6 @@ LIVE_CONFIG = {
     # USA 프리마켓은 정규장보다 보수적으로 확인한다.
     "USA_PREMARKET_SIGNAL_CONFIRM_COUNT": 3,
     "USA_REGULAR_SIGNAL_CONFIRM_COUNT": 2,
-    # 10.04.07: USA 자동매매 시작 시각(KST). 정규장 신호/분석은 계속 수행하고 자동주문만 이 시각부터 허용한다.
-    # 10.06.07: USA 자동매매 시작시각은 KST 22:30.
-    # 미국 정규장 분석/신호 계산은 계속 수행하며 실제 자동 BUY/SELL은 22:30 KST부터 허용한다.
-    "USA_AUTO_TRADE_START_KST": "2230",
     # 10.06.08: 급격한 Deep을 Major Swing 3M 확정 전 완료 1분봉으로 조기 감지.
     "USA_DEEP_REVERSAL_ENABLED": True,
     "USA_DEEP_REVERSAL_1M_PCT": 0.15,
@@ -2971,65 +2967,11 @@ def update_trading_status(state=None, ticker=None, side=None, attempt=None, fill
 
 
 def is_regular_auto_trade_session(mode=None, side=None, now_kst=None) -> bool:
-    """모든 자동주문 세션 경계는 KST로 비교한다. 선택적 now_kst는 동일 판정 시각을 공유한다."""
+    """시간/세션 제한 없이 /auto ON 상태에서 자동 BUY/SELL을 허용한다."""
     if is_observation_mode():
         return False
-
-    mode = str(
-        mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "NONE"
-    ).upper().strip()
     side = str(side or "").upper().strip()
-    if side not in ("", "BUY", "SELL"):
-        return False
-
-    now_kst = _as_kst_datetime(now_kst)
-    kst_hm = now_kst.strftime("%H%M")
-
-    if mode == "KOR":
-        opening = LIVE_CONFIG.get("_KOR_GAP_OPEN_ENTRY_IN_PROGRESS") or {}
-        if (
-            isinstance(opening, dict)
-            and str(opening.get("session_date") or "") == now_kst.strftime("%Y-%m-%d")
-            and str(opening.get("direction") or "").upper() in ("BULLISH", "BEARISH")
-            and time.time() <= float(opening.get("expires_at") or 0.0)
-            and "0900" <= kst_hm < "0901"
-        ):
-            return True
-        return "0900" <= kst_hm < "1520"
-
-    if mode != "USA":
-        return False
-
-    now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-    session = get_usa_session(now_kst)
-
-    if session == "DAY":
-        day_close_start = "1650" if bool(now_ny.dst()) else "1750"
-        return "1000" <= kst_hm < day_close_start
-
-    if session == "PREMARKET":
-        return True
-
-    if session == "REGULAR":
-        start_kst_hm = str(
-            LIVE_CONFIG.get("USA_AUTO_TRADE_START_KST", "2230") or "2230"
-        ).strip()
-        try:
-            auto_start_kst = usa_regular_auto_trade_start_kst(
-                now_kst, start_kst_hm
-            )
-        except Exception as exc:
-            log_to_file(
-                f"⚠️ [USA AUTO TIME] 시작시각 설정 오류 {start_kst_hm!r}: {exc} "
-                "→ 22:30 KST 기본값 사용"
-            )
-            auto_start_kst = usa_regular_auto_trade_start_kst(now_kst, "2230")
-        return now_kst >= auto_start_kst
-
-    if session == "AFTER":
-        return True
-
-    return False
+    return side in ("", "BUY", "SELL")
 
 def is_observation_mode() -> bool:
     """
@@ -13497,29 +13439,9 @@ def execute_decision(
                 interval_sec=60,
             )
 
-    # 10.21.14: USA는 /auto ON일 때 DAY/PREMARKET/REGULAR/AFTER를 세션별 시간에 따라 허용한다.
-    # CLOSED와 세션별 BUY/SELL cutoff는 is_regular_auto_trade_session()에서 제한한다.
-    auto_buy_allowed = is_regular_auto_trade_session(mode, "BUY")
-    auto_sell_allowed = is_regular_auto_trade_session(mode, "SELL")
-    if not is_observation_mode() and not auto_buy_allowed and not auto_sell_allowed:
-        _mark_trade_block(
-            "SESSION_ORDER_TIME",
-            f"{get_usa_session() if mode == 'USA' else 'REGULAR'} 세션 BUY/SELL 자동주문 시간이 아님",
-        )
-        log_event_keepalive(
-            "AUTO_TRADE_SESSION_BLOCK",
-            f"🛑 [AUTO] 현재 BUY/SELL 가능 시간이 아님 → 자동주문 차단 | "
-            f"mode={mode} session={LIVE_CONFIG.get('USA_SESSION', '-')}"
-        )
-        return False
-
-    # 매수 가능 시간이 아니면 신규진입만 보류한다.
-    if not auto_buy_allowed:
-        _mark_trade_block(
-            "BUY_SESSION_CUTOFF",
-            f"{get_usa_session() if mode == 'USA' else 'REGULAR'} 세션 신규매수 허용 시간이 아님",
-        )
-        entry_allowed = False
+    # /auto ON이면 세션 구분과 관계없이 BUY/SELL 시간 게이트를 통과한다.
+    auto_buy_allowed = not is_observation_mode()
+    auto_sell_allowed = not is_observation_mode()
 
     # 10.30.08: USA DAY AFTER signal detection/Telegram is independent of AUTO state.
     # AUTO OFF still reports the setup; AUTO ON alone may use it for real BUY orders.
@@ -13820,13 +13742,7 @@ def execute_decision(
                     "| 신규 BUY 대기 상태 유지 / 기존 포지션 청산 경로 계속"
                 )
 
-    if is_session_open_quiet(mode) and not ignore_open_quiet:
-        qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
-        _mark_trade_block("OPEN_QUIET", f"장 시작 후 관망 구간 — {qmin}분 동안 신규진입 유예")
-        log_to_file(
-            f"⏳ [DECISION] 시초 {qmin}분 관망 — 자동 진입 생략 ({mode})"
-        )
-        return False
+    # 시초 관망 시간에 따른 신규진입 제한은 비활성화한다.
 
     if TRADING_SHUTDOWN_TODAY:
         _mark_trade_block("DAILY_SHUTDOWN", "당일 거래 셧다운 발동 — /reset 전까지 신규 자동진입 중단")
@@ -27880,7 +27796,6 @@ def data_thread():
             usa_regular_flip = (
                 mode == "USA"
                 and usa_session_now == "REGULAR"
-                and not usa_open_warmup_active
                 and real_flip
             )
             usa_day_flip = (
@@ -28603,11 +28518,10 @@ def data_thread():
                     mode, execution_side, now_kst=_order_gate_now_kst
                 )
                 execute_time_allowed = (
-                    not open_quiet
-                    and (
-                        kor_gap_open_entry_active
-                        or not is_market_opening_warmup_active(mode)
-                    )
+                    _session_order_time_allowed
+                    and (mode != "USA" or usa_actionable_flip)
+                    and "⏳" not in str(reason)
+                )
                     and _session_order_time_allowed
                     and (mode != "USA" or usa_actionable_flip)
                     and "⏳" not in str(reason)
@@ -28721,16 +28635,7 @@ def data_thread():
                                 f"{type(_kor_virtual_signal_error).__name__}: {_kor_virtual_signal_error}"
                             )
 
-                # USA 정규장 NY 15:50~16:00: 신호는 보내되 일반 스위칭/매매는 금지.
-                # 별도의 close_all_positions_at_market_close() 강제청산은 그대로 유지한다.
-                if mode == "USA":
-                    _exec_now_kst = _as_kst_datetime()
-                    _exec_now_ny = _exec_now_kst.astimezone(ZoneInfo("America/New_York"))
-                    if (
-                        str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(_exec_now_kst)).upper() == "REGULAR"
-                        and _usa_kst_window(_exec_now_kst, "1550", "1600")
-                    ):
-                        execute_time_allowed = False
+                # 뉴욕 정규장 종료 직전의 시간대별 BUY/SELL 제한은 적용하지 않는다.
 
                 if is_observation_mode():
                     # 관망모드는 기존 상태 추적 경로를 유지하되 실주문은 실행하지 않는다.
