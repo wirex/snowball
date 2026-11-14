@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.15
-# 11.14.15: Make EMA520 the sole direction/order authority; record 5m BOS/CHoCH as observation-only.
+# Version: 11.14.16
+# 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
 # Version: 11.14.06
 # 11.14.06: Centralize USA session, regular-start, DAY-close and AFTER-close boundaries as KST instants; keep NY only for exchange dates/source bars.
 # Version: 11.14.05
@@ -156,7 +156,7 @@ server.py - KOR / USA Unified Trading System
 # 11.04.16: Cap USA buys by KIS orderable amount and quantity; refresh buying power and retry once with a smaller size after an insufficient-funds rejection; do not report unknown fill prices as $0.00.
 # 11.04.01: Poll USA market loop at 2s, cache duplicate fresh REST quotes, and add observation-only live reversal warnings; confirmed-bar trading/risk gates unchanged.
 # 10.31.04: Add full-size USA early BULLISH entry after 2 aligned EMA520 pending bars; preserve final confirmation and risk gates.
-# 10.30.09: Route every Gemini request through the paid API key only; remove free-key routing and session limits.
+# 10.30.09: Route every Local AI request through the paid API key only; remove free-key routing and session limits.
 # 10.30.06: Improve AFTER-to-DAY historical pairing audit; expose sample dates and session coverage diagnostics without changing live trading.
 # 10.30.05: Exclude incomplete DAY sessions and incomplete REGULAR/AFTER closing bars from the AFTER-to-DAY backtest.
 # 10.30.04: Persist USA DAY/REGULAR/AFTER 1-minute SOXL/SOXS bars and add AFTER-to-DAY outcome backtest command; observation only.
@@ -164,9 +164,9 @@ server.py - KOR / USA Unified Trading System
 # 11.01.01: Send the existing Naver AI briefing hourly at HH:01 KST; preserve manual /ai and keep output observation-only.
 # 11.03.01: Give any explicitly bearish SOX/Philadelphia Semiconductor Index mention priority over broad-market bullish evidence in Naver briefing classification; observation only.
 # 11.03.02: Interpret KOSPI downside/upside drag phrases as KOSPI 200/KODEX 200 direction in Naver briefing; observation only.
-# 11.03.07: Remove archived server backups containing live Gemini API code; keep all production AI analysis local-only.
+# 11.03.07: Remove archived server backups containing live Local AI API code; keep all production AI analysis local-only.
 # 11.03.04: Add Reuters/CNBC global market briefing; current runtime analyzes RSS stories locally without any Google AI call.
-# 11.03.03: Historical note: Gemini paid API disabled before the complete Google AI removal in 11.03.06.
+# 11.03.03: Historical note: Local AI paid API disabled before the complete Google AI removal in 11.03.06.
 # 10.30.02: Add completed-bar rapid-move guard to pause automatic entries during sharp moves while retaining independent exits and stops.
 # 10.30.01: Reduce GainzAlgo signal delay with a fresh 3-bar breakout and OR volume gate; allow same-direction setups to signal again while retaining cooldown and order/risk gates.
 # 10.29.21: Validate AI reason text against fresh SOXL VWAP, SOXL/SOXX momentum, and normalized semiconductor breadth; flag contradictions.
@@ -186,7 +186,7 @@ server.py - KOR / USA Unified Trading System
 # 10.29.01: Include completed EMA5/EMA20 crossover values and explanatory AI reasons in /ai and observation reports; keep observer results separate from Quant/orders.
 # 10.28.10: Restrict automatic Google AI observation to EMA5/EMA20 cross events; enforce a persistent 5-minute cooldown and color-code QUANT reference labels.
 # 10.28.09: Scope NQ risk-transition observer triggers to USA sessions while keeping all periodic AI output observation-only.
-# 10.28.08: Add Google Gemini observation-only periodic market reports to Telegram; never apply them to Quant or orders.
+# 10.28.08: Add Google Local AI observation-only periodic market reports to Telegram; never apply them to Quant or orders.
 # 10.28.07: Make manual /ai session-aware; include fresh VIX/VXN/WTI/NVDA data and explicit SOXL/KODEX 200 targets.
 # 10.28.04: Send USA session boundary alerts (especially DAY→PREMARKET) through Telegram despite trade-only background suppression.
 # 10.27.20: Extend USA automatic trading through NY 20:00 and align extended-hours cutoff/liquidation rules.
@@ -196,9 +196,9 @@ server.py - KOR / USA Unified Trading System
 # 10.27.15: Finalize KOR stale-direction reconciliation and make its completed-bar audit key safe.
 # 10.27.14: Prevent stale KOR EMA internal state from changing FINAL direction unless a fresh completed-bar reversal is confirmed.
 # 10.27.13: Remove the residual KOR neutral-retry scheduler call and clarify the one-shot pre-open schedule.
-# 10.27.12: Limit Vertex requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
-# 10.27.10: Remove Vertex approval gates from KOR direction changes; Quant is final, Vertex remains observation-only.
-# 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Vertex approval.
+# 10.27.12: Limit Local AI requests to manual /ai plus one KOR/USA pre-open call 5 minutes before regular open; disable all other automatic AI rechecks.
+# 10.27.10: Remove Local AI approval gates from KOR direction changes; Quant is final, Local AI remains observation-only.
+# 10.27.09: Add guarded one-bar KOR EMA5/EMA10 reversal candidates; final direction still requires Local AI approval.
 # 10.27.08: Clarify stop-loss monitoring remains active after daily shutdown only while AUTO is ON.
 # 10.27.07: Keep hard/soft stop monitoring active after daily trading shutdown; new entries remain blocked.
 # 10.27.06: Correct KOR preopen/09:00 status text so AUTO OFF is explicitly included and no obsolete 09:10 fallback is advertised.
@@ -216,37 +216,37 @@ server.py - KOR / USA Unified Trading System
 # 10.24.03: Report actual buy/liquidation amounts and weighted daily realized return for KOR/USA, including manual trades while /auto is off.
 # 10.24.02: Separate market identity (KOR/USA) from engine name; report EMA520_CROSS_1M consistently and remove obsolete KOR MAJOR_SWING_3M switch-gate dependency.
 # 10.24.01: Add 10Y note-futures/crude high-stall risk filter and a persistent same-trading-day chop circuit breaker; block new entries only, never exits/stops.
-# 10.23.09: Allow paid Gemini fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
-# 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Vertex approval.
-# 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Vertex approval mandatory.
+# 10.23.09: Allow paid Local AI fallback on USA PREMARKET after a free-key error; keep free-first, USA DAY free-only, and KOR paid fallback restricted to regular hours.
+# 10.23.08: Fix the KOR EMA recovery confirmation counter NameError that interrupted the data loop when recovery conditions were met; retain 2-bar recovery and mandatory Local AI approval.
+# 10.23.07: Add a KOR two-completed-bar EMA recovery priority review; allow the neutral Major Swing gate only for a strong candidate, while keeping Local AI approval mandatory.
 # 10.23.06: Scope the FINAL-direction baseline safeguard to KOR while preserving existing USA startup-baseline behavior; retain KOR same-direction actionable-alert deduplication.
-# 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA520 internal state contains an unapproved Vertex candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
+# 10.23.05: Keep the FINAL KOR direction as the reversal baseline while EMA520 internal state contains an unapproved Local AI candidate; prevent duplicate KOR ENTRY-FILTER-ALLOW alerts after an actionable signal was already sent.
 # 10.23.04: Release the KOR 60-bar bullish lock after completed-bar short recovery is confirmed, so rebounds do not remain BEARISH until the previous 60-bar high is retaken.
 # 10.23.03: Add KOR-only /auto-on Samsung expected-open-gap entry at 09:00; retain the existing 09:10 strategy for gaps inside ±1% or unavailable data.
 # 10.23.02: Require a sustained USA 60-bar high breakout before BEARISH→BULLISH; allow three-bar strong downside to bypass the long-uptrend BEARISH lock.
-# 10.23.01: End USA after-hours session at NY 18:00 (KST 07:00 DST / 08:00 standard) with liquidation 10 minutes early; protect pending Vertex rechecks during manual /ai.
-# 10.22.26: Finalize shared KOR/USA Vertex confidence controls: general 70%, immediate 80%; equality at threshold passes.
-# 10.22.24: Share the configurable 70% Vertex state-change threshold across KOR/USA; equality at threshold passes.
-# 10.22.23: Make USA Vertex state-change confidence threshold configurable from Google Sheets SETTING; default 70%.
+# 10.23.01: End USA after-hours session at NY 18:00 (KST 07:00 DST / 08:00 standard) with liquidation 10 minutes early; protect pending Local AI rechecks during manual /ai.
+# 10.22.26: Finalize shared KOR/USA Local AI confidence controls: general 70%, immediate 80%; equality at threshold passes.
+# 10.22.24: Share the configurable 70% Local AI state-change threshold across KOR/USA; equality at threshold passes.
+# 10.22.23: Make USA Local AI state-change confidence threshold configurable from Google Sheets SETTING; default 70%.
 # 10.22.22: Append the free Naver AI briefing to each user-visible AI API result/error message, without extra paid-model calls.
 # 10.22.21: Apply symmetric 60-bar trend-structure whipsaw locks to both KOR and USA with market-specific settings.
 # 10.22.20: Add symmetric USA uptrend lock so shallow MA20 dips cannot trigger false BEARISH reversals.
 # 10.22.19: Lock USA BULLISH reversals during a 60-bar downtrend until a completed-close breakout of the prior 60-bar peak.
 # 10.22.18: Remove Google Sheets blank spacer-row insertion and prefix the BOOT sheet message with one space.
-# 10.22.17: USA entry gate accepts matching Quant/Vertex directions regardless of confidence; 75% threshold applies only when directions conflict.
+# 10.22.17: USA entry gate accepts matching Quant/Local AI directions regardless of confidence; 75% threshold applies only when directions conflict.
 # 10.22.16: Enforce >=75% AI approval for KOR reversals and persist AI rejection across restarts.
 # 10.22.15: Reduce KOR whipsaws with a 15-bar EMA20 trend filter and guarded opposite-direction confirmation.
-# 10.22.12: Bound Gemini requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
-# 10.22.11: Reload GEMINI_MODEL from config.json automatically when the file changes, before AI requests.
-# 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Gemini startup.
-# 10.22.09: Append the Naver AI briefing to manual /ai error notices when Gemini API fails.
-# 10.22.08: Show Snowball code version and configured Gemini model in AI summary and error messages.
+# 10.22.12: Bound Local AI requests to 30 seconds, disable SDK retries, and log request start/elapsed time so /ai cannot silently wait for minutes.
+# 10.22.11: Reload LOCAL_AI_MODEL from config.json automatically when the file changes, before AI requests.
+# 10.22.10: Log config path, raw configured models, selected model, and Snowball version at Local AI startup.
+# 10.22.09: Append the Naver AI briefing to manual /ai error notices when Local AI API fails.
+# 10.22.08: Show Snowball code version and configured Local AI model in AI summary and error messages.
 # 10.22.06: Add a guarded fast USA BEARISH path and allow early EMA20 alignment to bypass the lagging 20-bar trend lock.
-# 10.22.05: Display actual free/paid Gemini API provider in AI summaries, USA confirmation notices, and failure messages.
-# 10.22.04: Allow USA aftermarket paid Gemini API fallback while keeping USA premarket and other off-hours free-only.
-# 10.22.03: Use only the single configured Gemini model across Gemini API and Vertex paths; remove automatic model-version fallback.
-# 10.22.02: Preserve the last final USA direction while Vertex confirmation is pending; do not replace it with the EMA engine's internal previous direction.
-# 10.22.01: Revalidate delayed USA Vertex retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
+# 10.22.05: Display actual free/paid Local AI API provider in AI summaries, USA confirmation notices, and failure messages.
+# 10.22.04: Allow USA aftermarket paid Local AI API fallback while keeping USA premarket and other off-hours free-only.
+# 10.22.03: Use only the single configured Local AI model across Local AI API and Local AI paths; remove automatic model-version fallback.
+# 10.22.02: Preserve the last final USA direction while Local AI confirmation is pending; do not replace it with the EMA engine's internal previous direction.
+# 10.22.01: Revalidate delayed USA Local AI retries against fresh completed-bar EMA5/EMA20; cancel weakened or stale candidates.
 # 10.21.35: Remove blank rows before trade signals; add a single blank row only before restart [SESSION] records.
 # 10.21.33: Ensure the USA early-BULLISH path uses two completed bars even when EMA5/EMA10 candidate confirmation is absent.
 # 10.21.32: Allow earlier USA BULLISH reversal when short EMA20 slope turns up; keep BEARISH filter and completed-bar confirmation.
@@ -260,44 +260,44 @@ server.py - KOR / USA Unified Trading System
 # 10.21.24: NQ futures data unavailable now falls back to Quant for entry gating; independently detected risk-off still blocks SOXL buys.
 # 10.21.23: On USA AI request failure, explicitly approve the Quant direction as the configured fallback.
 # 10.21.22: Fetch six months of Yahoo daily history before feature generation; fix undefined df in AI confirmation.
-# 10.21.21: Apply free-first/paid-on-error to JSON repair calls and expose true Gemini API errors.
-# 10.21.20: Use market free Gemini keys first; use paid key only after failure during KOR/USA regular sessions.
+# 10.21.21: Apply free-first/paid-on-error to JSON repair calls and expose true Local AI API errors.
+# 10.21.20: Use market free Local AI keys first; use paid key only after failure during KOR/USA regular sessions.
 # 10.21.19: Fix AI-gate failure notification formatting; retry AI failures once and block unconfirmed USA entries.
 # 10.21.17: Guard short EMA520 buffers as warm-up, block new entries while warming, and collect USA DAY bars during KOR mode.
-# 10.21.16: Make AI decide KOR/USA direction reversals; use free Gemini outside USA regular hours and fall back to Quant on AI errors.
+# 10.21.16: Make AI decide KOR/USA direction reversals; use free Local AI outside USA regular hours and fall back to Quant on AI errors.
 # 10.21.15: Run stop-loss monitoring during USA AFTER; resolve AUTO monitoring across every tradable USA session and refresh live quotes before AFTER stop decisions.
 # 10.21.13: Reject stale/overshot USA resistance breakouts, make each resistance level one-shot per session, and release its one-shot guard only after confirmed failure.
 # 10.21.11: Expose freshness for VIX/breadth components, clarify nested QUANT/NQ prompt paths, and remove duplicate snapshot helpers.
-# 10.21.05: Use Vertex only during a valid USA regular session; outside it use market-specific free Gemini API only.
-# 10.21.02: Use GEMINI_API_KEY_PAYED when Vertex quota is exhausted; suppress noisy background Telegrams and repeated same-direction Vertex releases.
+# 10.21.05: Use Local AI only during a valid USA regular session; outside it use market-specific free Local AI API only.
+# 10.21.02: Use LOCAL_AI_API_KEY_PAYED when Local AI quota is exhausted; suppress noisy background Telegrams and repeated same-direction Local AI releases.
 # 10.21.01: Fix stale USA resistance-breakout override; require fresh close crossing, allow EMA-confirmed BEARISH to release the one-shot bullish override.
 # 10.20.21: Add completed-1m USA SOXL resistance-breakout candidate; confirm two closes above the prior swing high before early bullish direction.
 # 10.20.20: Add cached NQ completed-5m risk monitor; block only USA SOXL new entries on risk-off or stale futures data.
 # 10.20.19: Remove EMA60 context; keep EMA5/EMA10 as early candidate and EMA5/EMA20 as final direction confirmation.
 # 10.20.17: Prevent NEUTRAL from becoming directional based on EMA alignment alone; recover only a confirmed crossover from completed-bar history.
 # 10.20.16: Reconcile missed EMA5/EMA20 crosses after restart/data gaps using opposite completed-bar alignment and guarded confirmation.
-# 10.20.15: USA final Vertex entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
+# 10.20.15: USA final Local AI entry confirmation; retry disagreement after 60s and block unresolved entries; accept 24-bar EMA warmup.
 # 10.20.14: Guard rapid opposite EMA5/EMA20 crosses after a confirmed flip; require 3 aligned completed bars.
 # 10.20.13: Replace MA10 direction with EMA5/EMA20 crossover, EMA20 slope filter and completed-bar confirmation.
-# 10.20.12: Replace KOR Major Swing and USA Vertex direction engines with one completed-bar MA10 direction engine.
+# 10.20.12: Replace KOR Major Swing and USA Local AI direction engines with one completed-bar MA10 direction engine.
 # 10.20.11: Ensure startup replay alerts cannot authorize new entries; retain last trade message/time restoration from 10.20.10.
 # 10.20.10: Persist the last successful trade-alert message/time and replay it once after restart only when the live Quant direction still matches.
 # 10.20.09: Tune KOR 3-minute Major Swing entry to 0.50% amplitude and 10-bar gap (~30 minutes); synchronize displayed runtime versions.
 # 10.20.08: Allow KOR [SESSION] open alerts during warmup; persist successful delivery and recheck 09:10 guard with live time.
 # 10.20.07: Re-evaluate KOR entry status after 09:10; resend actionable signals when filters become ALLOW and retry failed Telegram delivery.
 # 10.20.06: Send one KOR opening direction alert after 09:10 even if it matches the persisted direction; preserve order/filter gates.
-# 10.20.05: Fix KOR Vertex candidate validation NameError by using parsed confidence variable
-# 10.20.04: Classify existing Naver briefing as secondary USA Vertex-loop direction signal; preserve 75%/85% reversal safeguards
-# 10.20.03: Let KOR QUANT surface switch candidates early; require Vertex approval before final direction/order path
-# 10.20.02: Observe KOR QUANT with Vertex after 09:10 and on spaced signal changes; Naver briefing is secondary context
+# 10.20.05: Fix KOR Local AI candidate validation NameError by using parsed confidence variable
+# 10.20.04: Classify existing Naver briefing as secondary USA Local AI-loop direction signal; preserve 75%/85% reversal safeguards
+# 10.20.03: Let KOR QUANT surface switch candidates early; require Local AI approval before final direction/order path
+# 10.20.02: Observe KOR QUANT with Local AI after 09:10 and on spaced signal changes; Naver briefing is secondary context
 # 10.20.01: Reverse immediately at 85% confidence; confirm 75–84.9% opposite signals after 60 seconds
-# 10.19.06: Require at least 75% Vertex confidence before changing USA fixed-trend direction
-# 10.19.05: Vertex structure rechecks only on weakening LH, HL breakdown, or failed HH breakout
-# 10.19.04: Ask Vertex on confirmed HH/LL structure events as well as the existing ±1.20% move
+# 10.19.06: Require at least 75% Local AI confidence before changing USA fixed-trend direction
+# 10.19.05: Local AI structure rechecks only on weakening LH, HL breakdown, or failed HH breakout
+# 10.19.04: Ask Local AI on confirmed HH/LL structure events as well as the existing ±1.20% move
 # 10.19.03: After a live bearish trade alert, track SOXS reference and show SOXS-relative change
 # 10.19.02: USA fixed-trend QUANT log labels unused entry filter as DISABLED
 # 10.19.01: USA fixed-trend log adds current reference-relative price change percentage
-# 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Vertex 추세 유지
+# 10.18.14: KOR 10.18.1 MAJOR_SWING_3M 복원, 국장 개장 가드 09:00~09:09:59 재적용; USA Local AI 추세 유지
 # Current engine baseline: KOR/USA EMA510_CANDIDATE + EMA520_CONFIRM 10.21.01
 # 10.18.7: USA GREEN_POINT_BREAK_1M 완료 1분봉 기준점 추적 로그 추가
 # 10.18.5: KOR도 GREEN 기준 저점 하향 이탈 시 완료 1분봉에서 즉시 BEARISH 전환
@@ -313,7 +313,7 @@ server.py - KOR / USA Unified Trading System
 # 10.16.09: KOR 고정 기준가 대비 ±0.30% 전환 필터 (USA는 10.16.10에서 구조 기반 필터로 대체)
 # 10.16.08: 직전 완료 1분봉 종가 변화율 ±0.30% 사전 필터(10.16.09에서 교체)
 # 10.15.06: USA 저점 반등을 관찰 알림으로 분리; 10.15.07에서 실제 방향 전환 조건으로 통합
-# 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Vertex 방향을 명시하고 가격 시각/게시 시각 혼동 방지
+# 10.15.05: 수동 /ai에 기준가 조회 시각(KST)과 해당 시각 기준 Local AI 방향을 명시하고 가격 시각/게시 시각 혼동 방지
 # 10.15.04: 수동 /ai 결과를 핵심 요약으로 정리하고 최신 네이버 AI 브리핑을 같은 결과에 추가; 별도 시작 알림/자동 호출 없음
 # 10.15.03: 작은 피벗 필터 강화 — KOR 0.30%, USA 0.40%; 1분 구조의 같은 유형 변화 임계값도 상향
 # 10.15.02: USA DAY는 반대 방향 전환 조건을 연속 2개 완료 1분봉으로 재확인해 휩소 완화
@@ -327,7 +327,7 @@ server.py - KOR / USA Unified Trading System
 # 10.14.17: BEARISH 상태에서는 최근 LH 돌파로 조기 BULLISH 전환, 완료봉 배치 처리 시 전환 누락 방지
 # 10.14.16: 같은 유형 연속 피봇에서 더 극단적인 고점/저점을 갱신해 KOR 낮은 고점 하락전환 지연 개선
 # 10.14.16: 개장 워밍업 해제는 1회만 처리하고 거래일 상태 파일에 저장
-# 10.14.15: 미국 정규장 시작 10분 전 Vertex AI를 거래일당 1회 자동 호출
+# 10.14.15: 미국 정규장 시작 10분 전 Local AI AI를 거래일당 1회 자동 호출
 # 10.14.14: 동일한 [MODE] 유지 로그를 Google Sheets에서 제외하고 실제 전환만 기록
 # 10.14.13: 파일 전용 [SESSION] 재시작/장외 상태 안내도 Google Sheets에 기록
 # 10.14.12: Google Sheets TRADING 탭에 [MODE]/[BOOT]/[SYSTEM]/[SESSION] 상태 로그도 기록
@@ -338,7 +338,7 @@ server.py - KOR / USA Unified Trading System
 # 10.14.07: USA 상승 전환은 직전 유효 봉우리 돌파로 제한하고 날짜 전환 시 구조 상태 초기화 보완
 # 10.14.06: USA는 완료 1분봉 스윙 고점 구조로 전환 판단 — HH 돌파 / LH 형성 후 하락 확인, 미세 스위칭 억제
 # 10.14.05: 동일 방향 [매매] 중복 알림 차단, 실제 방향 변경은 10분 쿨다운 없이 즉시 알림
-# 10.14.15: 일반 AI 자동 호출은 계속 차단하되, USA 정규장 시작 전 Vertex는 거래일당 1회 예외 허용
+# 10.14.15: 일반 AI 자동 호출은 계속 차단하되, USA 정규장 시작 전 Local AI는 거래일당 1회 예외 허용
 # 10.14.04: 자동 AI API 호출/장전 분석/불일치 재분석/장마감 복기 중단, /ai 수동 요청만 허용
 # 10.14.03: 가드 중 방향 전환 신호는 계속 알리고, 판정 대기 사유가 있을 때 실행 경로만 차단
 # 10.14.02: TRADING 시트 신호행을 표준 📌 [매매] 메시지로만 한정해 설명 로그의 오기록 방지
@@ -365,8 +365,8 @@ server.py - KOR / USA Unified Trading System
 # 10.10.06: NY 20:00 이후 CLOSED 판정 통일, 장외의 잘못된 DAY/PREMARKET 기준 알림 방지 및 주말 세션 안내 수정
 # 10.10.05: BOOT 행도 스레드 시작 시점의 방향/시간을 캡처해 부팅 뒤 첫 신호가 부팅 상태처럼 기록되는 문제 수정
 # 10.10.04: Google Sheets TRADING 행은 비동기 저장 시점이 아닌 이벤트 발생 시점의 Quant 방향/시장 타입을 기록
-# 10.10.03: 최신 Vertex 중립 결과만 비교 기준으로 허용하고 장전/KOR의 기존 유효 방향 검사는 유지
-# 10.10.02: AI↔Quant 비교는 최신 Vertex 재분석 결과를 우선 사용하고 같은 비교 조합의 중복 재분석을 억제
+# 10.10.03: 최신 Local AI 중립 결과만 비교 기준으로 허용하고 장전/KOR의 기존 유효 방향 검사는 유지
+# 10.10.02: AI↔Quant 비교는 최신 Local AI 재분석 결과를 우선 사용하고 같은 비교 조합의 중복 재분석을 억제
 # 10.10.01: USA 정규장 반대방향 전환은 완료 1분봉 2회 확인 후 확정, 4/5 Deep Reversal은 빠른 전환 예외
 # 10.09.19: USA DAY/PREMARKET 세션 전환 시 버퍼/추세상태 리셋 제거, 직전 방향 기준 알림 및 반대 방향 전환만 알림
 # 10.09.18: USA DAY/PREMARKET 세션 시작 때 직전 방향을 1회 재알림, 같은 방향 반복 억제, 반대 방향만 전환 알림
@@ -381,9 +381,9 @@ server.py - KOR / USA Unified Trading System
 # 10.09.09: USA Lower High 조기 감지 — 3분봉 pivot 오른쪽 확인봉 4개→2개로 단축
 # 10.09.08: AUTO에서 국장 휴장 시 미장으로 전환 + 휴장 반복 로그 제한
 # 10.09.07: USA 5분·10분 누적 급락을 조기 반전 감지에 추가
-# 10.09.06: Vertex AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
-# 10.09.05: AI 재분석 중 방향전환 대기열 + Vertex 결과 직렬화 + 장전 AI 비교 생략 사유 로그
-# 10.09.04: Quant와 장전 Vertex AI 방향 불일치 시 주문은 유지하고 Vertex 재분석+Telegram 보고
+# 10.09.06: Local AI AI 분석 기준가에서 SOXL/SOXS 가격을 각각 별도 줄로 표시
+# 10.09.05: AI 재분석 중 방향전환 대기열 + Local AI 결과 직렬화 + 장전 AI 비교 생략 사유 로그
+# 10.09.04: Quant와 장전 Local AI AI 방향 불일치 시 주문은 유지하고 Local AI 재분석+Telegram 보고
 # 10.09.03: USA AI 분석에 SOXL·SOXS 기준가와 목표가/예상 변동률을 동시에 표시
 # 10.09.02: 미국 10년물 국채금리(^TNX) 실측값/변화폭을 KOR·USA AI 분석에 추가
 # 10.09.01: 실시간 방향/주문에서 AI 게이트 제거 + USA 정규장 시작 상태 1회 알림
@@ -394,7 +394,7 @@ server.py - KOR / USA Unified Trading System
 # 10.08.08: Telegram [매매 타이밍] 일일 횟수 제한 제거 + KOR 일시적 NEUTRAL 상태 안정화
 # 10.08.07: Telegram은 [매매 타이밍]만 전송. SERVER START STATUS / BUY SIGNAL은 로그에만 기록
 # 10.08.05: 사용하지 않는 구형 장전 엔진 로그/표시 문구 제거. 현재 MAJOR_SWING_3M 기준으로 통일
-# 10.08.04: Vertex AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
+# 10.08.04: Local AI AI 전체 분석 메시지를 날짜별 server 로그에 원문 그대로 보존
 # 10.08.03: USA 장전 AI 1회 저장 + 정규장 신규 Quant 전환 시 AI 70% 이상 일치 검증. 불일치 시 자동매매만 차단
 # 10.08.01: USA PREMARKET→REGULAR 신호 연속 유지. 정규장 OPEN RESET 제거 + 동일 신호 재매매 방지
 # 10.07.04: [매매 타이밍] 중복/재전환 방지 + 상태 영속화
@@ -416,12 +416,12 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 10.28.06: Clarify restored direction and label the old judgment as historical; keep direction in the trade title.
 # 10.28.05: Add the current direction to standard Telegram trade titles, including restart-restored alerts.
 # 11.03.10: Fix provider-name and URL-line sanitization in Telegram output.
-# 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Gemini wording and standalone URLs from Telegram.
+# 11.03.09: Show only final BULLISH/BEARISH conclusion in global shift alerts; strip Local AI wording and standalone URLs from Telegram.
 # 11.03.08: Display Naver briefing publication date and time separately from briefingDate/briefingHour; show hour-only values without inventing minutes.
 # 11.04.03: Add a guarded 20-completed-bar USA bullish recovery path to reduce late reversals; preserve all downstream order/risk gates.
 # 11.04.04: Notify Telegram once when local-news direction is first established; keep same-direction repeats quiet.
 # 11.04.05: On monitor startup, send one catch-up direction alert when a persisted local baseline has never been notified.
-# 11.04.06: Deliver important Reuters/CNBC headlines independently of direction changes, omit article URLs, and remove Gemini names from Telegram text.
+# 11.04.06: Deliver important Reuters/CNBC headlines independently of direction changes, omit article URLs, and remove Local AI names from Telegram text.
 # 11.04.07: Combine fresh Naver, Reuters, and CNBC sentiment in GainzAlgo alerts; observation-only, orders unchanged.
 # 11.04.08: Show SOXL/SOXS live 60-second move alongside KIS daily change vs prior close in early-reversal alerts.
 # 11.04.09: Put green/red direction markers on short-term, daily, and completed-bar directions; clarify countertrend rebound wording.
@@ -447,7 +447,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-VERSION = "11.14.15"
+VERSION = "11.14.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -510,28 +510,7 @@ SHEET_QUOTA_BLOCK_UNTIL = 0.0
 SHEET_QUOTA_LAST_LOG_TS = 0.0
 SHEET_QUOTA_LOCK = threading.Lock()
 
-# Vertex AI 429(RESOURCE_EXHAUSTED) 보호 상태.
-
-# 10.09.04: Quant ↔ 장전 Vertex 불일치 재분석 중복 방지 상태.
-AI_QUANT_MISMATCH_RECHECK_STATE = {
-    "KOR": {"last_key": "", "active": False, "pending_key": "", "pending_direction": ""},
-    "USA": {"last_key": "", "active": False, "pending_key": "", "pending_direction": ""},
-}
-AI_QUANT_MISMATCH_RECHECK_LOCK = threading.Lock()
-# 10.09.05: Vertex 호출과 결과 스냅샷을 원자적으로 처리해 동시 AI 호출 간 결과 혼선을 방지한다.
-VERTEX_ANALYSIS_LOCK = threading.RLock()
-AI_QUANT_MISMATCH_SKIP_LOG_STATE = {"KOR": "", "USA": ""}
-USA_QUANT_VERTEX_GATE_LOCK = threading.RLock()
-
-
-def _serialize_vertex_analysis(func):
-    """Vertex 분석 함수 실행 전체를 직렬화한다. 재진입 가능한 Lock을 사용한다."""
-    def _wrapped(*args, **kwargs):
-        with VERTEX_ANALYSIS_LOCK:
-            return func(*args, **kwargs)
-    _wrapped.__name__ = getattr(func, "__name__", "vertex_analysis")
-    _wrapped.__doc__ = getattr(func, "__doc__", None)
-    return _wrapped
+LOCAL_AI_ANALYSIS_LOCK = threading.RLock()
 
 # 10.01.15: 아래 런타임 상태가 없으면 log_to_all / 장전 / 괴리 / EARLY REVERSAL이
 # NameError로 죽어서, 신호 루프가 주문 전에 반복 중단된다.
@@ -1011,7 +990,7 @@ LIVE_CONFIG = {
     "KOR_EMA520_REVERSAL_FAST_SLOPE_PCT": 0.08,
     "KOR_EMA520_REVERSAL_FAST_GAP_PCT": 0.30,
     # 10.27.09: Fast KOR reversal candidate after fresh EMA5/EMA10 crosses.
-    # This raises the candidate sooner but never bypasses the outer Vertex approval gate.
+    # This raises the candidate sooner but never bypasses the outer Local AI approval gate.
     "KOR_EMA520_FAST_REVERSAL_ENABLED": True,
     "KOR_EMA520_FAST_REVERSAL_MAX_CANDIDATE_AGE_BARS": 3,
     "KOR_EMA520_FAST_BEARISH_MIN_CLOSE_GAP_PCT": 0.08,
@@ -1244,13 +1223,13 @@ LIVE_CONFIG = {
     "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
     "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
     # ==============================================================
-    # AI / Gemini 표시 상태
+    # AI / Local AI 표시 상태
     # 장중 매매 결정은 MAJOR_SWING_3M Quant가 담당하고,
-    # Gemini는 장전·수동·사후복기 경로에서만 사용한다.
+    # Local AI는 장전·수동·사후복기 경로에서만 사용한다.
     # ==============================================================
     # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
     # Google Sheets에는 AI 원판단을 별도 컬럼으로 기록하지 않는다.
-    # Gemini가 최종 결정한 방향의 단일 표시값.
+    # Local AI가 최종 결정한 방향의 단일 표시값.
     # AI_TREND_DIRECTION = AI_FINAL_DIRECTION = BULLISH / BEARISH / NEUTRAL
     "AI_TREND_DIRECTION": "NEUTRAL",
     "AI_FINAL_DIRECTION": "NEUTRAL",
@@ -1262,20 +1241,20 @@ LIVE_CONFIG = {
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
-    "GEMINI_CALL_TOTAL": 0,
-    "GEMINI_CALL_PREMARKET": 0,
-    "GEMINI_CALL_POST_REVIEW": 0,
-    # 9.26.2: KOR Gemini 무료 쿼터 보호.
+    "LOCAL_AI_CALL_TOTAL": 0,
+    "LOCAL_AI_CALL_PREMARKET": 0,
+    "LOCAL_AI_CALL_POST_REVIEW": 0,
+    # 9.26.2: KOR Local AI 무료 쿼터 보호.
     # Google RPD는 프로젝트/모델별로 다르며 자정 Pacific Time에 리셋된다.
     # 실제 무료 한도가 12회인 경우를 대비해 KOR 전체 API 시도를 하루 10회로 제한한다.
     # 무료키 실패 후 유료 fallback도 이 동일한 한도에 포함된다.
-    "GEMINI_KOR_DAILY_MAX_CALLS": 20,
-    "GEMINI_KOR_DAILY_CALLS": 0,
-    "GEMINI_KOR_DAILY_QUOTA_DATE_PT": "",
-    "GEMINI_KOR_QUOTA_BLOCKED": False,
+    "LOCAL_AI_KOR_DAILY_MAX_CALLS": 20,
+    "LOCAL_AI_KOR_DAILY_CALLS": 0,
+    "LOCAL_AI_KOR_DAILY_QUOTA_DATE_PT": "",
+    "LOCAL_AI_KOR_QUOTA_BLOCKED": False,
     # 9.26.1: KOR 실시간 매매 시점 2단계 확인.
     # EARLY = MAJOR_SWING_3M Quant 방향 전환 감지. 아직 매수/전환하지 않는다.
-    # CONFIRMED = K200 선물 + 반도체 TOP10 + Vertex가 같은 방향으로
+    # CONFIRMED = K200 선물 + 반도체 TOP10 + Local AI가 같은 방향으로
     # 서로 다른 완료봉에서 연속 확인될 때만 실제 매수 판단 구간으로 알린다.
     "KOR_TIMING_ENABLED": True,
     "KOR_TIMING_CONFIRM_BARS": 2,
@@ -1285,16 +1264,16 @@ LIVE_CONFIG = {
     "KOR_TIMING_SEMICON_MIN_SCORE": 0.15,
     "KOR_TIMING_SEMICON_MIN_DATA": 6,
     "KOR_TIMING_SOXX_REQUIRE_MATCH": True,
-    "KOR_TIMING_VERTEX_MIN_CONFIDENCE": 0.70,
-    "KOR_TIMING_VERTEX_CHECK_COOLDOWN_SEC": 120,
-    "KOR_TIMING_LAST_VERTEX_TS": 0.0,
+    "KOR_TIMING_LOCAL_AI_MIN_CONFIDENCE": 0.70,
+    "KOR_TIMING_LOCAL_AI_CHECK_COOLDOWN_SEC": 120,
+    "KOR_TIMING_LAST_LOCAL_AI_TS": 0.0,
     "KOR_TIMING_LAST_CONFIRMED_TS": 0.0,
     "KOR_TIMING_LAST_CONFIRMED_DIRECTION": "",
     "KOR_TIMING_CANDIDATE": None,
-    "VERTEX_KOR_SIGNAL_ALERT_ENABLED": True,
+    "LOCAL_AI_KOR_SIGNAL_ALERT_ENABLED": True,
     # 장전 1회 진입 전략
     # KOR: 장 시작 60분 전부터 5분 간격 관찰 → 장 시작 30분 전부터 10분 간격 Telegram 리포트
-    # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Gemini 1회
+    # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Local AI 1회
     # KOR 장전 데이터는 1시간 누적 유지. Telegram 리포트는 개장 30분 전부터 10분 간격.
     "PREMARKET_SNAPSHOT_INTERVAL_SEC": 300,
     "KOR_PREMARKET_REPORT_INTERVAL_SEC": 600,
@@ -1312,57 +1291,57 @@ LIVE_CONFIG = {
     "USA_PREMARKET_AI_REASON": "",
     "USA_PREMARKET_AI_TS": 0.0,
     "USA_PREMARKET_AI_SESSION_DATE": "",
-    # 10.10.02: 장전 AI 원본과 별개로, 최신 Quant 불일치 재분석 Vertex 결과를 저장한다.
-    "USA_LATEST_VERTEX_AI_DIRECTION": "",
-    "USA_LATEST_VERTEX_AI_CONFIDENCE": 0.0,
-    "USA_LATEST_VERTEX_AI_REASON": "",
-    "USA_LATEST_VERTEX_AI_TS": 0.0,
-    "USA_LATEST_VERTEX_AI_SESSION_DATE": "",
-    "USA_LATEST_VERTEX_AI_SOURCE": "",
+    # 10.10.02: 장전 AI 원본과 별개로, 최신 Quant 불일치 재분석 Local AI 결과를 저장한다.
+    "USA_LATEST_LOCAL_AI_AI_DIRECTION": "",
+    "USA_LATEST_LOCAL_AI_AI_CONFIDENCE": 0.0,
+    "USA_LATEST_LOCAL_AI_AI_REASON": "",
+    "USA_LATEST_LOCAL_AI_AI_TS": 0.0,
+    "USA_LATEST_LOCAL_AI_AI_SESSION_DATE": "",
+    "USA_LATEST_LOCAL_AI_AI_SOURCE": "",
     "USA_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
     # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
-    "USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
-    # 10.20.15: Final Vertex confirmation is required before a USA directional entry.
-    "USA_QUANT_VERTEX_ENTRY_CONFIRM_ENABLED": False,  # 10.27.11: legacy setting; automatic direction no longer waits for Vertex.
-    "USA_QUANT_VERTEX_ENTRY_CONFIRM_MIN_CONFIDENCE": 0.75,
-    "USA_QUANT_VERTEX_ENTRY_CONFIRM_DELAY_SECONDS": 60.0,
+    "USA_LOCAL_AI_STRUCTURE_BREAK_BUFFER_PCT": 0.05,
+    # 10.20.15: Final Local AI confirmation is required before a USA directional entry.
+    "USA_QUANT_LOCAL_AI_ENTRY_CONFIRM_ENABLED": False,  # 10.27.11: legacy setting; automatic direction no longer waits for Local AI.
+    "USA_QUANT_LOCAL_AI_ENTRY_CONFIRM_MIN_CONFIDENCE": 0.75,
+    "USA_QUANT_LOCAL_AI_ENTRY_CONFIRM_DELAY_SECONDS": 60.0,
     # 10.22.01: delayed second checks require a fresh, still-valid completed-bar EMA structure.
-    "USA_QUANT_VERTEX_RECHECK_NEAR_EMA20_PCT": 0.10,
-    "USA_QUANT_VERTEX_RECHECK_COUNTER_EMA5_SLOPE_PCT": 0.01,
-    "USA_QUANT_VERTEX_RECHECK_MAX_METRICS_AGE_SECONDS": 180.0,
+    "USA_QUANT_LOCAL_AI_RECHECK_NEAR_EMA20_PCT": 0.10,
+    "USA_QUANT_LOCAL_AI_RECHECK_COUNTER_EMA5_SLOPE_PCT": 0.01,
+    "USA_QUANT_LOCAL_AI_RECHECK_MAX_METRICS_AGE_SECONDS": 180.0,
     # 10.22.26: KOR/USA 공통 임계값. SETTING에서 일반 70%, 즉시 전환 80%를 각각 설정한다.
-    "VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
-    "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
+    "LOCAL_AI_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
+    "LOCAL_AI_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
     # Legacy aliases retained for compatibility; live direction-change logic uses the shared keys.
-    "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
-    "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
-    "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.70,
-    "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
-    "USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS": 60.0,
+    "USA_LOCAL_AI_STATE_CHANGE_MIN_CONFIDENCE": 0.70,
+    "USA_LOCAL_AI_REVERSAL_IMMEDIATE_CONFIDENCE": 0.80,
+    "KOR_LOCAL_AI_CANDIDATE_MIN_CONFIDENCE": 0.70,
+    "KOR_LOCAL_AI_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
+    "USA_LOCAL_AI_REVERSAL_CONFIRM_DELAY_SECONDS": 60.0,
     "KOR_PREMARKET_AI_DIRECTION": "",
     "KOR_PREMARKET_AI_CONFIDENCE": 0.0,
     "KOR_PREMARKET_AI_REASON": "",
     "KOR_PREMARKET_AI_TS": 0.0,
     "KOR_PREMARKET_AI_SESSION_DATE": "",
     "KOR_PREMARKET_AI_MIN_CONFIDENCE": 0.70,
-    # 10.20.02: observe-only KOR Vertex; AI is never allowed to alter Quant direction or orders.
-    "KOR_VERTEX_OBSERVATION_MODE": True,
-    "KOR_VERTEX_OBSERVATION_ENABLED": True,
-    "KOR_VERTEX_OBSERVATION_SIGNAL_CHANGE_COOLDOWN_SEC": 600.0,
+    # 10.20.02: observe-only KOR Local AI; AI is never allowed to alter Quant direction or orders.
+    "KOR_LOCAL_AI_OBSERVATION_MODE": True,
+    "KOR_LOCAL_AI_OBSERVATION_ENABLED": True,
+    "KOR_LOCAL_AI_OBSERVATION_SIGNAL_CHANGE_COOLDOWN_SEC": 600.0,
     # 10.22.26: KOR uses shared general threshold 70%; 80%+ is immediate, 70–79.9% gets a 60s second check.
-    "KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE": 0.70,  # legacy default aligned with shared threshold
-    "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
-    "KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
-    "KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
-    "KOR_VERTEX_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
+    "KOR_LOCAL_AI_CANDIDATE_MIN_CONFIDENCE": 0.70,  # legacy default aligned with shared threshold
+    "KOR_LOCAL_AI_CANDIDATE_IMMEDIATE_CONFIDENCE": 0.80,
+    "KOR_LOCAL_AI_CANDIDATE_CONFIRM_DELAY_SECONDS": 60.0,
+    "KOR_LOCAL_AI_CANDIDATE_REVIEW_COOLDOWN_SEC": 180.0,
+    "KOR_LOCAL_AI_CANDIDATE_APPROVAL_MAX_AGE_SECONDS": 180.0,
     # 10.23.07: strong KOR EMA recovery gets one priority candidate review after 2 aligned completed bars.
     "KOR_EMA_RECOVERY_REVIEW_ENABLED": True,
     "KOR_EMA_RECOVERY_CONFIRM_BARS": 2,
     "_KOR_EMA_RECOVERY_OVERRIDE_STATE": {},
     "_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY": "",
-    "_KOR_VERTEX_CANDIDATE_PRIORITY_REVIEW_KEY": "",
-    "_KOR_VERTEX_REVERSAL_GUARD": {},
+    "_KOR_LOCAL_AI_CANDIDATE_PRIORITY_REVIEW_KEY": "",
+    "_KOR_LOCAL_AI_REVERSAL_GUARD": {},
 
     # 국장 개장 후 K200 선물 ↔ KODEX 방향 괴리 감시
     # 개장 직후 90분(09:00~10:30)을 5분 간격으로 감시하고,
@@ -1878,7 +1857,7 @@ def load_config():
 CONFIG = load_config()
 
 # AI provider policy: deterministic market-context diagnostics only; news sentiment analysis is disabled.
-AI_MANUAL_ONLY = True
+LOCAL_AI_MANUAL_ONLY = True
 LOCAL_AI_ENGINE_NAME = "QUANT_CONTEXT_ONLY"
 
 
@@ -2496,12 +2475,12 @@ def log_to_file(msg):
     except Exception:
         pass
 
-log_to_file("🧩 [LOCAL AI] Google Gemini/Vertex 호출 제거 — 로컬 문맥 점수 엔진만 사용")
+log_to_file("🧩 [LOCAL AI] 외부 Google 생성형 AI 호출 없음 — 로컬 문맥 점수 엔진만 사용")
 
 
 def _is_neutral_ai_telegram_message(msg):
     """
-    Gemini가 NEUTRAL/WAIT로 판단한 AI 판단 메시지는 Telegram으로 보내지 않는다.
+    Local AI가 NEUTRAL/WAIT로 판단한 AI 판단 메시지는 Telegram으로 보내지 않는다.
     실제 주문/손절/오류 알림은 기존대로 별도 메시지이므로 이 필터의 대상이 아니다.
     """
     text = str(msg or "")
@@ -2541,9 +2520,9 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
 
     _manual_ai_output = bool(manual_ai) or (
         bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-        and not bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
+        and not bool(LIVE_CONFIG.get("_USA_LOCAL_AI_MANAGED_CALL", False))
         and (
-            "/ai" in _msg_lower or "[vertex ai]" in _msg_lower or "수동 /ai" in _msg_lower
+            "/ai" in _msg_lower or "[local_ai ai]" in _msg_lower or "수동 /ai" in _msg_lower
         )
     )
     _manual_command_output = bool(manual_command) or bool(
@@ -2637,9 +2616,9 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
     _telegram_background_only_markers = (
         "[SESSION]", "[BOOT]", "[SYSTEM]", "[MODE]", "[TRADING STATUS]",
         "[USA DATA]", "[KOR DATA]", "[NQ SOXL RISK]", "[FUTURES WARNING]",
-        "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[VERTEX QUOTA]",
-        "[VERTEX AI]", "[Vertex/Gemini 결과]", "[GEMINI]", "[GEMINI 장전]",
-        "[USA VERTEX ENTRY GATE]", "[USA VERTEX 최종확인]",
+        "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[LOCAL_AI QUOTA]",
+        "[LOCAL_AI AI]", "[Local AI/Local AI 결과]", "[LOCAL_AI]", "[LOCAL_AI 장전]",
+        "[USA LOCAL_AI ENTRY GATE]", "[USA LOCAL_AI 최종확인]",
         "[KOR 장중 방향 괴리", "[KOR 포지션 위험 경고]", "[KOR DIVERGENCE]",
         "[MARKET CLOSE]", "[SERVER START]", "[STARTUP STATUS]",
     )
@@ -2706,9 +2685,9 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
     # current market's authoritative EMA direction light to the message header.
     telegram_msg = format_direction_labels(str(msg).replace("|", "\n"))
 
-    # 11.04.06: Remove Gemini provider names entirely from outgoing Telegram messages.
-    telegram_msg = re.sub(r"(?i)Vertex\s*/\s*Gemini(?:\s+API)?", "", telegram_msg)
-    telegram_msg = re.sub(r"(?i)(?:Google\s+)?Gemini(?:\s*/\s*Vertex(?:\s+AI)?)?(?:\s+API)?", "", telegram_msg)
+    # 11.04.06: Remove Local AI provider names entirely from outgoing Telegram messages.
+    telegram_msg = re.sub(r"(?i)Local AI\s*/\s*Local AI(?:\s+API)?", "", telegram_msg)
+    telegram_msg = re.sub(r"(?i)(?:Google\s+)?Local AI(?:\s*/\s*Local AI(?:\s+AI)?)?(?:\s+API)?", "", telegram_msg)
     telegram_msg = re.sub(r"제미나이(?:\s*API)?", "", telegram_msg)
     telegram_msg = re.sub(r"(?m)^[ \t]*https?://\S+[ \t]*$", "", telegram_msg)
     telegram_msg = re.sub(r"[ \t]{2,}", " ", telegram_msg)
@@ -4313,59 +4292,6 @@ def log_ai_review_input_trace(market_type, snapshot):
     return trace
 
 
-def _schedule_post_close_ai_review(mode, delay_sec=5.0):
-    """시장별 장마감 AI 복기를 예약한다. 10.14.04에서는 자동 AI 호출을 하지 않는다."""
-    if AI_MANUAL_ONLY:
-        log_to_file("⏭️ [AI REVIEW] 자동 장마감 복기 비활성화 — 수동 AI 요청만 허용")
-        return False
-    mode = str(mode or "").upper().strip()
-    if mode not in ("KOR", "USA"):
-        return False
-
-    scheduled = LIVE_CONFIG.get("_POST_CLOSE_REVIEW_SCHEDULED") or {}
-    if bool(scheduled.get(mode)):
-        return False
-
-    scheduled[mode] = True
-    LIVE_CONFIG["_POST_CLOSE_REVIEW_SCHEDULED"] = scheduled
-
-    def _runner():
-        try:
-            wait_sec = max(0.0, float(delay_sec or 0.0))
-            if wait_sec > 0:
-                time.sleep(wait_sec)
-            run_post_close_ai_review(mode)
-        except Exception as e:
-            log_to_file(
-                f"⚠️ [AI REVIEW] {mode} 예약 복기 실행 예외: "
-                f"{type(e).__name__}: {e}"
-            )
-        finally:
-            current = LIVE_CONFIG.get("_POST_CLOSE_REVIEW_SCHEDULED") or {}
-            current[mode] = False
-            LIVE_CONFIG["_POST_CLOSE_REVIEW_SCHEDULED"] = current
-
-    threading.Thread(
-        target=_runner,
-        name=f"AIReview-{mode}",
-        daemon=True,
-    ).start()
-
-    log_to_file(
-        f"🧠 [AI REVIEW] {mode} 장마감 후 자동 복기 예약 "
-        f"(delay={float(delay_sec or 0):.1f}s)"
-    )
-    return True
-
-
-
-def run_post_close_ai_review(mode):
-    """Gemini 사후 복기는 제거했다. 체결/손익 통계는 기존 로컬 집계만 사용한다."""
-    log_to_file(
-        f"⏭️ [LOCAL REVIEW] {str(mode or '').upper()} 자연어 AI 복기 비활성화 "
-        "| Google AI 미사용; 실제 체결 통계와 QUANT는 그대로 유지"
-    )
-    return False
 def reset_daily_variables():
     """일일 매매 누적 데이터 및 리스크 제어 변수 초기화"""
     global TODAY_TRADE_COUNT, TODAY_LOSS_COUNT, TODAY_TOTAL_LOSS_COUNT
@@ -4539,9 +4465,9 @@ def reset_engine_session(mode: str, reason: str):
     # USA 레거시 추세엔진 후보도 새 세션에서 초기화
     if mode == "USA":
         LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = {}
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = 0.0
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = ""
+        LIVE_CONFIG["_USA_LOCAL_AI_RECHECK_IN_FLIGHT"] = False
+        LIVE_CONFIG["_USA_LOCAL_AI_RECHECK_LAST_ATTEMPT_TS"] = 0.0
+        LIVE_CONFIG["_USA_LOCAL_AI_RECHECK_LAST_BAR_KEY"] = ""
         LIVE_CONFIG["_USA_ST_CANDIDATE"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_USA_ST_CANDIDATE_COUNT"] = 0
@@ -4550,9 +4476,9 @@ def reset_engine_session(mode: str, reason: str):
         LIVE_CONFIG["_KOR_ST_CANDIDATE"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_BAR"] = None
         LIVE_CONFIG["_KOR_ST_CANDIDATE_COUNT"] = 0
-        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_IN_FLIGHT"] = False
-        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_DATE"] = ""
-        LIVE_CONFIG["_KOR_VERTEX_NEUTRAL_RETRY_AT"] = 0.0
+        LIVE_CONFIG["_KOR_LOCAL_AI_NEUTRAL_RETRY_IN_FLIGHT"] = False
+        LIVE_CONFIG["_KOR_LOCAL_AI_NEUTRAL_RETRY_DATE"] = ""
+        LIVE_CONFIG["_KOR_LOCAL_AI_NEUTRAL_RETRY_AT"] = 0.0
 
     # 장마감 상태는 시장별 세션마다 새로 시작
     LIVE_CONFIG["MARKET_CLOSE_DONE"] = False
@@ -4591,7 +4517,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
         "MARKET_CLOSE_NOTIFIED", "MARKET_CLOSE_IN_PROGRESS", "_ENGINE_SESSION",
         "_USA_ST_CANDIDATE", "_USA_ST_CANDIDATE_BAR", "_USA_ST_CANDIDATE_COUNT",
         "KOR_BEARISH_PROTECT_BROKEN", "KOR_TIMING_CANDIDATE",
-        "KOR_TIMING_LAST_VERTEX_TS", "KOR_TIMING_LAST_CONFIRMED_TS",
+        "KOR_TIMING_LAST_LOCAL_AI_TS", "KOR_TIMING_LAST_CONFIRMED_TS",
         "KOR_TIMING_LAST_CONFIRMED_DIRECTION", "KOR_DIVERGENCE_RISK_LAST_ALERT_TS",
         "KOR_DIVERGENCE_RISK_ACTIVE", "_KOR_DIVERGENCE_LAST_ALIGNED_TS",
         "KOR_DIVERGENCE_ACTIVE", "KOR_DIVERGENCE_LAST_ALERT_TS", "_KOR_DIVERGENCE_ACTIVE_TS",
@@ -4623,7 +4549,7 @@ def reset_market_signal_state(mode: str, reason: str = "manual"):
             }
             LIVE_CONFIG["KOR_BEARISH_PROTECT_BROKEN"] = False
             LIVE_CONFIG["KOR_TIMING_CANDIDATE"] = None
-            LIVE_CONFIG["KOR_TIMING_LAST_VERTEX_TS"] = 0.0
+            LIVE_CONFIG["KOR_TIMING_LAST_LOCAL_AI_TS"] = 0.0
             LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_TS"] = 0.0
             LIVE_CONFIG["KOR_TIMING_LAST_CONFIRMED_DIRECTION"] = None
             LIVE_CONFIG["KOR_DIVERGENCE_RISK_LAST_ALERT_TS"] = 0.0
@@ -5059,60 +4985,6 @@ def sync_sheet_settings():
                 LIVE_CONFIG["MAX_DAILY_LOSS_PERCENT"] = val
                 updated_keys.append(f"MaxDailyLoss={val}%")
 
-        # VERTEX_STATE_CHANGE_MIN_CONFIDENCE: shared KOR/USA setting; accepts 70%, 0.70, or 70.
-        # If the new common header is absent, read the former USA header as a migration fallback.
-        _confidence_setting_key = (
-            "VERTEX_STATE_CHANGE_MIN_CONFIDENCE"
-            if "VERTEX_STATE_CHANGE_MIN_CONFIDENCE" in row
-            else "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE"
-            if "USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE" in row
-            else None
-        )
-        if _confidence_setting_key:
-            raw_confidence = parse_num(row.get(_confidence_setting_key), 0.70)
-            if raw_confidence > 1.0 and raw_confidence <= 100.0:
-                raw_confidence /= 100.0
-            if raw_confidence < 0.0 or raw_confidence > 1.0:
-                raw_confidence = 0.70
-            val = float(raw_confidence)
-            if (
-                LIVE_CONFIG.get("VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.70) != val
-                or LIVE_CONFIG.get("USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE", 0.70) != val
-                or LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE", 0.70) != val
-            ):
-                LIVE_CONFIG["VERTEX_STATE_CHANGE_MIN_CONFIDENCE"] = val
-                LIVE_CONFIG["USA_VERTEX_STATE_CHANGE_MIN_CONFIDENCE"] = val
-                LIVE_CONFIG["KOR_VERTEX_CANDIDATE_MIN_CONFIDENCE"] = val
-                updated_keys.append(f"VERTEX_STATE_CHANGE_MIN_CONFIDENCE={val:.0%}")
-
-        # VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE: shared KOR/USA immediate reversal threshold.
-        # Accept 80%, 0.80, or 80. Legacy USA/KOR headers are fallback-only.
-        _immediate_setting_key = (
-            "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"
-            if "VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE" in row
-            else "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"
-            if "USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE" in row
-            else "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE"
-            if "KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE" in row
-            else None
-        )
-        if _immediate_setting_key:
-            raw_immediate = parse_num(row.get(_immediate_setting_key), 0.80)
-            if raw_immediate > 1.0 and raw_immediate <= 100.0:
-                raw_immediate /= 100.0
-            if raw_immediate < 0.0 or raw_immediate > 1.0:
-                raw_immediate = 0.80
-            immediate_val = float(raw_immediate)
-            if (
-                LIVE_CONFIG.get("VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) != immediate_val
-                or LIVE_CONFIG.get("USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE", 0.80) != immediate_val
-                or LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE", 0.80) != immediate_val
-            ):
-                LIVE_CONFIG["VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"] = immediate_val
-                LIVE_CONFIG["USA_VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE"] = immediate_val
-                LIVE_CONFIG["KOR_VERTEX_CANDIDATE_IMMEDIATE_CONFIDENCE"] = immediate_val
-                updated_keys.append(f"VERTEX_REVERSAL_IMMEDIATE_CONFIDENCE={immediate_val:.0%}")
-
         # CURRENT_MODE: 수동 /mode override가 있으면 시트 동기화가 덮어쓰지 않는다.
         if "CURRENT_MODE" in row:
             manual_override = str(LIVE_CONFIG.get("MANUAL_MODE_OVERRIDE") or "").strip().upper()
@@ -5206,22 +5078,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     # 10.14.12: TRADING 탭은 매매 신호/체결 + 요청된 운영 상태 태그만 기록한다.
     # 그 외 AI 분석/관망/BUY SIGNAL 중복/리스크 진단/주문 실패 등은 계속 제외한다.
     is_trade_signal_row = bool(re.search(r"(?m)^\s*📌\s*\[매매\]\s", log_msg))
-    # Legacy CHoCH exit rows remain recognizable in historical records.
-    is_choch_exit_row = bool(
-        re.search(
-            r"(?m)^\s*📌\s*\[CHoCH 청산\]\s+(?:KOR|USA)\b",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
-    )
-    # 11.14.15: New 5m CHoCH events are structure observations, never order attempts.
-    is_choch_observation_row = bool(
-        re.search(
-            r"(?m)^\s*📌\s*\[CHoCH 구조 관찰\]\s+(?:KOR|USA)\b",
-            log_msg,
-            flags=re.IGNORECASE,
-        )
-    )
     is_confirmed_fill_row = (
         bool(re.search(r"(?:매수|매도)\s+(?:전량체결|부분체결)", log_msg))
         and ("체결시각" in log_msg or "이번 체결" in log_msg or "• 체결:" in log_msg)
@@ -5283,7 +5139,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
     )
     if not (
         is_trade_signal_row
-        or is_choch_exit_row
         or is_choch_observation_row
         or is_confirmed_fill_row
         or is_order_status_row
@@ -5406,8 +5261,6 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
         # New CHoCH notices are observation-only. Keep the legacy EXIT type for historical rows.
         if is_choch_observation_row:
             return "BOS_CHOCH_WATCH_5M"
-        if is_choch_exit_row:
-            return "BOS_CHOCH_EXIT_5M"
 
         if is_ai_api_error_row:
             return "AI_API"
@@ -7254,9 +7107,9 @@ def save_engine_state(preserve_last_direction=True):
                 "LAST_CONFIRMED_SIGNAL": LIVE_CONFIG.get(
                     "LAST_CONFIRMED_SIGNAL"
                 ),
-                "KOR_VERTEX_REVERSAL_GUARD": dict(
-                    ((LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}).get(mode) or {})
-                    if isinstance(LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD"), dict) else {}
+                "KOR_LOCAL_AI_REVERSAL_GUARD": dict(
+                    ((LIVE_CONFIG.get("_KOR_LOCAL_AI_REVERSAL_GUARD") or {}).get(mode) or {})
+                    if isinstance(LIVE_CONFIG.get("_KOR_LOCAL_AI_REVERSAL_GUARD"), dict) else {}
                 ) if mode == "KOR" else {},
                 # 10.16.09: 재시작 후에도 마지막 허용 전환 종가를 유지한다.
                 "CLOSE_CHANGE_ANCHOR": dict(
@@ -7360,52 +7213,6 @@ def save_engine_state(preserve_last_direction=True):
         except Exception as e:
             log_to_file(f"⚠️ [STATE] 저장 실패: {e}")
 
-
-def _load_last_ai_direction_from_sheet(mode: str) -> str:
-    """상태 파일에 AI 방향이 없을 때 TRADING 시트의 최근 유효 Gemini 방향을 복구한다."""
-    try:
-        mode = str(mode or "").upper().strip()
-        if mode not in ("KOR", "USA"):
-            return "NEUTRAL"
-        client = get_gspread_client()
-        if not client:
-            return "NEUTRAL"
-        sheet = client.open_by_key(CONFIG.get("SPREADSHEET_ID")).worksheet("TRADING")
-        rows = sheet.get_all_values()
-        if not rows or len(rows) < 2:
-            return "NEUTRAL"
-        today = _session_date(mode)
-        # 최신 행부터 확인. D열의 BULLISH/BEARISH만 AI의 실제 판단으로 인정한다.
-        for row in rows[1:80]:
-            if len(row) < 4:
-                continue
-            direction = _ai_norm_direction(row[3])
-            if direction not in ("BULLISH", "BEARISH"):
-                continue
-            stamp = str(row[0] or "").strip()
-            if stamp:
-                try:
-                    dt = datetime.strptime(stamp[:19], "%Y-%m-%d %H:%M:%S").replace(
-                        tzinfo=ZoneInfo("Asia/Seoul")
-                    )
-                    row_session = (
-                        dt.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
-                        if mode == "USA" else dt.strftime("%Y-%m-%d")
-                    )
-                    if row_session != today:
-                        continue
-                except Exception:
-                    continue
-            log_to_file(
-                f"🔄 [AI STATE] {mode} Sheet D열에서 마지막 Gemini 방향 복구 → {direction}"
-            )
-            return direction
-    except Exception as e:
-        log_to_file(f"⚠️ [AI STATE] Sheet 복구 실패: {e}")
-    return "NEUTRAL"
-
-
-# 10.13.11: 저장된 방향 복원은 내부 연속성용이며, 현재 신호 알림은 최신 Quant 결과로 판단한다.
 
 def apply_saved_engine_state(current_mode: str) -> str:
     """같은 거래일의 해당 시장 상태만 복원하고, 다른 시장 상태는 절대 건드리지 않는다."""
@@ -7550,7 +7357,7 @@ def apply_saved_engine_state(current_mode: str) -> str:
                 _fixed_direction = str(_saved_fixed_state.get("direction") or "").upper().strip()
                 _fixed_initial_direction = str(_saved_fixed_state.get("initial_direction") or "").upper().strip()
                 _fixed_state_ok = (
-                    str(_saved_fixed_state.get("algorithm") or "") == "USA_VERTEX_RECHECK_LOOP_V1"
+                    str(_saved_fixed_state.get("algorithm") or "") == "USA_LOCAL_AI_RECHECK_LOOP_V1"
                     and str(_saved_fixed_state.get("session_date") or "") == today
                     and _fixed_direction in ("NEUTRAL", "BULLISH", "BEARISH")
                     and _fixed_initial_direction in ("NEUTRAL", "BULLISH", "BEARISH")
@@ -7614,11 +7421,11 @@ def apply_saved_engine_state(current_mode: str) -> str:
             ),
         )
 
-        # 10.27.10: Vertex approval/rejection state is no longer allowed to rewind Quant.
-        _kor_guards = LIVE_CONFIG.get("_KOR_VERTEX_REVERSAL_GUARD") or {}
+        # 10.27.10: Local AI approval/rejection state is no longer allowed to rewind Quant.
+        _kor_guards = LIVE_CONFIG.get("_KOR_LOCAL_AI_REVERSAL_GUARD") or {}
         if mode == "KOR":
             _kor_guards.pop(mode, None)
-        LIVE_CONFIG["_KOR_VERTEX_REVERSAL_GUARD"] = _kor_guards
+        LIVE_CONFIG["_KOR_LOCAL_AI_REVERSAL_GUARD"] = _kor_guards
         LIVE_CONFIG["TREND_DIRECTION"] = saved_trend
         LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = saved_trend
         LIVE_CONFIG["LAST_CONFIRMED_SIGNAL"] = (
@@ -7729,21 +7536,6 @@ def apply_saved_engine_state(current_mode: str) -> str:
             saved.get("TIMING_ALERT_LAST_TS", 0) or 0
         )
 
-        # Gemini 최종 방향은 상태 파일을 1순위로 복원한다.
-        # 구버전 상태 파일처럼 AI 방향이 없거나 NEUTRAL이면
-        # 같은 거래일의 TRADING D열에서 마지막 유효 Gemini 방향을 보조 복구한다.
-        saved_ai_direction = _ai_norm_direction(
-            saved.get(
-                "AI_TREND_DIRECTION",
-                saved.get("AI_FINAL_DIRECTION", "NEUTRAL"),
-            )
-        )
-        ai_recovered_from = "STATE"
-        if saved_ai_direction not in ("BULLISH", "BEARISH"):
-            sheet_ai_direction = _load_last_ai_direction_from_sheet(mode)
-            if sheet_ai_direction in ("BULLISH", "BEARISH"):
-                saved_ai_direction = sheet_ai_direction
-                ai_recovered_from = "SHEET_D"
         LIVE_CONFIG["AI_TREND_DIRECTION"] = saved_ai_direction
         LIVE_CONFIG["AI_FINAL_DIRECTION"] = saved_ai_direction
 
@@ -9752,7 +9544,7 @@ def _calculate_ema520_cross_1m(
 
         # 10.27.09: Fast local reversal candidates after a fresh EMA5/EMA10 cross.
         # Use completed-bar values only. This bypasses lagging trend locks for candidate
-        # review only; Vertex still controls the final active direction and any order.
+        # review only; Local AI still controls the final active direction and any order.
         kor_fast_reversal_enabled = bool(
             mode == "KOR" and LIVE_CONFIG.get("KOR_EMA520_FAST_REVERSAL_ENABLED", True)
         )
@@ -10698,18 +10490,18 @@ def _calculate_ema520_cross_1m(
             candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
 
         # 10.22.01: retain latest completed-bar EMA state for retry validation.
-        _vertex_previous_metrics_bar = str(state.get("_vertex_recheck_bar_key") or "")
-        if bar_key != _vertex_previous_metrics_bar or not state.get("_vertex_recheck_metrics_ts"):
-            state["_vertex_recheck_metrics_ts"] = time.time()
-        state["_vertex_recheck_bar_key"] = str(bar_key or "")
-        state["_vertex_recheck_ema5"] = float(e5)
-        state["_vertex_recheck_ema20"] = float(e20)
-        state["_vertex_recheck_ema5_slope_pct"] = float(ema5_slope_pct)
-        state["_vertex_recheck_gap_pct"] = float(gap_pct)
-        state["_vertex_recheck_close_gap_pct"] = float(close_gap_pct)
-        state["_vertex_recheck_ema20_trend_direction"] = str(ema20_trend_direction or "UNKNOWN")
-        state["_vertex_recheck_engine_direction"] = str(direction or "NEUTRAL")
-        state["_vertex_recheck_pending_direction"] = str(pending or "NEUTRAL")
+        _local_ai_previous_metrics_bar = str(state.get("_local_ai_recheck_bar_key") or "")
+        if bar_key != _local_ai_previous_metrics_bar or not state.get("_local_ai_recheck_metrics_ts"):
+            state["_local_ai_recheck_metrics_ts"] = time.time()
+        state["_local_ai_recheck_bar_key"] = str(bar_key or "")
+        state["_local_ai_recheck_ema5"] = float(e5)
+        state["_local_ai_recheck_ema20"] = float(e20)
+        state["_local_ai_recheck_ema5_slope_pct"] = float(ema5_slope_pct)
+        state["_local_ai_recheck_gap_pct"] = float(gap_pct)
+        state["_local_ai_recheck_close_gap_pct"] = float(close_gap_pct)
+        state["_local_ai_recheck_ema20_trend_direction"] = str(ema20_trend_direction or "UNKNOWN")
+        state["_local_ai_recheck_engine_direction"] = str(direction or "NEUTRAL")
+        state["_local_ai_recheck_pending_direction"] = str(pending or "NEUTRAL")
 
         if new_bar:
             # 11.12.13: KOR/USA candidate lifecycle narration is handled after the final
@@ -11610,7 +11402,7 @@ def _evaluate_usa_resistance_breakout_1m(df):
     Uses completed bars only. The breakout becomes an early BULLISH direction after two
     consecutive completed closes above the level. It remains active during a normal retest
     and is released only after two completed closes 0.10% below the line.
-    It does not bypass the independent NQ SOXL entry-risk gate or USA Vertex/order gates.
+    It does not bypass the independent NQ SOXL entry-risk gate or USA Local AI/order gates.
     """
     if not bool(LIVE_CONFIG.get("USA_RESISTANCE_BREAKOUT_ENABLED", True)):
         return {"status": "DISABLED", "confirmed": False, "resistance": None, "close": None}
@@ -12873,7 +12665,7 @@ def _evaluate_usa_macro_stall_filter(force_refresh=False):
                         "bearish_bias": True,
                         "reason": (
                             "10Y 선물·WTI 동시 고점 정체 + NQ 5/15분 및 SOXX 15분 약세 "
-                            "| BULLISH 신규진입 차단, BEARISH는 기존 Quant/Vertex 확인 필요"
+                            "| BULLISH 신규진입 차단, BEARISH는 기존 Quant/Local AI 확인 필요"
                         ),
                     })
                 elif sideways:
@@ -13405,23 +13197,6 @@ def update_rapid_move_guard(mode, source_df=None):
         return dict(st)
 
 
-def _choch_exit_target_ticker(mode, choch_direction):
-    """Return the held ETF that a confirmed CHoCH is allowed to close.
-
-    BEARISH CHoCH closes the bullish/leveraged leg; BULLISH CHoCH closes
-    the bearish/inverse leg. The other leg is never touched by this exit.
-    """
-    mode = str(mode or "").upper().strip()
-    direction = _ai_norm_direction(choch_direction)
-    if mode not in ("KOR", "USA"):
-        return ""
-    if direction == "BEARISH":
-        return USA_LEV if mode == "USA" else KOR_LEV
-    if direction == "BULLISH":
-        return USA_INV if mode == "USA" else KOR_INV
-    return ""
-
-
 def execute_decision(
     signal: str,
     df=None,
@@ -13430,7 +13205,6 @@ def execute_decision(
     initial_entry_allowed=True,
     ignore_open_quiet=False,
     entry_filter_allowed=True,
-    risk_exit_only=False,
 ) -> bool:
     """
     자동매매용 '청산 → 현금 → 재평가 → 신규진입' 실행기.
@@ -13495,7 +13269,7 @@ def execute_decision(
     if (
         isinstance(quant_result, dict)
         and bool(quant_result.get("EMA520_WHIPSAW_SHUTDOWN", False))
-        and not risk_exit_only
+       
     ):
         _mark_trade_block("EMA_WHIPSAW_SHUTDOWN", "EMA5/EMA20 휩소 보호 발동 — 당일 신규 자동주문 중단")
         log_event_keepalive(
@@ -13511,7 +13285,7 @@ def execute_decision(
         and isinstance(quant_result, dict)
         and quant_result.get("KOR_GAP_OPEN_ENTRY", False)
     )
-    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec and not risk_exit_only:
+    if is_market_opening_warmup_active(mode) and not _kor_gap_open_exec:
         _warmup_label = (
             "USA NY 09:30~09:39 / KST 22:30~22:39 (서머타임) · 23:30~23:39 (표준시)" if mode == "USA"
             else "KOR KST 09:00~09:09"
@@ -13531,17 +13305,13 @@ def execute_decision(
     entry_signal = _ai_norm_direction(
         initial_entry_signal if initial_entry_signal is not None else trigger_signal
     )
-    entry_allowed = bool(initial_entry_allowed) and not bool(risk_exit_only)
+    entry_allowed = bool(initial_entry_allowed)
     entry_filter_allowed = bool(entry_filter_allowed)
-    if not entry_allowed and not risk_exit_only:
+    if not entry_allowed:
         _mark_trade_block(
             "INITIAL_ENTRY_NOT_ALLOWED",
             str((quant_result or {}).get("REASON") or "상위 방향/신규진입 판정에서 주문 실행을 허용하지 않음"),
         )
-    if risk_exit_only:
-        entry_allowed = False
-        if isinstance(quant_result, dict):
-            quant_result["EMA_PRIMARY_RISK_EXIT_ONLY"] = True
     usa_day_after_filter_status = None
     usa_day_after_filter_approved = False
     usa_day_after_filter_signal_alerted = False
@@ -13878,20 +13648,20 @@ def execute_decision(
             log_event_keepalive(
                 "USA_MACRO_RISK_OFF_BULLISH_BLOCK",
                 f"🛡️ [USA MACRO RISK-OFF ENTRY BLOCK] BULLISH 신규진입 보류 "
-                f"| {_macro_reason} | BEARISH도 기존 Quant/Vertex 확인 필요",
+                f"| {_macro_reason} | BEARISH도 기존 Quant/Local AI 확인 필요",
                 interval_sec=60,
             )
         elif entry_signal == "BEARISH" and bool(_macro_risk.get("bearish_bias", False)):
             log_event_keepalive(
                 "USA_MACRO_RISK_OFF_BEARISH_CONFIRM",
                 f"📉 [USA MACRO RISK-OFF] BEARISH 후보와 거시 약세 정렬 "
-                f"| {_macro_reason} | 기존 Quant/Vertex 승인 유지",
+                f"| {_macro_reason} | 기존 Quant/Local AI 승인 유지",
                 interval_sec=300,
             )
 
     fast_until = float(LIVE_CONFIG.get("FAST_SWITCH_LOCK_UNTIL", 0) or 0)
     fast_dir = _ai_norm_direction(LIVE_CONFIG.get("FAST_SWITCH_DIRECTION", ""))
-    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until and not risk_exit_only:
+    if fast_dir in ("BULLISH", "BEARISH") and time.time() < fast_until:
         if trigger_signal == fast_dir:
             LIVE_CONFIG["FAST_SWITCH_LOCK_UNTIL"] = 0.0
             LIVE_CONFIG["FAST_SWITCH_DIRECTION"] = ""
@@ -13908,25 +13678,14 @@ def execute_decision(
 
     # 9.20.7: 중앙 PRE-FLIGHT / RISK GATE
     if bool(LIVE_CONFIG.get("PREFLIGHT_ENABLED", True)):
-        if risk_exit_only:
-            # Preflight must validate SELL on the one ETF selected by the CHoCH side.
-            preflight_ticker = _choch_exit_target_ticker(mode, entry_signal)
-            if not preflight_ticker:
-                log_to_file(
-                    f"🛑 [CHoCH EXIT BLOCK] {mode} 방향값 확인 불가 "
-                    f"| direction={entry_signal} | 주문 차단"
-                )
-                return False
-            preflight_side = "SELL"
-        else:
-            preflight_ticker = (
+        preflight_ticker = (
                 USA_LEV if mode == "USA" and entry_signal == "BULLISH" else
                 USA_INV if mode == "USA" and entry_signal == "BEARISH" else
                 KOR_LEV if mode == "KOR" and entry_signal == "BULLISH" else
                 KOR_INV if mode == "KOR" and entry_signal == "BEARISH" else
                 (USA_LEV if mode == "USA" else KOR_LEV)
-            )
-            preflight_side = "BUY"
+        )
+        preflight_side = "BUY"
         pf = preflight_trade(
             mode=mode,
             ticker=preflight_ticker,
@@ -13974,7 +13733,7 @@ def execute_decision(
                     "| 신규 BUY 대기 상태 유지 / 기존 포지션 청산 경로 계속"
                 )
 
-    if is_session_open_quiet(mode) and not ignore_open_quiet and not risk_exit_only:
+    if is_session_open_quiet(mode) and not ignore_open_quiet:
         qmin = int(LIVE_CONFIG.get("OPEN_QUIET_MINUTES", 10) or 10)
         _mark_trade_block("OPEN_QUIET", f"장 시작 후 관망 구간 — {qmin}분 동안 신규진입 유예")
         log_to_file(
@@ -13982,7 +13741,7 @@ def execute_decision(
         )
         return False
 
-    if TRADING_SHUTDOWN_TODAY and not risk_exit_only:
+    if TRADING_SHUTDOWN_TODAY:
         _mark_trade_block("DAILY_SHUTDOWN", "당일 거래 셧다운 발동 — /reset 전까지 신규 자동진입 중단")
         log_to_file(
             "🚫 [DECISION] 당일 셧다운 — 자동 진입 생략 (/reset 으로 해제)"
@@ -14020,7 +13779,7 @@ def execute_decision(
         return False
 
     now_time = time.time()
-    if now_time < STOP_LOSS_COOLDOWN_UNTIL and not risk_exit_only:
+    if now_time < STOP_LOSS_COOLDOWN_UNTIL:
         _mark_trade_block("STOP_LOSS_COOLDOWN", f"손절 후 쿨다운 진행 중 — {max(0, int(STOP_LOSS_COOLDOWN_UNTIL - now_time))}초 남음")
         log_to_file(
             "🛑 [DECISION] 손절 쿨다운 진행 중 — 신규 진입 신호 무시"
@@ -14028,7 +13787,7 @@ def execute_decision(
         return False
 
     # 무포지션에서 최초 신규진입을 허용할 방향의 종목 쿨다운 검사.
-    if entry_signal in ("BULLISH", "BEARISH") and not risk_exit_only:
+    if entry_signal in ("BULLISH", "BEARISH"):
         target_entry_ticker = (
             target_lev if entry_signal == "BULLISH" else target_inv
         )
@@ -14087,7 +13846,7 @@ def execute_decision(
     #   B) 보유 120분 이상 + 현재 손익 -2% 미만 + 직전 1분
     #      상대 모멘텀 +0.10% 미만이면 반대 FLIP 자체를 보류
     # ----------------------------------------------------------
-    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH") and not risk_exit_only:
+    if mode == "USA" and trigger_signal in ("BULLISH", "BEARISH"):
         current_ticker = None
         target_ticker = None
         current_info = None
@@ -14213,7 +13972,7 @@ def execute_decision(
     # /auto on 직후 기존 포지션을 즉시 뒤집지 않는다.
     # 3분 유예 동안 최신 QUANT 방향이 유지되는지 재확인한 뒤 스위칭한다.
     switch_arm_ts = float(LIVE_CONFIG.get("AUTO_SWITCH_ARM_TS", 0) or 0)
-    if switch_arm_ts and time.time() < switch_arm_ts and not risk_exit_only:
+    if switch_arm_ts and time.time() < switch_arm_ts:
         opposite_qty = inv_qty if trigger_signal == "BULLISH" else lev_qty
         if (
             trigger_signal in ("BULLISH", "BEARISH")
@@ -14236,8 +13995,7 @@ def execute_decision(
     #    단, 양쪽 동시 보유는 아래 청산 안전경로로 보낸다.
     # ----------------------------------------------------------
     if (
-        not risk_exit_only
-        and trigger_signal == "BULLISH"
+        trigger_signal == "BULLISH"
         and lev_qty > 0
         and inv_qty <= 0
     ):
@@ -14249,8 +14007,7 @@ def execute_decision(
         return True
 
     if (
-        not risk_exit_only
-        and trigger_signal == "BEARISH"
+        trigger_signal == "BEARISH"
         and inv_qty > 0
         and lev_qty <= 0
     ):
@@ -14266,13 +14023,6 @@ def execute_decision(
     #    여기서는 이미 상위 AI 판단을 거쳤으므로 즉시 매수한다.
     # ----------------------------------------------------------
     if lev_qty <= 0 and inv_qty <= 0:
-        if risk_exit_only:
-            _no_position_exit_ticker = _choch_exit_target_ticker(mode, entry_signal)
-            log_to_file(
-                f"ℹ️ [CHoCH EXIT] {mode} 청산 대상 "
-                f"{_no_position_exit_ticker or '-'} 미보유 → 매도 주문 없음"
-            )
-            return True
         if (
             entry_allowed
             and entry_signal in ("BULLISH", "BEARISH")
@@ -14339,7 +14089,7 @@ def execute_decision(
     #    매도 체결 확인 직후 목표 방향을 매수한다.
     #
     #    예:
-    #      Gemini=BULLISH
+    #      Local AI=BULLISH
     #      SOXS 보유 → SOXS 전량 매도 → 체결 확인 → SOXL 매수
     #
     #    기존 9.21.13의 '매도 후 별도 재판단' 방식은 사용하지 않는다.
@@ -14351,30 +14101,6 @@ def execute_decision(
     if inv_qty > 0:
         positions.append((target_inv, inv_info, inv_qty))
 
-    # 일반 SWITCH는 기존처럼 최종 방향과 반대 포지션을 정리한다.
-    # CHoCH EXIT는 방향에 대응하는 단 하나의 ETF만 정리하고 다른 ETF는 건드리지 않는다.
-    if risk_exit_only:
-        _choch_exit_ticker = _choch_exit_target_ticker(mode, entry_signal)
-        if not _choch_exit_ticker:
-            log_to_file(
-                f"🛑 [CHoCH EXIT BLOCK] {mode} 잘못된 청산 방향 "
-                f"| direction={entry_signal} | 주문 차단"
-            )
-            return False
-        sell_positions = [p for p in positions if p[0] == _choch_exit_ticker]
-        if not sell_positions:
-            log_to_file(
-                f"ℹ️ [CHoCH EXIT] {mode} {_choch_exit_ticker} 미보유 "
-                "| 다른 ETF는 유지하고 매도 주문 생략"
-            )
-        else:
-            _choch_qty = sum(float(p[2] or 0) for p in sell_positions)
-            _other_choch_ticker = target_inv if _choch_exit_ticker == target_lev else target_lev
-            log_to_file(
-                f"🛑 [CHoCH EXIT TARGET] {mode} {_choch_exit_ticker} "
-                f"{_choch_qty:g}주만 청산 | {_other_choch_ticker} 보유분은 유지"
-            )
-    elif trigger_signal in ("BULLISH", "BEARISH"):
         desired_ticker = (
             target_lev if trigger_signal == "BULLISH" else target_inv
         )
@@ -14398,17 +14124,10 @@ def execute_decision(
         cur_p = float(sell_info.get("current_price", 0) or 0)
         order_qty = int(sell_qty) if mode == "KOR" else sell_qty
 
-        if risk_exit_only:
-            _untouched_ticker = target_inv if sell_ticker == target_lev else target_lev
-            log_to_file(
-                f"🛑 [CHoCH EXIT SELL] {mode} {sell_ticker} {order_qty}주 "
-                f"| {trigger_signal} CHoCH | {_untouched_ticker} 유지"
-            )
-        else:
-            log_to_file(
-                f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
-                f"→ FINAL={trigger_signal}"
-            )
+        log_to_file(
+            f"🔄 [SWITCH SELL] {mode} {sell_ticker} {order_qty}주 "
+            f"→ FINAL={trigger_signal}"
+        )
 
         sell_ok = execute_order(
             sell_ticker,
@@ -14602,15 +14321,8 @@ def execute_decision(
         time.sleep(base_wait)
 
         send_telegram_message(
-            (
-                f"🛑 [CHoCH 청산] {mode} {sell_ticker} {order_qty:g}주 매도 완료\n"
-                f"→ {target_inv if sell_ticker == target_lev else target_lev}는 유지 · 반대 방향 신규매수 없음"
-            )
-            if risk_exit_only else
-            (
-                f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
-                f"→ {trigger_signal} 방향 매수 진행"
-            )
+            f"🔄 [SWITCH SELL] {mode} {sell_ticker} 매도 완료\n"
+            f"→ {trigger_signal} 방향 매수 진행"
         )
 
         if TRADING_SHUTDOWN_TODAY:
@@ -14618,29 +14330,12 @@ def execute_decision(
             log_to_file(
                 "🚫 [SWITCH] 청산으로 당일 셧다운 발동 → 신규매수 중단"
             )
-            _set_ai_final_direction(
-                _ai_norm_direction((quant_result or {}).get("EMA_PRIMARY_DIRECTION"))
-                if risk_exit_only and isinstance(quant_result, dict)
-                else "NEUTRAL"
-            )
+            _set_ai_final_direction("NEUTRAL")
             return True
 
-    if risk_exit_only:
-        _risk_exit_ema_direction = _ai_norm_direction(
-            (quant_result or {}).get("EMA_PRIMARY_DIRECTION")
-            if isinstance(quant_result, dict) else ""
-        )
-        if _risk_exit_ema_direction in ("BULLISH", "BEARISH"):
-            _set_ai_final_direction(_risk_exit_ema_direction)
-        log_to_file(
-            f"🛑 [CHoCH EXIT ONLY COMPLETE] {mode} "
-            f"| EMA={_risk_exit_ema_direction} | 반대 ETF 신규매수 생략"
-        )
-        return True
-
     # ----------------------------------------------------------
-    # 5) 청산 체결 확인 후 즉시 Gemini FINAL 방향으로 신규매수.
-    #    여기서는 다시 Quant/Gemini를 호출하지 않는다.
+    # 5) 청산 체결 확인 후 즉시 Local AI FINAL 방향으로 신규매수.
+    #    여기서는 다시 Quant/Local AI를 호출하지 않는다.
     # ----------------------------------------------------------
     if (
         entry_allowed
@@ -14694,7 +14389,7 @@ def execute_decision(
 
         log_to_file(
             f"🎯 [SWITCH BUY] {mode} {buy_ticker} 신규진입 "
-            f"| Gemini FINAL={trigger_signal}"
+            f"| Local AI FINAL={trigger_signal}"
         )
 
         buy_ok = execute_buy(
@@ -14721,7 +14416,7 @@ def execute_decision(
             else:
                 send_telegram_message(
                     f"✅ [SWITCH COMPLETE] {mode}\n"
-                    f"🎯 Gemini FINAL={trigger_signal}\n"
+                    f"🎯 Local AI FINAL={trigger_signal}\n"
                     f"→ {buy_ticker} 매수 완료"
                 )
             return True
@@ -14733,7 +14428,7 @@ def execute_decision(
         )
         return False
 
-    # Gemini가 WAIT/NEUTRAL 또는 Risk Gate가 신규매수를 막은 경우:
+    # Local AI가 WAIT/NEUTRAL 또는 Risk Gate가 신규매수를 막은 경우:
     # 기존 포지션은 이미 필요한 경우 청산했지만, 신규매수는 하지 않는다.
     if not entry_allowed and not decision_block_reasons:
         _mark_trade_block(
@@ -16076,24 +15771,6 @@ def close_all_positions_at_market_close(close_reason=""):
             ).strftime("%Y%m%d")
             log_to_file("🇺🇸 [USA AFTER LIQUIDATION] 전량 청산 처리 시도 완료 — 07:00 일일 초기화 가능")
         BALANCE_REFRESH_REQUESTED = True
-        # 장마감 후 시장별 1회 AI 복기.
-        # USA는 정규장 종료 직후, KOR는 동시호가 체결 확정 이후 실행한다.
-        try:
-            if mode == "KOR":
-                review_delay = 5.0
-            else:
-                now_kst = _as_kst_datetime()
-                now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-                close_review_at_kst = usa_exchange_clock_to_kst(now_kst, "1601")
-                review_delay = max(
-                    5.0,
-                    (close_review_at_kst - now_kst).total_seconds(),
-                )
-            _schedule_post_close_ai_review(mode, delay_sec=review_delay)
-        except Exception as review_e:
-            log_to_file(
-                f"⚠️ [AI REVIEW] {mode} 장마감 복기 예약 실패: {review_e}"
-            )
 def stop_loss_thread():
     """손절(Hard/Soft Stop) 및 쿨다운 관리 전담 스레드
 
@@ -17962,7 +17639,7 @@ def _ai_norm_direction(value):
     return "NEUTRAL"
 
 def _set_ai_final_direction(direction):
-    """Gemini 최종 판단을 표시용 AI 상태값에 동시에 기록한다."""
+    """Local AI 최종 판단을 표시용 AI 상태값에 동시에 기록한다."""
     d = _ai_norm_direction(direction)
     LIVE_CONFIG["AI_TREND_DIRECTION"] = d
     LIVE_CONFIG["AI_FINAL_DIRECTION"] = d
@@ -17970,8 +17647,8 @@ def _set_ai_final_direction(direction):
 
 
 
-class GeminiDailyLimitReached(RuntimeError):
-    """Snowball 자체 Gemini 일일 호출 상한에 도달했을 때 사용하는 예외."""
+class LocalAIDailyLimitReached(RuntimeError):
+    """Snowball 자체 Local AI 일일 호출 상한에 도달했을 때 사용하는 예외."""
     pass
 
 
@@ -18101,541 +17778,11 @@ def _premarket_window_changes(market, label, minutes=(5, 15, 30, 60)):
     out["current"] = latest_price
     return out
 
-def _claim_vertex_session_once(market, session_date):
-    """Persist a once-per-session marker so scheduled opening Vertex calls survive restarts."""
-    market = str(market or "").upper().strip()
-    session_date = str(session_date or "").strip()
-    if market not in ("KOR", "USA") or not session_date:
-        return False
-    marker = f"_{market}_OPEN_VERTEX_ATTEMPT_DATE"
-    state_path = f"{STATE_PATH}.{market.lower()}_open_vertex.json"
-    with STATE_SAVE_LOCK:
-        if str(LIVE_CONFIG.get(marker) or "") == session_date:
-            return False
-        try:
-            saved = {}
-            if os.path.exists(state_path):
-                with open(state_path, "r", encoding="utf-8") as f:
-                    loaded = json.load(f)
-                    if isinstance(loaded, dict):
-                        saved = loaded
-            if str(saved.get("attempt_date") or "") == session_date:
-                LIVE_CONFIG[marker] = session_date
-                return False
-            saved["attempt_date"] = session_date
-            saved["attempt_ts"] = time.time()
-            tmp_path = state_path + ".tmp"
-            os.makedirs(os.path.dirname(state_path) or ".", exist_ok=True)
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(saved, f, ensure_ascii=False, indent=2)
-            os.replace(tmp_path, state_path)
-        except Exception as e:
-            log_to_file(
-                f"⚠️ [{market} OPEN VERTEX] once marker save failed: "
-                f"{type(e).__name__}: {e}"
-            )
-        LIVE_CONFIG[marker] = session_date
-        return True
-
-
-def _clear_kor_vertex_candidate_confirmation(reason=""):
-    """Cancel and clear the currently pending medium-confidence KOR candidate confirmation."""
-    timer = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER")
-    try:
-        if timer is not None:
-            timer.cancel()
-    except Exception:
-        pass
-    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER"] = None
-    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY"] = ""
-    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING"] = {}
-    if reason:
-        log_to_file(f"⏹️ [KOR VERTEX CANDIDATE] confirmation cleared | reason={reason}")
-
-
-def _arm_kor_vertex_candidate_confirmation_timer(pending, delay_seconds=None):
-    """Schedule a second Vertex opinion for a candidate at the shared general threshold but below immediate threshold."""
-    try:
-        if not isinstance(pending, dict):
-            return False
-        token = str(pending.get("token") or "").strip()
-        session_date = str(pending.get("session_date") or "").strip()
-        candidate_key = str(pending.get("candidate_key") or "").strip()
-        if not token or not session_date or not candidate_key:
-            return False
-        timer_key = f"{session_date}:{candidate_key}:{token}"
-        current_timer = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER")
-        current_key = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY") or "")
-        if current_timer is not None and current_key == timer_key:
-            try:
-                if current_timer.is_alive():
-                    return True
-            except Exception:
-                pass
-        try:
-            if current_timer is not None:
-                current_timer.cancel()
-        except Exception:
-            pass
-        if delay_seconds is None:
-            delay_seconds = float(
-                LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_CONFIRM_DELAY_SECONDS", 60.0) or 60.0
-            )
-        delay_seconds = max(1.0, min(300.0, float(delay_seconds)))
-        timer = threading.Timer(
-            delay_seconds,
-            _run_kor_vertex_candidate_confirmation,
-            args=(
-                session_date,
-                str(pending.get("previous_direction") or ""),
-                str(pending.get("candidate_direction") or ""),
-                str(pending.get("trigger") or "QUANT_CANDIDATE"),
-                candidate_key,
-                token,
-            ),
-        )
-        timer.daemon = True
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER"] = timer
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY"] = timer_key
-        timer.start()
-        log_to_file(
-            f"⏳ [KOR VERTEX CANDIDATE] pending={pending.get('candidate_direction')} "
-            f"first_confidence={float(pending.get('first_confidence') or 0.0):.1%} "
-            f"| second Vertex check in {delay_seconds:.0f}s"
-        )
-        return True
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [KOR VERTEX CANDIDATE] confirmation timer failed: {type(e).__name__}: {e}"
-        )
-        return False
-
-
-def _run_kor_vertex_candidate_confirmation(
-    session_date, previous_direction, candidate_direction, trigger, candidate_key, token
-):
-    """Execute the timed second opinion, or defer briefly if another Vertex query is active."""
-    pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
-    if (
-        str(pending.get("token") or "") != str(token or "")
-        or str(pending.get("candidate_key") or "") != str(candidate_key or "")
-        or str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != str(candidate_key or "")
-    ):
-        return
-    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER"] = None
-    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_CONFIRM_TIMER_KEY"] = ""
-    now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-    if (
-        now_kst.strftime("%Y-%m-%d") != str(session_date or "")
-        or not ("0900" <= now_kst.strftime("%H%M") < "1520")
-    ):
-        _clear_kor_vertex_candidate_confirmation("session window closed")
-        return
-    last_seen = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0)
-    if time.time() - last_seen > 120.0:
-        _clear_kor_vertex_candidate_confirmation("candidate no longer fresh")
-        return
-    if (
-        bool(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT", False))
-        or bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_IN_FLIGHT", False))
-    ):
-        _arm_kor_vertex_candidate_confirmation_timer(pending, delay_seconds=5.0)
-        return
-    _run_kor_vertex_candidate_review(
-        session_date=session_date,
-        previous_direction=previous_direction,
-        candidate_direction=candidate_direction,
-        trigger=trigger,
-        candidate_key=candidate_key,
-        candidate_bar_key=str(pending.get("candidate_bar_key") or ""),
-        confirmation=True,
-        token=token,
-    )
-
-
-def _approve_kor_candidate_quant_fallback(
-    session_date, previous_direction, candidate_direction, trigger, candidate_key,
-    candidate_bar_key="", error_reason="AI query failed"
-):
-    """AI failure is not approval; keep the previous direction."""
-    try:
-        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        previous_direction = str(previous_direction or "").upper().strip()
-        candidate_direction = str(candidate_direction or "").upper().strip()
-        candidate_key = str(candidate_key or "").strip()
-        if (
-            now_kst.strftime("%Y-%m-%d") != str(session_date or "").strip()
-            or previous_direction not in ("BULLISH", "BEARISH")
-            or candidate_direction not in ("BULLISH", "BEARISH")
-            or candidate_direction == previous_direction
-            or str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != candidate_key
-        ):
-            log_to_file(f"⏭️ [KOR AI ERROR HOLD] stale/changed candidate ignored | key={candidate_key}")
-            return False
-        last_seen = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS", 0.0) or 0.0)
-        if last_seen <= 0 or time.time() - last_seen > 180.0:
-            log_to_file(f"⏭️ [KOR AI ERROR HOLD] candidate no longer fresh | key={candidate_key}")
-            return False
-        _clear_kor_vertex_candidate_confirmation("AI query error; approval denied")
-        LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
-        log_to_file(
-            f"🛑 [KOR AI ERROR HOLD] AI failure is not approval; keep {previous_direction} "
-            f"| candidate={candidate_direction} | key={candidate_key} "
-            f"| reason={str(error_reason or 'AI query failed')[:180]}"
-        )
-        return False
-    except Exception as fallback_error:
-        log_to_file(f"⚠️ [KOR AI ERROR HOLD] failed: {type(fallback_error).__name__}: {fallback_error}")
-        return False
-
-
-def _run_kor_vertex_candidate_review(
-    session_date, previous_direction, candidate_direction, trigger, candidate_key,
-    candidate_bar_key="", confirmation=False, token=""
-):
-    """Run a KOR Vertex candidate check in isolation from the active trading direction."""
-    previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-    previous_observation_flag = bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_ONLY", False))
-    try:
-        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        if (
-            now_kst.strftime("%Y-%m-%d") != str(session_date or "")
-            or not ("0900" <= now_kst.strftime("%H%M") < "1520")
-        ):
-            if confirmation:
-                _clear_kor_vertex_candidate_confirmation("session date/window changed before second query")
-            log_to_file(
-                f"⏭️ [KOR VERTEX CANDIDATE] stale query dropped | "
-                f"session={session_date} current={now_kst.strftime('%Y-%m-%d %H:%M')}"
-            )
-            return
-        if str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LATEST_KEY") or "") != str(candidate_key or ""):
-            if confirmation:
-                _clear_kor_vertex_candidate_confirmation("newer candidate superseded pending candidate")
-            log_to_file(f"⏭️ [KOR VERTEX CANDIDATE] stale candidate dropped | key={candidate_key}")
-            return
-        if confirmation:
-            pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
-            if str(pending.get("token") or "") != str(token or ""):
-                return
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = True
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = True
-        ok = run_vertex_kor_ai_brain(
-            signal_direction=candidate_direction,
-            observation_only=True,
-            observation_quant_direction=candidate_direction,
-            observation_trigger=trigger,
-            candidate_validation=True,
-            candidate_direction=candidate_direction,
-            candidate_previous_direction=previous_direction,
-            candidate_trigger=trigger,
-            candidate_key=candidate_key,
-            candidate_bar_key=candidate_bar_key,
-            candidate_confirmation=confirmation,
-            candidate_token=token,
-        )
-        if not ok:
-            log_to_file(
-                f"⚠️ [KOR VERTEX CANDIDATE] review failed | candidate={candidate_direction} "
-                f"| confirmation={confirmation} | quant fallback requested"
-            )
-            _approve_kor_candidate_quant_fallback(
-                session_date=session_date,
-                previous_direction=previous_direction,
-                candidate_direction=candidate_direction,
-                trigger=trigger,
-                candidate_key=candidate_key,
-                candidate_bar_key=candidate_bar_key,
-                error_reason="Vertex/free Gemini request returned failure",
-            )
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [KOR VERTEX CANDIDATE] worker exception: {type(e).__name__}: {e}"
-        )
-        _approve_kor_candidate_quant_fallback(
-            session_date=session_date,
-            previous_direction=previous_direction,
-            candidate_direction=candidate_direction,
-            trigger=trigger,
-            candidate_key=candidate_key,
-            candidate_bar_key=candidate_bar_key,
-            error_reason=f"{type(e).__name__}: {e}",
-        )
-    finally:
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = previous_observation_flag
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = False
-
-
-def _schedule_kor_vertex_candidate_review(
-    previous_direction, candidate_direction, trigger, session_date=None, candidate_bar_key="",
-    priority=False,
-):
-    """Legacy candidate AI scheduler; disabled by the /ai + pre-open-only policy."""
-    if AI_MANUAL_ONLY:
-        return False
-    if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_ENABLED", True)):
-        return False
-    if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_MODE", True)):
-        return False
-    try:
-        now_kst = datetime.now(ZoneInfo("Asia/Seoul"))
-        session_date = str(session_date or now_kst.strftime("%Y-%m-%d")).strip()
-        previous_direction = str(previous_direction or "").upper().strip()
-        candidate_direction = str(candidate_direction or "").upper().strip()
-        if (
-            now_kst.strftime("%Y-%m-%d") != session_date
-            or not ("0900" <= now_kst.strftime("%H%M") < "1520")
-            or previous_direction not in ("BULLISH", "BEARISH")
-            or candidate_direction not in ("BULLISH", "BEARISH")
-            or candidate_direction == previous_direction
-        ):
-            return False
-
-        candidate_key = f"{session_date}:{previous_direction}:{candidate_direction}"
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LATEST_KEY"] = candidate_key
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_SEEN_TS"] = time.time()
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_SEEN_BAR_KEY"] = str(candidate_bar_key or "")
-        pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
-        if pending and str(pending.get("candidate_key") or "") != candidate_key:
-            _clear_kor_vertex_candidate_confirmation("candidate direction changed")
-        approval = LIVE_CONFIG.get("_KOR_VERTEX_AI_APPROVAL_PENDING") or {}
-        if approval and str(approval.get("candidate_key") or "") != candidate_key:
-            LIVE_CONFIG["_KOR_VERTEX_AI_APPROVAL_PENDING"] = {}
-
-        if (
-            bool(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT", False))
-            or bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_IN_FLIGHT", False))
-        ):
-            return False
-        pending = LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_CONFIRM_PENDING") or {}
-        if pending and str(pending.get("candidate_key") or "") == candidate_key:
-            return False
-
-        last_date = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_REQUEST_DATE") or "").strip()
-        last_key = str(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_REQUEST_KEY") or "").strip()
-        last_ts = float(LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_LAST_REQUEST_TS", 0.0) or 0.0)
-        cooldown = max(
-            30.0,
-            min(
-                1800.0,
-                float(LIVE_CONFIG.get("KOR_VERTEX_CANDIDATE_REVIEW_COOLDOWN_SEC", 600.0) or 600.0),
-            ),
-        )
-        priority_used_key = str(
-            LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_PRIORITY_REVIEW_KEY") or ""
-        ).strip()
-        priority_review_available = bool(priority and priority_used_key != candidate_key)
-        cooldown_active = bool(
-            last_date == session_date
-            and last_key == candidate_key
-            and time.time() - last_ts < cooldown
-        )
-        if cooldown_active and not priority_review_available:
-            return False
-
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_DATE"] = session_date
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_KEY"] = candidate_key
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_LAST_REQUEST_TS"] = time.time()
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = True
-        if priority_review_available:
-            # One cooldown bypass per candidate key, never on every 10-second loop.
-            LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_PRIORITY_REVIEW_KEY"] = candidate_key
-        priority_label = "EMA_RECOVERY_2BAR" if priority_review_available else "NORMAL"
-        log_to_file(
-            f"🟠 [KOR VERTEX CANDIDATE TRIGGER] {previous_direction}→{candidate_direction} "
-            f"| trigger={trigger} | bar={candidate_bar_key or 'NA'} "
-            f"| cooldown={cooldown:.0f}s | priority={priority_label} "
-            f"| KST={now_kst.strftime('%H:%M:%S')}"
-        )
-        threading.Thread(
-            target=_run_kor_vertex_candidate_review,
-            kwargs={
-                "session_date": session_date,
-                "previous_direction": previous_direction,
-                "candidate_direction": candidate_direction,
-                "trigger": str(trigger or "QUANT_CANDIDATE"),
-                "candidate_key": candidate_key,
-                "candidate_bar_key": str(candidate_bar_key or ""),
-                "confirmation": False,
-                "token": "",
-            },
-            daemon=True,
-            name="KORVertexCandidateReview",
-        ).start()
-        return True
-    except Exception as e:
-        LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_REVIEW_IN_FLIGHT"] = False
-        log_to_file(f"⚠️ [KOR VERTEX CANDIDATE] scheduler error: {type(e).__name__}: {e}")
-        return False
-
-
-def _run_kor_vertex_observation(session_date, quant_direction, trigger):
-    """Execute a KOR Vertex query for observation only; never alter trading state."""
-    previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-    previous_observation_flag = bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_ONLY", False))
-    try:
-        current_date = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d")
-        if current_date != str(session_date or "").strip():
-            log_to_file(
-                f"⏭️ [KOR AI OBSERVATION] stale query dropped | requested={session_date} now={current_date}"
-            )
-            return
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = True
-        ok = run_vertex_kor_ai_brain(
-            signal_direction=quant_direction,
-            observation_only=True,
-            observation_quant_direction=quant_direction,
-            observation_trigger=trigger,
-        )
-        if not ok:
-            log_to_file(
-                f"⚠️ [KOR AI OBSERVATION] query failed | trigger={trigger} Quant={quant_direction} "
-                f"| trading direction unchanged"
-            )
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [KOR AI OBSERVATION] exception | trigger={trigger} "
-            f"| {type(e).__name__}: {e}"
-        )
-    finally:
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_ONLY"] = previous_observation_flag
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_IN_FLIGHT"] = False
-
-
-def _schedule_kor_vertex_observation(
-    quant_direction, trigger, session_date=None, now_kst=None, force=False
-):
-    """Legacy KOR observation scheduler; disabled by the /ai + pre-open-only policy."""
-    if AI_MANUAL_ONLY:
-        return False
-    if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_ENABLED", True)):
-        return False
-    if not bool(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_MODE", True)):
-        return False
-    try:
-        now_kst = now_kst or datetime.now(ZoneInfo("Asia/Seoul"))
-        session_date = str(session_date or now_kst.strftime("%Y-%m-%d")).strip()
-        hm = now_kst.strftime("%H%M")
-        if not ("0900" <= hm < "1520") or session_date != now_kst.strftime("%Y-%m-%d"):
-            return False
-        quant_direction = str(quant_direction or "NEUTRAL").upper().strip()
-        if quant_direction not in ("BULLISH", "BEARISH", "NEUTRAL"):
-            quant_direction = "NEUTRAL"
-        if bool(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_IN_FLIGHT", False)):
-            log_to_file(
-                f"⏭️ [KOR AI OBSERVATION] skipped; another query is in flight "
-                f"| trigger={trigger} Quant={quant_direction}"
-            )
-            return False
-
-        last_date = str(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_LAST_REQUEST_DATE") or "").strip()
-        last_ts = float(LIVE_CONFIG.get("_KOR_VERTEX_OBSERVATION_LAST_REQUEST_TS", 0.0) or 0.0)
-        cooldown = max(
-            60.0,
-            min(
-                3600.0,
-                float(LIVE_CONFIG.get("KOR_VERTEX_OBSERVATION_SIGNAL_CHANGE_COOLDOWN_SEC", 600.0) or 600.0),
-            ),
-        )
-        if not force and last_date == session_date and time.time() - last_ts < cooldown:
-            log_to_file(
-                f"⏭️ [KOR AI OBSERVATION] cooldown hold | trigger={trigger} "
-                f"| remaining={max(0, cooldown - (time.time() - last_ts)):.0f}s"
-            )
-            return False
-
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_IN_FLIGHT"] = True
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_LAST_REQUEST_TS"] = time.time()
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_LAST_REQUEST_DATE"] = session_date
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_LAST_REQUEST_DIRECTION"] = quant_direction
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_LAST_REQUEST_TRIGGER"] = str(trigger or "OBSERVATION")
-        log_to_file(
-            f"🟠 [KOR AI OBSERVATION TRIGGER] trigger={trigger} Quant={quant_direction} "
-            f"| cooldown={cooldown:.0f}s | KST={now_kst.strftime('%H:%M:%S')}"
-        )
-        thread = threading.Thread(
-            target=_run_kor_vertex_observation,
-            args=(session_date, quant_direction, str(trigger or "OBSERVATION")),
-            daemon=True,
-            name="KORVertexObservation",
-        )
-        thread.start()
-        return True
-    except Exception as e:
-        LIVE_CONFIG["_KOR_VERTEX_OBSERVATION_IN_FLIGHT"] = False
-        log_to_file(f"⚠️ [KOR AI OBSERVATION] scheduler error: {type(e).__name__}: {e}")
-        return False
-
-
-def _run_scheduled_preopen_ai(market, session_date, time_label):
-    """Run one explicitly scheduled Vertex analysis five minutes before a market opens."""
-    # 10.28.10: Automatic Google AI requests are cross-triggered only; no scheduled pre-open call.
-    log_to_file(
-        f"⏭️ [{str(market or '').upper()} PREOPEN AI] skipped — automatic Google AI only runs "
-        "after an EMA5/EMA20 golden/dead cross. Manual /ai remains enabled."
-    )
-    return False
-
-    market = str(market or "").upper().strip()
-    if market not in ("KOR", "USA"):
-        return False
-    tz_name = "Asia/Seoul" if market == "KOR" else "America/New_York"
-    now_kst = _as_kst_datetime()
-    now_local = (
-        now_kst if market == "KOR"
-        else now_kst.astimezone(ZoneInfo("America/New_York"))
-    )
-    if now_local.strftime("%Y-%m-%d") != str(session_date or "").strip():
-        log_to_file(
-            f"⏭️ [{market} PREOPEN AI] stale request skipped | requested={session_date} "
-            f"current={now_local.strftime('%Y-%m-%d')}"
-        )
-        return False
-
-    # Serialize with manual /ai and make the scheduler exception explicit and temporary.
-    with VERTEX_ANALYSIS_LOCK:
-        previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-        previous_scheduled = bool(LIVE_CONFIG.get("_SCHEDULED_PREOPEN_AI_CALL", False))
-        previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
-        previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-        LIVE_CONFIG["_SCHEDULED_PREOPEN_AI_CALL"] = True
-        if market == "USA":
-            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
-            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = "PREOPEN_5M"
-        try:
-            log_to_file(
-                f"🧠 [{market} PREOPEN AI] one-shot scheduled call | "
-                f"time={time_label} local={now_local.strftime('%Y-%m-%d %H:%M:%S %Z')} "
-                f"| date={session_date}"
-            )
-            ok = run_manual_ai_brain(market, chat_id=None, manual_request=False)
-            log_to_file(
-                f"{'✅' if ok else '⚠️'} [{market} PREOPEN AI] "
-                f"{'completed' if ok else 'failed'} | no automatic retry"
-            )
-            return bool(ok)
-        except Exception as e:
-            log_to_file(
-                f"⚠️ [{market} PREOPEN AI] exception | {type(e).__name__}: {e}"
-            )
-            return False
-        finally:
-            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
-            LIVE_CONFIG["_SCHEDULED_PREOPEN_AI_CALL"] = previous_scheduled
-            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
-            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
-
-
 def check_pre_market_time():
     """KOR/USA 장전 스냅샷 및 리포트 스케줄.
 
-    - KOR: 08:00부터 스냅샷 수집, Vertex/Gemini는 08:55 KST에 하루 1회
-    - USA: NY 07:30부터 스냅샷 수집, Vertex/Gemini는 NY 09:25에 하루 1회
+    - KOR: 08:00부터 스냅샷 수집, Local AI/Local AI는 08:55 KST에 하루 1회
+    - USA: NY 07:30부터 스냅샷 수집, Local AI/Local AI는 NY 09:25에 하루 1회
     - 그 외 자동 중립 재시도/가격이탈/구조/방향전환 재분석은 비활성화
     - KOR/USA 휴장일은 서로 독립 처리한다.
     """
@@ -18648,8 +17795,8 @@ def check_pre_market_time():
     now_ts = time.time()
 
     # ★ 시장별 휴장일을 완전히 독립 처리한다.
-    #    KOR 휴장일이어도 USA가 정상 거래일이면 USA 장전 리포트/Gemini는 동작한다.
-    #    USA 휴장일이어도 KOR가 정상 거래일이면 KOR 장전 리포트/Gemini는 동작한다.
+    #    KOR 휴장일이어도 USA가 정상 거래일이면 USA 장전 리포트/Local AI는 동작한다.
+    #    USA 휴장일이어도 KOR가 정상 거래일이면 KOR 장전 리포트/Local AI는 동작한다.
     #    FORCE_TEST_MARKET=KOR/USA이면 기존 강제 테스트 동작을 유지한다.
     force_test_market = str(FORCE_TEST_MARKET or "OFF").strip().upper()
     kor_trade_day, kor_trade_reason = is_trading_day(mode="KOR")
@@ -18676,12 +17823,12 @@ def check_pre_market_time():
     if current_market == "KOR" and not kor_trade_day:
         log_event_keepalive(
             "KOR_PREMARKET_HOLIDAY",
-            f"🛑 [KOR 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {kor_trade_reason}"
+            f"🛑 [KOR 장전] 오늘 장전 리포트/Local AI 실행 안 함 | {kor_trade_reason}"
         )
     if current_market == "USA" and not usa_trade_day:
         log_event_keepalive(
             "USA_PREMARKET_HOLIDAY",
-            f"🛑 [USA 장전] 오늘 장전 리포트/Gemini 실행 안 함 | {usa_trade_reason}"
+            f"🛑 [USA 장전] 오늘 장전 리포트/Local AI 실행 안 함 | {usa_trade_reason}"
         )
 
     # 11.05.09: Prepare each market's premarket dataset at its own premarket boundary,
@@ -18738,7 +17885,7 @@ def check_pre_market_time():
     LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = premarket_cleanup_keys
 
     # --------------------------------------------------------------
-    # KOR: 스냅샷은 계속 수집하되 Vertex API는 정규장 5분 전(08:55 KST)에 하루 1회만 호출한다.
+    # KOR: 스냅샷은 계속 수집하되 Local AI API는 정규장 5분 전(08:55 KST)에 하루 1회만 호출한다.
     # --------------------------------------------------------------
     if kor_trade_day and "0800" <= kst_time < "0900":
         interval = int(LIVE_CONFIG.get("PREMARKET_SNAPSHOT_INTERVAL_SEC", 300) or 300)
@@ -18749,7 +17896,7 @@ def check_pre_market_time():
     if (
         kor_trade_day
         and "0855" <= kst_time < "0900"
-        and _claim_vertex_session_once("KOR", kor_open_session_date)
+        and _claim_local_ai_session_once("KOR", kor_open_session_date)
     ):
         log_to_file(
             f"🧠 [KOR PREOPEN AI] KST 08:55 scheduled one-shot queued "
@@ -18759,7 +17906,7 @@ def check_pre_market_time():
             target=_run_scheduled_preopen_ai,
             args=("KOR", kor_open_session_date, "KST 08:55"),
             daemon=True,
-            name="KORPreOpenVertex",
+            name="KORPreOpenLocal AI",
         ).start()
 
 
@@ -18767,7 +17914,7 @@ def check_pre_market_time():
     if (
         usa_trade_day
         and _usa_kst_window(now_kst, "0925", "0930")
-        and _claim_vertex_session_once("USA", usa_open_session_date)
+        and _claim_local_ai_session_once("USA", usa_open_session_date)
     ):
         USA_OPEN_NOTIFY_DONE = True
         LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_open_session_date
@@ -18781,10 +17928,10 @@ def check_pre_market_time():
             target=_run_scheduled_preopen_ai,
             args=("USA", usa_open_session_date, "NY 09:25"),
             daemon=True,
-            name="USAPreOpenVertex",
+            name="USAPreOpenLocal AI",
         ).start()
 
-    # AI_MANUAL_ONLY: 개장 후 KOR 중립 결과의 자동 재호출은 비활성화한다.
+    # LOCAL_AI_MANUAL_ONLY: 개장 후 KOR 중립 결과의 자동 재호출은 비활성화한다.
 
 
 def check_market_time():
@@ -19662,10 +18809,8 @@ def run_switch(mode, buy_ticker, label, source="SWITCH"):
     return False
 
 
-def _gemini_provider_display_label(provider=None):
-    return "로컬 문맥 점수 엔진 (Google AI 미사용)"
 def fetch_yahoo_daily_history(symbol="SOXL", range_="6mo"):
-    """Vertex AI 입력용 Yahoo 일봉 OHLCV."""
+    """Local AI AI 입력용 Yahoo 일봉 OHLCV."""
     try:
         symbol = str(symbol or "").strip().upper()
         from urllib.parse import quote as _urlquote
@@ -19733,7 +18878,7 @@ def fetch_yahoo_daily_history(symbol="SOXL", range_="6mo"):
         return df
     except Exception as e:
         log_to_file(
-            f"⚠️ [VERTEX DATA] {symbol} 일봉 수집 실패: "
+            f"⚠️ [LOCAL_AI DATA] {symbol} 일봉 수집 실패: "
             f"{type(e).__name__}: {e}"
         )
         return pd.DataFrame()
@@ -20078,7 +19223,7 @@ def _build_ai_semiconductor_breadth():
 
 
 def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
-    """장중 단기 정렬을 명시적으로 요약한다. 일봉 지표와 분리해 Vertex가 충돌을 인식하도록 한다."""
+    """장중 단기 정렬을 명시적으로 요약한다. 일봉 지표와 분리해 Local AI가 충돌을 인식하도록 한다."""
     try:
         s15 = soxl_momentum.get("15m")
         x15 = soxx_momentum.get("15m")
@@ -20185,7 +19330,7 @@ def _build_ai_short_term_bias(soxl_momentum, soxx_momentum, soxl_vwap, breadth):
 
 
 def _capture_ai_quant_snapshot(quant_result, mode=None):
-    """Save the actual master_quant_engine result for a matching Vertex request."""
+    """Save the actual master_quant_engine result for a matching Local AI request."""
     if not isinstance(quant_result, dict):
         return {}
     market = str(mode or LIVE_CONFIG.get("CURRENT_MODE") or CURRENT_MODE or "KOR").upper().strip()
@@ -20546,7 +19691,7 @@ def _format_ai_reason_explanation(reason, market="USA", context=None, ai_bias=No
         if opposing:
             oppose_text = ", ".join(f"{label} {_trend_ko(direction)}" for label, direction in opposing)
             warnings.append(
-                f"Gemini 전망({ai_direction})과 충돌하는 실제 단기 지표: {oppose_text}. "
+                f"Local AI 전망({ai_direction})과 충돌하는 실제 단기 지표: {oppose_text}. "
                 "이 결과는 참고 분석이며 단독 매매 신호로 사용하지 마세요."
             )
 
@@ -21308,7 +20453,7 @@ def usa_macro_mood_monitor_thread():
 
 
 def _build_ai_usa_session_context():
-    """Provide explicit New York/KST session context so Vertex can distinguish regular and extended hours."""
+    """Provide explicit New York/KST session context so Local AI can distinguish regular and extended hours."""
     now_kst = _as_kst_datetime()
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     session = "UNKNOWN"
@@ -21385,7 +20530,7 @@ def _manual_ai_forecast_window(market):
 
 
 def _build_ai_nq_soxl_entry_risk_context():
-    """Expose the existing order-gate result to Vertex without causing another market-data request."""
+    """Expose the existing order-gate result to Local AI without causing another market-data request."""
     cached = LIVE_CONFIG.get("_USA_NQ_SOXL_RISK_CACHE") or {}
     if not isinstance(cached, dict) or not cached:
         return {
@@ -22020,10 +21165,10 @@ def _format_local_ai_message(market, analysis, quant_direction="", observation_o
     return "\n".join(lines)[:3900]
 
 
-@_serialize_vertex_analysis
-def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False, observation_trigger="", observation_quant_direction="", observation_cross_snapshot=None) -> bool:
+@_serialize_local_ai_analysis
+def run_local_ai_usa(market="USA", ticker="SOXL", chat_id=None, manual_request=False, observation_only=False, observation_trigger="", observation_quant_direction="", observation_cross_snapshot=None) -> bool:
     """Legacy entry-point retained for compatibility; performs local-only analysis."""
-    global _VERTEX_AI_AVAILABLE
+    global _LOCAL_AI_AI_AVAILABLE
     market = str(market or "USA").upper().strip()
     if market != "USA":
         market = "USA"
@@ -22036,17 +21181,17 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
     LIVE_CONFIG["AI_LAST_PROVIDER_ERROR"] = ""
     LIVE_CONFIG["AI_LAST_LOCAL_ANALYSIS"] = analysis
     if observation_only:
-        LIVE_CONFIG["USA_LATEST_VERTEX_AI_DIRECTION"] = direction
-        LIVE_CONFIG["USA_LATEST_VERTEX_AI_CONFIDENCE"] = confidence
-        LIVE_CONFIG["USA_LATEST_VERTEX_AI_REASON"] = reason
-        LIVE_CONFIG["USA_LATEST_VERTEX_AI_TS"] = now_ts
-        LIVE_CONFIG["USA_LATEST_VERTEX_AI_SOURCE"] = "LOCAL_CONTEXT_ENGINE"
+        LIVE_CONFIG["USA_LATEST_LOCAL_AI_AI_DIRECTION"] = direction
+        LIVE_CONFIG["USA_LATEST_LOCAL_AI_AI_CONFIDENCE"] = confidence
+        LIVE_CONFIG["USA_LATEST_LOCAL_AI_AI_REASON"] = reason
+        LIVE_CONFIG["USA_LATEST_LOCAL_AI_AI_TS"] = now_ts
+        LIVE_CONFIG["USA_LATEST_LOCAL_AI_AI_SOURCE"] = "LOCAL_CONTEXT_ENGINE"
     else:
-        LIVE_CONFIG["VERTEX_AI_DIRECTION"] = direction
-        LIVE_CONFIG["VERTEX_AI_CONFIDENCE"] = confidence
-        LIVE_CONFIG["VERTEX_AI_REASON"] = reason
-        LIVE_CONFIG["VERTEX_AI_LAST_TS"] = now_ts
-        LIVE_CONFIG["VERTEX_AI_LAST_SOURCE"] = "LOCAL_CONTEXT_ENGINE"
+        LIVE_CONFIG["LOCAL_AI_AI_DIRECTION"] = direction
+        LIVE_CONFIG["LOCAL_AI_AI_CONFIDENCE"] = confidence
+        LIVE_CONFIG["LOCAL_AI_AI_REASON"] = reason
+        LIVE_CONFIG["LOCAL_AI_AI_LAST_TS"] = now_ts
+        LIVE_CONFIG["LOCAL_AI_AI_LAST_SOURCE"] = "LOCAL_CONTEXT_ENGINE"
     current_quant = str(
         observation_quant_direction
         or LIVE_CONFIG.get("TREND_DIRECTION")
@@ -22061,13 +21206,13 @@ def run_vertex_ai_brain(market="USA", ticker="SOXL", chat_id=None, manual_reques
         f"-{analysis['negative_points']:.2f} confidence={confidence:.3f} "
         f"| observation_only={observation_only}"
     )
-    _VERTEX_AI_AVAILABLE = True
+    _LOCAL_AI_AI_AVAILABLE = True
     return True
 
-@_serialize_vertex_analysis
-def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="", manual_request=False, observation_cross_snapshot=None) -> bool:
+@_serialize_local_ai_analysis
+def run_local_ai_kor(chat_id=None, signal_direction=None, signal_alert=False, observation_only=False, observation_quant_direction="", observation_trigger="", candidate_validation=False, candidate_direction="", candidate_previous_direction="", candidate_trigger="", candidate_key="", candidate_bar_key="", candidate_confirmation=False, candidate_token="", manual_request=False, observation_cross_snapshot=None) -> bool:
     """Legacy KOR entry-point retained for compatibility; performs local-only analysis."""
-    global _VERTEX_AI_AVAILABLE
+    global _LOCAL_AI_AI_AVAILABLE
     analysis = run_local_ai_market_assessment("KOR")
     direction = str(analysis.get("direction") or "NEUTRAL").upper()
     confidence = float(analysis.get("confidence") or 0.0) / 100.0
@@ -22082,11 +21227,11 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         LIVE_CONFIG["KOR_LOCAL_AI_OBSERVATION_REASON"] = reason
         LIVE_CONFIG["KOR_LOCAL_AI_OBSERVATION_TS"] = now_ts
     else:
-        LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = direction
-        LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = confidence
-        LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = reason
-        LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = now_ts
-        LIVE_CONFIG["VERTEX_KOR_SIGNAL_TRIGGER"] = str(signal_direction or "")
+        LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_DIRECTION"] = direction
+        LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_CONFIDENCE"] = confidence
+        LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_REASON"] = reason
+        LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_TS"] = now_ts
+        LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_TRIGGER"] = str(signal_direction or "")
     current_quant = str(
         observation_quant_direction or signal_direction
         or LIVE_CONFIG.get("TREND_DIRECTION")
@@ -22101,7 +21246,7 @@ def run_vertex_kor_ai_brain(chat_id=None, signal_direction=None, signal_alert=Fa
         f"-{analysis['negative_points']:.2f} confidence={confidence:.3f} "
         f"| observation_only={observation_only} candidate_validation={candidate_validation}"
     )
-    _VERTEX_AI_AVAILABLE = True
+    _LOCAL_AI_AI_AVAILABLE = True
     return True
 def _fetch_naver_ai_briefing_for_manual_ai(max_chars=560):
     """최신 네이버 AI 브리핑을 조회한다. 모델을 호출하지 않으며 수동 /ai와 EMA5/EMA20 전환 알림에서 사용한다."""
@@ -22555,7 +21700,7 @@ def _classify_naver_ai_briefing_details(briefing_text):
     }
 
 def _refresh_naver_cross_briefing_cache(force=False):
-    """Refresh the public Naver briefing cache; no Gemini/Google API is used."""
+    """Refresh the public Naver briefing cache; no Local AI/Google API is used."""
     now_ts = time.time()
     old = LIVE_CONFIG.get("_NAVER_CROSS_BRIEFING_CACHE")
     if not isinstance(old, dict):
@@ -22697,613 +21842,24 @@ def _build_gainz_integrated_news_signal(naver_cache=None, market="USA"):
         "published_time": str(cache.get("published_time") or ""),
     }
 
-def _cancel_usa_vertex_reversal_confirmation_timer():
-    """Cancel any pending one-minute USA direction-confirmation timer."""
-    timer = LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER")
-    try:
-        if timer is not None:
-            timer.cancel()
-    except Exception:
-        pass
-    LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = None
-    LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = ""
-
-
-def _clear_usa_vertex_pending_reversal(state=None, reason=""):
-    """Clear a pending opposite-direction confirmation and persist the state."""
-    if not isinstance(state, dict):
-        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE")
-    if not isinstance(state, dict):
-        return
-    state["pending_reversal_direction"] = ""
-    state["pending_reversal_session_date"] = ""
-    state["pending_reversal_started_ts"] = 0.0
-    state["pending_reversal_first_confidence"] = 0.0
-    state["pending_reversal_trigger_price"] = 0.0
-    state["pending_reversal_trigger_bar_key"] = ""
-    state["pending_reversal_token"] = ""
-    _cancel_usa_vertex_reversal_confirmation_timer()
-    try:
-        save_engine_state()
-    except Exception as _save_error:
-        log_to_file(
-            f"⚠️ [USA REVERSAL CONFIRM] pending-state save failed: "
-            f"{type(_save_error).__name__}: {_save_error}"
-        )
-    if reason:
-        log_to_file(f"⏹️ [USA REVERSAL CONFIRM] pending reversal cleared | reason={reason}")
-
-
-def _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=None):
-    """Legacy follow-up query; disabled by the /ai + pre-open-only policy."""
-    if AI_MANUAL_ONLY:
-        return False
-    try:
-        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-        if not isinstance(state, dict):
-            return False
-        pending_direction = str(state.get("pending_reversal_direction") or "").upper().strip()
-        pending_date = str(state.get("pending_reversal_session_date") or "").strip()
-        token = str(state.get("pending_reversal_token") or "").strip()
-        if (
-            pending_direction not in ("BULLISH", "BEARISH")
-            or pending_date != str(session_date or "").strip()
-            or not token
-        ):
-            return False
-
-        timer_key = f"{pending_date}:{pending_direction}:{token}"
-        current_timer = LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER")
-        current_key = str(LIVE_CONFIG.get("_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY") or "")
-        if current_timer is not None and current_key == timer_key:
-            try:
-                if current_timer.is_alive():
-                    return True
-            except Exception:
-                pass
-        _cancel_usa_vertex_reversal_confirmation_timer()
-
-        if delay_seconds is None:
-            try:
-                configured_delay = float(
-                    LIVE_CONFIG.get("USA_VERTEX_REVERSAL_CONFIRM_DELAY_SECONDS", 60.0) or 60.0
-                )
-            except (TypeError, ValueError):
-                configured_delay = 60.0
-            # If the process restarted while confirmation was pending, count down from
-            # the original candidate timestamp rather than waiting a fresh full minute.
-            try:
-                pending_started = float(state.get("pending_reversal_started_ts") or 0.0)
-            except (TypeError, ValueError):
-                pending_started = 0.0
-            elapsed = max(0.0, time.time() - pending_started) if pending_started > 0 else 0.0
-            delay_seconds = configured_delay - elapsed
-        delay_seconds = max(1.0, min(300.0, float(delay_seconds)))
-        timer = threading.Timer(
-            delay_seconds,
-            _usa_vertex_reversal_confirmation_timer,
-            args=(pending_date, pending_direction, token),
-        )
-        timer.daemon = True
-        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = timer
-        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = timer_key
-        timer.start()
-        log_to_file(
-            f"⏳ [USA REVERSAL CONFIRM] pending={pending_direction} "
-            f"first_confidence={float(state.get('pending_reversal_first_confidence') or 0.0):.1%} "
-            f"| second Vertex query in {delay_seconds:.0f}s"
-        )
-        return True
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [USA REVERSAL CONFIRM] timer schedule failed: {type(e).__name__}: {e}"
-        )
-        return False
-
-
-def _usa_vertex_reversal_confirmation_timer(session_date, pending_direction, token):
-    """Run the scheduled one-off Vertex check without waiting for another price threshold."""
-    try:
-        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-        if not isinstance(state, dict):
-            return
-        if (
-            str(state.get("session_date") or "").strip() != str(session_date or "").strip()
-            or str(state.get("pending_reversal_session_date") or "").strip() != str(session_date or "").strip()
-            or str(state.get("pending_reversal_direction") or "").upper().strip()
-            != str(pending_direction or "").upper().strip()
-            or str(state.get("pending_reversal_token") or "").strip() != str(token or "").strip()
-        ):
-            return
-
-        # This timer is now executing; callbacks that reschedule can install a new timer.
-        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = None
-        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = ""
-
-        now_kst = _as_kst_datetime()
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_kst)).upper().strip()
-        allowed_window = (
-            (session == "REGULAR" and _usa_kst_window(now_kst, "0935", "1550"))
-            or (session == "PREMARKET" and _usa_kst_window(now_kst, "0405", "0930"))
-        )
-        if not allowed_window:
-            _clear_usa_vertex_pending_reversal(
-                state,
-                reason=f"confirmation window closed session={session} time={now_hm}",
-            )
-            return
-
-        # Do not race a structure/threshold/managed request already in progress.
-        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
-            _schedule_usa_vertex_reversal_confirmation(session_date, delay_seconds=5.0)
-            return
-
-        last_attempt = float(
-            LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0
-        )
-        cooldown_remaining = 60.0 - (time.time() - last_attempt)
-        if cooldown_remaining > 0:
-            _schedule_usa_vertex_reversal_confirmation(
-                session_date,
-                delay_seconds=max(2.0, cooldown_remaining + 1.0),
-            )
-            return
-
-        try:
-            trigger_price = float(state.get("reference_price") or 0.0)
-        except (TypeError, ValueError):
-            trigger_price = 0.0
-        trigger_bar_key = str(
-            state.get("last_bar_key") or LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_BAR_KEY") or ""
-        ).strip()
-
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = trigger_bar_key
-        log_to_file(
-            f"🟠 [USA REVERSAL CONFIRM TRIGGER] pending={pending_direction} "
-            f"| active={state.get('direction')} | after=~60s | session={session} time={now_hm}"
-        )
-        threading.Thread(
-            target=_run_usa_vertex_managed_query,
-            args=("REVERSAL_CONFIRM", session_date, trigger_price, trigger_bar_key),
-            daemon=True,
-            name="USAVertexReversalConfirmation",
-        ).start()
-    except Exception as e:
-        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER"] = None
-        LIVE_CONFIG["_USA_VERTEX_REVERSAL_CONFIRM_TIMER_KEY"] = ""
-        log_to_file(
-            f"⚠️ [USA REVERSAL CONFIRM] timer callback failed: {type(e).__name__}: {e}"
-        )
-
-
-def _run_usa_vertex_managed_query(reason, session_date, trigger_price=None, trigger_bar_key=""):
-    """Legacy managed query worker; all non-/ai automatic requests are disabled."""
-    if AI_MANUAL_ONLY:
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-        log_to_file(f"⏭️ [USA VERTEX LOOP] legacy automatic request disabled | reason={reason}")
-        return
-    if str(_session_date("USA") or "").strip() != str(session_date or "").strip():
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-        if str(reason or "").upper() == "REVERSAL_CONFIRM":
-            _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-            _clear_usa_vertex_pending_reversal(
-                _state,
-                reason="session date changed before confirmation query",
-            )
-        log_to_file("⏭️ [USA VERTEX LOOP] dropped query because session date changed")
-        return
-    # The same re-entrant lock is used inside run_vertex_ai_brain, preventing a manual /ai
-    # from being mistaken for a managed query while its context flags are set.
-    with VERTEX_ANALYSIS_LOCK:
-        previous_allowed = bool(LIVE_CONFIG.get("_MANUAL_AI_OUTPUT_ALLOWED", False))
-        previous_managed = bool(LIVE_CONFIG.get("_USA_VERTEX_MANAGED_CALL", False))
-        previous_reason = str(LIVE_CONFIG.get("_USA_VERTEX_LOOP_REASON") or "")
-        previous_trigger_price = LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE")
-        previous_trigger_bar = str(LIVE_CONFIG.get("_USA_VERTEX_AUTO_RECHECK_BAR_KEY") or "")
-        LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = True
-        LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = str(reason or "VERTEX_RECHECK")
-        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = trigger_price
-        LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = str(trigger_bar_key or "")
-        LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
-        try:
-            try:
-                _auto_now_kst = _as_kst_datetime()
-                _auto_now_ny = _auto_now_kst.astimezone(ZoneInfo("America/New_York"))
-                log_to_file(
-                    f"🧭 [USA AUTO AI ROUTE] reason={reason} session={get_usa_session(_auto_now_kst)} "
-                    f"| provider=VERTEX_AI | local={_auto_now_kst.strftime('%Y-%m-%d %H:%M:%S KST')}"
-                )
-            except Exception:
-                log_to_file(f"🧭 [USA AUTO AI ROUTE] reason={reason} | provider=VERTEX_AI")
-            ok = run_manual_ai_brain("USA")
-            if not ok:
-                if str(reason or "").upper() == "REVERSAL_CONFIRM":
-                    _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-                    _clear_usa_vertex_pending_reversal(
-                        _state,
-                        reason="scheduled Vertex confirmation query failed",
-                    )
-                if str(reason or "").upper() == "NEUTRAL_RETRY":
-                    _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-                    if isinstance(_state, dict) and str(_state.get("direction") or "NEUTRAL").upper() == "NEUTRAL":
-                        _state["next_neutral_retry_ts"] = time.time() + 600.0
-                        _state["next_neutral_retry_date"] = str(session_date or "")
-                        try:
-                            save_engine_state()
-                        except Exception:
-                            pass
-                log_to_file(
-                    f"⚠️ [USA VERTEX LOOP] Vertex query failed | reason={reason} "
-                    f"| last reference retained; neutral retry in 10 minutes when applicable"
-                )
-        except Exception as e:
-            if str(reason or "").upper() == "REVERSAL_CONFIRM":
-                _state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-                _clear_usa_vertex_pending_reversal(
-                    _state,
-                    reason=f"scheduled Vertex confirmation exception: {type(e).__name__}",
-                )
-            log_to_file(f"⚠️ [USA VERTEX LOOP] query exception: {type(e).__name__}: {e}")
-        finally:
-            LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = previous_allowed
-            LIVE_CONFIG["_USA_VERTEX_MANAGED_CALL"] = previous_managed
-            LIVE_CONFIG["_USA_VERTEX_LOOP_REASON"] = previous_reason
-            LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_TRIGGER_PRICE"] = previous_trigger_price
-            LIVE_CONFIG["_USA_VERTEX_AUTO_RECHECK_BAR_KEY"] = previous_trigger_bar
-            LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-
-
-def _schedule_usa_vertex_recheck_on_threshold(quant_result):
-    """Requery Vertex when the active reference ticker moves ±threshold from its anchor."""
-    if AI_MANUAL_ONLY:
-        return False
-    try:
-        now_kst = _as_kst_datetime()
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        session_date = now_ny.strftime("%Y-%m-%d")
-        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_kst)).upper().strip()
-        if session != "REGULAR" or not _usa_kst_window(now_kst, "0935", "1550"):
-            return False
-        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
-            return True
-        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-        if (
-            not isinstance(state, dict)
-            or state.get("algorithm") != "USA_VERTEX_RECHECK_LOOP_V1"
-            or str(state.get("session_date") or "") != session_date
-            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
-        ):
-            return False
-        if str(state.get("pending_reversal_direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
-            # Re-arm the one-minute confirmation timer after a process restart if needed.
-            _schedule_usa_vertex_reversal_confirmation(session_date)
-            return False
-        try:
-            ref_price = float(state.get("reference_price") or 0.0)
-            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
-        except (TypeError, ValueError):
-            return False
-        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "").strip()
-        if ref_price <= 0 or close_price <= 0 or not bar_key:
-            return False
-        deviation_pct = abs((close_price / ref_price) - 1.0) * 100.0
-        threshold = max(0.10, min(5.0, float(LIVE_CONFIG.get("USA_FIXED_TREND_REVERSAL_PCT", 1.20) or 1.20)))
-        if deviation_pct < threshold:
-            return False
-        now_ts = time.time()
-        last_attempt = float(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
-        if now_ts - last_attempt < 60.0:
-            return False
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
-        _coincident_structure_key = str(
-            quant_result.get("USA_FIXED_TREND_STRUCTURE_EVENT_KEY") or ""
-        ).strip()
-        _coincident_structure_type = str(
-            quant_result.get("USA_FIXED_TREND_STRUCTURE_TRIGGER") or ""
-        ).upper().strip()
-        if _coincident_structure_key and _coincident_structure_type in ("LH", "HL_BREAK", "HH_FAIL"):
-            state["last_structure_query_key"] = _coincident_structure_key
-            state["last_structure_query_type"] = _coincident_structure_type
-            _used_structure_keys = state.get("structure_query_event_keys")
-            if not isinstance(_used_structure_keys, list):
-                _used_structure_keys = []
-            if _coincident_structure_key not in _used_structure_keys:
-                _used_structure_keys.append(_coincident_structure_key)
-            state["structure_query_event_keys"] = _used_structure_keys[-100:]
-            try:
-                save_engine_state()
-            except Exception:
-                pass
-        log_to_file(
-            f"🟠 [USA VERTEX LOOP TRIGGER] ticker={state.get('reference_ticker') or 'SOXL'} "
-            f"bar={bar_key} close={close_price:.4f} reference={ref_price:.4f} "
-            f"deviation={deviation_pct:+.3f}% threshold=±{threshold:.2f}% "
-            f"| last_direction={state.get('direction')}"
-        )
-        thread = threading.Thread(
-            target=_run_usa_vertex_managed_query,
-            args=("THRESHOLD_RECHECK", session_date, close_price, bar_key),
-            daemon=True,
-            name="USAVertexThresholdRecheck",
-        )
-        thread.start()
-        return True
-    except Exception as e:
-        log_to_file(f"⚠️ [USA VERTEX LOOP] scheduler error: {type(e).__name__}: {e}")
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-        return False
-
-
-def _schedule_usa_vertex_recheck_on_structure(quant_result):
-    """Ask Vertex when the active reference ETF weakens: LH, HL breakdown, or failed HH breakout."""
-    if AI_MANUAL_ONLY:
-        return False
-    try:
-        now_kst = _as_kst_datetime()
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        session_date = now_ny.strftime("%Y-%m-%d")
-        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_kst)).upper().strip()
-        if session == "REGULAR":
-            if not _usa_kst_window(now_kst, "0935", "1550"):
-                return False
-        elif session == "PREMARKET":
-            if not _usa_kst_window(now_kst, "0405", "0930"):
-                return False
-        else:
-            return False
-        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
-            return True
-
-        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-        if (
-            not isinstance(state, dict)
-            or state.get("algorithm") != "USA_VERTEX_RECHECK_LOOP_V1"
-            or str(state.get("session_date") or "") != session_date
-            or str(state.get("direction") or "NEUTRAL").upper().strip() not in ("BULLISH", "BEARISH")
-        ):
-            return False
-        if str(state.get("pending_reversal_direction") or "").upper().strip() in ("BULLISH", "BEARISH"):
-            # Re-arm the one-minute confirmation timer after a process restart if needed.
-            _schedule_usa_vertex_reversal_confirmation(session_date)
-            return False
-
-        structure_type = str(
-            quant_result.get("USA_FIXED_TREND_STRUCTURE_TRIGGER") or ""
-        ).upper().strip()
-        structure_key = str(
-            quant_result.get("USA_FIXED_TREND_STRUCTURE_EVENT_KEY") or ""
-        ).strip()
-        if structure_type not in ("LH", "HL_BREAK", "HH_FAIL") or not structure_key:
-            return False
-        _used_structure_keys = state.get("structure_query_event_keys")
-        if not isinstance(_used_structure_keys, list):
-            _used_structure_keys = []
-        if (
-            structure_key in _used_structure_keys
-            or structure_key == str(state.get("last_structure_query_key") or "")
-        ):
-            return False
-
-        try:
-            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
-        except (TypeError, ValueError):
-            close_price = 0.0
-        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or "").strip()
-        if close_price <= 0 or not bar_key:
-            return False
-
-        now_ts = time.time()
-        last_attempt = float(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
-        if now_ts - last_attempt < 60.0:
-            return False
-
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = now_ts
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_BAR_KEY"] = bar_key
-        state["last_structure_query_key"] = structure_key
-        state["last_structure_query_type"] = structure_type
-        _used_structure_keys = state.get("structure_query_event_keys")
-        if not isinstance(_used_structure_keys, list):
-            _used_structure_keys = []
-        if structure_key not in _used_structure_keys:
-            _used_structure_keys.append(structure_key)
-        state["structure_query_event_keys"] = _used_structure_keys[-100:]
-        try:
-            save_engine_state()
-        except Exception as _structure_save_error:
-            log_to_file(
-                f"⚠️ [USA STRUCTURE REQUERY] state save failed: "
-                f"{type(_structure_save_error).__name__}: {_structure_save_error}"
-            )
-
-        try:
-            move_pct = float(quant_result.get("USA_FIXED_TREND_STRUCTURE_MOVE_PCT") or 0.0)
-        except (TypeError, ValueError):
-            move_pct = 0.0
-        try:
-            structure_threshold = max(
-                0.05,
-                min(
-                    2.0,
-                    float(LIVE_CONFIG.get("MAJOR_SWING_STRUCTURE_1M_MIN_SAME_TYPE_CHANGE_PCT_USA", 0.20) or 0.20),
-                ),
-            )
-        except (TypeError, ValueError):
-            structure_threshold = 0.20
-        log_to_file(
-            f"🟠 [USA VERTEX STRUCTURE TRIGGER] session={session} "
-            f"ticker={state.get('reference_ticker') or 'SOXL'} "
-            f"pattern={structure_type} move={move_pct:+.3f}% event={structure_key} "
-            f"| close={close_price:.4f} reference={float(state.get('reference_price') or 0.0):.4f} "
-            f"| direction={state.get('direction')} | LH/HL min={structure_threshold:.2f}% "
-            f"| break_buffer={float(LIVE_CONFIG.get('USA_VERTEX_STRUCTURE_BREAK_BUFFER_PCT', 0.05) or 0.05):.2f}% "
-            f"| query_cooldown=60s"
-        )
-        thread = threading.Thread(
-            target=_run_usa_vertex_managed_query,
-            args=(f"STRUCTURE_{structure_type}", session_date, close_price, bar_key),
-            daemon=True,
-            name="USAVertexStructureRecheck",
-        )
-        thread.start()
-        return True
-    except Exception as e:
-        log_to_file(f"⚠️ [USA STRUCTURE REQUERY] scheduler error: {type(e).__name__}: {e}")
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-        return False
-
-
-def _schedule_usa_vertex_neutral_retry(quant_result):
-    """If USA remains NEUTRAL, requery Vertex ten minutes after first use/latest /ai result."""
-    if AI_MANUAL_ONLY:
-        return False
-    try:
-        now_kst = _as_kst_datetime()
-        now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
-        session_date = now_ny.strftime("%Y-%m-%d")
-        session = str(LIVE_CONFIG.get("USA_SESSION") or get_usa_session(now_kst)).upper().strip()
-        if session != "REGULAR" or not _usa_kst_window(now_kst, "0935", "1550"):
-            return False
-        if bool(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_IN_FLIGHT", False)):
-            return True
-
-        state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
-        state_direction = str(state.get("direction") or "NEUTRAL").upper().strip()
-        state_valid = (
-            isinstance(state, dict)
-            and state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
-            and str(state.get("session_date") or "") == session_date
-            and state_direction in ("NEUTRAL", "BULLISH", "BEARISH")
-            and float(state.get("reference_price") or 0.0) > 0
-        )
-        if not state_valid:
-            ai_date = str(LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or "").strip()
-            ai_direction = str(LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or "NEUTRAL").upper().strip()
-            if ai_date == session_date and ai_direction in ("BULLISH", "BEARISH"):
-                return False
-            try:
-                ref_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
-            except (TypeError, ValueError):
-                ref_price = 0.0
-            if ref_price <= 0:
-                try:
-                    ref_price = float(fetch_current_price("SOXL", mode="USA") or 0.0)
-                except Exception:
-                    ref_price = 0.0
-            if ref_price <= 0:
-                return False
-            state = {
-                "initialized": True,
-                "algorithm": "USA_VERTEX_RECHECK_LOOP_V1",
-                "session_date": session_date,
-                "direction": "NEUTRAL",
-                "initial_direction": "NEUTRAL",
-                "vertex_direction": "NEUTRAL",
-                "vertex_confidence": 0.0,
-                "reference_price": ref_price,
-                "reversal_line": None,
-                "reversal_pct": 1.20,
-                "reversal_count": 0,
-                "query_count": 0,
-                "last_bar_key": str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or ""),
-                "last_bar_ts": "",
-                "last_close": ref_price,
-                "last_vertex_ts": 0.0,
-                "next_neutral_retry_ts": time.time() + 600.0,
-                "next_neutral_retry_date": session_date,
-                "last_trigger": "WAIT_NEUTRAL_NO_OPEN_RESULT",
-            }
-            LIVE_CONFIG["_USA_FIXED_TREND_STATE"] = state
-            LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = "NEUTRAL"
-            LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = session_date
-            log_to_file(
-                f"⏸️ [USA VERTEX NEUTRAL] no opening answer; next Vertex query in 10 minutes "
-                f"| reference={ref_price:.4f}"
-            )
-            try:
-                save_engine_state()
-            except Exception:
-                pass
-            return False
-
-        if state_direction in ("BULLISH", "BEARISH"):
-            state["next_neutral_retry_ts"] = 0.0
-            state["next_neutral_retry_date"] = session_date
-            return False
-
-        try:
-            close_price = float(quant_result.get("POWER_COLOR_REGIME_CLOSE") or 0.0)
-        except (TypeError, ValueError):
-            close_price = 0.0
-        bar_key = str(quant_result.get("POWER_COLOR_REGIME_BAR_KEY") or state.get("last_bar_key") or "").strip()
-        retry_date = str(state.get("next_neutral_retry_date") or "").strip()
-        retry_at = float(state.get("next_neutral_retry_ts", 0.0) or 0.0)
-        if retry_date != session_date or retry_at <= 0:
-            state["next_neutral_retry_date"] = session_date
-            state["next_neutral_retry_ts"] = time.time() + 600.0
-            log_to_file(
-                f"⏸️ [USA VERTEX NEUTRAL] first-use wait; next Vertex call in 10 minutes "
-                f"| reference={float(state.get('reference_price') or 0.0):.4f}"
-            )
-            try:
-                save_engine_state()
-            except Exception:
-                pass
-            return False
-        if time.time() < retry_at:
-            return False
-        last_attempt = float(LIVE_CONFIG.get("_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS", 0.0) or 0.0)
-        if time.time() - last_attempt < 60.0:
-            return False
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = True
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_LAST_ATTEMPT_TS"] = time.time()
-        state["next_neutral_retry_ts"] = time.time() + 600.0
-        try:
-            save_engine_state()
-        except Exception:
-            pass
-        log_to_file(
-            f"🟠 [USA VERTEX NEUTRAL RETRY] now={ny_hm} "
-            f"| ref={float(state.get('reference_price') or 0.0):.4f} "
-            f"| last_close={close_price:.4f} | retry every 10 minutes"
-        )
-        threading.Thread(
-            target=_run_usa_vertex_managed_query,
-            args=("NEUTRAL_RETRY", session_date, close_price, bar_key),
-            daemon=True,
-            name="USAVertexNeutralRetry",
-        ).start()
-        return True
-    except Exception as e:
-        log_to_file(f"⚠️ [USA VERTEX NEUTRAL] scheduler error: {type(e).__name__}: {e}")
-        LIVE_CONFIG["_USA_VERTEX_RECHECK_IN_FLIGHT"] = False
-        return False
-
-
-
-def run_manual_ai_brain(market: str, chat_id=None, manual_request=False) -> bool:
+def run_local_ai_brain(market: str, chat_id=None, manual_request=False) -> bool:
     """Manual /ai command backed exclusively by the local weighted context engine."""
     market = str(market or "").upper().strip()
     if market not in ("KOR", "USA"):
         market = CURRENT_MODE if CURRENT_MODE in ("KOR", "USA") else "KOR"
     try:
         if market == "USA":
-            ok = run_vertex_ai_brain(
+            ok = run_local_ai_usa(
                 market="USA", ticker="SOXL", chat_id=chat_id,
                 manual_request=manual_request, observation_only=False,
             )
             if not ok:
                 return False
-            direction = str(LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or "NEUTRAL").upper()
-            confidence = float(LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE") or 0.0)
+            direction = str(LIVE_CONFIG.get("LOCAL_AI_AI_DIRECTION") or "NEUTRAL").upper()
+            confidence = float(LIVE_CONFIG.get("LOCAL_AI_AI_CONFIDENCE") or 0.0)
             LIVE_CONFIG["USA_PREMARKET_AI_DIRECTION"] = direction
             LIVE_CONFIG["USA_PREMARKET_AI_CONFIDENCE"] = confidence
-            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("VERTEX_AI_REASON") or "")
+            LIVE_CONFIG["USA_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("LOCAL_AI_AI_REASON") or "")
             LIVE_CONFIG["USA_PREMARKET_AI_TS"] = time.time()
             LIVE_CONFIG["USA_PREMARKET_AI_SESSION_DATE"] = str(_session_date("USA") or "")
             log_to_file(
@@ -23312,14 +21868,14 @@ def run_manual_ai_brain(market: str, chat_id=None, manual_request=False) -> bool
             )
             return True
 
-        ok = run_vertex_kor_ai_brain(chat_id=chat_id, manual_request=manual_request)
+        ok = run_local_ai_kor(chat_id=chat_id, manual_request=manual_request)
         if not ok:
             return False
-        direction = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or "NEUTRAL").upper()
-        confidence = float(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE") or 0.0)
+        direction = str(LIVE_CONFIG.get("LOCAL_AI_KOR_SIGNAL_DIRECTION") or "NEUTRAL").upper()
+        confidence = float(LIVE_CONFIG.get("LOCAL_AI_KOR_SIGNAL_CONFIDENCE") or 0.0)
         LIVE_CONFIG["KOR_PREMARKET_AI_DIRECTION"] = direction
         LIVE_CONFIG["KOR_PREMARKET_AI_CONFIDENCE"] = confidence
-        LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or "")
+        LIVE_CONFIG["KOR_PREMARKET_AI_REASON"] = str(LIVE_CONFIG.get("LOCAL_AI_KOR_SIGNAL_REASON") or "")
         LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = time.time()
         LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = datetime.now(
             ZoneInfo("Asia/Seoul")
@@ -23339,318 +21895,6 @@ def run_manual_ai_brain(market: str, chat_id=None, manual_request=False) -> bool
             manual_ai=manual_request,
         )
         return False
-def _schedule_vertex_recheck_on_mismatch(market, quant_direction):
-    """
-    Quant 방향과 Vertex 기준 방향이 불일치하면 Vertex를 백그라운드로 재호출한다.
-    USA는 당일 최신 재분석 결과를 장전 결과보다 우선 비교 기준으로 사용한다.
-    주문/Quant 방향은 이 함수에서 변경하지 않으며, 같은 비교 조합은 중복 호출하지 않는다.
-    """
-    if AI_MANUAL_ONLY:
-        return
-    market = str(market or "").upper().strip()
-    quant_direction = str(quant_direction or "").upper().strip()
-    if market not in ("KOR", "USA") or quant_direction not in ("BULLISH", "BEARISH"):
-        return
-
-    try:
-        ai_source = "PREMARKET_VERTEX"
-        premarket_direction = ""
-        if market == "USA":
-            now_local_kst = _as_kst_datetime()
-            now_local = now_local_kst.astimezone(ZoneInfo("America/New_York"))
-            expected_date = now_local.strftime("%Y-%m-%d")
-
-            premarket_date = str(
-                LIVE_CONFIG.get("USA_PREMARKET_AI_SESSION_DATE") or ""
-            ).strip()
-            premarket_direction = str(
-                LIVE_CONFIG.get("USA_PREMARKET_AI_DIRECTION") or ""
-            ).upper().strip()
-            premarket_confidence = float(
-                LIVE_CONFIG.get("USA_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0
-            )
-            premarket_reason = str(
-                LIVE_CONFIG.get("USA_PREMARKET_AI_REASON") or ""
-            ).strip()
-
-            latest_date = str(
-                LIVE_CONFIG.get("USA_LATEST_VERTEX_AI_SESSION_DATE") or ""
-            ).strip()
-            latest_direction = str(
-                LIVE_CONFIG.get("USA_LATEST_VERTEX_AI_DIRECTION") or ""
-            ).upper().strip()
-            latest_confidence = float(
-                LIVE_CONFIG.get("USA_LATEST_VERTEX_AI_CONFIDENCE", 0.0) or 0.0
-            )
-            latest_reason = str(
-                LIVE_CONFIG.get("USA_LATEST_VERTEX_AI_REASON") or ""
-            ).strip()
-
-            # 같은 NY 거래일에 받은 최신 재분석 결과를 우선한다.
-            # 장전 결과 원본은 수정하지 않고 별도 보관한다.
-            if (
-                latest_date == expected_date
-                and latest_direction in ("BULLISH", "BEARISH", "NEUTRAL")
-            ):
-                ai_date = latest_date
-                ai_direction = latest_direction
-                ai_confidence = latest_confidence
-                ai_reason = latest_reason
-                ai_source = "LATEST_VERTEX_RECHECK"
-            else:
-                ai_date = premarket_date
-                ai_direction = premarket_direction
-                ai_confidence = premarket_confidence
-                ai_reason = premarket_reason
-        else:
-            now_local = datetime.now(ZoneInfo("Asia/Seoul"))
-            expected_date = now_local.strftime("%Y-%m-%d")
-            ai_date = str(
-                LIVE_CONFIG.get("KOR_PREMARKET_AI_SESSION_DATE") or ""
-            ).strip()
-            ai_direction = str(
-                LIVE_CONFIG.get("KOR_PREMARKET_AI_DIRECTION") or ""
-            ).upper().strip()
-            ai_confidence = float(
-                LIVE_CONFIG.get("KOR_PREMARKET_AI_CONFIDENCE", 0.0) or 0.0
-            )
-            ai_reason = str(
-                LIVE_CONFIG.get("KOR_PREMARKET_AI_REASON") or ""
-            ).strip()
-
-        # 10.10.02: 날짜가 맞는 최신/장전 Vertex 기준이 없으면 비교하지 않는다.
-        skip_reason = ""
-        if ai_date != expected_date:
-            skip_reason = (
-                f"VERTEX_REFERENCE_DATE_MISMATCH expected={expected_date} "
-                f"actual={ai_date or 'EMPTY'} source={ai_source}"
-            )
-        elif ai_direction not in ("BULLISH", "BEARISH") and not (
-            market == "USA"
-            and ai_source == "LATEST_VERTEX_RECHECK"
-            and ai_direction == "NEUTRAL"
-        ):
-            # 장전/KOR AI는 기존처럼 BULLISH/BEARISH만 비교 기준으로 인정한다.
-            # 중립은 최신 USA 재분석 결과인 경우에만 이전 장전 방향으로 되돌아가는 것을 막기 위해 허용한다.
-            skip_reason = (
-                f"VERTEX_REFERENCE_DIRECTION_UNUSABLE direction={ai_direction or 'EMPTY'} "
-                f"source={ai_source}"
-            )
-        if skip_reason:
-            skip_key = f"{market}:{expected_date}:{skip_reason}"
-            with AI_QUANT_MISMATCH_RECHECK_LOCK:
-                should_log_skip = AI_QUANT_MISMATCH_SKIP_LOG_STATE.get(market) != skip_key
-                if should_log_skip:
-                    AI_QUANT_MISMATCH_SKIP_LOG_STATE[market] = skip_key
-            if should_log_skip:
-                log_to_file(
-                    f"ℹ️ [AI QUANT COMPARE SKIPPED] market={market} "
-                    f"quant={quant_direction} reason={skip_reason}"
-                )
-            return
-
-        comparison_key = (
-            f"{market}:{ai_date}:{ai_source}:{ai_direction}:{quant_direction}"
-        )
-        state = AI_QUANT_MISMATCH_RECHECK_STATE.setdefault(
-            market, {"last_key": "", "active": False, "pending_key": "", "pending_direction": ""}
-        )
-        with AI_QUANT_MISMATCH_RECHECK_LOCK:
-            if quant_direction == ai_direction:
-                state["last_key"] = comparison_key
-                state["pending_key"] = ""
-                state["pending_direction"] = ""
-                return
-
-            # 최신 Vertex가 중립이면 방향 불일치를 만들지 않고, 같은 Quant 방향에 대해 재호출하지 않는다.
-            if ai_source == "LATEST_VERTEX_RECHECK" and ai_direction == "NEUTRAL":
-                state["last_key"] = comparison_key
-                state["pending_key"] = ""
-                state["pending_direction"] = ""
-                log_to_file(
-                    f"ℹ️ [AI QUANT COMPARE] USA 최신 Vertex=NEUTRAL | "
-                    f"Quant={quant_direction} | 새 방향성 재분석은 추가 예약하지 않음"
-                )
-                return
-
-            if state.get("last_key") == comparison_key:
-                return
-            if state.get("active"):
-                state["pending_key"] = comparison_key
-                state["pending_direction"] = quant_direction
-                return
-            state["last_key"] = comparison_key
-            state["active"] = True
-
-        ai_label = {
-            "BULLISH": "BULLISH (상승)",
-            "BEARISH": "BEARISH (하락)",
-            "NEUTRAL": "NEUTRAL (중립)",
-        }.get(ai_direction, ai_direction)
-        quant_label = "BULLISH (상승)" if quant_direction == "BULLISH" else "BEARISH (하락)"
-        reference_label = (
-            "최신 Vertex 재분석"
-            if ai_source == "LATEST_VERTEX_RECHECK"
-            else "장전 Vertex"
-        )
-        reference_reason_label = (
-            "최신 Vertex 근거"
-            if ai_source == "LATEST_VERTEX_RECHECK"
-            else "장전 AI 근거"
-        )
-
-        def _worker():
-            fresh_direction = ""
-            fresh_confidence = 0.0
-            fresh_reason = ""
-            ai_ok = False
-            try:
-                send_telegram_message(
-                    f"⚠️ [AI ↔ QUANT 방향 불일치] {market}\n"
-                    f"• 비교 기준 {reference_label}: {ai_label} ({ai_confidence * 100:.1f}%)\n"
-                    f"• 현재 Quant: {quant_label}\n"
-                    + (f"• {reference_reason_label}: {ai_reason}\n" if ai_reason else "")
-                    + "• Vertex에 최신 데이터로 재분석을 요청합니다.\n"
-                    + "• 이 확인은 알림용이며 Quant 신호/자동매매 주문을 차단하지 않습니다."
-                )
-
-                # Vertex 호출과 응답 스냅샷을 같은 RLock에서 처리한다.
-                with VERTEX_ANALYSIS_LOCK:
-                    ai_ok = run_manual_ai_brain(market)
-                    if ai_ok:
-                        if market == "USA":
-                            fresh_direction = str(
-                                LIVE_CONFIG.get("VERTEX_AI_DIRECTION") or ""
-                            ).upper().strip()
-                            fresh_confidence = float(
-                                LIVE_CONFIG.get("VERTEX_AI_CONFIDENCE", 0.0) or 0.0
-                            )
-                            fresh_reason = str(
-                                LIVE_CONFIG.get("VERTEX_AI_REASON") or ""
-                            ).strip()
-                        else:
-                            fresh_direction = str(
-                                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_DIRECTION") or ""
-                            ).upper().strip()
-                            fresh_confidence = float(
-                                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_CONFIDENCE", 0.0) or 0.0
-                            )
-                            fresh_reason = str(
-                                LIVE_CONFIG.get("VERTEX_KOR_SIGNAL_REASON") or ""
-                            ).strip()
-
-                if not ai_ok:
-                    send_telegram_message(
-                        f"⚠️ [AI ↔ QUANT 재확인 실패] {market}\n"
-                        f"• Quant 방향은 {quant_label}로 유지합니다.\n"
-                        "• Vertex 응답 오류/호출 제한으로 비교 결과를 얻지 못했습니다.\n"
-                        "• 자동매매는 AI 응답을 기다리거나 AI 결과로 취소하지 않습니다."
-                    )
-                    return
-
-                # 10.10.02: USA 최신 재분석 스냅샷을 장전 원본과 별도 저장한다.
-                # Neutral도 저장해, 과거 장전 방향으로 되돌아가며 같은 재분석을 반복하지 않게 한다.
-                if (
-                    market == "USA"
-                    and fresh_direction in ("BULLISH", "BEARISH", "NEUTRAL")
-                ):
-                    LIVE_CONFIG["USA_LATEST_VERTEX_AI_DIRECTION"] = fresh_direction
-                    LIVE_CONFIG["USA_LATEST_VERTEX_AI_CONFIDENCE"] = fresh_confidence
-                    LIVE_CONFIG["USA_LATEST_VERTEX_AI_REASON"] = fresh_reason
-                    LIVE_CONFIG["USA_LATEST_VERTEX_AI_TS"] = time.time()
-                    LIVE_CONFIG["USA_LATEST_VERTEX_AI_SESSION_DATE"] = expected_date
-                    LIVE_CONFIG["USA_LATEST_VERTEX_AI_SOURCE"] = "MISMATCH_RECHECK"
-
-                    # 이 Quant 방향에 대해 최신 Vertex 응답을 이미 확인했으므로
-                    # 다음 주기에서 같은 불일치 조합으로 즉시 재호출하지 않는다.
-                    with AI_QUANT_MISMATCH_RECHECK_LOCK:
-                        current = AI_QUANT_MISMATCH_RECHECK_STATE.get(market)
-                        if current is not None:
-                            current["last_key"] = (
-                                f"{market}:{expected_date}:LATEST_VERTEX_RECHECK:"
-                                f"{fresh_direction}:{quant_direction}"
-                            )
-                    log_to_file(
-                        f"💾 [AI QUANT REFERENCE UPDATED] source=LATEST_VERTEX_RECHECK "
-                        f"date={expected_date} direction={fresh_direction} "
-                        f"confidence={fresh_confidence:.3f}"
-                    )
-
-                fresh_label = {
-                    "BULLISH": "BULLISH (상승)",
-                    "BEARISH": "BEARISH (하락)",
-                    "NEUTRAL": "NEUTRAL (중립)",
-                }.get(fresh_direction, fresh_direction or "N/A")
-                if fresh_direction == quant_direction:
-                    comparison = "✅ 재분석 Vertex와 Quant 방향 일치"
-                elif fresh_direction in ("BULLISH", "BEARISH"):
-                    comparison = "⚠️ 재분석 후에도 Vertex와 Quant 방향 불일치"
-                else:
-                    comparison = "ℹ️ 재분석 Vertex는 중립/명확한 방향 없음"
-
-                send_telegram_message(
-                    f"🤖 [AI ↔ QUANT 재분석 결과] {market}\n"
-                    f"• 현재 Quant: {quant_label}\n"
-                    f"• 재질의 Vertex: {fresh_label} ({fresh_confidence * 100:.1f}%)\n"
-                    f"• 비교: {comparison}\n"
-                    + (f"• Vertex 근거: {fresh_reason}\n" if fresh_reason else "")
-                    + "• 실제 매매 판단/주문은 계속 Quant 기준입니다."
-                )
-                log_to_file(
-                    f"🤖 [AI QUANT RECHECK] market={market} quant={quant_direction} "
-                    f"reference_source={ai_source} reference_vertex={ai_direction} "
-                    f"premarket_ai={premarket_direction or 'N/A'} "
-                    f"fresh_vertex={fresh_direction} confidence={fresh_confidence:.3f} "
-                    f"comparison={comparison}"
-                )
-            except Exception as e:
-                log_to_file(
-                    f"⚠️ [AI QUANT RECHECK] {market} 백그라운드 재분석 오류: "
-                    f"{type(e).__name__}: {e}"
-                )
-                try:
-                    send_telegram_message(
-                        f"⚠️ [AI ↔ QUANT 재확인 오류] {market}\n"
-                        f"• 오류: {type(e).__name__}: {e}\n"
-                        "• Quant 신호 및 자동매매 흐름은 변경하지 않았습니다."
-                    )
-                except Exception:
-                    pass
-            finally:
-                pending_direction = ""
-                with AI_QUANT_MISMATCH_RECHECK_LOCK:
-                    current = AI_QUANT_MISMATCH_RECHECK_STATE.get(market)
-                    if current is not None:
-                        current["active"] = False
-                        pending_key = str(current.get("pending_key") or "")
-                        pending_direction = str(current.get("pending_direction") or "")
-                        current["pending_key"] = ""
-                        current["pending_direction"] = ""
-                        if pending_key and pending_direction in ("BULLISH", "BEARISH"):
-                            log_to_file(
-                                f"🔁 [AI QUANT RECHECK] 대기 방향 재확인 예약 | "
-                                f"market={market} direction={pending_direction}"
-                            )
-                if pending_direction in ("BULLISH", "BEARISH"):
-                    _schedule_vertex_recheck_on_mismatch(market, pending_direction)
-
-        threading.Thread(
-            target=_worker,
-            name=f"VertexMismatchRecheck-{market}",
-            daemon=True,
-        ).start()
-        log_to_file(
-            f"⚠️ [AI QUANT MISMATCH] 재분석 스레드 시작 | market={market} "
-            f"reference_source={ai_source} reference_vertex={ai_direction} "
-            f"premarket_ai={premarket_direction or 'N/A'} quant={quant_direction}"
-        )
-    except Exception as e:
-        log_to_file(
-            f"⚠️ [AI QUANT MISMATCH] 예약 실패 | market={market} "
-            f"{type(e).__name__}: {e}"
-        )
-
-
 def _cancel_pending_manual_sell(ticker: str, mode: str) -> bool:
     """수동 지정가 매도 미체결 주문을 취소한다. 정정 주문 전에 기존 주문을 제거한다."""
     ticker = str(ticker or "").upper().strip()
@@ -25002,32 +23246,9 @@ def handle_telegram_command(text, chat_id):
         )
         LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = True
         LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = True
-        if market == "USA":
-            # 10.23.01: 수동 /ai 중에는 대기 중인 Vertex 2차 확인을
-            # 최신 EMA 후보 약화만으로 취소하지 않는다.
-            _manual_ai_request_ts = time.time()
-            LIVE_CONFIG["_USA_MANUAL_AI_REQUEST_TS"] = _manual_ai_request_ts
-            try:
-                with USA_QUANT_VERTEX_GATE_LOCK:
-                    _manual_gate = LIVE_CONFIG.get("_USA_QUANT_VERTEX_ENTRY_GATE") or {}
-                    _manual_gate_status = str(_manual_gate.get("status") or "").upper()
-                    if _manual_gate_status in ("QUEUED", "PENDING_FIRST", "PENDING_CONFIRM"):
-                        _manual_gate["manual_ai_protect_cancel"] = True
-                        _manual_gate["manual_ai_protect_ts"] = _manual_ai_request_ts
-                        _manual_gate["manual_ai_protect_reason"] = "수동 /ai 요청 중 2차 Vertex 확인 취소 금지"
-                        LIVE_CONFIG["_USA_QUANT_VERTEX_ENTRY_GATE"] = _manual_gate
-                        log_to_file(
-                            f"🛡️ [/ai] USA Vertex 재확인 취소 보호 적용 "
-                            f"| status={_manual_gate_status} | key={_manual_gate.get('key')}"
-                        )
-            except Exception as _manual_gate_error:
-                log_to_file(
-                    f"⚠️ [/ai] USA Vertex 재확인 보호 설정 실패: "
-                    f"{type(_manual_gate_error).__name__}: {_manual_gate_error}"
-                )
         try:
             # 결과 메시지 하나만 전송한다. 별도 시작/상태 알림은 보내지 않는다.
-            run_manual_ai_brain(market, chat_id=chat_id, manual_request=True)
+            run_local_ai_brain(market, chat_id=chat_id, manual_request=True)
         finally:
             LIVE_CONFIG["_MANUAL_AI_OUTPUT_ALLOWED"] = _previous_manual_ai_output_allowed
             LIVE_CONFIG["_MANUAL_NAVER_BRIEFING_ALLOWED"] = _previous_manual_naver_allowed
@@ -26514,10 +24735,10 @@ def data_thread():
                 is_shutdown = TRADING_SHUTDOWN_TODAY
 
             if mode == "KOR" and is_kor_open_warmup_active():
-                # 개장 직후 10분은 매매/신호 알림을 억제하지만, 09:05 예정된 Vertex 판단은 허용한다.
+                # 개장 직후 10분은 매매/신호 알림을 억제하지만, 09:05 예정된 Local AI 판단은 허용한다.
                 log_event_keepalive(
                     "KOR_OPEN_WARMUP_PREMARKET_SKIP",
-                    "⏭️ [KOR OPEN WARMUP] 장전 리포트 생략 — KST 09:00부터 방향 판단 및 Vertex 관찰 분석",
+                    "⏭️ [KOR OPEN WARMUP] 장전 리포트 생략 — KST 09:00부터 방향 판단 및 Local AI 관찰 분석",
                     interval_sec=60,
                 )
             try:
@@ -26733,7 +24954,7 @@ def data_thread():
                 ).upper().strip()
 
             # 10.03.07: 장전 AI 1회 진입은 새 가격패턴 CORE와 중복되므로 사용하지 않는다.
-            # 장전 데이터/Gemini 리포트는 유지하되, 실제 방향 및 주문은 가격패턴 CORE가 결정한다.
+            # 장전 데이터/Local AI 리포트는 유지하되, 실제 방향 및 주문은 가격패턴 CORE가 결정한다.
             LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
 
             # 9.23.01: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
@@ -26772,7 +24993,7 @@ def data_thread():
             if bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
                 _ma10_previous_direction = str(quant_result.get("MA10_PREVIOUS_DIRECTION") or "").upper().strip()
                 # 10.23.05: For KOR and USA, the EMA520 state can already contain a reversal
-                # candidate before Vertex approves it. FINAL_SIGNAL_DIRECTION remains the
+                # candidate before Local AI approves it. FINAL_SIGNAL_DIRECTION remains the
                 # authoritative previous direction for transition comparison.
                 if mode == "KOR" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH"):
                     if prev_signal not in ("BULLISH", "BEARISH") and _ma10_previous_direction in ("BULLISH", "BEARISH"):
@@ -26784,7 +25005,7 @@ def data_thread():
                             log_to_file(
                                 f"🧭 [KOR DIRECTION BASELINE] FINAL={prev_signal} "
                                 f"| EMA internal previous={_ma10_previous_direction} "
-                                "| keep FINAL baseline while Vertex reversal approval is pending"
+                                "| keep FINAL baseline while Local AI reversal approval is pending"
                             )
                             LIVE_CONFIG["_KOR_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"] = _baseline_mismatch_key
                 elif mode == "USA" and _ma10_previous_direction in ("NEUTRAL", "BULLISH", "BEARISH") and _ma10_previous_direction != prev_signal:
@@ -26794,23 +25015,9 @@ def data_thread():
                         log_to_file(
                             f"🧭 [USA DIRECTION BASELINE] FINAL={prev_signal} "
                             f"| EMA internal previous={_ma10_previous_direction} "
-                            "| transition comparison uses FINAL while Vertex approval is pending"
+                            "| transition comparison uses FINAL while Local AI approval is pending"
                         )
                         LIVE_CONFIG["_USA_FINAL_DIRECTION_BASELINE_MISMATCH_KEY"] = _baseline_mismatch_key
-            usa_vertex_query_started_this_cycle = False
-            if MAIN_SIGNAL_SOURCE != "GAINZALGO" and mode == "USA" and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False)):
-                # Legacy Vertex rechecks are disabled when MA10 owns both-market direction.
-                usa_vertex_query_started_this_cycle = bool(
-                    _schedule_usa_vertex_recheck_on_threshold(quant_result)
-                )
-                if not usa_vertex_query_started_this_cycle:
-                    usa_vertex_query_started_this_cycle = bool(
-                        _schedule_usa_vertex_recheck_on_structure(quant_result)
-                    )
-                if not usa_vertex_query_started_this_cycle:
-                    usa_vertex_query_started_this_cycle = bool(
-                        _schedule_usa_vertex_neutral_retry(quant_result)
-                    )
             new_signal = quant_result.get("TREND_DIRECTION", "NEUTRAL")
             reason = quant_result.get("REASON", "사유 없음")
             # EMA-primary mode: a price-gap estimate is not an EMA direction change.
@@ -26902,7 +25109,7 @@ def data_thread():
                     # Refresh the AI/audit snapshot after the final-direction reconciliation.
                     _capture_ai_quant_snapshot(quant_result, mode=mode)
 
-            # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Vertex rechecks can be audited.
+            # 10.18.11: Emit the current fixed-reference snapshot so threshold-triggered Local AI rechecks can be audited.
             _green_track_last_keys = LIVE_CONFIG.setdefault("_GREEN_POINT_TRACK_LAST_BAR", {})
             if bool(quant_result.get("EMA_CROSS_ENGINE_ACTIVE", False)):
                 _green_track_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
@@ -26973,7 +25180,7 @@ def data_thread():
                     )
                 _green_track_last_keys[mode] = _green_track_bar_key
 
-            # 10.18.11: The active direction changes only after a fresh Vertex answer; price movement alone only triggers re-analysis.
+            # 10.18.11: The active direction changes only after a fresh Local AI answer; price movement alone only triggers re-analysis.
             if mode == "USA" and str(quant_result.get("ENGINE") or "") == "USA_FIXED_TREND_1M":
                 if bool(quant_result.get("POWER_COLOR_REGIME_CHANGED", False)):
                     _power_color = str(quant_result.get("POWER_COLOR_REGIME_COLOR") or "WAIT")
@@ -27789,68 +25996,6 @@ def data_thread():
             quant_result["KOR_EMA_RECOVERY_REQUIRED_BARS"] = int(_kor_ema_recovery_required_bars)
             quant_result["KOR_EMA_RECOVERY_BAR_KEY"] = _kor_recovery_bar_key
 
-            # 10.20.03: Capture the first-stage KOR opposite-direction candidate before legacy gates.
-            # A candidate may be detected earlier than the final Major Swing BREAK; Vertex decides whether
-            # this candidate is allowed to become the active direction. No order or final state changes here.
-            _kor_stage1_candidate_direction = ""
-            _kor_stage1_candidate_key = ""
-            _kor_stage1_candidate_source = ""
-            if (
-                MAIN_SIGNAL_SOURCE != "GAINZALGO"
-                and mode == "KOR"
-                and prev_signal in ("BULLISH", "BEARISH")
-                and new_signal in ("BULLISH", "BEARISH")
-                and new_signal != prev_signal
-            ):
-                _kor_stage1_candidate_direction = str(new_signal).upper().strip()
-                _kor_stage1_candidate_key = (
-                    f"{datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d')}:"
-                    f"{prev_signal}:{_kor_stage1_candidate_direction}"
-                )
-                _kor_stage1_candidate_source = str(
-                    quant_result.get("SIGNAL_ENGINE")
-                    or quant_result.get("MAJOR_SWING_3M_TRIGGER")
-                    or quant_result.get("ENGINE")
-                    or "QUANT_CANDIDATE"
-                ).upper().strip()
-                if _kor_ema_recovery_priority:
-                    _kor_stage1_candidate_source = (
-                        f"{_kor_stage1_candidate_source}|EMA_RECOVERY_CONFIRMED_"
-                        f"{_kor_ema_recovery_confirm_count}BAR"
-                    )
-                    _priority_log_key = (
-                        f"{_kor_recovery_session_date}:{prev_signal}:"
-                        f"{_kor_stage1_candidate_direction}"
-                    )
-                    if LIVE_CONFIG.get("_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY") != _priority_log_key:
-                        log_to_file(
-                            f"⚡ [KOR EMA RECOVERY PRIORITY] {prev_signal}→{_kor_stage1_candidate_direction} "
-                            f"| aligned_completed_bars={_kor_ema_recovery_confirm_count}/"
-                            f"{_kor_ema_recovery_required_bars} | bar={_kor_recovery_bar_key or 'NA'} "
-                            f"| EMA20 trend= BULLISH | MAJOR_SWING_3M=NEUTRAL "
-                            "| priority Vertex review allowed; final direction/orders still require Vertex approval"
-                        )
-                        LIVE_CONFIG["_KOR_EMA_RECOVERY_OVERRIDE_LOGGED_KEY"] = _priority_log_key
-                _kor_fast_candidate_priority = bool(
-                    quant_result.get("KOR_FAST_REVERSAL_CONFIRMED", False)
-                )
-                if _kor_fast_candidate_priority:
-                    _kor_stage1_candidate_source = f"{_kor_stage1_candidate_source}|FAST_REVERSAL_1BAR"
-                _schedule_kor_vertex_candidate_review(
-                    previous_direction=prev_signal,
-                    candidate_direction=_kor_stage1_candidate_direction,
-                    trigger=_kor_stage1_candidate_source,
-                    session_date=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"),
-                    candidate_bar_key=str(_kor_recovery_bar_key or _green_track_bar_key or ""),
-                    priority=bool(_kor_ema_recovery_priority or _kor_fast_candidate_priority),
-                )
-
-            # 10.24.02: The former KOR MAJOR_SWING_3M hard gate is removed.
-            # Every opposite EMA520 candidate is captured above and must pass the KOR Vertex
-            # approval/hold logic below before FINAL_SIGNAL_DIRECTION or orders can change.
-            # This avoids a stale Major Swing field blocking the active EMA5/EMA20 engine;
-            # Vertex approval remains mandatory for an opposite-direction switch.
-
             # 10.16.09: KOR은 모든 엔진/보조 신호 이후에 고정 기준가 사전 필터를 적용한다.
             # USA는 10.16.10에서 피벗 지지/저항 구조 가드로 대체하고 Deep Reversal에도 같은 조건을 적용한다.
             # KOR 기준가는 마지막으로 허용된 방향 전환의 완료 1분봉 종가이며, 매 분마다 갱신하지 않는다.
@@ -28074,29 +26219,6 @@ def data_thread():
             quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_PRICE"] = _close_prefilter_anchor_price
             quant_result["CLOSE_CHANGE_PREFILTER_ANCHOR_DIRECTION"] = _close_anchor_direction
 
-            # 10.27.10: KOR direction changes follow Quant directly.
-            # Vertex review is observation-only; no confidence threshold, second check, or rejection can veto a flip.
-            _kor_ai_approval_used = False
-            quant_result["KOR_VERTEX_APPROVED_SWITCH"] = False
-            quant_result["KOR_VERTEX_VALIDATION_PENDING"] = False
-            if (
-                mode == "KOR"
-                and _kor_stage1_candidate_direction in ("BULLISH", "BEARISH")
-                and _kor_stage1_candidate_direction != prev_signal
-            ):
-                quant_result["KOR_VERTEX_CANDIDATE_DIRECTION"] = _kor_stage1_candidate_direction
-                _observe_only_key = (
-                    f"{_kor_stage1_candidate_key}:{_close_prefilter_bar_key or 'NA'}"
-                )
-                if LIVE_CONFIG.get("_KOR_VERTEX_CANDIDATE_HOLD_LAST_LOG_KEY") != _observe_only_key:
-                    log_to_file(
-                        f"🔎 [KOR VERTEX OBSERVE ONLY] Quant candidate={_kor_stage1_candidate_direction} "
-                        f"| previous={prev_signal} | final direction follows Quant; Vertex cannot block "
-                        f"| source={_kor_stage1_candidate_source or 'QUANT_CANDIDATE'} "
-                        f"| bar={_close_prefilter_bar_key or 'NA'}"
-                    )
-                    LIVE_CONFIG["_KOR_VERTEX_CANDIDATE_HOLD_LAST_LOG_KEY"] = _observe_only_key
-
             entry_filter_allowed = bool(
                 quant_result.get("MAJOR_SWING_ENTRY_FILTER_ALLOWED", True)
             )
@@ -28104,14 +26226,14 @@ def data_thread():
                 entry_filter_allowed = True
                 quant_result["MAJOR_SWING_ENTRY_FILTER_ALLOWED"] = True
                 quant_result["MAJOR_SWING_ENTRY_FILTER_REASON"] = "EMA520_DIRECTION_PRIMARY"
-            # 10.27.11: USA direction is Quant-only; Vertex cannot confirm, override, or delay flips.
+            # 10.27.11: USA direction is Quant-only; Local AI cannot confirm, override, or delay flips.
             if mode == "USA" and not ema520_warmup_active and new_signal in ("BULLISH", "BEARISH"):
-                quant_result["USA_VERTEX_ENTRY_CONFIRM_STATUS"] = "DISABLED_QUANT_ONLY"
-                quant_result["USA_VERTEX_ENTRY_CONFIRM_REASON"] = (
-                    "Vertex approval gate removed; Quant direction is authoritative"
+                quant_result["USA_LOCAL_AI_ENTRY_CONFIRM_STATUS"] = "DISABLED_QUANT_ONLY"
+                quant_result["USA_LOCAL_AI_ENTRY_CONFIRM_REASON"] = (
+                    "Local AI approval gate removed; Quant direction is authoritative"
                 )
-                quant_result["USA_VERTEX_DIRECTION_OVERRIDE"] = False
-                quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
+                quant_result["USA_LOCAL_AI_DIRECTION_OVERRIDE"] = False
+                quant_result["USA_LOCAL_AI_TRANSITION_PENDING"] = False
 
             # 11.10.04: Legacy Samsung gap-open override is disabled; EMA520 alone creates first entries.
             kor_gap_open_entry_active = False
@@ -28157,22 +26279,9 @@ def data_thread():
                         f"| gap={float(_kor_gap_open_entry_ctx.get('gap_pct') or 0):+.3f}% "
                         "| special 09:00 order gates enabled; regular KOR session begins at 09:00"
                     )
-            # 10.13.03: 워밍업 10분은 AI 재분석도 호출하지 않고 Quant 계산만 수행한다.
-            if (
-                MAIN_SIGNAL_SOURCE != "GAINZALGO"
-                and (not AI_MANUAL_ONLY)
-                and not bool(quant_result.get("MA10_ENGINE_ACTIVE", False))
-                and not usa_open_warmup_active
-                and not kor_open_warmup_active
-            ):
-                # 자동 AI 사용을 명시적으로 켠 경우에만 Vertex 불일치 재분석을 예약한다.
-                _schedule_vertex_recheck_on_mismatch(mode, new_signal)
-
             # 11.14.15: EMA520 completed 1m events exclusively own final direction; 5m BOS/CHoCH is observation-only.
             _gainz_event = None
             _gainz_new_signal_event = False
-            _ema_primary_choch_exit = False
-            _ema_primary_exit_direction = ""
             _ema_primary_choch_observation = False
             _ema_primary_action = ""
             _usa_day_sox_strategy_active = bool(
@@ -28930,20 +27039,11 @@ def data_thread():
                         _gainz_new_signal_event = True
                         _event_source = str(_gainz_event.get("source") or "").upper().strip()
                         _is_ema_primary_entry_event = _event_source == "EMA_PRIMARY_ENTRY"
-                        _is_ema_primary_choch_exit_event = False  # 11.14.15: legacy CHoCH exit source disabled.
-                        if _is_ema_primary_choch_exit_event:
-                            _ema_primary_choch_exit = True
-                            _ema_primary_exit_direction = _gainz_direction
-                            new_signal = normalize_bos_direction(
-                                _gainz_event.get("ema_direction")
-                                or quant_result.get("EMA_PRIMARY_DIRECTION")
-                            )
-                        else:
-                            new_signal = (
-                                normalize_bos_direction(_gainz_event.get("ema_direction"))
-                                if _is_ema_primary_entry_event
-                                else _gainz_direction
-                            )
+                        new_signal = (
+                            normalize_bos_direction(_gainz_event.get("ema_direction"))
+                            if _is_ema_primary_entry_event
+                            else _gainz_direction
+                        )
                         _gainz_symbol = str(_gainz_event.get("symbol") or "")
                         _gainz_interval = str(_gainz_event.get("interval") or "")
                         _gainz_price = float(_gainz_event.get("price") or 0.0)
@@ -29000,36 +27100,6 @@ def data_thread():
                                 f"EMA20 추세 기울기={_ema_metric_text(quant_result.get('EMA20_TREND_SLOPE_PCT'), '+.3f', '%')}\n"
                                 f"• 세부 판정: {quant_result.get('REASON') or '완료봉 EMA 방향 전환'}"
                             )
-                        elif _is_ema_primary_choch_exit_event:
-                            _ema_bar_key = str(quant_result.get("EMA520_BAR_KEY") or "")
-                            _choch_bar_key = str(_gainz_event.get("bar_key") or "")
-                            _ema_bar_time_display = (
-                                format_usa_kis_bar_time(_ema_bar_key, interval_minutes=1)
-                                if mode == "USA" else (_ema_bar_key or "-")
-                            )
-                            _choch_bar_time_display = (
-                                format_usa_kis_bar_time(_choch_bar_key, interval_minutes=5)
-                                if mode == "USA" else (_choch_bar_key or "-")
-                            )
-                            def _exit_metric_text(value, fmt=".4f", suffix=""):
-                                try:
-                                    return format(float(value), fmt) + suffix
-                                except (TypeError, ValueError, OverflowError):
-                                    return "N/A"
-                            reason = (
-                                "방향 전환 신호가 아닌 CHoCH 청산 전용 이벤트\n"
-                                f"• EMA 최종 방향은 유지: {_ema_primary_direction}\n"
-                                f"• 청산 발생 이유: EMA 방향({_ema_primary_direction})과 반대인 "
-                                f"5분 CHoCH({_gainz_direction}) 확인\n"
-                                f"• 1분 EMA 완료봉: {_ema_bar_time_display} | 종가={_exit_metric_text(quant_result.get('EMA520_CLOSE'))} "
-                                f"| EMA5={_exit_metric_text(quant_result.get('EMA5_VALUE'))} "
-                                f"| EMA20={_exit_metric_text(quant_result.get('EMA20_VALUE'))}\n"
-                                f"• 5분 CHoCH 완료봉: {_choch_bar_time_display} "
-                                f"| 종가={_exit_metric_text(quant_result.get('SWING_BOS_5M_CLOSE') or _gainz_event.get('price'))} "
-                                f"| 기준선={_exit_metric_text(_gainz_event.get('break_level'))}\n"
-                                f"• 구조 근거: {_gainz_event.get('reason') or quant_result.get('SWING_BOS_5M_REASON') or '반대 CHoCH 확인'}\n"
-                                "• 조치: 보유 중인 전략 ETF 청산만 허용; 반대 방향 신규진입 금지"
-                            )
                         elif _is_usa_early_bullish_event:
                             reason = (
                                 "USA EMA520 EARLY BULLISH order event "
@@ -29068,7 +27138,6 @@ def data_thread():
                         quant_result["REASON"] = reason
                         _event_engine_name = (
                             "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
-                            "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event else
                             "EMA520_EARLY_BULLISH"
                             if _is_usa_early_bullish_event else
                             "SOX_TREND_PULLBACK"
@@ -29090,7 +27159,6 @@ def data_thread():
                             )
                         if (
                             _is_ema_primary_entry_event
-                            or _is_ema_primary_choch_exit_event
                             or _is_usa_day_sox_event
                             or _is_usa_early_bullish_event
                         ):
@@ -29161,21 +27229,20 @@ def data_thread():
                             quant_result["GAINZALGO_BAR_CLOSE_TIME_MS"] = _gainz_bar_ms
                         quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                         quant_result["KOR_FINAL_DIRECTION_RECONCILIATION_BLOCKED"] = False
-                        quant_result["KOR_VERTEX_VALIDATION_PENDING"] = False
-                        quant_result["USA_VERTEX_TRANSITION_PENDING"] = False
+                        quant_result["KOR_LOCAL_AI_VALIDATION_PENDING"] = False
+                        quant_result["USA_LOCAL_AI_TRANSITION_PENDING"] = False
                         quant_result["BOS_ENTRY_TRIGGER_REQUIRED"] = True
                         quant_result["BOS_ENTRY_TRIGGERED"] = bool(
-                            _is_ema_primary_entry_event or _is_ema_primary_choch_exit_event
+                            _is_ema_primary_entry_event or False
                         )
                         quant_result["BOS_ENTRY_EVENT_SOURCE"] = (
                             "BOS_ADD_DISABLED" if False
-                            else "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event
                             else "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event
                             else str(_gainz_event.get("source") or "")
                         )
                         quant_result["BOS_ENTRY_TRIGGERED"] = bool(
                             _is_ema_primary_entry_event
-                            or _is_ema_primary_choch_exit_event
+                            or False
                             or _is_bos_entry_event
                             or _is_usa_day_sox_event
                         )
@@ -29196,7 +27263,6 @@ def data_thread():
                         else:
                             _event_log_label = (
                                 "EMA_PRIMARY_ENTRY" if _is_ema_primary_entry_event else
-                                "EMA_PRIMARY_CHOCH_EXIT" if _is_ema_primary_choch_exit_event else
                                 "USA DAY SOX TREND PULLBACK" if _is_usa_day_sox_event else
                                 "5M BOS ENTRY" if _is_bos_entry_event else
                                 "GAINZALGO MAIN"
@@ -29380,7 +27446,7 @@ def data_thread():
             # 실제 방향 비교는 마지막 BULLISH/BEARISH를 유지해
             # NEUTRAL → 반대방향의 가짜 신규신호가 생기지 않도록 한다.
             if new_signal in ("BULLISH", "BEARISH"):
-                # 10.27.10: Vertex rejection state cannot roll back a Quant direction.
+                # 10.27.10: Local AI rejection state cannot roll back a Quant direction.
                 LIVE_CONFIG["FINAL_SIGNAL_DIRECTION"] = new_signal
                 if mode == "USA":
                     LIVE_CONFIG["_USA_LAST_DIRECTIONAL_SIGNAL"] = new_signal
@@ -29573,19 +27639,6 @@ def data_thread():
                 except Exception as signal_notice_e:
                     log_to_file(f"⚠️ [BUY SIGNAL] 알림 실패: {type(signal_notice_e).__name__}: {signal_notice_e}")
             # 11.09.02: real_flip was calculated before the backtest signal audit above.
-            # 10.20.02: On confirmed KOR Quant direction changes, request a separate
-            # observe-only Vertex check. It records agreement/mismatch but never gates signals or orders.
-            if (
-                mode == "KOR"
-                and real_flip
-                and not bool(quant_result.get("KOR_VERTEX_APPROVED_SWITCH", False))
-                and not is_kor_open_warmup_active()
-            ):
-                _schedule_kor_vertex_observation(
-                    quant_direction=new_signal,
-                    trigger="QUANT_DIRECTION_CHANGE",
-                    session_date=datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d"),
-                )
             # 10.02.05: KOR 역방향 가상 비교 로그.
             if real_flip and new_signal in ("BULLISH", "BEARISH"):
                 try:
@@ -29639,9 +27692,9 @@ def data_thread():
             # ==========================================================
             # 9.22.13: QUANT-ONLY 실시간 매매
             #
-            # 장중 자동매매에서는 Gemini를 호출하지 않는다.
+            # 장중 자동매매에서는 Local AI를 호출하지 않는다.
             # PRICE_PATTERN이 실제 매매 방향을 결정한다.
-            # 장전 KOR/USA Gemini는 별도 premarket 경로에서만 유지한다.
+            # 장전 KOR/USA Local AI는 별도 premarket 경로에서만 유지한다.
             # AI_FINAL_DIRECTION / Google Sheet 컬럼은 기존 구조를 유지하되
             # 실제 장중 매매 방향을 Quant와 동일하게 기록한다.
             # ==========================================================
@@ -29655,7 +27708,7 @@ def data_thread():
             # 가격패턴 CORE의 확정 방향만 사용하며, 4봉/급변은 단독 전환에 사용하지 않는다.
             early_trade_signal = None
 
-            # 10.14.01 / 10.18.11: guard time suppresses actions; release the first Vertex direction once after warmup.
+            # 10.14.01 / 10.18.11: guard time suppresses actions; release the first Local AI direction once after warmup.
             real_flip = (
                 not ema520_warmup_active
                 and new_signal != prev_signal
@@ -29670,7 +27723,7 @@ def data_thread():
                     _fixed_open_state = LIVE_CONFIG.get("_USA_FIXED_TREND_STATE") or {}
                     _fixed_open_state_valid = (
                         isinstance(_fixed_open_state, dict)
-                        and _fixed_open_state.get("algorithm") == "USA_VERTEX_RECHECK_LOOP_V1"
+                        and _fixed_open_state.get("algorithm") == "USA_LOCAL_AI_RECHECK_LOOP_V1"
                         and str(_fixed_open_state.get("session_date") or "") == _open_release_date
                         and str(_fixed_open_state.get("direction") or "").upper().strip() == new_signal
                     ) or (
@@ -29696,7 +27749,7 @@ def data_thread():
                         LIVE_CONFIG["_USA_OPEN_WARMUP_RELEASED_KEY"] = _open_release_date
                         log_to_file(
                             f"🚦 [USA OPEN WARMUP RELEASE] date={_open_release_date} "
-                            f"| first actionable Vertex direction={new_signal} | warmup finished"
+                            f"| first actionable Local AI direction={new_signal} | warmup finished"
                         )
                         try:
                             save_engine_state()
@@ -31573,10 +29626,10 @@ if __name__ == "__main__":
                 LIVE_CONFIG["KOR_PREMARKET_AI_TS"] = 0.0
                 LIVE_CONFIG["KOR_PREMARKET_AI_SESSION_DATE"] = ""
                 LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
-                LIVE_CONFIG["VERTEX_KOR_SIGNAL_DIRECTION"] = ""
-                LIVE_CONFIG["VERTEX_KOR_SIGNAL_CONFIDENCE"] = 0.0
-                LIVE_CONFIG["VERTEX_KOR_SIGNAL_REASON"] = ""
-                LIVE_CONFIG["VERTEX_KOR_SIGNAL_TS"] = 0.0
+                LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_DIRECTION"] = ""
+                LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_CONFIDENCE"] = 0.0
+                LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_REASON"] = ""
+                LIVE_CONFIG["LOCAL_AI_KOR_SIGNAL_TS"] = 0.0
                 sync_sheet_settings()
                 kr_reset_done_today = True
 
