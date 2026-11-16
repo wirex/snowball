@@ -53,21 +53,27 @@ class TestEmaCandidateTradeAdvice(unittest.TestCase):
         self.assertIn("장기 EMA20 추세가 BEARISH", message)
         self.assertIn("나스닥 선물 5분·15분 흐름", message)
 
-    def test_strengthened_candidate_title_uses_direction_color_twice(self):
-        for direction, expected_title in (
-            ("BULLISH", "🟢 🟢 [USA 상승 후보 강화]"),
-            ("BEARISH", "🔴 🔴 [USA 하락 후보 강화]"),
-        ):
-            message = build_ema_candidate_story_message(
-                "USA",
-                [{"type": "STRENGTHENED", "direction": direction, "reason": "EMA 조건 개선"}],
-                {
-                    "candidate_direction": direction,
-                    "time_kst": "2026-11-16 15:00:00",
-                    "bar_key": "202611160600",
-                },
-            )
-            self.assertEqual(message.splitlines()[0], expected_title)
+    def test_strengthened_title_shows_active_direction_then_provisional_candidate(self):
+        cases = (
+            ("BULLISH", "BULLISH", "🟢 🟢 [USA 상승 후보 강화]"),
+            ("BEARISH", "BEARISH", "🔴 🔴 [USA 하락 후보 강화]"),
+            ("BULLISH", "BEARISH", "🟢 🔴 [USA 하락 후보 강화]"),
+            ("BEARISH", "BULLISH", "🔴 🟢 [USA 상승 후보 강화]"),
+            ("NEUTRAL", "BEARISH", "🟡 🔴 [USA 하락 후보 강화]"),
+        )
+        for current_direction, candidate_direction, expected_title in cases:
+            with self.subTest(current=current_direction, candidate=candidate_direction):
+                message = build_ema_candidate_story_message(
+                    "USA",
+                    [{"type": "STRENGTHENED", "direction": candidate_direction, "reason": "EMA 조건 개선"}],
+                    {
+                        "candidate_direction": candidate_direction,
+                        "final_direction": current_direction,
+                        "time_kst": "2026-11-16 15:00:00",
+                        "bar_key": "202611160600",
+                    },
+                )
+                self.assertEqual(message.splitlines()[0], expected_title)
 
     def test_aligned_bearish_confirmation_reports_soxs_buy_bias(self):
         message = self.message(direction="BEARISH")
