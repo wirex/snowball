@@ -89,6 +89,19 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT", self.source)
         self.assertIn("EMA_PRIMARY_COUNTERTREND_STRUCTURE_OBSERVATION", self.source)
 
+    def test_quant_direction_diagnostics_use_labeled_multiline_fields(self):
+        source = self.source
+        self.assertIn('f"최종 방향:', source)
+        self.assertIn('f"방향 근거:', source)
+        self.assertIn('f"EMA520 확정 방향:', source)
+        self.assertIn('f"5분 BOS 구조 방향:', source)
+        self.assertIn('f"EMA520 대비 구조 관계:', source)
+        self.assertIn('f"• 방향 변화:', source)
+        self.assertIn('f"• 완료봉 수:', source)
+        self.assertIn('f"• 시장: {mode}\\n"', source)
+        self.assertIn('f"구조 상세:\\n{_ema_reason_detail}"', source)
+        self.assertNotIn('EMA 후보={_ema_final_direction}', source)
+
     def test_kor_and_usa_share_adaptive_ema_reversal_policy(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         source = ast.get_source_segment(self.source, ema)
