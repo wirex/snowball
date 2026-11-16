@@ -560,7 +560,7 @@ def build_ema_candidate_story_message(
         title = f"{current_icon} [{mode} {word} 후보 무효화]"
         intro = f"기존 {word} 후보를 유지할 근거가 사라졌습니다."
     elif "EXPIRED" in event_types:
-        title = f"{current_icon} [{mode} {word} 후보 만료]"
+        title = f"⚪ [{mode} {word} 후보 만료]"
         intro = f"{word} 후보가 정해진 관찰 기간 안에 다음 조건으로 진행하지 못해 종료됐습니다."
     else:
         title = f"{icon} [{mode} {word} 후보 관찰]"
