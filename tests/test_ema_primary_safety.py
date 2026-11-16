@@ -71,6 +71,18 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
+    def test_symmetric_three_vote_swing_gate_confirms_ema_direction_changes(self):
+        ema = _function(self.tree, "_calculate_ema520_cross_1m")
+        source = ast.get_source_segment(self.source, ema)
+        bos = _function(self.tree, "_evaluate_5m_swing_bos")
+        bos_source = ast.get_source_segment(self.source, bos)
+        self.assertIn('"EMA520_SWING_3VOTE_ENABLED": True', self.source)
+        self.assertIn("evaluate_three_vote_swing_direction(", bos_source)
+        self.assertIn("swing_vote_direction != direction", source)
+        self.assertIn("state[\"direction\"] = previous_direction", source)
+        self.assertIn("SWING_3VOTE_BULLISH", source)
+        self.assertIn("SWING_3VOTE_BEARISH", source)
+
     def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         ema_source = ast.get_source_segment(self.source, ema)
