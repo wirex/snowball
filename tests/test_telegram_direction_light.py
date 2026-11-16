@@ -53,6 +53,35 @@ class TelegramDirectionLightTests(unittest.TestCase):
         self.assertEqual(prepend_telegram_direction_light(message, "BEARISH"), expected)
         self.assertEqual(prepend_telegram_direction_light(expected, "BULLISH"), expected)
 
+    def test_session_active_header_is_blue_then_white(self):
+        message = "⚪ 🔵 [USA] [SESSION] ACTIVE — USA PREMARKET"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BEARISH"),
+            "🔵 ⚪ [USA] [SESSION] ACTIVE — USA PREMARKET",
+        )
+
+    def test_session_start_and_end_headers_are_blue_then_white(self):
+        message = (
+            "🔵 [USA] [SESSION] END — USA REGULAR 종료\n"
+            "🔵 [USA] [SESSION] START — USA AFTER 시작"
+        )
+        expected = (
+            "🔵 ⚪ [USA] [SESSION] END — USA REGULAR 종료\n"
+            "🔵 ⚪ [USA] [SESSION] START — USA AFTER 시작"
+        )
+        self.assertEqual(prepend_telegram_direction_light(message, "BULLISH"), expected)
+
+    def test_session_header_colors_ignore_current_market_direction(self):
+        for direction in ("BULLISH", "BEARISH", "NEUTRAL", "UNKNOWN"):
+            with self.subTest(direction=direction):
+                self.assertEqual(
+                    prepend_telegram_direction_light(
+                        "🔴 🟡 [KOR] [SESSION] START — KOR 정규장 시작",
+                        direction,
+                    ),
+                    "🔵 ⚪ [KOR] [SESSION] START — KOR 정규장 시작",
+                )
+
     def test_trade_alert_uses_second_light_for_transition_direction(self):
         title = "🔴 [매매] USA — 🔴 [BEARISH]"
         self.assertEqual(
