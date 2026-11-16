@@ -58,8 +58,19 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row):"
         )
         self.assertIn(gate, self.sheet_logger)
-        self.assertNotIn(gate[:-1] + " or is_order_request_row):", self.sheet_logger)
-        self.assertNotIn(gate[:-1] + " or is_choch_observation_row):", self.sheet_logger)
+        allowed_prefix = (
+            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row"
+        )
+        for excluded_row in (
+            "is_order_request_row",
+            "is_buy_attempt_row",
+            "is_choch_observation_row",
+            "is_order_status_row",
+        ):
+            self.assertNotIn(
+                allowed_prefix + " or " + excluded_row,
+                self.sheet_logger,
+            )
 
     def test_choch_rows_remain_observation_only_not_exit_attempts(self):
         self.assertIn("[CHoCH 구조 관찰]", self.source)
