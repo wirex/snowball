@@ -87,7 +87,7 @@ class TestEmaCandidateTradeAdvice(unittest.TestCase):
                         "bar_key": "202611160600",
                     },
                 )
-                self.assertEqual(message.splitlines()[0], f"🔴 [USA 상승 후보 {end_word}]")
+                self.assertEqual(message.splitlines()[0], f"⚪ [USA 상승 후보 {end_word}]")
 
     def test_aligned_bearish_confirmation_reports_soxs_buy_bias(self):
         message = self.message(direction="BEARISH")
