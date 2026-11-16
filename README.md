@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.16.01** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH remains observation-only, and observation-only whipsaw candidates are labeled separately on Google Sheets as `EMA520_WHIPSAW_OBS` so they are not confused with the live execution engine label.
+Current source version is **11.16.02** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH remains observation-only. Confirmed `🚀 [시작 방향]` startup snapshots and `📌 [매매]` direction notices are saved in the Google Sheets TRADING history as `EMA520_CROSS_1M`; observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
 
 The current production entry point is `server.py`.
 
