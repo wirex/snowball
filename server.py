@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.11
+# Version: 11.16.12
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -453,7 +453,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.11"
+VERSION = "11.16.12"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2630,7 +2630,7 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
     )
     _telegram_background_only_markers = (
         "[SESSION]", "[BOOT]", "[SYSTEM]", "[MODE]", "[TRADING STATUS]",
-        "[USA DATA]", "[KOR DATA]", "[NQ SOXL RISK]", "[FUTURES WARNING]",
+        "[KOR DATA]", "[NQ SOXL RISK]", "[FUTURES WARNING]",
         "[FUTURES RECOVERY]", "[FUTURES WATCH]", "[LOCAL_AI QUOTA]",
         "[LOCAL_AI AI]", "[Local AI/Local AI 결과]", "[LOCAL_AI]", "[LOCAL_AI 장전]",
         "[USA LOCAL_AI ENTRY GATE]", "[USA LOCAL_AI 최종확인]",
@@ -16562,31 +16562,6 @@ def fetch_yahoo_last_change(
         if reference_price is None or reference_price <= 0 or pct is None:
             return latest_price, None, None, latest_ts
 
-        try:
-            dt_kst = datetime.fromtimestamp(latest_ts, tz=timezone.utc).astimezone(
-                ZoneInfo("Asia/Seoul")
-            )
-            log_key = f"_PREMARKET_LAST_{symbol}"
-            current_key = (
-                f"{latest_price:.4f}_{last_rth or 0:.4f}_{pct_ah or 0:.4f}_"
-                f"{pct_combo or 0:.4f}_{dt_kst.strftime('%Y%m%d%H%M')}_{sess}"
-            )
-            if LIVE_CONFIG.get(log_key) != current_key:
-                LIVE_CONFIG[log_key] = current_key
-                bits = [
-                    f"📡 [USA DATA] {symbol} {sess} 현재={latest_price:.4f}",
-                    f"정규종가={last_rth or 0:.4f}",
-                ]
-                if pct_rth is not None:
-                    bits.append(f"정규={pct_rth:+.3f}%")
-                if pct_ah is not None:
-                    bits.append(f"애프터/장전={pct_ah:+.3f}%")
-                if pct_combo is not None:
-                    bits.append(f"합계={pct_combo:+.3f}%")
-                bits.append(f"시각={dt_kst.strftime('%Y-%m-%d %H:%M:%S KST')}")
-                log_to_file(" ".join(bits))
-        except Exception:
-            pass
 
         return latest_price, reference_price, pct, latest_ts
 

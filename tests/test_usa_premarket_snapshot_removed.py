@@ -37,6 +37,28 @@ class TestUsaPremarketSnapshotRemoved(unittest.TestCase):
         self.assertIn("fetch_yahoo_intraday_window_changes(\"ZN=F\"", self.source)
         self.assertIn("fetch_yahoo_intraday_window_changes(\"CL=F\"", self.source)
 
+    def test_yahoo_quote_fetch_keeps_values_but_does_not_emit_per_symbol_data_log(self):
+        start = self.source.index("def fetch_yahoo_last_change(")
+        end = self.source.index("\ndef fetch_yahoo_daily_change(", start)
+        fetcher = self.source[start:end]
+
+        # The returned quote values are still available to callers; only the noisy
+        # one-line-per-symbol diagnostic output is removed.
+        self.assertIn("return latest_price, reference_price, pct, latest_ts", fetcher)
+        self.assertNotIn("[USA DATA]", fetcher)
+
+    def test_nq_and_semiconductor_components_remain_in_live_risk_confirmation(self):
+        start = self.source.index("def _get_semiconductor_reversal_context(")
+        end = self.source.index("\ndef _detect_usa_deep_reversal(", start)
+        collector = self.source[start:end]
+
+        self.assertIn("SOXX_TOP10_COMPONENTS", collector)
+        self.assertIn("SEMICON_REVERSAL_CACHE", collector)
+        self.assertIn('"NQ=F"', collector)
+        self.assertIn("_get_semiconductor_reversal_context()", self.source)
+        self.assertIn("SEMICON_REVERSAL_BREADTH_THRESHOLD", self.source)
+        self.assertIn("SEMICON_REVERSAL_WEIGHTED_THRESHOLD", self.source)
+
     def test_kor_premarket_snapshot_schedule_is_preserved(self):
         self.assertIn('collect_premarket_snapshot("KOR")', self.source)
         self.assertIn('"PREMARKET_SNAPSHOT_INTERVAL_SEC": 300', self.source)
