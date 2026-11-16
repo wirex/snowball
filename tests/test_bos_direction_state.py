@@ -5,6 +5,7 @@ from bos_direction_state import (
     completed_5m_bar_close_key,
     evaluate_bos_secondary_entry_filter,
     evaluate_bos_structure,
+    evaluate_three_vote_swing_direction,
     is_5m_bar_close_after_minute,
     is_minute_key_after,
     minute_key_to_kst,
@@ -482,6 +483,48 @@ class TestBosDirectionAuthority(unittest.TestCase):
         self.assertEqual(result["direction"], "NEUTRAL")
         self.assertEqual(result["event"], "NONE")
 
+
+    def test_three_vote_swing_structure_confirms_bearish_with_two_lower_highs_and_falling_price(self):
+        result = evaluate_three_vote_swing_direction(
+            pivots_high=[(1, 52.6), (3, 52.2), (5, 51.7)],
+            pivots_low=[(2, 51.0), (4, 50.7), (6, 50.2)],
+            latest_close=50.9,
+        )
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["direction"], "BEARISH")
+        self.assertEqual(result["bullish_votes"], 0)
+        self.assertEqual(result["bearish_votes"], 3)
+
+    def test_three_vote_swing_structure_confirms_bullish_with_two_higher_highs_and_rising_price(self):
+        result = evaluate_three_vote_swing_direction(
+            pivots_high=[(1, 50.0), (3, 50.4), (5, 50.8)],
+            pivots_low=[(2, 49.2), (4, 49.6), (6, 50.0)],
+            latest_close=50.6,
+        )
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["bullish_votes"], 3)
+        self.assertEqual(result["bearish_votes"], 0)
+
+    def test_three_vote_swing_structure_uses_majority_for_mixed_peak_comparisons(self):
+        result = evaluate_three_vote_swing_direction(
+            pivots_high=[(1, 52.0), (3, 51.0), (5, 51.5)],
+            pivots_low=[(2, 50.0), (4, 50.4), (6, 50.8)],
+            latest_close=51.2,
+        )
+        self.assertTrue(result["ready"])
+        self.assertEqual(result["direction"], "BULLISH")
+        self.assertEqual(result["bullish_votes"], 2)
+        self.assertEqual(result["bearish_votes"], 1)
+
+    def test_three_vote_swing_structure_waits_until_three_confirmed_highs_exist(self):
+        result = evaluate_three_vote_swing_direction(
+            pivots_high=[(1, 52.0), (3, 51.0)],
+            pivots_low=[(2, 50.0), (4, 50.4)],
+            latest_close=51.2,
+        )
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["direction"], "NEUTRAL")
 
 if __name__ == "__main__":
     unittest.main()
