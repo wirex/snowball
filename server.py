@@ -10812,6 +10812,13 @@ def _evaluate_5m_swing_bos(
         "ema520_direction_at_event": "",
         "ema520_relation_at_event": "NO_BASELINE",
         "ema520_context_event_type": "UNCLASSIFIED",
+        "SWING_3VOTE_READY": False,
+        "SWING_3VOTE_DIRECTION": "NEUTRAL",
+        "SWING_3VOTE_BULLISH": 0,
+        "SWING_3VOTE_BEARISH": 0,
+        "SWING_3VOTE_HIGHS": [],
+        "SWING_3VOTE_ANCHOR_TYPE": "",
+        "SWING_3VOTE_ANCHOR_PRICE": None,
     }
 
     state_map = LIVE_CONFIG.setdefault("_SWING_BOS_5M_ALERT_STATE", {})
@@ -11156,6 +11163,11 @@ def _evaluate_5m_swing_bos(
                 source_timezone=("America/New_York" if mode == "USA" else "Asia/Seoul"),
             )
         )
+        swing_3vote = evaluate_three_vote_swing_direction(
+            pivots_high=pivots_high,
+            pivots_low=pivots_low,
+            latest_close=latest_close,
+        )
         structure = evaluate_bos_structure(
             pivots_high=pivots_high,
             pivots_low=pivots_low,
@@ -11328,6 +11340,13 @@ def _evaluate_5m_swing_bos(
             "ema520_direction_at_event": str(saved_state.get("ema520_direction_at_event") or ""),
             "ema520_relation_at_event": str(saved_state.get("ema520_relation_at_event") or "NO_BASELINE"),
             "ema520_context_event_type": str(saved_state.get("ema520_context_event_type") or "UNCLASSIFIED"),
+            "SWING_3VOTE_READY": bool(swing_3vote.get("ready", False)),
+            "SWING_3VOTE_DIRECTION": str(swing_3vote.get("direction") or "NEUTRAL"),
+            "SWING_3VOTE_BULLISH": int(swing_3vote.get("bullish_votes", 0) or 0),
+            "SWING_3VOTE_BEARISH": int(swing_3vote.get("bearish_votes", 0) or 0),
+            "SWING_3VOTE_HIGHS": list(swing_3vote.get("highs") or []),
+            "SWING_3VOTE_ANCHOR_TYPE": str(swing_3vote.get("latest_pivot_type") or ""),
+            "SWING_3VOTE_ANCHOR_PRICE": swing_3vote.get("latest_pivot_price"),
             "price_action_override": bool(_pa_active_after_bos),
             "price_action_entry_trigger_allowed": False,
             "price_action_bar_key": str(saved_state.get("price_action_bar_key") or "") if _pa_active_after_bos else "",
