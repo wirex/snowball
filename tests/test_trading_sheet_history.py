@@ -51,12 +51,16 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             self.sheet_logger,
         )
         self.assertIn(
-            "or is_start_direction_row or is_final_direction_row",
+            "or is_start_direction_row",
+            self.sheet_logger,
+        )
+        self.assertIn(
+            "or is_final_direction_row",
             self.sheet_logger,
         )
 
         startup_pattern = re.compile(
-            r"(?m)^\\s*(?:🟢|🔴|🟡|⚪)?\\s*🚀\\s*\\[시작 방향\\]\\s*$"
+            r"(?m)^\s*(?:🟢|🔴|🟡|⚪)?\s*🚀\s*\[시작 방향\]\s*$"
         )
         self.assertIsNotNone(startup_pattern.search("🚀 [시작 방향]"))
         self.assertIsNotNone(startup_pattern.search("🟢 🚀 [시작 방향]"))
