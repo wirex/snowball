@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
+# Version: 11.17.01
+# 11.17.01: Add symmetric 3-vote swing structure confirmation to EMA520 direction reversals; require a 2-of-3 majority from confirmed 5m pivots.
 # Version: 11.16.16
 # 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
@@ -454,7 +456,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.16"
+VERSION = "11.17.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -596,6 +598,7 @@ from sell_balance_verification import observe_sell_balance_snapshot
 from bos_direction_state import (
     apply_bos_final_direction,
     evaluate_bos_structure,
+    evaluate_three_vote_swing_direction,
     evaluate_price_action_shock,
     evaluate_bos_secondary_entry_filter,
     is_bos_entry_allowed,
@@ -876,6 +879,7 @@ LIVE_CONFIG = {
     "MAJOR_SWING_3M_ENABLED": True,
     # 11.06.09: 5-minute Lower-High/Lower-Low and Higher-Low/Higher-High BOS observer.
     "SWING_BOS_5M_ENABLED": True,
+    "EMA520_SWING_3VOTE_ENABLED": True,
     # EMA520 is the final direction authority; 5m BOS is a management/CHoCH observer.
     "SWING_BOS_5M_FILTER_ENABLED": False,
     "SWING_BOS_5M_FINAL_DIRECTION_ENABLED": False,
@@ -9091,6 +9095,7 @@ def _calculate_ema520_cross_1m(
             state = {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_INITIALIZE"}
         states[mode] = state
     previous_direction = _dir(state.get("direction"))
+    previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
 
     try:
         frame = drop_forming_bar(df.copy(), mode=mode) if df is not None else None
@@ -10324,6 +10329,66 @@ def _calculate_ema520_cross_1m(
                 "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
             )
 
+        # 11.17.01: Use a completed-5m, symmetric 3-vote swing check only when EMA520
+        # attempts to establish or reverse the final direction. The EMA engine remains
+        # the signal source; a conflicting 2-of-3 structure vote delays that transition.
+        _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
+        _bos_source = str(
+            bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")
+        ).upper().strip()
+        bos_5m = _evaluate_5m_swing_bos(
+            _bos_frame, mode, source_symbol=_bos_source, ema_direction=direction
+        )
+        swing_vote_ready = bool(bos_5m.get("SWING_3VOTE_READY", False))
+        swing_vote_direction = normalize_bos_direction(
+            bos_5m.get("SWING_3VOTE_DIRECTION")
+        )
+        swing_vote_bullish = int(bos_5m.get("SWING_3VOTE_BULLISH", 0) or 0)
+        swing_vote_bearish = int(bos_5m.get("SWING_3VOTE_BEARISH", 0) or 0)
+        swing_vote_blocked = bool(
+            LIVE_CONFIG.get("EMA520_SWING_3VOTE_ENABLED", True)
+            and changed
+            and direction in ("BULLISH", "BEARISH")
+            and swing_vote_ready
+            and swing_vote_direction != direction
+        )
+        if swing_vote_blocked:
+            attempted_direction = direction
+            state["direction"] = previous_direction
+            state["last_signal_bar_key"] = previous_signal_bar_key
+            state["pending_direction"] = ""
+            state["pending_count"] = 0
+            state["pending_bar_key"] = ""
+            state.pop("pending_required_count", None)
+            trigger = (
+                f"EMA520_SWING_3VOTE_WAIT_{attempted_direction}_"
+                f"B{ swing_vote_bullish }/R{ swing_vote_bearish }"
+            )
+            state["last_trigger"] = trigger
+            direction = previous_direction
+            pending = "NEUTRAL"
+            count = 0
+            changed = False
+            log_to_file(
+                f"🛡️ [EMA520 SWING 3-VOTE WAIT] {mode} "
+                f"candidate={attempted_direction} retained={previous_direction} "
+                f"| bullish={swing_vote_bullish}/3 bearish={swing_vote_bearish}/3 "
+                f"| vote={swing_vote_direction} | bar={bar_key}"
+            )
+        if new_bar and swing_vote_ready:
+            _vote_highs = bos_5m.get("SWING_3VOTE_HIGHS") or []
+            _vote_anchor_type = str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or "N/A")
+            _vote_anchor_price = bos_5m.get("SWING_3VOTE_ANCHOR_PRICE")
+            log_to_file(
+                f"🗳️ [SWING 3-VOTE] {mode} "
+                f"| 최근 고점 3개={_vote_highs} "
+                f"| 비교표 2개 + 최근 {_vote_anchor_type} 이후 가격표 1개 "
+                f"| 상승={swing_vote_bullish}/3 하락={swing_vote_bearish}/3 "
+                f"| 기준값={_vote_anchor_price if _vote_anchor_price is not None else 'N/A'} "
+                f"| 판정={swing_vote_direction} "
+                f"| 전환차단={'Y' if swing_vote_blocked else 'N'} | bar={bar_key}"
+            )
+
         # 11.16.13: The 60-bar trend/price structure is context only.
         # Completed-bar EMA520 confirmation (normal 3-bar confirmation or the
         # separately qualified adaptive FAST path) decides the final direction.
@@ -10502,13 +10567,7 @@ def _calculate_ema520_cross_1m(
                 f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
             )
         LIVE_CONFIG["RESOLVED_ENGINE"]="EMA520_CROSS_1M"
-        _bos_frame = bos_df if isinstance(bos_df, pd.DataFrame) else df
-        _bos_source = str(bos_source_symbol or ("^SOX" if mode == "USA" else "KOR_CURRENT_LEV")).upper().strip()
-        bos_5m = _evaluate_5m_swing_bos(
-            _bos_frame, mode, source_symbol=_bos_source, ema_direction=direction
-        )
-
-        # 11.16.14: 5m structure is diagnostic only. It can never hold, roll back,
+        # 11.16.14: 5m structure remains a separate diagnostic/management observer. It can never hold, roll back,
         # or replace a direction confirmed by the completed 1m EMA520 engine.
         ema520_5m_structure_gate_blocked = False
         ema520_5m_structure_gate_bias = "NEUTRAL"
@@ -10568,6 +10627,14 @@ def _calculate_ema520_cross_1m(
             "SWING_BOS_5M_ENABLED":bool(LIVE_CONFIG.get("SWING_BOS_5M_ENABLED", True)),
             "SWING_BOS_5M_FILTER_ENABLED":bool(MAIN_SIGNAL_SOURCE != "EMA520" and LIVE_CONFIG.get("SWING_BOS_5M_FILTER_ENABLED", False)),
             "SWING_BOS_5M_STATUS":bos_5m.get("status", "WAIT"),
+            "SWING_3VOTE_READY":bool(bos_5m.get("SWING_3VOTE_READY", False)),
+            "SWING_3VOTE_DIRECTION":str(bos_5m.get("SWING_3VOTE_DIRECTION") or "NEUTRAL"),
+            "SWING_3VOTE_BULLISH":int(bos_5m.get("SWING_3VOTE_BULLISH", 0) or 0),
+            "SWING_3VOTE_BEARISH":int(bos_5m.get("SWING_3VOTE_BEARISH", 0) or 0),
+            "SWING_3VOTE_HIGHS":list(bos_5m.get("SWING_3VOTE_HIGHS") or []),
+            "SWING_3VOTE_ANCHOR_TYPE":str(bos_5m.get("SWING_3VOTE_ANCHOR_TYPE") or ""),
+            "SWING_3VOTE_ANCHOR_PRICE":bos_5m.get("SWING_3VOTE_ANCHOR_PRICE"),
+            "SWING_3VOTE_BLOCKED_EMA_FLIP":bool(swing_vote_blocked),
             "EMA520_5M_STRUCTURE_GATE_ENABLED":ema520_5m_structure_gate_enabled,
             "EMA520_5M_STRUCTURE_GATE_BLOCKED":ema520_5m_structure_gate_blocked,
             "EMA520_5M_STRUCTURE_GATE_BIAS":ema520_5m_structure_gate_bias,
