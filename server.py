@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.12
+# Version: 11.16.13
+# 11.16.13: Keep 60-bar countertrend structure diagnostic only; never suppress a confirmed EMA5/EMA20 final direction.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -453,7 +454,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.12"
+VERSION = "11.16.13"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -10327,51 +10328,35 @@ def _calculate_ema520_cross_1m(
                 "confirmed downside; EMA5/EMA20 direction takes priority over 60-bar context"
             )
 
-        # 11.12.11: A countertrend EMA reversal is provisional until the pre-existing
-        # 60-bar direction/price-structure gate is released. Only the separate adaptive
-        # FAST scorer (completed-bar impulse + ATR + RVOL + 5-bar breakout + EMA alignment,
-        # no recent flips) may bypass this gate. BOS/CHoCH management remains independent.
+        # 11.16.13: The 60-bar trend/price structure is context only.
+        # Completed-bar EMA520 confirmation (normal 3-bar confirmation or the
+        # separately qualified adaptive FAST path) decides the final direction.
+        # A 60-bar countertrend reading may be logged, but must never roll back
+        # an EMA-confirmed direction to the previous side.
         if (
             changed
             and previous_direction in ("BULLISH", "BEARISH")
             and direction in ("BULLISH", "BEARISH")
             and previous_direction != direction
         ):
-            _structure_gate = evaluate_countertrend_structure_gate(
+            _structure_context = evaluate_countertrend_structure_gate(
                 previous_direction,
                 direction,
                 bullish_structure_blocked=bullish_structure_blocked,
                 bearish_structure_blocked=bearish_structure_blocked,
                 fast_reversal_approved=adaptive_fast_reversal_approved,
             )
-            if not _structure_gate.get("allowed", True):
-                _held_direction = previous_direction
-                _candidate_direction = direction
-                _required_after_structure = max(
-                    3, int(state.get("pending_required_count", 0) or 0)
-                )
-                state["direction"] = _held_direction
-                state["pending_direction"] = _candidate_direction
-                state["pending_count"] = _required_after_structure
-                state["pending_required_count"] = _required_after_structure
-                state["pending_bar_key"] = bar_key
-                state["last_signal_bar_key"] = previous_signal_bar_key
-                direction = _held_direction
-                pending = _candidate_direction
-                count = _required_after_structure
-                changed = False
-                trigger = f"EMA520_STRUCTURE_REVERSAL_WAIT_{_candidate_direction}"
-                state["last_trigger"] = trigger
+            if _structure_context.get("structure_conflict", False):
                 _structure_detail = (
                     f"prior_peak={bullish_structure_prior_peak if bullish_structure_prior_peak is not None else 'NA'} "
                     f"prior_trough={bearish_structure_prior_trough if bearish_structure_prior_trough is not None else 'NA'} "
                     f"long_slope={bullish_structure_trend_slope_pct if bullish_structure_trend_slope_pct is not None else 'NA'}"
                 )
                 log_to_file(
-                    f"🧱 [EMA520 COUNTERTREND STRUCTURE WAIT] {mode} "
-                    f"{_held_direction} 유지, {_candidate_direction} 반전 보류 "
+                    f"🧭 [EMA520 COUNTERTREND STRUCTURE CONTEXT] {mode} "
+                    f"{previous_direction}→{direction} EMA 방향 확정 유지 "
                     f"| close={close_now:.4f} | {_structure_detail} "
-                    f"| 승인 조건: 60봉 구조 해제 또는 적응형 FAST 승인"
+                    f"| 60봉 구조는 참고 정보이며 EMA 방향 차단 없음"
                 )
 
         if (
@@ -10388,7 +10373,7 @@ def _calculate_ema520_cross_1m(
         # EMA5/EMA20 is the final direction authority.
         # The 60-bar structure remains diagnostic context only and may not
         # reverse, suppress, or rewrite a direction already confirmed by EMA.
-        bullish_structure_wait_reason = ""
+        bullish_structure_context_note = ""
         if bullish_structure_filter_enabled and bullish_structure_blocked and direction == "BULLISH":
             _peak_text = (
                 f"{bullish_structure_prior_peak:.4f}"
@@ -10398,20 +10383,20 @@ def _calculate_ema520_cross_1m(
                 f"{bullish_structure_trend_slope_pct:+.3f}%"
                 if bullish_structure_trend_slope_pct is not None else "N/A"
             )
-            bullish_structure_wait_reason = (
+            bullish_structure_context_note = (
                 f" | {mode}_BULLISH_STRUCTURE_OBSERVE_ONLY "
                 f"prior_peak={_peak_text} long_slope={_long_slope_text} "
-                "| countertrend direction held pending structure approval"
+                "| 60-bar downtrend context only; confirmed EMA direction retained"
             )
             if new_bar:
                 log_to_file(
                     f"🛡️ [{mode}_BULLISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_peak={_peak_text} long_EMA20_slope={_long_slope_text} "
-                    "| countertrend EMA reversal held pending structure approval"
+                    "| 60-bar context only; EMA final direction retained"
                 )
 
-        bearish_structure_wait_reason = ""
+        bearish_structure_context_note = ""
         if bearish_structure_filter_enabled and bearish_structure_blocked and direction == "BEARISH":
             _trough_text = (
                 f"{bearish_structure_prior_trough:.4f}"
@@ -10421,17 +10406,17 @@ def _calculate_ema520_cross_1m(
                 f"{bearish_structure_trend_slope_pct:+.3f}%"
                 if bearish_structure_trend_slope_pct is not None else "N/A"
             )
-            bearish_structure_wait_reason = (
+            bearish_structure_context_note = (
                 f" | {mode}_BEARISH_STRUCTURE_OBSERVE_ONLY "
                 f"prior_trough={_trough_text} long_slope={_long_slope_text} "
-                "| EMA reversal held pending structure approval"
+                "| 60-bar uptrend context only; confirmed EMA direction retained"
             )
             if new_bar:
                 log_to_file(
                     f"🛡️ [{mode}_BEARISH_STRUCTURE_OBSERVE_ONLY] "
                     f"bar={bar_key} direction={direction} close={close_now:.4f} "
                     f"prior_trough={_trough_text} long_EMA20_slope={_long_slope_text} "
-                    "| EMA5/EMA20 final direction retained"
+                    "| 60-bar context only; EMA5/EMA20 final direction retained"
                 )
         # Seed older persisted directional states once; keep the entry-confirmation key stable between bars.
         if direction in ("BULLISH", "BEARISH") and not str(state.get("last_signal_bar_key") or "").strip():
@@ -10772,7 +10757,7 @@ def _calculate_ema520_cross_1m(
             "MAJOR_SWING_ENTRY_FILTER_ENABLED":mode=="KOR","MAJOR_SWING_ENTRY_FILTER_ALLOWED":bool(entry_allowed),"MAJOR_SWING_ENTRY_FILTER_SCORE":int(entry_score),"MAJOR_SWING_ENTRY_FILTER_MIN_SCORE":int(entry_min),
             "MAJOR_SWING_ENTRY_FILTER_REASON":entry_reason,"MAJOR_SWING_ENTRY_BOS_OK":bool(price_ema20_ok),"MAJOR_SWING_ENTRY_EMA_OK":bool(ema20_50_ok),"MAJOR_SWING_ENTRY_RSI2_OK":bool(rsi_ok),
             "MAJOR_SWING_ENTRY_EMA20":e20,"MAJOR_SWING_ENTRY_EMA50":ema50_value,"MAJOR_SWING_ENTRY_RSI2":rsi_value,"MAJOR_SWING_ENTRY_RSI2_PREV":rsi_prev,
-            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | EMA20_TREND={ema20_trend_direction} slope={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or 'NONE'} | USA_BULLISH_EARLY={'Y' if usa_bullish_early_active else 'N'} slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}{bullish_structure_wait_reason}{bearish_structure_wait_reason}",
+            "REASON":f"EMA510_CANDIDATE + EMA520_CONFIRM | {direction} close={close_now:.4f} EMA5={e5:.4f} EMA10={e10:.4f} EMA20={e20:.4f} | EMA510={cross510 or 'NONE'} candidate={candidate_direction}:{candidate_age}/{candidate_lookback} | EMA20_slope={slope_pct:+.3f}% gap5/20={gap_pct:+.3f}% cross20={cross or 'NONE'} | pending={pending}:{count}/{pending_required_for_log} trigger={trigger} | EMA20_TREND={ema20_trend_direction} slope={ema20_trend_slope_pct if ema20_trend_slope_pct is not None else 'NA'} blocked={ema20_trend_blocked_cross or ema20_trend_blocked_alignment or 'NONE'} | USA_BULLISH_EARLY={'Y' if usa_bullish_early_active else 'N'} slope5={usa_bullish_early_slope_pct if usa_bullish_early_slope_pct is not None else 'NA'} | entry_filter={entry_score}/{entry_min} {'ALLOW' if entry_allowed else 'WAIT'}{bullish_structure_context_note}{bearish_structure_context_note}",
         }
     except Exception as e:
         error_reason=f"EMA520 data unavailable: {type(e).__name__}: {e}"
