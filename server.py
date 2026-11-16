@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.14
-# 11.16.14: Remove the 5m countertrend reversal veto; snapshot EMA520 direction/relation on every fresh BOS/CHoCH event.
+# Version: 11.16.15
+# 11.16.15: Format QUANT diagnostics as labeled multiline fields; distinguish EMA520 direction from 5m structure direction.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -454,7 +454,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.14"
+VERSION = "11.16.15"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -27378,10 +27378,47 @@ def data_thread():
                     f"({quant_result['FINAL_DIRECTION_EVENT_SOURCE']})"
                 )
             _ema_direction_reason = str(quant_result.get("REASON") or reason or "")
+            _ema_reason_parts = [
+                part.strip() for part in _ema_direction_reason.split(" | ") if part.strip()
+            ]
+            if (
+                _ema_reason_parts
+                and _ema_reason_parts[0].startswith("EMA5/EMA20 1분 방향=")
+            ):
+                _ema_reason_parts = _ema_reason_parts[1:]
+            _ema_reason_detail = (
+                "\n".join(f"• {part}" for part in _ema_reason_parts)
+                if _ema_reason_parts else "• 추가 구조 설명 없음"
+            )
+            _ema_direction_display = (
+                "🟢 BULLISH" if _ema_final_direction == "BULLISH"
+                else "🔴 BEARISH" if _ema_final_direction == "BEARISH"
+                else "🟡 NEUTRAL"
+            )
+            _bos_direction_display = (
+                "🟢 BULLISH" if _bos_observer_direction == "BULLISH"
+                else "🔴 BEARISH" if _bos_observer_direction == "BEARISH"
+                else "🟡 NEUTRAL"
+            )
+            if (
+                _bos_observer_status in ("CONFIRMED", "ACTIVE")
+                and _bos_observer_direction in ("BULLISH", "BEARISH")
+            ):
+                _bos_relation_display = (
+                    "같은 방향" if _ema_final_direction == _bos_observer_direction
+                    else "EMA520과 반대 방향"
+                )
+                _bos_status_display = "확정 상태 유지"
+            else:
+                _bos_relation_display = "아직 비교할 구조 방향 없음"
+                _bos_status_display = "구조 이벤트 대기"
             reason = (
-                f"최종 방향={new_signal} | 방향 근거={_direction_event_reason} "
-                f"| EMA 후보={_ema_final_direction}/{_bos_observer_direction if _bos_observer_status in ('CONFIRMED', 'ACTIVE') else 'BOS 대기'} "
-                f"| {_ema_direction_reason}"
+                f"최종 방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH' if new_signal == 'BEARISH' else '🟡 NEUTRAL'}\n"
+                f"방향 근거: {_direction_event_reason}\n"
+                f"EMA520 확정 방향: {_ema_direction_display}\n"
+                f"5분 BOS 구조 방향: {_bos_direction_display} ({_bos_status_display})\n"
+                f"EMA520 대비 구조 관계: {_bos_relation_display}\n"
+                f"구조 상세:\n{_ema_reason_detail}"
             )
             quant_result["REASON"] = reason
             if new_signal not in ("BULLISH", "BEARISH"):
@@ -27502,9 +27539,12 @@ def data_thread():
                     )
             else:
                 log_to_file(
-                    f"🔍 [{'BOS ENTRY' if isinstance(_gainz_event, dict) and str(_gainz_event.get('source') or '') == 'SWING_BOS_5M' else 'USA DAY SOX' if isinstance(_gainz_event, dict) and str(_gainz_event.get('source') or '') == 'SOX_TREND_PULLBACK' else 'GAINZALGO' if _gainz_new_signal_event else 'QUANT'}] "
-                    f"{prev_signal} → {new_signal} | bars={len(df_lev)} | mode={mode} | "
-                    f"{_quant_entry_filter_text}\n{reason}"
+                    f"🔍 [{'BOS ENTRY' if isinstance(_gainz_event, dict) and str(_gainz_event.get('source') or '') == 'SWING_BOS_5M' else 'USA DAY SOX' if isinstance(_gainz_event, dict) and str(_gainz_event.get('source') or '') == 'SOX_TREND_PULLBACK' else 'GAINZALGO' if _gainz_new_signal_event else 'QUANT'}]\n"
+                    f"• 방향 변화: {prev_signal} → {new_signal}\n"
+                    f"• 완료봉 수: {len(df_lev)}\n"
+                    f"• 시장: {mode}\n"
+                    f"• 진입 필터: {_quant_entry_filter_text.replace('entry_filter=', '')}\n"
+                    f"{reason}"
                 )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
