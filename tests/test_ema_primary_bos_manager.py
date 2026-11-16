@@ -97,31 +97,38 @@ class TestAdaptiveFastReversal(unittest.TestCase):
         self.assertEqual(result["mode"], "FAST")
 
 
-class TestCountertrendStructureGate(unittest.TestCase):
-    def test_initial_direction_and_same_direction_continuation_are_not_blocked(self):
+class TestCountertrendStructureContext(unittest.TestCase):
+    def test_initial_direction_and_same_direction_continuation_are_allowed(self):
         self.assertTrue(
-            evaluate_countertrend_structure_gate("NEUTRAL", "BULLISH", bullish_structure_blocked=True)["allowed"]
+            evaluate_countertrend_structure_gate(
+                "NEUTRAL", "BULLISH", bullish_structure_blocked=True
+            )["allowed"]
         )
         self.assertTrue(
-            evaluate_countertrend_structure_gate("BULLISH", "BULLISH", bullish_structure_blocked=True)["allowed"]
+            evaluate_countertrend_structure_gate(
+                "BULLISH", "BULLISH", bullish_structure_blocked=True
+            )["allowed"]
         )
 
-    def test_bullish_reversal_waits_when_60bar_down_structure_is_blocked(self):
+    def test_bullish_ema_reversal_is_not_vetoed_by_60bar_down_structure(self):
         result = evaluate_countertrend_structure_gate(
             "BEARISH", "BULLISH", bullish_structure_blocked=True
         )
-        self.assertFalse(result["allowed"])
-        self.assertTrue(result["blocked"])
-        self.assertEqual(result["reason"], "COUNTERTREND_60BAR_STRUCTURE_WAIT")
+        self.assertTrue(result["allowed"])
+        self.assertFalse(result["blocked"])
+        self.assertTrue(result["structure_conflict"])
+        self.assertEqual(result["reason"], "STRUCTURE_CONTEXT_ONLY")
 
-    def test_bearish_reversal_waits_when_60bar_up_structure_is_blocked(self):
+    def test_bearish_ema_reversal_is_not_vetoed_by_60bar_up_structure(self):
         result = evaluate_countertrend_structure_gate(
             "BULLISH", "BEARISH", bearish_structure_blocked=True
         )
-        self.assertFalse(result["allowed"])
-        self.assertTrue(result["blocked"])
+        self.assertTrue(result["allowed"])
+        self.assertFalse(result["blocked"])
+        self.assertTrue(result["structure_conflict"])
+        self.assertEqual(result["reason"], "STRUCTURE_CONTEXT_ONLY")
 
-    def test_reversal_is_allowed_after_structure_gate_releases(self):
+    def test_reversal_without_structure_conflict_is_allowed(self):
         self.assertTrue(
             evaluate_countertrend_structure_gate("BEARISH", "BULLISH")["allowed"]
         )
@@ -129,13 +136,14 @@ class TestCountertrendStructureGate(unittest.TestCase):
             evaluate_countertrend_structure_gate("BULLISH", "BEARISH")["allowed"]
         )
 
-    def test_only_qualified_adaptive_fast_can_bypass_structure_wait(self):
+    def test_adaptive_fast_reason_is_preserved(self):
         result = evaluate_countertrend_structure_gate(
             "BEARISH", "BULLISH",
             bullish_structure_blocked=True,
             fast_reversal_approved=True,
         )
         self.assertTrue(result["allowed"])
+        self.assertTrue(result["structure_conflict"])
         self.assertEqual(result["reason"], "ADAPTIVE_FAST_APPROVED")
 
 
