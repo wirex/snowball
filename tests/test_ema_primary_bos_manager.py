@@ -10,6 +10,7 @@ from ema_primary_bos_manager import (
     build_ema_telegram_evidence,
     update_bullish_dead_cross_watch,
     resolve_trade_alert_previous_direction,
+    classify_bos_ema_relation,
 )
 
 
@@ -244,6 +245,26 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
 
 
 
+class TestBosEmaRelation(unittest.TestCase):
+    def test_bearish_structure_against_bullish_ema_is_countertrend_choch_context(self):
+        result = classify_bos_ema_relation("BULLISH", "BEARISH")
+        self.assertEqual(result["relation"], "COUNTERTREND")
+        self.assertEqual(result["context_event_type"], "CHOCH")
+        self.assertTrue(result["countertrend"])
+
+    def test_bullish_structure_with_bullish_ema_is_aligned_bos_context(self):
+        result = classify_bos_ema_relation("BULLISH", "BULLISH")
+        self.assertEqual(result["relation"], "ALIGNED")
+        self.assertEqual(result["context_event_type"], "BOS")
+        self.assertFalse(result["countertrend"])
+
+    def test_missing_ema_baseline_is_not_misclassified(self):
+        result = classify_bos_ema_relation("NEUTRAL", "BEARISH")
+        self.assertEqual(result["relation"], "NO_BASELINE")
+        self.assertEqual(result["context_event_type"], "UNCLASSIFIED")
+        self.assertFalse(result["countertrend"])
+
+
 class TestEmaPrimaryBosActions(unittest.TestCase):
     def test_countertrend_ema_golden_cross_is_not_blocked_by_bearish_bos(self):
         result = resolve_ema_primary_bos_actions(
@@ -319,10 +340,11 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_structure_bias="BULLISH",
         )
         self.assertFalse(result["ema_entry"])
+        self.assertFalse(result["countertrend_structure_observation"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
 
-    def test_opposite_bos_without_fresh_choch_does_not_create_action(self):
+    def test_opposite_bos_is_reported_as_countertrend_observation_not_order(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BEARISH", "BOS", True, False,
             bos_prior_direction="BEARISH",
@@ -330,7 +352,11 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_structure_bias="BEARISH",
         )
         self.assertFalse(result["ema_entry"])
+        self.assertTrue(result["countertrend_structure_observation"])
+        self.assertFalse(result["choch_observation"])
         self.assertFalse(result["choch_exit"])
+        self.assertEqual(result["bos_ema_relation"], "COUNTERTREND")
+        self.assertEqual(result["ema_context_event_type"], "CHOCH")
 
     def test_neutral_ema_never_creates_action_from_bos(self):
         result = resolve_ema_primary_bos_actions(
@@ -366,6 +392,7 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_event_is_latest=True,
         )
         self.assertFalse(result["choch_observation"])
+        self.assertTrue(result["countertrend_structure_observation"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["ema_entry"])
     def test_same_direction_choch_against_old_bos_state_does_not_exit_current_final(self):
