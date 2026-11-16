@@ -31,10 +31,10 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertIn("send_telegram_message(timing_msg)", self.source)
 
         buy_pattern = re.compile(
-            r"(?m)^\\s*🎯\\s*\\[BUY SIGNAL\\]\\s+(?:KOR|USA)\\s+(?:BULLISH|BEARISH)\\b"
+            r"(?m)^\s*🎯\s*\[BUY SIGNAL\]\s+(?:KOR|USA)\s+(?:BULLISH|BEARISH)\b"
         )
         timing_pattern = re.compile(
-            r"(?m)^\\s*📌\\s*\\[매매\\]\\s+(?:KOR|USA)\\s*\\|"
+            r"(?m)^\s*📌\s*\[매매\]\s+(?:KOR|USA)\s*\|"
         )
         self.assertIsNotNone(
             buy_pattern.search("🎯 [BUY SIGNAL] USA BULLISH → SOXL 매수 판단")
@@ -87,11 +87,11 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
 
     def test_sheet_row_classifier_has_no_undefined_is_row_variables(self):
         referenced = set(
-            re.findall(r"\\b(is_[A-Za-z0-9_]*_row)\\b", self.sheet_logger)
+            re.findall(r"\b(is_[A-Za-z0-9_]*_row)\b", self.sheet_logger)
         )
         defined = set(
             re.findall(
-                r"^\\s*(is_[A-Za-z0-9_]*_row)\\s*=",
+                r"^\s*(is_[A-Za-z0-9_]*_row)\s*=",
                 self.sheet_logger,
                 re.MULTILINE,
             )
