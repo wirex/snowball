@@ -338,6 +338,17 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
         self.assertTrue(result["ema_entry"])
         self.assertTrue(result["choch_observation"])
         self.assertFalse(result["choch_exit"])
+    def test_countertrend_uses_ema_direction_captured_at_event_not_later_current_direction(self):
+        result = resolve_ema_primary_bos_actions(
+            "BEARISH", "BEARISH", "BOS", True, False,
+            bos_status="CONFIRMED",
+            bos_ema_reference_direction="BULLISH",
+        )
+        self.assertTrue(result["countertrend_structure_observation"])
+        self.assertEqual(result["bos_ema_reference_direction"], "BULLISH")
+        self.assertEqual(result["bos_ema_relation"], "COUNTERTREND")
+        self.assertEqual(result["ema_context_event_type"], "CHOCH")
+
     def test_same_direction_bos_never_adds_to_position(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BULLISH", "BOS", True, False,
