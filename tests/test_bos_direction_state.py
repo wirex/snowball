@@ -487,7 +487,7 @@ class TestBosDirectionAuthority(unittest.TestCase):
     def test_three_vote_swing_structure_confirms_bearish_with_two_lower_highs_and_falling_price(self):
         result = evaluate_three_vote_swing_direction(
             pivots_high=[(1, 52.6), (3, 52.2), (5, 51.7)],
-            pivots_low=[(2, 51.0), (4, 50.7), (6, 50.2)],
+            pivots_low=[(2, 51.0), (4, 50.7)],
             latest_close=50.9,
         )
         self.assertTrue(result["ready"])
