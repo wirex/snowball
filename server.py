@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.05
+# Version: 11.16.06
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -453,7 +453,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.05"
+VERSION = "11.16.06"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -26644,7 +26644,7 @@ def data_thread():
                                 if _choch_observation_level is not None else "미확인"
                             )
                             _choch_observation_message = (
-                                f"📌 [CHoCH 구조 관찰] {mode} | {_choch_observation_session}\n"
+                                f"🟡 📌 [CHoCH 구조 관찰] {mode} | {_choch_observation_session}\n"
                                 f"• 감지 시각: {_choch_observation_time} KST\n"
                                 f"• 근거: 완료 5분봉 {_choch_observation_word} CHoCH 확인\n"
                                 f"• 완료봉 종가: {_choch_observation_close:.4f} | 돌파 기준선: {_choch_observation_level_text}\n"
