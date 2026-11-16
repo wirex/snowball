@@ -651,3 +651,118 @@ def apply_bos_final_direction(result: dict, enabled: bool = True) -> dict:
         out["SCORE"] = 1 if final_direction == "BULLISH" else -1 if final_direction == "BEARISH" else 0
     return out
 
+
+
+def evaluate_three_vote_swing_direction(
+    pivots_high: Sequence[tuple[int, float]],
+    pivots_low: Sequence[tuple[int, float]],
+    latest_close: float,
+) -> dict:
+    """Score the latest three confirmed swing highs plus the move from the latest pivot.
+
+    The two adjacent comparisons among the three highs each cast one vote:
+    higher high -> BULLISH, lower high -> BEARISH. The third vote uses the most
+    recent confirmed pivot of either type: a close above that pivot is BULLISH,
+    while a close below it is BEARISH. Equal values are neutral.
+    """
+    result = {
+        "ready": False,
+        "direction": "NEUTRAL",
+        "bullish_votes": 0,
+        "bearish_votes": 0,
+        "neutral_votes": 0,
+        "highs": [],
+        "high_comparisons": [],
+        "latest_pivot_type": "",
+        "latest_pivot_price": None,
+        "current_move_direction": "NEUTRAL",
+        "reason": "확정 스윙 고점 3개와 저점 데이터 대기",
+    }
+    try:
+        highs = sorted(
+            ((int(index), float(price)) for index, price in pivots_high if float(price) > 0),
+            key=lambda item: item[0],
+        )
+        lows = sorted(
+            ((int(index), float(price)) for index, price in pivots_low if float(price) > 0),
+            key=lambda item: item[0],
+        )
+        close = float(latest_close)
+        if len(highs) < 3 or not lows or close <= 0:
+            result["reason"] = (
+                f"확정 고점 {len(highs)}/3 또는 저점 데이터 부족"
+            )
+            return result
+
+        recent_highs = highs[-3:]
+        bullish_votes = 0
+        bearish_votes = 0
+        neutral_votes = 0
+        comparisons = []
+        for number, (older, newer) in enumerate(
+            zip(recent_highs[:-1], recent_highs[1:]), start=1
+        ):
+            if newer[1] > older[1]:
+                vote = "BULLISH"
+                bullish_votes += 1
+                relation = "HH"
+            elif newer[1] < older[1]:
+                vote = "BEARISH"
+                bearish_votes += 1
+                relation = "LH"
+            else:
+                vote = "NEUTRAL"
+                neutral_votes += 1
+                relation = "EQUAL"
+            comparisons.append({
+                "comparison": number,
+                "older_high": older[1],
+                "newer_high": newer[1],
+                "relation": relation,
+                "vote": vote,
+            })
+
+        latest_high = highs[-1]
+        latest_low = lows[-1]
+        latest_pivot = (
+            (latest_high[0], "HIGH", latest_high[1])
+            if latest_high[0] > latest_low[0]
+            else (latest_low[0], "LOW", latest_low[1])
+        )
+        if close > latest_pivot[2]:
+            current_move_direction = "BULLISH"
+            bullish_votes += 1
+        elif close < latest_pivot[2]:
+            current_move_direction = "BEARISH"
+            bearish_votes += 1
+        else:
+            current_move_direction = "NEUTRAL"
+            neutral_votes += 1
+
+        if bullish_votes >= 2:
+            direction = "BULLISH"
+        elif bearish_votes >= 2:
+            direction = "BEARISH"
+        else:
+            direction = "NEUTRAL"
+
+        result.update({
+            "ready": True,
+            "direction": direction,
+            "bullish_votes": bullish_votes,
+            "bearish_votes": bearish_votes,
+            "neutral_votes": neutral_votes,
+            "highs": [price for _, price in recent_highs],
+            "high_comparisons": comparisons,
+            "latest_pivot_type": latest_pivot[1],
+            "latest_pivot_price": latest_pivot[2],
+            "current_move_direction": current_move_direction,
+            "reason": (
+                f"고점 비교 2표 + 최근 스윙 이후 현재 움직임 1표 "
+                f"| 상승 {bullish_votes} / 하락 {bearish_votes}"
+            ),
+        })
+        return result
+    except (TypeError, ValueError, OverflowError):
+        result["reason"] = "3표 스윙 구조 계산 오류"
+        return result
