@@ -102,9 +102,28 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     lines = text.splitlines()
     first_line = lines[0] if lines else ""
 
+    # [매매] headers carry their own second light: the destination direction.
+    # The function argument remains the first light (current active direction).
+    first_line = first_line.lstrip()
+    trade_header_two = re.match(
+        r"^(?P<current>🟢|🔴|🟡|⚪)[ \\t]+(?P<target>🟢|🔴|🟡|⚪)[ \\t]+\\[매매\\]\\s*(?:USA|KOR)\\b",
+        first_line,
+    )
+    if trade_header_two:
+        if trade_header_two.group("current") == icon:
+            return text
+        lines[0] = f"{icon} {first_line[trade_header_two.end('current') + 1:]}"
+        return "\\n".join(lines)
+    trade_header_one = re.match(
+        r"^(?P<target>🟢|🔴|🟡|⚪)[ \\t]+\\[매매\\]\\s*(?:USA|KOR)\\b",
+        first_line,
+    )
+    if trade_header_one:
+        lines[0] = f"{icon} {first_line}"
+        return "\\n".join(lines)
+
     # EMA candidate lifecycle notices carry the second light in their title.
     # Always prepend the active final direction, even when both colors match.
-    first_line = first_line.lstrip()
     candidate_header_pattern = (
         r"^(?:🟢|🔴|🟡|⚪)[ \t]+\[(?:USA|KOR)\s+"
         r"(?:EMA5/EMA20\b|(?:상승|하락)\s+후보\b)"
