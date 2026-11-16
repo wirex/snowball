@@ -100,6 +100,25 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     normalized = normalize_telegram_direction(direction)
     icon = _DIRECTION_LIGHTS[normalized]
     lines = text.splitlines()
+
+    # Session lifecycle notices describe operations, not market direction.
+    # Normalize every ACTIVE/START/END title in the message (including both
+    # sides of a session transition) to blue + white, regardless of direction.
+    session_header_pattern = re.compile(
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,2}"
+        r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
+        r"(?:ACTIVE|START|END)\b.*)$",
+        re.IGNORECASE,
+    )
+    session_notice_found = False
+    for index, line in enumerate(lines):
+        session_header = session_header_pattern.match(line.lstrip())
+        if session_header:
+            lines[index] = f"🔵 ⚪ {session_header.group('body')}"
+            session_notice_found = True
+    if session_notice_found:
+        return "\n".join(lines)
+
     first_line = lines[0] if lines else ""
 
     # [매매] headers carry their own second light: the destination direction.
