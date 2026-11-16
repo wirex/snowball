@@ -102,10 +102,25 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     lines = text.splitlines()
     first_line = lines[0] if lines else ""
 
-    # Preserve any message-specific leading icon. The first light is the
-    # current market state; an existing opposite-color icon remains meaningful
-    # message content (for example, a bullish candidate while FINAL is bearish).
+    # EMA candidate lifecycle notices carry the second light in their title.
+    # Always prepend the active final direction, even when both colors match.
     first_line = first_line.lstrip()
+    candidate_header_pattern = (
+        r"^(?:🟢|🔴|🟡|⚪)[ \t]+\[(?:USA|KOR)\s+"
+        r"(?:EMA5/EMA20\b|(?:상승|하락)\s+후보\b)"
+    )
+    candidate_title = re.match(candidate_header_pattern, first_line, flags=re.IGNORECASE)
+    two_light_title = re.match(
+        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?:🟢|🔴|🟡|⚪)[ \t]+\[(?:USA|KOR)\s+"
+        r"(?:EMA5/EMA20\b|(?:상승|하락)\s+후보\b)",
+        first_line,
+        flags=re.IGNORECASE,
+    )
+    if two_light_title and two_light_title.group("current") == icon:
+        return text
+    if candidate_title:
+        lines[0] = f"{icon} {first_line}"
+        return "\n".join(lines)
     if first_line.startswith(f"{icon} ["):
         return text
     lines[0] = f"{icon} {first_line}"
