@@ -490,7 +490,7 @@ def resolve_ema_primary_bos_actions(
     ema_event_is_latest: object = None,
     bos_event_is_latest: object = None,
 ) -> dict:
-    """EMA520 alone controls entries; 5m CHoCH is an observation event only."""
+    """EMA520 alone controls entries; opposite 5m BOS/CHoCH is observation-only context."""
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
     prior_bos = _direction(bos_prior_direction)
