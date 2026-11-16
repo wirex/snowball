@@ -78,6 +78,7 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertNotIn("EMA520_5M_COUNTERTREND_STRUCTURE_GATE_ENABLED", ema_source)
         self.assertNotIn("EMA520_5M_STRUCTURE_WAIT_", ema_source)
         self.assertIn("ema_direction=direction", ema_source)
+        self.assertIn("bos_ema_reference_direction=", self.source)
 
         bos = _function(self.tree, "_evaluate_5m_swing_bos")
         bos_source = ast.get_source_segment(self.source, bos)
