@@ -489,8 +489,9 @@ def resolve_ema_primary_bos_actions(
     current_final_direction: object = "NEUTRAL",
     ema_event_is_latest: object = None,
     bos_event_is_latest: object = None,
+    bos_ema_reference_direction: object = None,
 ) -> dict:
-    """EMA520 alone controls entries; opposite 5m BOS/CHoCH is observation-only context."""
+    """EMA520 controls entries; classify structural observation against its event-time snapshot."""
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
     prior_bos = _direction(bos_prior_direction)
@@ -499,9 +500,13 @@ def resolve_ema_primary_bos_actions(
     event_type = str(bos_event_type or "").upper().strip()
 
     ema_entry = bool(ema in _DIRECTIONS and ema_direction_changed)
-    relation = classify_bos_ema_relation(ema, bos)
+    relation_ema = (
+        _direction(bos_ema_reference_direction)
+        if bos_ema_reference_direction is not None else ema
+    )
+    relation = classify_bos_ema_relation(relation_ema, bos)
     countertrend_structure_observation = bool(
-        ema in _DIRECTIONS
+        relation["ema_direction"] in _DIRECTIONS
         and bos_new_event
         and status in ("CONFIRMED", "ACTIVE")
         and bos in _DIRECTIONS
@@ -516,6 +521,7 @@ def resolve_ema_primary_bos_actions(
         "bos_prior_direction": prior_bos,
         "bos_status": status,
         "bos_structure_bias": structure,
+        "bos_ema_reference_direction": relation["ema_direction"],
         "bos_ema_relation": relation["relation"],
         "ema_context_event_type": relation["context_event_type"],
         "ema_entry": ema_entry,
