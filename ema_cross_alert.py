@@ -542,28 +542,28 @@ def build_ema_candidate_story_message(
         intro = f"관찰 중이던 {word} 후보가 최종 방향 엔진에서 확정 방향으로 승격됐습니다."
     elif "STARTED" in event_types:
         cross_name = "골든크로스" if direction == "BULLISH" else "데드크로스"
-        title = f"🟡 [{mode} EMA5/EMA20 {cross_name} 감지 — {word} 검증 중]"
+        title = f"{icon} [{mode} EMA5/EMA20 {cross_name} 감지 — {word} 검증 중]"
         intro = (
             f"완료 1분봉에서 EMA5/EMA20 {cross_name}가 감지되어 {word} 방향을 관찰합니다. "
             "아직 최종 방향 확정이 아니며, EMA5/EMA10/EMA20 정렬과 EMA20 기울기를 추가 확인해야 합니다."
         )
     elif "WAITING" in event_types:
-        title = f"🟡 [{mode} {word} 후보 — 장기 구조 확인 대기]"
+        title = f"{icon} [{mode} {word} 후보 — 장기 구조 확인 대기]"
         intro = "단기 EMA 정렬은 나타났지만, 장기 가격 구조가 후보 방향을 아직 허용하지 않습니다."
     elif "STRENGTHENED" in event_types:
-        title = f"{current_icon} {icon} [{mode} {word} 후보 강화]"
+        title = f"{icon} [{mode} {word} 후보 강화]"
         intro = "EMA 정렬과 지속 조건이 이전 관찰 단계보다 개선됐습니다."
     elif "WEAKENED" in event_types:
-        title = f"🟠 [{mode} {word} 후보 약화]"
+        title = f"{icon} [{mode} {word} 후보 약화]"
         intro = "EMA 정렬 또는 단기 기울기가 약해져 아직 확정하기 어렵습니다."
     elif "INVALIDATED" in event_types:
-        title = f"⚪ [{mode} {word} 후보 무효화]"
+        title = f"{current_icon} [{mode} {word} 후보 무효화]"
         intro = f"기존 {word} 후보를 유지할 근거가 사라졌습니다."
     elif "EXPIRED" in event_types:
-        title = f"⚪ [{mode} {word} 후보 만료]"
+        title = f"{current_icon} [{mode} {word} 후보 만료]"
         intro = f"{word} 후보가 정해진 관찰 기간 안에 다음 조건으로 진행하지 못해 종료됐습니다."
     else:
-        title = f"🟡 [{mode} {word} 후보 관찰]"
+        title = f"{icon} [{mode} {word} 후보 관찰]"
         intro = f"{word} 후보의 진행 상황을 업데이트합니다."
 
     lines = [
