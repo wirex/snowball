@@ -71,6 +71,23 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('"GAP": "KST 07:00~10:00', self.source)
         self.assertIn("KST 05:00~07:00 익일 (서머타임)", self.source)
 
+    def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
+        ema = _function(self.tree, "_calculate_ema520_cross_1m")
+        ema_source = ast.get_source_segment(self.source, ema)
+        self.assertIn("ema520_5m_structure_gate_enabled = False", ema_source)
+        self.assertNotIn("EMA520_5M_COUNTERTREND_STRUCTURE_GATE_ENABLED", ema_source)
+        self.assertNotIn("EMA520_5M_STRUCTURE_WAIT_", ema_source)
+        self.assertIn("ema_direction=direction", ema_source)
+
+        bos = _function(self.tree, "_evaluate_5m_swing_bos")
+        bos_source = ast.get_source_segment(self.source, bos)
+        self.assertIn("classify_bos_ema_relation(", bos_source)
+        self.assertIn('"ema520_direction_at_event"', bos_source)
+        self.assertIn('"ema520_relation_at_event"', bos_source)
+        self.assertIn('"ema520_context_event_type"', bos_source)
+        self.assertIn("SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT", self.source)
+        self.assertIn("EMA_PRIMARY_COUNTERTREND_STRUCTURE_OBSERVATION", self.source)
+
     def test_kor_and_usa_share_adaptive_ema_reversal_policy(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         source = ast.get_source_segment(self.source, ema)
