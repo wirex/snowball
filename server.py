@@ -26244,7 +26244,7 @@ def data_thread():
             # 11.14.15: EMA520 completed 1m events exclusively own final direction; 5m BOS/CHoCH is observation-only.
             _gainz_event = None
             _gainz_new_signal_event = False
-            _ema_primary_choch_observation = False
+            _ema_primary_countertrend_observation = False
             _ema_primary_action = ""
             _usa_day_sox_strategy_active = bool(
                 MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
@@ -26512,8 +26512,8 @@ def data_thread():
                         )
                         # Keep the CHoCH observer active even when an EMA entry
                         # is selected in this same completed-bar polling cycle.
-                        _ema_primary_choch_observation = bool(
-                            _ema_bos_actions.get("choch_observation")
+                        _ema_primary_countertrend_observation = bool(
+                            _ema_bos_actions.get("countertrend_structure_observation")
                         )
                         if (
                             _ema_direction_changed
@@ -26562,13 +26562,13 @@ def data_thread():
                                 "reason": str(quant_result.get("REASON") or "완료 1분봉 EMA5/EMA20 방향 전환"),
                             }
 
-                        elif _ema_bos_actions.get("choch_observation"):
-                            _ema_primary_action = "CHOCH_OBSERVATION"
-                            _ema_primary_choch_observation = True
+                        elif _ema_bos_actions.get("countertrend_structure_observation"):
+                            _ema_primary_action = "COUNTERTREND_STRUCTURE_OBSERVATION"
+                            _ema_primary_countertrend_observation = True
                             _gainz_event = None
                         else:
                             _gainz_event = None
-                        if _ema_primary_choch_observation and _bos_fresh_for_action:
+                        if _ema_primary_countertrend_observation and _bos_fresh_for_action:
                             _choch_observation_word = (
                                 "상승" if _bos_direction_for_entry == "BULLISH"
                                 else "하락" if _bos_direction_for_entry == "BEARISH"
@@ -26585,15 +26585,31 @@ def data_thread():
                                 f"{float(_choch_observation_level):.4f}"
                                 if _choch_observation_level is not None else "미확인"
                             )
+                            _bos_observation_event_type = str(_bos_event_type or "BOS/CHoCH").upper()
+                            _bos_ema_relation = str(
+                                _ema_bos_actions.get("bos_ema_relation") or "COUNTERTREND"
+                            ).upper()
+                            _bos_ema_context_type = str(
+                                _ema_bos_actions.get("ema_context_event_type") or "CHOCH"
+                            ).upper()
+                            _bos_ema_event_direction = str(
+                                quant_result.get("SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT")
+                                or _ema_primary_direction
+                            ).upper()
+                            _ema_relation_label = (
+                                "EMA520과 반대 방향"
+                                if _bos_ema_relation == "COUNTERTREND"
+                                else "EMA520과 같은 방향"
+                            )
                             _choch_observation_message = (
-                                f"🟡 📌 [CHoCH 구조 관찰] {mode} | {_choch_observation_session}\n"
+                                f"🟡 📌 [5분 구조 반대방향 관찰] {mode} | {_choch_observation_session}\n"
                                 f"• 감지 시각: {_choch_observation_time} KST\n"
-                                f"• 근거: 완료 5분봉 {_choch_observation_word} CHoCH 확인\n"
+                                f"• 근거: 완료 5분봉 {_choch_observation_word} {_bos_observation_event_type} 확인\n"
+                                f"• EMA520 당시 방향: {_bos_ema_event_direction} | {_ema_relation_label}\n"
+                                f"• EMA 기준 구조 해석: {_bos_ema_context_type}\n"
                                 f"• 완료봉 종가: {_choch_observation_close:.4f} | 돌파 기준선: {_choch_observation_level_text}\n"
-                                f"• EMA520 최종 방향: {_ema_primary_direction}\n"
-                                "• 의미: EMA520과 반대되는 구조 변화 가능성 관찰\n"
-                                "• 조치: 관찰·기록 전용 — 자동 매도/매수 주문 없음\n"
-                                "• 보호: 기존 EMA 매매·손절·위험청산 규칙은 그대로 유지"
+                                "• 조치: 관찰·기록 전용 — EMA520 최종 방향 변경 및 자동주문 없음\n"
+                                "• 보호: EMA 완료봉 확인·FAST·휩소·손절·위험청산 규칙 유지"
                             )
                             try:
                                 log_to_all(
@@ -26603,24 +26619,28 @@ def data_thread():
                                 )
                             except Exception as _choch_sheet_error:
                                 log_to_file(
-                                    f"⚠️ [CHoCH OBSERVATION SHEET] {mode} "
+                                    f"⚠️ [COUNTERTREND STRUCTURE SHEET] {mode} "
                                     f"{type(_choch_sheet_error).__name__}: {_choch_sheet_error}"
                                 )
                             try:
                                 send_telegram_message(_choch_observation_message)
                             except Exception as _choch_telegram_error:
                                 log_to_file(
-                                    f"⚠️ [CHoCH OBSERVATION TELEGRAM] {mode} "
+                                    f"⚠️ [COUNTERTREND STRUCTURE TELEGRAM] {mode} "
                                     f"{type(_choch_telegram_error).__name__}: {_choch_telegram_error}"
                                 )
                             log_to_file(
-                                f"👁️ [CHoCH OBSERVATION] {mode} {_bos_direction_for_entry} "
-                                f"| EMA={_ema_primary_direction} | no order"
+                                f"👁️ [EMA520 COUNTERTREND STRUCTURE OBSERVATION] {mode} "
+                                f"BOS={_bos_direction_for_entry} EMA={_ema_primary_direction} "
+                                f"relation={_ema_bos_actions.get('bos_ema_relation')} | no order"
                             )
                         quant_result["EMA_PRIMARY_ACTION"] = _ema_primary_action or "HOLD"
                         quant_result["EMA_PRIMARY_DIRECTION"] = _ema_primary_direction
                         quant_result["EMA_PRIMARY_CHOCH_OBSERVATION"] = bool(
-                            _ema_primary_choch_observation and _bos_fresh_for_action
+                            _ema_bos_actions.get("choch_observation") and _bos_fresh_for_action
+                        )
+                        quant_result["EMA_PRIMARY_COUNTERTREND_STRUCTURE_OBSERVATION"] = bool(
+                            _ema_primary_countertrend_observation and _bos_fresh_for_action
                         )
                         quant_result["EMA_PRIMARY_BOS_ACTION_EVENT_KEY"] = (
                             _bos_event_key if _bos_fresh_for_action else ""
@@ -27279,8 +27299,8 @@ def data_thread():
                     quant_result["CLOSE_CHANGE_PREFILTER_BLOCKED"] = False
                     kor_gap_open_entry_active = False
 
-            # 11.11.16: The latest confirmed EMA cross or BOS/CHoCH event determines direction.
-            # EMA is the baseline; same-direction BOS is confirmation-only, not an add-entry.
+            # 11.16.14: EMA520 is the only final-direction authority; BOS/CHoCH is observer-only.
+            # Structural events are annotated against the EMA520 snapshot and never veto EMA.
             _bos_final_authority_enabled = False
             _final_direction_event_states = LIVE_CONFIG.get("_FINAL_DIRECTION_EVENT_STATE") or {}
             _final_direction_event_state = (
