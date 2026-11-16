@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.06
+# Version: 11.16.07
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -453,7 +453,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.06"
+VERSION = "11.16.07"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -2769,6 +2769,13 @@ def send_telegram_message(msg, manual_ai=False, manual_command=False):
                 )
                 if _market_title_match:
                     _title_prefix = _market_title_match.group(1).strip()
+                    # Second traffic light: direction reached by this trade transition.
+                    _title_prefix = re.sub(
+                        r"^📌",
+                        _title_direction_icon,
+                        _title_prefix,
+                        count=1,
+                    )
                     _title_suffix = _market_title_match.group(2).strip()
                     _telegram_title_lines[0] = (
                         f"{_title_prefix} — {_title_direction_icon} [{_title_direction}]"
