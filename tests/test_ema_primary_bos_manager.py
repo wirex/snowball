@@ -252,6 +252,12 @@ class TestBosEmaRelation(unittest.TestCase):
         self.assertEqual(result["context_event_type"], "CHOCH")
         self.assertTrue(result["countertrend"])
 
+    def test_bullish_structure_against_bearish_ema_is_countertrend_choch_context(self):
+        result = classify_bos_ema_relation("BEARISH", "BULLISH")
+        self.assertEqual(result["relation"], "COUNTERTREND")
+        self.assertEqual(result["context_event_type"], "CHOCH")
+        self.assertTrue(result["countertrend"])
+
     def test_bullish_structure_with_bullish_ema_is_aligned_bos_context(self):
         result = classify_bos_ema_relation("BULLISH", "BULLISH")
         self.assertEqual(result["relation"], "ALIGNED")
