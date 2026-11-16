@@ -544,7 +544,7 @@ def build_ema_candidate_story_message(
         title = f"🟡 [{mode} {word} 후보 — 장기 구조 확인 대기]"
         intro = "단기 EMA 정렬은 나타났지만, 장기 가격 구조가 후보 방향을 아직 허용하지 않습니다."
     elif "STRENGTHENED" in event_types:
-        title = f"📈 [{mode} {word} 후보 강화]"
+        title = f"{icon} {icon} [{mode} {word} 후보 강화]"
         intro = "EMA 정렬과 지속 조건이 이전 관찰 단계보다 개선됐습니다."
     elif "WEAKENED" in event_types:
         title = f"🟠 [{mode} {word} 후보 약화]"
