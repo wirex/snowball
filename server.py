@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.15
-# 11.16.15: Format QUANT diagnostics as labeled multiline fields; distinguish EMA520 direction from 5m structure direction.
+# Version: 11.16.16
+# 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -454,7 +454,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.15"
+VERSION = "11.16.16"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -27412,13 +27412,23 @@ def data_thread():
             else:
                 _bos_relation_display = "아직 비교할 구조 방향 없음"
                 _bos_status_display = "구조 이벤트 대기"
-            reason = (
+            _quant_diagnostic_reason = (
                 f"최종 방향: {'🟢 BULLISH' if new_signal == 'BULLISH' else '🔴 BEARISH' if new_signal == 'BEARISH' else '🟡 NEUTRAL'}\n"
                 f"방향 근거: {_direction_event_reason}\n"
                 f"EMA520 확정 방향: {_ema_direction_display}\n"
                 f"5분 BOS 구조 방향: {_bos_direction_display} ({_bos_status_display})\n"
                 f"EMA520 대비 구조 관계: {_bos_relation_display}\n"
                 f"구조 상세:\n{_ema_reason_detail}"
+            )
+            _bos_direction_summary = (
+                _bos_direction_display
+                if _bos_observer_status in ("CONFIRMED", "ACTIVE")
+                else "대기"
+            )
+            reason = (
+                f"최종 방향={new_signal} | 방향 근거={_direction_event_reason} "
+                f"| EMA520={_ema_final_direction} | 5분 BOS={_bos_direction_summary} "
+                f"| EMA520 대비 구조={_bos_relation_display} | {_ema_direction_reason}"
             )
             quant_result["REASON"] = reason
             if new_signal not in ("BULLISH", "BEARISH"):
@@ -27544,7 +27554,7 @@ def data_thread():
                     f"• 완료봉 수: {len(df_lev)}\n"
                     f"• 시장: {mode}\n"
                     f"• 진입 필터: {_quant_entry_filter_text.replace('entry_filter=', '')}\n"
-                    f"{reason}"
+                    f"{_quant_diagnostic_reason}"
                 )
 
             # KOR: 초기 시간 가드 없음. USA: 기존 시초 가드 유지.
