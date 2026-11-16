@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.09
+# Version: 11.16.10
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -453,7 +453,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.09"
+VERSION = "11.16.10"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -13218,7 +13218,7 @@ def update_rapid_move_guard(mode, source_df=None):
                     )
                     try:
                         send_telegram_message(
-                            f"🚨 [RAPID MOVE GUARD] {mode}\n"
+                            f"{direction_info['icon']} [RAPID MOVE GUARD] {mode}\n"
                             f"• 🚦 가드 방향: {direction_info['icon']} {direction_info['label']} ({_direction_detail})\n"
                             f"• 1분 {m1:+.2f}% / 3분 {m3:+.2f}% / 5분 {m5:+.2f}%\n"
                             f"• 최근 1분 고저폭 {rng:.2f}% | 감지: {reason}\n"

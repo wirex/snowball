@@ -33,6 +33,26 @@ class TelegramDirectionLightTests(unittest.TestCase):
         result = prepend_telegram_direction_light(message, "BEARISH")
         self.assertEqual(result, "🔴 🟡 📌 [CHoCH 구조 관찰] USA")
 
+    def test_rapid_move_guard_down_uses_red_second_light(self):
+        message = "🔴 [RAPID MOVE GUARD] USA"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BULLISH"),
+            "🟢 🔴 [RAPID MOVE GUARD] USA",
+        )
+
+    def test_rapid_move_guard_up_uses_green_second_light(self):
+        message = "🟢 [RAPID MOVE GUARD] USA"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BEARISH"),
+            "🔴 🟢 [RAPID MOVE GUARD] USA",
+        )
+
+    def test_rapid_move_guard_recovery_uses_fixed_blue_first_light(self):
+        message = "✅ [RAPID MOVE GUARD] USA 정상화"
+        expected = "🔵 ✅ [RAPID MOVE GUARD] USA 정상화"
+        self.assertEqual(prepend_telegram_direction_light(message, "BEARISH"), expected)
+        self.assertEqual(prepend_telegram_direction_light(expected, "BULLISH"), expected)
+
     def test_trade_alert_uses_second_light_for_transition_direction(self):
         title = "🔴 [매매] USA — 🔴 [BEARISH]"
         self.assertEqual(

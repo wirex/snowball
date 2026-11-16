@@ -105,6 +105,30 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     # [매매] headers carry their own second light: the destination direction.
     # The function argument remains the first light (current active direction).
     first_line = first_line.lstrip()
+
+    # Rapid-move recovery is a neutralized guard state, so it uses a fixed blue
+    # marker instead of inheriting the current market-direction light.
+    rapid_recovery = re.match(
+        r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+)?(?P<body>✅[ \t]+\[RAPID MOVE GUARD\].*정상화.*)$",
+        first_line,
+        flags=re.IGNORECASE,
+    )
+    if rapid_recovery:
+        lines[0] = f"🔵 {rapid_recovery.group('body')}"
+        return "\n".join(lines)
+
+    # Active rapid-move alerts carry two independent lights: current trend,
+    # then the direction of the price shock. Keep the second light unchanged.
+    rapid_guard_header_two = re.match(
+        r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<rapid>🟢|🔴)[ \t]+\[RAPID MOVE GUARD\]\s*(?:USA|KOR)\b",
+        first_line,
+    )
+    if rapid_guard_header_two:
+        if rapid_guard_header_two.group("current") == icon:
+            return text
+        lines[0] = f"{icon} {first_line[rapid_guard_header_two.end('current') + 1:]}"
+        return "\n".join(lines)
+
     trade_header_two = re.match(
         r"^(?P<current>🟢|🔴|🟡|⚪)[ \t]+(?P<target>🟢|🔴|🟡|⚪)[ \t]+\[매매\]\s*(?:USA|KOR)\b",
         first_line,
