@@ -98,7 +98,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("google.generativeai", self.source)
         self.assertNotIn("generativelanguage", self.source)
         self.assertIn("def run_local_ai_brain", self.source)
-        self.assertRegex(self.source, re.compile(r'(?m)^VERSION = "\\d{2}\\.\\d{2}\\.\\d{2}"$'))
+        self.assertRegex(self.source, re.compile(r'(?m)^VERSION = "\d{2}\.\d{2}\.\d{2}"$'))
 
     def test_local_ai_serialization_decorator_is_defined_and_backed_by_lock(self):
         self.assertIn("LOCAL_AI_ANALYSIS_LOCK = threading.RLock()", self.source)
