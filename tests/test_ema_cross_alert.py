@@ -248,6 +248,30 @@ class TestEmaCandidateStoryState(unittest.TestCase):
         self.assertEqual([x["type"] for x in result["events"]], ["EXPIRED"])
         self.assertIsNone(result["candidate"])
 
+    def test_expired_bullish_candidate_uses_white_second_light(self):
+        from ema_cross_alert import build_ema_candidate_story_message
+        message = build_ema_candidate_story_message(
+            "USA",
+            [{"type": "EXPIRED", "direction": "BULLISH"}],
+            {
+                "candidate_direction": "BULLISH",
+                "time_kst": "2026-11-16 17:00:01",
+                "bar_key": "202611160259",
+                "ema5": 101.0, "ema10": 100.5, "ema20": 100.0,
+                "gap_510_pct": 0.188, "gap_520_pct": 0.460,
+                "ema20_slope_pct": 0.199,
+                "ema20_trend_slope_pct": 0.566,
+                "ema20_trend_direction": "BULLISH",
+                "structure_blocked": False,
+                "final_direction": "BULLISH",
+                "bos_direction": "BULLISH",
+                "bos_status": "CONFIRMED",
+                "candidate": None,
+                "required_bars": 2, "lookback_bars": 10,
+            },
+        )
+        self.assertEqual(message.splitlines()[0], "⚪ [USA 상승 후보 만료]")
+
     def test_bearish_cross_with_bullish_ema510_is_labeled_as_unconfirmed_detection(self):
         from ema_cross_alert import build_ema_candidate_story_message
         message = build_ema_candidate_story_message(
