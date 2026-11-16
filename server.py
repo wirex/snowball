@@ -26511,6 +26511,10 @@ def data_thread():
                             current_final_direction=_direction_event_state.get("previous_direction") or prev_signal,
                             ema_event_is_latest=_ema_event_is_latest,
                             bos_event_is_latest=_bos_event_is_latest,
+                            bos_ema_reference_direction=(
+                                quant_result.get("SWING_BOS_5M_EMA520_DIRECTION_AT_EVENT")
+                                or _ema_primary_direction
+                            ),
                         )
                         # Keep the CHoCH observer active even when an EMA entry
                         # is selected in this same completed-bar polling cycle.
