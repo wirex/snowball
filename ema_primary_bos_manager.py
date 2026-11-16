@@ -17,6 +17,28 @@ def _direction(value: object) -> str:
     return value if value in _DIRECTIONS else "NEUTRAL"
 
 
+def classify_bos_ema_relation(ema_direction: object, bos_direction: object) -> dict:
+    """Classify a completed 5m structure event against the EMA520 direction at event time."""
+    ema = _direction(ema_direction)
+    bos = _direction(bos_direction)
+    if ema not in _DIRECTIONS or bos not in _DIRECTIONS:
+        return {
+            "ema_direction": ema,
+            "bos_direction": bos,
+            "relation": "NO_BASELINE",
+            "context_event_type": "UNCLASSIFIED",
+            "countertrend": False,
+        }
+    countertrend = ema != bos
+    return {
+        "ema_direction": ema,
+        "bos_direction": bos,
+        "relation": "COUNTERTREND" if countertrend else "ALIGNED",
+        "context_event_type": "CHOCH" if countertrend else "BOS",
+        "countertrend": countertrend,
+    }
+
+
 def resolve_trade_alert_previous_direction(
     previous_final_direction: object,
     quant_result: object,
@@ -477,13 +499,16 @@ def resolve_ema_primary_bos_actions(
     event_type = str(bos_event_type or "").upper().strip()
 
     ema_entry = bool(ema in _DIRECTIONS and ema_direction_changed)
-    choch_observation = bool(
+    relation = classify_bos_ema_relation(ema, bos)
+    countertrend_structure_observation = bool(
         ema in _DIRECTIONS
         and bos_new_event
         and status in ("CONFIRMED", "ACTIVE")
-        and event_type in _CHOCH_TYPES
         and bos in _DIRECTIONS
-        and bos != ema
+        and relation["countertrend"]
+    )
+    choch_observation = bool(
+        countertrend_structure_observation and event_type in _CHOCH_TYPES
     )
     return {
         "ema_direction": ema,
@@ -491,9 +516,12 @@ def resolve_ema_primary_bos_actions(
         "bos_prior_direction": prior_bos,
         "bos_status": status,
         "bos_structure_bias": structure,
+        "bos_ema_relation": relation["relation"],
+        "ema_context_event_type": relation["context_event_type"],
         "ema_entry": ema_entry,
         "ema_entry_blocked_by_bos": False,
         "bos_add_entry": False,
+        "countertrend_structure_observation": countertrend_structure_observation,
         "choch_observation": choch_observation,
         "choch_exit": False,
     }
