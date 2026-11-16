@@ -450,7 +450,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.12.01: Require 3 completed 1m bars for opposite-direction USA FAST EMA reversals; prevent FAST from bypassing whipsaw confirmation.
 # 11.12.02: Score USA FAST reversals from completed-bar impulse, ATR, RVOL, 5-bar breakout, EMA slopes and recent flips; end KIS AFTER at KST 07:00 without extension.
 # 11.14.13: explain the real trade-entry hold reason and use the EMA pre-cross direction in transition alerts.
-# 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
+# 11.14.19: Added 5m swing countertrend veto; superseded and removed in 11.16.14 so confirmed EMA520 direction cannot be rolled back.
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
