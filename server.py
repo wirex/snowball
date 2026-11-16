@@ -9091,7 +9091,6 @@ def _calculate_ema520_cross_1m(
             state = {"session_date":session_date,"direction":restored,"pending_direction":"","pending_count":0,"pending_bar_key":"","last_bar_key":"","last_trigger":"EMA520_INITIALIZE"}
         states[mode] = state
     previous_direction = _dir(state.get("direction"))
-    previous_signal_bar_key = str(state.get("last_signal_bar_key") or "")
 
     try:
         frame = drop_forming_bar(df.copy(), mode=mode) if df is not None else None
