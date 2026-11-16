@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.16.14** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH remains observation-only for trade decisions. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
+Current source version is **11.16.15** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH remains observation-only for trade decisions. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
 
 The current production entry point is `server.py`.
 
@@ -34,6 +34,7 @@ The production direction authority is EMA5/EMA20 calculated from completed KIS 1
 - **Common KIS data source:** the main loop passes the same KIS 1-minute instrument bars into both EMA calculation and the 5-minute BOS/CHoCH management observer. The 5-minute structure is built from completed bars and logged as context, not as the final entry decision.
 - **BOS/CHoCH management only:** `SWING_BOS_5M` remains an internal structural observer. It cannot override EMA direction, set final direction, become the Google Sheets `MARKET_TYPE` engine label, or submit its own order.
 - **BOS/CHoCH observation only:** each fresh completed 5-minute event stores the EMA520 direction at event time and is labeled aligned or countertrend. Opposite-direction structure events are reported for observation; they cannot veto/reverse EMA direction, independently create BUY/SELL orders, or liquidate positions.
+- **Readable QUANT diagnostics:** direction, reason, EMA520 direction, 5-minute BOS direction, their relationship, and the structure details are each logged on separate labeled lines. The 5-minute direction is no longer mislabeled as a second EMA candidate.
 - **Observation-only whipsaw label:** when a whipsaw candidate is blocked by the EMA reversal guard, the runtime may label the Google Sheets `MARKET_TYPE` as `EMA520_WHIPSAW_OBS` to distinguish it from the active execution engine without creating an order path.
 - **No duplicate entry:** repeated EMA direction or a carried BOS state does not create another initial entry. Existing re-entry lock, EMA whipsaw guard, and completed-bar confirmation remain in force.
 - **Execution safety:** `/auto`, session cutoffs, observation mode, preflight, position checks, macro/NQ guards, rapid-move protection, stop-loss/cooldown, order-fill verification, and market-close liquidation remain enforced regardless of a structural observer output.
@@ -44,4 +45,4 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.16.14**
+**11.16.15**
