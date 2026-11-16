@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.14.23** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH remains observation-only, and observation-only whipsaw candidates are labeled separately on Google Sheets as `EMA520_WHIPSAW_OBS` so they are not confused with the live execution engine label.
+Current source version is **11.16.01** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles is the sole final-direction and automatic entry authority. Completed 5-minute BOS/CHoCH remains observation-only, and observation-only whipsaw candidates are labeled separately on Google Sheets as `EMA520_WHIPSAW_OBS` so they are not confused with the live execution engine label.
 
 The current production entry point is `server.py`.
 
@@ -38,6 +38,10 @@ The production direction authority is EMA5/EMA20 calculated from completed KIS 1
 - **No duplicate entry:** repeated EMA direction or a carried BOS state does not create another initial entry. Existing re-entry lock, EMA whipsaw guard, and completed-bar confirmation remain in force.
 - **Execution safety:** `/auto`, session cutoffs, observation mode, preflight, position checks, macro/NQ guards, rapid-move protection, stop-loss/cooldown, order-fill verification, and market-close liquidation remain enforced regardless of a structural observer output.
 
+### Google Sheets TRADING history
+
+The TRADING tab records two distinct kinds of history: verified BUY/SELL fills and confirmed EMA direction decisions. EMA decisions are written from `[BUY SIGNAL]` and `[매매]` messages and use `EMA520_CROSS_1M` as the `MARKET_TYPE` label. A decision signal is not proof of an order or fill; execution rows remain separate. BOS/CHoCH observation notices, raw order requests, pending/failure notices, and general system messages remain excluded.
+
 ## Current Version
 
-**11.14.23**
+**11.16.01**
