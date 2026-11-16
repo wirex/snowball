@@ -15,7 +15,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
 
     def test_verified_fills_and_primary_ema_decisions_are_allowed(self):
         self.assertIn(
-            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row):",
+            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row or is_start_direction_row):",
             self.sheet_logger,
         )
         self.assertIn("is_confirmed_fill_row =", self.sheet_logger)
@@ -43,6 +43,24 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             timing_pattern.search("📌 [매매] USA | REGULAR")
         )
 
+
+    def test_startup_direction_notice_is_saved_as_ema_direction_history(self):
+        self.assertIn("is_start_direction_row = bool(", self.sheet_logger)
+        self.assertIn(
+            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row or is_start_direction_row):",
+            self.sheet_logger,
+        )
+        self.assertIn(
+            "or is_start_direction_row or is_final_direction_row",
+            self.sheet_logger,
+        )
+
+        startup_pattern = re.compile(
+            r"(?m)^\\s*(?:🟢|🔴|🟡|⚪)?\\s*🚀\\s*\\[시작 방향\\]\\s*$"
+        )
+        self.assertIsNotNone(startup_pattern.search("🚀 [시작 방향]"))
+        self.assertIsNotNone(startup_pattern.search("🟢 🚀 [시작 방향]"))
+
     def test_signal_market_type_is_primary_ema(self):
         self.assertIn(
             'if is_buy_signal_row:\n            return "EMA520_CROSS_1M"',
@@ -55,11 +73,11 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
 
     def test_order_requests_and_structure_observations_are_not_trade_history_rows(self):
         gate = (
-            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row):"
+            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row or is_start_direction_row):"
         )
         self.assertIn(gate, self.sheet_logger)
         allowed_prefix = (
-            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row"
+            "if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row or is_start_direction_row"
         )
         for excluded_row in (
             "is_order_request_row",
@@ -87,7 +105,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
         self.assertNotIn("google.generativeai", self.source)
         self.assertNotIn("generativelanguage", self.source)
         self.assertIn("def run_local_ai_brain", self.source)
-        self.assertIn('VERSION = "11.16.01"', self.source)
+        self.assertIn('VERSION = "11.16.02"', self.source)
 
     def test_local_ai_serialization_decorator_is_defined_and_backed_by_lock(self):
         self.assertIn("LOCAL_AI_ANALYSIS_LOCK = threading.RLock()", self.source)
