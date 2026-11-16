@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.14.18
+# Version: 11.16.01
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -452,7 +452,8 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.19: Hold opposite 1m EMA flips while confirmed 5m swing structure remains intact; release only after opposite 5m structure confirmation.
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
-VERSION = "11.14.23"
+# 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
+VERSION = "11.16.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5106,10 +5107,10 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    # 11.14.20: TRADING tab is a transaction ledger, not a signal/operations log.
-    # Keep every verified execution summary (manual/auto, BUY/SELL, full/partial);
-    # drop direction alerts, candidate notices, order requests/pending/failures and system rows.
-    if not is_confirmed_fill_row:
+    # 11.16.01: Keep confirmed EMA trade-direction notices as well as verified fills.
+    # The EMA [BUY SIGNAL] and [매매] messages are decision history, not order executions;
+    # CHoCH observations, order requests, pending/failure notices and system rows stay excluded.
+    if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row):
         return False
 
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
