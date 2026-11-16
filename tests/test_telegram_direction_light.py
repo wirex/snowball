@@ -33,6 +33,17 @@ class TelegramDirectionLightTests(unittest.TestCase):
         result = prepend_telegram_direction_light(message, "BEARISH")
         self.assertEqual(result, "🔴 🟡 📌 [CHoCH 구조 관찰] USA")
 
+    def test_trade_alert_uses_second_light_for_transition_direction(self):
+        title = "🔴 [매매] USA — 🔴 [BEARISH]"
+        self.assertEqual(
+            prepend_telegram_direction_light(title, "BEARISH"),
+            "🔴 🔴 [매매] USA — 🔴 [BEARISH]",
+        )
+        self.assertEqual(
+            prepend_telegram_direction_light(title, "BULLISH"),
+            "🟢 🔴 [매매] USA — 🔴 [BEARISH]",
+        )
+
     def test_message_specific_leading_light_is_preserved(self):
         message = "🟢 [USA EMA CROSS] bullish candidate"
         result = prepend_telegram_direction_light(message, "BEARISH")
