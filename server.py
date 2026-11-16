@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.16.02
+# Version: 11.16.03
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
 # Version: 11.14.16
 # 11.14.16: Remove dormant external-AI schedulers and CHoCH exit-only paths; keep 5m CHoCH observation-only.
@@ -453,7 +453,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.16.02"
+VERSION = "11.16.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -5107,9 +5107,25 @@ def log_to_sheet_col(col, trade_log_text, dedup_sec=None, trend_direction=None):
             flags=re.IGNORECASE,
         )
     )
-    # 11.16.02: Also keep the one-time confirmed startup direction as EMA decision history.
-    # [시작 방향] is a direction snapshot, not an order or fill; retain the existing exclusions.
-    if not (is_confirmed_fill_row or is_buy_signal_row or is_trade_signal_row or is_start_direction_row):
+    # 11.16.03: Restore the full 11.14.19 TRADING history policy.
+    # Operational events, confirmed direction decisions, order lifecycle events,
+    # structure observations and verified fills are all audit history, not trade fills.
+    if not (
+        is_trade_signal_row
+        or is_choch_observation_row
+        or is_confirmed_fill_row
+        or is_order_status_row
+        or is_buy_signal_row
+        or is_buy_attempt_row
+        or is_order_request_row
+        or is_telegram_trade_command_row
+        or is_operational_state_row
+        or is_ai_api_error_row
+        or is_quant_fallback_row
+        or is_direction_row
+        or is_start_direction_row
+        or is_final_direction_row
+    ):
         return False
 
     # 10.10.04: TRADING 탭 행은 이벤트 발생 시점의 방향/시장 타입을 스냅샷으로 기록한다.
