@@ -11274,13 +11274,16 @@ def _evaluate_5m_swing_bos(
 
         if new_event:
             icon = "🟢" if active_direction == "BULLISH" else "🔴"
-            _event_label = "CHoCH 추세 반전" if event_type == "CHOCH" else "BOS 추세 지속"
+            _event_label = "CHoCH 추세 반전" if event_type == "CHOCH" else "BOS 구조 돌파"
+            _ema_relation_label = str(saved_state.get("ema520_relation_at_event") or "NO_BASELINE")
             title = ("상승 구조 돌파" if active_direction == "BULLISH" else "하락 구조 이탈") + f" / {_event_label}"
             message = (
-                f"{icon} [{mode} 5분 BOS 최종 방향 확정] {title}\n"
-                f"• 완료 5분봉: {latest_key}\n"
-                f"• 완료봉 종가: {latest_close:.4f}\n"
-                f"• 구조 근거: {reason}\n"
+                f"🟡 [{mode} 5분 BOS/CHoCH 구조 관찰] {title}\\n"
+                f"• 완료 5분봉: {latest_key} | 종가: {latest_close:.4f}\\n"
+                f"• EMA520 당시 방향: {saved_state.get('ema520_direction_at_event') or 'NEUTRAL'}\\n"
+                f"• EMA520 관계: {_ema_relation_label} | EMA 기준 해석: {saved_state.get('ema520_context_event_type') or 'UNCLASSIFIED'}\\n"
+                f"• 구조 근거: {reason}\\n"
+                "• 최종 방향·주문 권한: EMA520 전용"
             )
             log_to_file(
                 f"👁️ [BOS/CHoCH STRUCTURE OBSERVATION] {mode} {active_direction} "
