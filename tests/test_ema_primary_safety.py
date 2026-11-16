@@ -100,6 +100,8 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn('f"• 완료봉 수:', source)
         self.assertIn('f"• 시장: {mode}\\n"', source)
         self.assertIn('f"구조 상세:\\n{_ema_reason_detail}"', source)
+        self.assertIn('f"{_quant_diagnostic_reason}"', source)
+        self.assertIn('quant_result["REASON"] = reason', source)
         self.assertNotIn('EMA 후보={_ema_final_direction}', source)
 
     def test_kor_and_usa_share_adaptive_ema_reversal_policy(self):
