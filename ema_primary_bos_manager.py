@@ -414,17 +414,19 @@ def evaluate_countertrend_structure_gate(
     bearish_structure_blocked: object = False,
     fast_reversal_approved: object = False,
 ) -> dict:
-    """Hold an opposite EMA direction while its 60-bar structure is still hostile.
+    """Report 60-bar countertrend structure as context without vetoing EMA520.
 
-    Initial direction discovery and continuation signals are unaffected. The
-    evidence-qualified adaptive FAST path is the only EMA-level exception.
+    Direction confirmation belongs to the completed-bar EMA5/EMA20 engine.
+    The 60-bar structure can describe the wider trend, but it cannot suppress
+    a direction already confirmed by the EMA engine. Whipsaw protection remains
+    in the EMA completed-bar confirmation and adaptive FAST evaluator.
     """
     previous = _direction(previous_direction)
     target = _direction(target_direction)
     countertrend = bool(
         previous in _DIRECTIONS and target in _DIRECTIONS and previous != target
     )
-    blocked = bool(
+    structure_conflict = bool(
         countertrend
         and (
             (target == "BULLISH" and bullish_structure_blocked)
@@ -432,18 +434,18 @@ def evaluate_countertrend_structure_gate(
         )
     )
     fast_approved = bool(fast_reversal_approved)
-    allowed = bool(not blocked or fast_approved)
     if not countertrend:
         reason = "INITIAL_OR_CONTINUATION"
-    elif not blocked:
-        reason = "STRUCTURE_RELEASED"
     elif fast_approved:
         reason = "ADAPTIVE_FAST_APPROVED"
+    elif structure_conflict:
+        reason = "STRUCTURE_CONTEXT_ONLY"
     else:
-        reason = "COUNTERTREND_60BAR_STRUCTURE_WAIT"
+        reason = "STRUCTURE_RELEASED"
     return {
-        "allowed": allowed,
-        "blocked": blocked and not fast_approved,
+        "allowed": True,
+        "blocked": False,
+        "structure_conflict": structure_conflict,
         "countertrend": countertrend,
         "fast_reversal_approved": fast_approved,
         "target_direction": target,
