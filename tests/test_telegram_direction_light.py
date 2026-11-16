@@ -11,13 +11,27 @@ from telegram_direction_light import (
 class TelegramDirectionLightTests(unittest.TestCase):
     def test_current_bearish_light_precedes_bullish_candidate_message(self):
         message = (
-            "[USA EMA 골든크로스] 🟢상승 후보 감지\n"
-            "• 감지 시각: 2026-11-09 15:48:01 KST\n"
+            "🟢 [USA EMA5/EMA20 골든크로스 감지 — 상승 검증 중]\\n"
+            "• 감지 시각: 2026-11-09 15:48:01 KST\\n"
             "..."
         )
         result = prepend_telegram_direction_light(message, "BEARISH")
-        self.assertTrue(result.startswith("🔴 [USA EMA 골든크로스]"))
-        self.assertIn("🟢상승 후보 감지", result)
+        self.assertTrue(result.startswith("🔴 🟢 [USA EMA5/EMA20 골든크로스"))
+
+    def test_same_direction_expired_candidate_keeps_two_lights(self):
+        message = "🔴 [USA 상승 후보 만료]"
+        result = prepend_telegram_direction_light(message, "BEARISH")
+        self.assertEqual(result, "🔴 🔴 [USA 상승 후보 만료]")
+
+    def test_candidate_header_prefix_is_idempotent(self):
+        message = "🔴 🔴 [USA 하락 후보 강화]"
+        result = prepend_telegram_direction_light(message, "BEARISH")
+        self.assertEqual(result, message)
+
+    def test_choch_observation_uses_yellow_second_light(self):
+        message = "🟡 📌 [CHoCH 구조 관찰] USA"
+        result = prepend_telegram_direction_light(message, "BEARISH")
+        self.assertEqual(result, "🔴 🟡 📌 [CHoCH 구조 관찰] USA")
 
     def test_message_specific_leading_light_is_preserved(self):
         message = "🟢 [USA EMA CROSS] bullish candidate"
