@@ -1147,14 +1147,11 @@ LIVE_CONFIG = {
     "USA_OBSERVATION_VIRTUAL_INITIAL_CAPITAL_USD": 10000.0,  # 미장 관망모드 가상매매 시작 자본(USD)
     "USA_OBSERVATION_VIRTUAL_SLIPPAGE_PCT": 0.05,  # 가상매매 체결 시 매수/매도 각각 적용하는 슬리피지(%)
     # ==============================================================
-    # AI / Local AI 표시 상태
-    # 장중 매매 결정은 MAJOR_SWING_3M Quant가 담당하고,
-    # Local AI는 장전·수동·사후복기 경로에서만 사용한다.
-    # ==============================================================
-    # entry_allowed / 재진입 cooldown 때문에 실행 decision이 NEUTRAL로 바뀌어도
-    # Google Sheets에는 AI 원판단을 별도 컬럼으로 기록하지 않는다.
-    # Local AI가 최종 결정한 방향의 단일 표시값.
-    # AI_TREND_DIRECTION = AI_FINAL_DIRECTION = BULLISH / BEARISH / NEUTRAL
+    # 구버전 저장 상태 및 현재 방향 메타데이터와의 호환을 위한 필드.
+    # 현재 방향 및 주문 결정은 TREND_DIRECTION / FINAL_SIGNAL_DIRECTION이 담당한다.
+    # AI_TREND_DIRECTION / AI_FINAL_DIRECTION은 레거시 이름의 호환성 메타데이터다.
+    # entry_allowed / 재진입 cooldown으로 실행 decision이 NEUTRAL로 바뀌어도
+    # 최종 방향 메타데이터를 별도로 보존한다.
     "AI_TREND_DIRECTION": "NEUTRAL",
     "AI_FINAL_DIRECTION": "NEUTRAL",
     "LAST_EXECUTED_SIGNAL": "NEUTRAL",
@@ -1165,16 +1162,6 @@ LIVE_CONFIG = {
     "PREFLIGHT_ENABLED": True,
     "RISK_GATE_ENABLED": True,
     "TRADE_INTENT_TRACE": True,
-    # 장전 1회 진입 전략
-    # KOR: 장 시작 60분 전부터 5분 간격 관찰 → 장 시작 30분 전부터 10분 간격 Telegram 리포트
-    # USA: 장 시작 120분 전부터 10분 간격 관찰/리포트 → 장 시작 10분 전 Local AI 1회
-    # KOR 장전 데이터는 1시간 누적 유지. Telegram 리포트는 개장 30분 전부터 10분 간격.
-    "PREMARKET_FINAL_SIGNAL": "NEUTRAL",
-    "PREMARKET_SIGNAL_STRENGTH": "NEUTRAL",
-    "PREMARKET_AI_COMMENT": "",
-    "PREMARKET_ENTRY_ATTEMPTED": False,
-    "PREMARKET_HOLD_ACTIVE": False,
-    "PREMARKET_SESSION_DATE": "",
     "USA_FIXED_TREND_REVERSAL_PCT": 1.20,
     # 10.19.05: confirm a structural breakdown/failure only after close clears the pivot line slightly.
     # 10.23.07: strong KOR EMA recovery gets one priority candidate review after 2 aligned completed bars.
@@ -2626,7 +2613,7 @@ def _trade_journal_save(data):
 
 
 def _trade_journal_context_from_live():
-    """진입 당시의 Quant/AI 판단을 보존한다. 수동 주문이면 참고 정보로만 저장한다."""
+    """진입 당시의 Quant 방향 및 상태를 보존한다. 수동 주문이면 참고 정보로만 저장한다."""
     return {
         "quant_direction": _ai_norm_direction(
             LIVE_CONFIG.get("TREND_DIRECTION", "NEUTRAL")
@@ -2637,15 +2624,6 @@ def _trade_journal_context_from_live():
         "final_direction": _ai_norm_direction(
             LIVE_CONFIG.get("AI_FINAL_DIRECTION", "NEUTRAL")
         ),
-        "premarket_signal": str(
-            LIVE_CONFIG.get("PREMARKET_FINAL_SIGNAL", "")
-        )[:20],
-        "premarket_strength": str(
-            LIVE_CONFIG.get("PREMARKET_SIGNAL_STRENGTH", "")
-        )[:20],
-        "premarket_comment": str(
-            LIVE_CONFIG.get("PREMARKET_AI_COMMENT", "")
-        )[:180],
     }
 
 
@@ -5513,7 +5491,7 @@ def fetch_current_price(ticker, mode="KOR"):
         # 9.28.14: KIS 미국주식 주간거래(DAY)는 정규 AMEX 코드(AMS)가 아니라
         # 주간거래용 AMEX 코드(BAA)를 사용해야 한다.
         # 기존에는 10:00~17:00 KST에도 AMS를 조회하여 전 미국 정규장 종가
-        # (예: SOXL 151.45)가 /ai usa의 현재가처럼 표시될 수 있었다.
+        # (예: SOXL 151.45)가 현재가처럼 잘못 표시될 수 있었다.
         # DAY 세션에서는 BAA, 그 외 미국 세션에서는 기존 AMS/NAS를 사용한다.
         usa_session = get_usa_session()
         if ticker_clean in ("SOXL", "SOXS"):
@@ -9878,20 +9856,6 @@ def _calculate_ema520_cross_1m(
         if candidate_direction not in ("BULLISH","BEARISH") or candidate_age > candidate_lookback:
             candidate_direction, candidate_age, candidate_bar_key = "NEUTRAL", 0, ""
 
-        # 10.22.01: retain latest completed-bar EMA state for retry validation.
-        _local_ai_previous_metrics_bar = str(state.get("_local_ai_recheck_bar_key") or "")
-        if bar_key != _local_ai_previous_metrics_bar or not state.get("_local_ai_recheck_metrics_ts"):
-            state["_local_ai_recheck_metrics_ts"] = time.time()
-        state["_local_ai_recheck_bar_key"] = str(bar_key or "")
-        state["_local_ai_recheck_ema5"] = float(e5)
-        state["_local_ai_recheck_ema20"] = float(e20)
-        state["_local_ai_recheck_ema5_slope_pct"] = float(ema5_slope_pct)
-        state["_local_ai_recheck_gap_pct"] = float(gap_pct)
-        state["_local_ai_recheck_close_gap_pct"] = float(close_gap_pct)
-        state["_local_ai_recheck_ema20_trend_direction"] = str(ema20_trend_direction or "UNKNOWN")
-        state["_local_ai_recheck_engine_direction"] = str(direction or "NEUTRAL")
-        state["_local_ai_recheck_pending_direction"] = str(pending or "NEUTRAL")
-
         if new_bar:
             # 11.12.13: KOR/USA candidate lifecycle narration is handled after the final
             # direction event and 5m structure context are available.
@@ -10866,7 +10830,7 @@ def _evaluate_usa_resistance_breakout_1m(df):
     Uses completed bars only. The breakout becomes an early BULLISH direction after two
     consecutive completed closes above the level. It remains active during a normal retest
     and is released only after two completed closes 0.10% below the line.
-    It does not bypass the independent NQ SOXL entry-risk gate or USA Local AI/order gates.
+    Entry still passes through the independent EMA/Quant, session and order-safety checks.
     """
     if not bool(LIVE_CONFIG.get("USA_RESISTANCE_BREAKOUT_ENABLED", True)):
         return {"status": "DISABLED", "confirmed": False, "resistance": None, "close": None}
@@ -11416,7 +11380,7 @@ def risk_gate(mode, ticker, side, qty=0, is_manual=False, intent=None, is_market
             "다른 주문 실행 중" if not acquired else "clear",
         )
 
-    # 10.14.04: AI_FINAL_DIRECTION은 수동 /ai 표시용 메타데이터일 뿐 자동매매 게이트로 사용하지 않는다.
+    # Legacy AI_FINAL_DIRECTION is saved-state metadata only; it is not an AI or order gate.
     allowed = not blocks
     result = {
         "allowed": allowed,
@@ -13346,7 +13310,7 @@ def execute_decision(
 
         log_to_file(
             f"🎯 [SWITCH BUY] {mode} {buy_ticker} 신규진입 "
-            f"| Local AI FINAL={trigger_signal}"
+            f"| QUANT FINAL={trigger_signal}"
         )
 
         buy_ok = execute_buy(
@@ -13373,7 +13337,7 @@ def execute_decision(
             else:
                 send_telegram_message(
                     f"✅ [SWITCH COMPLETE] {mode}\n"
-                    f"🎯 Local AI FINAL={trigger_signal}\n"
+                    f"🎯 QUANT FINAL={trigger_signal}\n"
                     f"→ {buy_ticker} 매수 완료"
                 )
             return True
@@ -15194,6 +15158,7 @@ def stop_loss_thread():
 # 12. Market Time & Mode Control
 # ==============================================================================
 def _ai_norm_direction(value):
+    """Normalize direction labels stored in legacy AI-named compatibility fields."""
     value = str(value or "").strip().upper()
     if value in ("BULLISH", "BULL", "상승", "매수"):
         return "BULLISH"
@@ -15202,7 +15167,7 @@ def _ai_norm_direction(value):
     return "NEUTRAL"
 
 def _set_ai_final_direction(direction):
-    """Local AI 최종 판단을 표시용 AI 상태값에 동시에 기록한다."""
+    """Update legacy AI-named direction metadata fields for saved-state compatibility."""
     d = _ai_norm_direction(direction)
     LIVE_CONFIG["AI_TREND_DIRECTION"] = d
     LIVE_CONFIG["AI_FINAL_DIRECTION"] = d
@@ -15211,19 +15176,15 @@ def _set_ai_final_direction(direction):
 
 
 def check_pre_market_time():
-    """KOR/USA 장전 스냅샷 및 리포트 스케줄.
+    """Handle KOR/USA market-holiday notices and once-per-session notice resets.
 
-    - KOR: 08:00부터 스냅샷 수집, Local AI/Local AI는 08:55 KST에 하루 1회
-    - USA: NY 07:30부터 스냅샷 수집, Local AI/Local AI는 NY 09:25에 하루 1회
-    - 그 외 자동 중립 재시도/가격이탈/구조/방향전환 재분석은 비활성화
-    - KOR/USA 휴장일은 서로 독립 처리한다.
+    No premarket quote snapshots, Local AI analysis, or trade signals are generated here.
     """
-    global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE, KOR_PREMARKET_LAST_REPORT_TS
+    global KOR_NOTIFY_DONE, USA_EARLY_NOTIFY_DONE, USA_OPEN_NOTIFY_DONE
 
     now_kst = _as_kst_datetime()
     now_ny = now_kst.astimezone(ZoneInfo("America/New_York"))
     kst_time = now_kst.strftime("%H%M")
-    now_ts = time.time()
 
     # ★ 시장별 휴장일을 완전히 독립 처리한다.
     #    KOR 휴장일이어도 USA가 정상 거래일이면 USA 장전 리포트/Local AI는 동작한다.
@@ -15262,43 +15223,35 @@ def check_pre_market_time():
             f"🛑 [USA 장전] 오늘 장전 리포트/Local AI 실행 안 함 | {usa_trade_reason}"
         )
 
-    # 11.05.09: Prepare each market's premarket dataset at its own premarket boundary,
-    # never at KST midnight. USA's prior DAY/AFTER data remains valid until NY 04:00.
-    premarket_cleanup_keys = LIVE_CONFIG.get("_PREMARKET_DATA_CLEANUP_KEYS")
-    if not isinstance(premarket_cleanup_keys, dict):
-        premarket_cleanup_keys = {}
+    # Reset each market's session-notification flags at that market's premarket boundary.
+    premarket_session_reset_keys = LIVE_CONFIG.get("_PREMARKET_SESSION_RESET_KEYS")
+    if not isinstance(premarket_session_reset_keys, dict):
+        premarket_session_reset_keys = {}
 
-    # KOR premarket begins at 08:00 KST. Clear yesterday's observation snapshots
-    # before collecting the first snapshot of the new Korean trading day.
+    # Reset the KOR opening notification once at the start of the Korean trading day.
     if kor_trade_day and "0800" <= kst_time < "0900":
         kor_cleanup_key = now_kst.strftime("%Y-%m-%d")
-        if str(premarket_cleanup_keys.get("KOR") or "") != kor_cleanup_key:
+        if str(premarket_session_reset_keys.get("KOR") or "") != kor_cleanup_key:
             KOR_NOTIFY_DONE = False
-            premarket_cleanup_keys["KOR"] = kor_cleanup_key
+            premarket_session_reset_keys["KOR"] = kor_cleanup_key
             log_to_file(
-                f"🧹 [KOR PREMARKET RESET] 전일 관찰 데이터 정리 완료 "
+                f"🧹 [KOR SESSION RESET] 개장 알림 상태 초기화 "
                 f"| new_session={kor_cleanup_key}"
             )
 
-    # USA premarket begins at NY 04:00 (KST 17:00 DST / 18:00 standard).
-    # The new trade-date data starts here, after the prior DAY session has ended.
+    # Reset USA early/open notification flags once at NY 04:00 for each new exchange date.
     if usa_trade_day and get_usa_session(now_kst) == "PREMARKET":
         usa_cleanup_key = _session_date("USA")
-        if str(premarket_cleanup_keys.get("USA") or "") != usa_cleanup_key:
+        if str(premarket_session_reset_keys.get("USA") or "") != usa_cleanup_key:
             USA_EARLY_NOTIFY_DONE = False
             USA_OPEN_NOTIFY_DONE = False
-            LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
-            LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
-            LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-            LIVE_CONFIG["PREMARKET_SESSION_DATE"] = ""
-            LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
-            premarket_cleanup_keys["USA"] = usa_cleanup_key
+            premarket_session_reset_keys["USA"] = usa_cleanup_key
             log_to_file(
-                f"🧹 [USA PREMARKET RESET] 이전 DAY/AFTER 관찰 데이터 정리 완료 "
+                f"🧹 [USA SESSION RESET] 개장 알림 상태 초기화 "
                 f"| 새 거래일={usa_cleanup_key} | NY 04:00"
             )
 
-    LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = premarket_cleanup_keys
+    LIVE_CONFIG["_PREMARKET_SESSION_RESET_KEYS"] = premarket_session_reset_keys
 
 
 
@@ -19108,9 +19061,6 @@ def data_thread():
                     LIVE_CONFIG.get("FINAL_SIGNAL_DIRECTION") or ""
                 ).upper().strip()
 
-            # 10.03.07: 장전 AI 1회 진입은 새 가격패턴 CORE와 중복되므로 사용하지 않는다.
-            # 장전 데이터/Local AI 리포트는 유지하되, 실제 방향 및 주문은 가격패턴 CORE가 결정한다.
-            LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
 
             # 9.23.01: "이전 신호"는 매 루프의 원시 Quant 방향이 아니라
             # 직전 루프에서 확정한 FINAL 방향을 기준으로 한다.
@@ -21078,8 +21028,8 @@ def data_thread():
                 # Two completed aligned pending bars are required, plus the existing
                 # USA EMA20 early condition and release of the 60-bar breakout lock.
                 # This creates an actionable 100%-allocation entry event only; it does
-                # not weaken execute_decision's session, NQ, macro, rapid-move, preflight,
-                # stop-loss, re-entry, balance, spread, or available-quantity controls.
+                # not weaken execute_decision's session, rapid-move, preflight, stop-loss,
+                # re-entry, balance, spread, or available-quantity controls.
                 if (
                     MAIN_SIGNAL_SOURCE == "GAINZALGO"
                     and _gainz_event is None
@@ -23999,19 +23949,14 @@ if __name__ == "__main__":
                 maybe_rollover_engine_session("USA")
                 LIVE_CONFIG["_TIMING_ALERT_LAST_TS"] = 0.0
                                     # Clear all premarket-only observers before the first new PRE snapshot.
-                global_premarket_cleanup = LIVE_CONFIG.get("_PREMARKET_DATA_CLEANUP_KEYS")
-                if not isinstance(global_premarket_cleanup, dict):
-                    global_premarket_cleanup = {}
+                global_premarket_session_reset = LIVE_CONFIG.get("_PREMARKET_SESSION_RESET_KEYS")
+                if not isinstance(global_premarket_session_reset, dict):
+                    global_premarket_session_reset = {}
                 usa_new_session_date = _session_date("USA")
-                global_premarket_cleanup["USA"] = usa_new_session_date
-                LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = global_premarket_cleanup
+                global_premarket_session_reset["USA"] = usa_new_session_date
+                LIVE_CONFIG["_PREMARKET_SESSION_RESET_KEYS"] = global_premarket_session_reset
                 USA_EARLY_NOTIFY_DONE = False
                 USA_OPEN_NOTIFY_DONE = False
-                LIVE_CONFIG["PREMARKET_FINAL_SIGNAL"] = "NEUTRAL"
-                LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
-                LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-                LIVE_CONFIG["PREMARKET_SESSION_DATE"] = ""
-                LIVE_CONFIG["_USA_PREMARKET_REPORT_KEY"] = ""
                 sync_sheet_settings()
                 save_engine_state()
                 us_reset_done_today = True
