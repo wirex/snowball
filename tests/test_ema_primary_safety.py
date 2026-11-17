@@ -198,5 +198,22 @@ class TestEMAPrimarySafety(unittest.TestCase):
         )
 
 
+    def test_confirmed_opposite_bos_has_exit_only_execution_path(self):
+        execute = _function(self.tree, "execute_decision")
+        execute_source = ast.get_source_segment(self.source, execute)
+        self.assertIn("exit_only: bool = False", execute_source)
+        self.assertIn('initial_entry_signal = "NEUTRAL"', execute_source)
+        self.assertIn("initial_entry_allowed = False", execute_source)
+        self.assertIn("MANUAL_PROTECTED_TICKERS", execute_source)
+        self.assertIn("sell_positions = list(positions)", execute_source)
+        self.assertIn('source="BOS_STRUCTURE_EXIT" if exit_only else "AI_SWITCH"', execute_source)
+        self.assertIn("if exit_only:", execute_source)
+        self.assertIn("opposite BUY skipped", execute_source)
+        self.assertIn('elif _ema_primary_bos_exit_only:', self.source)
+        self.assertIn("execute_decision(", self.source)
+        self.assertIn("exit_only=True,", self.source)
+        self.assertIn('VERSION = "11.17.04"', self.source)
+        self.assertIn("# Version: 11.17.04", self.source.splitlines()[:10])
+
 if __name__ == "__main__":
     unittest.main()
