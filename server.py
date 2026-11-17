@@ -26790,12 +26790,12 @@ def data_thread():
                                 f"• EMA520 당시 방향: {_bos_ema_event_direction} | {_ema_relation_label}\n"
                                 f"• EMA 기준 구조 해석: {_bos_ema_context_type}\n"
                                 f"• 완료봉 종가: {_choch_observation_close:.4f} | 돌파 기준선: {_choch_observation_level_text}\n"
-                                (
+                                + (
                                     "• 조치: CHoCH 조기 경고 전용 — 전량 자동매도 없음\n"
                                     if "CHOCH" in _bos_observation_event_type else
                                     "• 조치: 현재 최종 보유 방향과 반대 BOS가 아니므로 자동청산 없음\n"
                                 )
-                                "• 보호: EMA 방향·신규진입 권한은 1분 EMA 유지, 손절·위험청산 규칙 유지"
+                                + "• 보호: EMA 방향·신규진입 권한은 1분 EMA 유지, 손절·위험청산 규칙 유지"
                             )
                             try:
                                 log_to_all(
