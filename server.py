@@ -26404,6 +26404,7 @@ def data_thread():
             _gainz_event = None
             _gainz_new_signal_event = False
             _ema_primary_countertrend_observation = False
+            _ema_primary_bos_exit_only = False
             _ema_primary_action = ""
             _usa_day_sox_strategy_active = bool(
                 MAIN_SIGNAL_SOURCE == "SWING_BOS_5M"
@@ -26675,8 +26676,12 @@ def data_thread():
                         )
                         # Keep the CHoCH observer active even when an EMA entry
                         # is selected in this same completed-bar polling cycle.
+                        _ema_primary_bos_exit_only = bool(
+                            _ema_bos_actions.get("bos_exit_only")
+                        )
                         _ema_primary_countertrend_observation = bool(
                             _ema_bos_actions.get("countertrend_structure_observation")
+                            and not _ema_primary_bos_exit_only
                         )
                         if (
                             _ema_direction_changed
@@ -26706,6 +26711,10 @@ def data_thread():
                         _ema_price = float(quant_result.get("EMA520_CLOSE") or 0.0)
                         if _whipsaw_state.get("shutdown"):
                             _ema_primary_action = "WHIPSAW_SHUTDOWN"
+                            _gainz_event = None
+                        elif _ema_primary_bos_exit_only:
+                            _ema_primary_action = "BOS_EXIT_ONLY"
+                            _ema_primary_countertrend_observation = False
                             _gainz_event = None
                         elif _ema_bos_actions.get("ema_entry"):
                             _ema_primary_action = "EMA_ENTRY"
@@ -26771,8 +26780,12 @@ def data_thread():
                                 f"• EMA520 당시 방향: {_bos_ema_event_direction} | {_ema_relation_label}\n"
                                 f"• EMA 기준 구조 해석: {_bos_ema_context_type}\n"
                                 f"• 완료봉 종가: {_choch_observation_close:.4f} | 돌파 기준선: {_choch_observation_level_text}\n"
-                                "• 조치: 관찰·기록 전용 — EMA520 최종 방향 변경 및 자동주문 없음\n"
-                                "• 보호: EMA 완료봉 확인·FAST·휩소·손절·위험청산 규칙 유지"
+                                (
+                                    "• 조치: CHoCH 조기 경고 전용 — 전량 자동매도 없음\n"
+                                    if "CHOCH" in _bos_observation_event_type else
+                                    "• 조치: 현재 최종 보유 방향과 반대 BOS가 아니므로 자동청산 없음\n"
+                                )
+                                "• 보호: EMA 방향·신규진입 권한은 1분 EMA 유지, 손절·위험청산 규칙 유지"
                             )
                             try:
                                 log_to_all(
@@ -26805,9 +26818,152 @@ def data_thread():
                         quant_result["EMA_PRIMARY_COUNTERTREND_STRUCTURE_OBSERVATION"] = bool(
                             _ema_primary_countertrend_observation and _bos_fresh_for_action
                         )
+                        quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = bool(
+                            _ema_primary_bos_exit_only and _bos_fresh_for_action
+                        )
+                        quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"] = str(
+                            _ema_bos_actions.get("bos_exit_direction")
+                            or _direction_event_state.get("previous_direction")
+                            or prev_signal
+                        ).upper().strip()
                         quant_result["EMA_PRIMARY_BOS_ACTION_EVENT_KEY"] = (
                             _bos_event_key if _bos_fresh_for_action else ""
                         )
+
+                        # A fresh opposite confirmed BOS is queued once. The pending
+                        # record survives later polling cycles so failed/partial exits
+                        # can be retried without replaying the structural event.
+                        _bos_exit_pending_map = LIVE_CONFIG.setdefault(
+                            "_EMA_PRIMARY_BOS_EXIT_PENDING", {}
+                        )
+                        if not isinstance(_bos_exit_pending_map, dict):
+                            _bos_exit_pending_map = {}
+                            LIVE_CONFIG["_EMA_PRIMARY_BOS_EXIT_PENDING"] = _bos_exit_pending_map
+                        if _ema_primary_bos_exit_only and _bos_fresh_for_action:
+                            _bos_exit_pending_map[mode] = {
+                                "event_key": str(_bos_event_key or ""),
+                                "direction": quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"],
+                                "created_at": time.time(),
+                                "retry_after": 0.0,
+                                "attempts": 0,
+                                "last_status": "NEW",
+                            }
+                            _bos_exit_notice = (
+                                f"🟠 📌 [5분 반대 BOS 전량청산 신호] {mode}\n"
+                                f"• 감지 시각: {_as_kst_datetime().strftime('%Y-%m-%d %H:%M:%S')} KST\n"
+                                f"• 근거: 완료 5분봉 {_choch_observation_word if '_choch_observation_word' in locals() else ('상승' if _bos_direction_for_entry == 'BULLISH' else '하락')} BOS 확정\n"
+                                f"• 기존 1분 EMA 방향: {quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} 유지\n"
+                                "• 조치: 전략 관리 보유분 전량 매도만 요청, 반대 ETF 신규매수 없음\n"
+                                "• 보호: 수동 보호 종목은 자동청산 대상에서 제외"
+                            )
+                            log_to_file(
+                                f"🟠 [BOS STRUCTURE EXIT SIGNAL] {mode} "
+                                f"BOS={_bos_direction_for_entry} "
+                                f"EMA_FINAL={quant_result['EMA_PRIMARY_BOS_EXIT_DIRECTION']} "
+                                f"event={_bos_event_key} | exit-only queued"
+                            )
+                            try:
+                                send_telegram_message(_bos_exit_notice)
+                            except Exception as _bos_exit_notice_error:
+                                log_to_file(
+                                    f"⚠️ [BOS EXIT SIGNAL TELEGRAM] {mode} "
+                                    f"{type(_bos_exit_notice_error).__name__}: {_bos_exit_notice_error}"
+                                )
+
+                        _bos_exit_pending = _bos_exit_pending_map.get(mode)
+                        if isinstance(_bos_exit_pending, dict):
+                            quant_result["EMA_PRIMARY_BOS_EXIT_ONLY"] = True
+                            quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"] = str(
+                                _bos_exit_pending.get("direction") or _ema_primary_direction
+                            ).upper().strip()
+                            _bos_exit_retry_after = float(
+                                _bos_exit_pending.get("retry_after") or 0.0
+                            )
+                            _last_order_result_for_bos_exit = LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}
+                            if not isinstance(_last_order_result_for_bos_exit, dict):
+                                _last_order_result_for_bos_exit = {}
+                            _last_order_status_for_bos_exit = str(
+                                _last_order_result_for_bos_exit.get("status") or ""
+                            ).upper().strip()
+                            _last_order_side_for_bos_exit = str(
+                                _last_order_result_for_bos_exit.get("side") or ""
+                            ).upper().strip()
+                            _last_order_no_for_bos_exit = str(
+                                _last_order_result_for_bos_exit.get("order_no") or ""
+                            ).strip()
+                            _bos_exit_pending_order = bool(
+                                _last_order_side_for_bos_exit == "SELL"
+                                and _last_order_status_for_bos_exit == "PENDING"
+                                and _last_order_no_for_bos_exit
+                            )
+                            if is_observation_mode():
+                                log_event_keepalive(
+                                    f"BOS_EXIT_AUTO_OFF_{mode}",
+                                    f"🟡 [BOS EXIT SIGNAL ONLY] {mode} AUTO OFF — "
+                                    "실제 매도 주문 없음, /auto on 후 재평가",
+                                    interval_sec=120,
+                                )
+                            elif _bos_exit_pending_order:
+                                _bos_exit_pending["retry_after"] = max(
+                                    _bos_exit_retry_after, time.time() + 15.0
+                                )
+                                _bos_exit_pending["last_status"] = "PENDING"
+                                log_event_keepalive(
+                                    f"BOS_EXIT_ORDER_PENDING_{mode}",
+                                    f"⏳ [BOS EXIT ORDER PENDING] {mode} "
+                                    f"ODNO={_last_order_no_for_bos_exit} — 기존 매도 주문 체결확인 중, 중복 주문 금지",
+                                    interval_sec=30,
+                                )
+                            elif time.time() >= _bos_exit_retry_after:
+                                _bos_exit_pending["attempts"] = int(
+                                    _bos_exit_pending.get("attempts") or 0
+                                ) + 1
+                                _bos_exit_pending["last_status"] = "SUBMITTING"
+                                try:
+                                    _bos_exit_submit_ok = execute_decision(
+                                        quant_result["EMA_PRIMARY_BOS_EXIT_DIRECTION"],
+                                        df=df_lev,
+                                        quant_result=quant_result,
+                                        initial_entry_signal="NEUTRAL",
+                                        initial_entry_allowed=False,
+                                        entry_filter_allowed=False,
+                                        exit_only=True,
+                                    )
+                                except Exception as _bos_exit_submit_error:
+                                    _bos_exit_submit_ok = False
+                                    log_to_file(
+                                        f"❌ [BOS EXIT EXECUTION ERROR] {mode} "
+                                        f"{type(_bos_exit_submit_error).__name__}: {_bos_exit_submit_error}"
+                                    )
+                                if _bos_exit_submit_ok:
+                                    _bos_exit_pending_map.pop(mode, None)
+                                    quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = False
+                                    log_to_file(
+                                        f"✅ [BOS EXIT PENDING CLEARED] {mode} "
+                                        f"| attempts={_bos_exit_pending['attempts']} "
+                                        "| exit-only execution completed"
+                                    )
+                                else:
+                                    _bos_exit_pending["last_status"] = str(
+                                        (LIVE_CONFIG.get("LAST_ORDER_RESULT") or {}).get("status")
+                                        or "RETRY_REQUIRED"
+                                    ).upper().strip()
+                                    _bos_exit_pending["retry_after"] = (
+                                        time.time() + 30.0
+                                        if _bos_exit_pending["last_status"] == "PENDING"
+                                        else time.time() + 5.0
+                                    )
+                                    quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
+                                    log_event_keepalive(
+                                        f"BOS_EXIT_RETRY_{mode}",
+                                        f"🟠 [BOS EXIT RETRY] {mode} "
+                                        f"상태={_bos_exit_pending['last_status']} "
+                                        f"| {int(_bos_exit_pending['retry_after'] - time.time())}초 후 재확인",
+                                        interval_sec=15,
+                                    )
+                            else:
+                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
+
                         if _bos_fresh_for_action:
                             log_to_file(
                                 f"🧭 [EMA PRIMARY BOS MANAGER] {mode} "
