@@ -214,9 +214,12 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("exit_only=True,", self.source)
         self.assertIn('VERSION = "11.17.05"', self.source)
         self.assertIn("# Version: 11.17.05", self.source.splitlines()[:10])
-        self.assertRegex(
-            execute_source,
-            r'f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\\\\n"\s*\+\s*\(',
+        pending_notice_start = execute_source.index(
+            "기존 주문을 유지하며 최대 30초 체결 확인 중"
+        )
+        self.assertIn(
+            "\\n                    + (",
+            execute_source[pending_notice_start:pending_notice_start + 120],
         )
 
 if __name__ == "__main__":
