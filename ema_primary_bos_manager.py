@@ -10,6 +10,7 @@ _KST = ZoneInfo("Asia/Seoul")
 
 _DIRECTIONS = {"BULLISH", "BEARISH"}
 _CHOCH_TYPES = {"CHOCH", "BULLISH_CHOCH", "BEARISH_CHOCH"}
+_BOS_TYPES = {"BOS", "BULLISH_BOS", "BEARISH_BOS"}
 
 
 def _direction(value: object) -> str:
@@ -415,16 +416,19 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     structure_bias = str(result.get("SWING_BOS_5M_STRUCTURE_BIAS") or "").upper().strip()
     bos_word = "상승" if bos_direction == "BULLISH" else "하락" if bos_direction == "BEARISH" else "중립"
     if bos_status in ("CONFIRMED", "ACTIVE") and "CHOCH" in bos_event:
-        lines.append(f"• 5분 구조 참고: 완료 5분봉 {bos_word} CHoCH 확인 (1분 EMA 방향 결정·자동청산과 별도)")
+        lines.append(f"• 5분 구조 참고: 완료 5분봉 {bos_word} CHoCH 확인 (조기 경고 전용 · 자동매도 없음)")
     elif bos_status in ("CONFIRMED", "ACTIVE") and "BOS" in bos_event:
-        lines.append(f"• 5분 구조 참고: 완료 5분봉 {bos_word} BOS 확인 (추가매수·자동청산 신호 아님)")
+        if bool(result.get("EMA_PRIMARY_BOS_EXIT_ONLY", False)):
+            lines.append("• 5분 구조 참고: 반대방향 완료 BOS 확정 — 전략 보유분 전량청산 신호 (반대 매수 없음)")
+        else:
+            lines.append(f"• 5분 구조 참고: 완료 5분봉 {bos_word} BOS 확인 (같은방향 연장 관찰 · 추가매수 없음)")
     elif structure_bias in ("BULLISH", "BEARISH"):
         structure_word = "상승" if structure_bias == "BULLISH" else "하락"
         lines.append(f"• 5분 구조 참고: {structure_word} 구조 형성 중 (BOS/CHoCH 미확정)")
     else:
         lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
 
-    lines.append("• 역할 구분: 완료 1분 EMA5/EMA20=최종 방향·진입 기준 | 5분 BOS/CHoCH=구조 관찰 전용, 자동청산 미사용")
+    lines.append("• 역할 구분: 완료 1분 EMA5/EMA20=최종 방향·진입 기준 | 반대 CHoCH=경고만 | 반대 확정 BOS=전략 보유분 전량청산만, 반대 매수 없음")
     return lines
 
 
@@ -491,29 +495,64 @@ def resolve_ema_primary_bos_actions(
     bos_event_is_latest: object = None,
     bos_ema_reference_direction: object = None,
 ) -> dict:
-    """EMA520 controls entries; classify structural observation against its event-time snapshot."""
+    """Keep EMA in charge of direction; opposite confirmed BOS is exit-only.
+
+    A countertrend CHoCH is an early warning and never liquidates a position.
+    A fresh, latest, confirmed countertrend BOS may liquidate an existing
+    strategy position, but it never changes the EMA final direction and never
+    creates an opposite-side entry. A newer EMA event always takes precedence.
+    """
     ema = _direction(ema_direction)
     bos = _direction(bos_direction)
     prior_bos = _direction(bos_prior_direction)
     structure = _direction(bos_structure_bias)
+    current_final = _direction(current_final_direction)
     status = str(bos_status or "WATCH").upper().strip()
     event_type = str(bos_event_type or "").upper().strip()
 
-    ema_entry = bool(ema in _DIRECTIONS and ema_direction_changed)
     relation_ema = (
         _direction(bos_ema_reference_direction)
-        if bos_ema_reference_direction is not None else ema
+        if bos_ema_reference_direction is not None else
+        current_final if current_final in _DIRECTIONS else ema
     )
     relation = classify_bos_ema_relation(relation_ema, bos)
-    countertrend_structure_observation = bool(
+    fresh_confirmed_structure = bool(
         relation["ema_direction"] in _DIRECTIONS
         and bos_new_event
-        and status in ("CONFIRMED", "ACTIVE")
+        and status == "CONFIRMED"
         and bos in _DIRECTIONS
-        and relation["countertrend"]
+    )
+    countertrend_structure_observation = bool(
+        fresh_confirmed_structure and relation["countertrend"]
     )
     choch_observation = bool(
         countertrend_structure_observation and event_type in _CHOCH_TYPES
+    )
+
+    ema_is_latest = bool(ema_event_is_latest)
+    bos_is_latest = (
+        bool(bos_event_is_latest)
+        if bos_event_is_latest is not None
+        else not ema_is_latest
+    )
+    active_direction_before_event = (
+        current_final if current_final in _DIRECTIONS else relation_ema
+    )
+    bos_exit_only = bool(
+        countertrend_structure_observation
+        and event_type in _BOS_TYPES
+        and active_direction_before_event in _DIRECTIONS
+        and bos != active_direction_before_event
+        and bos_is_latest
+        and not ema_is_latest
+    )
+
+    # Do not allow an older EMA event to re-enter on the same cycle after
+    # a newer opposite BOS has requested a flat position.
+    ema_entry = bool(
+        ema in _DIRECTIONS
+        and ema_direction_changed
+        and not bos_exit_only
     )
     return {
         "ema_direction": ema,
@@ -530,7 +569,14 @@ def resolve_ema_primary_bos_actions(
         "countertrend_structure_observation": countertrend_structure_observation,
         "choch_observation": choch_observation,
         "choch_exit": False,
+        "bos_exit_only": bos_exit_only,
+        "bos_exit_direction": active_direction_before_event if bos_exit_only else "NEUTRAL",
+        "bos_exit_reason": (
+            "최신 완료 5분봉 반대 BOS 확정 — 전략 보유분 전량청산, 반대방향 신규매수 없음"
+            if bos_exit_only else ""
+        ),
     }
+
 def _event_time_key(
     value: object,
     offset_minutes: int = 0,
