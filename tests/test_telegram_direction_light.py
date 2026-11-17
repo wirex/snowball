@@ -18,10 +18,29 @@ class TelegramDirectionLightTests(unittest.TestCase):
         result = prepend_telegram_direction_light(message, "BEARISH")
         self.assertTrue(result.startswith("🔴 🟢 [USA EMA5/EMA20 골든크로스"))
 
-    def test_same_direction_expired_candidate_keeps_two_lights(self):
-        message = "🔴 [USA 상승 후보 만료]"
+    def test_expired_candidate_uses_yellow_second_light(self):
+        message = "⚪ [USA 상승 후보 만료]"
         result = prepend_telegram_direction_light(message, "BEARISH")
-        self.assertEqual(result, "🔴 🔴 [USA 상승 후보 만료]")
+        self.assertEqual(result, "🔴 🟡 [USA 상승 후보 만료]")
+
+    def test_invalidated_candidate_uses_yellow_second_light(self):
+        message = "🔴 [USA 상승 후보 무효화]"
+        result = prepend_telegram_direction_light(message, "BEARISH")
+        self.assertEqual(result, "🔴 🟡 [USA 상승 후보 무효화]")
+
+    def test_terminal_candidate_normalizes_old_second_light_to_yellow(self):
+        message = "🟢 🔴 [USA 하락 후보 취소]"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BEARISH"),
+            "🔴 🟡 [USA 하락 후보 취소]",
+        )
+
+    def test_candidate_first_light_tracks_current_market_direction(self):
+        message = "🔴 🟢 [USA 상승 후보 강화]"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BULLISH"),
+            "🟢 🟢 [USA 상승 후보 강화]",
+        )
 
     def test_candidate_header_prefix_is_idempotent(self):
         message = "🔴 🔴 [USA 하락 후보 강화]"
@@ -31,7 +50,12 @@ class TelegramDirectionLightTests(unittest.TestCase):
     def test_choch_observation_uses_yellow_second_light(self):
         message = "🟡 📌 [CHoCH 구조 관찰] USA"
         result = prepend_telegram_direction_light(message, "BEARISH")
-        self.assertEqual(result, "🔴 🟡 📌 [CHoCH 구조 관찰] USA")
+        expected = "🔴 🟡 📌 [CHoCH 구조 관찰] USA"
+        self.assertEqual(result, expected)
+        self.assertEqual(
+            prepend_telegram_direction_light(expected, "BULLISH"),
+            "🟢 🟡 📌 [CHoCH 구조 관찰] USA",
+        )
 
     def test_rapid_move_guard_down_uses_red_second_light(self):
         message = "🔴 [RAPID MOVE GUARD] USA"
@@ -47,11 +71,16 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🔴 🟢 [RAPID MOVE GUARD] USA",
         )
 
-    def test_rapid_move_guard_recovery_uses_fixed_blue_first_light(self):
+    def test_rapid_move_guard_recovery_uses_market_then_yellow(self):
         message = "✅ [RAPID MOVE GUARD] USA 정상화"
-        expected = "🔵 ✅ [RAPID MOVE GUARD] USA 정상화"
-        self.assertEqual(prepend_telegram_direction_light(message, "BEARISH"), expected)
-        self.assertEqual(prepend_telegram_direction_light(expected, "BULLISH"), expected)
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BEARISH"),
+            "🔴 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
+        )
+        self.assertEqual(
+            prepend_telegram_direction_light("🔴 🟡 ✅ [RAPID MOVE GUARD] USA 정상화", "BULLISH"),
+            "🟢 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
+        )
 
     def test_session_active_header_is_blue_then_white(self):
         message = "⚪ 🔵 [USA] [SESSION] ACTIVE — USA PREMARKET"
@@ -81,6 +110,26 @@ class TelegramDirectionLightTests(unittest.TestCase):
                     ),
                     "🔵 ⚪ [KOR] [SESSION] START — KOR 정규장 시작",
                 )
+
+    def test_usa_regular_statistics_header_is_blue(self):
+        message = "📊 [USA 정규장 통계] 거래일 2026-11-17"
+        for direction in ("BULLISH", "BEARISH", "NEUTRAL", "UNKNOWN"):
+            with self.subTest(direction=direction):
+                self.assertEqual(
+                    prepend_telegram_direction_light(message, direction),
+                    "🔵 📊 [USA 정규장 통계] 거래일 2026-11-17",
+                )
+
+    def test_daily_report_headings_are_blue_even_inside_combined_message(self):
+        message = (
+            "📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\\n"
+            "📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
+        )
+        expected = (
+            "🔵 📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\\n"
+            "🔵 📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
+        )
+        self.assertEqual(prepend_telegram_direction_light(message, "BEARISH"), expected)
 
     def test_trade_alert_uses_second_light_for_transition_direction(self):
         title = "🔴 [매매] USA — 🔴 [BEARISH]"
