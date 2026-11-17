@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.17.05
+# Version: 11.18.01
+# 11.18.01: Normalize Telegram market/candidate lights, terminal candidate yellow, and blue operational/statistics headers.
 # 11.17.05: Fix pending sell Telegram string concatenation warning; keep CHoCH warning-only and opposite BOS exit-only.
 # Version: 11.16.16
 # 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
@@ -456,7 +457,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.17.05"
+VERSION = "11.18.01"
 
 # ============================================================
 # 🧪 강제 테스트 시장
