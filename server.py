@@ -26911,11 +26911,15 @@ def data_thread():
                             )
                             _bos_exit_pending_order = bool(
                                 _last_order_side_for_bos_exit == "SELL"
-                                and _last_order_status_for_bos_exit == "PENDING"
+                                and _last_order_status_for_bos_exit in (
+                                    "PENDING", "PARTIAL", "PENDING_CANCEL_UNCERTAIN",
+                                    "SUBMISSION_UNKNOWN"
+                                )
                                 and _last_order_no_for_bos_exit
                                 and _last_order_ticker_for_bos_exit in _managed_bos_exit_tickers
                             )
                             if is_observation_mode():
+                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
                                 log_event_keepalive(
                                     f"BOS_EXIT_AUTO_OFF_{mode}",
                                     f"🟡 [BOS EXIT SIGNAL ONLY] {mode} AUTO OFF — "
@@ -26929,6 +26933,7 @@ def data_thread():
                                     _bos_exit_retry_after, time.time() + 60.0
                                 )
                                 _bos_exit_pending["last_status"] = "SESSION_ORDER_TIME"
+                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
                                 log_event_keepalive(
                                     f"BOS_EXIT_SESSION_WAIT_{mode}",
                                     f"⏳ [BOS EXIT SESSION WAIT] {mode} "
@@ -26939,7 +26944,8 @@ def data_thread():
                                 _bos_exit_pending["retry_after"] = max(
                                     _bos_exit_retry_after, time.time() + 15.0
                                 )
-                                _bos_exit_pending["last_status"] = "PENDING"
+                                _bos_exit_pending["last_status"] = _last_order_status_for_bos_exit
+                                quant_result["EMA_PRIMARY_BOS_EXIT_PENDING"] = True
                                 log_event_keepalive(
                                     f"BOS_EXIT_ORDER_PENDING_{mode}",
                                     f"⏳ [BOS EXIT ORDER PENDING] {mode} "
