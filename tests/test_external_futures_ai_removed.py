@@ -1,0 +1,70 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "server.py"
+
+
+class ExternalFuturesAndManualAIRemovalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = SERVER.read_text(encoding="utf-8")
+
+    def test_source_version_is_11_18_04(self):
+        self.assertIn('VERSION = "11.18.04"', self.source)
+        self.assertIn("# Version: 11.18.04", self.source.splitlines()[:10])
+
+    def test_external_futures_and_futures_entry_gates_are_removed(self):
+        for marker in (
+            "NQ=F", "ZN=F", "CL=F",
+            "fetch_k200_futures_quote(",
+            "def _evaluate_usa_nq_soxl_entry_risk(",
+            "def _evaluate_usa_macro_stall_filter(",
+            "USA_NQ_SOXL_RISK_FILTER_ENABLED",
+            "USA_MACRO_STALL_FILTER_ENABLED",
+            "usa_macro_mood_monitor_thread",
+        ):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.source)
+
+    def test_yahoo_market_context_polling_is_removed(self):
+        for marker in (
+            "fetch_yahoo_intraday_window_changes(",
+            "fetch_yahoo_last_change(",
+            "fetch_yahoo_daily_history(",
+            "_fetch_yahoo_ohlcv_intraday(",
+            "collect_premarket_snapshot(",
+            "PREMARKET_HISTORY",
+        ):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.source)
+
+    def test_manual_ai_command_and_analysis_stack_are_removed(self):
+        for marker in (
+            'elif cmd in ["/ai"]:',
+            "def run_local_ai_brain(",
+            "def _build_ai_usa_context(",
+            "def _build_ai_kor_context(",
+            "AI_TRADE_REVIEW_PATH",
+            "_manual_ai_output",
+        ):
+            with self.subTest(marker=marker):
+                self.assertNotIn(marker, self.source)
+
+    def test_primary_trading_and_protection_paths_remain(self):
+        for marker in (
+            'MAIN_SIGNAL_SOURCE = "EMA520"',
+            "def _calculate_ema520_cross_1m(",
+            "def _evaluate_5m_swing_bos(",
+            "def execute_decision(",
+            "def stop_loss_thread(",
+            "MANUAL_PROTECTED_TICKERS",
+            "observe_sell_balance_snapshot(",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()
