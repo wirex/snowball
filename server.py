@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.17.04
-# 11.17.04: CHoCH is warning-only; a fresh opposite confirmed 5m BOS liquidates strategy positions only, without reverse entry.
+# Version: 11.17.05
+# 11.17.05: Fix pending sell Telegram string concatenation warning; keep CHoCH warning-only and opposite BOS exit-only.
 # Version: 11.16.16
 # 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
@@ -456,7 +456,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.17.04"
+VERSION = "11.17.05"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -14319,7 +14319,7 @@ def execute_decision(
                     f"⏳ [SWITCH] {sell_ticker} 매도 주문 접수됨\n"
                     f"• 주문번호: {pending_no}\n"
                     f"• 기존 주문을 유지하며 최대 30초 체결 확인 중\n"
-                    (
+                    + (
                         "• BOS 청산은 매도만 수행하며 반대 ETF 신규매수는 하지 않습니다."
                         if exit_only else
                         f"• 체결 전에는 {target_inv if trigger_signal == 'BULLISH' else target_lev} 매수를 하지 않습니다."
