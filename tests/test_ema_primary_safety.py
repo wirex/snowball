@@ -83,6 +83,22 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertIn("SWING_3VOTE_BULLISH", source)
         self.assertIn("SWING_3VOTE_BEARISH", source)
 
+    def test_saved_engine_state_restore_defines_ai_direction_before_restoring(self):
+        restore = _function(self.tree, "apply_saved_engine_state")
+        source = ast.get_source_segment(self.source, restore)
+        assignment = source.index("saved_ai_direction = _ai_norm_direction(")
+        use = source.index('LIVE_CONFIG["AI_TREND_DIRECTION"] = saved_ai_direction')
+        self.assertLess(assignment, use)
+        self.assertIn('saved.get("AI_FINAL_DIRECTION", saved.get("AI_TREND_DIRECTION"', source)
+
+    def test_automatic_preopen_ai_scheduler_is_removed_but_kor_snapshot_remains(self):
+        self.assertNotIn("_claim_local_ai_session_once", self.source)
+        self.assertNotIn("_run_scheduled_preopen_ai", self.source)
+        self.assertIn("LOCAL_AI_MANUAL_ONLY = True", self.source)
+        premarket = _function(self.tree, "check_pre_market_time")
+        source = ast.get_source_segment(self.source, premarket)
+        self.assertIn('collect_premarket_snapshot("KOR")', source)
+
     def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
         ema_source = ast.get_source_segment(self.source, ema)
