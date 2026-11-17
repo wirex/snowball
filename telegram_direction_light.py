@@ -99,9 +99,10 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
       - second light: candidate/event direction or state
       - terminal/observation-only states: yellow second light
 
-    Operational exceptions:
-      - [SESSION] lifecycle: blue + white
-      - regular-session statistics and daily summaries: blue
+    Operational notices:
+      - [SESSION] lifecycle: current market light + white; blue only if unknown
+      - statistics / daily summaries: current market light + report decoration;
+        blue only if the market direction is unknown
     """
     text = str(message or "")
     if not text:
@@ -109,12 +110,16 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
 
     normalized = normalize_telegram_direction(direction)
     icon = _DIRECTION_LIGHTS[normalized]
+    # Operational reports still show market context when known. Blue is reserved
+    # for the case where this message's market direction cannot be resolved.
+    operational_icon = icon if normalized != "UNKNOWN" else "🔵"
     lines = text.splitlines()
     if not lines:
         return text
 
-    # Session lifecycle messages are operational, not market-direction alerts.
-    # Normalize every SESSION title in a combined transition to blue + white.
+    # Session lifecycle messages are operational notices, but their first marker
+    # still reflects the current market direction whenever that state is known.
+    # Normalize every SESSION title in a combined transition to market + white.
     session_header_pattern = re.compile(
         r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+){0,3}"
         r"(?P<body>\[(?:USA|KOR)\][ \t]+\[SESSION\][ \t]+"
@@ -124,10 +129,11 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
     for index, line in enumerate(lines):
         session_header = session_header_pattern.match(line.lstrip())
         if session_header:
-            lines[index] = f"🔵 ⚪ {session_header.group('body')}"
+            lines[index] = f"{operational_icon} ⚪ {session_header.group('body')}"
 
-    # Statistics / daily report headings are also operational notices.
-    # Preserve the chart/report emoji after the fixed blue operational light.
+    # Statistics / daily report headings are operational notices too.
+    # Their first marker follows the market direction when known; preserve the
+    # chart/report emoji immediately after it.
     report_header_pattern = re.compile(
         r"^(?:(?:🔵|🟢|🔴|🟡|⚪)[ \t]+)*"
         r"(?P<decoration>(?:📊|📈|📉|🧮|✅|⚠️)[ \t]+)?"
@@ -139,7 +145,7 @@ def prepend_telegram_direction_light(message: Any, direction: Any) -> str:
         report_header = report_header_pattern.match(line.lstrip())
         if report_header:
             decoration = report_header.group("decoration") or ""
-            lines[index] = f"🔵 {decoration}{report_header.group('body')}"
+            lines[index] = f"{operational_icon} {decoration}{report_header.group('body')}"
 
     first_line = lines[0].lstrip()
 
