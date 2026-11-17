@@ -184,7 +184,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("FAST 승인 (9/10점", text)
         self.assertIn("1분 변화 +0.240%", text)
         self.assertIn("상대 거래량 1.80배", text)
-        self.assertIn("구조 관찰: 완료 5분봉 상승 BOS 확인", text)
+        self.assertIn("5분 구조 참고: 완료 5분봉 상승 BOS 확인", text)
         self.assertIn("자동청산 신호 아님", text)
         self.assertIn("완료 1분 EMA5/EMA20=최종 방향·진입 기준", text)
 
@@ -231,7 +231,7 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         )
         rendered = "\\n".join(lines)
         self.assertIn("EMA5/EMA20 골든크로스", rendered)
-        self.assertIn("구조 관찰: 완료 5분봉 하락 CHoCH 확인", rendered)
+        self.assertIn("5분 구조 참고: 완료 5분봉 하락 CHoCH 확인", rendered)
         self.assertIn("자동청산 미사용", rendered)
         self.assertNotIn("5분봉 CHoCH 이벤트로 하락 확정", rendered)
     def test_structure_bias_waiting_label_is_descriptive_not_a_trade_wait(self):
