@@ -231,8 +231,9 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         )
         rendered = "\\n".join(lines)
         self.assertIn("EMA5/EMA20 골든크로스", rendered)
-        self.assertIn("5분 구조 참고: 완료 5분봉 하락 CHoCH 확인", rendered)
-        self.assertIn("자동청산 미사용", rendered)
+        self.assertIn("5분 구조 참고: 완료 5분봉 하락 CHoCH 확인 (조기 경고 전용 · 자동매도 없음)", rendered)
+        self.assertIn("반대 CHoCH=경고만", rendered)
+        self.assertNotIn("자동청산 미사용", rendered)
         self.assertNotIn("5분봉 CHoCH 이벤트로 하락 확정", rendered)
     def test_structure_bias_waiting_label_is_descriptive_not_a_trade_wait(self):
         lines = build_ema_telegram_evidence(
@@ -286,15 +287,18 @@ class TestBosEmaRelation(unittest.TestCase):
 
 
 class TestEmaPrimaryBosActions(unittest.TestCase):
-    def test_countertrend_ema_golden_cross_is_not_blocked_by_bearish_bos(self):
+    def test_countertrend_ema_golden_cross_is_not_blocked_when_no_fresh_bos_exists(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BEARISH", "NONE", False, True,
             bos_prior_direction="BEARISH",
             bos_status="CONFIRMED",
             bos_structure_bias="BEARISH",
+            current_final_direction="BEARISH",
+            bos_event_is_latest=False,
         )
         self.assertTrue(result["ema_entry"])
         self.assertFalse(result["ema_entry_blocked_by_bos"])
+        self.assertFalse(result["bos_exit_only"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
 
@@ -316,30 +320,21 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_structure_bias="BULLISH",
         )
         self.assertTrue(result["ema_entry"])
-        self.assertFalse(result["ema_entry_blocked_by_bos"])
+        self.assertFalse(result["bos_exit_only"])
 
-    def test_opposing_current_structure_does_not_block_ema_entry(self):
-        result = resolve_ema_primary_bos_actions(
-            "BULLISH", "BULLISH", "NONE", False, True,
-            bos_prior_direction="BULLISH",
-            bos_status="CONFIRMED",
-            bos_structure_bias="BEARISH",
-        )
-        self.assertTrue(result["ema_entry"])
-        self.assertFalse(result["ema_entry_blocked_by_bos"])
-
-
-
-    def test_fresh_opposite_choch_is_observation_not_an_exit(self):
+    def test_fresh_opposite_choch_is_warning_only_not_an_exit(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BEARISH", "CHOCH", True, False,
             bos_prior_direction="BULLISH",
             bos_status="CONFIRMED",
             bos_structure_bias="BEARISH",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=True,
         )
-        self.assertFalse(result["ema_entry"])
         self.assertTrue(result["choch_observation"])
+        self.assertFalse(result["bos_exit_only"])
         self.assertFalse(result["choch_exit"])
+        self.assertFalse(result["ema_entry"])
         self.assertFalse(result["bos_add_entry"])
 
     def test_choch_observation_does_not_suppress_same_cycle_ema_entry(self):
@@ -348,46 +343,106 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_prior_direction="BULLISH",
             bos_status="CONFIRMED",
             bos_structure_bias="BEARISH",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=True,
+            ema_event_is_latest=False,
         )
         self.assertTrue(result["ema_entry"])
         self.assertTrue(result["choch_observation"])
-        self.assertFalse(result["choch_exit"])
+        self.assertFalse(result["bos_exit_only"])
+
     def test_countertrend_uses_ema_direction_captured_at_event_not_later_current_direction(self):
         result = resolve_ema_primary_bos_actions(
             "BEARISH", "BEARISH", "BOS", True, False,
             bos_status="CONFIRMED",
             bos_ema_reference_direction="BULLISH",
+            current_final_direction="NEUTRAL",
+            bos_event_is_latest=True,
         )
         self.assertTrue(result["countertrend_structure_observation"])
         self.assertEqual(result["bos_ema_reference_direction"], "BULLISH")
         self.assertEqual(result["bos_ema_relation"], "COUNTERTREND")
         self.assertEqual(result["ema_context_event_type"], "CHOCH")
+        self.assertFalse(result["bos_exit_only"])
 
-    def test_same_direction_bos_never_adds_to_position(self):
+    def test_same_direction_bos_never_adds_or_exits_position(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BULLISH", "BOS", True, False,
             bos_prior_direction="BULLISH",
             bos_status="CONFIRMED",
             bos_structure_bias="BULLISH",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=True,
         )
         self.assertFalse(result["ema_entry"])
         self.assertFalse(result["countertrend_structure_observation"])
+        self.assertFalse(result["bos_exit_only"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
 
-    def test_opposite_bos_is_reported_as_countertrend_observation_not_order(self):
+    def test_fresh_opposite_confirmed_bos_requests_exit_only(self):
         result = resolve_ema_primary_bos_actions(
             "BULLISH", "BEARISH", "BOS", True, False,
-            bos_prior_direction="BEARISH",
+            bos_prior_direction="BULLISH",
             bos_status="CONFIRMED",
             bos_structure_bias="BEARISH",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=True,
+            ema_event_is_latest=False,
         )
-        self.assertFalse(result["ema_entry"])
         self.assertTrue(result["countertrend_structure_observation"])
-        self.assertFalse(result["choch_observation"])
+        self.assertTrue(result["bos_exit_only"])
+        self.assertEqual(result["bos_exit_direction"], "BULLISH")
+        self.assertFalse(result["ema_entry"])
+        self.assertFalse(result["bos_add_entry"])
         self.assertFalse(result["choch_exit"])
-        self.assertEqual(result["bos_ema_relation"], "COUNTERTREND")
-        self.assertEqual(result["ema_context_event_type"], "CHOCH")
+
+    def test_opposite_bos_does_not_exit_when_ema_event_is_newer(self):
+        result = resolve_ema_primary_bos_actions(
+            "BEARISH", "BEARISH", "BOS", True, True,
+            bos_prior_direction="BULLISH",
+            bos_status="CONFIRMED",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=False,
+            ema_event_is_latest=True,
+        )
+        self.assertFalse(result["bos_exit_only"])
+        self.assertTrue(result["ema_entry"])
+
+    def test_opposite_bos_requires_current_final_direction_and_latest_event(self):
+        no_baseline = resolve_ema_primary_bos_actions(
+            "NEUTRAL", "BEARISH", "BOS", True, False,
+            bos_status="CONFIRMED",
+            current_final_direction="NEUTRAL",
+            bos_event_is_latest=True,
+        )
+        stale = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "BOS", True, False,
+            bos_status="CONFIRMED",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=False,
+            ema_event_is_latest=True,
+        )
+        not_confirmed = resolve_ema_primary_bos_actions(
+            "BULLISH", "BEARISH", "BOS", True, False,
+            bos_status="ACTIVE",
+            current_final_direction="BULLISH",
+            bos_event_is_latest=True,
+        )
+        self.assertFalse(no_baseline["bos_exit_only"])
+        self.assertFalse(stale["bos_exit_only"])
+        self.assertFalse(not_confirmed["bos_exit_only"])
+
+    def test_opposite_bos_context_from_event_snapshot_needs_active_direction_match(self):
+        result = resolve_ema_primary_bos_actions(
+            "BEARISH", "BEARISH", "BOS", True, False,
+            bos_status="CONFIRMED",
+            bos_ema_reference_direction="BULLISH",
+            current_final_direction="BEARISH",
+            bos_event_is_latest=True,
+        )
+        self.assertTrue(result["countertrend_structure_observation"])
+        self.assertFalse(result["bos_exit_only"])
 
     def test_neutral_ema_never_creates_action_from_bos(self):
         result = resolve_ema_primary_bos_actions(
@@ -395,12 +450,13 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_prior_direction="BEARISH",
             bos_status="CONFIRMED",
             bos_structure_bias="BULLISH",
+            current_final_direction="NEUTRAL",
+            bos_event_is_latest=True,
         )
         self.assertFalse(result["ema_entry"])
+        self.assertFalse(result["bos_exit_only"])
         self.assertFalse(result["choch_exit"])
         self.assertFalse(result["bos_add_entry"])
-
-
 
     def test_ema_entry_is_allowed_when_ema_cross_is_the_newest_event(self):
         result = resolve_ema_primary_bos_actions(
@@ -411,43 +467,18 @@ class TestEmaPrimaryBosActions(unittest.TestCase):
             bos_event_is_latest=False,
         )
         self.assertTrue(result["ema_entry"])
+        self.assertFalse(result["bos_exit_only"])
         self.assertFalse(result["choch_exit"])
 
-
-    def test_opposite_bos_is_observation_only_and_never_an_exit(self):
-        result = resolve_ema_primary_bos_actions(
-            "BULLISH", "BEARISH", "BOS", True, False,
-            bos_prior_direction="BEARISH",
-            current_final_direction="BULLISH",
-            bos_status="CONFIRMED",
-            bos_event_is_latest=True,
-        )
-        self.assertFalse(result["choch_observation"])
-        self.assertTrue(result["countertrend_structure_observation"])
-        self.assertFalse(result["choch_exit"])
-        self.assertFalse(result["ema_entry"])
-    def test_same_direction_choch_against_old_bos_state_does_not_exit_current_final(self):
+    def test_same_direction_choch_does_not_exit_current_final(self):
         result = resolve_ema_primary_bos_actions(
             "BEARISH", "BEARISH", "CHOCH", True, False,
             bos_prior_direction="BULLISH",
             current_final_direction="BEARISH",
             bos_event_is_latest=True,
         )
+        self.assertFalse(result["bos_exit_only"])
         self.assertFalse(result["choch_exit"])
-
-
-
-
-    def test_neutral_ema_never_creates_structural_exit_without_a_baseline(self):
-        result = resolve_ema_primary_bos_actions(
-            "NEUTRAL", "BULLISH", "CHOCH", True, False,
-            bos_prior_direction="BEARISH",
-            current_final_direction="NEUTRAL",
-            bos_event_is_latest=True,
-        )
-        self.assertFalse(result["ema_entry"])
-        self.assertFalse(result["choch_exit"])
-
 
 class TestFinalDirectionEventState(unittest.TestCase):
 
