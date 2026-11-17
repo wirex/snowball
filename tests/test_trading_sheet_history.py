@@ -84,7 +84,7 @@ class TestTradingSheetHistoryPolicy(unittest.TestCase):
             self.assertIsNotNone(operational_pattern.search(message))
 
     def test_choch_rows_remain_observation_only_not_exit_attempts(self):
-        self.assertIn("[CHoCH 구조 관찰]", self.source)
+        self.assertIn("5분 BOS/CHoCH 구조 관찰", self.source)
         self.assertIn('return "BOS_CHOCH_WATCH_5M"', self.source)
         self.assertIn("자동 매도/매수 주문 없음", self.source)
 
