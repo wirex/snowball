@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.17.02
-# 11.17.02: Fix engine-state AI direction restore NameError and remove orphaned automatic pre-open AI scheduler references; keep KOR market-data snapshots.
+# Version: 11.17.03
+# 11.17.03: Clarify 5-minute BOS/CHoCH observer status text; no direction or order logic change.
 # Version: 11.16.16
 # 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
@@ -456,7 +456,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.17.02"
+VERSION = "11.17.03"
 
 # ============================================================
 # 🧪 강제 테스트 시장

@@ -415,14 +415,14 @@ def build_ema_telegram_evidence(quant_result, direction, status_only=False):
     structure_bias = str(result.get("SWING_BOS_5M_STRUCTURE_BIAS") or "").upper().strip()
     bos_word = "상승" if bos_direction == "BULLISH" else "하락" if bos_direction == "BEARISH" else "중립"
     if bos_status in ("CONFIRMED", "ACTIVE") and "CHOCH" in bos_event:
-        lines.append(f"• 구조 관찰: 완료 5분봉 {bos_word} CHoCH 확인 (EMA 방향 확정·자동청산과 별도)")
+        lines.append(f"• 5분 구조 참고: 완료 5분봉 {bos_word} CHoCH 확인 (1분 EMA 방향 결정·자동청산과 별도)")
     elif bos_status in ("CONFIRMED", "ACTIVE") and "BOS" in bos_event:
-        lines.append(f"• 구조 관찰: 완료 5분봉 {bos_word} BOS 확인 (추가매수·자동청산 신호 아님)")
+        lines.append(f"• 5분 구조 참고: 완료 5분봉 {bos_word} BOS 확인 (추가매수·자동청산 신호 아님)")
     elif structure_bias in ("BULLISH", "BEARISH"):
         structure_word = "상승" if structure_bias == "BULLISH" else "하락"
-        lines.append(f"• 구조 관찰: 5분봉 {structure_word} 구조 형성, 확정 이벤트 대기")
+        lines.append(f"• 5분 구조 참고: {structure_word} 구조 형성 중 (BOS/CHoCH 미확정)")
     else:
-        lines.append("• 구조 관찰: 5분봉 BOS/CHoCH 확정 이벤트 대기")
+        lines.append("• 5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)")
 
     lines.append("• 역할 구분: 완료 1분 EMA5/EMA20=최종 방향·진입 기준 | 5분 BOS/CHoCH=구조 관찰 전용, 자동청산 미사용")
     return lines
