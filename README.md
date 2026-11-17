@@ -4,7 +4,7 @@ SnowBall is a Python-based automated trading system for Korean and U.S. markets.
 
 ## Overview
 
-Current source version is **11.17.01** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the signal source. Before a new EMA direction is established or reversed, a symmetric 3-vote structure check uses the latest three confirmed 5-minute swing highs (two adjacent HH/LH comparisons) plus the completed close relative to the most recent confirmed swing high or low. A 2-of-3 majority must agree with the EMA candidate when sufficient swing history exists; otherwise the previous direction is retained. KOR and USA use the same rule. The separate 5-minute BOS/CHoCH event observer remains observation-only for trade execution. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
+Current source version is **11.17.02** (`VERSION` in `server.py`). EMA5/EMA20 on completed KIS 1-minute candles remains the signal source. Before a new EMA direction is established or reversed, a symmetric 3-vote structure check uses the latest three confirmed 5-minute swing highs (two adjacent HH/LH comparisons) plus the completed close relative to the most recent confirmed swing high or low. A 2-of-3 majority must agree with the EMA candidate when sufficient swing history exists; otherwise the previous direction is retained. KOR and USA use the same rule. The separate 5-minute BOS/CHoCH event observer remains observation-only for trade execution. Automatic pre-open Local AI scheduling is disabled; KOR premarket market-data snapshots continue, while `/ai` remains a manual action. State restoration now independently restores the saved AI status direction without blocking market-direction state recovery. Google Sheets TRADING history follows the 11.14.19 event policy: BOOT/SYSTEM/SESSION/MODE events, confirmed startup and EMA direction notices, structure observations, order requests/status and verified fills are recorded with their actual MARKET_TYPE. Observation-only whipsaw candidates remain separately labeled `EMA520_WHIPSAW_OBS`.
 
 The current production entry point is `server.py`.
 
@@ -45,4 +45,4 @@ The TRADING tab records two distinct kinds of history: verified BUY/SELL fills a
 
 ## Current Version
 
-**11.17.01**
+**11.17.02**
