@@ -98,9 +98,13 @@ class TestEMAPrimarySafety(unittest.TestCase):
         self.assertNotIn('elif cmd in ["/ai"]:', self.source)
         self.assertNotIn("def run_local_ai_brain(", self.source)
         self.assertNotIn("collect_premarket_snapshot(", self.source)
+        self.assertNotIn("PREMARKET_FINAL_SIGNAL", self.source)
+        self.assertNotIn("PREMARKET_HOLD_ACTIVE", self.source)
+        self.assertNotIn("_local_ai_recheck", self.source)
         premarket = _function(self.tree, "check_pre_market_time")
         source = ast.get_source_segment(self.source, premarket)
         self.assertNotIn("PREMARKET_HISTORY", source)
+        self.assertNotIn("Local AI", source)
 
     def test_5m_structure_cannot_veto_ema520_and_is_compared_at_event_time(self):
         ema = _function(self.tree, "_calculate_ema520_cross_1m")
