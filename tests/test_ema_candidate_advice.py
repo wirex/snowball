@@ -74,8 +74,8 @@ class TestEmaCandidateTradeAdvice(unittest.TestCase):
                 )
                 self.assertEqual(message.splitlines()[0], expected_title)
 
-    def test_cancelled_candidate_uses_current_direction_as_second_light(self):
-        for event_type, end_word, second_light in (("EXPIRED", "만료", "⚪"), ("INVALIDATED", "무효화", "🔴")):
+    def test_cancelled_candidate_uses_yellow_second_light(self):
+        for event_type, end_word in (("EXPIRED", "만료"), ("INVALIDATED", "무효화")):
             with self.subTest(event=event_type):
                 message = build_ema_candidate_story_message(
                     "USA",
@@ -87,7 +87,7 @@ class TestEmaCandidateTradeAdvice(unittest.TestCase):
                         "bar_key": "202611160600",
                     },
                 )
-                self.assertEqual(message.splitlines()[0], f"{second_light} [USA 상승 후보 {end_word}]")
+                self.assertEqual(message.splitlines()[0], f"🟡 [USA 상승 후보 {end_word}]")
 
     def test_aligned_bearish_confirmation_reports_soxs_buy_bias(self):
         message = self.message(direction="BEARISH")
