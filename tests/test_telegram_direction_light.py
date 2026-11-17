@@ -71,6 +71,13 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🔴 🟢 [RAPID MOVE GUARD] USA",
         )
 
+    def test_rapid_move_guard_keeps_two_lights_when_directions_match(self):
+        message = "🟢 [RAPID MOVE GUARD] USA"
+        self.assertEqual(
+            prepend_telegram_direction_light(message, "BULLISH"),
+            "🟢 🟢 [RAPID MOVE GUARD] USA",
+        )
+
     def test_rapid_move_guard_recovery_uses_market_then_yellow(self):
         message = "✅ [RAPID MOVE GUARD] USA 정상화"
         self.assertEqual(
