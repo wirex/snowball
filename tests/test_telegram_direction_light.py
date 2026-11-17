@@ -89,54 +89,83 @@ class TelegramDirectionLightTests(unittest.TestCase):
             "🟢 🟡 ✅ [RAPID MOVE GUARD] USA 정상화",
         )
 
-    def test_session_active_header_is_blue_then_white(self):
+    def test_session_active_header_uses_market_direction_then_white(self):
         message = "⚪ 🔵 [USA] [SESSION] ACTIVE — USA PREMARKET"
         self.assertEqual(
             prepend_telegram_direction_light(message, "BEARISH"),
-            "🔵 ⚪ [USA] [SESSION] ACTIVE — USA PREMARKET",
+            "🔴 ⚪ [USA] [SESSION] ACTIVE — USA PREMARKET",
         )
 
-    def test_session_start_and_end_headers_are_blue_then_white(self):
+    def test_session_start_and_end_headers_use_market_direction(self):
         message = (
             "🔵 [USA] [SESSION] END — USA REGULAR 종료\n"
             "🔵 [USA] [SESSION] START — USA AFTER 시작"
         )
         expected = (
-            "🔵 ⚪ [USA] [SESSION] END — USA REGULAR 종료\n"
-            "🔵 ⚪ [USA] [SESSION] START — USA AFTER 시작"
+            "🟢 ⚪ [USA] [SESSION] END — USA REGULAR 종료\n"
+            "🟢 ⚪ [USA] [SESSION] START — USA AFTER 시작"
         )
         self.assertEqual(prepend_telegram_direction_light(message, "BULLISH"), expected)
 
-    def test_session_header_colors_ignore_current_market_direction(self):
-        for direction in ("BULLISH", "BEARISH", "NEUTRAL", "UNKNOWN"):
+    def test_session_header_first_light_tracks_market_or_blue_fallback(self):
+        expected = {
+            "BULLISH": "🟢 ⚪",
+            "BEARISH": "🔴 ⚪",
+            "NEUTRAL": "🟡 ⚪",
+            "UNKNOWN": "🔵 ⚪",
+        }
+        for direction, prefix in expected.items():
             with self.subTest(direction=direction):
-                self.assertEqual(
-                    prepend_telegram_direction_light(
-                        "🔴 🟡 [KOR] [SESSION] START — KOR 정규장 시작",
-                        direction,
-                    ),
-                    "🔵 ⚪ [KOR] [SESSION] START — KOR 정규장 시작",
+                result = prepend_telegram_direction_light(
+                    "🔴 🟡 [KOR] [SESSION] START — KOR 정규장 시작",
+                    direction,
                 )
+                self.assertTrue(result.startswith(
+                    f"{prefix} [KOR] [SESSION] START"
+                ))
 
-    def test_usa_regular_statistics_header_is_blue(self):
+    def test_usa_regular_statistics_first_light_tracks_market_or_blue_fallback(self):
         message = "📊 [USA 정규장 통계] 거래일 2026-11-17"
-        for direction in ("BULLISH", "BEARISH", "NEUTRAL", "UNKNOWN"):
+        expected = {
+            "BULLISH": "🟢 📊",
+            "BEARISH": "🔴 📊",
+            "NEUTRAL": "🟡 📊",
+            "UNKNOWN": "🔵 📊",
+        }
+        for direction, prefix in expected.items():
             with self.subTest(direction=direction):
-                self.assertEqual(
-                    prepend_telegram_direction_light(message, direction),
-                    "🔵 📊 [USA 정규장 통계] 거래일 2026-11-17",
+                self.assertTrue(
+                    prepend_telegram_direction_light(message, direction).startswith(
+                        f"{prefix} [USA 정규장 통계]"
+                    )
                 )
 
-    def test_daily_report_headings_are_blue_even_inside_combined_message(self):
+    def test_daily_report_headings_use_market_direction_in_combined_message(self):
         message = (
             "📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\n"
             "📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
         )
         expected = (
-            "🔵 📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\n"
-            "🔵 📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
+            "🔴 📊 [당일 누적 실현수익률] USA | 거래일 2026-11-17\n"
+            "🔴 📊 [당일 가상매매 집계] USA | 거래일 2026-11-17"
         )
         self.assertEqual(prepend_telegram_direction_light(message, "BEARISH"), expected)
+
+    def test_operational_headers_use_blue_only_when_direction_is_unknown(self):
+        self.assertEqual(
+            prepend_telegram_direction_light(
+                "🔴 ⚪ [USA] [SESSION] START — USA REGULAR 시작",
+                "UNKNOWN",
+            ),
+            "🔵 ⚪ [USA] [SESSION] START — USA REGULAR 시작",
+        )
+        self.assertEqual(
+            prepend_telegram_direction_light(
+                "🔴 📊 [USA 정규장 통계] 거래일 2026-11-17",
+                "PENDING",
+            ),
+            "🔵 📊 [USA 정규장 통계] 거래일 2026-11-17",
+        )
 
     def test_trade_alert_uses_second_light_for_transition_direction(self):
         title = "🔴 [매매] USA — 🔴 [BEARISH]"
