@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 server.py - KOR / USA Unified Trading System
-# Version: 11.17.01
-# 11.17.01: Add symmetric 3-vote swing structure confirmation to EMA520 direction reversals; require a 2-of-3 majority from confirmed 5m pivots.
+# Version: 11.17.02
+# 11.17.02: Fix engine-state AI direction restore NameError and remove orphaned automatic pre-open AI scheduler references; keep KOR market-data snapshots.
 # Version: 11.16.16
 # 11.16.16: Keep multiline field formatting confined to the QUANT diagnostic log; preserve compact REASON for trade alerts.
 # 11.14.18: Restore CHoCH sheet-row predicate and guard row-classifier references.
@@ -456,7 +456,7 @@ Full Telegram Bot + Emoji Logs + Google Sheets (SETTING / TRADING)
 # 11.14.20: TRADING sheet stores only verified BUY/SELL fill history; exclude signals, requests, status and system rows.
 # 11.14.23: Fix duplicated session-order conditions causing IndentationError in execute_time_allowed.
 # 11.16.01: Restore EMA [BUY SIGNAL] and [매매] decision rows to Google Sheets TRADING.
-VERSION = "11.17.01"
+VERSION = "11.17.02"
 
 # ============================================================
 # 🧪 강제 테스트 시장
@@ -7238,6 +7238,11 @@ def apply_saved_engine_state(current_mode: str) -> str:
         )
         last_confirmed = _ai_norm_direction(
             saved.get("LAST_CONFIRMED_SIGNAL", "NEUTRAL")
+        )
+        # Preserve the saved Local AI status fields independently of the Quant direction.
+        # Older state files may contain only AI_TREND_DIRECTION.
+        saved_ai_direction = _ai_norm_direction(
+            saved.get("AI_FINAL_DIRECTION", saved.get("AI_TREND_DIRECTION", "NEUTRAL"))
         )
 
         # 10.08.10: 같은 거래일에 저장된 실제 방향을 우선 복원한다.
@@ -17935,53 +17940,15 @@ def check_pre_market_time():
     LIVE_CONFIG["_PREMARKET_DATA_CLEANUP_KEYS"] = premarket_cleanup_keys
 
     # --------------------------------------------------------------
-    # KOR: 스냅샷은 계속 수집하되 Local AI API는 정규장 5분 전(08:55 KST)에 하루 1회만 호출한다.
+    # KOR: 장전 시장 데이터 스냅샷만 주기적으로 수집한다.
+    # 자동 Local AI 호출은 비활성화하고 /ai 수동 요청만 허용한다.
     # --------------------------------------------------------------
     if kor_trade_day and "0800" <= kst_time < "0900":
         interval = int(LIVE_CONFIG.get("PREMARKET_SNAPSHOT_INTERVAL_SEC", 300) or 300)
         if now_ts - PREMARKET_LAST_SNAPSHOT_TS.get("KOR", 0.0) >= interval:
             collect_premarket_snapshot("KOR")
 
-    kor_open_session_date = now_kst.strftime("%Y-%m-%d")
-    if (
-        kor_trade_day
-        and "0855" <= kst_time < "0900"
-        and _claim_local_ai_session_once("KOR", kor_open_session_date)
-    ):
-        log_to_file(
-            f"🧠 [KOR PREOPEN AI] KST 08:55 scheduled one-shot queued "
-            f"| KST={now_kst.strftime('%H:%M:%S')} | date={kor_open_session_date}"
-        )
-        threading.Thread(
-            target=_run_scheduled_preopen_ai,
-            args=("KOR", kor_open_session_date, "KST 08:55"),
-            daemon=True,
-            name="KORPreOpenLocal AI",
-        ).start()
-
-
-    usa_open_session_date = now_ny.strftime("%Y-%m-%d")
-    if (
-        usa_trade_day
-        and _usa_kst_window(now_kst, "0925", "0930")
-        and _claim_local_ai_session_once("USA", usa_open_session_date)
-    ):
-        USA_OPEN_NOTIFY_DONE = True
-        LIVE_CONFIG["PREMARKET_SESSION_DATE"] = usa_open_session_date
-        LIVE_CONFIG["PREMARKET_ENTRY_ATTEMPTED"] = False
-        LIVE_CONFIG["PREMARKET_HOLD_ACTIVE"] = False
-        log_to_file(
-            f"🧠 [USA PREOPEN AI] NY 09:25 scheduled one-shot queued | "
-            f"{_usa_ny_kst_time_label(now_ny, include_seconds=True)} | date={usa_open_session_date}"
-        )
-        threading.Thread(
-            target=_run_scheduled_preopen_ai,
-            args=("USA", usa_open_session_date, "NY 09:25"),
-            daemon=True,
-            name="USAPreOpenLocal AI",
-        ).start()
-
-    # LOCAL_AI_MANUAL_ONLY: 개장 후 KOR 중립 결과의 자동 재호출은 비활성화한다.
+    # LOCAL_AI_MANUAL_ONLY: KOR/USA 자동 장전 AI 호출은 사용하지 않는다.
 
 
 def check_market_time():
