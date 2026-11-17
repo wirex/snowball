@@ -14128,6 +14128,16 @@ def execute_decision(
     #    여기서는 이미 상위 AI 판단을 거쳤으므로 즉시 매수한다.
     # ----------------------------------------------------------
     if lev_qty <= 0 and inv_qty <= 0:
+        if exit_only:
+            if previous_final_direction in ("BULLISH", "BEARISH"):
+                LIVE_CONFIG["AI_FINAL_DIRECTION"] = previous_final_direction
+            if isinstance(quant_result, dict):
+                quant_result["EMA_PRIMARY_BOS_EXIT_SOLD_TICKERS"] = []
+            log_to_file(
+                f"ℹ️ [BOS EXIT ONLY] {mode} 매도 대상 전략 포지션 없음 "
+                "| EMA 최종 방향 유지, 신규 반대 ETF 매수 없음"
+            )
+            return True
         if (
             entry_allowed
             and entry_signal in ("BULLISH", "BEARISH")
