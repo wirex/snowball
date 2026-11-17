@@ -214,6 +214,8 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("최근 10분 방향 반전 1회", text)
         self.assertIn("상대 거래량 1.50배 미달", text)
         self.assertIn("직전 5봉 고점/저점 돌파 미확인", text)
+        self.assertIn("5분 구조 참고: 확정된 BOS/CHoCH 없음 (최종 방향은 1분 EMA 기준)", text)
+        self.assertNotIn("5분봉 BOS/CHoCH 확정 이벤트 대기", text)
 
 
     def test_latest_choch_is_observation_not_final_direction_source(self):
@@ -232,6 +234,18 @@ class TestTelegramDirectionEvidence(unittest.TestCase):
         self.assertIn("구조 관찰: 완료 5분봉 하락 CHoCH 확인", rendered)
         self.assertIn("자동청산 미사용", rendered)
         self.assertNotIn("5분봉 CHoCH 이벤트로 하락 확정", rendered)
+    def test_structure_bias_waiting_label_is_descriptive_not_a_trade_wait(self):
+        lines = build_ema_telegram_evidence(
+            {
+                "SWING_BOS_5M_STATUS": "WATCH",
+                "SWING_BOS_5M_STRUCTURE_BIAS": "BULLISH",
+            },
+            "BULLISH",
+        )
+        text = "\\n".join(lines)
+        self.assertIn("5분 구조 참고: 상승 구조 형성 중 (BOS/CHoCH 미확정)", text)
+        self.assertNotIn("확정 이벤트 대기", text)
+
     def test_restored_status_does_not_claim_a_new_trade_signal(self):
         lines = build_ema_telegram_evidence(
             {"SWING_BOS_5M_STATUS": "WAIT"},
